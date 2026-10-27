@@ -49,11 +49,12 @@ with tempfile.TemporaryDirectory() as scratch:
         subprocess.run([TOOL, "export", BORROWED, "borrowed", "vive_borrowed"], stdout=output, check=True)
     units.append(unit)
     foreign_source = HERE / "foreign.vive"
-    unit = temp / "foreign.c"
-    with unit.open("w") as output:
-        subprocess.run([TOOL, "export", foreign_source, "foreign_inputs", "vive_foreign_inputs",
-                        "--trust-foreign-module", foreign_source], stdout=output, check=True)
-    units.append(unit)
+    for name in ("foreign_inputs", "forwarded_inputs"):
+        unit = temp / (name + ".c")
+        with unit.open("w") as output:
+            subprocess.run([TOOL, "export", foreign_source, name, "vive_" + name,
+                            "--trust-foreign-module", foreign_source], stdout=output, check=True)
+        units.append(unit)
     executable = temp / "caller"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", *shlex.split(os.environ.get("CFLAGS", "-O2")),
                     "-I", HERE.parents[1] / "runtime", HERE / "native.c", *units, "-lm", "-o", executable], check=True)
@@ -156,9 +157,12 @@ end
 end
 """
         for exits in (f"ok {other} out err =", f"ok = out err {other}"):
-            path.write_text("import storage\n" + foreign.replace("ok = out err =", exits) + caller)
-            result = invoke("export", path, "entry", "vive_test", "--trust-foreign-module", path)
-            assert result.returncode == 1 and f"'choose.{consumed}' may write back" in result.stderr, result.stderr
+            direct = foreign.replace("ok = out err =", exits)
+            helper = f"private proc choose in a:word b:word out?:word {exits}\n  call leaf a b out ?\n  return ok\nend\n"
+            for declarations in (direct, direct.replace("proc choose", "proc leaf") + helper):
+                path.write_text("import storage\n" + declarations + caller)
+                result = invoke("export", path, "entry", "vive_test", "--trust-foreign-module", path)
+                assert result.returncode == 1 and f"'choose.{consumed}' may write back" in result.stderr, result.stderr
     recursive = """import storage
 private proc descend in value:word count:word out?:word ok = out err =
   eq count 0 -> base again
