@@ -1,0 +1,115 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "git_base": "67dceb803de8ece6fe070cf50d83e7c42f1d1c5e",
+  "study": "two-owner-source-diagnostic",
+  "source_paths": {
+    "original_surface": "surface/tests/resources/nested/program.vive",
+    "minimal_surface": "surface/authoring/resources/nested/minimal.vive",
+    "handwritten_core": "surface/authoring/resources/nested/core.vive",
+    "shared_provider": "surface/tests/resources/nested/library.vive"
+  },
+  "tiktoken": "0.12.0",
+  "evidence": [
+    "docs/spec/results/surface-nested-authoring.json",
+    "docs/spec/results/surface-nested-owners.json"
+  ],
+  "counts": {
+    "cl100k_base": {
+      "tokens": {
+        "original_surface": 629,
+        "minimal_surface": 524,
+        "handwritten_core": 770,
+        "shared_provider": 319
+      },
+      "surface_core_ratio": {
+        "original_surface": 0.8168831168831169,
+        "minimal_surface": 0.6805194805194805
+      },
+      "provider_inclusive_ratio": {
+        "original_surface": 0.8705234159779615,
+        "minimal_surface": 0.7741046831955923
+      },
+      "provider_inclusive_tokens": {
+        "original_surface": 948,
+        "minimal_surface": 843,
+        "handwritten_core": 1089
+      }
+    },
+    "o200k_base": {
+      "tokens": {
+        "original_surface": 619,
+        "minimal_surface": 515,
+        "handwritten_core": 776,
+        "shared_provider": 315
+      },
+      "surface_core_ratio": {
+        "original_surface": 0.7976804123711341,
+        "minimal_surface": 0.663659793814433
+      },
+      "provider_inclusive_ratio": {
+        "original_surface": 0.8560953253895509,
+        "minimal_surface": 0.7607699358386801
+      },
+      "provider_inclusive_tokens": {
+        "original_surface": 934,
+        "minimal_surface": 830,
+        "handwritten_core": 1091
+      }
+    }
+  },
+  "case_ids": [
+    "ordinary-0-distinct",
+    "ordinary-0-zero",
+    "ordinary-1-distinct",
+    "ordinary-1-zero",
+    "ordinary-2-distinct",
+    "ordinary-2-zero",
+    "ordinary-3-distinct",
+    "ordinary-3-zero",
+    "ordinary-4-distinct",
+    "ordinary-4-zero",
+    "ordinary-5-distinct",
+    "ordinary-5-zero",
+    "ordinary-6-distinct",
+    "ordinary-6-zero",
+    "ordinary-7-distinct",
+    "ordinary-7-zero",
+    "valid-flow-1",
+    "valid-flow-2",
+    "valid-flow-3",
+    "valid-flow-4",
+    "flow-guard",
+    "value-guard",
+    "transport-upper",
+    "outer-open-error-0",
+    "outer-open-error-9",
+    "inner-open-error",
+    "inner-open-and-close-9",
+    "inner-open-and-close-0",
+    "invalid-outer-open-payload",
+    "invalid-inner-open-payload",
+    "trap-flow-1",
+    "trap-flow-2",
+    "trap-flow-3",
+    "trap-flow-4",
+    "trap-both-finalizers-refuse",
+    "trap-finalizer-payloads-are-not-reguarded",
+    "invalid-inner-close-err",
+    "invalid-inner-close-ok",
+    "invalid-outer-close-err",
+    "invalid-outer-close-ok",
+    "invalid-read-success",
+    "invalid-read-refusal"
+  ],
+  "minimum_gate_established": false,
+  "held_out": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "One visible development task with 42 literal histories; no universal equivalence or S3 acceptance.",
+    "Complete source, comments, contracts and combiner bodies are counted; no generated Core denominator.",
+    "Both simplified clients merge equivalent branches and omit the original statically false loop/helper.",
+    "Shared provider setup is included once per treatment; no uncounted prelude or unlimited amortization.",
+    "Historical original Surface and current treatments retain distinct execution/tool revisions.",
+    "Teaching, queries, diagnostics, repairs, runtime performance and complete binary size are unmeasured."
+  ]
+}
