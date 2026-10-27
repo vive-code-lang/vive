@@ -510,6 +510,112 @@ theorem tick_run_relabel [DecidableEq α] [DecidableEq β] (f : α → β)
           simp [tick, mapped_program, mapped_bags, pc, Op.relabel,
                 relabel_mem f inj, held, Except.map, relabel_advance f inj]
 
+/-- Observe resource effects while allowing an empty task to take its final exit later. -/
+structure SameWork (w v : World S) : Prop where
+  bags : w.bags = v.bags
+  opened : w.mailboxOpen = v.mailboxOpen
+  code : ∀ a, (w.program a).getD [] = (v.program a).getD []
+
+theorem SameWork.refl (w : World S) : SameWork w w := ⟨rfl,rfl,fun _ => rfl⟩
+theorem SameWork.symm {w v : World S} (h : SameWork w v) : SameWork v w :=
+  ⟨h.bags.symm,h.opened.symm,fun a => (h.code a).symm⟩
+theorem SameWork.trans {u v w : World S} (uv : SameWork u v) (vw : SameWork v w) : SameWork u w :=
+  ⟨uv.bags.trans vw.bags,uv.opened.trans vw.opened,fun a => (uv.code a).trans (vw.code a)⟩
+
+theorem SameWork.instruction {w v : World S} (h : SameWork w v)
+    (atJob : w.program a = some (op :: rest)) : v.program a = some (op :: rest) := by
+  have eq := h.code a
+  cases pc : v.program a with
+  | none => simp [atJob, pc] at eq
+  | some ops => simpa [atJob, pc] using eq.symm
+
+private theorem SameWork.advance [DecidableEq S] {w v : World S} (h : SameWork w v)
+    (a : Nat) (rest : List (Op S)) (src dst : Place) (r : S) :
+    SameWork (advance w a rest src dst r) (advance v a rest src dst r) := by
+  refine ⟨by simp [Concurrent.advance, h.bags],h.opened,?_⟩
+  intro b
+  by_cases eq : b = a <;> simp [Concurrent.advance, put, eq, h.code]
+
+private theorem SameWork.cancel {w v : World S} (h : SameWork w v) (a : Nat) :
+    SameWork (cancel w a) (cancel v a) := by
+  refine ⟨by simp [Concurrent.cancel, h.bags],h.opened,?_⟩
+  intro b
+  by_cases eq : b = a <;> simp [Concurrent.cancel, put, eq, h.code]
+
+theorem SameWork.step [DecidableEq S] {w v next : World S} (h : SameWork w v)
+    (atJob : w.program a = some (op :: rest)) (ran : tick w (.run a) = .ok next) :
+    ∃ other, tick v (.run a) = .ok other ∧ SameWork next other := by
+  have pc := h.instruction atJob
+  cases op with
+  | send q r =>
+    by_cases held : r ∈ w.bags (.task a) <;> cases opened : w.mailboxOpen q <;>
+      simp [tick, atJob, pc, ← h.bags, ← h.opened, held, opened] at ran ⊢
+    all_goals subst next
+    · exact h.cancel a
+    · exact h.advance a _ _ _ _
+  | receive q r =>
+    by_cases held : r ∈ w.bags (.mailbox q) <;> cases opened : w.mailboxOpen q <;>
+      simp [tick, atJob, pc, ← h.bags, ← h.opened, held, opened] at ran ⊢
+    all_goals subst next
+    · exact h.cancel a
+    · exact h.advance a _ _ _ _
+    · exact h.cancel a
+    · exact h
+  | release r =>
+    by_cases held : r ∈ w.bags (.task a) <;>
+      simp [tick, atJob, pc, ← h.bags, held] at ran ⊢
+    subst next
+    exact h.advance a _ _ _ _
+
+theorem empty_exit [DecidableEq S] {w : World S} (empty : w.program a = some [])
+    (clean : w.bags (.task a) = []) :
+    ∃ next, tick w (.run a) = .ok next ∧ SameWork w next := by
+  refine ⟨{w with program := put w.program a none},by simp [tick,empty,clean],rfl,rfl,?_⟩
+  intro b
+  by_cases eq : b = a <;> simp [put,eq,empty]
+
+/-- A selected task can take an instruction, an exit, or a faulting turn. -/
+def ready [DecidableEq S] (w : World S) (a : Nat) : Bool :=
+  match w.program a with
+  | none => false
+  | some (.receive q r :: _) => !w.mailboxOpen q || decide (r ∈ w.bags (.mailbox q))
+  | some _ => true
+
+def remainingAt : Option (List (Op S)) → Nat
+  | none => 0
+  | some ops => ops.length + 1
+
+/-- A successful enabled turn consumes at least one instruction or exit, and
+    leaves every other task's program unchanged. -/
+theorem run_decreases [DecidableEq S] {w next : World S} (can : ready w a = true)
+    (ran : tick w (.run a) = .ok next) :
+    (∀ b, b ≠ a → next.program b = w.program b) ∧
+      remainingAt (next.program a) < remainingAt (w.program a) := by
+  cases pc : w.program a with
+  | none => simp [ready,pc] at can
+  | some code =>
+    cases code with
+    | nil =>
+      cases bag : w.bags (.task a) <;> simp [tick,pc,bag] at ran
+      subst next
+      exact ⟨fun b different => by simp [put,different], by simp [put,pc,remainingAt]⟩
+    | cons op rest =>
+      cases op with
+      | send q r =>
+        by_cases held : r ∈ w.bags (.task a) <;> cases opened : w.mailboxOpen q <;>
+          simp [tick,pc,held,opened] at ran <;> subst next
+        all_goals exact ⟨fun b different => by simp [advance,cancel,put,different],
+          by simp [advance,cancel,put,remainingAt,pc]⟩
+      | receive q r =>
+        by_cases held : r ∈ w.bags (.mailbox q) <;> cases opened : w.mailboxOpen q <;>
+          simp [ready,pc,held,opened] at can <;> simp [tick,pc,held,opened] at ran <;> subst next
+        all_goals exact ⟨fun b different => by simp [advance,cancel,put,different],
+          by simp [advance,cancel,put,remainingAt,pc]⟩
+      | release r =>
+        by_cases held : r ∈ w.bags (.task a) <;> simp [tick,pc,held] at ran <;> subst next
+        exact ⟨fun b different => by simp [advance,put,different],by simp [advance,put,remainingAt,pc]⟩
+
+
 namespace Example
 
 private def supply (_ : Unit) := true

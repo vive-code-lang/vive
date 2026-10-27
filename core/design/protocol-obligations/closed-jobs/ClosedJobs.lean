@@ -5,14 +5,6 @@ open Vive Concurrent
 
 variable {R : Type} [DecidableEq R]
 
-/-- An inactive job and a receive on an open, empty-for-this-ID mailbox stutter.
-    An exited, closed, or runnable instruction otherwise uses the actual raw tick. -/
-def ready (w : World R) (a : Nat) : Bool :=
-  match w.program a with
-  | none => false
-  | some (.receive q r :: _) => !w.mailboxOpen q || decide (r ∈ w.bags (.mailbox q))
-  | some _ => true
-
 theorem not_ready {w : World R} {a : Nat} (blocked : ready w a = false) :
     tick w (.run a) = .ok w := by
   cases pc : w.program a with
@@ -41,6 +33,26 @@ def certify (n : Nat) (r : R) : Nat → World R → Bool
         | .error _ => false
         | .ok next => certify n r fuel next)
 
+theorem certify_terminal {w : World R} (done : terminal n r w = true) :
+    certify n r fuel w = true := by cases fuel <;> simp [certify,done]
+
+theorem certify_turns {w : World R} (available : ∃ a, a < n ∧ ready w a = true)
+    (all : ∀ a, a < n → ready w a = true →
+      ∃ next, tick w (.run a) = .ok next ∧ certify n r fuel next = true) :
+    certify n r (fuel+1) w = true := by
+  cases done : terminal n r w with
+  | true => exact certify_terminal done
+  | false =>
+    obtain ⟨a,inside,on⟩ := available
+    have mem : a ∈ runnable n w := List.mem_filter.mpr ⟨List.mem_range.mpr inside,on⟩
+    have has : (runnable n w).isEmpty = false := by
+      cases xs : runnable n w <;> simp_all
+    simp only [certify,done,Bool.false_or,has,Bool.not_false,Bool.true_and,List.all_eq_true]
+    intro b member
+    obtain ⟨inList,enabled⟩ := List.mem_filter.mp member
+    obtain ⟨next,step,ok⟩ := all b (List.mem_range.mp inList) enabled
+    simp [step,ok]
+
 private theorem finished_stutter {n a : Nat} {w : World R} (done : terminal n r w = true) (inside : a < n) :
     tick w (.run a) = .ok w ∧ ready w a = false := by
   have h := List.all_eq_true.mp (Bool.and_eq_true_iff.mp done).1 a (List.mem_range.mpr inside)
@@ -58,6 +70,11 @@ private theorem branches {n fuel : Nat} {w : World R} (accepted : certify n r (f
   cases turn : tick w (.run a) with
   | error => simp [turn] at h
   | ok next => exact ⟨next,rfl,by simpa [turn] using h⟩
+
+theorem certify_choice {w : World R} (accepted : certify n r (fuel+1) w = true)
+    (active : terminal n r w = false) (inside : a < n) (enabled : ready w a = true) :
+    ∃ next, tick w (.run a) = .ok next ∧ certify n r fuel next = true :=
+  (branches accepted active).2 a (List.mem_filter.mpr ⟨List.mem_range.mpr inside,enabled⟩)
 
 theorem completion_available {n fuel : Nat} {w : World R} (accepted : certify n r fuel w = true) :
     terminal n r w = true ∨ ∃ a, a < n ∧ ready w a = true ∧

@@ -8,6 +8,14 @@ The three-worker relay shows why the order matters. One worker sends to mailbox 
 
 The scope is a single formal resource, straight-line jobs, selective mailboxes and internal task turns. Cleanup can still await an external event. Arbitrarily often polling the wrong task can postpone completion indefinitely. The checker does not run in the native worker or during allocation. This is an executable design experiment separate from the frontend. [Open scheduler and native FIFO experiment](../dynamic-admission/README.md)
 
+## Checking only resource operations
+
+A worker with an empty program and inventory can exit at any time. Its exit changes which tasks the scheduler considers live. It cannot change another task’s next instruction or the location of a resource. The reduced checker explores each enabled send, receive and release. Lean proves that it accepts exactly the same groups as the full scheduler search, for every concrete resource ID. The original budget still counts every physical exit. [Decision equivalence](Reduced.lean)
+
+The scheduler represents its inventory as a function. Repeated moves can leave a long chain of functions to call when inspecting a mailbox. The cached checker saves the current contents of places used by the group before exploring its next resource operation. Any other place uses the original function. Lean proves the resulting world equal to the original one at every place, even if the list of saved places is incomplete. Only the checker uses this representation. [Inventory and decision proofs](Cached.lean)
+
+In the worker-pool example the coordinator sends one token and waits for one reply per worker. Every worker accepts the token once and sends it back. A group of `k` workers produces `k!` genuine receiver orders even after exit permutations have been removed. [Runnable examples](Screen.lean)
+
 ## Cost of exploring every schedule
 
 One sender and one receiver hand off and release a single resource. Adding workers with empty bodies changes only the order of their exits. The counts cover the complete tree, including its root. Times are medians of nine fresh native checker processes, compiled with Lean 4.19.0 and its bundled C driver at `-O3`, pinned to logical CPU 84 on an Intel Xeon Platinum 8573C. The timer covers `closedAt`, including local checking and creation of the initial world. Counting the tree, compiling the checker and starting the process are outside the timer. These are protocol-analysis timings. [Individual observations](baseline.tsv) · [Timed witness and independent tree walk](Screen.lean)
@@ -23,7 +31,7 @@ One sender and one receiver hand off and release a single resource. Adding worke
 
 With `k` empty workers the four base orders each admit `(5+k)!/5!` interleavings. This reference checker works as an oracle for small protocols. Its cost makes it unsuitable as the default admission rule for general worker groups.
 
-To rebuild from fresh project imports and repeat all 72 observations on Linux, run from `core` with the pinned toolchain.
+The original 72 observations used the reference checker at `af48c015`. The current runner rebuilds all three methods from fresh imports, checks a short-program corpus, and compares the algorithms on handoffs, relays, chains and pools. On Linux, run from `core` with the pinned toolchain.
 
 ```sh
 python3 design/protocol-obligations/closed-jobs/replay.py --lean "$(command -v lean)" --out /tmp/vive-closed-results
