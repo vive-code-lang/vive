@@ -43,7 +43,7 @@ PROJECT = """import storage
 proc project in a:word b:word out?:word ok = out err =
   locals q?:word r?:word
   {setup}divmod q r a b ?
-  set out {value}
+  {discard}set out {value}
   return ok
 end
 """
@@ -63,9 +63,12 @@ def check_projections(native, work, flags):
     source, unit = work / "project.vive", work / "project.c"
     driver, host = work / "project-host.c", work / "project-host"
     driver.write_text(PROJECT_HOST)
-    for value, expected_result in (("q", 3), ("r", 2), ("37", 37)):
+    for value, expected_result, discard in [
+        ("q", 3, ""), ("r", 2, ""), ("37", 37, ""),
+        ("q", 3, "drop r\n  "), ("37", 37, "drop q\n  drop r\n  "),
+    ]:
         setup = "set q 11\n  " if value == "r" else ""
-        source.write_text(PROJECT.format(value=value, setup=setup))
+        source.write_text(PROJECT.format(value=value, setup=setup, discard=discard))
         unit.write_bytes(subprocess.check_output([native, "export", source, "project", "vive_project"]))
         subprocess.run([os.getenv("CC", "cc"), "-std=c11", "-O2", *flags, "-Wall",
                         "-Werror=unused-variable", "-Werror=unused-but-set-variable",
