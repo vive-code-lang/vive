@@ -1,0 +1,110 @@
+import ../../../std/owned_deque.vive
+
+private proc observe in item:ref<word> left:word h:word ok = err =
+  locals word:word
+  ref.word word item
+  mul h h 33
+  add h h word
+  add h h left
+  return ok
+end
+
+private proc typed in view:ref<Deque<word>> mixed:word h:word ok = err =
+  locals it:DequeIter<word>@view item:ref<word> i:word back:word left:word
+  call deque_iter<word> view it ?
+  set i 0
+step:
+  and back i mixed
+  eq back 0 -> forward backward
+forward:
+  call deque_iter_next<word> view it item -> visit done
+backward:
+  call deque_iter_next_back<word> view it item -> visit done
+visit:
+  call deque_iter_len<word> view it left else bad
+  call observe item left h -> release release
+release:
+  drop item
+  drop left
+  add i i 1
+  jump step
+done:
+  drop it
+  return ok
+bad:
+  fault
+end
+
+private proc raw in view:ref<Deque<word>> n:word mixed:word h:word ok = err =
+  locals item:ref<word> lo:word hi:word i:word back:word index:word left:word
+  set lo 0
+  set hi n
+  set i 0
+step:
+  lt lo hi else done
+  and back i mixed
+  eq back 0 -> forward backward
+forward:
+  set index lo
+  add lo lo 1
+  jump visit
+backward:
+  sub hi hi 1
+  set index hi
+visit:
+  call deque_get<word> view index item ?
+  sub left hi lo
+  call observe item left h -> release release
+release:
+  drop item
+  add i i 1
+  jump step
+done:
+  return ok
+end
+
+proc perf_deque in n:word mixed:word passes:word old:word h?:word ok = h err =
+  locals q:Deque<word> view:ref<Deque<word>> i:word item:word rotation:word
+  call deque_init<word> q n ?
+  set i 0
+fill:
+  lt i n else prepared
+  mul item i 2654435761
+  add item item 109
+  call deque_push_back<word> q item else bad
+  add i i 1
+  jump fill
+prepared:
+  eq mixed 0 -> open wrap
+wrap:
+  shr rotation n 2
+rotate:
+  eq rotation 0 -> open turn
+turn:
+  call deque_pop_front<word> q item else bad
+  call deque_push_back<word> q item else bad
+  sub rotation rotation 1
+  jump rotate
+open:
+  set h 7
+  ref.local view q
+walk:
+  eq passes 0 -> done choose
+choose:
+  eq old 0 -> scoped indexed
+scoped:
+  call typed view mixed h -> again bad_view
+indexed:
+  call raw view n mixed h -> again bad_view
+again:
+  sub passes passes 1
+  jump walk
+done:
+  drop view
+  drop q
+  return ok
+bad:
+  fault
+bad_view:
+  fault
+end

@@ -29,6 +29,8 @@ def main (args : List String) : IO Unit := do
         pure ([HostInput.bytes data,.word (← word offset),.word (← word value)], #[data.data])
       | "underflow" => do
         pure ([HostInput.bytes data,.word (← word offset)], #[data.data])
+      | "limited" | "changed_limit" | "changed_cursor" | "copied_limit" => do
+        pure ([HostInput.bytes data,.word (← word offset)], #[data.data])
       | _ => throw (IO.userError name)
     let (r,memory) ← IO.ofExcept (runHostObserved p name inputs)
     unless r.fault.isNone && r.ok == !expected.isEmpty && r.outputs.map Prod.snd == expected &&

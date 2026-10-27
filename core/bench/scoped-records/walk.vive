@@ -1,0 +1,106 @@
+import ../../std/vector_iter.vive
+
+# Allocate one word of traversal scratch to exercise normal and fault disposal.
+private record ScratchWalk<T> anchored Vector<T> path:owner
+
+private proc scratch_start<T> in view:ref<Vector<T>> cur?:ScratchWalk<T>@view word:word ok = cur err =
+  locals path:owner
+  owner.from path word ?
+  pack cur path
+  return ok
+end
+
+private proc scratch_close<T> in view:ref<Vector<T>> cur:ScratchWalk<T>@view ok view err view cur
+  drop cur
+  return ok
+end
+
+# A live scoped result also preserves its source when produced on the error exit.
+private proc inverted_iter<T> in view:ref<Vector<T>> cur?:VectorIter<T>@view ok view err view cur
+  call vector_iter<T> view cur -> opened refused
+opened:
+  return err
+refused:
+  return ok
+end
+
+# The first item and a second iterator survive independent steps. Moving the
+# first iterator keeps its root. A last item can outlive both iterators.
+proc walk in n:word mask:word fault:word result?:word ok = result err =
+  locals vec:Vector<word> view:ref<Vector<word>> iter:VectorIter<word>@view moved:VectorIter<word>@view second:VectorIter<word>@view scratch:ScratchWalk<word>@view relocated:ScratchWalk<word>@view current:ref<word> held:ref<word> i:word bit:word word:word count:word
+  buffer.init vec n ?
+  set i 0
+fill:
+  lt i n else open
+  add word i 1
+  buffer.put vec word else bad_vec
+  add i i 1
+  jump fill
+open:
+  ref.local view vec
+  call vector_iter<word> view iter else bad_view
+  move iter moved
+  call inverted_iter<word> view second -> bad_moved make_scratch
+make_scratch:
+  call scratch_start<word> view scratch n else bad_second
+  move scratch relocated
+  eq fault 0 -> close crash
+crash:
+  fault
+close:
+  call scratch_close<word> view relocated else bad_close
+  set result 7
+  call vector_iter_next<word> view second held else no_items
+  set i 0
+loop:
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> forward backward
+forward:
+  call vector_iter_next<word> view moved current -> read exhausted
+backward:
+  call vector_iter_next_back<word> view moved current -> read exhausted
+read:
+  ref.word word current
+  drop current
+  call vector_iter_len<word> view moved count else bad_len
+  mul result result 33
+  add result result word
+  mul result result 33
+  add result result count
+  drop count
+  add i i 1
+  jump loop
+exhausted:
+  call vector_iter_next_back<word> view moved current -> not_fused finish
+finish:
+  drop moved
+  drop second
+  ref.word word held
+  drop held
+  mul result result 33
+  add result result word
+  jump done
+no_items:
+  drop moved
+  drop second
+done:
+  drop view
+  drop vec
+  return ok
+bad_second:
+  drop second
+bad_moved:
+  drop moved
+bad_view:
+  drop view
+bad_vec:
+  drop vec
+  return err
+bad_close:
+  fault
+bad_len:
+  fault
+not_fused:
+  fault
+end

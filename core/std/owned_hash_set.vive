@@ -557,6 +557,41 @@ exhausted:
   return err
 end
 
+# Retain the physical scan position and the exact number of live items.
+private record HashSetIter<K> anchored HashSet<K> next:word left:word
+
+proc set_iter<K> in set:ref<HashSet<K>> iter?:HashSetIter<K>@set ok = iter err =
+  locals cells:ref<slots<K>> next:word left:word
+  ref.field cells set cells
+  slots.len left cells
+  drop cells
+  set next 0
+  pack iter next left
+  return ok
+end
+
+proc set_iter_len<K> in set:ref<HashSet<K>> iter:HashSetIter<K>@set n?:word ok = n err =
+  locals next:word left:word
+  unpack iter next left
+  set n left
+  pack iter next left
+  return ok
+end
+
+proc set_iter_next<K> in set:ref<HashSet<K>> iter:HashSetIter<K>@set key?:ref<K>@set ok = key err =
+  locals next:word left:word
+  unpack iter next left
+  eq left 0 -> empty scan
+scan:
+  call set_scan_next<K> set next key else empty
+  sub left left 1
+  pack iter next left
+  return ok
+empty:
+  pack iter next left
+  return err
+end
+
 private record HashSetIntoIter<K> cells:slots<K> next:word
 
 # Only the key backing is needed once lookup and mutation are finished.

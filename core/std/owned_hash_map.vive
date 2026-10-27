@@ -490,6 +490,41 @@ exhausted:
   return err
 end
 
+# Retain the physical scan position and the exact number of live items.
+private record HashMapIter<K,V> anchored HashMap<K,V> next:word left:word
+
+proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter err =
+  locals cells:ref<slots<HmBucket<K,V>>> next:word left:word
+  ref.field cells map cells
+  slots.len left cells
+  drop cells
+  set next 0
+  pack iter next left
+  return ok
+end
+
+proc map_iter_len<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map n?:word ok = n err =
+  locals next:word left:word
+  unpack iter next left
+  set n left
+  pack iter next left
+  return ok
+end
+
+proc map_iter_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals next:word left:word
+  unpack iter next left
+  eq left 0 -> empty scan
+scan:
+  call map_scan_next<K,V> map next key value else empty
+  sub left left 1
+  pack iter next left
+  return ok
+empty:
+  pack iter next left
+  return err
+end
+
 # Consuming iteration removes buckets without backshifting. The caller owns
 # each yielded key/value, and the iterator owns all unvisited buckets.
 private record HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word

@@ -52,6 +52,8 @@ structure Nominal where
   params : List String
   resource : Bool
   hostOwned : Bool
+  /-- Declared referent type of the required shared view, in this nominal's type parameters. -/
+  anchor : Option Ty
   /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
   constructible : Bool
   fields : List ReadableField
@@ -70,7 +72,8 @@ private def procedure (name : String) (d : Proc) : Procedure :=
 private def nominal (origin : Option String) (r : Record) : Nominal :=
   let fields := r.fields.filterMap fun f =>
     if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
-  ⟨r.name, r.params, r.isResource, r.isHostOwned, r.canOpenFrom origin, fields⟩
+  { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
+    anchor := r.anchor, constructible := r.canOpenFrom origin, fields }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

@@ -54,6 +54,23 @@ end
     return probe
 
 
+def limit_cases():
+    for n in LENGTHS:
+        src = bytes((37 * i + 11) % 256 for i in range(n))
+        for cap in sorted({0, 1, 7, 8, 9, 15, 16, 17, n, n + 1, MAX}):
+            for name in ('limited', 'changed_limit', 'changed_cursor', 'copied_limit'):
+                start = cap if name == 'changed_cursor' else 0
+                stop = min(n, cap) if name in ('limited', 'copied_limit') else n if name == 'changed_cursor' else cap
+                total = 0
+                if start <= stop <= n:
+                    prefix = start + (stop - start) // 8 * 8
+                    for i in range(start, prefix, 8):
+                        total ^= int.from_bytes(src[i:i + 8], 'big')
+                    for value in src[prefix:stop]:
+                        total ^= value
+                yield name, src, b'', cap, 0, total if start <= stop <= n else None, src
+
+
 def reference(source, rows, core, work):
     def octets(data):
         return ','.join(map(str, data)) or '-'
@@ -92,7 +109,7 @@ def check_native(rows, image, control=False):
                 args += [second, ct.c_size_t(len(dst))]
             else:
                 args.append(ct.c_uint64(i))
-                if name != 'underflow':
+                if name not in ('underflow', 'limited', 'changed_limit', 'changed_cursor', 'copied_limit'):
                     args.append(ct.c_uint64(value))
             out = ct.c_uint64(SENTINEL)
             ok = fn(*args, ct.byref(out))
@@ -114,7 +131,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     args.work = args.work.resolve()
     args.work.mkdir(exist_ok=True, parents=True)
-    sources = [(HERE / 'windows.vive', list(cases(False)))]
+    sources = [(HERE / 'windows.vive', list(cases(False))), (HERE / 'limits.vive', list(limit_cases()))]
     if args.png:
         sources.append((make_probe(args.png.resolve(), args.work), list(cases(True))))
     for source, rows in sources:

@@ -40,6 +40,8 @@ private partial def movable (p : Checked) : Ty → Result Unit
   | .word | .owner => pure ()
   | .buf t | .slots t => movable p t
   | t@(.named ..) => do
+    if (t.scopeRoot? p.records).isSome then
+      throw s!"{t.spelling}: scoped owner requires a live shared view and cannot be exported"
     if (t.hostOwnedBinding p.records).isSome then return ()
     let some params := t.dropParams p.records
       | throw s!"{t.spelling}: no implicit disposer; first owning profile requires closed structural disposal"

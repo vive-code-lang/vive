@@ -1,0 +1,18 @@
+import storage
+
+record HostRoot data:owner
+private record HostPosition anchored HostRoot index:word
+
+proc host_root in root?:HostRoot ok root err -
+  locals data:owner
+  owner.from data 7 ?
+  pack root data
+  return ok
+end
+
+proc host_position in view:ref<HostRoot> pos?:HostPosition@view ok view pos err view
+  locals i:word
+  set i 0
+  pack pos i
+  return ok
+end
