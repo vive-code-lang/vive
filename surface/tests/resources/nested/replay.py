@@ -62,12 +62,13 @@ def main():
     parser.add_argument('--transitions', action='store_true', help='later nested transition holdouts')
     parser.add_argument('--reverse', action='store_true', help='reverse the transition arms')
     parser.add_argument('--minimal', action='store_true', help='equivalent simplified authoring client')
+    parser.add_argument('--inferred', action='store_true', help='authoring client with inferred private inputs')
     parser.add_argument('--require-clean-source', action='store_true')
     args = parser.parse_args()
     if (args.joins and args.transitions) or (args.reverse and not args.transitions):
         parser.error('joins and transitions are separate; reverse requires transitions')
-    if args.minimal and (args.joins or args.transitions):
-        parser.error('minimal authoring is a separate treatment')
+    if sum((args.minimal, args.inferred, args.joins, args.transitions)) > 1:
+        parser.error('select one nested-client treatment')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
@@ -75,8 +76,8 @@ def main():
     env = {**os.environ, 'PATH': str(lake.parent) + os.pathsep + os.environ['PATH']}
     cases = json.loads((HERE / ('join-cases.json' if args.joins else 'cases.json')).read_text())['cases']
     source_path = HERE / ('joins.vive' if args.joins else 'program.vive')
-    if args.minimal:
-        source_path = ROOT / 'surface/authoring/resources/nested/minimal.vive'
+    if args.minimal or args.inferred:
+        source_path = ROOT / 'surface/authoring/resources/nested' / ('inferred.vive' if args.inferred else 'minimal.vive')
     active_library = LIBRARY
     if args.transitions:
         cases = json.loads((HERE / 'transitions/cases.json').read_text())['cases']
@@ -101,10 +102,10 @@ def main():
                   rejections=[], grants=[], controls=[])
     if args.joins:
         report.update(freeze_commit='e085eac', source_variant='later-branch-join-holdouts')
-    if args.minimal:
+    if args.minimal or args.inferred:
         freeze = subprocess.check_output(['git', 'log', '-1', '--format=%H', '--',
             str(source_path.relative_to(ROOT))], cwd=ROOT, text=True).strip()
-        report.update(freeze_commit=freeze, source_variant='authoring-minimized')
+        report.update(freeze_commit=freeze, source_variant='authoring-inferred' if args.inferred else 'authoring-minimized')
     if args.transitions:
         report.update(freeze_commit='0a2140c', source_variant='nested-transitions',
                       arm_order='reversed' if args.reverse else 'original')
