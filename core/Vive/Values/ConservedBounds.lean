@@ -60,10 +60,7 @@ def Config.event (p : Config) (ok : Bool) : Op → Event
   | .call _ _ args _ => if args.any p.slots.contains then .forget else .keep
   | _ => .forget
 
-def Config.edges (p : Config) : Instr → List (Nat × Event)
-  | .jump dst => [(dst,.keep)]
-  | .step op yes no => [(yes,p.event true op),(no,p.event false op)]
-  | _ => []
+def Config.edges (p : Config) (i : Instr) := i.mapEdges .keep p.event
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
 def Step (g : Array (List (Nat × Event))) (pc : Nat) (s : State) (dst : Nat) (t : State) :=

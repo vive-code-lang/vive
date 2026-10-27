@@ -1,4 +1,4 @@
-import Vive.HostLanguageLaws
+import Vive.HostLanguage.Laws
 
 /-! Any finite schedule of the erased host may suspend during input/output,
     wait for a join, or reach a return. Replay speaks about the actual running

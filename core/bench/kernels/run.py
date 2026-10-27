@@ -12,6 +12,7 @@ import subprocess
 
 
 BENCH = Path(__file__).resolve().parent
+CORE = BENCH.parents[1]
 LANGS = ("vive", "cpp", "rust")
 OPT = ["-O3", "-march=x86-64-v3", "-fno-pic", "-fno-pie"]
 
@@ -21,9 +22,9 @@ def output(*args, **kwargs):
 
 
 def build(out, epilogue):
-    subprocess.run(["lake", "build", "kernelC"], cwd=BENCH.parent, check=True)
+    subprocess.run(["lake", "build", "kernelC"], cwd=CORE, check=True)
     with (out / "kernel.c").open("w") as source:
-        subprocess.run([BENCH.parent / ".lake/build/bin/kernelC"], stdout=source, check=True)
+        subprocess.run([CORE / ".lake/build/bin/kernelC"], stdout=source, check=True)
 
     rust_version = output("rustc", "-vV")
     host = re.search(r"^host: (.+)$", rust_version, re.M)[1]
