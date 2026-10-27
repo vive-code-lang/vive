@@ -68,3 +68,54 @@ def check_parameter_evidence(evidence, cases, owner_cases):
         runs = evidence['post_merge_replay']['runs']
         check_parameter_run(runs['parameters-current-clang'], cases)
         check_owned_run(runs['parameters-current-owned'], owner_cases)
+
+
+TRANSITION_HOLDOUTS = {'ordinary-success', 'close-error-zero', 'close-error-upper-bound',
+                      'zero-close-and-release-errors', 'trap-after-zero-close-error',
+                      'returned-cause-guard-needs-held-finalizer', 'trap-before-close'}
+
+
+def check_transition_run(run, cases, rejections, variant='base'):
+    assert run['passed'] and run['status'] == 'passed' and run['generated_from_surface']
+    assert run.get('source_variant', 'base') == variant
+    selected = cases if variant == 'base' else [c for c in cases if c['id'] in TRANSITION_HOLDOUTS]
+    assert run['case_count'] == len(selected)
+    expected = {(strategy, case['id']) for strategy in STRATEGIES for case in selected}
+    rows = indexed(run['reference'], lambda row: (row['strategy'], row['id']), expected)
+    for strategy in STRATEGIES:
+        for case in selected:
+            wanted = dict(inputs=case['inputs'], ok=case['expected']['status'] == 'returned',
+                          words=case['expected']['words'], fault=None)
+            assert rows[(strategy, case['id'])]['observed'] == wanted, 'transition Reference behavior differs'
+    assert set(run['native']) == {s + '-' + p for s in STRATEGIES for p in PROFILES}
+    for observations in run['native'].values():
+        rows = indexed(observations, lambda row: row['id'], [c['id'] for c in selected])
+        for case in selected:
+            assert rows[case['id']]['observed'] == case['expected'], 'transition native behavior differs'
+    grants = {s + suffix for s in STRATEGIES for suffix in ('-ungranted', '-wrong-grant')}
+    refused = {r['id']: r['diagnostic'] for r in rejections} if variant == 'base' else {}
+    rows = indexed(run['rejections'], lambda row: row['id'], grants | set(refused))
+    for label in grants:
+        assert rows[label]['stdout_empty']
+    for label, diagnostic in refused.items():
+        assert rows[label]['diagnostic']['code'] == diagnostic
+    controls = indexed(run['controls'], lambda row: row['id'], ['discard-zero-close-cause'])
+    control = controls['discard-zero-close-cause']
+    assert control['admitted'] and control['detected']
+    original = next(c['expected'] for c in cases if c['id'] == 'zero-close-and-release-errors')
+    assert control['observed'] == {**original, 'words': [2, 1, 0]}
+
+
+def check_transition_evidence(evidence, cases, rejections):
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    assert evidence['case_count'] == len(cases)
+    assert evidence['reference_per_compiler'] == len(cases) * len(STRATEGIES)
+    assert evidence['native_per_compiler'] == len(cases) * len(STRATEGIES) * len(PROFILES)
+    assert set(evidence['runs']) == {'clang', 'gcc', 'reversed', 'scalar-first'}
+    for label, run in evidence['runs'].items():
+        check_transition_run(run, cases, rejections, label if label in ('reversed', 'scalar-first') else 'base')
+    if 'post_merge_replay' in evidence:
+        runs = evidence['post_merge_replay']['runs']
+        assert set(runs) == {'clang', 'gcc'}
+        for run in runs.values():
+            check_transition_run(run, cases, rejections)

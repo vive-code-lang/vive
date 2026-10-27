@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
-from spec_evidence import check_parameter_evidence
+from spec_evidence import check_parameter_evidence, check_transition_evidence
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -66,6 +66,49 @@ class ParameterEvidence(unittest.TestCase):
         changed = copy.deepcopy(self.evidence)
         changed['post_merge_replay']['runs']['parameters-current-owned']['reference'][0]['observed']['ok'] = False
         with self.assertRaises(AssertionError): self.check(changed)
+
+
+class TransitionEvidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.evidence = json.loads((ROOT/'docs/spec/results/surface-owner-outcomes.json').read_text())
+        base = ROOT/'surface/tests/transitions/outcomes'
+        cls.cases = json.loads((base/'cases.json').read_text())['cases']
+        cls.rejections = json.loads((base/'rejections.json').read_text())['cases']
+
+    def check(self, evidence):
+        check_transition_evidence(evidence, self.cases, self.rejections)
+
+    def test_retained_record_and_irrelevant_order(self):
+        self.check(self.evidence)
+        changed = copy.deepcopy(self.evidence)
+        for run in changed['runs'].values():
+            run['reference'].reverse()
+            run['rejections'].reverse()
+            for rows in run['native'].values(): rows.reverse()
+        self.check(changed)
+
+    def test_wrong_behavior_and_duplicate_reference_are_rejected(self):
+        for mode in ('duplicate', 'status', 'payload', 'events'):
+            with self.subTest(mode=mode):
+                changed = copy.deepcopy(self.evidence)
+                run = changed['runs']['gcc']
+                if mode == 'duplicate': run['reference'][-1] = copy.deepcopy(run['reference'][0])
+                elif mode == 'status': run['reference'][0]['observed']['ok'] = False
+                elif mode == 'payload': run['native']['shared-O2'][0]['observed']['words'][1] += 1
+                else: run['native']['inline-sanitized'][0]['observed']['events'].reverse()
+                with self.assertRaises(AssertionError): self.check(changed)
+
+    def test_rejections_and_later_variant_identity_are_checked(self):
+        for mode in ('variant', 'source-refusal', 'grant', 'control'):
+            with self.subTest(mode=mode):
+                changed = copy.deepcopy(self.evidence)
+                run = changed['runs']['clang']
+                if mode == 'variant': changed['runs']['reversed']['source_variant'] = 'base'
+                elif mode == 'source-refusal': run['rejections'][0]['diagnostic']['code'] = 'OTHER'
+                elif mode == 'grant': run['rejections'][-1]['stdout_empty'] = False
+                else: run['controls'][0]['observed']['words'][0] = 3
+                with self.assertRaises(AssertionError): self.check(changed)
 
 
 if __name__ == '__main__': unittest.main()
