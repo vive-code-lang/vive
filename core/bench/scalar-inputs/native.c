@@ -11,6 +11,16 @@ bool vive_float_bits(uint64_t input, uint64_t *out);
 bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
 bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
 bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
+bool vive_foreign_inputs(uint64_t value, uint64_t *out);
+
+static unsigned provider_calls;
+
+bool vive_probe_words(uint64_t first, uint64_t second, uint64_t tag, uint64_t *out) {
+    assert(first == second && tag == 43);
+    ++provider_calls;
+    *out = first + second + tag;
+    return (first & 1) == 0;
+}
 
 int main(void) {
     const uint64_t words[] = {0, 1, 2, 3, 7, 8, 1024, UINT64_MAX};
@@ -21,7 +31,9 @@ int main(void) {
         assert(out == (n ? 1 : sentinel));
         assert(vive_integer(n, &out) && out == (n == UINT64_MAX));
         assert(vive_looped(n, &out) && out == 0);
+        assert(vive_foreign_inputs(n, &out) && out == ((n & 1) ? n : 3 * n + 43));
     }
+    assert(provider_calls == sizeof words / sizeof *words);
 
     const uint64_t sums[][2] = {
         {0, 0}, {0x80000000, 0x80000000}, {0x40000000, 0x40800000}, {0x7f800000, 0x7f800000}
@@ -57,5 +69,5 @@ int main(void) {
     out = sentinel;
     assert(!vive_byte_alias(pixels, 1, 1, &out));
     assert(out == sentinel && pixels[0] == 38 && pixels[1] == 1);
-    puts("24 integer, 5 f32, 7 f64, 90 windowed and 2 byte-alias native calls passed");
+    puts("24 integer, 5 f32, 7 f64, 90 windowed, 2 byte-alias and 8 foreign calls passed");
 }

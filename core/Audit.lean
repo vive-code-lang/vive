@@ -11,6 +11,7 @@ import Vive.Values.RangeReference
 import Vive.Values.RemainingBounds
 import Vive.Values.WordInputs
 import Vive.Values.ScalarForwarding
+import Vive.Values.ForeignWords
 import Vive.Values.WordNarrow
 import Vive.Values.ResultRanges
 

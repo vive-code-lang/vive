@@ -9,9 +9,11 @@ call pcm_packet_size align depth rate channels 0 batch ?
 call aiff_packet_finish request request align unit whole duration ?
 ```
 
-Ordinary scalar parameters can write back to their callers. A write on a refusal branch is enough to reject the shorthand. Passing a scalar onward to an unproved helper or a foreign leaf also requires a separate named slot. The body may still update other slots, allocate or refuse. Integer literals use the ordinary word parser, including hexadecimal and range errors. An equal floating-point input copies its existing representation without doing arithmetic. [Examples](inputs.vive) · [Operand certification](../../Vive/Values/ScalarInputs.lean)
+Ordinary scalar parameters can write back to their callers. A write on a refusal branch is enough to reject the shorthand. At a direct trusted C leaf, a live word passed by value accepts a literal or repeated input if both return signatures keep it live. A word consumed on either return needs a separate caller slot. Forwarding through a Vive helper still requires a certified Vive body at every receiving position. Integer literals use the ordinary word parser, including hexadecimal and range errors. An equal floating-point input copies its existing representation without doing arithmetic. [Examples](inputs.vive) · [Operand certification](../../Vive/Values/ScalarInputs.lean)
 
 The elaborator creates one private initialized word per distinct literal at procedure entry. The native emitter gives each repeated scalar its own C object when calling an internal `restrict` parameter. Lean proves that a certified argument keeps its complete slot value on every reachable reference-machine visit. Two such inputs that start equal still agree on return. Writing those two identical results back has exactly the effect of writing once. The C compiler and the foreign provider remain trusted boundaries. [Machine proofs](../../Vive/Values/WordInputs.lean) · [Generated call](../../Vive/Values/Native.lean)
+
+For a C provider, the separate word-ABI model projects either ordinary return onto the caller. The provider chooses its status and output words. Only originally vacant formals selected by that return can receive a staged word. Every occurrence of a protected input restores the original caller slot. The provider can still change external state. Its module grant, ABI and nounwind obligations apply. [Boundary proof](../../Vive/Values/ForeignWords.lean) · [Native example](foreign.vive)
 
 ## Actual FFmpeg code
 
@@ -61,7 +63,7 @@ The four cases share a host and are a small compiler-cost screen. Each CSV conta
 
 ## Replay
 
-With a built Core checkout, run `python3 core/bench/scalar-inputs/check.py`. It runs the reference examples, compiles six exports, and links a [C caller](native.c) that exercises 126 calls, including binary64 signaling and quiet NaN payloads. It also checks that writable, foreign, and forwarded inputs require distinct places. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
+With a built Core checkout, run `python3 core/bench/scalar-inputs/check.py`. It runs the reference examples and links a [C caller](native.c) that exercises signaling and quiet NaNs, repeated words and literals passed to a stateful provider on both outcomes. It also checks writes on each ordinary exit and consuming foreign declarations. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
 
 To reproduce the port edits, apply `ffmpeg.patch` to an isolated checkout of the pinned port, build the probe and AIFF writer with `ports/ffmpeg/{probe,aiff}/build.py --native-c <candidate>`, then run `ports/ffmpeg/probe/check.py --app <probe> --stock <stock-bin-dir> --work <scratch> --aiff --aiff-writer <writer>`.
 
