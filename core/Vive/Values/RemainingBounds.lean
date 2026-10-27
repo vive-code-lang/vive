@@ -5,7 +5,7 @@ import Vive.Values.ReferenceHistory
 /-! Connect the selected accesses to executions of the reference machine. -/
 namespace Vive.Values.Remaining
 
-open Vive.Values.Remaining (Action join preserve)
+open Vive.Values.Remaining (Action join preserve intersect keptBounds boundedAfter zeroAssigned)
 open Reference
 
 private structure Valid (r : Rule) (f : Facts) (s : Slots) : Prop where
@@ -65,6 +65,169 @@ private theorem comparison (raw : runOp policy s m (.cmp fn a b) = .ok out) :
   obtain ⟨y,right,done⟩ := bind_ok more
   cases done
   exact ⟨rfl,x,y,left,right,rfl⟩
+
+private def Bounded (view : Nat) (bounds : List Nat) (s : Slots) :=
+  ∀ j ∈ bounds, Range.word s j ≤ Range.extent s view
+
+private theorem bounded_insert (keep : Bounded view bounds s)
+    (fresh : Range.word s j ≤ Range.extent s view) : Bounded view (bounds.insert j) s := by
+  intro k member
+  rcases List.mem_insert_iff.mp member with rfl | old
+  · exact fresh
+  · exact keep k old
+
+private theorem kept_operation (h : Bounded view bounds s) (raw : runOp policy s m op = .ok out) :
+    Bounded view (keptBounds view bounds out.ok op) out.slots := by
+  unfold keptBounds
+  cases known : Range.writtenSlots out.ok op with
+  | none => simp [Bounded]
+  | some changed =>
+    simp only [known]
+    split
+    · simp [Bounded]
+    · rename_i stable
+      intro j member
+      obtain ⟨old,unwritten⟩ := List.mem_filter.mp member
+      have untouched : j ∉ changed := by simpa [List.contains_iff_mem] using unwritten
+      obtain ⟨len,idx,_,_,_⟩ := Range.run_permits (⟨view,j,j⟩ : Range.Rule) raw
+      have sameLen : (Range.Rule.effect ⟨view,j,j⟩ out.ok op).sameLength = true := by
+        cases op <;> simp_all [Range.Rule.effect,Range.Rule.writes,Range.writtenSlots,List.contains_iff_mem]
+      have sameIdx : (Range.Rule.effect ⟨view,j,j⟩ out.ok op).sameIndex = true := by
+        cases op <;> simp_all [Range.Rule.effect,Range.Rule.writes,Range.writtenSlots,List.contains_iff_mem]
+      simp only [Range.project] at len idx
+      rw [idx sameIdx,len sameLen]
+      exact h j old
+
+private theorem bounded_operation (h : Bounded view bounds s) (raw : runOp policy s m op = .ok out) :
+    Bounded view (boundedAfter view bounds out.ok op) out.slots := by
+  have keep := kept_operation h raw
+  cases op with
+  | len d src =>
+    simp only [boundedAfter]
+    split
+    · rename_i used
+      obtain ⟨source,different⟩ := Bool.and_eq_true_iff.mp used
+      have source := beq_iff_eq.mp source
+      have different := bne_iff_ne.mp different
+      subst src
+      apply bounded_insert keep
+      obtain ⟨n,read,done⟩ := bind_ok raw
+      cases done
+      rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm different))]
+      exact Nat.le_trans (Range.set_word_le d _) (Range.measured_le read)
+    · exact keep
+  | set d arg =>
+    cases arg with
+    | lit => exact keep
+    | reg src =>
+      simp only [boundedAfter]
+      split
+      · rename_i used
+        obtain ⟨different,source⟩ := Bool.and_eq_true_iff.mp used
+        have different := bne_iff_ne.mp different
+        apply bounded_insert keep
+        obtain ⟨v,read,done⟩ := bind_ok raw
+        cases done
+        rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm different))]
+        exact Nat.le_trans (Range.set_word_le d _) (by simpa [Range.seen read] using h src (List.contains_iff_mem.mp source))
+      · exact keep
+  | cmp fn a b =>
+    cases fn <;> cases a <;> cases b <;> try exact keep
+    rename_i a b
+    obtain ⟨same,x,y,rx,ry,result⟩ := comparison raw
+    simp only [boundedAfter]
+    cases taken : out.ok
+    · simp only [Bool.false_eq_true,if_false]
+      split
+      · rename_i used
+        apply bounded_insert keep
+        have order : ¬x < y := of_decide_eq_false (result.symm.trans taken)
+        have le := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp order)
+        rw [same,Range.seen ry]
+        exact Nat.le_trans le (by simpa [Range.seen rx] using h a (List.contains_iff_mem.mp used))
+      · exact keep
+    · simp only [if_true]
+      split
+      · rename_i used
+        apply bounded_insert keep
+        have lt : x < y := of_decide_eq_true (result.symm.trans taken)
+        rw [same,Range.seen rx]
+        exact Nat.le_trans (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp lt))
+          (by simpa [Range.seen ry] using h b (List.contains_iff_mem.mp used))
+      · exact keep
+  | _ => exact keep
+
+private theorem bounded_call (h : Bounded view bounds s)
+    (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    Bounded view (boundedAfter view bounds ok (.call name types args windows)) t := by
+  change Bounded view (if view ∈ args then [] else bounds.filter (!args.contains ·)) t
+  split
+  · simp [Bounded]
+  · rename_i stable
+    intro j member
+    obtain ⟨old,unwritten⟩ := List.mem_filter.mp member
+    have untouched : j ∉ args := by simpa [List.contains_iff_mem] using unwritten
+    rw [Range.word_eq (same j untouched),Range.extent_eq (same view stable)]
+    exact h j old
+
+private theorem zero_operation {r : Rule} (h : zero = true → Range.word s r.index = 0)
+    (raw : runOp policy s m op = .ok out) :
+    r.zeroAfter zero out.ok op = true → Range.word out.slots r.index = 0 := by
+  intro hit
+  rcases Bool.or_eq_true_iff.mp hit with fresh | kept
+  · cases op <;> simp only [zeroAssigned] at fresh <;> try contradiction
+    case set d a =>
+      cases a with
+      | reg => contradiction
+      | lit w =>
+        obtain ⟨dest,value⟩ := Bool.and_eq_true_iff.mp fresh
+        have dest := beq_iff_eq.mp dest
+        have value := beq_iff_eq.mp value
+        subst d; subst w
+        obtain ⟨v,read,done⟩ := bind_ok raw
+        change Except.ok 0 = _ at read
+        cases read; cases done
+        exact Nat.le_zero.mp (Range.set_word_le (s := s) r.index 0)
+  · obtain ⟨stable,old⟩ := Bool.and_eq_true_iff.mp kept
+    obtain ⟨_,same,_,_,_⟩ := Range.run_permits r.cursor raw
+    simp only [Range.project,Rule.cursor] at same
+    rw [same stable]
+    exact h old
+
+private theorem zero_call {r : Rule} (h : zero = true → Range.word s r.index = 0)
+    (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    r.zeroAfter zero ok (.call name types args windows) = true → Range.word t r.index = 0 := by
+  intro hit
+  have kept : (!args.contains r.index && zero) = true := hit
+  obtain ⟨stable,old⟩ := Bool.and_eq_true_iff.mp kept
+  have untouched : r.index ∉ args := by simpa [List.contains_iff_mem] using stable
+  rw [Range.word_eq (same _ untouched)]
+  exact h old
+
+private structure Observed (r : Rule) (f : Observations) (s : Slots) : Prop where
+  remaining : Valid r f.remaining s
+  bounded : Bounded r.view f.bounded s
+  cursorZero : f.cursorZero = true → Range.word s r.index = 0
+
+private theorem refresh_sound (h : Observed r f s) : Valid r (r.refresh f) s := by
+  refine ⟨?_,?_,h.remaining.room,h.remaining.wide,h.remaining.one⟩
+  · intro hit
+    rcases Bool.or_eq_true_iff.mp hit with old | fresh
+    · exact h.remaining.cap old
+    · exact h.bounded _ (List.contains_iff_mem.mp fresh)
+  · intro hit
+    rcases Bool.or_eq_true_iff.mp hit with old | zero
+    · exact h.remaining.ordered old
+    · rw [h.cursorZero zero]
+      exact Nat.zero_le _
+
+private theorem intersect_right (h : Observed r b s) : Observed r (intersect a b) s := by
+  refine ⟨join_right h.remaining,?_,fun hit => h.cursorZero (Bool.and_eq_true_iff.mp hit).2⟩
+  intro j member
+  exact h.bounded j (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+
+private theorem normalize_sound (h : Observed r f s) : Observed r (r.normalize f) s :=
+  ⟨refresh_sound h,h.bounded,h.cursorZero⟩
 
 private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.room].Nodup)
     (h : Valid r f s) (which : Action r op ok) (ran : runOp policy s m op = .ok out)
@@ -168,18 +331,33 @@ private theorem call_preserves (h : Valid r f s) (same : ∀ i, i ∉ args → t
   change Valid r (preserve f (r.cursor.writes args) (r.margin.writes args)) t
   exact preserve_sound h (Range.writes same) (Range.writes same)
 
-private theorem edge_valid (c : Certificate p) (fit : Valid c.rule f s)
+private theorem advance_operation (distinct : [r.view,r.index,r.limit,r.room].Nodup)
+    (h : Observed r f s) (raw : runOp policy s m op = .ok out) :
+    Observed r (r.advance op out.ok f) out.slots :=
+  normalize_sound ⟨operation distinct (refresh_sound h) raw,bounded_operation h.bounded raw,
+    zero_operation h.cursorZero raw⟩
+
+private theorem advance_call (h : Observed r f s) (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    Observed r (r.advance (.call name types args windows) ok f) t :=
+  normalize_sound ⟨call_preserves (name := name) (types := types) (windows := windows) (ok := ok)
+    (refresh_sound h) same,
+    bounded_call (name := name) (types := types) (windows := windows) (ok := ok) h.bounded same,
+    zero_call (name := name) (types := types) (windows := windows) (ok := ok) h.cursorZero same⟩
+
+private theorem edge_valid (c : Certificate p) (fit : Observed c.rule f s)
     (step : Range.RawStep p policy pc s dst t) :
-    ∃ out, (dst,out) ∈ c.rule.edges p pc f ∧ Valid c.rule out t := by
+    ∃ out, (dst,out) ∈ c.rule.edges p pc f ∧ Observed c.rule out t := by
   cases step with
   | jump atPC => exact ⟨f,by simp [Rule.edges,atPC],fit⟩
   | @op m instr out yes no atPC executed =>
-    refine ⟨_,?_,operation c.distinct fit executed⟩
+    refine ⟨c.rule.advance instr out.ok f,?_,advance_operation c.distinct fit executed⟩
     cases h : out.ok <;> simp [Rule.edges,atPC,h]
   | @windowRefused _ name types args w ws yes atPC =>
-    exact ⟨c.rule.transfer (.call name types args (w :: ws)) false f,by simp [Rule.edges,atPC],call_preserves fit (fun _ _ => rfl)⟩
+    exact ⟨c.rule.advance (.call name types args (w :: ws)) false f,by simp [Rule.edges,atPC],
+      advance_call fit (fun _ _ => rfl)⟩
   | @call yes no args name types windows atPC ok returned =>
-    refine ⟨c.rule.transfer (.call name types args windows) ok f,?_,call_preserves fit (Range.call_other _ returned _)⟩
+    refine ⟨c.rule.advance (.call name types args windows) ok f,?_,
+      advance_call fit (Range.call_other _ returned args)⟩
     cases ok <;> simp [Rule.edges,atPC]
 
 private theorem history_visit (h : History prog policy proc start pc s) :
@@ -193,10 +371,11 @@ private theorem history_visit (h : History prog policy proc start pc s) :
 
 private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
     (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
-  have init : Valid c.rule {} start := by constructor <;> simp
+  have init : Observed c.rule {} start := ⟨by constructor <;> simp,by simp [Bounded],by simp⟩
   obtain ⟨facts,found,h⟩ := Optimize.facts_on_visit c.closed init
-    (fun eq v => beq_iff_eq.mp eq ▸ join_right v) (fun v e => edge_valid c v e) (history_visit trace)
+    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (history_visit trace)
   change (c.table[pc]?).join = some facts at found
+  have h := refresh_sound h
   simp only [Certificate.admits,found,Option.any_some,Bool.and_eq_true_iff,Bool.or_eq_true_iff,beq_iff_eq] at admit
   obtain ⟨⟨rfl,rfl⟩,cap,wide | one⟩ := admit
   · obtain ⟨rfl,v⟩ := wide

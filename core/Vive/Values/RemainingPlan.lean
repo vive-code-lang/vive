@@ -70,20 +70,70 @@ protected def Action.apply (r : Rule) (base f : Facts) {op ok} : Action r op ok 
 protected def Rule.transfer (r : Rule) (op : Op) (ok : Bool) (f : Facts) : Facts :=
   (r.action op ok).apply r (preserve f (r.cursor.effect ok op) (r.margin.effect ok op)) f
 
-protected def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Facts) :=
+/-- Scalar upper bounds relative to this rule's view. Copies and unsigned
+    comparison edges can carry a measured extent to a different loop limit. -/
+protected def keptBounds (view : Nat) (bounds : List Nat) (ok : Bool) (op : Op) : List Nat :=
+  match Range.writtenSlots ok op with
+  | some changed => if view ∈ changed then [] else bounds.filter (!changed.contains ·)
+  | none => []
+
+open Vive.Values.Remaining (keptBounds)
+
+protected def boundedAfter (view : Nat) (bounds : List Nat) (ok : Bool) (op : Op) : List Nat :=
+  let kept := keptBounds view bounds ok op
+  match op with
+  | .len d src => if src == view && d != view then kept.insert d else kept
+  | .set d (.reg src) => if d != view && bounds.contains src then kept.insert d else kept
+  | .cmp .lt (.reg a) (.reg b) =>
+    if ok then (if bounds.contains b then kept.insert a else kept)
+    else (if bounds.contains a then kept.insert b else kept)
+  | _ => kept
+
+protected def zeroAssigned (index : Nat) : Op → Bool
+  | .set d (.lit w) => d == index && w == 0
+  | _ => false
+
+open Vive.Values.Remaining (zeroAssigned)
+
+protected def Rule.zeroAfter (r : Rule) (zero ok : Bool) (op : Op) :=
+  zeroAssigned r.index op || (r.cursor.effect ok op).sameIndex && zero
+
+structure Observations where
+  remaining : Facts := {}
+  bounded : List Nat := []
+  cursorZero : Bool := false
+  deriving DecidableEq, Inhabited
+
+protected def intersect (x y : Observations) : Observations :=
+  ⟨join x.remaining y.remaining, x.bounded.filter y.bounded.contains, x.cursorZero && y.cursorZero⟩
+
+open Vive.Values.Remaining (intersect boundedAfter)
+
+protected def Rule.refresh (r : Rule) (f : Observations) : Facts :=
+  { f.remaining with cap := f.remaining.cap || f.bounded.contains r.limit,
+                     ordered := f.remaining.ordered || f.cursorZero }
+
+protected def Rule.normalize (r : Rule) (f : Observations) : Observations :=
+  { f with remaining := r.refresh f }
+
+protected def Rule.advance (r : Rule) (op : Op) (ok : Bool) (f : Observations) : Observations :=
+  r.normalize ⟨r.transfer op ok (r.refresh f), boundedAfter r.view f.bounded ok op,r.zeroAfter f.cursorZero ok op⟩
+
+protected def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Observations) :=
   match p.code[pc]? with
   | some (.jump dst) => [(dst,f)]
-  | some (.step op yes no) => [(yes,r.transfer op true f),(no,r.transfer op false f)]
+  | some (.step op yes no) => [(yes,r.advance op true f),(no,r.advance op false f)]
   | _ => []
 
 structure Certificate (proc : CheckedProc) where
   rule : Rule
   distinct : [rule.view,rule.index,rule.limit,rule.room].Nodup
-  table : Array (Option Facts)
-  closed : Optimize.forward proc.code.size {} join (rule.edges proc) = some table
+  table : Array (Option Observations)
+  closed : Optimize.forward proc.code.size {} intersect (rule.edges proc) = some table
 
 protected def Certificate.admits (c : Certificate proc) (pc view index width : Nat) :=
-  view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun f =>
+  view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun observations =>
+    let f := c.rule.refresh observations
     f.cap && ((width == c.rule.width && f.wide) || (width == 1 && f.one))
 
 abbrev Plan (proc : CheckedProc) := List (Certificate proc)
@@ -98,10 +148,31 @@ private def access : Instr → Option (Nat × Nat × Nat)
     some (view,i,layout.bytes)
   | _ => none
 
+/-- Discovery ignores control flow and invalidation. Every supported way to
+    inherit a measured bound adds an edge; only the certificate can admit use. -/
+private def reachableLimits (links : Std.HashMap Nat (List Nat)) (seeds : List Nat)
+    (slots : Nat) : Std.HashSet Nat := Id.run do
+  let mut reached : Std.HashSet Nat := {}
+  let mut pending := []
+  for seed in seeds do
+    unless reached.contains seed do
+      reached := reached.insert seed
+      pending := seed :: pending
+  -- Checked registers are slots, and each enters the worklist only once.
+  for _ in [:slots] do
+    let next :: rest := pending | break
+    pending := rest
+    for dest in links.getD next [] do
+      unless reached.contains dest do
+        reached := reached.insert dest
+        pending := dest :: pending
+  return reached
+
 def analyze (p : CheckedProc) : Plan p := Id.run do
   let mut uses := #[]
   let mut subs : Std.HashMap Nat (List (Nat × Nat)) := {}
-  let mut lengths : Std.HashSet (Nat × Nat) := {}
+  let mut measured : Std.HashMap Nat (List Nat) := {}
+  let mut links : Std.HashMap Nat (List Nat) := {}
   let mut tests : Std.HashSet (Nat × Nat) := {}
   for pc in [:p.code.size] do
     let ins := p.code[pc]!
@@ -109,20 +180,28 @@ def analyze (p : CheckedProc) : Plan p := Id.run do
     match ins with
     | .step (.bin .sub rem (.reg n) (.reg i)) .. =>
       subs := subs.insert i ((rem,n) :: subs.getD i [])
-    | .step (.len n view) .. => lengths := lengths.insert (n,view)
+    | .step (.len n view) .. => measured := measured.alter view fun prev => n :: prev.getD []
+    | .step (.set dst (.reg src)) .. => links := links.alter src fun prev => dst :: prev.getD []
+    | .step (.cmp .lt (.reg a) (.reg b)) .. =>
+      links := links.alter a fun prev => b :: prev.getD []
+      links := links.alter b fun prev => a :: prev.getD []
     | .step (.cmp .le (.lit k) (.reg rem)) .. | .step (.cmp .lt (.reg rem) (.lit k)) .. =>
       tests := tests.insert (rem,k.toNat)
     | _ => pure ()
   if uses.isEmpty || subs.isEmpty || tests.isEmpty then return []
+  let mut limits : Std.HashMap Nat (Std.HashSet Nat) := {}
+  for (_,view,_,width) in uses do
+    if width > 1 && !limits.contains view then
+      limits := limits.insert view (reachableLimits links (measured.getD view []) p.decl.slots.length)
   let mut rules : List Rule := []
   for (_,view,i,width) in uses do
     if width > 1 then
       for (rem,n) in subs.getD i [] do
-        if lengths.contains (n,view) && tests.contains (rem,width) then
+        if (limits[view]?).any (·.contains n) && tests.contains (rem,width) then
           rules := rules.insert ⟨view,i,n,rem,width⟩
   return rules.filterMap fun r => do
     if h : [r.view,r.index,r.limit,r.room].Nodup then
-      match closed : Optimize.forward p.code.size {} join (r.edges p) with
+      match closed : Optimize.forward p.code.size {} intersect (r.edges p) with
       | some table =>
         let c : Certificate p := ⟨r,h,table,closed⟩
         guard <| uses.any fun (pc,v,i,w) => c.admits pc v i w
