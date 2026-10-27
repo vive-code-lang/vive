@@ -1,0 +1,531 @@
+{
+  "public_vive_base": "4437e901d9975a1a5adaf8e829efef90df9e23be",
+  "additional_public_vive_base_qualified": "27cf85e1d3bbd1092e38ed1a67d85eb7cb44d90e",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ffmpeg_release": "8.1.1",
+  "platform": "Linux x86-64, little-endian",
+  "toolchain": {
+    "vive": "nativeC",
+    "lean": "4.19.0",
+    "provider_c": [
+      "Clang 18.1.3",
+      "GCC 13.3"
+    ],
+    "stock_c": [
+      "GCC 13.3",
+      "Clang 18.1.3"
+    ]
+  },
+  "qualification": {
+    "tool_runs": [
+      "ordinary",
+      "AddressSanitizer and UndefinedBehaviorSanitizer with recovery disabled"
+    ],
+    "sanitized_objects": "Generated Vive functions, the registered libavutil/rational.c object and the public C API driver. Other linked FFmpeg library objects came from the ordinary stock build.",
+    "configured_tools": "FFmpeg and FFprobe built from the pinned source with --enable-libvive-rational. All twelve rawvideo file/pipe and three physical registered cases also passed this freshly configured pair.",
+    "gcc_provider": "At the primary base the entire provider was also compiled with GCC 13.3, linked into genuine FFmpeg and FFprobe against an absolute source path, and passed the ordinary and sanitizer API, flag and twelve media cases.",
+    "configured_off": "The same patched upstream source configured with --disable-libvive-rational also passed the rational self-test and all 15 media comparisons. Its rational.o has no checked imports.",
+    "source_controls": "Five independently built ordinary tools use one changed Vive operation each. Both ordinary and sanitized production tools were compared against unmodified stock."
+  },
+  "checked_surface": {
+    "always_checked": [
+      "av_reduce",
+      "av_mul_q",
+      "av_div_q",
+      "av_add_q",
+      "av_sub_q",
+      "av_nearer_q",
+      "av_find_nearest_q_idx",
+      "av_gcd_q",
+      "av_q2intfloat"
+    ],
+    "default_environment_checked": "av_d2q",
+    "native": [
+      "C ABI construction and public nearest-list sentinel scan",
+      "foreign-thread av_d2q fallback",
+      "header-inline av_make_q, av_cmp_q, av_inv_q and av_q2d"
+    ]
+  },
+  "public_api": {
+    "individual_calls_per_run": 133119,
+    "stock_binary32_differences_gcc": 0,
+    "stock_binary32_differences_clang": 5,
+    "cases": {
+      "reductions": 21848,
+      "arithmetic_tuples": 12401,
+      "binary64_conversions": 12592,
+      "binary32_encodings": 20049,
+      "nearest_comparisons": 20968,
+      "terminated_lists": 1002,
+      "rational_gcds": 7056,
+      "exact_fractions_independently_checked": 399,
+      "exact_distance_comparisons": 1000,
+      "checked_gcd_both_denominators_zero": [
+        11,
+        13
+      ],
+      "seed": 4625223
+    },
+    "clang_binary32_signed_edges": [
+      {
+        "numerator": -2147483648,
+        "denominator": -2147483647,
+        "stock_bits": 3212836864,
+        "checked_bits": 4286578688
+      },
+      {
+        "numerator": -2147483648,
+        "denominator": -1,
+        "stock_bits": 3472883712,
+        "checked_bits": 4269801472
+      },
+      {
+        "numerator": -2147483648,
+        "denominator": 1,
+        "stock_bits": 3472883712,
+        "checked_bits": 4269801472
+      },
+      {
+        "numerator": -2147483648,
+        "denominator": 2,
+        "stock_bits": 3464495104,
+        "checked_bits": 4269801472
+      },
+      {
+        "numerator": -2147483648,
+        "denominator": 2147483647,
+        "stock_bits": 3212836864,
+        "checked_bits": 4286578688
+      }
+    ]
+  },
+  "floating_environment": {
+    "binary64_sticky_flag_comparisons": 12592,
+    "native_thread_modes": [
+      {
+        "environment": "nearest",
+        "checked_export_accepted": true,
+        "cleared_or_preserved_flags_match": true
+      },
+      {
+        "environment": "down",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "up",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "toward zero",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "flush-to-zero",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "denormals-are-zero",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "both flush modes",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "x87-only downward",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "MXCSR-only downward",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "x87 invalid trap unmasked",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      },
+      {
+        "environment": "MXCSR invalid trap unmasked",
+        "checked_export_accepted": false,
+        "cleared_or_preserved_flags_match": true,
+        "refused_output_sentinels_intact": true
+      }
+    ],
+    "little_and_big_endian_list_cases": 1002
+  },
+  "ffmpeg_object_imports": [
+    "vive_av_add_q",
+    "vive_av_d2q",
+    "vive_av_div_q",
+    "vive_av_find_nearest_q_idx",
+    "vive_av_gcd_q",
+    "vive_av_mul_q",
+    "vive_av_nearer_q",
+    "vive_av_q2intfloat",
+    "vive_av_reduce",
+    "vive_av_sub_q"
+  ],
+  "file_pipe": [
+    {
+      "rate": "30000:1001",
+      "input": "file",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "30000:1001",
+      "input": "pipe",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "60000:2002",
+      "input": "file",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "60000:2002",
+      "input": "pipe",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "24000/1001",
+      "input": "file",
+      "r_frame_rate": "24000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/24000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "24000/1001",
+      "input": "pipe",
+      "r_frame_rate": "24000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/24000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "25",
+      "input": "file",
+      "r_frame_rate": "25/1",
+      "avg_frame_rate": "0/0",
+      "time_base": "1/25",
+      "packets": 7,
+      "framecrc_bytes": 517
+    },
+    {
+      "rate": "25",
+      "input": "pipe",
+      "r_frame_rate": "25/1",
+      "avg_frame_rate": "0/0",
+      "time_base": "1/25",
+      "packets": 7,
+      "framecrc_bytes": 517
+    },
+    {
+      "rate": "1001:30000",
+      "input": "file",
+      "r_frame_rate": "1001/30000",
+      "avg_frame_rate": "1001/30000",
+      "time_base": "30000/1001",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "1001:30000",
+      "input": "pipe",
+      "r_frame_rate": "1001/30000",
+      "avg_frame_rate": "1001/30000",
+      "time_base": "30000/1001",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "1.5",
+      "input": "file",
+      "r_frame_rate": "3/2",
+      "avg_frame_rate": "3/2",
+      "time_base": "2/3",
+      "packets": 7,
+      "framecrc_bytes": 516
+    },
+    {
+      "rate": "1.5",
+      "input": "pipe",
+      "r_frame_rate": "3/2",
+      "avg_frame_rate": "3/2",
+      "time_base": "2/3",
+      "packets": 7,
+      "framecrc_bytes": 516
+    }
+  ],
+  "registered": [
+    {
+      "command": "IRCAM sample rate",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "44101",
+        "-ac",
+        "1",
+        "-i",
+        "pipe:0",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "ircam",
+        "pipe:1"
+      ],
+      "output_bytes": 3072,
+      "changed_sample_rate_bits": 1194083585,
+      "stock_sample_rate_bits": 1194083584
+    },
+    {
+      "command": "untile filter time base",
+      "argv": [
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "yuv420p",
+        "-video_size",
+        "16x16",
+        "-framerate",
+        "29:1",
+        "-i",
+        "pipe:0",
+        "-threads",
+        "1",
+        "-vf",
+        "untile=2x2",
+        "-fps_mode",
+        "passthrough",
+        "-enc_time_base",
+        "filter",
+        "-c:v",
+        "rawvideo",
+        "-f",
+        "framecrc",
+        "pipe:1"
+      ],
+      "output_bytes": 1736,
+      "stock_time_base": "#tb 0: 1/116",
+      "changed_time_base": "#tb 0: 1/58"
+    },
+    {
+      "command": "MPEG frame-rate selection",
+      "argv": [
+        "-f",
+        "rawvideo",
+        "-pixel_format",
+        "yuv420p",
+        "-video_size",
+        "16x16",
+        "-framerate",
+        "29:1",
+        "-i",
+        "pipe:0",
+        "-threads",
+        "1",
+        "-c:v",
+        "mpeg1video",
+        "-q:v",
+        "3",
+        "-f",
+        "mpeg1video",
+        "pipe:1"
+      ],
+      "output_bytes": 2468,
+      "stock_sequence_frame_rate_code": 4,
+      "changed_sequence_frame_rate_code": 1
+    }
+  ],
+  "rawvideo_source_controls": {
+    "integer": {
+      "rate": "30000:1001",
+      "stock_time_base": "1001/30000",
+      "mutated_time_base": "1001/30001",
+      "ffprobe_field": "time_base",
+      "ffmpeg_field": "framecrc #tb"
+    },
+    "binary64": {
+      "rate": "1.5",
+      "stock_time_base": "2/3",
+      "mutated_time_base": "1/1"
+    }
+  },
+  "standalone_and_timestamp": {
+    "timestamp_calls": 935090,
+    "wide_integer_oracle": 266160,
+    "timestamp_refusals": 7,
+    "stable_chain_updates": 13810,
+    "standalone_file_pipe_observations": 8,
+    "standalone_packet_rows": 346
+  },
+  "upstream": {
+    "rational_self_test_exit": 0,
+    "rational_self_test_diagnostics": 0,
+    "configured_fate_libavutil_targets": [
+      "adler32",
+      "aes",
+      "aes_ctr",
+      "audio_fifo",
+      "avstring",
+      "base64",
+      "blowfish",
+      "bprint",
+      "camellia",
+      "cast5",
+      "channel_layout",
+      "color_utils",
+      "cpu",
+      "cpu_init",
+      "crc",
+      "des",
+      "dict",
+      "display",
+      "encryption-info",
+      "eval",
+      "fifo",
+      "hash",
+      "hmac",
+      "imgutils",
+      "integer",
+      "lfg",
+      "md5",
+      "murmur3",
+      "opt",
+      "parseutils",
+      "pixfmt_best",
+      "random_seed",
+      "ripemd",
+      "sha",
+      "sha512",
+      "side_data_array",
+      "tea",
+      "tree",
+      "twofish",
+      "uuid",
+      "xtea"
+    ]
+  },
+  "native_upward_rounding": {
+    "inputs": [
+      {
+        "binary64_bits": "3fffffffffffffff",
+        "max_denominator": 1,
+        "rounding": "upward",
+        "numerator": 2,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "3fffffffffffffff",
+        "max_denominator": 31,
+        "rounding": "upward",
+        "numerator": 2,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "3fffffffffffffff",
+        "max_denominator": 1001000,
+        "rounding": "upward",
+        "numerator": 2,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "3fffffffffffffff",
+        "max_denominator": 2147483647,
+        "rounding": "upward",
+        "numerator": 2,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "41dfffffffffffff",
+        "max_denominator": 1,
+        "rounding": "upward",
+        "numerator": -2147483648,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "41dfffffffffffff",
+        "max_denominator": 31,
+        "rounding": "upward",
+        "numerator": -2147483648,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "41dfffffffffffff",
+        "max_denominator": 1001000,
+        "rounding": "upward",
+        "numerator": -2147483648,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      },
+      {
+        "binary64_bits": "41dfffffffffffff",
+        "max_denominator": 2147483647,
+        "rounding": "upward",
+        "numerator": -2147483648,
+        "denominator": 1,
+        "preserved_rounding": true,
+        "raised_invalid": true,
+        "observed_x86_exception_flags": 33
+      }
+    ],
+    "affected_source": "The pinned C fallback can round two finite inputs to 2^63 under FE_UPWARD. The provider-only fallback raises FE_INVALID and uses INT64_MIN before passing the numerator to av_reduce. All eight public rows and exception flags matched both stock compilers."
+  },
+  "scope": "Focused Linux rational provider, shared timestamp/standalone consumers and configured libavutil FATE. Other libraries, external media FATE, other hosts and performance are outside this qualification."
+}
