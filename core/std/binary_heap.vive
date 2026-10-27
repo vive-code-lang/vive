@@ -290,3 +290,104 @@ empty:
   drop cells
   return err
 end
+
+# A peek guard owns the heap until it is released, popped or opened for an edit.
+# Reading through the guard leaves the maximum in its original position.
+resource HeapPeekMut<T> heap:BinaryHeap<T>
+
+proc heap_peek_mut<T> in heap:BinaryHeap<T> guard?:HeapPeekMut<T> ok guard err heap
+  locals n:word
+  call heap_len<T> heap n else empty
+  eq n 0 -> empty open
+open:
+  pack guard heap
+  return ok
+empty:
+  return err
+end
+
+proc heap_peek_mut_get<T> in guard:ref<HeapPeekMut<T>> item?:ref<T>@guard ok guard item err guard
+  locals heap:ref<BinaryHeap<T>>
+  ref.field heap guard heap
+  call heap_peek<T> heap item else empty
+  drop heap
+  return ok
+empty:
+  drop heap
+  return err
+end
+
+proc heap_peek_mut_release<T> in guard:HeapPeekMut<T> heap?:BinaryHeap<T> ok heap err guard
+  unpack guard heap
+  return ok
+end
+
+proc heap_peek_mut_pop<T:ord> in guard:HeapPeekMut<T> heap?:BinaryHeap<T> item?:T ok heap item err guard
+  unpack guard heap
+  call heap_pop<T> heap item else empty
+  return ok
+empty:
+  pack guard heap
+  return err
+end
+
+# The ticket owns the original allocation with its root moved to the caller.
+# Finishing it either fills that vacancy or removes the root from the heap.
+resource HeapRootEdit<T> cursor:compact<T>
+
+proc heap_peek_mut_edit<T> in guard:HeapPeekMut<T> edit?:HeapRootEdit<T> item?:T ok edit item err guard
+  locals heap:BinaryHeap<T> cells:buffer<T> cursor:compact<T>
+  unpack guard heap
+  unpack heap cells
+  compact.open cursor cells
+  compact.next cursor item else empty
+  pack edit cursor
+  return ok
+empty:
+  compact.close cells cursor else empty
+  pack heap cells
+  pack guard heap
+  return err
+end
+
+private proc heap_close_root<T:ord> in cursor:compact<T> heap?:BinaryHeap<T> ok heap err cursor
+  locals cells:buffer<T> first:word size:word root:word
+  compact.close cells cursor else open
+  buffer.len size cells
+  set first 0
+  set root 0
+repair:
+  call heap_sift_range<T> cells first size root -> done repair
+done:
+  pack heap cells
+  return ok
+open:
+  return err
+end
+
+proc heap_edit_close<T:ord> in edit:HeapRootEdit<T> item:T heap?:BinaryHeap<T> ok heap err edit item
+  locals cursor:compact<T>
+  unpack edit cursor
+  compact.keep cursor item else refused
+close:
+  call heap_close_root<T> cursor heap -> done close
+done:
+  return ok
+refused:
+  pack edit cursor
+  return err
+end
+
+proc heap_edit_pop<T:ord> in edit:HeapRootEdit<T> heap?:BinaryHeap<T> ok heap err edit
+  locals cursor:compact<T> last:T
+  unpack edit cursor
+  compact.next_back cursor last else close
+fill:
+  compact.keep cursor last -> close fill
+close:
+  call heap_close_root<T> cursor heap else refused
+  return ok
+refused:
+  pack edit cursor
+  return err
+end

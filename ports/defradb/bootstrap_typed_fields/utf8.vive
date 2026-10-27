@@ -1,0 +1,55 @@
+import storage
+
+# Validate complete UTF-8 scalars before accepting bytes as text.
+proc valid_utf8 in src:bytes ok = err =
+  locals size:word i:word byte:word point:word minimum:word remaining:word
+  bytes.len size src
+  set i 0
+next:
+  lt i size else done
+  bytes.load byte src i else invalid
+  add i i 1
+  lt byte 128 -> next multibyte
+multibyte:
+  lt byte 194 -> invalid length
+length:
+  lt byte 224 -> two larger
+two:
+  and point byte 31
+  set minimum 128
+  set remaining 1
+  jump tail
+larger:
+  lt byte 240 -> three four
+three:
+  and point byte 15
+  set minimum 2048
+  set remaining 2
+  jump tail
+four:
+  lt byte 245 else invalid
+  and point byte 7
+  set minimum 65536
+  set remaining 3
+tail:
+  bytes.load byte src i else invalid
+  lt byte 128 -> invalid upper
+upper:
+  lt byte 192 else invalid
+  shl point point 6
+  and byte byte 63
+  add point point byte
+  add i i 1
+  sub remaining remaining 1
+  eq remaining 0 -> scalar tail
+scalar:
+  le minimum point else invalid
+  le point 0x10ffff else invalid
+  lt point 0xd800 -> next surrogate
+surrogate:
+  lt point 0xe000 -> invalid next
+done:
+  return ok
+invalid:
+  return err
+end

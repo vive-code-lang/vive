@@ -1,0 +1,87 @@
+import storage
+import collections.vive
+
+private proc first_field in registry:Registry selector:word handle:word result?:word ok = result err =
+  locals view:ref<Registry> field:word
+  set field 0
+  ref.local view registry
+  call collection_get view selector handle field result else missing
+  drop view
+  return ok
+missing:
+  drop view
+  return err
+end
+
+private proc check_bit in mask:word actual:word wanted:word ok = err =
+  shl mask mask 1
+  eq actual wanted else done
+  add mask mask 1
+done:
+  return ok
+end
+
+# Each observation comes from one registry while both collections keep the same local handle.
+proc history in initial:word sibling:word updated:word reused:word which:word result?:word ok = result err =
+  locals registry:Registry input:owner left:word right:word row:word before:word edited:word peer:word after_delete:word last:word unexpected:word mask:word observations:owner
+  set left 0
+  set right 1
+  set row 0
+  call registry_create registry else failed
+  call collection_create registry left else drop_registry
+  call collection_create registry right else drop_registry
+  owner.from input initial else drop_registry
+  call collection_insert registry left row input else drop_both
+  owner.store input 0 sibling else drop_both
+  call collection_insert registry right row input else drop_both
+  call first_field registry left row before else drop_both
+  owner.store input 0 updated else drop_both
+  call collection_update registry left row input else drop_both
+  owner.store input 0 reused else drop_both
+  call first_field registry left row edited else drop_both
+  call first_field registry right row peer else drop_both
+  call collection_delete registry right row else drop_both
+  call first_field registry right row unexpected -> drop_both absent
+absent:
+  call collection_update registry right row input -> drop_both still_absent
+still_absent:
+  call collection_delete registry right row -> drop_both reusable
+reusable:
+  call first_field registry left row after_delete else drop_both
+  call collection_insert registry right row input else drop_both
+  drop input
+  call first_field registry right row last else drop_registry
+  drop registry
+  set mask 0
+  call check_bit mask before initial else failed
+  call check_bit mask edited updated else failed
+  call check_bit mask peer sibling else failed
+  call check_bit mask after_delete updated else failed
+  call check_bit mask last reused else failed
+  owner.from observations before edited peer after_delete last mask else failed
+  owner.load result observations which else no_observation
+  drop observations
+  return ok
+no_observation:
+  drop observations
+  return err
+drop_both:
+  drop input
+drop_registry:
+  drop registry
+failed:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals first:word second:word changed:word reused:word all:word
+  set first 11
+  set second 29
+  set changed 41
+  set reused 83
+  set all 5
+  call history first second changed reused all result else failed
+  return ok
+failed:
+  return err
+end

@@ -1,0 +1,9 @@
+import jobs.vive
+
+proc heap_edit_clock in n:word mode:word result?:word ok = result err =
+  locals steps:word seed:word
+  set seed 7
+  select.eq steps mode 5 0 n
+  call heap_edit_run n steps mode seed result ?
+  return ok
+end

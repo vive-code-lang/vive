@@ -73,6 +73,18 @@ def word_cases():
                     after[1] = out = 17
         yield name,original,mode,value,out,bytes(after)
 
+    for n, mode, value in itertools.product((0, 1, 2, 3), (0, 1), (0, 255, 256, 65535, MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        out = None
+        if n:
+            after[0] = value & 255
+            if mode == 0:
+                out = after[0]
+            elif n >= 2 and value <= 255:
+                after[1] = out = value
+        yield "word_defined",original,mode,value,out,bytes(after)
+
 def check(core,cc,work,source,rows):
     encode = lambda data: ",".join(map(str,data)) or "-"
     record = work/"cases"

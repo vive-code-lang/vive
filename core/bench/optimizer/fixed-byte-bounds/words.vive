@@ -77,3 +77,17 @@ done:
   set out value
   return ok
 end
+
+# The first store has a bounded definition. The second reuses the slot for an unrestricted input.
+proc word_defined in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals byte:word
+  and byte value 255
+  bytes.store src 0 byte ?
+  eq mode 0 -> done replace
+replace:
+  set byte value
+  bytes.store src 1 byte ?
+done:
+  set out byte
+  return ok
+end

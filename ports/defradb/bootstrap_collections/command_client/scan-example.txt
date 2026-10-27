@@ -1,0 +1,18 @@
+collection 0
+collection 1
+insert 0 1 1 29
+insert 0 0 0 0
+insert 1 0 0 71
+scan 0 0 1
+scan 0 0 2
+scan-eq 0 0 1 1 29
+scan-eq 0 0 1 2 0
+update 0 0 0 29
+scan-eq 0 0 1 1 29
+scan-eq 0 1 1 1 29
+delete 0 0
+scan 0 0 1
+scan 0 2 1
+insert 0 0 0 83
+scan 0 0 1
+scan 1 0 1
