@@ -25,22 +25,25 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--compact', action='store_true', help='later independently reviewed Core reduction')
+    parser.add_argument('--helper', action='store_true', help='later independently reviewed checked-close helper')
     args = parser.parse_args()
+    if args.compact and args.helper:
+        parser.error('select one Core control')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
     cc = shutil.which(args.cc)
     env = {**os.environ, 'PATH': str(lake.parent) + os.pathsep + os.environ['PATH']}
     library = FIXTURE / 'library.vive'
-    source = HERE / ('core-compact.vive' if args.compact else 'core.vive')
+    source = HERE / ('core-helper.vive' if args.helper else 'core-compact.vive' if args.compact else 'core.vive')
     cases = json.loads((FIXTURE / 'cases.json').read_text())['cases']
     report = dict(status='running', passed=False, generated_from_surface=False,
                   freeze_commit='ca4136fa', core_tools_built_from=args.core_tools_built_from,
                   reference=[], native={}, grants=[], controls=[])
-    if args.compact:
+    if args.compact or args.helper:
         freeze = subprocess.check_output(['git','log','-1','--format=%H','--',
             str(source.relative_to(ROOT))],cwd=ROOT,text=True).strip()
-        report.update(freeze_commit=freeze, source_variant='reviewed-compact-core')
+        report.update(freeze_commit=freeze, source_variant='reviewed-helper-core' if args.helper else 'reviewed-compact-core')
 
     def save():
         args.report.parent.mkdir(parents=True, exist_ok=True)
