@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "outer-before-inner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{one:=finish(a);two:=finish(b);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "double-inner-close",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{one:=finish(b);two:=finish(b);last:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "read-consumed-inner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{one:=finish(b);value:=read(b);last:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "abandon-both",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "abandon-outer",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{one:=finish(b);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "propagate-with-two-live",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{value:=read(a)?;inner:=finish(b);outer:=finish(a);return Ok(value);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "branch-custody-disagreement",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{if flag {inner:=finish(b);}outer:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "third-live-owner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{match open_inner(){Err(e)=>{inner:=finish(b);outer:=finish(a);return Err(e);}Ok(c)=>{third:=finish(c);inner:=finish(b);outer:=finish(a);return Ok(0);}}}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-outer-owner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{copy:=a;inner:=finish(b);outer:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "break-with-consumed-inner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{while flag {inner:=finish(b);break;}inner:=finish(b);outer:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "continue-with-consumed-inner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; pub run(flag:Bool)->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{match open_inner(){Err(e)=>{closed:=finish(a);return Err(e);}Ok(b)=>{while flag {inner:=finish(b);continue;}inner:=finish(b);outer:=finish(a);return Ok(0);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "acquiring-helper-with-live-caller-owner",
+      "source": "module reject; domain N=0..63; domain Done=0..0; resource Lease using finish; open_outer()->Result[Lease,N]; open_inner()->Result[Lease,N]; read(edit owner:Lease)->Result[N,N]; finish(take owner:Lease)->Result[Done,N]; helper()->Result[N,N]{match open_inner(){Err(e)=>{return Err(e);}Ok(b)=>{closed:=finish(b);return Ok(0);}}}pub run()->Result[N,N]{match open_outer(){Err(e)=>{return Err(e);}Ok(a)=>{value:=helper();closed:=finish(a);return value;}}}",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}
