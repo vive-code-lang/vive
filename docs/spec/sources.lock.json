@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b899412ceeaf7010d9c3094db86c63e9364e9502",
+  "reviewed_commit": "8c8a9d89ce1eaacb0ff9aa3389e69d6728990290",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -503,7 +503,61 @@
     },
     {
       "path": "core/Vive/Values/ByteLayout.lean"
+    },
+    {
+      "path": "core/Vive/Values/SignedProductPlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/SignedProductArithmetic.lean"
+    },
+    {
+      "path": "core/Vive/Values/SignedProductBounds.lean"
+    },
+    {
+      "path": "core/bench/scoped-records/projected.vive"
+    },
+    {
+      "path": "core/bench/scoped-records/projected_check.py"
+    },
+    {
+      "path": "core/bench/slot-search/mask.vive"
+    },
+    {
+      "path": "core/bench/slot-search/MaskReference.lean"
+    },
+    {
+      "path": "core/bench/slot-search/mask_check.py"
+    },
+    {
+      "path": "core/bench/slot-search/mask_edges.c"
+    },
+    {
+      "path": "core/bench/slot-search/MASK.md"
+    },
+    {
+      "path": "core/bench/optimizer/word-narrow/README.md"
+    },
+    {
+      "path": "core/bench/optimizer/word-narrow/Reference.lean"
+    },
+    {
+      "path": "core/bench/optimizer/word-narrow/check.py"
+    },
+    {
+      "path": "core/bench/optimizer/word-narrow/words.vive"
+    },
+    {
+      "path": "core/std/btree.md"
+    },
+    {
+      "path": "core/bench/btree-bounds/bounds.vive"
+    },
+    {
+      "path": "core/bench/btree-bounds/range_check.py"
+    },
+    {
+      "path": "core/bench/btree-bounds/range_oracle.rs"
     }
   ],
-  "review_reason": "Reviewed exact b899 composition after public S-OWNER handoff: all19 Core and31 Surface postimages preserved. StoredWord closed unsigned upper bounds discharge only justified store value-width tests; joins, mutation/call invalidation, reachable-reference value/store equations and independent address/native trust boundaries reviewed. Read the shared RangeHistory extraction and full targeted harness/words fixture. ByteLayout six definitions move verbatim with explicit consumer imports. Preserve161 prior inventory objects/58 fixtures, add6 reviewed paths and1 admission row for167/59. Retain D21/C20 and all S-OWNER-002/evidence/profile/progress state. Separate ae384 and3af owner qualifications retained; no new composed runtime, Audit, broad browser or timing campaign."
+  "review_reason": "Reviewed exact8c8a composition of qualified43d8 Core and public3ac S-OWNER003. D22/C21 specifies private anchored field wrappers, exact direct projection identity and join forgetting, internal anchorField privacy, infallible 64-bit sparse occupancy masks and exact provider reservation. Reviewed BTreeSet ranges, grouped map iteration and closed signed-product arithmetic/reachable-reference boundaries; no new Surface anchored/container lowering. Preserve all167 prior source rows and59 fixture rows; append18 inspected paths and4 focused admission/refusal cases for185/63. Preserve incoming S-OWNER003, implementation/profile/evidence metadata and original qualification source scopes. One bounded GCC13 retained/base+guard replay uses existing43d8 tools on8c8a Surface; no compiler build, Audit or timing."
 }
