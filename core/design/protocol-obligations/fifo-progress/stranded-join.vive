@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import channel
+
+proc main in marker temporary value @tx @rx ok marker:word value:word err marker:word value:word
+  set value 11
+  fork work receive with marker temporary -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc receive in value:word @tx @rx ok value:word err value:word
+  channel.recv value else failed
+  channel.close-tx
+  channel.close-rx
+  return ok
+failed:
+  channel.close-tx
+  channel.close-rx
+  return err
+end
+
+proc work in marker temporary ok marker:word err marker:word
+  alloc temporary 1 else denied
+  release temporary
+  set marker 23
+  return ok
+denied:
+  set marker 43
+  return err
+end

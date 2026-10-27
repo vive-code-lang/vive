@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import channel
+
+proc main in value received marker @tx @rx ok value:word received:word marker:word err value:word received:word marker:word
+  set value 11
+  set received 0
+  fork write readers with value @tx -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc write in value:word @tx ok value:word err value:word
+  channel.send value else failed
+  set value 22
+  channel.send value else failed
+  channel.close-tx
+  return ok
+failed:
+  channel.close-tx
+  return err
+end
+
+proc readers in received:word marker @rx ok received:word marker:word err received:word marker:word
+  fork read mark with received @rx -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc read in received:word @rx ok received:word err received:word
+  call twice with received @rx -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc twice in received:word @rx ok received:word err received:word
+  channel.recv received else failed
+  channel.recv received else failed
+  channel.close-rx
+  return ok
+failed:
+  channel.close-rx
+  return err
+end
+
+proc mark in marker ok marker:word err marker:word
+  set marker 23
+  return ok
+end
