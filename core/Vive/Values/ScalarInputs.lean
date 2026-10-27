@@ -3,6 +3,7 @@ import Vive.Values.SourceScope
 import Vive.Values.RangeFacts
 import Vive.Values.Foreign
 import Vive.Values.SlotUse
+import Vive.Values.ValueInputs
 
 namespace Vive.Values.ScalarInputs
 
@@ -117,7 +118,7 @@ private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Validate their actual target bodies after every call is resolved. -/
 def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) : Result Unit := do
-  let slots := caller.decl.slots.toArray
+  let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
   for (instruction, pc) in caller.code.toList.zipIdx do
     let .step (.call name _ args _) .. := instruction | continue
     if args.Nodup && (slots.size == firstLiteral || args.all (· < firstLiteral)) then continue
