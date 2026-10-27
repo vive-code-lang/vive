@@ -1,6 +1,6 @@
 import Vive.Values.ByteLayout
 import Vive.Values.Span
-import Vive.Values.Compaction
+import Vive.Values.Compaction.Cursor
 import Vive.Values.IndexedBuffer
 
 /-! Reference execution for checked value procedures. The machine tracks vacant
