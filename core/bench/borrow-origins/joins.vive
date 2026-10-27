@@ -1,0 +1,117 @@
+import choose.vive
+import slices.vive
+
+# The one local is written on three distinct edges and projected after the join.
+proc joined in a:ref<OriginBox> b:ref<OriginBox> c:ref<OriginBox> side:word result?:ref<word>@a|b|c ok = result err =
+  locals selected:ref<OriginItem>
+  eq side 0 -> left rest
+rest:
+  eq side 1 -> middle right
+left:
+  ref.field selected a item
+  jump read
+middle:
+  ref.field selected b item
+  jump read
+right:
+  ref.field selected c item
+read:
+  ref.field result selected value
+  drop selected
+  return ok
+end
+
+proc joined_slice in a:slice<word> b:slice<word> side:word length:word item?:ref<word>@a|b ok = item err =
+  locals window:slice<word> zero:word
+  set zero 0
+  eq side 0 -> left right
+left:
+  call slice_sub<word> a zero length window ?
+  jump read
+right:
+  call slice_sub<word> b zero length window ?
+read:
+  slice.get item window 0 else empty
+  drop window
+  return ok
+empty:
+  drop window
+  return err
+end
+
+proc read_join in x:word y:word z:word side:word result?:word ok = result err =
+  locals ax:OriginBox bx:OriginBox cx:OriginBox a:ref<OriginBox> b:ref<OriginBox> c:ref<OriginBox> cell:OriginItem word:word v:ref<word>
+  set word x
+  pack cell word
+  pack ax cell
+  set word y
+  pack cell word
+  pack bx cell
+  set word z
+  pack cell word
+  pack cx cell
+  ref.local a ax
+  ref.local b bx
+  ref.local c cx
+  call joined a b c side v else empty
+  ref.word result v
+  drop v
+  drop c
+  drop b
+  drop a
+  drop cx
+  drop bx
+  drop ax
+  return ok
+empty:
+  drop c
+  drop b
+  drop a
+  drop cx
+  drop bx
+  drop ax
+  return err
+end
+
+private proc two_words in base:word data?:Vector<word> ok = data err =
+  locals word:word
+  buffer.init data 2 ?
+  set word base
+  buffer.put data word else bad
+  add word base 1
+  buffer.put data word else bad
+  return ok
+bad:
+  drop data
+  return err
+end
+
+proc read_windows in x:word y:word side:word argument:word joined:word result?:word ok = result err =
+  locals left:Vector<word> right:Vector<word> a:slice<word> b:slice<word> item:ref<word>
+  call two_words x left ?
+  call two_words y right else bad_left
+  slice.open a left 0 2 else bad_right
+  slice.open b right 0 2 else bad_a
+  eq joined 0 -> indexed prefix
+indexed:
+  call window_item a b side argument item -> got empty
+prefix:
+  call joined_slice a b side argument item -> got empty
+got:
+  ref.word result item
+  drop item
+  drop b
+  drop a
+  drop right
+  drop left
+  return ok
+empty:
+  drop b
+bad_a:
+  drop a
+bad_right:
+  drop right
+bad_left:
+  drop left
+  return err
+end

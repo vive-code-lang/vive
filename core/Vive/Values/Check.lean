@@ -45,12 +45,16 @@ private def readWord (d : Proc) (s : Live) : Arg → Result Unit
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
-private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none) : Result SlotState := do
-  let some name := (slotAt d dst).loanFrom | return .borrowed src field
+private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
+    (otherSources : List Nat := []) : Result SlotState := do
+  let slot := slotAt d dst
+  let some name := slot.loanFrom | return .fromOrigins src otherSources field
   let root ← slotIndex d name
-  unless BorrowPath.reaches s root src s.size do
-    throw s!"reference result '{(slotAt d dst).name}' must derive from '{name}'"
-  return .borrowed root
+  let others ← slot.otherOrigins.mapM (slotIndex d)
+  let roots := root :: others
+  unless (src :: otherSources).all (CoveredBy.accepts s roots) do
+    throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" (name :: slot.otherOrigins)}'"
+  return .fromOrigins root others
 
 /-- A nested position transfers only through a live local ref.field of the
     wrapper's immutable root. Recreating that projection needs no runtime data. -/
@@ -172,7 +176,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
           yes := yes.set! actual (ScopedRecords.onExit parent (callee.liveOnExit true formal))
           no := no.set! actual (ScopedRecords.onExit parent (callee.liveOnExit false formal))
         else
-          let state ← borrowState d s actual parent
+          let others ← formal.otherOrigins.mapM fun n => do return args[← slotIndex callee n]!
+          let state ← borrowState d s actual parent (otherSources := others)
           if callee.liveOnExit true formal then yes := yes.set! actual state
           if callee.liveOnExit false formal then no := no.set! actual state
       else if !formal.ty.isBorrowed then
@@ -185,8 +190,9 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   for (arg, i) in d.args.zipIdx do
     requireState d s i (d.liveOnExit ok arg)
     if let some name := arg.loanFrom then
-      if d.liveOnExit ok arg && s[i]! != .borrowed (← slotIndex d name) then
-        throw s!"reference result '{arg.name}' must derive from '{name}'"
+      let others ← arg.otherOrigins.mapM (slotIndex d)
+      if d.liveOnExit ok arg && s[i]! != .fromOrigins (← slotIndex d name) others then
+        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
   for (localSlot, i) in d.locals.zipIdx d.args.length do
     unless localSlot.ty.isScalar do requireState d s i false
 
@@ -199,12 +205,16 @@ private def joinLive (slots : Array Slot) (old incoming : Live) : Result Live :=
           result := result.set! i (.borrowed parent)
           continue
       let slot := slots[i]!
+      if slot.ty matches .ref _ | .slice _ then
+        if let some joined := old[i]!.joinReads? incoming[i]! slots.size then
+          result := result.set! i joined
+          continue
       unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
       result := result.set! i .maybeScalar
   return result
 
-/-- A new visit may forget a definite scalar or an exact field. At joins,
-    affine occupancy and the identity of each immediate loan parent must agree. -/
+/-- At a join, affine occupancy and exact scoped positions must agree. A
+    shared reference or slice retains the union of its possible parents. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
   let slots := d.slots.toArray
   let entry : Live ← slots.mapM fun slot => do
