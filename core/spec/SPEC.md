@@ -12,7 +12,7 @@ The scalar-0 connector uses existing public `check-exe`, reference execution and
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
 
-Surface's private scalar-parameter inference resolves its nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
+Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
 
@@ -136,7 +136,7 @@ A primitive rule returns the possible success/failure contexts for its input con
 
 Surface's bounded named outcomes use the same named-word boundary with a declaration-order tag and zero to two scalar payload words, sized to the largest alternative. Constructors clear inactive payload words; a wholly nullary sum has only its tag. All alternatives return through Core's ordinary success exit, while a Surface trap publishes none of the outputs. Exact nominal contracts govern forwarding, independent local copies and exhaustive matching with arm-local snapshots. A late payload trap leaves every caller output unchanged. This adds no Core instruction, host resource or cleanup behavior and requires no new Core source-review pin. See [S-OUTCOME-001 through S-OUTCOME-004](../../surface/spec/SPEC.md#s-outcome-001) and the [separately based replay evidence](../../docs/spec/results/surface-structured.json). Public and Core-library outcome parameters and resource payloads remain unsupported.
 
-Surface's private explicitly typed copyable outcome parameters use independent
+Surface's private copyable outcome parameters use independent
 word snapshots. Shared helpers receive the complete tag/payload inputs in source
 argument order; inlining creates equivalent private slots. Replacing a parameter
 cannot mutate the caller or another parameter. Contextual constructors and
@@ -146,6 +146,14 @@ these values. This changes no Core instruction, public entry ABI, custody rule
 or source-review pin. Public and Core-library outcome inputs remain unsupported;
 see [S-OUTCOME-005](../../surface/spec/SPEC.md#s-outcome-005) and its
 [separately based evidence](../../docs/spec/results/surface-parameters.json).
+
+Missing private copyable-outcome annotations can be resolved before emission
+under [S-INFER-002](../../surface/spec/SPEC.md#s-infer-002). The resulting complete
+contracts and word snapshots are the same as the explicitly annotated control.
+This is Surface admission/discovery only: it adds no Core instruction, public ABI,
+owner inference or new Core proof. Constructor ambiguity and conflicting nominal
+facts still reject. Existing Core admission and native trust boundaries remain.
+
 
 In the separate typed-storage profile, a final standalone `?` on a fallible instruction continues at the next instruction on success and returns the procedure's declared `err` context on refusal. It is shorthand for a checked failure edge to `return err`, not a `Result` value operation. The refusal context must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on `err` must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.
 

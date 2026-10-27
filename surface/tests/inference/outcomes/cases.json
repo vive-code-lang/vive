@@ -1,0 +1,149 @@
+{
+  "status": "frozen-before-inference-implementation",
+  "reused_oracle": "surface/tests/parameters/cases.json",
+  "reused_case_count": 176,
+  "accepted": [
+    {
+      "id": "return-contract",
+      "source": "module inferred; domain N=0..3; pass(r)->Result[N,N]{return r;} pub run()->Result[N,N]{return pass(Err(0));}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "alias-return-contract",
+      "source": "module inferred; domain N=0..3; pass(r)->Result[N,N]{copy:=r;return copy;} pub run()->Result[N,N]{return pass(Ok(2));}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "body-annotation",
+      "source": "module inferred; domain N=0..3; pick(r)->N{copy:Result[N,N]:=r;match copy{Ok(v)=>{return v;}Err(e)=>{return e;}}} pub run()->N{return pick(Err(3));}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "callee-chain",
+      "source": "module inferred; domain N=0..3; first(x)->N{return second(x);} second(y)->N{return third(y);} third(z)->N{match z{Ok(v)=>{return v;}Err(e)=>{return e;}}} pub run()->N{r:Result[N,N]:=Err(2);return first(r);}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "named-outcome",
+      "source": "module inferred; domain N=0..3; sum A{Good(N),Empty} pick(a)->N{match a{Good(n)=>{return n;}Empty=>{return 0;}}} pub run()->N{a:A:=Good(3);return pick(a);}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "zero-payload",
+      "source": "module inferred; sum Choice{Yes,No} flip(x)->Bool{match x{Yes=>{return false;}No=>{return true;}}} pub run()->Bool{x:Choice:=No();return flip(x);}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "snapshot",
+      "source": "module inferred; domain N=0..3; change(r)->Result[N,N]{r=Err(3);return r;} pub run()->Result[N,N]{r:Result[N,N]:=Ok(1);changed:=change(r);return r;}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "shadowed-local",
+      "source": "module inferred; domain N=0..3; pass(r)->Result[N,N]{if true{r:Result[N,N]:=Err(3);}return r;} pub run()->Result[N,N]{return pass(Ok(2));}",
+      "entry": "run",
+      "inputs": [],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "id": "different-result-domains",
+      "source": "module invalid; domain A=0..3; domain B=0..3; ignore(x)->Bool{return true;} pub run()->Bool{a:Result[A,A]:=Ok(1);b:Result[B,A]:=Ok(1);return ignore(a)&&ignore(b);}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "different-named-outcomes",
+      "source": "module invalid; domain N=0..3; sum A{Ready} sum B{Ready} ignore(x)->N{return 0;} pub run()->N{a:A:=Ready();b:B:=Ready();one:=ignore(a);return ignore(b);}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "scalar-outcome-conflict",
+      "source": "module invalid; domain N=0..3; ignore(x)->N{return 0;} pub run(n:N)->N{r:Result[N,N]:=Ok(n);one:=ignore(r);return ignore(n);}",
+      "diagnostic": "S_RESULT"
+    },
+    {
+      "id": "unconstrained-unused",
+      "source": "module invalid; domain N=0..3; ignore(x)->N{return 0;} pub run()->N{return 0;}",
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "ambiguous-constructor",
+      "source": "module invalid; domain N=0..3; sum A{Ready} sum B{Ready} ignore(x)->N{return 0;} pub run()->N{return ignore(Ready());}",
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "public-input-still-explicit",
+      "source": "module invalid; domain N=0..3; pub run(x)->N{return 0;}",
+      "diagnostic": "S_SIGNATURE"
+    },
+    {
+      "id": "prototype-still-explicit",
+      "source": "module invalid; domain N=0..3; bound(x)->Result[N,N]; pub run()->N{return 0;}",
+      "diagnostic": "S_SIGNATURE"
+    },
+    {
+      "id": "owner-mode-not-inferred",
+      "source": "module invalid; domain N=0..3; resource H using finish; read(edit h)->N{return 0;} pub run()->N{return 0;}",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}

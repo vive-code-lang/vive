@@ -15,11 +15,21 @@ PREFIX = 'module t; domain N=0..3; '
 class OutcomeParameters(unittest.TestCase):
     def test_frozen_rejections(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            if case['id'] == 'unresolved-private-outcome':
+                continue  # Exact call-site outcome facts now resolve this old source.
             with self.subTest(case=case['id']):
                 with self.assertRaises(Diagnostic) as caught:
                     Checked(case['source'])
                 self.assertEqual(caught.exception.code, case['diagnostic'])
                 self.assertGreater(caught.exception.token.column, 0)
+
+    def test_historical_closed_outcome_input_is_now_inferred(self):
+        case = next(c for c in json.loads((HERE/'rejections.json').read_text())['cases']
+                    if c['id'] == 'unresolved-private-outcome')
+        checked = Checked(case['source'])
+        self.assertEqual(str(checked.functions['helper'].parameter_types[0].root().name), 'Result[N,N]')
+        Emitter(checked).program_export('run')
+        emit_shared(checked, 'run')
 
     def test_private_contracts_do_not_expand_public_api(self):
         direct = Checked(PREFIX + 'pub run(n:N)->N{return n;}')

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from spec_evidence import (check_parameter_evidence, check_transition_evidence,
                            check_retained_evidence, check_owner_helper_evidence,
-                           check_ticket_evidence, check_owner_loop_evidence)
+                           check_ticket_evidence, check_owner_loop_evidence, check_outcome_inference_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -222,6 +222,26 @@ class OwnerLoopEvidence(unittest.TestCase):
                     else: replay['dirty_source_control']['reference'] = [run['reference'][0]]
                 with self.assertRaises(AssertionError):
                     check_owner_loop_evidence(changed, cases, refusals, owners)
+
+
+class OutcomeInferenceEvidence(unittest.TestCase):
+    def test_outcomes_order_and_refusals_match_the_frozen_contracts(self):
+        evidence = json.loads((ROOT/'docs/spec/results/surface-outcome-inference.json').read_text())
+        cases = json.loads((ROOT/'surface/tests/parameters/cases.json').read_text())['cases']
+        additions = json.loads((ROOT/'surface/tests/inference/outcomes/cases.json').read_text())
+        historical = json.loads((ROOT/'surface/tests/parameters/rejections.json').read_text())['cases']
+        check_outcome_inference_evidence(evidence,cases,additions,historical)
+        for change in ('wrong-result','wrong-input','duplicate-group','missing-refusal','lost-promotion','fake-control'):
+            with self.subTest(change=change):
+                edited=copy.deepcopy(evidence);run=edited['optimized_replay']['runs']['gcc']
+                if change=='wrong-result': run['observations'][0]['native']['O2'][0]['words'][0]=99
+                elif change=='wrong-input': run['observations'][0]['inputs'][0][0]=99
+                elif change=='duplicate-group': run['observations'][-1]=copy.deepcopy(run['observations'][0])
+                elif change=='missing-refusal': run['rejections'].pop()
+                elif change=='lost-promotion': run['promoted_sources']=[]
+                else: run['controls'][-1]['observed']['words']=[2,3,0]
+                with self.assertRaises(AssertionError):
+                    check_outcome_inference_evidence(edited,cases,additions,historical)
 
 
 if __name__ == '__main__': unittest.main()
