@@ -1,7 +1,9 @@
 """Check derived keys through public reference/native tools; optionally compare a baseline."""
 
 import argparse
+from functools import reduce
 import json
+from operator import xor
 import os
 from pathlib import Path
 import subprocess
@@ -26,6 +28,7 @@ CASES = [
     ("empty_record", (), 0xF52A15E9A9B5E89B, 0, 0),
     ("triple", (), 0x31FC6BC997EBBCCE, 0, 0),
     *(("word_alias", (word,), digest([word]), 0, 0) for word in (0, 1, MASK)),
+    ("repeated_word_hash", (3500,), reduce(xor, (digest([i]) for i in range(3500)), 0), 0, 0),
     *(("packet_hash", (tag,), digest([2, 5, 8, tag]), 1, 0) for tag in (0, 13, MASK)),
     ("packet_equal", (8, 13), 1088, 2, 0),
     ("packet_equal", (9, 13), 89, 2, 0),
