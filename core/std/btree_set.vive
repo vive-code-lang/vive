@@ -23,6 +23,24 @@ unavailable:
   return err
 end
 
+proc btree_set_read_len<K> in set:ref<BTreeSet<K>> n?:word ok = n err =
+  locals map:ref<BTreeMap<K,word>>
+  ref.field map set map
+  call btree_read_len<K,word> map n else bad
+  drop map
+  return ok
+bad:
+  drop map
+  return err
+end
+
+proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
+  locals n:word
+  call btree_set_read_len<K> set n ?
+  select.eq empty n 0 1 0
+  return ok
+end
+
 proc btree_set_try_insert<K:key> in set:BTreeSet<K> key:K ok set err set key
   locals map:BTreeMap<K,word> unit:word
   unpack set map
@@ -171,6 +189,44 @@ missing:
   return err
 end
 
+private proc set_map_edge<K> in map:ref<BTreeMap<K,word>> last:word key?:ref<K>@map ok = key err =
+  locals pair:ref<KeyValue<K,word>>
+  eq last 0 -> first final
+first:
+  call btree_first_key_value<K,word> map pair ?
+  jump resident
+final:
+  call btree_last_key_value<K,word> map pair ?
+resident:
+  ref.field key pair key
+  drop pair
+  return ok
+end
+
+proc btree_set_first<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> last:word
+  ref.field map set map
+  set last 0
+  call set_map_edge<K> map last key else empty
+  drop map
+  return ok
+empty:
+  drop map
+  return err
+end
+
+proc btree_set_last<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> last:word
+  ref.field map set map
+  set last 1
+  call set_map_edge<K> map last key else empty
+  drop map
+  return ok
+empty:
+  drop map
+  return err
+end
+
 proc btree_set_bound<K:key> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
   locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
   ref.field map set map
@@ -265,4 +321,235 @@ empty:
   pack range inner
   drop map
   return err
+end
+
+private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor<K,word>@map key?:ref<K>@map ok = key err =
+  locals pair:ref<KeyValue<K,word>>
+  call btree_read_next<K,word> map cursor pair ?
+  ref.field key pair key
+  drop pair
+  return ok
+end
+
+# For unequal sizes, visit only the smaller set and search the other tree.
+private proc set_relation_probe<K:key> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
+  locals cursor:BTreeReadCursor<K,word>@small key:ref<K> pair:ref<KeyValue<K,word>> found:word direction:word
+  set direction 0
+  call btree_read_start<K,word> small direction cursor ?
+next:
+  eq count 0 -> satisfied visit
+visit:
+  call set_read_key<K> small cursor key else bad
+  call btree_get_key_value<K,word> other key pair -> hit miss
+hit:
+  drop pair
+  set found 1
+  jump compare
+miss:
+  set found 0
+compare:
+  drop key
+  eq found want -> advance failed
+advance:
+  sub count count 1
+  jump next
+failed:
+  set yes 0
+  jump done
+satisfied:
+  set yes 1
+done:
+  drop cursor
+  return ok
+bad:
+  drop cursor
+  return err
+end
+
+# For comparable sizes, advance each sorted stream at most once.
+private proc set_relation_merge<K:key> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+  locals a:BTreeReadCursor<K,word>@left b:BTreeReadCursor<K,word>@right x:ref<K> y:ref<K> direction:word order:word
+  set direction 0
+  call btree_read_start<K,word> left direction a ?
+  call btree_read_start<K,word> right direction b else bad_a
+both:
+  eq n 0 -> satisfied start_left
+start_left:
+  call set_read_key<K> left a x else bad
+  sub n n 1
+next_right:
+  eq m 0 -> right_empty read_right
+read_right:
+  call set_read_key<K> right b y else bad_x
+  sub m m 1
+compare:
+  ref.cmp order x y
+  eq order 0 -> less equal_or_greater
+less:
+  drop x
+  eq want 1 -> missing next_left
+next_left:
+  eq n 0 -> no_more_left read_left
+read_left:
+  call set_read_key<K> left a x else bad_y
+  sub n n 1
+  jump compare
+no_more_left:
+  drop y
+  jump satisfied
+missing:
+  drop y
+  jump failed
+equal_or_greater:
+  eq order 1 -> equal greater
+greater:
+  drop y
+  jump next_right
+equal:
+  drop x
+  drop y
+  eq want 1 -> both failed
+right_empty:
+  drop x
+  eq want 1 -> failed satisfied
+satisfied:
+  set yes 1
+  jump done
+failed:
+  set yes 0
+done:
+  drop b
+  drop a
+  return ok
+bad_x:
+  drop x
+  jump bad
+bad_y:
+  drop y
+bad:
+  drop b
+bad_a:
+  drop a
+  return err
+end
+
+private proc set_edge_order<K:key> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
+  locals x:ref<K> y:ref<K>
+  call set_map_edge<K> a a_last x ?
+  call set_map_edge<K> b b_last y else bad
+  ref.cmp order x y
+  drop y
+  drop x
+  return ok
+bad:
+  drop x
+  return err
+end
+
+# 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
+private proc set_relation_bounds<K:key> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
+  locals order:word
+  eq want 1 -> contained apart
+contained:
+  call set_edge_order<K> a 0 b 0 order ?
+  eq order 0 -> failed upper
+upper:
+  drop order
+  call set_edge_order<K> a 1 b 1 order ?
+  eq order 2 -> failed overlap
+apart:
+  call set_edge_order<K> a 1 b 0 order ?
+  eq order 0 -> satisfied touch
+touch:
+  eq order 1 -> failed opposite
+opposite:
+  drop order
+  call set_edge_order<K> b 1 a 0 order ?
+  eq order 0 -> satisfied touch_other
+touch_other:
+  eq order 1 -> failed overlap
+satisfied:
+  set decision 1
+  return ok
+failed:
+  set decision 0
+  return ok
+overlap:
+  set decision 2
+  return ok
+end
+
+private proc set_relation_scan<K:key> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+  locals threshold:word
+  shr threshold m 4
+  lt threshold n -> merge probe
+probe:
+  call set_relation_probe<K> small other n want yes ?
+  return ok
+merge:
+  call set_relation_merge<K> small other n m want yes ?
+  return ok
+end
+
+private proc set_relation<K:key> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
+  locals a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> n:word m:word decision:word
+  ref.field a left map
+  ref.field b right map
+  call btree_read_len<K,word> a n else bad
+  call btree_read_len<K,word> b m else bad
+  eq n 0 -> satisfied check_right
+check_right:
+  eq m 0 -> empty_right count
+empty_right:
+  eq want 0 -> satisfied failed
+count:
+  lt m n -> larger bounds
+larger:
+  eq want 1 -> failed bounds
+bounds:
+  call set_relation_bounds<K> a b want decision else bad
+  eq decision 2 -> scan decided
+decided:
+  set yes decision
+  jump done
+scan:
+  lt m n -> swap forward
+swap:
+  call set_relation_scan<K> b a m n want yes else bad
+  jump done
+forward:
+  call set_relation_scan<K> a b n m want yes else bad
+  jump done
+satisfied:
+  set yes 1
+  jump done
+failed:
+  set yes 0
+done:
+  drop b
+  drop a
+  return ok
+bad:
+  drop b
+  drop a
+  return err
+end
+
+proc btree_set_is_subset<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+  locals want:word
+  set want 1
+  call set_relation<K> set other want yes ?
+  return ok
+end
+
+proc btree_set_is_superset<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+  call btree_set_is_subset<K> other set yes ?
+  return ok
+end
+
+proc btree_set_is_disjoint<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+  locals want:word
+  set want 0
+  call set_relation<K> set other want yes ?
+  return ok
 end

@@ -26,6 +26,12 @@ Open a shared set range with `btree_set_range_all`, `btree_set_range_from`, `btr
 
 The wrapper holds the map's two traversal stacks. Its private declaration fixes which field of the set each stack belongs to. Opening a range can refuse allocation, and the caller keeps the set on either exit. Advancing an open range reuses the stacks. [Checked set range](btree_set.vive) · [Mixed traversal and allocation failures](../bench/btree-bounds/range_check.py)
 
+## Shared extrema and set relations
+
+`btree_first_key_value` and `btree_last_key_value` return a shared reference to the resident map entry. `btree_set_first` and `btree_set_last` return a shared reference to the resident set key. Each follows one tree spine without allocating and takes the refusal exit on an empty tree. `btree_read_len` and `btree_set_read_len` read the size through a shared view. `btree_is_empty` and `btree_set_is_empty` read emptiness through the same view.
+
+`btree_set_is_subset`, `btree_set_is_superset`, and `btree_set_is_disjoint` return a word boolean on success. The smallest and largest keys can settle the comparison before either reader opens, including when disjoint ranges meet at an equal key. For comparable sizes that still need a scan, two ordered readers merge the streams in linear time. When the smaller input is at most one sixteenth the size of the larger one, one reader visits the smaller input and probes the other tree. Allocation refusal returns both views intact so the caller can retry. [Rust comparison, refusals and timings](../bench/btree-relations/README.md)
+
 ## Occupied and vacant entries
 
 `btree_entry` moves the map into a ticket. On a hit, the caller receives a `BTreeOccupied<K,V>` and the resident value. The ticket keeps the original resident key and the equal incoming key is dropped. Return the edited or replacement value through `btree_occupied_close` to recover the map. A value that requires explicit settlement can leave the map this way.
