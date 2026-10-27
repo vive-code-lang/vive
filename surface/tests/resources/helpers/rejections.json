@@ -17,7 +17,7 @@
       "id": "return-owner-as-value",
       "replace": "  return inspect(h);",
       "with_text": "  return h;",
-      "diagnostic": "S_RESOURCE"
+      "diagnostic": "S_RESULT"
     },
     {
       "id": "public-owner-input",
@@ -49,5 +49,6 @@
       "with_text": "        closed := finish_resource(h);\n        work = relay(h);",
       "diagnostic": "S_RESOURCE"
     }
-  ]
+  ],
+  "diagnostic_note": "Before implementation: returning a non-outcome local where a Result is required already uses S_RESULT; preserve that existing diagnostic instead of inventing S_RESOURCE for this case."
 }
