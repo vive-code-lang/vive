@@ -891,6 +891,8 @@ class Checked:
         if hasattr(self, 'api_domain_names'):
             domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
         sums = self.sums
+        if hasattr(self, 'api_sum_names'):
+            sums = {name: kind for name, kind in sums.items() if name in self.api_sum_names}
         if entry is not None:
             if entry not in functions:
                 fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))

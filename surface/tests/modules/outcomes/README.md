@@ -1,8 +1,9 @@
 # Named outcomes across pure modules
 
-Status: preimplementation contract and literal behavior freeze. These sources
-are not admitted by the current pure-module profile. No public language rule or
-Core source review changes until the connector and paired references are ready.
+Status: the preimplementation contract and literal behavior freeze now pass
+Surface checking and both Core emitters. Real Core/reference/native qualification
+is next. No public paired rule or reviewed Core source pin changes until that
+evidence and the companion references are ready.
 
 Reuse the existing named `sum` syntax and contextual constructors. A sum's nominal
 identity is its declared module path plus its name; aliases, directory movement

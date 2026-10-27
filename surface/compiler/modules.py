@@ -2,7 +2,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .frontend import Checked, Node, Parser, ResultType, Token, fail
+from .frontend import Checked, Node, OutcomeType, Parser, ResultType, SumType, Token, fail
 
 MAX_MODULES = 32
 MAX_DEPTH = 16
@@ -134,14 +134,22 @@ class Graph:
 
     def link(self, entry):
         domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
+        sums, sum_tokens = {}, {}
+        constructors = {'Ok', 'Err'}
         for module in self.modules.values():
-            if module.parser.sums or module.parser.resources or any(
+            if module.parser.resources or any(
                     fn.body is None for fn in module.functions.values()):
-                fail('S_UNSUPPORTED', 'module imports currently support pure domains and scalar/Result helpers',
+                fail('S_UNSUPPORTED', 'module imports support only pure domains and copyable outcome helpers',
                      next(iter(module.parser.declaration_tokens.values())))
             for name, bounds in module.domains.items():
                 canonical = module.name + '.' + name
                 domains[canonical] = bounds
+                if name in module.parser.public:
+                    visible.add(canonical)
+            for name, outcome in module.parser.sums.items():
+                canonical = module.name + '.' + name
+                sum_tokens[canonical] = module.parser.sum_tokens[name]
+                constructors.update(tag for tag, _ in outcome.variants())
                 if name in module.parser.public:
                     visible.add(canonical)
         if not entry.functions:
@@ -156,9 +164,10 @@ class Graph:
                 target, name = module.imports[parts[0]], parts[1]
                 if name not in target.parser.public:
                     fail('S_VISIBILITY', 'imported member is private or unavailable', token)
-            table = target.domains if category == 'domain' else target.functions
+            table = ({**target.domains, **target.parser.sums} if category == 'type'
+                     else target.domains if category == 'domain' else target.functions)
             if name not in table:
-                fail('S_TYPE' if category == 'domain' else 'S_NAME', f'unknown {category} {spelling}', token)
+                fail('S_TYPE' if category in ('domain', 'type') else 'S_NAME', f'unknown {category} {spelling}', token)
             return (name if category == 'function' and target is entry else target.name + '.' + name)
 
         def kind(module, value, token):
@@ -166,12 +175,32 @@ class Graph:
                 return value
             if isinstance(value, ResultType):
                 return ResultType(kind(module, value.ok, token), kind(module, value.err, token))
-            return member(module, value, token, 'domain')
+            return member(module, value, token, 'type')
+
+        for module in self.modules.values():
+            for name, outcome in module.parser.sums.items():
+                canonical = module.name + '.' + name
+                variants = tuple((tag, tuple(kind(module, field, sum_tokens[canonical]) for field in fields))
+                                 for tag, fields in outcome.variants())
+                sums[canonical] = SumType(canonical, variants)
+        for name, outcome in sums.items():
+            for _, fields in outcome.variants():
+                if any(isinstance(field, OutcomeType) or field in sums for field in fields):
+                    fail('S_UNSUPPORTED', 'named module outcomes require scalar payloads', sum_tokens[name])
 
         def closed(value, token):
-            fields = (value.ok, value.err) if isinstance(value, ResultType) else (value,)
+            if value in sums:
+                if value not in visible:
+                    fail('S_VISIBILITY', 'public module signatures require public outcome contracts', token)
+                fields = tuple(field for _, fields in sums[value].variants() for field in fields)
+            else:
+                fields = (value.ok, value.err) if isinstance(value, ResultType) else (value,)
             if any(field != 'Bool' and field not in visible for field in fields):
                 fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
+
+        for name in sums:
+            if name in visible:
+                closed(name, sum_tokens[name])
 
         def walk(module, value):
             if isinstance(value, list):
@@ -183,7 +212,7 @@ class Graph:
                 elif value.kind == 'call':
                     spelling = value.value
                     target, name = module, spelling
-                    if spelling in ('Ok', 'Err'):
+                    if spelling in constructors:
                         value.constructor = spelling
                         if spelling not in module.domains and spelling not in module.functions:
                             # This remains a possible contextual constructor, but
@@ -209,14 +238,15 @@ class Graph:
             for name, fn in module.functions.items():
                 public = name in module.parser.public
                 fn.result = kind(module, fn.result, fn.token)
-                if isinstance(fn.result, ResultType) and name in ('Ok', 'Err'):
+                outcome = sums.get(fn.result, fn.result)
+                if isinstance(outcome, OutcomeType) and outcome.payloads(name) is not None:
                     fail('S_DUPLICATE', 'function name also names its result alternative', fn.token)
                 annotations = {n: kind(module, v, fn.token) for n, v in fn.annotations.items()}
                 params = []
                 for param, token in fn.params:
                     annotation = annotations.get(param.text)
                     if public:
-                        if isinstance(annotation, ResultType):
+                        if isinstance(annotation, OutcomeType) or annotation in sums:
                             fail('S_UNSUPPORTED', 'public module inputs remain scalar', param)
                         closed(annotation, param)
                     params.append((param, replace(token, text=str(annotation)) if token else None))
@@ -229,18 +259,27 @@ class Graph:
                 functions[fn.name] = fn
                 origins[fn.name] = module.path.relative_to(self.root).as_posix()
                 visibility[fn.name] = public
-        parsed = Linked(entry.name, domains, functions, {}, {}, {})
+        parsed = Linked(entry.name, domains, functions, sums, {}, sum_tokens)
         checked = Checked(entry.text, parsed=parsed)
         checked.module_sources = self.sources()
         checked.function_sources = origins
         checked.module_public = visibility
         checked.module_graph = self
         used = {entry.name + '.' + name for name in entry.domains if name in entry.parser.public}
+        public_sums = {entry.name + '.' + name for name in entry.parser.sums if name in entry.parser.public}
         for fn in checked.functions.values():
             if fn.public:
                 used.update(kind.root().name for kind in fn.parameter_types)
-                used.update((fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,))
+                if isinstance(fn.result, OutcomeType):
+                    used.update(field for _, fields in fn.result.variants() for field in fields)
+                    if isinstance(fn.result, SumType):
+                        public_sums.add(fn.result.name)
+                else:
+                    used.add(fn.result)
+        for name in public_sums:
+            used.update(field for _, fields in sums[name].variants() for field in fields)
         checked.api_domain_names = used
+        checked.api_sum_names = public_sums
         if not self.unchanged():
             fail('S_STALE', 'module source changed during checking', entry.parser.token)
         return checked
