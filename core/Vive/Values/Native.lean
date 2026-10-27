@@ -11,6 +11,7 @@ import Vive.Values.WordInputs
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
+import Vive.Values.SignedProductPlan
 import Vive.Values.LowWordPlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
@@ -42,6 +43,7 @@ private structure Emitter where
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   storedWords : StoredWord.Plan proc := []
+  signedProducts : SignedProduct.Plan proc := none
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -108,6 +110,12 @@ private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
     "  return (((uint64_t)bits ^ sign) >> k) - (sign >> k);",
     "#endif",
     "}"]
+
+private def signedHalf (x : String) :=
+  "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
+
+private def clangX86Speed :=
+  "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
@@ -186,6 +194,11 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    if let .mul := f then
+      if e.signedProducts.admits pc x y then
+        let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+        let signed := success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
+        return "\n#if " ++ clangX86Speed ++ "\n" ++ signed ++ "\n#else\n" ++ wide ++ "\n#endif"
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -311,6 +324,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
   | .sfind dst i start limit =>
     return success (r dst ++ " = vv_slots_find(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
+  | .smask dst i start =>
+    return success (r dst ++ " = vv_slots_mask(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
@@ -463,7 +478,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-      if ["vv_clz64","vv_ctz64","vv_slots_find"].contains symbol ||
+      if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           widths.any (fun width => signedName namePrefix width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
@@ -644,7 +659,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let first :: rest := results | return separate
   let last :: prior := results.reverse | return separate
   let group := s!"result_group, UINT64_C({bytes})"
-  return ["#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+  return ["#if " ++ clangX86Speed,
           "  const uint64_t *result_group = NULL;",
           s!"  if ({contiguous first rest}) result_group = {first};",
           s!"  else if ({contiguous last prior}) result_group = {last};",
@@ -710,7 +725,8 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
-       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc, ranges := w.ranges, stores := w.stores,
+       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
        lowWords := LowWord.select w.proc,
        direct := direct.getD w.proc.decl.name [],
@@ -756,6 +772,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc,
        ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],

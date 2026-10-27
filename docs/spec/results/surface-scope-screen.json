@@ -1,0 +1,32 @@
+{
+  "status": "unimplemented-source-screen",
+  "git_base": "3ac4afd0d164eefb39302b780f83cc343ad6ec3c",
+  "tiktoken": "0.12.0",
+  "source_paths": {
+    "direct_control": "surface/tests/resources/owned/direct.vive",
+    "helper_control": "surface/tests/parameters/owned.vive",
+    "typed_block": "surface/authoring/resources/scoped/typed-block.txt",
+    "single_exit_block": "surface/authoring/resources/scoped/single-exit-block.txt"
+  },
+  "counts": {
+    "cl100k_base": {
+      "direct_control": 329,
+      "helper_control": 368,
+      "typed_block": 364,
+      "single_exit_block": 371
+    },
+    "o200k_base": {
+      "direct_control": 329,
+      "helper_control": 368,
+      "typed_block": 364,
+      "single_exit_block": 371
+    }
+  },
+  "decision": "Park these spellings for token reduction: neither beats the 329-token explicit control. No parser change.",
+  "limits": [
+    "Candidate .txt files are complete source sketches, not parsed or executed programs.",
+    "The intended event/error policy is the existing thirteen-case oracle, but candidate equivalence has not been executed or proven.",
+    "Both candidates count their complete helper policy declarations; no hidden reusable setup is subtracted.",
+    "Whole-agent error rates, teaching cost, runtime overhead and wider workloads remain unmeasured."
+  ]
+}

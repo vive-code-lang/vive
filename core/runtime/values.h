@@ -302,6 +302,25 @@ static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t
     return start < end ? start : limit;
 }
 
+/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
+static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
+    if (start >= s->cap) return 0;
+    uint64_t n = s->cap - start;
+    if (n > 64) n = 64;
+    const unsigned char *used = s->used + start;
+    uint64_t mask = 0, i = 0;
+#ifdef VV_LITTLE_WORD
+    for (; i + 8 <= n; i += 8) {
+        uint64_t word;
+        memcpy(&word, used + i, sizeof(word));
+        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
+        mask |= byte << i;
+    }
+#endif
+    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
+    return mask;
+}
+
 static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
     return i < s->cap && !s->used[i];
 }

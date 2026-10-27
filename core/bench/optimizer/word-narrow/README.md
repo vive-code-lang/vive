@@ -30,6 +30,13 @@ After integration with the Values floating-point compiler at `afed355`, 2,505 co
 The stock FFmpeg 8.1.1 PNG comparison passed 143 generated images, 64 malformed cases, four file refusals, one unsupported format and 39 FATE images with the instrumented decoder.
 
 From the Core directory, run `lake build`, then `python3 bench/optimizer/word-narrow/check.py --cc clang-18` or substitute `gcc-13`. To reproduce the unary benchmark, run `python3 bench/optimizer/word-narrow/unary/measure.py` with the existing timing driver's parent/candidate Core paths, revision labels, output directory, compiler commands and CPU. Pass the standard-library directory as `--ports`, use `--calls 1048576 --cycles 2`, and choose `--controls scalar` or `--controls wordwise`. [Workloads](words.vive) · [Numerical oracle](check.py) · [Core replay](Reference.lean) · [Unary timing driver](unary/measure.py)
+
+## Products of signed byte and halfword values
+
+When both operands of an ordinary word multiplication came from signed byte or halfword operations, their product fits in a signed 32-bit integer. On optimized x86-64 Clang speed builds, Core emits that multiply and extends the result back to a full 64-bit word. This preserves the high bits of negative results and lets Clang recognize packed multiply-adds inside a reduction. Other targets and size builds use the ordinary word multiplication.
+
+The analysis follows word copies and literals, intersects the known operands at joins, and discards facts on writes and on either return from a call that can replace the operand. The signed arithmetic proof covers the portable C operand conversion, every shift count, the absence of signed multiplication overflow, and the complete 64-bit product. A separate theorem connects the selected multiply to its actual reference-machine slots and memory. The driver above exercises signed extrema, narrow and wide predecessors, negative literals and both returns from a callee that overwrites a sign-expanded word. [Analysis](../../../Vive/Values/SignedProductPlan.lean) · [Arithmetic](../../../Vive/Values/SignedProductArithmetic.lean) · [Reference-machine proof](../../../Vive/Values/SignedProductBounds.lean)
+
 ## Low-word accumulators
 
 A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. The source can sum, subtract, multiply, mask or xor full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.

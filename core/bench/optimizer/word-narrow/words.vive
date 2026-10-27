@@ -152,3 +152,67 @@ proc mixed32 in data:bytes seed:word mode:word out?:word ok = out err =
   shr out state 9
   return ok
 end
+
+# The result remains a full word, including the sign of a negative product.
+proc signed_product in data:bytes seed:word mode:word out?:word ok = out err =
+  locals x:word y:word a:word b:word copied:word side:word
+  bytes.read x data 1 u16le ?
+  bytes.read y data 3 u16be ?
+  and side mode 1
+  eq side 0 -> half byte
+byte:
+  sar a x seed 8
+  jump multiply
+half:
+  sar a x seed 16
+multiply:
+  sar b y mode 16
+  set copied a
+  mul out copied b
+  return ok
+end
+
+# A predecessor without a sign expansion can supply any 64-bit word.
+proc product_bypass in data:bytes seed:word mode:word out?:word ok = out err =
+  locals x:word y:word a:word b:word
+  bytes.read x data 1 u16le ?
+  bytes.read y data 3 u16be ?
+  eq mode 0 -> small wide
+small:
+  sext a x 16
+  jump multiply
+wide:
+  set a seed
+multiply:
+  sext b y 16
+  mul out a b
+  return ok
+end
+
+private proc replace_product in a:word mode:word ok = err =
+  eq mode 0 -> refused accepted
+refused:
+  set a 0x100000001
+  return err
+accepted:
+  set a 0x8000000000000001
+  return ok
+end
+
+# Both call returns replace a previously sign-expanded word.
+proc product_call in data:bytes seed:word mode:word out?:word ok = out err =
+  locals a:word b:word
+  sext a seed 16
+  call replace_product a mode -> multiply multiply
+multiply:
+  sext b mode 16
+  mul out a b
+  return ok
+end
+
+proc product_literal in data:bytes seed:word mode:word out?:word ok = out err =
+  locals a:word
+  sext a seed 16
+  mul out a 0xffffffffffffffff
+  return ok
+end

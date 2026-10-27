@@ -39,7 +39,7 @@ def build(tmp,entry,sanitize,trace):
     unit=tmp/'unit.c'
     unit.write_bytes(subprocess.check_output([NATIVE,'export',HERE/'bounds.vive',entry,'vive_bound']))
     flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if sanitize else []
-    if entry=='build_only':flags.append('-DBUILD_ONLY')
+    if entry in ('build_only','set_build_only'):flags.append('-DBUILD_ONLY')
     if entry=='set_read':flags.append('-DSET')
     if trace:flags.append('-DTRACE')
     exe=tmp/(entry+('-trace' if trace else ''))
