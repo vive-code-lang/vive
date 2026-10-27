@@ -70,7 +70,7 @@ The compiler, C renderer/toolchain and foreign adapters retain their trust limit
 Core `47aeb673`, including D20/C19 and the held-cursor protocol example, is merged
 at `f3ca1a5`. Both Core tools were rebuilt, and the full Clang parameter/owner suites plus
 GCC later holdouts passed. Paired update `385bc55` adds S-OUTCOME-005;
-static checks and 16 Chromium reader cases pass. Publication is the next step. Preserve
+static checks and 16 Chromium reader cases pass. Published at `9b32882` with verified board receipt; paired files are released. Preserve
 the reviewed `1270a564`/152-path inventory and 57 Core fixture rows. Hand back the
 paired files after publication so Jeff's next inventory update can proceed.
 
@@ -94,3 +94,5 @@ commands for each profile. Missing required tools fail a gate; skipped native
 stages are never passes. Do not rerun unrelated expensive database baselines for
 this frontend slice. Rebuild generated spec HTML from Markdown, check the reader
 in a browser, and avoid rebuilding the atlas during browser checks.
+
+Cold policy-helper measurement: 368 tokens versus direct 329 (11.9% more), recorded at `0fde782`. Continue the independent held-cursor transition contract under `surface/tests/transitions/`; no transition source lowering is claimed.
