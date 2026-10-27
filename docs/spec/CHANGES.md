@@ -1,5 +1,20 @@
 # Specification changes
 
+## 0.1-draft.34 - contract revision 33
+
+Core storage procedures may declare `val name:word` to modify a private word
+copy. A caller retains the original value on success and refusal, even when the
+callee drops its copy. Unmarked arguments retain their existing write-back
+rules. Repeated actuals and literals still require each applicable position
+to admit them. Existing sources need no migration.
+
+The [mixed-call fixture](../../core/bench/scalar-inputs/value-bindings.vive)
+and [declaration check](../../core/bench/scalar-inputs/ValueBindings.lean)
+cover both ordinary exits, a loop back edge and generic specialization.
+VC-002, VC-007 and VC-012 describe the checked Core source at `2e107e4b`.
+Surface argument intent, capture rules, library guards and the host ABI keep
+their existing contracts.
+
 ## 0.1-draft.33 - contract revision 32
 
 S-MODULE-004 adds bounded static forwarding from an imported public function.
@@ -794,3 +809,5 @@ Interface review at `6a8907ce722e111e021beb52926bf29f26b9111e`: Reviewed the exa
 Interface review at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`: Reviewed the exact 58-path c1da Core union on released Surface 4ff, composed at 3db1b3, plus the scoped paired-order fixture a2ceedc3. D28/C27 specifies exact ordered paired views, distinct alternative-origin loans, paired declaration metadata, retained by-value foreign-word forwarding and ordinary signed i64_to_f64. Preserve all incoming D27 three-cause and query-refresh source/evidence/checkpoint fields, all 247 prior inventory rows and 65 fixture records; append 14 reviewed paths and four admission cases. Existing selected source bodies advance deliberately, including the retained foreign-word fixture. The original c1da executable passes the four new admissions; model, pointer, native, Surface replay and publication gates retain their separately recorded scope.
 
 Interface review at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`: Reviewed procedure scope, primitive slot use, host overlap guards, the repeated-store selector and its field and counter proofs. The recovering B-tree entry returns the candidate on a hit and transfers it to the vacant ticket on a miss. Reviewed editable heap roots and the intervening checker and native changes under the existing Core and Surface contracts.
+
+Interface review at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`: Reviewed explicit live word inputs, their private copies and both ordinary exits, checked declaration names, generic specialization and scalar call admission. The intervening reference API, indexed-fill proofs and guarded C rendering keep their separate execution and trust boundaries.
