@@ -9,9 +9,10 @@ text = true
 
 [[lean_lib]]
 name = "Vive"
-# Build the optimizer reference proofs with the full library.
+# Build the public reference API and optimizer proofs with the full library.
 roots = [
   "Vive",
+  "Vive.Values.Run",
   "Vive.Values.CursorReference",
   "Vive.Values.ByteMoveMemory",
   "Vive.Values.WindowReference",
@@ -59,6 +60,8 @@ root = "FrontendMain"
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
+# Reference drivers use this API alongside the native compiler.
+needs = ["+Vive.Values.Run:olean"]
 
 [[lean_exe]]
 name = "nativeRust"
