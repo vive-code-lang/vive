@@ -5,8 +5,9 @@ import Vive.Values.CLI
 
 open Vive
 
-private def process (path : String) (action : LowLevel.Checked → Frontend.Result String) : IO UInt32 := do
-  let doc ← Vive.readSource path
+private def process (path : String) (sources : Values.SourceTexts)
+    (action : LowLevel.Checked → Frontend.Result String) : IO UInt32 := do
+  let doc ← readSource path sources
   let result : Frontend.Result String := do
     action (← LowLevel.compileDocument doc)
   match result with
@@ -16,14 +17,15 @@ private def process (path : String) (action : LowLevel.Checked → Frontend.Resu
 private def withExports (path : String) (flags : List String)
     (write : (String → String → Frontend.Result String) → IO Unit) : IO UInt32 := do
   try
-    if ← Values.CLI.usesFile path then
-      write (← Values.CLI.exporter path flags)
+    let input ← Values.readInput path
+    if input.usesStorage then
+      write (← Values.CLI.exporter input.texts flags)
     else
       unless flags.isEmpty do
         IO.eprintln "only typed-storage exports accept --trust-foreign-module"
         return 2
       let atPath := fun (msg : String) => s!"{path}: {msg}"
-      let p ← IO.ofExcept <| (LowLevel.compileDocument (← Vive.readSource path)).mapError atPath
+      let p ← IO.ofExcept <| (LowLevel.compileDocument (← readSource path input.texts)).mapError atPath
       write fun proc symbol => (do Native.emitExport p (← BufferExport.check p proc) symbol).mapError atPath
     return 0
   catch e => IO.eprintln (toString e); return 1
@@ -50,11 +52,13 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
 
 def main : List String → IO UInt32
   | [path] => do
-    if ← Values.CLI.usesFile path then return ← Values.CLI.native path
-    process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+    let input ← Values.readInput path
+    if input.usesStorage then return ← Values.CLI.native input.texts
+    process path input.texts fun p => do Native.emit p (← LowLevel.checkExecutable p)
   | "reference" :: path :: flags => do
-    if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
-    process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
+    let input ← Values.readInput path
+    if input.usesStorage then return ← Values.CLI.front "run" input.texts flags
+    process path input.texts fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
   | "export-many" :: path :: out :: args => exportMany path out args
