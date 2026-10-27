@@ -116,7 +116,7 @@ def main():
         case = next(c for c in cases if c['id'] == 'ordinary-0-distinct')
         mutant = out / 'wrong-owner.vive'
         mutant.write_text(wrong_owner(source.read_text()).replace(
-            '../../../tests/resources/nested/library.vive', str(library)))
+            '../../../tests/resources/nested/library.vive', os.path.relpath(library, out)))
         run('wrong-owner-check', [CORE / '.lake/build/bin/vive', 'check', mutant])
         binary = native('wrong-owner', mutant, ['-O2'])
         observed = json.loads(run('wrong-owner-observe', [binary, *provider_arguments(case)]).stdout)
