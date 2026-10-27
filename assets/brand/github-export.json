@@ -6,12 +6,17 @@
   ],
   "readmeAnimation": {
     "poses": 8,
-    "frames": 32,
-    "fps": 8,
-    "seconds": 4,
+    "authoredFrames": 57,
+    "seconds": 15.72,
+    "timing": "Variable frame durations: five seconds per copy beat, with two dance cycles and a resting pose; 240ms text crossfades",
+    "sequence": [
+      "vision",
+      "credit",
+      "dance"
+    ],
     "source": "mascot/golden-swing-dance-sheet.png",
-    "method": "Generated cane-dance poses; four repeated eight-pose cycles and two editorial captions, no articulated rig",
-    "reducedMotion": "Static light/dark posters selected by the README picture element"
+    "method": "Generated cane-dance poses with browser-composed editorial sequence; no articulated rig",
+    "reducedMotion": "Static light/dark posters retain the owner-selected vision/syntax headline and supporting line"
   },
   "renderer": "149.0.7827.55",
   "outputs": [

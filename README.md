@@ -2,22 +2,25 @@
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/brand/readme/vive-readme-dark.png">
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/readme/vive-readme-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme/vive-readme-dark.gif">
-  <img src="assets/brand/readme/vive-readme-light.gif" alt="Vive. Two linked golden Yuzus in dark glasses jiving with white mobility canes. Built for agents." width="1280">
+  <img src="assets/brand/readme/vive-readme-light.gif" alt="Vive. Keep the vision. Skip the syntax. Your ideas didn't ask you to learn another programming language. Linked golden Yuzus in dark glasses dance with white mobility canes." width="1280">
 </picture>
 
-<p align="center"><strong>A programming language for agents.</strong><br>Humans welcome. Tokens aren't free.</p>
+<p align="center"><strong>A programming language for AI agents.</strong><br>Your ideas didn't ask you to learn another programming language.</p>
 
-Vive puts agent authoring first: compact source, explicit contracts, and a compiler that handles the bookkeeping. Human readability is a convenience, not the design constraint.
+Vive pairs compact source with explicit contracts and compiler checks. You direct what gets built; agents work with the source.
 
 <p align="center">
   <a href="surface/README.md">Get started</a> &nbsp; / &nbsp;
   <a href="surface/spec/SPEC.md">Surface spec</a> &nbsp; / &nbsp;
   <a href="core/spec/SPEC.md">Core spec</a> &nbsp; / &nbsp;
-  <a href="surface/RESEARCH.md">Research</a> &nbsp; / &nbsp;
   <a href="surface/PLAN.md">Roadmap</a>
 </p>
 
-## Try Vive
+<p align="center"><img src="assets/brand/readme/humans-sign.svg" alt="A playful sign: Humans, step away from the code. Your ideas are needed elsewhere." width="480"><br><sub>Our mascots don't read the code either. They're here for the jive.</sub></p>
+
+## Let your agent cook.
+
+*We'll bring the zest.*
 
 Check a Surface program with Python 3.10+. No packages required.
 
@@ -36,9 +39,14 @@ To run or build it, follow the [Surface quick start](surface/README.md) for Core
 - **Core:** Lean-checked ownership and concurrency, with native C emission.
 - **Full-flow tests:** Surface source through Core admission to reference and native execution.
 
-Vive is experimental. The implemented subset is growing; the full language and production compiler are still in development. The mascots have shipped their dance moves ahead of schedule.
+Vive is experimental. The full language and production compiler are still in development.
 
-## Explore the atlas
+## For the curious
+
+Read the [research](surface/RESEARCH.md), explore the [specifications](surface/spec/SPEC.md), or start contributing with [AGENTS.md](AGENTS.md).
+
+<details>
+<summary>Open the local atlas</summary>
 
 ```sh
 python3 -m venv .venv
@@ -46,6 +54,12 @@ python3 -m venv .venv
 ./vive docs
 ```
 
-Open **[localhost:8787](http://localhost:8787)** for the paired language specs, research and executable demos. Contributing? Start with [AGENTS.md](AGENTS.md).
+Then open [localhost:8787](http://localhost:8787).
 
-[Apache 2.0 with LLVM exception](LICENSE) · [Design identity and GitHub asset guide](docs/design-identity.md).
+</details>
+
+---
+
+<p align="center"><strong>Made for agents. Rooting for you.</strong></p>
+
+<p align="center"><a href="LICENSE">Apache 2.0 with LLVM exception</a> &middot; <a href="docs/design-identity.md">Design identity &amp; assets</a></p>
