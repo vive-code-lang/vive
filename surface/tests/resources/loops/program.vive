@@ -1,0 +1,58 @@
+module retained_reader_loops;
+domain Count = 0..3;
+domain Mode = 0..5;
+domain Byte = 0..63;
+domain Small = 0..3;
+domain Total = 0..255;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Reader using close_reader;
+sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+open_reader() -> Result[Reader,Code];
+read_reader(edit reader:Reader) -> Result[Byte,Code];
+close_reader(take reader:Reader) -> Result[Done,Code];
+
+ready(value:Byte,mode:Mode) -> Bool {
+  if mode == 5 { checked := Small(value); }
+  return true;
+}
+closed(result:Result[Done,Code]) -> Bool { return false; }
+scan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {
+  i:Count := 0;
+  total:Total := 0;
+  while i < limit && ready(value,mode) {
+    i = i + 1;
+    if mode == 1 && i == 1 { continue; }
+    v := read_reader(h)?;
+    if mode == 2 { checked := Small(v); }
+    if mode == 3 && i == 2 { break; }
+    total = total + Total(v);
+    if mode == 4 && i == 2 { return Ok(total); }
+  }
+  return Ok(total);
+}
+join(work:Result[Total,Code], final:Result[Done,Code]) -> Report {
+  match final {
+    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }
+    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }
+  }
+}
+pub run(limit:Count,mode:Mode,value:Byte) -> Report {
+  match open_reader() {
+    Err(e) => { return Open(e); }
+    Ok(h) => {
+      work := scan(h,limit,mode,value);
+      return join(work,close_reader(h));
+    }
+  }
+}
+pub early(limit:Count,mode:Mode,value:Byte) -> Report {
+  match open_reader() {
+    Err(e) => { return Open(e); }
+    Ok(h) => {
+      while limit > 0 { return join(Ok(0),close_reader(h)); }
+      checked := Small(value);
+      return join(Ok(Total(checked)),close_reader(h));
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "commit-ticket-policy-checkpoint",
+  "phase": "retained-owner-loop-freeze",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -285,30 +285,25 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/resources/commit-ticket/",
-      "surface/authoring/resources/",
+      "surface/compiler/ownership.py",
+      "surface/compiler/frontend.py",
+      "surface/tests/resources/loops/",
       "Surface checkpoint"
     ],
-    "step": "Original and rebuilt named-slot Core ticket replays pass; publish checkpoint and continue authoring/resource work",
-    "published_helper_checkpoint": "e79d148",
+    "step": "Freeze existing-syntax live-owner loops before implementation",
+    "published_checkpoint": "7ec3652",
     "core_tools_built_from": "f84bb6c",
     "verified_this_checkpoint": [
-      "Private edit helper checkpoint published and reviewed by Core team",
-      "Complete helper source is 415 versus 329 tokens on both encodings; no cold-source reduction",
-      "Surface source check and Core provider admission pass",
-      "Native observer passes Clang/GCC strict syntax diagnostics",
-      "20 ticket cases: 40 reference and 120 native observations per Clang/GCC",
-      "Five source refusals, four authority refusals and two deliberate edits pass per compiler",
-      "Fresh f84bb6c Core build and repeat Clang/GCC ticket replays pass with identical frozen expectations",
-      "123 unit groups including exact ticket evidence corruption controls"
+      "Ticket composition published with verified board receipt",
+      "Loop candidate fits the existing grammar; full loop source admission/execution remains unrun"
     ],
     "remaining": [
-      "Publish checkpoint and exact source freeze for DefraLens review",
-      "Evaluate complete authoring cost and next bounded resource composition"
+      "Implement loop custody-edge validation and preserve the zero-iteration cleanup target",
+      "Build separate reference provider and real-file native observer for twenty literal cases and six source refusals",
+      "Replay both emitters/compilers, then coordinate paired status docs and publish focused changes"
     ],
-    "paired_files": "Released; Jeff published separate cursor inventory update with 186 paths/63 fixtures",
-    "continue_after_checkpoint": true,
-    "source_freeze_commit": "893aebb"
+    "paired_files": "Not claimed; preserve incoming D23/C22 and 190 sources/65 fixtures",
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

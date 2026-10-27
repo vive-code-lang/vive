@@ -1,0 +1,41 @@
+{
+  "status": "frozen-before-live-owner-loop-implementation",
+  "cases": [
+    {
+      "id": "consume-back-edge",
+      "replace": "  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n",
+      "with_text": "  while i < limit { i = i + 1; gone := close_reader(h); }\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "consume-before-break",
+      "replace": "  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n",
+      "with_text": "  while i < limit { gone := close_reader(h); break; }\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "consume-before-continue",
+      "replace": "  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n",
+      "with_text": "  while i < limit { gone := close_reader(h); continue; }\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "consume-in-condition",
+      "replace": "i < limit && ready(value,mode)",
+      "with_text": "closed(close_reader(h))",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "acquire-inside-live-loop",
+      "replace": "    i = i + 1;",
+      "with_text": "    match open_reader() { Ok(other) => { done := close_reader(other); } Err(_) => {} }\n    i = i + 1;",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-owner-inside-loop",
+      "replace": "    i = i + 1;",
+      "with_text": "    copy := h;\n    i = i + 1;",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}

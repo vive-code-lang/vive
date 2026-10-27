@@ -211,3 +211,20 @@ the ticket provider nor either actual generated client contains those operations
 The ordinary-operation fallback and call case are unchanged by source review.
 Preserve that incoming capability and its peer qualification; the ticket's actual
 local execution tools remain `f84bb6c`, not an unrun newer native build.
+
+## Active retained-owner loop slice
+
+Ticket work is published at `7ec3652`, with a confirmed Discord receipt.
+The next source/case freeze is `tests/resources/loops/`: twenty literal cases and
+six source refusals, using existing while/break/continue syntax. Current source
+ownership checks still reject live-owner loops. No loop implementation or full
+execution result is claimed at this freeze.
+
+Conditions, back edges, breaks and continues must preserve the entry owner set.
+Private edit helpers retain their owner on early return; an owning caller may
+consume and return, but the separate zero-iteration path must retain its original
+trap cleanup. Preserve the trap target when leaving a loop even if its body
+returns after consumption. Acquisition in a loop, copying and abandonment remain
+refused. Build an independent real-file observer and configured reference model,
+then replay both strategies/compilers before paired status changes. No Core
+implementation edits are needed; local tools remain the qualified `f84bb6c` build.

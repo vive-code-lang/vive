@@ -1,0 +1,682 @@
+{
+  "status": "frozen-before-live-owner-loop-implementation",
+  "case_count": 20,
+  "cases": [
+    {
+      "id": "zero-iterations",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "three-reads",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 10,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "continue-preserves-reader",
+      "entry": "run",
+      "inputs": [
+        3,
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "break-preserves-reader",
+      "entry": "run",
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 2,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "helper-early-return",
+      "entry": "run",
+      "inputs": [
+        3,
+        4,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "eof-zero-after-one-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Read",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:err:0",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "read-error-zero",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 1,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Read",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "read-and-close-errors",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 2,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 9
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 9,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:err:0",
+          "close:err:9"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "close-error-zero",
+      "entry": "run",
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "body-trap-third-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "condition-trap-before-read",
+      "entry": "run",
+      "inputs": [
+        3,
+        5,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-iterations-short-circuit-condition",
+      "entry": "run",
+      "inputs": [
+        0,
+        5,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "checked-condition-and-body",
+      "entry": "run",
+      "inputs": [
+        3,
+        5,
+        3
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 10,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "invalid-read-payload",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          64
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:64",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-with-close-refusal",
+      "entry": "run",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "read:ok:5",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "acquisition-error-zero",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": true,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Open",
+        "error": 0,
+        "events": [
+          "open:err:0"
+        ],
+        "finalizations": 0,
+        "live": 0
+      }
+    },
+    {
+      "id": "caller-early-return",
+      "entry": "early",
+      "inputs": [
+        1,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-exit-retains-trap-cleanup",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-exit-normal-cleanup",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": false,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 3,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-exit-cleanup-refuses",
+      "entry": "early",
+      "inputs": [
+        0,
+        0,
+        7
+      ],
+      "provider": {
+        "bytes": [
+          2,
+          3,
+          5
+        ],
+        "open_refused": false,
+        "open_code": 0,
+        "read_error_at": 0,
+        "read_code": 0,
+        "close_refused": true,
+        "close_code": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    }
+  ]
+}
