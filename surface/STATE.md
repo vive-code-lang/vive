@@ -203,3 +203,11 @@ pass, including ticket evidence corruption checks. No compiler source change was
 required. Publish and give DefraLens the exact source-only `893aebb` link, then
 continue the next authoring/resource slice. Paired specs preserve D22/C21 and
 Jeff's current 186-source/63-fixture review.
+
+Publication reconciliation: upstream `ae60e065` advanced the paired references
+to D23/C22 with 190 reviewed sources and 65 fixtures. Its only executable
+certificate extension handles `readRef`, `borrowField` and `relateRefs`; neither
+the ticket provider nor either actual generated client contains those operations.
+The ordinary-operation fallback and call case are unchanged by source review.
+Preserve that incoming capability and its peer qualification; the ticket's actual
+local execution tools remain `f84bb6c`, not an unrun newer native build.
