@@ -122,6 +122,14 @@ structure Record where
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
 
+/-- A host value has no source representation. Only the declaring module can open
+    private records and resources. -/
+def Record.canOpenFrom (r : Record) (origin : Option String) : Bool :=
+  !r.isHostOwned && (!(r.isPrivate || r.isResource) || origin == some r.origin)
+
+def Record.canReadFieldFrom (r : Record) (origin : Option String) (field : String) : Bool :=
+  r.canOpenFrom origin || (!r.isHostOwned && r.readableFields.contains field)
+
 def Record.hasOrderProjection (r : Record) : Bool := r.fields.any (·.isOrderField)
 
 def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
