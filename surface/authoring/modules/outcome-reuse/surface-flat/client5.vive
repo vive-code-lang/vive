@@ -1,0 +1,11 @@
+module client5;
+domain Flags = 0..3;
+domain Data = 0..7;
+domain Code = 0..7;
+sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }
+pub run(flags:Flags, primary:Code, cleanup:Code) -> Report {
+    if flags == 0 { return Value(4); }
+    if flags == 1 { return Read(primary); }
+    if flags == 2 { return Close(cleanup); }
+    return Both(primary,cleanup);
+}

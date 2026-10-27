@@ -1,0 +1,11 @@
+module policy;
+pub domain Flags = 0..3;
+pub domain Data = 0..7;
+pub domain Code = 0..7;
+pub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }
+pub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {
+    if flags == 0 { return Value(success); }
+    if flags == 1 { return Read(primary); }
+    if flags == 2 { return Close(cleanup); }
+    return Both(primary,cleanup);
+}
