@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 import tiktoken
-from evidence import ARMS, validate
+from evidence import ARMS, SELECTED_ARMS, validate
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -30,15 +30,27 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--evidence',type=Path,default=ROOT/'docs/spec/results/surface-outcome-reuse.json')
+    parser.add_argument('--selected-evidence',type=Path,help='include separately qualified conditional-select Core controls')
     args=parser.parse_args()
     assert tiktoken.__version__=='0.12.0'
     evidence_path=args.evidence.resolve()
     evidence=json.loads(evidence_path.read_text());validate(evidence)
-    sources=[p for arm in ARMS for p in sorted((HERE/arm).glob('*.vive'))]
+    arms=ARMS
+    qualifications={arm:dict(evidence=evidence_path.relative_to(ROOT).as_posix(),
+        execution_source=evidence['execution_source'],core_tools_built_from=evidence['core_tools_built_from']) for arm in arms}
+    extra_inputs=[]
+    if args.selected_evidence:
+        selected_path=args.selected_evidence.resolve()
+        additional=json.loads(selected_path.read_text());validate(additional,selected=True)
+        arms=(*arms,*SELECTED_ARMS);extra_inputs.append(selected_path)
+        qualifications.update({arm:dict(evidence=selected_path.relative_to(ROOT).as_posix(),
+            execution_source=additional['execution_source'],core_tools_built_from=additional['core_tools_built_from']) for arm in SELECTED_ARMS})
+    sources=[p for arm in arms for p in sorted((HERE/arm).glob('*.vive'))]
     for path in sources:
         relative=path.relative_to(ROOT).as_posix()
-        assert subprocess.check_output(['git','show',evidence['execution_source']+':'+relative],cwd=ROOT)==path.read_bytes(),relative
-    inputs=sorted({p.relative_to(ROOT).as_posix() for p in [*sources,evidence_path,HERE/'count.py',HERE/'evidence.py',
+        source_pin=qualifications[path.parent.name]['execution_source']
+        assert subprocess.check_output(['git','show',source_pin+':'+relative],cwd=ROOT)==path.read_bytes(),relative
+    inputs=sorted({p.relative_to(ROOT).as_posix() for p in [*sources,*extra_inputs,evidence_path,HERE/'count.py',HERE/'evidence.py',
         HERE/'PROTOCOL.md',HERE/'cases.json',*list((ROOT/'surface/compiler').glob('*.py')),
         ROOT/'surface/tools/edit.py',ROOT/'surface/tools/context.py']})
     subprocess.check_output(['git','ls-files','--error-unmatch','--',*inputs],cwd=ROOT)
@@ -50,20 +62,20 @@ def main():
     for name,encoding in encodings.items():
         rows=[]
         for count in (1,2,8):
-            arms={}
-            for arm in ARMS:
+            counts={}
+            for arm in arms:
                 clients=[HERE/arm/f'client{k}.vive' for k in range(1,count+1)]
                 shared=([HERE/arm/('policy.vive' if arm.startswith('surface') else 'library.vive')]
                         if arm.endswith('modular') else [])
                 own=[tokens(encoding,p.read_text()) for p in clients]
                 setup=sum(tokens(encoding,p.read_text()) for p in shared)
-                arms[arm]=dict(unique_project_tokens=sum(own)+setup,
+                counts[arm]=dict(unique_project_tokens=sum(own)+setup,
                     per_client_cold_tokens=[n+setup for n in own],
                     uncached_cold_total=sum(own)+count*setup,
                     files=[p.relative_to(HERE).as_posix() for p in [*shared,*clients]])
-            best=min(arms[a]['unique_project_tokens'] for a in ('core-flat','core-modular'))
-            rows.append(dict(clients=count,arms=arms,strongest_core_tokens=best,
-                surface_best_core_ratios={a:arms[a]['unique_project_tokens']/best for a in ('surface-flat','surface-modular')}))
+            best=min(counts[a]['unique_project_tokens'] for a in arms if a.startswith('core-'))
+            rows.append(dict(clients=count,arms=counts,strongest_core_tokens=best,
+                surface_best_core_ratios={a:counts[a]['unique_project_tokens']/best for a in ('surface-flat','surface-modular')}))
         source_counts[name]=rows
     for client in range(1,9):
         path=HERE/'surface-modular'/f'client{client}.vive'
@@ -120,6 +132,7 @@ def main():
     assert provenance['commit']==git('rev-parse','HEAD')
     assert subprocess.run(['git','diff','--quiet','HEAD','--',*inputs],cwd=ROOT).returncode==0
     report=dict(status='counted-after-finite-behavior-checks',counting_provenance=provenance,
+        arm_qualifications=qualifications,
         evidence=evidence_path.relative_to(ROOT).as_posix(),
         execution_source=evidence['execution_source'],core_tools_built_from=evidence['core_tools_built_from'],
         tokenizer='tiktoken '+tiktoken.__version__,source_counts=source_counts,context_counts=context_counts,
