@@ -71,34 +71,38 @@ def outputs(exe, inputs):
 def trace_histories(tmp,sanitize,directional,entry,set_range):
     exe = compile_range(tmp,sanitize,True,entry)
     baseline = build(tmp,'set_build_only' if set_range else 'build_only',sanitize,True)
-    histories = 0
-    for n,mode,prune in itertools.product((0,1,9,23,35),range(2),range(2)):
-        count_line = outputs(baseline,[(n,mode,prune,0,0,-1)])[0].split()
-        builds = int(count_line[2])
-        resident = keys(n,prune)
+    trees = list(itertools.product((0,1,9,23,35),range(2),range(2)))
+    counts = outputs(baseline,((*tree,0,0,-1) for tree in trees))
+    build_counts = {tree:int(row.split()[2]) for tree,row in zip(trees,counts,strict=True)}
+    build_cases = [(*tree,0,0,d) for tree,builds in build_counts.items() for d in range(-1,builds+4)]
+    base = dict(zip(build_cases,outputs(baseline,build_cases),strict=True))
+
+    checks = []
+    for tree,builds in build_counts.items():
+        n,_,prune = tree
+        extra = (1 if directional else 2) if keys(n,prune) else 0
         for shape in range(3 if directional else 4):
             mask = (MASK if shape==2 else 0) if directional else 0xa35
-            c = (n,mode,prune,0,MASK,shape,mask,4,0)
-            expected = oracle(c,set_range)[1]
-            denials = [-1,*range(builds+4)]
-            base = outputs(baseline,[(n,mode,prune,0,0,d) for d in denials])
-            normal = outputs(exe,[(*c,d) for d in denials])
-            retry = outputs(exe,[(*c[:-1],2,d) for d in denials])
-            extra = (1 if directional else 2) if resident else 0
-            for d,a,b,r in zip(denials,base,normal,retry,strict=True):
-                build_ok,_,attempts,*release=a.split()
-                for repeat,view in enumerate((b,r)):
-                    ok,h,calls,*observed=view.split()
-                    path_failure = builds <= d < builds+extra
-                    assert int(ok)==(int(build_ok) and (not path_failure or repeat==1)),(c,d,view,a)
-                    assert int(h)==(expected if int(ok) else 0)
-                    if not int(build_ok):
-                        assert calls==attempts and observed==release
-                    else:
-                        expected_calls = (d+1+(extra if repeat else 0)) if path_failure else builds+extra
-                        assert int(calls)==expected_calls and observed==release,(c,d,view,a)
-                    histories += 1
-    return histories
+            prefix = (*tree,0,MASK,shape,mask,4)
+            expected = oracle((*prefix,0),set_range)[1]
+            for crash,d in itertools.product((0,2),range(-1,builds+4)):
+                checks.append(((*prefix,crash,d),expected,builds,extra))
+
+    views = outputs(exe,(case for case,_,_,_ in checks))
+    for (case,expected,builds,extra),view in zip(checks,views,strict=True):
+        crash,d = case[-2:]
+        a = base[(*case[:3],0,0,d)]
+        build_ok,_,attempts,*release = a.split()
+        ok,h,calls,*observed = view.split()
+        path_failure = builds <= d < builds+extra
+        assert int(ok)==(int(build_ok) and (not path_failure or crash==2)),(case,view,a)
+        assert int(h)==(expected if int(ok) else 0)
+        if not int(build_ok):
+            assert calls==attempts and observed==release
+        else:
+            expected_calls = (d+1+(extra if crash==2 else 0)) if path_failure else builds+extra
+            assert int(calls)==expected_calls and observed==release,(case,view,a)
+    return len(checks)
 
 
 def check(sanitize,directional,set_range):
