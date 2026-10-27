@@ -1,0 +1,12 @@
+combine(work,outer,inner) -> Report {
+    match work,outer,inner {
+        Ok(v),Ok(_),Ok(_) => { return Clean(v); }
+        Ok(_),Ok(_),Err(b) => { return InnerFailed(b); }
+        Ok(_),Err(a),Ok(_) => { return OuterFailed(a); }
+        Ok(_),Err(a),Err(b) => { return Closers(a,b); }
+        Err(e),Ok(_),Ok(_) => { return Work(e); }
+        Err(e),Ok(_),Err(b) => { return WorkInner(e,b); }
+        Err(e),Err(a),Ok(_) => { return WorkOuter(e,a); }
+        Err(e),Err(a),Err(b) => { return All(e,a,b); }
+    }
+}

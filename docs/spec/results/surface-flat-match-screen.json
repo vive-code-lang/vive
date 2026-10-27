@@ -1,0 +1,34 @@
+{
+  "status": "unimplemented-source-screen",
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "implemented_source": 506,
+      "candidate_source": 500,
+      "implemented_combiner": 170,
+      "candidate_combiner": 164,
+      "source_saving": 6
+    },
+    "o200k_base": {
+      "implemented_source": 497,
+      "candidate_source": 491,
+      "implemented_combiner": 169,
+      "candidate_combiner": 163,
+      "source_saving": 6
+    }
+  },
+  "git_base": "00108706cf0929dc1cc3f0afa79eaa510739a76b",
+  "sources": [
+    "surface/authoring/resources/nested/inferred.vive",
+    "surface/authoring/resources/nested/flat-match.txt"
+  ],
+  "grammar_admitted": false,
+  "executed": false,
+  "minimum_gate_established": false,
+  "conclusion": "Six source tokens saved in this visible task; insufficient evidence to prioritize new match syntax.",
+  "limitations": [
+    "No behavior, exhaustiveness, evaluation-order or compiler-cost qualification of the candidate.",
+    "The original contract/provider and entry remain unchanged text; only the combiner is replaced.",
+    "A source screen does not measure whole-agent cost or establish a general rejection of multi-scrutinee matching."
+  ]
+}
