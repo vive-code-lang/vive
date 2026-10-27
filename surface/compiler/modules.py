@@ -158,10 +158,10 @@ class Graph:
         resources, core_resources, bindings = {}, {}, {}
         forwarding = [fn for module in self.modules.values() for fn in module.functions.values()
                       if fn.forwarding is not None]
-        if forwarding and (library is not None or any(module.parser.resources or any(
+        if forwarding and library is None and any(module.parser.resources or any(
                 fn.body is None and fn.forwarding is None for fn in module.functions.values())
-                for module in self.modules.values())):
-            fail('S_UNSUPPORTED', 'forwarding declarations currently require a pure module graph', forwarding[0].token)
+                for module in self.modules.values()):
+            fail('S_UNSUPPORTED', 'forwarding resource modules require an explicit checked Core library', forwarding[0].token)
         constructors = {'Ok', 'Err'}
         for module in self.modules.values():
             if library is None and (module.parser.resources or any(
