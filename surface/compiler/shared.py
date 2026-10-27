@@ -7,10 +7,7 @@ class ProcedureEmitter(Emitter):
         super().__init__(checked)
         self.names = names
 
-    def expression(self, node, env):
-        if node.kind != 'call':
-            return super().expression(node, env)
-        result = self.slot()
+    def call(self, node, env, result):
         actuals = []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
@@ -19,9 +16,9 @@ class ProcedureEmitter(Emitter):
             self.emit(f'set {snapshot} {value}', child.token)
             actuals.append(snapshot)
         done = self.label()
-        self.emit(f'call {self.names[node.value]} {" ".join([*actuals, result])} -> {done} {self.trap}', node.token)
+        outputs = result if isinstance(result, tuple) else (result,)
+        self.emit(f'call {self.names[node.value]} {" ".join([*actuals, *outputs])} -> {done} {self.trap}', node.token)
         self.mark(done)
-        return result
 
     def procedure(self, fn, entry):
         outputs = (self.result, self.slot()) if isinstance(fn.result, ResultType) else (self.result,)

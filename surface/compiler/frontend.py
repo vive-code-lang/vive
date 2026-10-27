@@ -422,13 +422,16 @@ class Checked:
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
                 if isinstance(fn.result, ResultType):
-                    fail('S_UNSUPPORTED', 'Result-returning calls are not supported yet', node.token)
-                if len(node.children) != len(fn.params):
-                    fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
-                for arg, kind in zip(node.children, fn.parameter_types):
-                    unify(arg.type, kind, arg.token); self.stored.append(arg)
+                    fail('S_UNSUPPORTED', 'Result calls are supported only as a complete return', node.token)
+                self.call_arguments(node, fn)
                 unify(node.type, Type(fn.result), node.token)
-                self.calls[self.current.name].add(fn.name)
+
+    def call_arguments(self, node, fn):
+        if len(node.children) != len(fn.params):
+            fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
+        for arg, kind in zip(node.children, fn.parameter_types):
+            unify(arg.type, kind, arg.token); self.stored.append(arg)
+        self.calls[self.current.name].add(fn.name)
 
     def statements(self, statements, scopes, loop_depth, reuse_scope=False):
         scopes = scopes if reuse_scope else scopes + [{}]
@@ -452,7 +455,21 @@ class Checked:
                 value = node.children[0]; kind = self.current.result
                 if isinstance(kind, ResultType):
                     if value.kind != 'call' or value.value not in ('Ok', 'Err'):
-                        fail('S_RESULT', 'Result return requires Ok(payload) or Err(payload)', value.token)
+                        if value.kind != 'call':
+                            fail('S_RESULT', 'return a Result constructor or Result helper call', value.token)
+                        fn = self.functions.get(value.value)
+                        if fn is None:
+                            fail('S_NAME', f'unknown function {value.value}', value.token)
+                        if not isinstance(fn.result, ResultType):
+                            fail('S_RESULT', 'forwarded call must return a Result', value.token)
+                        if fn.result != kind:
+                            fail('S_TYPE', 'forwarded Result payload contracts must match exactly', value.token)
+                        for arg in value.children:
+                            self.expression(arg, scopes)
+                        self.call_arguments(value, fn)
+                        node.value = 'forward'
+                        terminal = True
+                        continue
                     if len(value.children) != 1:
                         fail('S_ARITY', 'Result constructor expects one payload', value.token)
                     node.value = 0 if value.value == 'Ok' else 1
@@ -578,11 +595,7 @@ class Emitter:
             return env[node.binding]
         result = self.slot()
         if node.kind == 'call':
-            args = []
-            for child in node.children:
-                value = self.expression(child, env); snapshot = self.slot()
-                self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
-            self.function(self.checked.functions[node.value], args, result)
+            self.call(node, env, result)
         elif node.kind == 'convert':
             value = self.expression(node.children[0], env)
             self.emit(f'set {result} {value}', token)
@@ -619,6 +632,13 @@ class Emitter:
                     self.mark(done)
         return result
 
+    def call(self, node, env, result):
+        args = []
+        for child in node.children:
+            value = self.expression(child, env); snapshot = self.slot()
+            self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
+        self.function(self.checked.functions[node.value], args, result)
+
     def statements(self, statements, env, result, returned, loop=None):
         for node in statements:
             token = node.token
@@ -627,6 +647,10 @@ class Emitter:
                 self.guard(value, node.binding.type.root().name, token)
                 self.emit(f'set {env[node.binding]} {value}', token)
             elif node.kind == 'return':
+                if node.value == 'forward':
+                    self.call(node.children[0], env, result)
+                    self.emit(f'jump {returned}', token)
+                    return False
                 value = self.expression(node.children[0], env)
                 self.guard(value, node.children[0].type.root().name, token)
                 if isinstance(result, tuple):

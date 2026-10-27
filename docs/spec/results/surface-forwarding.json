@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "profile": "scalar-0-result-forwarding",
+  "oracle_freeze_commit": "214d826",
+  "source_base": "214d826bd7bad8b95bdaa33e80336085f94b3846",
+  "source_state": "Working-tree forwarding implementation committed with this report; Core source unchanged from base; public Core tools rebuilt before the replay",
+  "source_paths": [
+    "surface/compiler/frontend.py",
+    "surface/compiler/shared.py",
+    "surface/tests/results/",
+    "surface/tests/test_forwarding.py"
+  ],
+  "independent_inputs": 167,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "native_profiles": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "runs": [
+    {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 334,
+      "native_observations": 1002,
+      "entries": 12,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      }
+    },
+    {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 334,
+      "native_observations": 1002,
+      "entries": 12,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      }
+    }
+  ],
+  "regressions": {
+    "returned_results": {
+      "compiler": "clang version 18.1.8",
+      "inputs": 131,
+      "reference_observations": 262,
+      "native_observations": 786,
+      "mutation_and_source_edit": "passed"
+    },
+    "scalar_standalone": {
+      "inputs": 391,
+      "compiler": "cc (GCC) 14.2.1 20240910",
+      "profiles": [
+        "Core reference",
+        "O0",
+        "O2"
+      ],
+      "controls": {
+        "source_edit_changes_behavior": true,
+        "cosmetic_edit_preserves_behavior": true,
+        "public_cli_run_build_rejection_trap": "passed",
+        "mutation_controls": [
+          "comparison < changed to <= detected in reference and both native profiles",
+          "missing domain guards detected in reference and both native profiles"
+        ]
+      }
+    },
+    "scalar_callable": [
+      {
+        "strategy": "inline",
+        "compiler": "Clang -O2",
+        "reference_calls": 393,
+        "rust_calls": 393
+      },
+      {
+        "strategy": "shared",
+        "compiler": "Clang -O2",
+        "reference_calls": 393,
+        "rust_calls": 393
+      }
+    ],
+    "unit_groups": 38
+  },
+  "reproduction": "Build core vive/nativeC with its pinned Lake, then run python3 surface/tests/results/replay.py --suite forwarded --cc COMPILER --lake PINNED_LAKE --artifacts EMPTY_DIRECTORY --report REPORT.json",
+  "limitations": [
+    "Finite scalar Results and direct forwarding only; no general sums, Result locals/parameters, matching, propagation or resources.",
+    "Core private err transports a Surface trap; actual machine/native faults are not injected.",
+    "Caller supplies distinct aligned writable output pointers; neither is modified on trap.",
+    "C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.",
+    "No token-efficiency, deployment-size or application-parity claim.",
+    "Compact verified run summary; complete observations/maps/generated sources are retained in local replay artifacts. No automatic resource cleanup was generated or tested."
+  ]
+}

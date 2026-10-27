@@ -8,7 +8,8 @@ import shutil
 import subprocess
 import sys
 
-from oracle import ENTRIES, corpus
+import oracle
+import forwarding_oracle
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -27,8 +28,12 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--cc', default=os.environ.get('CC', shutil.which('cc')))
     parser.add_argument('--lake', default=os.environ.get('LAKE', shutil.which('lake')))
+    parser.add_argument('--suite', choices=('returned', 'forwarded'), default='returned')
     args = parser.parse_args()
-    report = {'status': 'running', 'passed': False, 'generated_from_surface': True, 'runs': []}
+    suite = oracle if args.suite == 'returned' else forwarding_oracle
+    source_path = HERE / (args.suite + '.vive')
+    report = {'status': 'running', 'passed': False, 'suite': args.suite,
+              'generated_from_surface': True, 'runs': []}
     args.report.parent.mkdir(parents=True, exist_ok=True)
 
     def save():
@@ -72,20 +77,20 @@ def main():
         report.update(git_base=run('git', ['git', 'rev-parse', 'HEAD']).strip(),
                       compiler=run('compiler', [cc, '--version']).splitlines()[0],
                       lake=run('lake-version', [lake, '--version']).strip(),
-                      oracle_freeze_commit='5358380', source_paths=[
+                      oracle_freeze_commit='5358380' if args.suite == 'returned' else '214d826', source_paths=[
                           'surface/compiler/', 'surface/tests/results/',
                           'core/Vive/Values/Run.lean', 'core/Vive/Values/Native.lean'])
-        cases = corpus(); report['cases'] = cases
+        cases = suite.corpus(); report['cases'] = cases
         profiles = {'O0': ['-O0'], 'O2': ['-O2'],
                     'sanitized': ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']}
         report['profiles'] = profiles
         for strategy in ('inline', 'shared'):
-            for entry in ENTRIES:
+            for entry in suite.ENTRIES:
                 label = strategy + '-' + entry
                 selected = [case for case in cases if case['entry'] == entry]
                 inputs = [','.join(str(n) for n in case['inputs']) or '-' for case in selected]
                 wanted = [observation(case) for case in selected]
-                generated = emit(label, HERE / 'returned.vive', entry, strategy)
+                generated = emit(label, source_path, entry, strategy)
                 reference = run(label + '-reference', [lake, 'env', 'lean', '--run',
                     HERE / 'Reference.lean', generated, 'surface_export', *inputs])
                 rows = [json.loads(line) for line in reference.splitlines()]
@@ -109,14 +114,14 @@ def main():
         report['mutation'] = {'admitted': True, 'wrong_tag_detected': True, 'observed': observed}
         # A Surface body edit must reach native output without changing its API.
         edited = out / 'edited.vive'
-        edited.write_text((HERE / 'returned.vive').read_text().replace('return Ok(n);', 'return Ok(n + 1);'))
+        edited.write_text(source_path.read_text().replace('return Ok(n);', 'return Ok(n + 1);'))
         generated = emit('edit', edited, 'route', 'inline')
         binary = native('edit', generated, 1, ['-O2'])
         observed = json.loads(run('edit-run', [binary, '1']))
         assert observed == {'inputs': [1], 'ok': True, 'words': [0, 2], 'fault': None}
         report['source_edit'] = {'observed': observed, 'changed_payload_detected': True}
         report.update(status='passed', passed=True, limitations=[
-            'Finite returned scalar Results only; no general sums, result calls/locals, propagation or resources.',
+            'Finite scalar Results and direct forwarding only; no general sums, Result locals/parameters, matching, propagation or resources.',
             'Core private err transports a Surface trap; actual machine/native faults are not injected.',
             'Caller supplies distinct aligned writable output pointers; neither is modified on trap.',
             'C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.',
