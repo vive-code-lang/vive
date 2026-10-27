@@ -1,0 +1,108 @@
+import ../../../std/owned_hash_map.vive
+
+private proc observe in k:ref<word> v:ref<word> left:word h:word ok = err =
+  locals key:word x:word weight:word
+  ref.word key k
+  mul weight key 33
+  ref.word x v
+  add weight weight x
+  add weight weight left
+  add h h weight
+  return ok
+end
+
+private proc typed in view:ref<HashMap<word,word>> h:word ok = err =
+  locals it:HashMapIter<word,word>@view k:ref<word> v:ref<word> left:word
+  call map_iter<word,word> view it ?
+next:
+  call map_iter_next<word,word> view it k v else done
+  call map_iter_len<word,word> view it left else bad
+  call observe k v left h -> release release
+release:
+  drop k
+  drop v
+  drop left
+  jump next
+done:
+  drop it
+  return ok
+bad:
+  fault
+end
+
+private proc raw in view:ref<HashMap<word,word>> n:word h:word ok = err =
+  locals pos:word k:ref<word> v:ref<word> left:word
+  set pos 0
+  set left n
+next:
+  call map_scan_next<word,word> view pos k v else done
+  sub left left 1
+  call observe k v left h -> release release
+release:
+  drop k
+  drop v
+  jump next
+done:
+  return ok
+end
+
+proc perf_map in n:word sparse:word passes:word old:word h?:word ok = h err =
+  locals table:HashMap<word,word> view:ref<HashMap<word,word>> cap:word i:word key:word flag:word live:word value:word
+  eq sparse 0 -> dense reserve
+dense:
+  set cap n
+  jump init
+reserve:
+  mul cap n 8
+init:
+  call map_init<word,word> table cap ?
+  set i 0
+fill:
+  lt i n else prepared
+  mul key i 2654435761
+  add key key 109
+  xor value key 90
+  call map_put<word,word> table key value else bad_table
+  add i i 1
+  jump fill
+prepared:
+  set live n
+  eq sparse 0 -> open prune
+prune:
+  set i 0
+remove:
+  lt i n else open
+  and flag i 3
+  eq flag 0 -> advance erase
+erase:
+  mul key i 2654435761
+  add key key 109
+  call map_remove<word,word> table key value else bad_table
+  drop value
+  sub live live 1
+advance:
+  add i i 1
+  jump remove
+open:
+  set h 7
+  ref.local view table
+walk:
+  eq passes 0 -> done choose
+choose:
+  eq old 0 -> scoped physical
+scoped:
+  call typed view h -> again bad_view
+physical:
+  call raw view live h -> again bad_view
+again:
+  sub passes passes 1
+  jump walk
+done:
+  drop view
+  drop table
+  return ok
+bad_table:
+  fault
+bad_view:
+  fault
+end

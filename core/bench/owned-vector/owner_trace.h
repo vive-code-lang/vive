@@ -8,16 +8,17 @@
 
 /* Test allocator. Every successful resize relocates. Trace client owners by their
    original allocation attempt, even when a duplicate has equal contents. */
-static struct block { void *ptr; size_t bytes; unsigned attempt; bool client; } live[32];
+enum { trace_capacity = 64 };
+static struct block { void *ptr; size_t bytes; unsigned attempt; bool client; } live[trace_capacity];
 static unsigned count, attempts, deny;
-static struct event { unsigned attempt; size_t bytes; uint64_t head; } events[24];
+static struct event { unsigned attempt; size_t bytes; uint64_t head; } events[trace_capacity];
 static unsigned n_events;
 
 static void *fresh(size_t bytes, bool client, bool zero) {
     unsigned attempt = attempts++;
     if (attempt == deny) return NULL;
     void *p = malloc(bytes);
-    assert(p && count < 32);
+    assert(p && count < trace_capacity);
     memset(p, zero ? 0 : 0xa5, bytes);
     live[count++] = (struct block){p, bytes, attempt, client};
     return p;
@@ -34,7 +35,7 @@ static void release(void *p) {
     struct block b = live[i];
     if (b.client) {
         const uint64_t *words = p;
-        assert(n_events < 24 && (b.bytes == 8 || b.bytes == 16));
+        assert(n_events < trace_capacity && (b.bytes == 8 || b.bytes == 16));
         if (b.bytes == 16) assert(words[1] == (words[0] ^ 90));
         events[n_events++] = (struct event){b.attempt, b.bytes, words[0]};
     }

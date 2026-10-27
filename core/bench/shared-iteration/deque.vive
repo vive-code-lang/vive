@@ -1,0 +1,113 @@
+import ../../std/owned_deque.vive
+import rows.vive
+
+private proc deque_read in view:ref<Deque<owner>> pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+  locals iter:DequeIter<owner>@view second:DequeIter<owner>@view first:ref<owner> item:ref<owner> bit:word pos:word
+  call deque_iter<owner> view iter else bad_iter
+  call deque_iter<owner> view second else bad_iter2
+  set rows 0
+  set pos 0
+  call deque_iter_next<owner> view second first else empty
+  eq mode 2 -> bad_fault step
+step:
+  lt rows limit else close
+  and bit rows 63
+  shr bit pattern bit
+  and bit bit 1
+  eq bit 0 -> forward backward
+forward:
+  call deque_iter_next<owner> view iter item -> visit endcheck
+backward:
+  call deque_iter_next_back<owner> view iter item -> visit endcheck
+visit:
+  call deque_iter_len<owner> view iter left else bad_len
+  call write_owner out pos item left else bad_write_owner
+  drop left
+  drop item
+  add rows rows 1
+  jump step
+endcheck:
+  call deque_iter_next<owner> view iter item -> bad_next checkback
+checkback:
+  call deque_iter_next_back<owner> view iter item -> bad_next_back close
+close:
+  call deque_iter_len<owner> view iter left else bad_len2
+  drop iter
+  drop second
+  ref.load held first 0 else bad_ref_load
+  drop first
+  return ok
+empty:
+  call deque_iter_next_back<owner> view iter item -> bad_next_back2 none
+none:
+  call deque_iter_len<owner> view iter left else bad_len3
+  drop iter
+  drop second
+  set held 0xffffffffffffffff
+  return ok
+bad_iter:
+  fault
+bad_iter2:
+  fault
+bad_fault:
+  fault
+bad_len:
+  fault
+bad_write_owner:
+  fault
+bad_next:
+  fault
+bad_next_back:
+  fault
+bad_len2:
+  fault
+bad_ref_load:
+  fault
+bad_next_back2:
+  fault
+bad_len3:
+  fault
+end
+
+proc deque_history in n:word reserve:word rotation:word pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+  locals q:Deque<owner> view:ref<Deque<owner>> i:word data:owner
+  call deque_init<owner> q reserve ?
+  set i 0
+fill:
+  lt i n else rotate
+  call make_item i data else bad_make_item
+  call deque_push_back<owner> q data else bad_push_back
+  add i i 1
+  jump fill
+rotate:
+  eq rotation 0 -> open turn
+turn:
+  call deque_pop_front<owner> q data else open
+  call deque_push_back<owner> q data else bad_push_back2
+  sub rotation rotation 1
+  jump rotate
+open:
+  eq mode 1 -> baseline read
+baseline:
+  set rows 0
+  call deque_len<owner> q left else bad_len
+  set held 0xffffffffffffffff
+  jump done
+read:
+  ref.local view q
+  call deque_read view pattern limit mode out rows left held else bad_read
+  drop view
+done:
+  drop q
+  return ok
+bad_make_item:
+  fault
+bad_push_back:
+  fault
+bad_push_back2:
+  fault
+bad_len:
+  fault
+bad_read:
+  fault
+end

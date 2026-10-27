@@ -1,0 +1,483 @@
+import ../../std/btree_set.vive
+import ../borrowed_lookup/inputs.vive
+
+# Place the final rank at the maximum key. Other ranks leave two-word gaps.
+private proc bound_key in n:word i:word key:word ok = err =
+  locals last:word
+  sub last n 1
+  eq i last -> maximum spaced
+maximum:
+  set key 0xffffffffffffffff
+  return ok
+spaced:
+  mul key i 3
+  return ok
+end
+
+private proc rank_at in n:word mode:word i:word rank:word ok = err =
+  locals odd:word
+  eq mode 0 -> ascending interleave
+ascending:
+  set rank i
+  return ok
+interleave:
+  shr rank i 1
+  and odd i 1
+  eq odd 0 -> done high
+high:
+  sub rank n rank
+  sub rank rank 1
+done:
+  return ok
+end
+
+private proc fill_map in n:word mode:word prune:word tree?:BTreeMap<word,owner> ok = tree err =
+  locals i:word rank:word key:word data:owner pair:KeyValue<word,owner> cap:word
+  set cap 4
+  call btree_init<word,owner> tree cap ?
+  set i 0
+  set rank 0
+  set key 0
+insert:
+  lt i n else edit
+  call rank_at n mode i rank else bad
+  call bound_key n rank key else bad
+  call borrow_pair key data else bad
+  call btree_try_insert<word,owner> tree key data else drop_value
+  set key 0
+  add i i 1
+  jump insert
+edit:
+  eq prune 0 -> done start
+start:
+  set i 1
+erase:
+  lt i n else refill
+  call bound_key n i key else bad
+  call btree_take<word,owner> tree key pair else bad
+  drop pair
+  add i i 3
+  jump erase
+refill:
+  set i 1
+replace:
+  lt i n else done
+  mul key i 3
+  add key key 1
+  call borrow_pair key data else bad
+  call btree_try_insert<word,owner> tree key data else drop_value
+  set key 0
+  add i i 6
+  jump replace
+done:
+  return ok
+drop_value:
+  drop data
+bad:
+  drop tree
+  return err
+end
+
+private proc fold_pair in pair:ref<KeyValue<word,owner>> h:word ok = err =
+  locals key:ref<word> payload:ref<owner> k:word
+  ref.field key pair key
+  ref.word k key
+  drop key
+  mul h h 33
+  add h h k
+  ref.field payload pair value
+  call borrow_fold payload h else invalid
+  drop payload
+  return ok
+invalid:
+  drop payload
+  return err
+end
+
+# Keep the first result live while using its resident key for a second seek.
+private proc neighbors in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
+  locals needle:ref<word> first:ref<KeyValue<word,owner>> second:ref<KeyValue<word,owner>> key:ref<word> exclusive:word reverse:word
+  ref.local needle query
+  and exclusive flags 1
+  shr reverse flags 1
+  call btree_bound<word,owner> view needle exclusive reverse first else absent
+  drop needle
+  ref.field key first key
+  set exclusive 1
+  call btree_bound<word,owner> view key exclusive reverse second -> neighbor end
+neighbor:
+  drop key
+  call fold_pair second h else bad_second
+  drop second
+  jump original
+end:
+  drop key
+  mul h h 33
+original:
+  call fold_pair first h else bad_first
+  drop first
+  return ok
+absent:
+  drop needle
+  mul h h 33
+  return ok
+bad_second:
+  drop second
+bad_first:
+  drop first
+  return err
+end
+
+proc bounded_read in n:word mode:word prune:word query:word flags:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>>
+  call fill_map n mode prune tree ?
+  ref.local view tree
+  set result 7
+  call neighbors view query flags result else broken
+  drop view
+  drop tree
+  return ok
+broken:
+  fault
+end
+
+proc set_read in n:word mode:word query:word flags:word result?:word ok = result err =
+  locals set:BTreeSet<word> view:ref<BTreeSet<word>> needle:ref<word> key:ref<word> i:word rank:word k:word cap:word exclusive:word reverse:word
+  set cap 4
+  call btree_set_init<word> set cap ?
+  set i 0
+  set rank 0
+  set k 0
+insert:
+  lt i n else read
+  call rank_at n mode i rank else bad
+  call bound_key n rank k else bad
+  call btree_set_try_insert<word> set k else bad
+  set k 0
+  add i i 1
+  jump insert
+read:
+  ref.local view set
+  ref.local needle query
+  and exclusive flags 1
+  shr reverse flags 1
+  call btree_set_bound<word> view needle exclusive reverse key -> hit absent
+hit:
+  ref.word result key
+  drop key
+  add result result 1
+  jump done
+absent:
+  set result 17
+done:
+  drop needle
+  drop view
+  drop set
+  return ok
+bad:
+  drop set
+  return err
+end
+
+proc build_only in n:word mode:word prune:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner>
+  call fill_map n mode prune tree ?
+  drop tree
+  set result 0
+  return ok
+end
+
+private proc one_bound in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
+  locals needle:ref<word> pair:ref<KeyValue<word,owner>> exclusive:word reverse:word
+  ref.local needle query
+  and exclusive flags 1
+  shr reverse flags 1
+  call btree_bound<word,owner> view needle exclusive reverse pair else absent
+  drop needle
+  call fold_pair pair h else bad
+  drop pair
+  return ok
+absent:
+  drop needle
+  mul h h 33
+  return ok
+bad:
+  drop pair
+  return err
+end
+
+# Observe one endpoint through the existing owning cursor for comparison.
+private proc owned_bound in tree:BTreeMap<word,owner> query:word flags:word h:word ok = err =
+  locals cur:BTreeCursor<word,owner> visit:BTreeVisit<word,owner> data:owner payload:ref<owner> exclusive:word reverse:word key:word
+  and exclusive flags 1
+  shr reverse flags 1
+  eq reverse 0 -> forward backward
+forward:
+  call btree_cursor_seek<word,owner> tree query exclusive cur -> next refused
+backward:
+  call btree_cursor_seek_back<word,owner> tree query exclusive cur -> next refused
+next:
+  call btree_cursor_next<word,owner> cur visit data else absent
+  call btree_visit_key_word<owner> visit key else bad_visit
+  mul h h 33
+  add h h key
+  ref.local payload data
+  call borrow_fold payload h else bad_payload
+  drop payload
+restore:
+  call btree_visit_close<word,owner> visit data cur -> close restore
+absent:
+  mul h h 33
+close:
+  call btree_cursor_close<word,owner> cur tree -> done close
+done:
+  return ok
+refused:
+  return err
+bad_payload:
+  fault
+bad_visit:
+  fault
+end
+
+# Build and edit the same map once, then perform passes*n single endpoint queries.
+proc bound_sweep in n:word mixed:word passes:word owned:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> mode:word prune:word pass:word i:word mask:word offset:word query:word flags:word lane:word
+  set mode 1
+  set prune 1
+  call fill_map n mode prune tree ?
+  set result 7
+  sub mask n 1
+  set pass 0
+round:
+  lt pass passes else done
+  mul offset pass 7
+  set i 0
+next:
+  lt i n else advance
+  add query i offset
+  eq mixed 0 -> rank shuffle
+shuffle:
+  mul query query 2654435761
+  add query query 109
+rank:
+  and query query mask
+  mul query query 3
+  and flags i 3
+  add query query flags
+  and lane i 63
+  select.eq query lane 63 0xffffffffffffffff query
+  eq owned 0 -> shared cursor
+shared:
+  ref.local view tree
+  call one_bound view query flags result else bad_view
+  drop view
+  jump step
+cursor:
+  call owned_bound tree query flags result else bad
+step:
+  add i i 1
+  jump next
+advance:
+  add pass pass 1
+  jump round
+done:
+  drop tree
+  return ok
+bad_view:
+  drop view
+bad:
+  drop tree
+  drop result
+  return err
+end
+
+private proc open_read_range in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word range?:BTreeRange<word,owner>@view ok = range err =
+  locals a:ref<word> b:ref<word> kind:word ls:word us:word
+  ref.local a lo
+  ref.local b hi
+  and kind flags 3
+  shr ls flags 2
+  and ls ls 1
+  shr us flags 3
+  and us us 1
+  eq kind 0 -> all lower
+all:
+  call btree_range_all<word,owner> view range -> ready bad
+lower:
+  eq kind 1 -> from upper
+from:
+  call btree_range_from<word,owner> view a ls range -> ready bad
+upper:
+  eq kind 2 -> to between
+to:
+  call btree_range_to<word,owner> view b us range -> ready bad
+between:
+  call btree_range<word,owner> view a ls b us range -> ready bad
+ready:
+  drop b
+  drop a
+  return ok
+bad:
+  drop b
+  drop a
+  return err
+end
+
+private proc read_at_end in view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view i:word mask:word pair?:ref<KeyValue<word,owner>>@view ok = pair err =
+  locals bit:word
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> front back
+front:
+  call btree_range_next<word,owner> view range pair ?
+  return ok
+back:
+  call btree_range_next_back<word,owner> view range pair ?
+  return ok
+end
+
+# Retain the first item across every later step and read it after closing the
+# range. A second call at either end of an exhausted iterator must stay empty.
+proc range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
+  call fill_map n mode prune tree ?
+  ref.local view tree
+  call open_read_range view lo hi flags range -> opened refused_range
+refused_range:
+  eq crash 2 else bad
+  call open_read_range view lo hi flags range -> opened bad
+opened:
+  set result 7
+  set i 0
+  eq limit 0 -> early first
+first:
+  call read_at_end view range i mask held -> got no_first
+got:
+  call fold_pair held result else broken_first
+  eq crash 1 -> crash_held next
+crash_held:
+  fault
+next:
+  add i i 1
+  lt i limit else close
+  call read_at_end view range i mask pair -> read exhausted
+read:
+  call fold_pair pair result else broken_pair
+  drop pair
+  jump next
+exhausted:
+  call btree_range_next_back<word,owner> view range pair -> bad_back front_fused
+front_fused:
+  call btree_range_next<word,owner> view range pair -> bad_back close
+close:
+  drop range
+  call fold_pair held result else broken_closed
+  drop held
+  jump done
+no_first:
+  call btree_range_next_back<word,owner> view range pair -> bad_first early
+early:
+  drop range
+done:
+  drop view
+  drop tree
+  return ok
+bad:
+  drop view
+  drop tree
+  return err
+broken_first:
+  fault
+broken_pair:
+  fault
+broken_closed:
+  fault
+bad_back:
+  fault
+bad_first:
+  fault
+end
+
+private proc open_direction in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word mask:word cursor?:BTreeReadCursor<word,owner>@view ok = cursor err =
+  locals kind:word strict:word reverse:word q:word needle:ref<word>
+  and kind flags 3
+  eq kind 0 -> start bounded
+start:
+  and reverse mask 1
+  call btree_read_start<word,owner> view reverse cursor ?
+  return ok
+bounded:
+  eq kind 1 -> lower upper
+lower:
+  set reverse 0
+  shr strict flags 2
+  set q lo
+  jump seek
+upper:
+  set reverse 1
+  shr strict flags 3
+  set q hi
+seek:
+  ref.local needle q
+  and strict strict 1
+  call btree_read_from<word,owner> view needle strict reverse cursor -> ready refused
+ready:
+  drop needle
+  return ok
+refused:
+  drop needle
+  return err
+end
+
+proc directional_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> cursor:BTreeReadCursor<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
+  call fill_map n mode prune tree ?
+  ref.local view tree
+  call open_direction view lo hi flags mask cursor -> opened refused
+refused:
+  eq crash 2 else bad
+  call open_direction view lo hi flags mask cursor else bad
+opened:
+  set result 7
+  set i 0
+  eq limit 0 -> early first
+first:
+  call btree_read_next<word,owner> view cursor held else early
+  call fold_pair held result else bad_first
+  eq crash 1 -> crash_held next
+crash_held:
+  fault
+next:
+  add i i 1
+  lt i limit else close
+  call btree_read_next<word,owner> view cursor pair else exhausted
+  call fold_pair pair result else bad_pair
+  drop pair
+  jump next
+exhausted:
+  call btree_read_next<word,owner> view cursor pair -> not_fused close
+close:
+  drop cursor
+  call fold_pair held result else bad_closed
+  drop held
+  jump done
+early:
+  drop cursor
+done:
+  drop view
+  drop tree
+  return ok
+bad:
+  drop view
+  drop tree
+  return err
+bad_first:
+  fault
+bad_pair:
+  fault
+bad_closed:
+  fault
+not_fused:
+  fault
+end

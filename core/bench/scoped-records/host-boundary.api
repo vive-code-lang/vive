@@ -1,0 +1,4 @@
+type Root host_root root
+type Position host_position pos
+method Root new host_root -
+method Root position host_position view

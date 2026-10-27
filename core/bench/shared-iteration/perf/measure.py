@@ -1,0 +1,138 @@
+"""Build and time whole shared-iteration lifecycles in one native/Rust executable."""
+import argparse
+from functools import cache
+import itertools
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import random
+import statistics
+import sys
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+sys.path.insert(0, str(CORE/'bench'))
+from process_journal import logged
+
+MASK = (1 << 64) - 1
+FAMILIES = ('deque', 'map', 'set')
+ARMS = ('typed', 'raw', 'rust')
+CASES = list(itertools.product(FAMILIES, (64,4096,65536), (0,1), (0,1,16)))
+
+
+@cache
+def expected(family, n, mode, passes):
+    keys = [(i*2654435761+109)&MASK for i in range(n)]
+    if family=='deque':
+        if mode:
+            cut=n//4
+            keys=keys[cut:]+keys[:cut]
+            order=[keys[i//2] if i%2==0 else keys[-1-i//2] for i in range(n)]
+        else:
+            order=keys
+        h=7
+        for _ in range(passes):
+            for i,word in enumerate(order):
+                h=(h*33+word+n-i-1)&MASK
+        return h
+    if mode:
+        keys=keys[::4]
+    decrement=len(keys)*(len(keys)-1)//2
+    values=sum(k*33+(k^90) for k in keys) if family=='map' else sum(keys)
+    return (7+passes*(values+decrement))&MASK
+
+
+def main(a):
+    out=a.out.resolve()
+    if a.cpu is None or a.confirm_from:
+        out.mkdir(parents=True)
+    if a.cpu is not None:
+        os.sched_setaffinity(0,{a.cpu})
+    journal='build.jsonl' if a.cpu is None else 'time.jsonl'
+    with (out/journal).open('x') as log:
+        def command(argv, **tags):
+            return logged(log,argv,**tags)
+        def sample(case,arm,reps,stage,block=None,position=None):
+            family,n,mode,passes=case
+            result=command([(a.confirm_from or out)/'clock',family,arm,str(n),str(mode),str(passes),str(reps)],
+                           case=case,arm=arm,reps=reps,stage=stage,block=block,position=position)
+            ns,digest=map(int,result.split())
+            assert digest==expected(*case)*reps&MASK,(case,arm,reps,digest,expected(*case))
+            return ns
+        if a.cpu is None:
+            objects=[]
+            for family in FAMILIES:
+                unit=out/(family+'.c')
+                obj=unit.with_suffix('.o')
+                unit.write_text(command([a.native,'export',HERE/(family+'.vive'),'perf_'+family,'vive_'+family]))
+                command([a.cc,'-O3','-std=c11','-march=x86-64-v3','-I',CORE/'runtime','-c',unit,'-o',obj])
+                objects.extend(['-Clink-arg='+str(obj)])
+            command([a.rustc,'--edition=2021','-Copt-level=3','-Ctarget-cpu=x86-64-v3',
+                     HERE/'clock.rs',*objects,'-o',out/'clock'])
+            for case,arm in itertools.product(CASES,ARMS):
+                sample(case,arm,1,'check')
+            environment=dict(source=command(['git','-C',CORE,'rev-parse','HEAD']).strip(),
+                             compiler=a.compiler_revision,native=str(a.native),cc=command([a.cc,'--version']).splitlines()[0],
+                             rust=command([a.rustc,'--version']).strip(),machine=platform.uname().machine,
+                             cpu_model=next(s.split(':',1)[1].strip() for s in Path('/proc/cpuinfo').read_text().splitlines() if s.startswith('model name')),
+                             cases=CASES,blocks=9,target_ns=350000000)
+            (out/'environment.json').write_text(json.dumps(environment,indent=2)+'\n')
+            return
+        rng=random.Random(34173)
+        env=json.loads(((a.confirm_from or out)/'environment.json').read_text())
+        cases=CASES
+        prior={}
+        if a.confirm_from:
+            prior_full=[json.loads(l) for l in (a.confirm_from/'time.jsonl').read_text().splitlines()]
+            prior_full=[r for r in prior_full if r['stage']=='full']
+            short={tuple(r['case']) for r in prior_full if int(r['stdout'].split()[0])<180000000}
+            cases=[c for c in CASES if c in short]
+            for case,arm in itertools.product(cases,ARMS):
+                prior[case,arm]=statistics.median(int(r['stdout'].split()[0])/r['reps']
+                    for r in prior_full if tuple(r['case'])==case and r['arm']==arm)
+            env.update(cases=cases,target_ns=420000000,confirmation_of=str(a.confirm_from))
+            (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
+        order=list(itertools.product(cases,ARMS))
+        rng.shuffle(order)
+        repeats={}
+        for case,arm in order:
+            t=prior.get((case,arm)) or sample(case,arm,1,'pilot')
+            pilot=max(1,math.ceil(40000000/t))
+            elapsed=sample(case,arm,pilot,'pilot')
+            repeats[case,arm]=max(1,math.ceil(pilot*env['target_ns']/elapsed))
+            if prior:
+                repeats[case,arm]=max(repeats[case,arm],math.ceil(env['target_ns']/prior[case,arm]))
+        times={}
+        for block in range(env['blocks']):
+            cells=list(cases)
+            rng.shuffle(cells)
+            for case in cells:
+                base=(CASES.index(case)+block)%len(ARMS)
+                for pos in range(len(ARMS)):
+                    arm=ARMS[(base+pos)%len(ARMS)]
+                    reps=repeats[case,arm]
+                    ns=sample(case,arm,reps,'full',block,pos)
+                    times[case,arm,block]=ns/reps
+        with (out/'ratios.tsv').open('w') as f:
+            print('family\tn\tmode\tpasses\ttyped_ns\tq25_typed_raw\tmedian_typed_raw\tq75_typed_raw\tq25_typed_rust\tmedian_typed_rust\tq75_typed_rust',file=f)
+            for case in cases:
+                native=[times[case,'typed',b] for b in range(env['blocks'])]
+                result=[*case,statistics.median(native)]
+                for arm in ('raw','rust'):
+                    paired=sorted(t/times[case,arm,b] for b,t in enumerate(native))
+                    result.extend((paired[2],paired[4],paired[6]))
+                print(*result,sep='\t',file=f)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--native',type=Path,default=CORE/'.lake/build/bin/nativeC')
+    parser.add_argument('--compiler-revision')
+    parser.add_argument('--rustc',default=os.environ.get('RUSTC','rustc'))
+    parser.add_argument('--cc',default=os.environ.get('CC','gcc-13'))
+    parser.add_argument('--cpu',type=int)
+    parser.add_argument('--confirm-from',type=Path)
+    main(parser.parse_args())

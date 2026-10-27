@@ -2,7 +2,7 @@ import Vive.Values.Syntax
 import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
-import Vive.Values.Loans
+import Vive.Values.ScopedRecords
 import Vive.Values.VacantSuffix
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
@@ -27,7 +27,7 @@ private def checkParams (params : List String) : Result Unit := do
   for name in params do
     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
 
-private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
+private partial def validTy (p : Program) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
   | .word | .fp _ | .owner => pure ()
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
@@ -37,8 +37,10 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .named n args => do
     let r ← findRecord p n
     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
-    args.forM (validTy p params)
-  | .buf e | .slots e | .compact e => validTy p params e
+    if r.anchor.isSome && !scopedSlot then
+      throw s!"scoped record '{n}' cannot be stored or used as a type argument"
+    args.forM (validTy p params false)
+  | .buf e | .slots e | .compact e => validTy p params false e
 
 private partial def recordDeps : Ty → List String
   | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
@@ -55,9 +57,12 @@ private def checkRecords (p : Program) : Result (List Record) := do
     checkParams r.params
     if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
       throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
+    if let some root := r.anchor then
+      unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
+      validTy p r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     for f in r.fields do
-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params f.ty)
+      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
   let mut sorted : List Record := []
   let mut pending := p.records
   for _ in [:p.records.length] do
@@ -90,13 +95,22 @@ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
 private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
   unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
 
-private def checkDecl (d : Proc) : Result Unit := do
+private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
+  for s in d.slots do
+    if let some root := s.ty.scopeRoot? p.records then
+      let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
+      let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
+      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+      if d.args.any (·.name == s.name) then
+        unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
+          throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
   for a in d.args do
+    if (a.ty.scopeRoot? p.records).isSome then continue
     if let some src := a.loanFrom then
       unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
@@ -106,7 +120,8 @@ private def checkDecl (d : Proc) : Result Unit := do
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
-    if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+    if s.loanFrom.isSome && (s.ty.scopeRoot? p.records).isNone then
+      throw "only borrowed results or scoped records can declare a borrow source"
     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
     if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
@@ -364,7 +379,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
   let bindings := callee.params.zip types
   for (param, t) in bindings do
-    validTy p d.params t
+    validTy p d.params false t
     if callee.keyParams.contains param then requireKey p d t
     if callee.orderParams.contains param then requireOrder p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
@@ -676,13 +691,26 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .lookup index _ => unchanged do need index; pure s
   | .select _ dst a b yes no => unchanged do
     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
-  | .move src dst | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+  | .move src dst => unchanged do
+    need src; fresh dst
+    let moved := mark s src false
+    if let some root := (slotAt d dst).loanFrom then
+      let parent ← slotIndex d root
+      ScopedRecords.checkSource s[src]! parent
+      pure (moved.set! dst (.borrowed parent))
+    else pure (mark moved dst true)
+  | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .compactOpen dst src start => unchanged do
     need src; fresh dst; word start; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
     fresh dst; fields.forM need
-    pure (mark (fields.foldl (fun a i => mark a i false) s) dst true)
+    let moved := fields.foldl (fun a i => mark a i false) s
+    if let some root := (slotAt d dst).loanFrom then
+      let parent ← slotIndex d root
+      read parent
+      pure (moved.set! dst (.borrowed parent))
+    else pure (mark moved dst true)
   | .unpack src fields => unchanged do
     need src; fields.forM fresh
     pure (fields.foldl (fun a i => mark a i true) (mark s src false))
@@ -730,9 +758,17 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
       requireState d s actual formal.live
       if let some source := formal.loanFrom then
         let parent := args[← slotIndex callee source]!
-        let state ← borrowState d s actual parent
-        if callee.liveOnExit true formal then yes := yes.set! actual state
-        if callee.liveOnExit false formal then no := no.set! actual state
+        if (formal.ty.scopeRoot? p.records).isSome then
+          let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
+          unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
+          if formal.live then ScopedRecords.checkSource s[actual]! parent
+          available actual
+          yes := yes.set! actual (ScopedRecords.onExit parent (callee.liveOnExit true formal))
+          no := no.set! actual (ScopedRecords.onExit parent (callee.liveOnExit false formal))
+        else
+          let state ← borrowState d s actual parent
+          if callee.liveOnExit true formal then yes := yes.set! actual state
+          if callee.liveOnExit false formal then no := no.set! actual state
       else if !formal.ty.isBorrowed then
         available actual
         yes := mark yes actual (callee.liveOnExit true formal)
@@ -759,7 +795,10 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
 /-- Each new visit either reaches an instruction for the first time or removes at
     least one definite scalar fact. Affine facts must agree immediately. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
-  let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
+  let entry : Live ← d.slots.toArray.mapM fun slot => do
+    if !slot.live then return .vacant
+    if let some root := slot.loanFrom then return .borrowed (← slotIndex d root)
+    return .live
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
   let vacancies := VacantSuffix.analyze code
@@ -812,12 +851,12 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
   let records ← checkRecords p
   for d in p.procs do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-    atSource d.location (checkDecl d)
+    atSource d.location (checkDecl p d)
     for s in d.slots do
       let validate := match s.ty with
         | .span | .bytes | .mutbytes => pure ()
-        | .ref t | .slice t => validTy p d.params t
-        | t => validTy p d.params t
+        | .ref t | .slice t => validTy p d.params false t
+        | t => validTy p d.params true t
       atSource (s.location.getD d.location) validate
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome then
