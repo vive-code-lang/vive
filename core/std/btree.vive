@@ -1019,7 +1019,9 @@ end
 private record BTreeOccupied<K,V> tree:BTreeMap<K,V> slot:word read key:K
 private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
 
-proc btree_entry<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
+# On a hit the caller keeps its incoming key; the occupied ticket owns the
+# distinct resident. On a miss the vacant ticket owns the incoming key.
+proc btree_entry_recover_key<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok candidate occupied value err vacant
   locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:KeyValue<K,V> stored:K
   unpack tree nodes entries links root top_node free_node top free
   set node 0
@@ -1029,7 +1031,6 @@ proc btree_entry<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccup
   call tree_find<K,V> nodes entries needle root node pos slot else missing
   slots.take entries slot pair else missing
   drop needle
-  drop candidate
   unpack pair stored value
   pack tree nodes entries links root top_node free_node top free
   pack occupied tree slot stored
@@ -1038,6 +1039,14 @@ missing:
   drop needle
   pack tree nodes entries links root top_node free_node top free
   pack vacant tree node pos candidate
+  return err
+end
+
+proc btree_entry<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
+  call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
+  drop candidate
+  return ok
+missing:
   return err
 end
 
