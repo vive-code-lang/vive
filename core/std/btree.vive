@@ -1121,7 +1121,7 @@ end
 # The saved candidate is an entry address in an ancestor node. A later child
 # can improve it; a leaf with no closer candidate leaves it intact.
 proc btree_bound<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word hi:word mid:word base:word at:word order:word slot:word
+  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word base:word at:word order:word slot:word
   ref.field nodes tree nodes
   ref.field entries tree entries
   ref.field root tree root
@@ -1133,28 +1133,25 @@ node:
   ref.load count nodes node else missing
   add base node 1
   set lo 0
-  set hi count
-cut:
-  lt lo hi else choose
-  add mid lo hi
-  shr mid mid 1
-  add at base mid
+linear:
+  lt lo count else choose
+  add at base lo
   call tree_probe_ref<K,V> nodes entries query at pair order else missing
   eq order 1 -> equal unequal
 equal:
   eq exclusive 0 -> found skip
 skip:
   drop pair
-  eq reverse 0 -> after before
+  eq reverse 0 -> after_equal choose
+after_equal:
+  add lo lo 1
+  jump choose
 unequal:
   drop pair
-  eq order 0 -> after before
-after:
-  add lo mid 1
-  jump cut
-before:
-  set hi mid
-  jump cut
+  eq order 0 -> advance choose
+advance:
+  add lo lo 1
+  jump linear
 choose:
   eq reverse 0 -> higher lower
 higher:
