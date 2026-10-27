@@ -5,20 +5,14 @@ namespace Vive.Values
 /-- Every reachable, concrete helper must operate only on words. This excludes
     owned allocation, external memory, and mutation of data outside the call.
     The specialization check has already ruled out an expanding recursion. -/
-partial def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Result Unit := do
+def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Result Unit := do
   TableSpec.checkCount count
   let d := root.decl
   let [x] := d.args | throw "tabulate requires one in-place word argument"
   unless d.params.isEmpty && x.ty == .word && x.live && d.yes == [x.name] && d.no == [x.name] do
     throw "tabulate requires a non-generic in-place word kept live on both exits"
-  let mut pending := [(d.name, ([] : List Ty))]
-  let mut seen := []
-  while !pending.isEmpty do
-    let inst := pending.head!
-    pending := pending.tail!
-    if seen.contains inst then continue
-    seen := inst :: seen
-    let (name, types) := inst
+  discard <| (ProcInstance.mk d.name []).reachableFrom fun inst => do
+    let ⟨name, types⟩ := inst
     let some proc := p.procs.find? (·.decl.name == name) | throw s!"unknown value procedure '{name}'"
     if proc.decl.foreignSymbol.isSome then
       throw s!"tabulate cannot evaluate trusted foreign leaf '{name}'"
@@ -27,9 +21,8 @@ partial def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Na
       let ty := slot.ty.subst bindings
       unless ty == .word do
         throw s!"tabulate reaches '{name}' with non-word slot '{slot.name}': {ty.spelling}"
-    for (ins, _) in ← proc.reachable do
-      if let .step (.call callee args _ _) _ _ := ins then
-        pending := (callee, args.map (·.subst bindings)) :: pending
+    -- Later source calls have diagnostic priority when multiple helpers are impure.
+    return (← proc.calleesAt bindings).reverse
 
 def checkTables (p : Checked) : Result Unit := do
   for proc in p.procs do
