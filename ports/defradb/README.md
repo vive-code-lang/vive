@@ -29,6 +29,8 @@ Limit reads five unsigned words and selects stop (0), skip (1) or emit (2). The 
 
 The older [copied limit](limit/native.vive) and [copied cursor](cursor/native.vive) entries remain runnable controls. Their allocation can refuse before the policy executes. The borrowed entries require no allocation for their input.
 
+Every generated port checks unfiltered updates and deletes against the current transaction's document access policy. Unreadable rows are skipped. A readable row without the requested write grant refuses the statement. An installed application write validator receives the IDs selected from the current transaction view, including rows staged earlier in the transaction. The validator runs before document-access filtering. Standalone preparation also passes the full collection schema to that validator. These checks run only when a document policy or write validator applies. The supplied upstream checkout remains the control.
+
 ## Run
 
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root. Use an empty Cargo target directory for each checkout when comparing builds. A shared target can retain Rust artifacts from another checkout even when Cargo picks up the new native archive.
@@ -81,7 +83,7 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --
 python3 ports/defradb/tests/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
 ```
 
-Add `--go-operation-names` to execute the chosen mutation inside an explicit transaction and reject unknown names on ordinary GraphQL documents. For collections with a document access policy, an unfiltered update or delete checks each target in the caller's transaction. Unreadable documents are skipped. A readable document without the requested write permission causes the statement to fail. The HTTP regression selects one of two writes, then checks that only the chosen row survives commit and restart. Run `python3 ports/defradb/tests/operation_names.py /path/to/defra` against the resulting CLI. In the generated checkout, `cargo test -p db --test access unfiltered_transaction_writes_only_change_the_callers_documents` exercises an update and a delete with two document owners.
+Add `--go-operation-names` to execute the chosen mutation inside an explicit transaction and reject unknown names on ordinary GraphQL documents. The HTTP regression selects one of two writes, then checks that only the chosen row survives commit and restart. Run `python3 ports/defradb/tests/operation_names.py /path/to/defra` against the resulting CLI.
 
 Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
 
