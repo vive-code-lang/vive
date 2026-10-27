@@ -20,6 +20,12 @@ The set wraps the same tree. Its operations are `btree_set_init`, `btree_set_len
 
 A visit lends its resident key with `btree_visit_key`. Occupied and vacant entries lend their respective keys with `btree_occupied_key` and `btree_vacant_key`. Each result keeps its ticket view alive until the loan is released.
 
+## Shared set ranges
+
+Open a shared set range with `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to`, or `btree_set_range`. Each bounded endpoint accepts a strictness flag. A zero flag includes the endpoint. Alternate `btree_set_range_next` and `btree_set_range_next_back` to borrow keys in either order. The two ends share one unvisited interval and stay empty after meeting. A retained key remains valid after closing the range while the same shared set view is live.
+
+The wrapper holds the map's two traversal stacks. Its private declaration fixes which field of the set each stack belongs to. Opening a range can refuse allocation, and the caller keeps the set on either exit. Advancing an open range reuses the stacks. [Checked set range](btree_set.vive) · [Mixed traversal and allocation failures](../bench/btree-bounds/range_check.py)
+
 ## Occupied and vacant entries
 
 `btree_entry` moves the map into a ticket. On a hit, the caller receives a `BTreeOccupied<K,V>` and the resident value. The ticket keeps the original resident key and the equal incoming key is dropped. Return the edited or replacement value through `btree_occupied_close` to recover the map. A value that requires explicit settlement can leave the map this way.

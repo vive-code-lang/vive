@@ -24,4 +24,4 @@ def main (args : List String) : IO Unit := do
     unless r.fault.isNone && r.ok == !expected.isEmpty && r.outputs.map Prod.snd == expected &&
         m.map ByteArray.data == #[data.data] do throw (IO.userError row)
     count := count + 1
-  IO.println s!"Core matched {count} shift cases and input views"
+  IO.println s!"Core matched {count} word cases and input views"

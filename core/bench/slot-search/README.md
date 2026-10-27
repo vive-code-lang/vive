@@ -29,3 +29,5 @@ The performance run used F89 comparison source `643de351` over the F89 baseline 
 
 
 The matched C++ workload preserves reserve policy, key hash and disposal boundaries. [C++ and per-pass results](CPP.md)
+
+The typed map iterator reads each occupancy group once. [Checked grouped traversal and native comparison](MASK.md)

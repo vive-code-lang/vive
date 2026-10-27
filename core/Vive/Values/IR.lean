@@ -119,6 +119,8 @@ structure Record where
   readableFields : List String := []
   /-- An owned local record can require an exact shared view for its lifetime. -/
   anchor : Option Ty := none
+  /-- A scoped wrapper owns the position for this specific field of its root. -/
+  anchorField : Option String := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
@@ -387,6 +389,7 @@ inductive Op where
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
+  | smask (dst table : Nat) (start : Arg)
   | sfind (dst table : Nat) (start limit : Arg)
   | shas (table : Nat) (index : Arg)
   | sput (table : Nat) (index : Arg) (elem : Nat)
