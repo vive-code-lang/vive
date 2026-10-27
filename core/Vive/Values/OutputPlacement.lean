@@ -1,5 +1,5 @@
 import Std.Data.TreeSet.Basic
-import Vive.Values.IR
+import Vive.Values.SlotUse
 
 /-! Conservative placement of a fresh word or nominal opaque output in the
     caller's private typed storage. This is an admission analysis, not a C/Rust
@@ -16,6 +16,8 @@ import Vive.Values.IR
     Fresh typed output storage must be disjoint from the complete resident
     allocations, and opaque accesses must remain memcpy/address-only. -/
 namespace Vive.Values.OutputPlacement
+
+open SlotUse (argUses footprint)
 
 private structure State where
   pc : Nat
@@ -66,35 +68,6 @@ private def spend : Analysis Unit := OptionT.mk do
   set { state with remaining := state.remaining - 1 }
   return some ()
 
-private def argUses (i : Nat) : Arg → Bool
-  | .reg j => i == j
-  | .lit _ => false
-
-/-- Every slot mentioned by the supported primitive, including read operands.
-    Unknown operations are rejected rather than treated as non-writing. -/
-private def mentions (i : Nat) : Op → Option Bool
-  | .set d a => some (d == i || argUses i a)
-  | .divmod q r a b => some (q == i || r == i || argUses i a || argUses i b)
-  | .select _ d a b c e => some (d == i || argUses i a || argUses i b || argUses i c || argUses i e)
-  | .lookup d _ | .drop d => some (d == i)
-  | .move a b | .borrowLocal a b | .borrowField a b _ | .readRef a b
-  | .len a b | .capacity a b | .take a b | .put a b
-  | .compactClose a b | .compactNext a b | .compactNextBack a b
-  | .compactKeep a b | .compactLast a b | .slen a b | .scap a b => some (a == i || b == i)
-  | .pack d fields | .unpack d fields => some (d == i || fields.contains i)
-  | .alloc d a | .init d a | .reserve d a | .sinit d a => some (d == i || argUses i a)
-  | .fromWords d values => some (d == i || values.any (argUses i))
-  | .store d a b | .byteStore d a b _ => some (d == i || argUses i a || argUses i b)
-  | .load d s a | .byteLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
-  | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
-  | .exchange s a e => some (s == i || e == i || argUses i a)
-  | .swap s a b => some (s == i || argUses i a || argUses i b)
-  | .releaseEmpty s => some (s == i)
-  | .shas s a => some (s == i || argUses i a)
-  | .sput s a e | .stake s a e => some (s == i || e == i || argUses i a)
-  | .smove s a t b => some (s == i || t == i || argUses i a || argUses i b)
-  | _ => none
-
 /-- Recognized full-slot initializers. The checker supplies destination vacancy;
     refusal leaves that destination vacant. No partial opaque value is produced. -/
 private def creates (i : Nat) : Op → Bool
@@ -122,13 +95,6 @@ private def observes (d : Proc) : Op → Bool
   | .releaseEmpty .. | .sinit .. | .byteStore .. => true
   | .drop i => disposalObserves d i
   | _ => false
-
-/-- bin/cmp have different arities and are kept outside the shared footprint
-    clauses; all other supported operations use the table above. -/
-private def footprint (i : Nat) : Op → Option Bool
-  | .bin _ d a b => some (d == i || argUses i a || argUses i b)
-  | .cmp _ a b => some (argUses i a || argUses i b)
-  | op => mentions i op
 
 private def known (op : Op) : Bool := (footprint 0 op).isSome
 

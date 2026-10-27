@@ -1,0 +1,49 @@
+{
+  "production": "d5c7eb51522b5ad594db572711327d54756abb73",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compare_to": "e2d3e20a03df00db680a4b453adb165eeef3a33b",
+  "auto_init": {
+    "stock": {
+      "snapshots": 811,
+      "raw_bytes": 1660928,
+      "differing_bytes": 123623,
+      "differing_snapshots": 402,
+      "differing_vaapi_slots": 24174,
+      "differing_vaapi_snapshots": 226
+    },
+    "fixed": {
+      "snapshots": 811,
+      "raw_bytes": 1660928,
+      "differing_bytes": 0,
+      "differing_snapshots": 0,
+      "differing_vaapi_slots": 0,
+      "differing_vaapi_snapshots": 0
+    },
+    "checked": {
+      "snapshots": 811,
+      "raw_bytes": 1660928,
+      "differing_bytes": 0,
+      "differing_snapshots": 0,
+      "differing_vaapi_slots": 0,
+      "differing_vaapi_snapshots": 0
+    },
+    "fixed_matches_checked_bytes": 1660928,
+    "semantic_trace_bytes": 4888828
+  },
+  "profiles": {
+    "ordinary": {
+      "upstream_reports": 12,
+      "marker_states": 811,
+      "forms": 48,
+      "frame_rows": 263,
+      "decoded_bytes": 33737494
+    },
+    "sanitized": {
+      "upstream_reports": 12,
+      "marker_states": 811,
+      "forms": 48,
+      "frame_rows": 263,
+      "decoded_bytes": 33737494
+    }
+  }
+}

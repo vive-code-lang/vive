@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_ranges.vive
+
+# An invalid selector consumes one byte. An excessive symbol count consumes
+# the selector and all sixteen code-length counts, as in the registered decoder.
+proc jpeg_huff_header in src:bytes action?:word kind?:word id?:word count?:word used?:word ok = action kind id count used err =
+  locals n:word tag:word class:word table:word total:word pos:word value:word left:word code:word
+  bytes.len n src
+  set code 0
+  set class 0
+  set table 0
+  set total 0
+  set pos 0
+  eq n 0 -> done need
+need: lt n 17 -> invalid selector
+selector: bytes.load tag src 0 ?
+  set pos 1
+  shr class tag 4
+  lt class 2 -> index invalid
+index: and table tag 15
+  lt table 4 -> counts invalid
+counts: bytes.load value src pos ?
+  add total total value
+  add pos pos 1
+  lt pos 17 -> counts bound
+bound: le total 256 -> extent invalid
+extent: sub left n pos
+  le total left -> ready invalid
+ready: set code 1
+  add pos pos total
+  jump done
+invalid: set code 2
+done: set action code
+  set kind class
+  set id table
+  set count total
+  set used pos
+  return ok
+end
+
+# The raw hardware table has 256 slots even when a DHT defines fewer
+# symbols. Publish only after both VLC replacements have succeeded.
+proc jpeg_huff_save in src:bytes lengths:mutbytes values:mutbytes count:word ok = err =
+  locals copied?:word tail:word
+  call byte_copy src[1,16] lengths copied ?
+  drop copied
+  call byte_copy src[17,count] values copied ?
+  sub tail 256 count
+  call byte_fill values count tail 0 ?
+  return ok
+end

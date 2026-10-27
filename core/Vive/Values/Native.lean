@@ -18,6 +18,7 @@ import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
+import Vive.Values.SlotUse
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorBounds
@@ -46,6 +47,7 @@ private structure Emitter where
   valueWords : List Nat := []
   narrowWords : List Nat := []
   lowWords : List Nat := []
+  discardedDivResults : List Nat := []
   strips : List (StripLoop.Loop proc) := []
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
@@ -191,7 +193,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
-  | .set i x => return success (r i ++ " = " ++ a x ++ ";")
+  | .set i x =>
+    if e.discardedDivResults.contains i then return go yes
+    return success (r i ++ " = " ++ a x ++ ";")
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
@@ -211,8 +215,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         return success (r i ++ " = " ++ expr ++ ";")
     return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
   | .divmod q rem x y =>
+    if y == .lit 0 then return go no
+    let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
+      if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
+    if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
-      guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+      guarded "d != 0" (String.intercalate " " writes) ++ " }"
   | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
   | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
       ", " ++ a t ++ ", " ++ a v ++ ");")
@@ -545,11 +553,6 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
-  let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
-    let i := e.proc.decl.args.length + j
-    let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
-    if e.lowWords.contains i then "#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif"
-    else ordinary
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -617,11 +620,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
+  let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
+    let i := e.proc.decl.args.length + j
+    if e.discardedDivResults.contains i then none else
+      let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
+      if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
+      else some ordinary
   return declaration ++ " {\n" ++ String.intercalate "\n"
     ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
+  let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc

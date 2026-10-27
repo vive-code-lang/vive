@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# A missing length byte contributes zero to the diagnostic. Consume only
+# the bytes in the marker view, including when the length is invalid.
+proc jpeg_marker_length in src:bytes used?:word declared?:word payload?:word valid?:word ok = used declared payload valid err =
+  locals n:word length:word cursor:word body:word accepted:word
+  bytes.len n src
+  set length 0
+  set cursor 0
+  set body 0
+  set accepted 0
+  lt n 2 -> short read
+short: eq n 0 -> done first
+first: bytes.load length src 0 ?
+  shl length length 8
+  set cursor 1
+  jump done
+read: bytes.read length src 0 u16be ?
+  set cursor 2
+  lt length 2 -> done bound
+bound: le length n -> accept done
+accept: sub body length 2
+  set accepted 1
+done: set used cursor
+  set declared length
+  set payload body
+  set valid accepted
+  return ok
+end
+
+# A DRI segment contains exactly two bytes describing the restart interval.
+proc jpeg_restart in src:bytes used?:word interval?:word valid?:word ok = used interval valid err =
+  locals parsed?:word declared?:word body?:word accepted?:word cursor:word value:word ready:word
+  call jpeg_marker_length src parsed declared body accepted ?
+  set cursor parsed
+  set value 0
+  set ready 0
+  eq accepted 1 -> type done
+type: eq declared 4 -> read done
+read: bytes.read value src 2 u16be ?
+  set ready 1
+  set cursor 4
+done: set used cursor
+  set interval value
+  set valid ready
+  return ok
+end
