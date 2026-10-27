@@ -1,0 +1,617 @@
+{
+  "schema_version": 1,
+  "provenance": "Literal independent values fixed before third-field implementation. No ownership or native-fault guarantees.",
+  "dimensions": {
+    "run": [
+      4,
+      4
+    ],
+    "copied": [
+      3,
+      4
+    ],
+    "reset": [
+      4,
+      4
+    ],
+    "narrowed": [
+      1,
+      4
+    ],
+    "projected": [
+      3,
+      1
+    ]
+  },
+  "cases": [
+    {
+      "id": "run-01",
+      "entry": "run",
+      "inputs": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-02",
+      "entry": "run",
+      "inputs": [
+        1,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-03",
+      "entry": "run",
+      "inputs": [
+        2,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-04",
+      "entry": "run",
+      "inputs": [
+        3,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          6,
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-05",
+      "entry": "run",
+      "inputs": [
+        4,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-06",
+      "entry": "run",
+      "inputs": [
+        5,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          5,
+          1,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-07",
+      "entry": "run",
+      "inputs": [
+        6,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-08",
+      "entry": "run",
+      "inputs": [
+        7,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "run-09",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-10",
+      "entry": "run",
+      "inputs": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-11",
+      "entry": "run",
+      "inputs": [
+        2,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-12",
+      "entry": "run",
+      "inputs": [
+        3,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          6,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-13",
+      "entry": "run",
+      "inputs": [
+        4,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-14",
+      "entry": "run",
+      "inputs": [
+        5,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          5,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-15",
+      "entry": "run",
+      "inputs": [
+        6,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-16",
+      "entry": "run",
+      "inputs": [
+        7,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "run-17",
+      "entry": "run",
+      "inputs": [
+        8,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "run-18",
+      "entry": "run",
+      "inputs": [
+        0,
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "run-19",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "run-20",
+      "entry": "run",
+      "inputs": [
+        0,
+        0,
+        0,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "copied-21",
+      "entry": "copied",
+      "inputs": [
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "copied-22",
+      "entry": "copied",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "reset-23",
+      "entry": "reset",
+      "inputs": [
+        1,
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "reset-24",
+      "entry": "reset",
+      "inputs": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "reset-25",
+      "entry": "reset",
+      "inputs": [
+        1,
+        2,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "narrowed-26",
+      "entry": "narrowed",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "narrowed-27",
+      "entry": "narrowed",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7,
+          0,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "id": "narrowed-28",
+      "entry": "narrowed",
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "narrowed-29",
+      "entry": "narrowed",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "projected-30",
+      "entry": "projected",
+      "inputs": [
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "projected-31",
+      "entry": "projected",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "projected-32",
+      "entry": "projected",
+      "inputs": [
+        1,
+        2,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "id": "four-copy-fields",
+      "source": "module x; domain N=0..3; sum R{Many(N,N,N,N)} pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "third-field-nominal",
+      "source": "module x; domain A=0..3; domain B=0..3; sum R{All(A,A,B)} pub run(a:A)->R{return All(a,a,a);}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "third-field-arity",
+      "source": "module x; domain N=0..3; sum R{All(N,N,N)} pub run()->R{return All(0,1);}",
+      "diagnostic": "S_ARITY"
+    },
+    {
+      "id": "third-pattern-arity",
+      "source": "module x; domain N=0..3; sum R{All(N,N,N)} pub run()->N{r:R:=All(0,1,2);match r{All(a,b)=>{return a;}}}",
+      "diagnostic": "S_MATCH"
+    },
+    {
+      "id": "third-pattern-duplicate",
+      "source": "module x; domain N=0..3; sum R{All(N,N,N)} pub run()->N{r:R:=All(0,1,2);match r{All(a,b,b)=>{return a;}}}",
+      "diagnostic": "S_DUPLICATE"
+    },
+    {
+      "id": "third-constant-range",
+      "source": "module x; domain N=0..3; sum R{All(N,N,N)} pub run()->R{return All(0,1,4);}",
+      "diagnostic": "S_CONSTANT"
+    },
+    {
+      "id": "wide-owned-outcome",
+      "source": "module x; domain N=0..3; resource H using close; sum R{Ok(H,N,N),Err(H,N)} pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "second-owned-error-field",
+      "source": "module x; domain N=0..3; resource H using close; sum R{Ok(H,N),Err(H,N,N)} pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "nested-outcome",
+      "source": "module x; domain N=0..3; sum Inner{One(N)} sum R{All(N,N,Inner)} pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "public-outcome-input",
+      "source": "module x; domain N=0..3; sum R{All(N,N,N)} pub run(r:R)->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    }
+  ]
+}

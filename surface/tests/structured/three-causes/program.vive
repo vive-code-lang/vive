@@ -1,0 +1,57 @@
+module three_causes;
+domain Mode = 0..7;
+domain Value = 0..7;
+domain Op = 0..3;
+domain First = 0..3;
+domain Second = 0..3;
+domain Done = 0..0;
+sum Report {
+    Clean(Value), Work(Op), FirstFailed(First), SecondFailed(Second),
+    WorkFirst(Op,First), WorkSecond(Op,Second), Closers(First,Second),
+    All(Op,First,Second)
+}
+
+combine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {
+    match work {
+        Ok(value) => { match first {
+            Ok(_) => { match second { Ok(_) => { return Clean(value); } Err(b) => { return SecondFailed(b); } } }
+            Err(a) => { match second { Ok(_) => { return FirstFailed(a); } Err(b) => { return Closers(a,b); } } }
+        } }
+        Err(error) => { match first {
+            Ok(_) => { match second { Ok(_) => { return Work(error); } Err(b) => { return WorkSecond(error,b); } } }
+            Err(a) => { match second { Ok(_) => { return WorkFirst(error,a); } Err(b) => { return All(error,a,b); } } }
+        } }
+    }
+}
+forward(report) -> Report { return report; }
+replace(report) -> Report { report = Clean(1); return report; }
+
+pub run(mode:Mode, error:Op, first:First, second:Second) -> Report {
+    work:Result[Value,Op] := Ok(7);
+    a:Result[Done,First] := Ok(0);
+    b:Result[Done,Second] := Ok(0);
+    if mode >= 4 { work = Err(error); }
+    if mode == 2 || mode == 3 || mode == 6 || mode == 7 { a = Err(first); }
+    if mode == 1 || mode == 3 || mode == 5 || mode == 7 { b = Err(second); }
+    return combine(work,a,b);
+}
+pub copied(error:Op, first:First, second:Second) -> Report {
+    original:Report := All(error,first,second);
+    changed := replace(original);
+    return forward(original);
+}
+pub reset(error:Op, first:First, second:Second, flag:Bool) -> Report {
+    report:Report := All(error,first,second);
+    if flag { report = Clean(7); }
+    return report;
+}
+pub narrowed(value:Value) -> Report { return All(0,1,Second(value)); }
+pub projected(error:Op, first:First, second:Second) -> Second {
+    report:Report := All(error,first,second);
+    match report {
+        Clean(_) => { return 0; } Work(_) => { return 0; }
+        FirstFailed(_) => { return 0; } SecondFailed(b) => { return b; }
+        WorkFirst(_,_) => { return 0; } WorkSecond(_,b) => { return b; }
+        Closers(_,b) => { return b; } All(_,_,b) => { return b; }
+    }
+}
