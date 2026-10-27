@@ -2,6 +2,7 @@ import Vive.Values.Run
 import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.Target
+import Vive.Values.Native.Statement
 import Vive.Values.Foreign
 import Vive.Values.IdentityMap
 import Vive.Values.CByteIO
@@ -84,7 +85,7 @@ private def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
   return e.place i
 
 private def label (pc : Nat) := "L" ++ toString pc
-private def go (pc : Nat) := "goto " ++ label pc ++ ";"
+private def go (pc : Nat) := Statement.jump (label pc)
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
@@ -147,8 +148,8 @@ private def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result
   return plans
 
 private def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
-    Result String := do
-  return "goto F" ++ toString (plans.idxOf (← e.cleanup pc args)) ++ ";"
+    Result Statement := do
+  return .jump ("F" ++ toString (plans.idxOf (← e.cleanup pc args)))
 
 /-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
 private def tableDeclaration (words : Array UInt64) (width : WordWidth) : String := Id.run do
@@ -184,10 +185,10 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result String := do
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result Statement := do
   let r := e.place
   let a := e.arg
-  let success := fun stmt => stmt ++ " " ++ go yes
+  let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   match op with
   | .scalar i instr =>
@@ -207,7 +208,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       if e.signedProducts.admits pc x y then
         let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
         let signed := success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
-        return "\n#if " ++ clangX86Speed ++ "\n" ++ signed ++ "\n#else\n" ++ wide ++ "\n#endif"
+        return .target clangX86Speed signed wide
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -258,8 +259,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let src := r i
     let some short := shortByteRange src layout idx | return go no
     let guard := if e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
-    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";"] ++ guard ++
-      readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
+    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
+      (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
     let inside := ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8
@@ -273,9 +274,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let tests := (if e.byteFits pc i idx layout.bytes then [] else [short]) ++
       (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
     let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
-    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
-      "  const uint64_t value = " ++ a val ++ ";"] ++ guards ++
-      writeElement layout (dst ++ ".data + offset") ++ ["  " ++ go yes, "}"]
+    return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";",
+      "  const uint64_t value = " ++ a val ++ ";"] : List Statement) ++ guards ++
+      (writeElement layout (dst ++ ".data + offset")).map Statement.text ++ ["  " ++ go yes, "}"]
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
@@ -406,7 +407,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
       else actuals := actuals.push ("&" ++ parent)
-    let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+    let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
     let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
     unless e.faulty.contains name do return check ++ cond invocation yes no
@@ -490,7 +491,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
   return shapes.reverse
 
 private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
-    (fallback : String) : Result String := do
+    (fallback : Statement) : Result Statement := do
   let words ← e.contents source
   if let r :: _ := group.reads then
     let first := r.index.toNat
@@ -505,11 +506,11 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
   let assignments := group.reads.map fun read =>
     e.place read.dst ++ " = " ++ words ++ ".data[" ++ e.arg (.lit read.index) ++ "];"
   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
-  return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
+  return "if (" ++ test ++ ") { " ++ Statement.join " " (assignments.map Statement.text ++ [go group.finish]) ++ " } " ++ fallback
 
 /-- On a complete run each store succeeds. Let the host compiler vectorize
     the counted stores, retaining the original instructions for partial runs. -/
-private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : String) : String :=
+private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : Statement) : Statement :=
   let view := e.place loop.view
   let index := e.place loop.index
   let count := e.place loop.count
@@ -525,11 +526,11 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
     ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
       [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);"]
     else [header] ++ writeElement loop.layout address
-  String.intercalate "\n" <| (if packed then ["", "#if " ++ clangX86Speed] else []) ++
-    ["{", "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
-     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores ++
-    ["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] ++
-    (if packed then ["#endif"] else []) ++ [scalar]
+  let fast := Statement.join "\n" <| (["{",
+    "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
+    "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores).map Statement.text ++
+    (["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
+  (if packed then Statement.whenTarget clangX86Speed fast else fast) ++ "\n" ++ scalar
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
@@ -537,26 +538,27 @@ private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.St
   | .read d v layout => String.intercalate "\n" (["{"] ++
       readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
 
-private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback : String) : String :=
+private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback : Statement) : Statement :=
   let index := e.place loop.counter
   let stride := e.arg (.lit loop.stride)
   let guards := ["first <= last", "last <= UINT64_MAX - " ++ stride] ++ loop.views.map fun v =>
     let len := e.place v ++ ".len"
     len ++ " >= " ++ stride ++ " && last <= " ++ len ++ " - " ++ stride
   let operations := String.intercalate "\n" (loop.body.map (e.stripStatement index))
-  String.intercalate "\n" ["", "#if " ++ gccX86Speed, "{",
+  let fast := Statement.join "\n" ["{",
     "const uint64_t first = " ++ index ++ ", last = " ++ e.place loop.limit ++ ";",
     "if (" ++ String.intercalate " && " guards ++ ") {",
     "const uint64_t trips = (last - first) / " ++ stride ++ " + 1, full = trips - trips % 8;",
     "uint64_t j = 0;", "for (; j < full; j += 8) {", "#pragma GCC unroll 1", "for (unsigned lane = 0; lane < 8; ++lane) {",
     index ++ " = first + (j + lane) * " ++ stride ++ ";", operations, "}", "}", "for (; j < trips; ++j) {",
     index ++ " = first + j * " ++ stride ++ ";", operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
-    go loop.finish, "}", "}", label loop.header ++ "_scalar:", "#endif", fallback]
+    go loop.finish, "}", "}", .mark (label loop.header ++ "_scalar")]
+  Statement.whenTarget gccX86Speed fast ++ "\n" ++ fallback
 
 /-- A certified sequential scan can use a snapshot move only in the matching
     direction and only when every source and destination access will succeed.
     Other cases execute the original CFG, including its partial refusal state. -/
-private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : String) : String := Id.run do
+private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
   let view := e.place scan.data
   let src := e.place scan.src
   let dst := e.place scan.dst
@@ -570,14 +572,15 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
       ([s!"{src} <= {dst}", s!"{dst} <= {view}.len", s!"{left} <= {src}"],
         s!"({src} - {left})", s!"({dst} - {left})", s!"{src} - {left}", "-=")
   let checks := String.intercalate " && " (s!"{left} != 0" :: guards)
-  let work := [s!"{value} = {view}.data[{lastRead}];",
+  let work : List Statement := [s!"{value} = {view}.data[{lastRead}];",
     s!"memmove({view}.data + {firstDst}, {view}.data + {firstSrc}, (size_t){left});",
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
-  return "if (" ++ checks ++ ") { " ++ String.intercalate " " work ++ " } " ++ scalar
+  return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
+  let entry := entry.map Statement.text
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -589,12 +592,12 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
-    let stmt ← match ins with
-      | .ret ok => pure (if ok then "return true;" else "return false;")
+    let stmt : Statement ← match ins with
+      | .ret ok => pure (Statement.text (if ok then "return true;" else "return false;"))
       | .fault => e.faultJump plans i []
       | .jump pc =>
         if e.strips.any (fun l => l.finish-1 == i) then
-          pure ("\n#if " ++ gccX86Speed ++ "\ngoto " ++ label pc ++ "_scalar;\n#else\n" ++ go pc ++ "\n#endif")
+          pure (.target gccX86Speed (.jump (label pc ++ "_scalar")) (go pc))
         else pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
@@ -608,13 +611,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         let written := e.place b.written
         let length := e.place b.length
         let mut guards := [index ++ " == 0", written ++ " == 0", length ++ " == " ++ src ++ ".len"]
-        let mut work := []
+        let mut work : List Statement := []
         if b.dest != b.source then
           guards := guards ++ [length ++ " <= " ++ dst ++ ".len",
             s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
           work := [s!"vv_copy_disjoint({dst}.data, {src}.data, {length});"]
-        work := work ++ [index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish]
-        return "if (" ++ String.intercalate " && " guards ++ ") { " ++ String.intercalate " " work ++ " } " ++ stmt
+        work := work ++ ([index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish] : List Statement)
+        return "if (" ++ String.intercalate " && " guards ++ ") { " ++ Statement.join " " work ++ " } " ++ stmt
       | none => stmt
     let (text, after) ← match ins with
       | .step (.byteStore _ (.reg _) _ _) .. =>
@@ -636,8 +639,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
             word ++ " = 0; } " ++ go loop.finish
           -- GCC's x86 backend already recognizes the scalar recurrence. Keeping
           -- its input also preserves its branch layout for the enclosing code.
-          let select := "\n#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)\n" ++ stmt ++
-            "\n#else\n" ++ counted ++ "\n#endif"
+          let select := Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" stmt counted
           pure (select, next)
       | .step (.load _ source (.lit _)) _ failure =>
         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
@@ -645,18 +647,19 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | none => pure (stmt, next)
       | _ => pure (stmt, next)
     next := after
-    body := body.push (label i ++ ": " ++ text)
+    body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
-    return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
+    return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
     let i := e.proc.decl.args.length + j
     if e.discardedDivResults.contains i then none else
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
-  return declaration ++ " {\n" ++ String.intercalate "\n"
-    ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
+  let prelude := ((← e.tabulation p) ++ locals).map Statement.text
+  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ exits
+  return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
