@@ -165,11 +165,7 @@ def check_owner_helper_evidence(evidence, cases, rejections):
             for name, row in selected.items():
                 assert row['diagnostic']['code'] == expected[name]
 
-    for compiler in ('clang', 'gcc'):
-        for prefix in ('owner-helpers-', 'owner-helper-later-'):
-            run = evidence['runs'][prefix+compiler]
-            check_run(run, prefix == 'owner-helper-later-')
-        control = evidence['runs']['owner-helper-controls-'+compiler]
+    def check_control(control):
         assert control['status'] == 'passed'
         assert control['lost_owner_rejected'] and control['swallowed_trap_admitted']
         original = next(c['expected'] for c in cases if c['id'] == control['detected_against_case'])
@@ -177,8 +173,17 @@ def check_owner_helper_evidence(evidence, cases, rejections):
         assert observed != original and observed['status'] == 'returned'
         assert observed['finalizations'] == 1 and observed['live'] == 0
         assert observed['events'] == original['events']
+
+    for compiler in ('clang', 'gcc'):
+        for prefix in ('owner-helpers-', 'owner-helper-later-'):
+            run = evidence['runs'][prefix+compiler]
+            check_run(run, prefix == 'owner-helper-later-')
+        check_control(evidence['runs']['owner-helper-controls-'+compiler])
     if 'post_merge_replay' in evidence:
         runs = evidence['post_merge_replay']['runs']
         assert set(runs) == {'base-clang', 'base-gcc', 'later-clang', 'later-gcc'}
         for name, run in runs.items():
             check_run(run, name.startswith('later-'))
+        assert set(evidence['post_merge_controls']) == {'clang', 'gcc'}
+        for control in evidence['post_merge_controls'].values():
+            check_control(control)
