@@ -1,0 +1,101 @@
+"""Bounded discovery of exact copyable outcome contracts before body checking.
+
+This pass supplies missing private input facts; the ordinary semantic checker
+still checks every use, constructor, conflict and ownership obligation.
+"""
+from .frontend import OutcomeType, ResultType, Type, fail, unify
+
+
+def infer_outcome_inputs(checked):
+    parameters = [kind for fn in checked.functions.values() for kind in fn.parameter_types]
+    if all(kind.root().name is not None for kind in parameters):
+        return
+
+    def closed(kind):
+        return isinstance(kind, OutcomeType) and not checked.owns(kind)
+
+    def learn(target, kind, token):
+        if target.root().name is None and closed(kind):
+            unify(target, Type(kind), token)
+
+    def annotation(kind):
+        return checked.sums.get(kind, kind) if isinstance(kind, str) else kind
+
+    def lookup(scopes, name):
+        return next((scope[name] for scope in reversed(scopes) if name in scope), Type())
+
+    def expression(node, scopes, expected=None):
+        expected = annotation(expected)
+        if node.kind == 'name':
+            kind = lookup(scopes, node.value)
+            learn(kind, expected, node.token)
+            return kind
+        if node.kind == 'call':
+            if isinstance(expected, OutcomeType) and expected.payloads(node.value) is not None:
+                for arg, kind in zip(node.children, expected.payloads(node.value)):
+                    expression(arg, scopes, kind)
+                return Type(expected)
+            if node.value in checked.domains:
+                for arg in node.children: expression(arg, scopes)
+                return Type(node.value)
+            # An unresolved constructor/function collision needs a determined
+            # context; choosing the function here could invent a nominal type.
+            if expected is None and node.value in checked.constructor_names:
+                return Type()
+            fn = checked.functions.get(node.value)
+            if fn is not None:
+                for arg, formal in zip(node.children, fn.parameter_types):
+                    actual = expression(arg, scopes, formal.root().name)
+                    learn(formal, actual.root().name, arg.token)
+                    learn(actual, formal.root().name, arg.token)
+                return Type(fn.result)
+            return Type()
+        if node.kind == 'propagate':
+            kind = expression(node.children[0], scopes).root().name
+            return Type(kind.ok if isinstance(kind, ResultType) else None)
+        for child in node.children:
+            expression(child, scopes)
+        return Type('Bool' if node.kind in ('bool', 'not') or
+                    (node.kind == 'binary' and node.value in ('==','!=','<','<=','>','>=','&&','||')) else None)
+
+    def block(statements, scopes, result, nested=True):
+        if nested: scopes = scopes + [{}]
+        for node in statements:
+            if node.kind == 'bind':
+                kind = annotation(node.value)
+                actual = expression(node.children[0], scopes, kind)
+                scopes[-1][node.token.text] = Type(kind) if kind is not None else actual
+            elif node.kind == 'assign':
+                target = lookup(scopes, node.token.text)
+                # A replacement does not establish an unannotated input's
+                # entry contract. Calls, annotations and returns supply that.
+                expression(node.children[0], scopes, target.root().name)
+            elif node.kind == 'return':
+                expression(node.children[0], scopes, result)
+            elif node.kind == 'if':
+                condition, yes, no = node.children
+                expression(condition, scopes, 'Bool')
+                block(yes, scopes, result); block(no, scopes, result)
+            elif node.kind == 'while':
+                expression(node.children[0], scopes, 'Bool')
+                block(node.children[1], scopes, result)
+            elif node.kind == 'match':
+                kind = expression(node.children[0], scopes).root().name
+                for arm in node.value:
+                    fields = kind.payloads(arm.token.text) if isinstance(kind, OutcomeType) else None
+                    local = {token.text:Type(field) for token, field in zip(arm.value, fields or ())
+                             if token.text != '_'}
+                    block(arm.children, scopes + [local], result, nested=False)
+
+    # Only unresolved input contracts can change, and each changes once to one
+    # exact outcome. Fixed-point discovery is capped independently of source size.
+    for _ in range(64):
+        before = tuple(kind.root().name for kind in parameters)
+        for fn in checked.functions.values():
+            if fn.body is not None:
+                scope = {token.text:kind for (token, _), kind in zip(fn.params, fn.parameter_types)}
+                block(fn.body, [scope], fn.result, nested=False)
+        if before == tuple(kind.root().name for kind in parameters):
+            return
+    fail('S_LIMIT', 'private outcome inference exceeds 64 passes; add annotations',
+         next(iter(checked.functions.values())).token)

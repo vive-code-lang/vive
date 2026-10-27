@@ -48,7 +48,8 @@ class ResultLocalContracts(unittest.TestCase):
     def test_parameters_and_inference_cannot_smuggle_results(self):
         self.rejected('f(r)->N{r=g(0);return 0;} pub h()->N{return f(0);}', 'S_TYPE')
         self.rejected('pub f(r:Result[N,E])->N{return 0;}', 'S_UNSUPPORTED')
-        self.rejected('f(r)->N{return 0;} pub h()->N{r:=g(0);return f(r);}', 'S_TYPE')
+        # Former unsupported case: a closed helper result now fixes the input.
+        Checked(PREFIX + HELPER + 'f(r)->N{return 0;} pub h()->N{r:=g(0);return f(r);}')
         self.rejected('pub f()->N { r:=g(0); return r; }', 'S_TYPE')
         self.rejected('pub f()->Result[N,E] { r:=f();return r; }', 'S_UNSUPPORTED')
 

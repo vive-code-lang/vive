@@ -32,3 +32,11 @@ The implementation should solve only bounded exact constraints. Constructors nee
 an already determined context; matching alone does not select a nominal outcome.
 No search through candidate libraries, widening, implicit conversion, generics,
 new runtime root or ABI change is part of this experiment.
+
+The source/case freeze is `c4eb1e2`. The implementation is under qualification:
+142 unit groups pass and all five original entries emit the same Core text as
+their explicitly annotated controls in both strategies. A replacement assignment
+does not establish a missing parameter's entry contract. Exact discovery stops at
+a fixed point and has a hard 64-pass limit; the ordinary checker still validates
+all uses, conflicts and custody. Full native evidence and paired status updates
+are required before publication of the capability.

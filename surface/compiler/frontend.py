@@ -502,6 +502,8 @@ class Checked:
             if (getattr(plan, 'mode', None) != 'take' or plan.nominal != nominal or
                     plan.inputs != (plan.owner,)):
                 fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
+        from .inference import infer_outcome_inputs
+        infer_outcome_inputs(self)
         for fn in self.functions.values():
             self.current = fn
             scope = {}
@@ -653,6 +655,8 @@ class Checked:
                 arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
             else:
                 if expected is None and self.is_result_value(arg, scopes):
+                    if arg.kind == 'call' and arg.value in self.constructor_names and arg.value not in self.functions:
+                        fail('S_INFERENCE', 'constructor needs a determined private outcome contract; add an annotation', arg.token)
                     fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
                 self.expression(arg, scopes, depth)
             unify(arg.type, kind, arg.token); self.stored.append(arg)

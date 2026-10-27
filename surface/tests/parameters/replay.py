@@ -30,7 +30,7 @@ def main():
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
     report=dict(status='running',passed=False,generated_from_surface=True,source_freeze_commit='3d04356',
-        diagnostic_correction='738ffa6',runs=[],rejections=[],controls=[])
+        diagnostic_correction='738ffa6',runs=[],rejections=[],controls=[],promoted_sources=[])
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
         temp=args.report.with_suffix('.tmp');temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(args.report)
@@ -70,6 +70,12 @@ def main():
                 report['runs'].append(dict(strategy=strategy,entry=entry,cases=len(selected),reference='passed',native=dict.fromkeys(profiles,'passed')));save()
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
             path=out/(case['id']+'.surface.vive');path.write_text(case['source'])
+            if case['id']=='unresolved-private-outcome':
+                for strategy in ('inline','shared'):
+                    emit('promoted-'+strategy,'run',strategy,source=path)
+                report['promoted_sources'].append(dict(id=case['id'],previous='S_TYPE',current='Core-admitted',
+                    strategies=['inline','shared'],behavior_corpus='surface/tests/inference/outcomes/'))
+                continue
             diagnostic=json.loads(run(case['id'],[ROOT/'surface/vive','check',path],2).stderr)['diagnostic']
             assert diagnostic['code']==case['diagnostic'],(case['id'],diagnostic)
             report['rejections'].append(dict(id=case['id'],diagnostic=diagnostic))
@@ -104,9 +110,9 @@ def main():
         observed=json.loads(run('alias-run',[binary,'0,1']).stdout)
         assert observed['ok'] and observed['words']!=[2,3,0]
         report['controls'].append(dict(id='alias-private-parameter',admitted=True,detected=True,observed=observed))
-        report.update(status='passed',passed=True,limitations=['Private explicitly typed copyable outcomes only; no public outcome ABI or owner payloads.',
+        report.update(status='passed',passed=True,limitations=['Explicit private copyable-outcome control; one historical source separately promoted by exact inference. No public outcome ABI or owner payloads.',
             'Finite reference/native tests; compiler and runtime are trusted. Live-owner helper integration is separate.'])
-        save();print(f'PASS: {len(cases)*2} reference, {len(cases)*6} native, nine refusals, two mutations');return 0
+        save();print(f"PASS: {len(cases)*2} reference, {len(cases)*6} native, {len(report['rejections'])} refusals, two mutations");return 0
     except Exception as error:
         report.update(status='failed',error=str(error));save();print('FAIL:',error);return 1
 
