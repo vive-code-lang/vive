@@ -2,6 +2,8 @@
 
 One task holds both ends of an empty channel. It sets a word to 11 and tries to receive before sending. Both return paths close both endpoints, so this program passes ordinary ownership checking and native compilation. Swapping the send and receive makes the program return 11. [Receive first](receive-first.vive) · [Send first](send-first.vive)
 
+A closed client can now ask a separate source checker for a turn bound before native emission. It also identifies reachable waits after branches and allocation failures. [Sequential checker and native entrypoint](../fifo-progress/README.md)
+
 The Lean check parses each source document, checks its actual host grants and inspects the instruction image. It extracts the order of the two blocking operations on the success path. The existing capacity-one FIFO network checker accepts both endpoint assignments, refuses receive-first and admits send-first. A single task can legitimately hold both endpoints. [Network checker](../../../Vive/Deadlock.lean) · [Source projection](Fifo.lean)
 
 The kernel theorem applies to any checked instruction image with this initial word assignment and blocking receive. After the assignment, every finite list of reliable polls leaves exactly the same task at the receive instruction with the same queue. This holds for any literal word, any host identity, and any schedule paths or branch choices. Executable guards bind the two files to the recognized instructions and grants. The proof describes the Core reference machine. The source projection covers this two-operation success path.

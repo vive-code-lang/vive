@@ -2,6 +2,8 @@
 
 Ownership checking accepts a procedure that holds both ends of a channel, receives before sending and closes both ends on either exit. Its one thread can sleep forever. A caller that needs a bounded return can apply `FifoProgress.check` to its already checked Core executable before launching it. The check runs at admission time and adds no instructions to the native program. [Original FIFO witness](../fifo-wait/README.md)
 
+The `emit` command requires the certificate on the same checked executable it passes to the ordinary native emitter. Lean proves that it produces a given C text exactly when the source has bounded return and the ordinary emitter produces that text. A waiting program, an inconclusive result and an invalid input each leave standard output empty. The proof covers admission and equality of generated text. Native execution still depends on the C compiler, runtime and host. [Emission rule](Emit.lean)
+
 The caller supplies a bound in machine turns. The result has three cases.
 
 | Result | Meaning |
@@ -27,11 +29,14 @@ The profile covers one active task in the System interpreter, capacity-one FIFO 
 
 A small independent occupancy model predicts the outcome of all 341 sequences of zero through four send, receive, try-send and try-receive operations with immediate cleanup on failure. The checker agrees on 186 bounded programs and the exact first waiting instruction in the other 155. Another 99 checks exercise source examples across 11 bounds. The two new waiting paths parked the only native thread in a futex under both Clang 18 at `-O3` and GCC 13 with ASan/UBSan. Their eight normal and injected-error outcomes matched the reference machine, including its store and channel observations. These physical runs test the generated implementations. The Lean theorems describe the reference machine. [Replay](replay.py)
 
+On three admitted sources the command emitted the same C bytes as `nativeC`. The ordinary and proof-required send-first executables matched byte for byte under each toolchain, 22,584 bytes with Clang 18 and 22,280 with GCC 13 on the tested Linux host. Seven refusal cases produced zero bytes of C, including the full FIFO, allocation denial, an exhausted bound, a fork and a double release.
+
 Run on Linux from `core` with the pinned toolchain and readable child wait channels.
 
 ```sh
 lake build nativeC Vive.LowLevelRun Vive.SourceFiles Vive.Values.Syntax
 python3 design/protocol-obligations/fifo-progress/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-progress
 LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean 16 design/protocol-obligations/fifo-progress/branch-full.vive
+LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean emit 6 design/protocol-obligations/fifo-wait/send-first.vive > /tmp/bounded-client.c
 ```
 

@@ -32,8 +32,6 @@ A separate scheduler experiment admits new resource identities between ordinary 
 
 For finite groups with one owned resource, a library can separately check whether every enabled internal schedule can finish. A receiver race demonstrates why local ownership alone cannot establish this. [Closed groups and the cost of checking every schedule](closed-jobs/README.md)
 
-For a closed sequential FIFO client, a checked turn bound can certify every return or identify a reachable instruction that stays parked under reliable I/O. The analysis executes the actual Core transitions across branches and allocation failures. [Sequential progress check](fifo-progress/README.md)
-
 Values now accepts opaque `resource` declarations in ordinary package source. The transaction library represents open and pending instances with distinct nominal types. Its native client can return or move an outstanding value, including after a mismatched reply. The checker rejects implicit destruction in generic code and on modeled fault paths. This provides a synchronous source implementation, with transition code in the defining module and external observations supplied by the adapter. [Source rules](../../std/resource.md) · [Generated-code comparison](../../bench/resource/README.md)
 
 The host adapter must also attribute each completion to the operation that issued it. A late reply for a reused slot can otherwise settle the new acquisition. If the same acquisition issues several operations, its generation alone cannot distinguish their replies. Core's I/O and reactor models show how an adapter can match requests and ignore retired tags after a slot is reused. [Completion identity](../../Vive/Io.lean) · [Slot reuse](../../Vive/Reactor.lean)

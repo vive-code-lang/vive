@@ -93,6 +93,8 @@ def corpus():
     assert results.keys() == cases.keys()
     for name, want in cases.items():
         assert results[name].startswith(want), (name, want, results[name])
+    (out / "corpus.tsv").write_text("source\texpected\tobserved\n" + "".join(
+        f"{Path(name).name}\t{want}\t{results[name]}\n" for name, want in cases.items()))
     return sum(s == "bounded" for s in cases.values()), sum(s != "bounded" for s in cases.values())
 
 
@@ -120,10 +122,52 @@ def native_cases(source, wait_flags, recover_flags):
         record(f"park/{name}/{cc}", [binary, *wait_flags], park=True, expect=-15)
 
 
+def emit_cases(paths, prior):
+    def emit(label, n, path, expect=0):
+        return record(f"required/{label}", [args.lean, "--run", here / "Screen.lean",
+                      "emit", str(n), path], expect=expect)
+
+    good = prior / "send-first.vive"
+    sizes = {}
+    for source in (good, paths[3], paths[6]):
+        stock, _ = record(f"ordinary/{source.stem}", [native, source])
+        gated, _ = emit(source.stem, 16, source)
+        assert stock == gated
+        if source != good:
+            continue
+        for cc in ("clang-18", "gcc-13"):
+            images = []
+            for mode, code in (("ordinary", stock), ("required", gated)):
+                unit = out / "send-first.c"
+                unit.write_text(code)
+                binary = out / f"send-first-{cc}-{mode}"
+                record(f"link/{cc}/{mode}", [cc, "-O3", "-std=c11", "-DVIVE_OBSERVE=1", "-pthread",
+                       f"-I{core / 'runtime'}", unit, core / "runtime/runtime.c", "-o", binary])
+                images.append(binary.read_bytes())
+                for label, flags, want in (("success", [], "ok"), ("refusal", ["--channel-io-error"], "err")):
+                    stdout, _ = record(f"call/{cc}/{mode}/{label}", [binary, *flags])
+                    assert json.loads(stdout)["status"] == want
+            assert images[0] == images[1]
+            sizes[cc] = len(images[0])
+    (out / "native-sizes.json").write_text(json.dumps(sizes, indent=2) + "\n")
+
+    for label, n, path, reason in (
+        ("full", 16, paths[0], "wait at proc 0 pc 3"),
+        ("denied", 16, paths[1], "wait at proc 0 pc 4"),
+        ("busy", 16, paths[2], "inconclusive"),
+        ("fork", 16, paths[7], "inconclusive"),
+        ("fuel", 5, good, "inconclusive"),
+        ("storage", 16, core / "bench/ieee/signed64/bits.vive", "outside the System progress profile"),
+        ("invalid", 16, core / "examples/double-release.vive", "release")):
+        stdout, stderr = emit(label, n, path, expect=1)
+        assert not stdout and reason in stderr, (label, stdout, stderr)
+
+
 record("toolchain", [args.lean, "--version"])
 record("compiler-source", ["git", "rev-parse", "HEAD"])
 record("policy-source", ["git", "-C", here, "rev-parse", "HEAD"])
 record("proof", [args.lean, "-R", here, "-o", out / "Progress.olean", here / "Progress.lean"])
+record("emit-proof", [args.lean, "-R", here, "-o", out / "Emit.olean", here / "Emit.lean"])
 prior = core / "design/protocol-obligations/fifo-wait"
 paths = [here / name for name in ("branch-full.vive", "allocation-failure.vive", "busy.vive", "counted.vive")]
 paths += [prior / "receive-first.vive", prior / "send-first.vive", core / "bench/native/channel-discard.vive",
@@ -138,6 +182,9 @@ for n in (0, 1, 2, 3, 5, 6, 7, 8, 11, 12, 16):
 bounded, waits = corpus()
 native_cases(paths[0], ["--branch-false"], ["--branch-false", "--channel-io-error"])
 native_cases(paths[1], ["--allocation-fails"], ["--allocation-fails", "--channel-io-error"])
+emit_cases(paths, prior)
 print(f"{bounded} bounded and {waits} reachable waits in the 341-program corpus; "
       f"99 focused bound decisions, four single-TID futex waits and eight native returns")
+print("Three C outputs match the ordinary emitter, two complete host executables match, "
+      "and seven refused emissions produce no C")
 
