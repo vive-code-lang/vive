@@ -752,16 +752,8 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
   let context := s!"{loc}: tabulate '{source}'"
   let validate := if spec.isSome then TableSpec.checkCount count else checkTableInitializer p root count
   validate.mapError fun message => s!"{context}: {message}"
-  -- The native emitter already passes lowered code. A direct reference caller
-  -- may still have source key instructions or unspecialized generic calls.
-  let needsLowering := p.procs.any fun proc => proc.code.any fun
-    | .step (.hash ..) .. | .step (.equal ..) .. | .step (.compareKeys ..) ..
-    | .step (.call _ (_ :: _) _ _) .. => true
-    | _ => false
-  let (p, proc) ← if needsLowering then do
-    let lowered ← lowerKeys p name
-    pure (lowered, ← findProc lowered name)
-  else pure (p, root)
+  let p ← lowerKeys p name (keepConcrete := true)
+  let proc ← findProc p name
   let start := frame proc #[none]
   let limit := 2 ^ min bits 64
   let mut values := Array.emptyWithCapacity count

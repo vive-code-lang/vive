@@ -3,13 +3,13 @@ import Vive.Values.Foreign
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
 import Vive.Values.ByteRanges
-import Vive.Values.WindowReference
+import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.WordNarrow
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
-import Vive.Values.CursorReference
+import Vive.Values.CursorBounds
 import Vive.Values.CursorVacancy
 import Vive.Values.CursorClose
 

@@ -42,3 +42,9 @@ python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/
 Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. General Result locals and resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone System Core/reference/native output, using the existing independent decoder.
 
 The [matching run summary](../../../docs/spec/results/surface-matching.json) records the compiler runs and their exact source bases; it does not relabel the earlier constructor, forwarding or resource evidence.
+
+## Local composition corpus
+
+`locals.vive` and `local_oracle.py` freeze 225 callable inputs and 16 standalone cases before implementation. They specify Result bindings inferred from a helper call or copied Result, explicitly annotated constructors, same-contract assignment and self-assignment, returning and repeatedly matching locals, lexical shadowing, loop updates and independent arm-payload snapshots. Both alternatives can contain zero. Scalar payload Results are copyable values; copying must not alias the source binding. The deferred fixture retains one pure outcome while evaluating another; it does not acquire a resource or establish generated cleanup.
+
+The current compiler does not yet accept this corpus. Implementation must preserve the existing tag/payload export boundary, reject mismatched nominal payloads and unsupported Result parameters/nesting, and pass both call strategies through Core reference and native O0/O2/sanitizers before support is claimed. Unannotated constructors without a declared Result context must not invent the missing alternative's type. General structured errors and resource cleanup remain subsequent steps.

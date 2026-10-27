@@ -1,4 +1,5 @@
 import Vive.Values.CursorBounds
+import Vive.Values.RangeReference
 import Vive.Values.ReferenceHistory
 
 namespace Vive.Values.CursorBounds
