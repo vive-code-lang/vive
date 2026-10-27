@@ -1,0 +1,3 @@
+module client2;
+import policy;
+pub run(flags:policy.Flags, primary:policy.Code, cleanup:policy.Code) -> policy.Report { return policy.combine(flags,1,primary,cleanup); }

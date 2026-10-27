@@ -1,0 +1,3 @@
+module client5;
+import policy;
+pub run = policy.combine(success:4);
