@@ -1,0 +1,54 @@
+import storage
+
+# Word stores can fail on either the remaining extent or the value's width.
+proc fill16 in dst:mutbytes at:word value:word count?:word ok = count err =
+  locals cap:word left:word wrote:word
+  bytes.len cap dst
+  le at cap ?
+  set wrote 0
+loop:
+  sub left cap at
+  lt left 2 -> done store
+store:
+  bytes.write dst at u16be value ?
+  add at at 2
+  add wrote wrote 2
+  jump loop
+done:
+  set count wrote
+  return ok
+end
+
+private proc replace in at:word new:word ok = err =
+  locals low:word
+  set at new
+  and low new 1
+  eq low 1 -> refuse accept
+refuse:
+  return err
+accept:
+  return ok
+end
+
+# A successful or refused helper may replace the scalar used by the read.
+proc redirected in src:bytes at:word new:word out?:word ok = out err =
+  locals cap:word left:word
+  bytes.len cap src
+  le at cap ?
+  sub left cap at
+  le 4 left ?
+  call replace at new -> probe probe
+probe:
+  bytes.read out src at u32le ?
+  return ok
+end
+
+# A wrapping subtraction by itself places no bound on the cursor.
+proc underflow in src:bytes at:word out?:word ok = out err =
+  locals cap:word left:word
+  bytes.len cap src
+  sub left cap at
+  le 4 left ?
+  bytes.read out src at u32be ?
+  return ok
+end

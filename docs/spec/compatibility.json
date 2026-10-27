@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.15",
+  "edition": "0.1-draft.16",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 14,
-  "core_reviewed_commit": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
+  "contract_revision": 15,
+  "core_reviewed_commit": "974aff770686f594026f70981fb2745010ceeda3",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -99,7 +99,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -180,7 +180,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views and host-authorized foreign leaves; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views and host-authorized foreign leaves; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -225,7 +225,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -1140,6 +1140,19 @@
         "VC-016"
       ],
       "note": "Maintained matching-cut writable sibling windows and an ordinary checked helper for independently selected positions. This conformance row checks source admission; reference/native bounds, refusal and media observations retain their original qualification scope."
+    },
+    {
+      "id": "positioned-compaction",
+      "path": "core/bench/positioned-compaction/probe.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "Source admission for positioned cursor opening, refusal, explicit resource settlement and both-end consumption. Retained native backing/drop and generated-product correspondence have their separate component scope."
     }
   ],
   "surface_development_profile": {

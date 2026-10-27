@@ -1,0 +1,9 @@
+# Positioned compaction custody
+
+`compact.open cur vec start` begins reading at a checked initialized-prefix position. Opening preserves the original allocation and capacity, keeps the earlier owners in place, and introduces no hole until `next` transfers an unread owner. Invalid positions leave the complete vector live and the cursor vacant. Omitting start retains zero-based opening.
+
+The fixture owns elements that require explicit settlement. It checks immediate close, front consumption, rear consumption and mixed consumption at zero, interior, end and invalid positions. Its independent oracle observes exact original payload identities, survivor order, returned-owner settlement, allocation refusal and final capacity. The native allocator requires one initial backing allocation, no resize, and release of that original pointer. Sanitizers check native memory accesses independently of Reference comparisons. Loan and pending-disposal rejections remain checked source cases.
+
+Run `python3 bench/positioned-compaction/check.py --sanitize` from Core after building its public tools. The model's `startAt_contents`, `startAt_kept_size`, `startAt_next_split`, `finish_removed` and `startAt_extent` establish the abstract split and survivor order. `Reference.compactOpen_at` gives exact successful/refused slots and unchanged allocator memory. These model the checked machine; the native renderer, C compiler and allocator remain trusted.
+
+Native Vive `vector_remove` opens at the selected position, obtains the removed owner with `next`, then uses the ordinary `compact_finish` procedure. Existing sparse storage and vector insertion are unchanged. General compiler certificates are retained only where their actual premises hold; nonzero opening does not inherit the zero-based bounds certificate. This candidate has no timing claim.

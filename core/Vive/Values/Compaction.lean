@@ -14,6 +14,14 @@ namespace Compaction
 
 def start (cells : Array α) : Compaction α := ⟨#[], 0, cells.toList⟩
 
+/-- Keep the initialized prefix in place and begin consuming at the checked
+    position. The native representation changes only cursor indices. -/
+def startAt (cells : Array α) (position : Nat) : Compaction α :=
+  ⟨(cells.toList.take position).toArray, 0, cells.toList.drop position⟩
+
+@[simp] theorem startAt_zero (cells : Array α) : startAt cells 0 = start cells := by
+  simp [startAt, start]
+
 def next (c : Compaction α) : Option (α × Compaction α) := match c.unread with
   | [] => none
   | x :: xs => some (x, {c with holes := c.holes+1, unread := xs})
@@ -72,6 +80,27 @@ theorem finishLoop_contents (c : Compaction α) :
 theorem finish_start (xs : Array α) : finish (start xs) = xs := by
   simp [finish, contents, start]
 
+theorem startAt_contents (xs : Array α) (position : Nat) :
+    (startAt xs position).contents = xs.toList := by
+  simp [contents, startAt]
+
+theorem finish_startAt (xs : Array α) (position : Nat) : finish (startAt xs position) = xs := by
+  simp [finish, startAt_contents]
+
+theorem startAt_kept_size (xs : Array α) (position : Nat) (inside : position ≤ xs.size) :
+    (startAt xs position).kept.size = position := by
+  simp [startAt, Nat.min_eq_left inside]
+
+theorem startAt_next_split (xs : Array α) (before after : List α) (item : α)
+    (split : xs.toList = before ++ item :: after) :
+    (startAt xs before.length).next = some (item, ⟨before.toArray, 1, after⟩) := by
+  simp [startAt, next, split]
+
+theorem finish_removed (before after : List α) :
+    (⟨before.toArray, 1, after⟩ : Compaction α).finishLoop after.length =
+      some (before ++ after).toArray := by
+  simpa [finish, contents] using finishLoop_contents (⟨before.toArray, 1, after⟩ : Compaction α)
+
 theorem next_perm (c updated : Compaction α) (x : α) (h : c.next = some (x, updated)) :
     (x :: updated.contents).Perm c.contents := by
   cases c with
@@ -109,6 +138,10 @@ theorem keep_perm (c updated : Compaction α) (x : α) (h : c.keep x = some upda
 
 /-- The cursor never walks beyond the original initialized prefix. -/
 def extent (c : Compaction α) : Nat := c.kept.size + c.holes + c.unread.length
+
+theorem startAt_extent (xs : Array α) (position : Nat) : (startAt xs position).extent = xs.size := by
+  simp [extent, startAt]
+  omega
 
 theorem next_extent (c updated : Compaction α) (x : α) (h : c.next = some (x, updated)) :
     updated.extent = c.extent := by

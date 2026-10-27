@@ -271,9 +271,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! dst (some (.slice view.array view.start view.stop)), mem⟩
   | .borrowLocal dst source => do
     return ⟨true, slots.set! dst (.some (.reference (← liveAt slots source))), mem⟩
-  | .compactOpen dst src => do
+  | .compactOpen dst src start => do
     let (cap, cells) ← readBuffer slots src
-    return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.start cells))), mem⟩
+    let position := (← readArg slots start).toNat
+    if position > cells.size then return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.startAt cells position))), mem⟩
   | .compactClose dst src => do
     let (cap, c) ← readCompact slots src
     let some cells := c.close | return ⟨false, slots, mem⟩
@@ -398,6 +400,23 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+/-- Opening changes custody and metadata only. A refused position preserves
+    the complete incoming frame and allocator state. -/
+theorem compactOpen_at (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (src dst cap : Nat) (cells : Array Value) (start : Arg) (position : UInt64)
+    (live : liveAt slots src = .ok (.buffer cap cells))
+    (read : readArg slots start = .ok position) :
+    runOp policy slots mem (.compactOpen dst src start) =
+      if position.toNat ≤ cells.size then
+        .ok ⟨true, (slots.set! src none).set! dst
+          (some (.compact cap (.startAt cells position.toNat))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have buffer : readBuffer slots src = .ok (cap, cells) := by
+    simp [readBuffer, live, bind, Except.bind, pure, Except.pure]
+  by_cases inside : position.toNat ≤ cells.size
+  · simp [runOp, buffer, read, inside, Nat.not_lt_of_ge inside, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, buffer, read, inside, Nat.lt_of_not_ge inside, bind, Except.bind, pure, Except.pure]
 
 theorem literalByteLoad (policy : RunPolicy) (slots : Slots) (mem : Memory)
     (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))

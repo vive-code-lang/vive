@@ -12,13 +12,13 @@ def extent (s : Slots) (i : Nat) := ((OwnerHeaders.header s i).map Prod.snd).get
 
 def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.index,word s r.limit⟩
 
-private theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
+theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
   simp [word,readArg,liveAt,same]
 
 theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
   simp [extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,same]
 
-private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
+theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
     (r.writes args).permits (project r s) (project r t) := by
   refine ⟨fun h => extent_eq (same _ ?_),fun h => word_eq (same _ ?_),fun h => word_eq (same _ ?_),?_,?_⟩
   all_goals simp_all [Rule.writes,List.contains_iff_mem]
@@ -63,7 +63,7 @@ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside
   exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)
 
 
-private theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
+theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
   simp [word,h,Except.toOption]
 
 private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
@@ -230,7 +230,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     obtain ⟨n,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_other d _
 
-private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
+theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     (r.effect out.ok op).permits (project r s) (project r out.slots) := by
   have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
       (project r s) (project r out.slots) := by
