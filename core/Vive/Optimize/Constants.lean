@@ -41,15 +41,15 @@ private def foldBin (f : Bin) : Arg → Arg → Option Arg
   | .reg i, .reg j =>
     if i != j then none else match f with
     | .sub | .bxor => some (.lit 0)
-    | .band => some (.reg i)
+    | .band | .bor => some (.reg i)
     | _ => none
   | .reg i, .lit n => match f with
-    | .add | .sub | .bxor => if n == 0 then some (.reg i) else none
+    | .add | .sub | .bxor | .bor => if n == 0 then some (.reg i) else none
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
     | .band => if n == 0 then some (.lit 0) else none
     | .shl | .shr => if n % 64 == 0 then some (.reg i) else none
   | .lit n, .reg i => match f with
-    | .add | .bxor => if n == 0 then some (.reg i) else none
+    | .add | .bxor | .bor => if n == 0 then some (.reg i) else none
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
     | .band => if n == 0 then some (.lit 0) else none
     | _ => none

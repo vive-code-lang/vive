@@ -129,6 +129,7 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
   | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
   | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
+  | ["or", dst, a, b] => return .bin .bor (← slot dst) (← value a) (← value b)
   | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
   | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
   | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)

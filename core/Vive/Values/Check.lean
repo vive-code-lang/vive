@@ -401,7 +401,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
 
 private def wordBin : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
-  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | _ => none
+  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | "or" => some .bor | _ => none
 
 private def wordCmp : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
