@@ -1,0 +1,104 @@
+{
+  "status": "frozen-before-edit-execution-replay",
+  "source_contract": "edit-cases.json: unchanged-graph-accepts",
+  "replacement": "{ return u.bump(u.N(0)); }",
+  "cases": [
+    {
+      "id": "run-0",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "run-1",
+      "entry": "run",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "run-6",
+      "entry": "run",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "run-7",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "run-8",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "run-18446744073709551615",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    }
+  ],
+  "dependency_edit": {
+    "file": "units.vive",
+    "replace": [
+      "n + 1",
+      "n + 2"
+    ],
+    "input": [
+      0
+    ],
+    "expected": {
+      "status": "returned",
+      "words": [
+        0,
+        2
+      ]
+    },
+    "stale_edit": "E_STALE",
+    "root_published": false
+  }
+}
