@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# FFmpeg leaves a short trailing DQT fragment unread. A rejected descriptor
+# consumes its selector before stopping, including a truncated 16-bit table.
+proc jpeg_quant_header in src:bytes action?:word wide?:word id?:word ok = action wide id err =
+  locals n:word selector:word size:word code:word precision:word table:word
+  bytes.len n src
+  set code 0
+  set precision 0
+  set table 0
+  lt n 65 -> done read
+read: bytes.load selector src 0 ?
+  shr precision selector 4
+  le precision 1 -> length bad_precision
+bad_precision: set code 2
+  jump done
+length: shl size 64 precision
+  add size size 1
+  le size n -> index invalid
+index: and table selector 15
+  le table 3 -> ready invalid
+invalid: set code 3
+  jump done
+ready: set code 1
+done: set action code
+  set wide precision
+  set id table
+  return ok
+end
+
+private foreign trusted nounwind proc zero c ff_vive_jpeg_quant_zero in job:word used:word explode:word ok = err =
+
+proc jpeg_quant_values in src:bytes dst:mutbytes wide:word big:word explode:word job:word used?:word scale?:word refused?:word ok = used scale refused err =
+  locals i:word at:word value:word best:word pos:word
+  set pos 0
+  set best 0
+  set i 0
+read: eq wide 0 -> narrow high
+narrow: bytes.load value src pos ?
+  add pos pos 1
+  jump store
+high: bytes.read value src pos u16be ?
+  add pos pos 2
+store: shl at i 1
+  eq big 0 -> little network
+little: bytes.write dst at u16le value ?
+  jump sample
+network: bytes.write dst at u16be value ?
+sample: eq value 0 -> empty candidates
+empty: call zero job pos explode ?
+  eq explode 0 -> candidates reject
+candidates: eq i 1 -> keep eighth
+eighth: eq i 8 -> maximum advance
+maximum: lt best value -> keep advance
+keep: set best value
+advance: add i i 1
+  lt i 64 -> read finish
+finish: shr scale best 1
+  set used pos
+  set refused 0
+  return ok
+reject: set refused 1
+  set used pos
+  set scale 0
+  return ok
+end

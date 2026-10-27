@@ -1,0 +1,95 @@
+--- a/configure
++++ b/configure
+@@ -333,1 +333,2 @@
++  --enable-libvive-mjpeg-tables read JPEG markers and entropy scans in checked Vive [no]
+   --enable-openal          enable OpenAL 1.1 capture support [no]
+@@ -2117,1 +2118,2 @@
++    libvive_mjpeg_tables
+     openal
+@@ -7464,1 +7466,3 @@
++enabled libvive_mjpeg_tables && { require libvive_mjpeg_tables tables_vive.h vive_jpeg_quant_header -lvive_mjpeg_tables;
++                               avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_tables_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -191,4 +191,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_MJPEG_TABLES
++#include "mjpeg_tables_adapter.h"
++#else
+ static int mjpeg_parse_len(MJpegDecodeContext *s, int *plen, const char *name)
+ {
+@@ -304,4 +307,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ int ff_mjpeg_decode_sof(MJpegDecodeContext *s)
+@@ -1835,7 +1840,18 @@
+ static int mjpeg_decode_dri(MJpegDecodeContext *s)
+ {
++#if CONFIG_LIBVIVE_MJPEG_TABLES
++    uint64_t used, interval, valid;
++    int left = FFMAX(0, bytestream2_get_bytes_left(&s->gB));
++    if (!vive_jpeg_restart(s->gB.buffer, left, &used, &interval, &valid))
++        return AVERROR_BUG;
++    s->gB.buffer += used;
++    if (!valid)
++        return AVERROR_INVALIDDATA;
++    s->restart_interval = interval;
++#else
+     if (bytestream2_get_be16u(&s->gB) != 4)
+         return AVERROR_INVALIDDATA;
+     s->restart_interval = bytestream2_get_be16u(&s->gB);
++#endif
+     av_log(s->avctx, AV_LOG_DEBUG, "restart interval: %d\n",
+            s->restart_interval);
+@@ -2199,4 +2215,13 @@
+ 
+     buf_ptr = *pbuf_ptr;
++#if CONFIG_LIBVIVE_MJPEG_TABLES
++    uint64_t used, marker;
++    if (!vive_jpeg_find_marker(buf_ptr, buf_end - buf_ptr, &used, &marker)) {
++        *pbuf_ptr = buf_end;
++        return -1;
++    }
++    buf_ptr += used;
++    val = marker ? (int)marker : -1;
++#else
+     while ((buf_ptr = memchr(buf_ptr, 0xff, buf_end - buf_ptr))) {
+         buf_ptr++;
+@@ -2213,4 +2238,5 @@
+     val = -1;
+ found:
++#endif
+     ff_dlog(NULL, "find_marker skipped %td bytes\n",
+             (buf_ptr - *pbuf_ptr) - (val < 0 ? 0 : 2));
+@@ -2270,4 +2296,19 @@
+         return AVERROR(ENOMEM);
+ 
++#if CONFIG_LIBVIVE_MJPEG_TABLES
++    size_t n = buf_end - buf_ptr;
++    uint64_t used, written;
++    bool ok = s->ls ? vive_jpeg_unescape_ls(buf_ptr, n, s->buffer, n + AV_INPUT_BUFFER_PADDING_SIZE,
++                                           AV_INPUT_BUFFER_PADDING_SIZE, &used, &written)
++                    : vive_jpeg_unescape(buf_ptr, n, s->buffer, n + AV_INPUT_BUFFER_PADDING_SIZE,
++                                        AV_INPUT_BUFFER_PADDING_SIZE, &used, &written);
++    if (!ok)
++        return AVERROR_BUG;
++    unescaped_buf_ptr = s->buffer;
++    unescaped_buf_size = written;
++    bytestream2_skipu(&s->gB, used);
++    if (!s->ls)
++        av_log(s->avctx, AV_LOG_DEBUG, "escaping removed %td bytes\n", (ptrdiff_t)(n - written));
++#else
+     /* unescape buffer of SOS, use special treatment for JPEG-LS */
+     if (!s->ls) {
+@@ -2373,4 +2414,6 @@
+         bytestream2_skipu(&s->gB, ptr - buf_ptr);
+     }
++
++#endif
+ 
+ the_end:
