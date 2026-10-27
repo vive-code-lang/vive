@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# AAC needs delay samples before the cut. The previous key packet at or before
+# the one-second preroll point remains in the index for decoding.
+proc mov_aac_edit_bounds in start:word duration:word scale:word preroll?:word limit?:word ok = preroll limit err =
+  locals room:word
+  sub room 0x7fffffffffffffff start
+  le duration room ?
+  add limit start duration
+  lt scale start -> back origin
+back:
+  sub preroll start scale
+  return ok
+origin:
+  set preroll 0
+  return ok
+end
+
+# Preserve priming packets, including a packet partially covered by the edit.
+# After the first packet reaching the end of the interval there is no audio
+# decoder dependency on a later compressed packet.
+proc mov_aac_edit_sample in at:word duration:word start:word limit:word preroll:word final:word keep?:word discard?:word leading?:word last?:word ok = keep discard leading last err =
+  locals end:word room:word skip:word mark:word
+  sub room 0x7fffffffffffffff at
+  le duration room ?
+  add end at duration
+  lt at preroll -> before include
+before:
+  eq final 1 -> include search
+search:
+  le end preroll -> omit include
+omit:
+  set keep 0
+  set discard 0
+  set leading 0
+  set last 0
+  return ok
+include:
+  set skip 0
+  set mark 0
+  lt at start -> early late
+early:
+  le end start -> drop_frame partial
+partial:
+  sub skip start at
+  jump selected
+late:
+  le limit at -> drop_frame selected
+drop_frame:
+  set mark 1
+  set skip duration
+selected:
+  set keep 1
+  set discard mark
+  set leading skip
+  le limit end -> finish more
+finish:
+  set last 1
+  return ok
+more:
+  set last 0
+  return ok
+end

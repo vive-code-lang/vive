@@ -14,9 +14,10 @@ struct MovTrack {
     struct MovView entry,config,trak,stts,ctts,stsc,sizes,offsets,stss,elst;
     bool compact,wide;
     uint64_t duration, default_duration,default_size,default_flags,fragment_clock;
-    int64_t shift, empty_ticks,media_start;
+    int64_t shift, empty_ticks, media_start, audio_seek_offset;
     uint64_t edit_duration;
     unsigned edit_count;
+    size_t *sample_index, sample_count;
 };
 struct MovPacket {
     size_t stream;

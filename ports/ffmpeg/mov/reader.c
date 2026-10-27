@@ -68,28 +68,38 @@ bool mov_read_indexed(FILE *f, struct MovFile *m, const struct MovPacket *p, Mov
            deliver(f, m, *p, sink, ctx);
 }
 
-static const char *indexed(FILE *f, struct MovFile *m, MovSink *sink, void *ctx)
+static bool index_tracks(struct MovFile *m)
 {
-    size_t head[MOV_TRACKS], tail[MOV_TRACKS];
-    size_t *next = m->packets ? malloc(m->packets * sizeof *next) : NULL;
-    if (m->packets && !next) return "cannot allocate packet cursors";
-    for (size_t st = 0; st < m->tracks; ++st) head[st] = SIZE_MAX;
+    size_t used[MOV_TRACKS] = {0};
+    for (size_t i = 0; i < m->packets; ++i) {
+        ++m->track[m->packet[i].stream].sample_count;
+    }
+    for (size_t st = 0; st < m->tracks; ++st) {
+        struct MovTrack *t = &m->track[st];
+        if (!t->sample_count) continue;
+        t->sample_index = malloc(t->sample_count * sizeof *t->sample_index);
+        if (!t->sample_index) return false;
+    }
     for (size_t i = 0; i < m->packets; ++i) {
         size_t st = m->packet[i].stream;
-        if (head[st] == SIZE_MAX) head[st] = i;
-        else next[tail[st]] = i;
-        next[i] = SIZE_MAX;
-        tail[st] = i;
+        m->track[st].sample_index[used[st]++] = i;
     }
+    return true;
+}
+
+static const char *indexed(FILE *f, struct MovFile *m, MovSink *sink, void *ctx)
+{
+    size_t cursor[MOV_TRACKS] = {0};
     const char *err = NULL;
     for (size_t k = 0; k < m->packets; ++k) {
         size_t best = SIZE_MAX;
         int64_t best_dts = 0;
         for (size_t st = 0; st < m->tracks; ++st) {
-            size_t i = head[st];
+            const struct MovTrack *t = &m->track[st];
             uint64_t scaled;
-            if (i == SIZE_MAX) continue;
-            if (!vive_av_rescale_rnd((uint64_t)m->packet[i].dts, 1000000, m->track[st].scale, 5, &scaled)) {
+            if (cursor[st] == t->sample_count) continue;
+            size_t i = t->sample_index[cursor[st]];
+            if (!vive_av_rescale_rnd((uint64_t)m->packet[i].dts, 1000000, t->scale, 5, &scaled)) {
                 err = "timestamp outside index";
                 break;
             }
@@ -102,14 +112,13 @@ static const char *indexed(FILE *f, struct MovFile *m, MovSink *sink, void *ctx)
         }
         if (err) break;
         const struct MovPacket *p = &m->packet[best];
-        head[p->stream] = next[best];
+        ++cursor[p->stream];
         if (!mov_read_indexed(f, m, p, sink, ctx)) {
             err = "unavailable media packet";
             break;
         }
         if (m->media_warning) break;
     }
-    free(next);
     return err;
 }
 
@@ -225,17 +234,36 @@ const char *mov_read(FILE *f, struct MovFile *m, MovBegin *begin, MovSink *sink,
     }
     if (!err && !m->moov) err = "movie header not found";
     if (!err && !m->media_warning && !m->seekable && emitted != m->packets) err = "media unavailable on pipe";
-    if (!err && m->seekable && sink) err = indexed(f, m, sink, ctx);
+    if (!err && m->seekable) {
+        if (!index_tracks(m)) err = "cannot allocate sample index";
+        else if (sink) err = indexed(f, m, sink, ctx);
+    }
     free(early);
     return err;
 }
 
 void mov_clear(struct MovFile *m)
 {
+    for (size_t i = 0; i < m->tracks; ++i) free(m->track[i].sample_index);
     free(m->packet);
     free(m->media);
     free(m->moov);
     *m = (struct MovFile){0};
+}
+
+struct SeekView {
+    const struct MovFile *movie;
+    const struct MovTrack *track;
+};
+
+bool mov_seek_entry(uint64_t host, uint64_t i, uint64_t *ts, uint64_t *flags)
+{
+    const struct SeekView *v = (const void *)(uintptr_t)host;
+    if (i >= v->track->sample_count) return false;
+    const struct MovPacket *p = &v->movie->packet[v->track->sample_index[i]];
+    *ts = (uint64_t)p->dts;
+    *flags = p->key | (unsigned)p->discard << 1;
+    return true;
 }
 
 const struct MovPacket *mov_seek(const struct MovFile *m, size_t stream, int64_t tick)
@@ -243,15 +271,13 @@ const struct MovPacket *mov_seek(const struct MovFile *m, size_t stream, int64_t
     if (!m->seekable || stream >= m->tracks) return NULL;
     const struct MovTrack *t = &m->track[stream];
     tick = tick < INT64_MIN + t->shift ? INT64_MIN : tick - t->shift;
-    if (t->codec == MOV_AVC)
-        tick = tick < INT64_MIN + t->media_start ? INT64_MIN : tick - t->media_start;
-    const struct MovPacket *first = NULL, *best = NULL;
-    for (size_t i = 0; i < m->packets; ++i) {
-        const struct MovPacket *p = &m->packet[i];
-        if (p->stream != stream || !p->key) continue;
-        if (!first) first = p;
-        if (p->dts <= tick && (!best || p->dts > best->dts)) best = p;
-    }
-    if (!best) best = first;
-    return best && in_media(m, best) ? best : NULL;
+    int64_t adj = t->codec == MOV_AVC ? t->media_start : t->audio_seek_offset;
+    if (adj > 0 && tick < INT64_MIN+adj) tick = INT64_MIN;
+    else if (adj < 0 && tick > INT64_MAX+adj) tick = INT64_MAX;
+    else tick -= adj;
+    struct SeekView view = {m, t};
+    uint64_t ordinal;
+    if (!vive_mov_seek_index((uintptr_t)&view, t->sample_count, (uint64_t)tick, &ordinal)) return NULL;
+    const struct MovPacket *p = &m->packet[t->sample_index[ordinal]];
+    return in_media(m, p) ? p : NULL;
 }

@@ -1,4 +1,6 @@
 import size_field.vive
+import aac_edit.vive
+import seek.vive
 import ../matroska/codecs.vive
 import ../matroska/aac_ffv1.vive
 
