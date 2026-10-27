@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
         fputs("usage: typed-client [--journal PATH]\n", stderr);
         return 2;
     }
-    uint8_t input[255], scratch[64], reply[67];
+    uint8_t input[255], scratch[64], reply[137];
     uint64_t replies;
     bool ok = vive_typed_session(input, sizeof input, scratch, sizeof scratch, reply, sizeof reply, &replies);
     bool closed = records_close();

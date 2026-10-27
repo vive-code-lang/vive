@@ -180,3 +180,52 @@ release:
 refused:
   return err
 end
+
+# A type mismatch takes the ordinary error exit before comparing values.
+proc field_same_kind in left:ref<Field> right:ref<Field> ok = err =
+  locals tag_view:ref<word> a:word b:word
+  ref.field tag_view left tag
+  ref.word a tag_view
+  drop tag_view
+  ref.field tag_view right tag
+  ref.word b tag_view
+  drop tag_view
+  eq a b else wrong_kind
+  return ok
+wrong_kind:
+  return err
+end
+
+proc field_equal in left:ref<Field> right:ref<Field> equal?:word ok = equal err =
+  locals tag_view:ref<word> tag:word x:word y:word l:ref<PackedBytes> r:ref<PackedBytes>
+  call field_same_kind left right else wrong_kind
+  ref.field tag_view left tag
+  ref.word tag tag_view
+  drop tag_view
+  eq tag 3 -> text scalar
+scalar:
+  call word_if left tag x else wrong_kind
+  call word_if right tag y else wrong_kind
+  select.eq equal x y 1 0
+  return ok
+text:
+  call text_ref left l else wrong_kind
+  call text_ref right r else drop_left
+  call packed_len l x else drop_both
+  call packed_len r y else drop_both
+  eq x y else different_size
+  call packed_starts_with l r equal else drop_both
+  jump done
+different_size:
+  set equal 0
+done:
+  drop r
+  drop l
+  return ok
+drop_both:
+  drop r
+drop_left:
+  drop l
+wrong_kind:
+  return err
+end

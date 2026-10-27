@@ -1,0 +1,159 @@
+import storage
+import ../bootstrap_typed_scan/scan.vive
+import ../bootstrap_typed_input/frame.vive
+import response.vive
+
+# The declared wire kind becomes an actual Field exemplar for typed_scan_open.
+private proc declared_field in tag:word frame:bytes field?:Field reason?:word ok = field err = reason
+  locals zero:word
+  set zero 0
+  eq tag 0 -> null integer_tag
+integer_tag:
+  eq tag 1 -> integer boolean_tag
+boolean_tag:
+  eq tag 2 -> boolean text_tag
+text_tag:
+  eq tag 3 else unsupported
+  call field_text frame[0,0] zero field else unavailable
+  return ok
+null:
+  call field_null field else unavailable
+  return ok
+integer:
+  call field_integer zero field else unavailable
+  return ok
+boolean:
+  call field_boolean zero field else unavailable
+  return ok
+unsupported:
+  add reason tag 256
+  return err
+unavailable:
+  set reason 3
+  return err
+end
+
+# A row begins with handle and field-frame width. Both precede the same field
+# encoding used by GET, so missing can have width zero and null width one.
+private proc append_match in collection:ref<TypedCollection> handle:word slot:word out:mutbytes at:word next?:word ok = next err =
+  locals projected:ref<Field> width_pos:word capacity:word room:word span:word width:word
+  bytes.store out at handle ?
+  add width_pos at 1
+  call typed_scan_project collection handle slot projected else missing
+  bytes.len capacity out
+  sub room capacity at
+  call emit_value projected out[at,room] span else release
+  drop projected
+  sub width span 2
+  bytes.store out width_pos width ?
+  add next at span
+  return ok
+missing:
+  bytes.store out width_pos 0 ?
+  add next at 2
+  return ok
+release:
+  drop projected
+  return err
+end
+
+private proc write_matches in collection:ref<TypedCollection> cursor:TypedScan project:word out:mutbytes code?:word size?:word ok = code size err =
+  locals count:word at:word next:word found:word handle:word
+  set count 0
+  set at 3
+next_row:
+  call typed_scan_next collection cursor found handle else wrong_type
+  eq found 0 -> complete hit
+hit:
+  call append_match collection handle project out at next ?
+  set at next
+  drop next
+  drop handle
+  drop found
+  add count count 1
+  jump next_row
+complete:
+  bytes.store out 2 count ?
+  set code 0
+  set size at
+  return ok
+wrong_type:
+  set code 11
+  set size 2
+  return ok
+end
+
+# Normalize field-decoder refusal into the ordinary two-byte reply. An
+# internal output-window error remains a transport failure.
+private proc run_query in collection:ref<TypedCollection> frame:bytes start:word project:word limit:word mode:word key:word tag:word out:mutbytes code?:word size?:word ok = code size err =
+  locals operand:Field declared:Field schema:ref<Field> cursor:TypedScan reason:word
+  eq mode 0 -> all decode
+all:
+  call field_null operand else unavailable
+  jump declaration
+decode:
+  call decode_field frame operand reason else refused
+declaration:
+  call declared_field tag frame declared reason else release_operand
+  ref.local schema declared
+  call typed_scan_open start limit mode key schema operand cursor else wrong_type
+  drop schema
+  drop declared
+  call write_matches collection cursor project out code size else release_cursor
+  drop cursor
+  return ok
+wrong_type:
+  drop schema
+  drop declared
+  set reason 11
+release_operand:
+  drop operand
+refused:
+  set code reason
+  set size 2
+  return ok
+unavailable:
+  set code 3
+  set size 2
+  return ok
+release_cursor:
+  drop cursor
+  return err
+end
+
+proc apply_query in collection:ref<TypedCollection> body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
+  locals n:word project:word limit:word mode:word key:word tag:word width:word
+  bytes.len n body
+  le 6 n else malformed
+  bytes.load project body 3 else malformed
+  bytes.load limit body 4 else malformed
+  bytes.load mode body 5 else malformed
+  lt project 4 else bad_slot
+  eq mode 0 -> all check_mode
+check_mode:
+  eq mode 1 else unsupported
+  le 8 n else malformed
+  bytes.load key body 6 else malformed
+  lt key 4 else bad_slot
+  bytes.load tag body 7 else malformed
+  sub width n 8
+  call run_query collection body[8,width] start project limit mode key tag out code size ?
+  return ok
+all:
+  eq n 6 else malformed
+  set key 0
+  set tag 0
+  call run_query collection body[0,0] start project limit mode key tag out code size ?
+  return ok
+malformed:
+  set code 1
+  jump empty
+bad_slot:
+  set code 9
+  jump empty
+unsupported:
+  set code 10
+empty:
+  set size 2
+  return ok
+end

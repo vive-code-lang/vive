@@ -70,3 +70,21 @@ missing:
   drop rows
   return err
 end
+
+# Borrow the lowest occupied row at or after start.
+proc typed_collection_next in collection:ref<TypedCollection> start:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
+  locals rows:ref<slots<TypedDocument>> capacity:word
+  ref.field rows collection rows
+  slots.capacity capacity rows
+  lt start capacity else empty
+  slots.find handle rows start capacity
+  lt handle capacity else missing
+  slots.borrow doc rows handle else missing
+  drop rows
+  return ok
+missing:
+  drop handle
+empty:
+  drop rows
+  return err
+end
