@@ -99,15 +99,14 @@ static bool initialize(const char *path, int flags, const char *header, const ch
     return journal.fd >= 0 || io_error("open competing journal");
 }
 
-bool records_open(const char *path, const char *header, size_t width, const char *pattern) {
-    journal.header_size = strlen(header);
-    journal.width = width;
-    journal.limit = (off_t)journal.header_size + MAX_RECORDS * (off_t)width;
+bool records_open_formats(const char *path, const struct journal_format *formats, size_t count,
+                          const char *pattern, size_t *selected) {
+    journal.header_size = strlen(formats[0].header);
     const int flags = O_RDWR | O_CLOEXEC | O_NOFOLLOW;
     journal.fd = open(path, flags);
     if (journal.fd < 0) {
         if (errno != ENOENT) return io_error("open");
-        if (!initialize(path, flags, header, pattern)) return false;
+        if (!initialize(path, flags, formats[0].header, pattern)) return false;
     }
     if (flock(journal.fd, LOCK_EX | LOCK_NB) < 0) return io_error("lock");
     struct stat st;
@@ -117,12 +116,27 @@ bool records_open(const char *path, const char *header, size_t width, const char
     char observed[journal.header_size];
     if (journal.size < (off_t)journal.header_size) return records_invalid("missing version header");
     if (!read_at(observed, sizeof observed, 0)) return false;
-    if (memcmp(observed, header, sizeof observed)) return records_invalid("unknown version header");
+    size_t i = 0;
+    while (i < count && memcmp(observed, formats[i].header, sizeof observed)) ++i;
+    if (i == count) return records_invalid("unknown version header");
+    journal.width = formats[i].width;
+    journal.limit = (off_t)journal.header_size + MAX_RECORDS * (off_t)journal.width;
+    if (selected) *selected = i;
     if (journal.size > journal.limit) return records_invalid("file limit exceeded");
     journal.end = journal.size - (journal.size - (off_t)journal.header_size) % (off_t)journal.width;
     journal.cursor = (off_t)journal.header_size;
     journal.replaying = true;
     return true;
+}
+
+bool records_open(const char *path, const char *header, size_t width, const char *pattern) {
+    const struct journal_format format = {header, width};
+    return records_open_formats(path, &format, 1, pattern, NULL);
+}
+
+size_t records_position(void) {
+    off_t offset = journal.replaying ? journal.cursor : journal.end;
+    return (size_t)(offset - (off_t)journal.header_size) / journal.width;
 }
 
 bool records_close(void) {

@@ -5,23 +5,37 @@
 #include <string.h>
 
 bool vive_typed_session(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_typed_record(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 
-static uint8_t record[256];
+enum { PAYLOAD_SIZE = 256, FRAME_SIZE = 262 };
+static uint8_t frame[FRAME_SIZE];
+static uint8_t *record = frame;
 static size_t cursor;
-static bool durable, replaying;
+static bool durable, replaying, version_two;
+
+static bool envelope(size_t position, bool writing) {
+    uint64_t status;
+    if (!vive_typed_record(frame, sizeof frame, position, writing, &status))
+        return records_invalid("invalid typed record envelope");
+    if (status == 1) return records_invalid("typed record position mismatch");
+    if (status == 2) return records_invalid("typed record checksum mismatch");
+    return true;
+}
 
 bool typed_begin_record(uint64_t *mode) {
-    enum journal_step step = records_read(record);
+    size_t position = version_two ? records_position() : 0;
+    enum journal_step step = records_read(frame);
     if (step == JOURNAL_FAILED) return false;
     cursor = 0;
     replaying = step == JOURNAL_REPLAY;
     if (replaying) {
-        for (size_t i = (size_t)record[0] + 1; i < sizeof record; ++i) {
+        if (version_two && !envelope(position, false)) return false;
+        for (size_t i = (size_t)record[0] + 1; i < PAYLOAD_SIZE; ++i) {
             if (record[i]) return records_invalid("nonzero typed record padding");
         }
         *mode = 1;
     } else {
-        if (durable) memset(record, 0, sizeof record);
+        if (durable) memset(frame, 0, sizeof frame);
         *mode = durable ? 2 : 0;
     }
     return true;
@@ -36,7 +50,7 @@ bool typed_read_octet(uint64_t *byte) {
     int c = getchar();
     if (c == EOF && ferror(stdin)) return false;
     if (durable && c != EOF) {
-        if (cursor == sizeof record) return records_invalid("typed record too long");
+        if (cursor == PAYLOAD_SIZE) return records_invalid("typed record too long");
         record[cursor++] = (uint8_t)c;
     }
     *byte = c == EOF ? 256 : (uint64_t)c;
@@ -44,7 +58,8 @@ bool typed_read_octet(uint64_t *byte) {
 }
 
 bool typed_append_record(void) {
-    return records_append(record);
+    if (version_two && !envelope(records_position(), true)) return false;
+    return records_append(frame);
 }
 
 bool typed_reject_record(void) {
@@ -62,10 +77,17 @@ bool typed_flush(void) {
 int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "--journal") == 0) {
         durable = true;
-        if (!records_open(argv[2], "VIVE-TYPED-JOURNAL 1\n", sizeof record, ".defradb-typed-XXXXXX")) {
+        static const struct journal_format formats[] = {
+            {"VIVE-TYPED-JOURNAL 2\n", FRAME_SIZE},
+            {"VIVE-TYPED-JOURNAL 1\n", PAYLOAD_SIZE},
+        };
+        size_t selected;
+        if (!records_open_formats(argv[2], formats, 2, ".defradb-typed-XXXXXX", &selected)) {
             records_close();
             return 1;
         }
+        version_two = selected == 0;
+        if (version_two) record = frame + 2;
     } else if (argc != 1) {
         fputs("usage: typed-client [--journal PATH]\n", stderr);
         return 2;
