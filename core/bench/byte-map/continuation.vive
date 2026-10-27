@@ -1,0 +1,40 @@
+import storage
+
+private proc keep in sample:word ok = err =
+  return ok
+end
+
+private map forward_pair u16le u16be keep
+private map backward_pair u16be u16le keep
+
+# The owned buffer must survive the call and be discharged on either exit.
+proc marked in src:bytes dst:mutbytes out?:word ok = out err =
+  locals owner:owner count?:word
+  owner.new owner 1 -> run failed
+run: call forward_pair src dst count else close
+  eq count 0 -> finish mark
+mark: bytes.store dst 0 173 else close
+finish: add out count 17
+  drop owner
+  return ok
+close: drop owner
+failed: return err
+end
+
+proc refused in src:bytes dst:mutbytes out?:word ok = out err =
+  locals owner:owner count?:word
+  owner.new owner 1 -> run failed
+run: call backward_pair src dst count else close
+  eq count 0 -> close mark
+mark: bytes.store dst 0 173 else close
+close: drop owner
+failed: return err
+end
+
+private proc stop_at_marker in sample:word ok = err =
+  eq sample 4660 -> refused done
+done: return ok
+refused: return err
+end
+
+map fallible_pair u16le u16be stop_at_marker

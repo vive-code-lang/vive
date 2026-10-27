@@ -597,6 +597,27 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
   return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
 
+/-- Leave the final pair to the checked CFG so the private scalar temporaries,
+    both cursors and the result assignment reach their real continuation. -/
+private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar : Statement) : Statement :=
+  let src := e.place b.source
+  let dst := e.place b.dest
+  let read := e.place b.read
+  let written := e.place b.written
+  let length := e.place b.length
+  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2", s!"{length} % 2 == 0",
+    s!"{length} == {src}.len", s!"{length} <= {dst}.len",
+    s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"]
+  let steps := [s!"const size_t stop = (size_t){length} - 2;",
+    s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
+    "for (size_t pos = 0; pos < stop; pos += 2) {",
+    "  uint16_t word;", "  (memcpy)(&word, from + pos, sizeof word);",
+    "  word = (uint16_t)((word << 8) | (word >> 8));",
+    "  (memcpy)(to + pos, &word, sizeof word);", "}",
+    s!"{read} = stop;", s!"{written} = stop;"]
+  Statement.text ("if (" ++ String.intercalate " && " tests ++ ") {\n" ++
+    String.intercalate "\n" steps ++ "\n} ") ++ scalar
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -629,6 +650,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | some map => Id.run do
         let b := map.body
         if map.head != i then return stmt
+        if map.action == .swapPair then return e.swapPairPrefix b stmt
         let src := e.place b.source
         let dst := e.place b.dest
         let index := e.place b.read
