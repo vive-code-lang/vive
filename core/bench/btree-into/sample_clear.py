@@ -1,4 +1,4 @@
-"""Run complete, paired clear lifecycles on one Linux CPU and sample its SMT sibling."""
+"""Run complete, paired collection lifecycles on one Linux CPU and sample its SMT sibling."""
 from collections import deque
 import json
 import math
@@ -9,7 +9,7 @@ import resource
 import subprocess
 import time
 
-ARMS = ('vive-clear', 'vive-reuse', 'vive-fresh', 'rust-clear')
+CLEAR_MODES = {'vive-clear': 0, 'vive-reuse': 16, 'vive-fresh': 8, 'rust-clear': 0}
 LAYOUTS = ('clock-first', 'kernel-first')
 SEED = 1137843
 
@@ -25,7 +25,8 @@ def child_cpu():
     return usage.ru_utime + usage.ru_stime
 
 
-def measure(out, cpu, cases, digest, target_ms):
+def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED, name="clear"):
+    arms = tuple(modes)
     topology = Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list').read_text().strip()
     online = set()
     for part in topology.split(','):
@@ -33,16 +34,16 @@ def measure(out, cpu, cases, digest, target_ms):
         online.update(range(bounds[0], bounds[-1] + 1))
     sibling, = online - {cpu}
     os.sched_setaffinity(0, {cpu})
-    orders = [tuple(ARMS[(i+s) % 4] for i in (0, 1, 3, 2)) for _ in range(2) for s in range(4)]
+    orders = [tuple(arms[(i+s) % 4] for i in (0, 1, 3, 2)) for _ in range(2) for s in range(4)]
     schedule = [(case, block, order) for case in cases for block, order in enumerate(orders)]
-    random.Random(SEED).shuffle(schedule)
-    (out/'clear-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
-        seed=SEED, orders=orders, target_ms=target_ms), indent=2)+'\n')
+    random.Random(seed).shuffle(schedule)
+    (out/f'{name}-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
+        seed=seed, modes=modes, orders=orders, target_ms=target_ms), indent=2)+'\n')
 
-    with (out/'clear-samples.jsonl').open('x') as log, (out/'clear-groups.jsonl').open('x') as groups:
+    with (out/f'{name}-samples.jsonl').open('x') as log, (out/f'{name}-groups.jsonl').open('x') as groups:
         def run(case, arm, repeats, phase, block=None):
             kind, n, mode, layout = case
-            actual = mode + {'vive-fresh': 8, 'vive-reuse': 16}.get(arm, 0)
+            actual = mode + modes[arm]
             exe = out/f'{kind}-{arm.split("-")[0]}-{layout}'
             argv = [str(exe), str(n), str(actual), str(repeats)]
             ticks, before = sibling_busy(sibling), child_cpu()
@@ -64,9 +65,9 @@ def measure(out, cpu, cases, digest, target_ms):
 
         counts = {}
         for case in cases:
-            first = min(run(case, arm, 1, 'pilot')['elapsed_ns'] for arm in ARMS)
+            first = min(run(case, arm, 1, 'pilot')['elapsed_ns'] for arm in arms)
             count = max(1, math.ceil(45_000_000 / first))
-            second = min(run(case, arm, count, 'pilot')['elapsed_ns'] for arm in ARMS)
+            second = min(run(case, arm, count, 'pilot')['elapsed_ns'] for arm in arms)
             counts[case] = max(1, math.ceil(target_ms * 1_000_000 * count / second))
 
         queue = deque(schedule)

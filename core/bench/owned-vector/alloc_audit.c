@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifndef ALLOCATION_PAYLOAD_WORDS
+#define ALLOCATION_PAYLOAD_WORDS 2
+#endif
+
 extern void *__libc_malloc(size_t);
 extern void *__libc_calloc(size_t, size_t);
 extern void *__libc_realloc(void *, size_t);
@@ -15,7 +19,7 @@ static size_t by_malloc, by_calloc, by_realloc_null, releases, resizes, payload_
 static void account(void *p, size_t size, size_t *source) {
     if (active && p) {
         ++*source;
-        if (size == 2 * sizeof(uint64_t)) ++payload_sizes;
+        if (size == ALLOCATION_PAYLOAD_WORDS * sizeof(uint64_t)) ++payload_sizes;
     }
 }
 void *malloc(size_t size) {

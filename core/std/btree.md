@@ -63,6 +63,12 @@ On a miss, the caller receives a `BTreeVacant<K,V>` containing the incoming key.
 
 A vacant ticket saves the leaf and insertion position. When there is room in that leaf and an entry slot is available, insertion uses the saved position directly. A full leaf or full backing allocation takes the normal splitting and growth path. After a refused insertion, retry searches again because a backing arena may have grown. [Entry custody examples](../bench/ordered/custody.vive)
 
+## Replacing an equal key
+
+`btree_set_replace` stores the incoming key even when it compares equal to a resident. If the key is new, the ordinary exit returns the set. The other exit returns the set and a `BTreeSetReturned<K>`. Pass this result to `btree_set_replace_result`. Its ordinary exit transfers the former resident after a successful replacement. Its refusal exit transfers the original incoming key after a failed insertion. The caller may edit the set before consuming the result. A key that requires explicit settlement remains the caller's responsibility on either exit. [Resource-key example](../bench/btree-order/keys.vive)
+
+For maps, `btree_replace_or_vacant` replaces an equal key in its existing entry slot, preserves its value and returns the former key. This path needs no allocation. On a miss, the caller receives a vacant ticket holding the map and the incoming key, and can insert a value or recover both through `btree_vacant_close`. [Replacement checks and timings](../bench/btree-order/README.md#replacing-a-resident-set-key)
+
 ## Ordered cursors
 
 `btree_cursor_start` positions a cursor at the least key. `btree_cursor_seek` finds the least key greater than or equal to the query, or strictly greater when its exclusive flag is set. `btree_cursor_last` starts at the greatest key. `btree_cursor_seek_back` starts at the greatest key below or equal to its bound, or strictly below when exclusive. Each call fixes the direction of subsequent visits. Success transfers the map into the cursor. A bound beyond the available keys in the traversal direction produces an empty cursor. If the path allocation fails, the caller keeps the map.

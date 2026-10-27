@@ -181,3 +181,39 @@ fn main() {
         });
     }
 }
+
+#[cfg(vive_clock)]
+#[no_mangle]
+pub extern "C" fn run_replace(n: u64, mode: u64, out: &mut u64) -> bool {
+    let scenario = mode % 8;
+    let mut set = BTreeSet::new();
+    let mut h = 7;
+    for i in 0..n {
+        let rank = if i % 2 == 0 { i / 2 } else { n - 1 - i / 2 };
+        set.insert(Scheduled::new(rank, 100));
+    }
+    if scenario != 0 {
+        for i in 0..n {
+            let rank = match scenario {
+                2 => n / 2,
+                3 => n + i,
+                4 if i % 2 == 1 => n + i,
+                _ => (i * 2654435761 + 97) % n,
+            };
+            let candidate = Scheduled { rank, payload: Box::new(90000 + i) };
+            if mode < 8 {
+                let old = set.replace(candidate);
+                fold(&mut h, u64::from(old.is_some()));
+                if let Some(job) = old { job.finish(&mut h); }
+            } else {
+                let old = set.take(&candidate);
+                fold(&mut h, u64::from(old.is_some()));
+                if let Some(job) = old { job.finish(&mut h); }
+                set.insert(candidate);
+            }
+        }
+    }
+    for job in set { job.finish(&mut h); }
+    *out = h;
+    true
+}
