@@ -1,0 +1,10 @@
+module steps;
+pub domain N = 0..7;
+pub domain Count = 1..8;
+pub domain Code = 0..0;
+domain Total = 0..15;
+pub advance(n:N,k:Count) -> Result[N,Code] {
+    total := Total(n) + Total(k);
+    if total > 7 { return Err(0); }
+    return Ok(N(total));
+}

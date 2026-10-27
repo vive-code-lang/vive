@@ -1,0 +1,6 @@
+module client8;
+domain N = 0..7;
+domain Code = 0..0;
+pub run(n:N) -> Result[N,Code] {
+    return Err(0);
+}

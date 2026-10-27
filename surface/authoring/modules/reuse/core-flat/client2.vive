@@ -1,0 +1,14 @@
+import storage
+proc run in n:word tag?:word value?:word ok = tag value err =
+  le n 7 else failed
+  le n 5 else refused
+  add value n 2
+  set tag 0
+  return ok
+refused:
+  set tag 1
+  set value 0
+  return ok
+failed:
+  return err
+end

@@ -1,0 +1,7 @@
+import library.vive
+proc run in n:word tag?:word value?:word ok = tag value err =
+  call advance n 2 tag value else failed
+  return ok
+failed:
+  return err
+end

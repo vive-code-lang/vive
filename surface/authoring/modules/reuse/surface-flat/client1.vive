@@ -1,0 +1,7 @@
+module client1;
+domain N = 0..7;
+domain Code = 0..0;
+pub run(n:N) -> Result[N,Code] {
+    if n > 6 { return Err(0); }
+    return Ok(n + 1);
+}

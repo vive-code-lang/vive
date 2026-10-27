@@ -1,0 +1,19 @@
+import storage
+proc advance in n:word k:word tag?:word value?:word ok = tag value err =
+  locals total:word
+  le n 7 else failed
+  le 1 k else failed
+  le k 8 else failed
+  add total n k
+  le total 7 else refused
+  move value total
+  set tag 0
+  return ok
+refused:
+  drop total
+  set tag 1
+  set value 0
+  return ok
+failed:
+  return err
+end
