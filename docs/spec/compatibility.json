@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.33",
+  "edition": "0.1-draft.34",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 32,
-  "core_reviewed_commit": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
+  "contract_revision": 33,
+  "core_reviewed_commit": "2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -27,7 +27,7 @@
       "id": "VC-002",
       "title": "Evaluation and control",
       "surface_status": "scalar-0-subset",
-      "core_status": "checked graphs, calls, loops and dispatch; bounded structured scalar lowering",
+      "core_status": "checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -100,7 +100,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -166,7 +166,7 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "bounded-value-and-private-resource-modules",
-      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names",
       "connector_status": "closed-values-private-provider-bindings",
       "profiles": [
         "system",
@@ -1376,6 +1376,19 @@
         "VC-007"
       ],
       "note": "Moving a live paired position to the reversed exact-view order is rejected even though both root types match."
+    },
+    {
+      "id": "explicit-word-input",
+      "path": "core/bench/scalar-inputs/value-bindings.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-007",
+        "VC-012"
+      ],
+      "note": "A checked live word can be replaced or dropped in the callee while unmarked formals keep ordinary write-back. The fixture includes mixed returns, repeated and literal calls, a back edge and a generic helper."
     }
   ],
   "surface_development_profile": {

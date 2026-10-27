@@ -67,6 +67,11 @@ The four cases share a host and are a small compiler-cost screen. Each CSV conta
 
 ## Replay
 
+The private word-binding trial in `value-bindings.vive` exercises a cursor that writes back while
+its neighbor works on a private copy, including on refusal. From `core/`, run
+`lake env lean --run bench/scalar-inputs/ValueBindings.lean bench/scalar-inputs/value-bindings.vive`
+to check source names and concrete types after specialization.
+
 With a built Core checkout, run `python3 core/bench/scalar-inputs/check.py`. It runs the reference examples and links a [C caller](native.c) that exercises signaling and quiet NaNs, repeated words and literals passed to a stateful provider on both outcomes. It also checks writes on each ordinary exit and consuming foreign declarations. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
 
 To reproduce the port edits, apply `ffmpeg.patch` to an isolated checkout of the pinned port, build the probe and AIFF writer with `ports/ffmpeg/{probe,aiff}/build.py --native-c <candidate>`, then run `ports/ffmpeg/probe/check.py --app <probe> --stock <stock-bin-dir> --work <scratch> --aiff --aiff-writer <writer>`.

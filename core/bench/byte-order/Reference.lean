@@ -5,11 +5,11 @@ open Vive.Values
 private def checkPair (p : Checked) (left right : Array UInt8) : IO Unit := do
   let tag : UInt64 := match compare left.toList right.toList with
     | .lt => 0 | .eq => 1 | .gt => 2
-  let (result, views) ← IO.ofExcept <| runHostObserved p "byte_compare"
-    [.bytes ⟨left⟩, .bytes ⟨right⟩]
-  unless result.ok && result.fault.isNone && result.word == some tag &&
-      result.allocationsAttempted == 0 && views.map ByteArray.data == #[left, right] do
-    throw <| IO.userError s!"byte order disagrees for {left} and {right}"
+  for (name, expected) in [("byte_compare", tag), ("byte_equal", if tag == 1 then 1 else 0)] do
+    let (result, views) ← IO.ofExcept <| runHostObserved p name [.bytes ⟨left⟩, .bytes ⟨right⟩]
+    unless result.ok && result.fault.isNone && result.word == some expected &&
+        result.allocationsAttempted == 0 && views.map ByteArray.data == #[left, right] do
+      throw <| IO.userError s!"{name} disagrees for {left} and {right}"
 
 def main (args : List String) : IO Unit := do
   let file := args.head?.getD "std/byte_order.vive"

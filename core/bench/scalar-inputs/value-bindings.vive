@@ -1,0 +1,84 @@
+import storage
+
+proc advance in val mirror:word pos:word flag:word staged?:word ok pos flag staged err pos flag
+  add mirror mirror 7
+  add pos pos 1
+  eq flag 0 -> accepted refused
+accepted: set staged mirror
+  return ok
+refused: drop mirror
+  return err
+end
+
+proc value_mixed in seed:word result?:word ok = result err =
+  locals pos:word flag:word staged?:word
+  set pos 10
+  and flag seed 1
+  call advance seed pos flag staged -> accepted refused
+accepted: add result pos staged
+  jump finish
+refused: set result pos
+finish: mul pos seed 256
+  add result result pos
+  return ok
+end
+
+private proc pair in val left:word val right:word result?:word ok result err -
+  add left left 1
+  add right right 2
+  mul result left 16
+  add result result right
+  return ok
+end
+
+proc value_alias in seed:word result?:word ok = result err =
+  locals a?:word b?:word
+  call pair seed seed a ?
+  call pair 3 3 b ?
+  add result a b
+  add result result seed
+  return ok
+end
+
+private proc echo in input:word out?:word ok = out err =
+  add out input 5
+  return ok
+end
+
+private proc countdown in val echo:word out?:word ok out err -
+echo: eq echo 0 -> done next
+next: sub echo echo 1
+  jump echo
+done: call echo echo out ?
+  return ok
+end
+
+proc value_loop in seed:word result?:word ok = result err =
+  locals count:word part?:word
+  and count seed 7
+  call countdown count part ?
+  add result count part
+  return ok
+end
+
+private proc move_counted<T> in val count:word src:T dst?:T next?:word ok dst next err src
+  add count count 1
+  move src dst
+  set next count
+  return ok
+end
+
+private record Box tag:word
+
+proc value_generic in seed:word result?:word ok = result err =
+  locals tag:word source:Box dest?:Box next?:word
+  set tag 10
+  pack source tag
+  call move_counted<Box> seed source dest next -> done refused
+done: unpack dest tag
+  add result seed next
+  add result result tag
+  return ok
+refused: drop source
+  return err
+end
