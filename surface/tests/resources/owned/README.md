@@ -22,10 +22,13 @@ selected finalizer once while the owner is live. Acquisition refusal has no
 owner to finalize. After a consuming call, even an invalid returned payload must
 not cause a second finalization. A trap publishes no ordinary output.
 
-The tiny checked Core forwarding library uses ordinary, nonreserved input names
-for Surface's exact named-formal mapping. It leaves the original provider intact
-and retains its declaring-module foreign grant. Include that adapter in future
-whole-task/token costs; it is not hidden setup or an immutable dependency.
+The original checked Core forwarding library remains a control. The direct
+binding in `direct.vive`, frozen at `40c83ca`, calls the original provider without
+that adapter: the unique owner formal is selected by exact nominal type and
+custody mode, independently of its Surface parameter name. Scalar inputs still
+match exact Core names. Both source argument order and Core physical formal
+order remain significant. A name difference alone needs no forwarding function.
+Provider origin and host grants are unchanged; no immutable snapshot is implied.
 
 Required source rejections are frozen in `rejections.json`. They target owner
 copying, abandonment, repeated consumption, branch disagreement and unsupported
@@ -67,3 +70,9 @@ An ordinary branch that consumes and returns does not force a continuing branch
 to consume prematurely. Owner assignment, parameter escape and loop use remain
 rejected. Generated Core keeps owner slots nominal, never initializes them from
 word zero, and never substitutes generic dropping for the selected finalizer.
+
+For the direct provider replay, add `--binding direct` to `replay.py`. Run
+`holdouts.py --mapping` for the separately labeled mixed owner/scalar cases:
+reversed physical scalar order, a zero error, invalid output after consumption
+and acquisition refusal. A mutation that swaps actual scalar arguments must
+still pass Core admission and fail the independent expected result.

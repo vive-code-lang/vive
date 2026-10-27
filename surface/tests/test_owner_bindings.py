@@ -42,9 +42,21 @@ class OwnerBindings(unittest.TestCase):
 
     def test_unmatched_input_and_extra_owner_refuse(self):
         with self.assertRaises(ValueError):
-            CoreLibrary(LIBRARY,interface()).bind_owner('finish',['other'],'H','take','other',(0,None))
+            CoreLibrary(LIBRARY,interface()).bind_owner('finish',['other'],'H','take','absent',(0,None))
         data=interface();extra={**data['procedures'][0]['formals'][0],'name':'second'}
         data['procedures'][0]['formals'].append(extra)
         with self.assertRaises(ValueError):bind(data)
+
+    def test_unique_owner_mapping_keeps_scalar_names_and_physical_order(self):
+        data=interface()
+        scalar=lambda name:dict(name=name,ty={'kind':'word'},entry=True,ok=True,err=True,loanFrom=None)
+        data['procedures'][0]['formals']=[scalar('right'),*data['procedures'][0]['formals'],scalar('left')]
+        library=CoreLibrary(LIBRARY,data)
+        plan=library.bind_owner('finish',['left','ticket','right'],'H','take','ticket',(0,None))
+        self.assertEqual(plan.inputs,('left','h','right'))
+        self.assertEqual(plan.formals,('right','h','error','left'))
+        for inputs in (['renamed','ticket','right'],['left','ticket'],['left','ticket','ticket','right']):
+            with self.subTest(inputs=inputs),self.assertRaises(ValueError):
+                library.bind_owner('finish',inputs,'H','take','ticket',(0,None))
 
 if __name__=='__main__':unittest.main()

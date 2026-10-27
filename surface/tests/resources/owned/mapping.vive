@@ -1,0 +1,21 @@
+module mapping;
+domain Flow = 0..4;
+domain Value = 0..63;
+domain Code = 0..63;
+domain Done = 0..0;
+resource ExitResource using finish_resource;
+open_resource() -> Result[ExitResource,Code];
+finish_resource(take ticket:ExitResource) -> Result[Done,Code];
+settle(left:Flow, take ticket:ExitResource, right:Value) -> Result[Value,Code];
+sum Report { Ok(Value), Operation(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+pub run(flow:Flow, value:Value) -> Report {
+  match open_resource() {
+    Err(e) => { return Open(e); }
+    Ok(h) => {
+      match settle(flow,h,value) {
+        Ok(v) => { return Ok(v); }
+        Err(e) => { return Cleanup(e); }
+      }
+    }
+  }
+}
