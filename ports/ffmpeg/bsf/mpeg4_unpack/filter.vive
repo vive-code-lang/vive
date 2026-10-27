@@ -12,6 +12,17 @@ private foreign trusted nounwind proc exchange c ff_vive_unpack_exchange in job:
 private foreign trusted nounwind proc truncate_packet c ff_vive_unpack_truncate in job:word at:word ok = err =
 private foreign trusted nounwind proc writable c ff_vive_unpack_writable in job:word at:word error?:word ok = err = error
 private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word event:word count:word ok = err =
+private foreign trusted nounwind proc config_notice c ff_vive_unpack_config_notice in job:word ok = err =
+
+proc unpack_config in src:bytes dst:mutbytes job:word ok = err =
+  locals marker?:word count?:word second?:word n:word
+  call unpack_scan src marker count second ?
+  bytes.len n src
+  lt marker n -> edit done
+edit: call config_notice job ?
+  call unpack_clear_marker dst marker ?
+done: return ok
+end
 
 private proc pull in job:word item?:SavedVop ok job item err job
   locals raw?:word

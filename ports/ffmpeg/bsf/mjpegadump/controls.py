@@ -10,6 +10,7 @@ from bsf.annexb_controls import edit, registration, relink, source_tree
 from bsf.mjpegadump.check import HERE, SAMPLE, client, expected, observe
 
 CHANGES = (("quant", "add quant at 46", "add quant at 50"),
+           ("field-size", "add size n 44", "add size n 45"),
            ("scan-length", "add data scan size", "add data scan 1"),
            ("existing", "eq tag 0x6d6a7067", "eq tag 0x6d6a7068"))
 

@@ -15,6 +15,7 @@ CHANGES = {
     "second-vop": ("wire.vive", "eq count 2", "eq count 3"),
     "nvop-limit": ("filter.vive", "le length 19", "le length 4"),
     "marker-edit": ("wire.vive", "bytes.store data position 0", "bytes.store data position 46"),
+    "config-edit": ("filter.vive", "lt marker n -> edit done", "lt marker n -> done done"),
 }
 
 
