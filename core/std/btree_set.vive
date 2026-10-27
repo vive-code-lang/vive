@@ -41,7 +41,7 @@ proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
   return ok
 end
 
-proc btree_set_try_insert<K:key> in set:BTreeSet<K> key:K ok set err set key
+proc btree_set_try_insert<K:ord> in set:BTreeSet<K> key:K ok set err set key
   locals map:BTreeMap<K,word> unit:word
   unpack set map
   set unit 0
@@ -53,7 +53,7 @@ retained:
   return err
 end
 
-proc btree_set_contains<K:key> in set:BTreeSet<K> query:K found?:word ok set query found err set query
+proc btree_set_contains<K:ord> in set:BTreeSet<K> query:K found?:word ok set query found err set query
   locals map:BTreeMap<K,word>
   unpack set map
   call btree_contains<K,word> map query found else unavailable
@@ -64,7 +64,7 @@ unavailable:
   return err
 end
 
-proc btree_set_take<K:key> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
+proc btree_set_take<K:ord> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
   locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
   unpack set map
   call btree_take<K,word> map query pair else absent
@@ -126,7 +126,7 @@ refused:
   return err
 end
 
-proc btree_set_cursor_bound<K:key> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err set query exclusive reverse
+proc btree_set_cursor_bound<K:ord> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err set query exclusive reverse
   locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
   unpack set tree
   eq reverse 0 -> lower upper
@@ -176,7 +176,7 @@ retained:
   return err
 end
 
-proc btree_set_get<K:key> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
+proc btree_set_get<K:ord> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
   locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
   ref.field map set map
   call btree_get_key_value<K,word> map query pair else missing
@@ -227,7 +227,7 @@ empty:
   return err
 end
 
-proc btree_set_bound<K:key> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
+proc btree_set_bound<K:ord> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
   locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
   ref.field map set map
   call btree_bound<K,word> map query exclusive reverse pair else missing
@@ -243,7 +243,7 @@ end
 # The two traversal stacks stay scoped to the map field of this exact shared set.
 private record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>
 
-proc btree_set_range_all<K:key> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_all<K:ord> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_all<K,word> map inner else refused
@@ -255,7 +255,7 @@ refused:
   return err
 end
 
-proc btree_set_range_from<K:key> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_from<K:ord> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_from<K,word> map lower strict inner else refused
@@ -267,7 +267,7 @@ refused:
   return err
 end
 
-proc btree_set_range_to<K:key> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range_to<K:ord> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range_to<K,word> map upper strict inner else refused
@@ -279,7 +279,7 @@ refused:
   return err
 end
 
-proc btree_set_range<K:key> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
+proc btree_set_range<K:ord> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
   ref.field map set map
   call btree_range<K,word> map lower lower_strict upper upper_strict inner else refused
@@ -332,7 +332,7 @@ private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor
 end
 
 # For unequal sizes, visit only the smaller set and search the other tree.
-private proc set_relation_probe<K:key> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
+private proc set_relation_probe<K:ord> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
   locals cursor:BTreeReadCursor<K,word>@small key:ref<K> pair:ref<KeyValue<K,word>> found:word direction:word
   set direction 0
   call btree_read_start<K,word> small direction cursor ?
@@ -367,7 +367,7 @@ bad:
 end
 
 # For comparable sizes, advance each sorted stream at most once.
-private proc set_relation_merge<K:key> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+private proc set_relation_merge<K:ord> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
   locals a:BTreeReadCursor<K,word>@left b:BTreeReadCursor<K,word>@right x:ref<K> y:ref<K> direction:word order:word
   set direction 0
   call btree_read_start<K,word> left direction a ?
@@ -433,7 +433,7 @@ bad_a:
   return err
 end
 
-private proc set_edge_order<K:key> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
+private proc set_edge_order<K:ord> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
   locals x:ref<K> y:ref<K>
   call set_map_edge<K> a a_last x ?
   call set_map_edge<K> b b_last y else bad
@@ -447,7 +447,7 @@ bad:
 end
 
 # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
-private proc set_relation_bounds<K:key> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
+private proc set_relation_bounds<K:ord> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
   locals order:word
   eq want 1 -> contained apart
 contained:
@@ -479,7 +479,7 @@ overlap:
   return ok
 end
 
-private proc set_relation_scan<K:key> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
+private proc set_relation_scan<K:ord> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
   locals threshold:word
   shr threshold m 4
   lt threshold n -> merge probe
@@ -491,7 +491,7 @@ merge:
   return ok
 end
 
-private proc set_relation<K:key> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
+private proc set_relation<K:ord> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
   locals a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> n:word m:word decision:word
   ref.field a left map
   ref.field b right map
@@ -535,19 +535,19 @@ bad:
   return err
 end
 
-proc btree_set_is_subset<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_subset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   locals want:word
   set want 1
   call set_relation<K> set other want yes ?
   return ok
 end
 
-proc btree_set_is_superset<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_superset<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   call btree_set_is_subset<K> other set yes ?
   return ok
 end
 
-proc btree_set_is_disjoint<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
+proc btree_set_is_disjoint<K:ord> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
   locals want:word
   set want 0
   call set_relation<K> set other want yes ?
