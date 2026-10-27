@@ -1,0 +1,135 @@
+"""Exercise the public declaration query against checked library and client programs."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+CORE = Path(__file__).resolve().parents[2]
+
+
+def run(path, *, within=False):
+    flags = ["--within"] if within else []
+    return subprocess.run(
+        ["lake", "env", "lean", "--run", "tools/declarations.lean", "--", *flags, path],
+        cwd=CORE, text=True, capture_output=True,
+    )
+
+
+def query(path, *, within=False):
+    result = run(path, within=within)
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return json.loads(result.stdout)
+
+
+def by_name(rows):
+    return {row["name"]: row for row in rows}
+
+
+def occupancy(formal):
+    return formal["entry"], formal["ok"], formal["err"]
+
+
+def main():
+    surface = CORE.parent / "surface/tests/resources"
+    facts = json.loads((surface / "interface-facts.json").read_text())
+    cursor = query(CORE.parent / facts["source"])
+    procedures = by_name(cursor["procedures"])
+    assert list(procedures) == list(facts["procedures"])
+    assert all(name not in procedures for name in facts["excluded_procedures"])
+    for name, expected in facts["procedures"].items():
+        actual = [[s["name"], s["ty"].get("name", s["ty"]["kind"]), *occupancy(s)]
+                  for s in procedures[name]["formals"]]
+        assert actual == expected["slots"], (name, actual)
+    nominal, = cursor["nominals"]
+    assert nominal["name"] == "Cursor" and nominal["resource"]
+    assert not nominal["constructible"] and nominal["fields"] == []
+    from_client = by_name(query(surface / "pair.vive", within=True)["procedures"])
+    assert all(from_client[name] == proc for name, proc in procedures.items())
+    assert all(name not in from_client for name in facts["excluded_procedures"])
+
+    policy = by_name(query(surface / "cleanup-policy.vive")["procedures"])
+    finish = by_name(policy["finish_resource"]["formals"])
+    assert occupancy(finish["resource"]) == (True, False, False)
+    assert occupancy(finish["error"]) == (False, False, True)
+    assert occupancy(policy["read_resource"]["formals"][0]) == (True, True, True)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        dep = directory / "library.vive"
+        dep.write_text("""import storage
+private record Outer<T> secret:T read id:word
+record First later:Later
+record Later k:word
+proc choose in public:word ok public err -
+  return ok
+end
+private proc hidden in - ok - err -
+  return ok
+end
+""")
+        client = directory / "client.vive"
+        pair = os.path.relpath(CORE / "examples/host_owned/pair.vive", directory)
+        client.write_text(f"""import library.vive
+import {pair}
+private proc choose in local:f64 ok local err -
+  return ok
+end
+proc get_id in o:ref<Outer<word>> field?:ref<word>@o ok o field err o
+  ref.field field o id
+  return ok
+end
+""")
+        public = by_name(query(client)["procedures"])
+        assert public["choose"]["formals"][0]["ty"] == {"kind": "word"}
+        data = query(client, within=True)
+        names = [p["name"] for p in data["procedures"]]
+        assert names.count("choose") == 1 and "hidden" not in names
+        methods = by_name(data["procedures"])
+        assert methods["choose"]["formals"][0]["ty"] == {"kind": "f64"}
+        loan = methods["pair_first"]["formals"][1]
+        assert loan["loanFrom"] == "pair" and occupancy(loan) == (False, True, False)
+        assert loan["ty"] == {"kind": "ref", "element": {"kind": "parameter", "name": "T"}}
+        nominals = by_name(data["nominals"])
+        assert list(nominals).index("First") < list(nominals).index("Later")
+        assert not nominals["Outer"]["constructible"]
+        assert [f["name"] for f in nominals["Outer"]["fields"]] == ["id"]
+        assert not nominals["Pair"]["constructible"] and not nominals["Pair"]["fields"]
+        own = query(dep, within=True)
+        assert by_name(own["procedures"])["choose"]["formals"][0]["ty"] == {"kind": "word"}
+        own_outer = by_name(own["nominals"])["Outer"]
+        assert own_outer["constructible"]
+        assert [f["name"] for f in own_outer["fields"]] == ["secret", "id"]
+
+        forbidden = directory / "forbidden.vive"
+        forbidden.write_text(client.read_text().replace("ref.field field o id", "ref.field field o secret"))
+        refused = run(forbidden)
+        assert refused.returncode == 1 and not refused.stdout
+        assert "private to its module" in refused.stderr, refused.stderr
+
+        # Even failure in an imported private body prevents publishing a public interface.
+        with dep.open("a") as stream:
+            stream.write("""resource Ticket payload:word
+private proc abandon in t:Ticket ok - err -
+  return ok
+end
+""")
+        refused = run(client)
+        assert refused.returncode == 1 and not refused.stdout
+        assert "'t' must be vacant" in refused.stderr, refused.stderr
+
+        # A diamond shares one module; its back edge reaches the entry again.
+        imports = {"entry": ["left", "right"], "left": ["shared"],
+                   "right": ["shared"], "shared": ["entry"]}
+        for name, deps in imports.items():
+            lines = "".join(f"import order-{dep}.vive\n" for dep in deps)
+            (directory / f"order-{name}.vive").write_text(
+                f"{lines}proc {name} in - ok - err -\n  return ok\nend\n")
+        ordered = query(directory / "order-entry.vive")["procedures"]
+        assert [p["name"] for p in ordered] == ["entry", "left", "shared", "right"]
+    print("Checked cursor custody, paired errors, borrowed origins, visibility and import refusal.")
+
+
+if __name__ == "__main__":
+    main()
