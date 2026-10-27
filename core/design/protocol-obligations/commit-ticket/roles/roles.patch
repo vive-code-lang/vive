@@ -1,0 +1,85 @@
+--- attempt.vive
++++ attempt.vive
+@@ -1,5 +1,8 @@
+ import storage
+ 
++private record SiteId value:word
++private record RequestNumber value:word
++
+ resource Transaction site:word serial:word
+ resource Prepared tx:Transaction
+ resource CommitTicket tx:Transaction
+@@ -41,19 +44,37 @@
+   return ok
+ end
+ 
+-private proc key in view:ref<CommitTicket> site?:word serial?:word ok view site serial err view site serial
+-  locals tx:ref<Transaction> field:ref<word>
++private proc key in view:ref<CommitTicket> site?:SiteId serial?:RequestNumber ok view site serial err view site serial
++  locals tx:ref<Transaction> field:ref<word> s:word n:word
+   ref.field tx view tx
+   ref.field field tx site
+-  ref.word site field
++  ref.word s field
++  pack site s
+   drop field
+   ref.field field tx serial
+-  ref.word serial field
++  ref.word n field
++  pack serial n
+   drop field
+   drop tx
+   return ok
+ end
+ 
++private proc write_key in site:SiteId serial:RequestNumber ok - err -
++  locals s:word n:word
++  unpack site s
++  unpack serial n
++  call raw_write s n ?
++  return ok
++end
++
++private proc observe_key in site:SiteId serial:RequestNumber applied?:word ok applied err -
++  locals s:word n:word
++  unpack site s
++  unpack serial n
++  call raw_observe s n applied ?
++  return ok
++end
++
+ private proc receipt in ticket:CommitTicket applied:word result?:Receipt ok applied result err applied result
+   locals tx:Transaction s:word n:word a:word
+   unpack ticket tx
+@@ -70,14 +91,14 @@
+ 
+ # Occupy the ticket before the first operation that might change the world.
+ proc submit in ready:Prepared ticket?:CommitTicket result?:Receipt ok result err ticket
+-  locals tx:Transaction view:ref<CommitTicket> s:word n:word applied:word
++  locals tx:Transaction view:ref<CommitTicket> s:SiteId n:RequestNumber applied:word
+   unpack ready tx
+   pack ticket tx
+   ref.local view ticket
+   call key view s n -> write write
+ write:
+   drop view
+-  call raw_write s n else uncertain
++  call write_key s n else uncertain
+   set applied 1
+   call receipt ticket applied result -> done done
+ done:
+@@ -88,12 +109,12 @@
+ 
+ # A failed observation returns the same ticket. Observation never calls write.
+ proc resolve in ticket:CommitTicket result?:Receipt ok result err ticket
+-  locals view:ref<CommitTicket> s:word n:word applied:word
++  locals view:ref<CommitTicket> s:SiteId n:RequestNumber applied:word
+   ref.local view ticket
+   call key view s n -> observe observe
+ observe:
+   drop view
+-  call raw_observe s n applied else waiting
++  call observe_key s n applied else waiting
+   call receipt ticket applied result -> done done
+ done:
+   return ok
