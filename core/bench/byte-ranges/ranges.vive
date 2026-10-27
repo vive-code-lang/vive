@@ -1,0 +1,13 @@
+import ../../std/byte_ranges.vive
+
+proc move_checked in data:mutbytes src:word dst:word n:word out?:word ok = out err =
+  call byte_move data src dst n ?
+  set out n
+  return ok
+end
+
+proc fill_checked in data:mutbytes start:word n:word byte:word out?:word ok = out err =
+  call byte_fill data start n byte ?
+  set out n
+  return ok
+end
