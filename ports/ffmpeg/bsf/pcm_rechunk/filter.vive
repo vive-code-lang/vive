@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import policy.vive
+
+resource StagedChunk handle:word
+resource ReadyChunk handle:word
+
+private foreign trusted nounwind proc sizes c ff_vive_rechunk_sizes in job:word input?:word staged?:word ok = input staged err =
+private foreign trusted nounwind proc allocate c ff_vive_rechunk_allocate in job:word size:word handle?:word rc?:word ok = handle err = rc
+private foreign trusted nounwind proc properties c ff_vive_rechunk_properties in job:word handle:word rc?:word ok = err = rc
+private foreign trusted nounwind proc clear_size c ff_vive_rechunk_empty in handle:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_rechunk_unref in handle:word ok = err =
+private foreign trusted nounwind proc copy_bytes c ff_vive_rechunk_append in job:word count:word ok = err =
+private foreign trusted nounwind proc drain c ff_vive_rechunk_drain in job:word count:word samples:word ok = err =
+private foreign trusted nounwind proc clear_input c ff_vive_rechunk_unref_input in job:word ok = err =
+private foreign trusted nounwind proc fetch c ff_vive_rechunk_fetch in job:word rc?:word ok = err = rc
+private foreign trusted nounwind proc rescale c ff_vive_rechunk_rescale in job:word ok = err =
+private foreign trusted nounwind proc reference c ff_vive_rechunk_ref in job:word count:word rc?:word ok = err = rc
+private foreign trusted nounwind proc move_input c ff_vive_rechunk_move_input in job:word ok = err =
+private foreign trusted nounwind proc move_staged c ff_vive_rechunk_move_staged in job:word ok = err =
+private foreign trusted nounwind proc silence c ff_vive_rechunk_pad in job:word target:word value:word ok = err =
+private foreign trusted nounwind proc deliver c ff_vive_rechunk_deliver in job:word samples:word ok = err =
+
+private proc discard in item:StagedChunk ok - err -
+  locals raw:word
+  unpack item raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc copy_properties in item:StagedChunk job:word status?:word ok item job err item job status
+  locals raw:word
+  unpack item raw
+  call properties job raw status -> acquired refused
+acquired: pack item raw
+  return ok
+refused: pack item raw
+  return err
+end
+
+private proc commit in item:StagedChunk ok - err -
+  locals raw:word
+  unpack item raw
+  call clear_size raw -> done broken
+broken: call release raw -> refused refused
+refused: return err
+done: return ok
+end
+
+# A newly allocated chunk must either acquire its packet properties or be unreferenced.
+private proc begin_chunk in job:word size:word status?:word ok = status err =
+  locals raw?:word rc?:word item:StagedChunk
+  call allocate job size raw rc -> owner report
+owner: pack item raw
+  call copy_properties item job rc -> accept abandon
+accept: call commit item ?
+  set status 0
+  return ok
+abandon: call discard item -> report report
+report: set status rc
+  return ok
+end
+
+private proc publish in item:ReadyChunk samples:word status?:word ok samples status err samples
+  locals handle:word
+  unpack item handle
+  call deliver handle samples ?
+  set status 0
+  return ok
+end
+
+# On success ready owns exactly one output reference. The input slice or the
+# staged buffer can remain with the BSF for a later invocation.
+proc rechunk_filter in job:word samples:word width:word pad:word silence_class:word eof:word status?:word ok = status err =
+  locals target:word inbytes?:word staged?:word op?:word count?:word drained:word rem:word rc?:word
+  locals end:word have:word fill?:word duration:word handle:word ready:ReadyChunk
+  mul target samples width
+loop: call sizes job inbytes staged ?
+  call rechunk_plan inbytes staged target op count ?
+  eq op 0 -> empty append_kind
+append_kind: eq op 1 -> allocate_kind more_kind
+more_kind: eq op 2 -> append split_kind
+split_kind: eq op 3 -> split whole
+
+empty: call clear_input job ?
+  jump fetch_input
+allocate_kind: call begin_chunk job target rc ?
+  lt rc 0x8000000000000000 -> reserved failed
+reserved: drop rc
+append: call copy_bytes job count ?
+  divmod drained rem count width ?
+  call drain job count drained ?
+  sub have inbytes count
+  eq have 0 -> last_input filled
+last_input: call clear_input job ?
+filled: add end staged count
+  eq end target -> send_staged fetch_input
+
+split: call reference job target rc -> drain_split failed
+drain_split: call drain job target samples ?
+  jump emit
+whole: call move_input job ?
+  jump emit
+
+fetch_input: drop inbytes
+  drop staged
+  drop op
+  drop count
+  call fetch job rc -> scale fetch_error
+fetch_error: eq rc eof -> eof_stage failed
+scale: call rescale job ?
+  jump loop
+eof_stage: call sizes job inbytes staged ?
+  eq staged 0 -> failed finish_stage
+finish_stage: eq pad 0 -> partial padded
+partial: divmod duration rem staged width ?
+  call move_staged job ?
+  jump finish
+padded: call rechunk_silence silence_class fill ?
+  call silence job target fill ?
+send_staged: call move_staged job ?
+emit: set duration samples
+finish: set handle job
+  pack ready handle
+  call publish ready duration status ?
+  return ok
+failed: set status rc
+  return ok
+end

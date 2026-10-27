@@ -59,6 +59,19 @@ receiver's descriptor, while inline opaque fields remain rejected. No panic-capa
 work occurs between ManuallyDrop detachment and outcome recovery. Worker bounds
 and occupancy checks remain.
 
+Some hidden entries qualify the mutable control pointer with C `restrict`.
+The control is copied into a fresh local and the worker receives that local.
+Only setup and writeback access the original control object. Other formals
+are words or vacant opaque outputs. Every reachable worker uses frame values,
+owned slot descriptors or their live backing allocations. An occupied slot
+move copies the opaque representation and clears its occupancy flag without calling
+the provider. The ordinary by-value and caller-owned `Slot` bindings supply
+distinct receiver and output storage. Live backing must be disjoint from the
+receiver's inline object, including when that receiver is a subobject of a
+larger host allocation. An unsafe direct caller of a hidden entry must uphold
+the same whole-call access rule. Raw entries continue to validate their
+inputs independently, including allowed read-only aliases.
+
 The renderer retains its by-value API and adds a `slots` module (appending `_`
 until the name differs from every generated owner). `Slot<T>` owns either one
 initialized T or no live value. `get` and `get_mut` borrow only a live value;

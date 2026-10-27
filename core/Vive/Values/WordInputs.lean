@@ -1,4 +1,5 @@
 import Vive.Values.RangeReference
+import Vive.Values.ScalarInputs
 
 namespace Vive.Values.WordInputs
 open Reference ScalarInputs

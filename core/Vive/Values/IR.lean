@@ -274,13 +274,12 @@ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
   (if ok then d.yes else d.no).contains s.name
 
 /-- Host views are input capabilities. Each vacant word parameter is returned
-    on success, in parameter declaration order. -/
+    on success, in declaration order. An empty result list exposes the status alone. -/
 def Proc.hostEntryResults (d : Proc) : Result (List (Slot × Nat)) := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
   unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isHostView && a.live)) do
     throw "value entry needs a non-generic procedure with word or borrowed word/byte views"
   let outputs := vacantParams d.args.zipIdx
-  if outputs.isEmpty then throw "value entry needs at least one vacant word result"
   for (output, _) in outputs do
     unless d.liveOnExit true output do throw s!"value entry result '{output.name}' must be live on success"
   return outputs

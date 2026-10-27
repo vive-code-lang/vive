@@ -1,0 +1,12 @@
+import storage
+
+private foreign trusted nounwind proc probe c vive_probe_words in first:word second:word tag:word staged?:word ok = staged err =
+
+proc foreign_inputs in value:word result?:word ok = result err =
+  locals staged?:word
+  call probe value value 43 staged -> accepted refused
+accepted: add result staged value
+  return ok
+refused: set result value
+  return ok
+end

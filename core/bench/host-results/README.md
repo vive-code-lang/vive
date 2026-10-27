@@ -1,6 +1,8 @@
 # Named host results
 
 A public, non-generic Core Values procedure can return several words to C.
+An entry with no vacant word takes just its live inputs and returns a C
+`bool`. In-place operations can report success or refusal without an output pointer.
 Each vacant formal must be a `word` included in the successful exit. The wrapper
 takes the live inputs in their declared order, then one writable `uint64_t *` per
 vacant formal in its declared order. The order of names in the `ok` clause has

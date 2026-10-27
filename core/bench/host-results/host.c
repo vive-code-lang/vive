@@ -7,8 +7,15 @@ bool vive_frame_shape(const uint8_t *, size_t, uint8_t *, size_t,
                       uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_three(uint64_t, uint64_t *, uint64_t *, uint64_t *);
 bool vive_one(uint64_t, uint64_t *);
+bool vive_copy_pair(const uint8_t *, size_t, uint8_t *, size_t);
 
 int main(void) {
+    uint8_t pair[] = {3,4}, saved[] = {7,8};
+    assert(!vive_copy_pair(pair, 1, saved, 2));
+    assert(saved[0] == 3 && saved[1] == 8);
+    assert(vive_copy_pair(pair, 2, saved, 2) && saved[1] == 4);
+    assert(!vive_copy_pair(pair, 2, pair + 1, 1) && pair[1] == 4);
+
     uint8_t src[] = {7}, dst[] = {9};
     uint64_t pcm = 77, consumed = 99;
     assert(vive_frame_shape(src, 1, dst, 1, 2, 48000, 16, 512, &pcm, &consumed));

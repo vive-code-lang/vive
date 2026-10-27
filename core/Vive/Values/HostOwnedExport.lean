@@ -218,8 +218,26 @@ private def wrapperBody (layout : Layout) (args : List ABIArg) (placed : List Na
       else "&x" ++ toString a.index) ++ ");\n" ++
     String.intercalate "\n" writes ++ "\n  return ok ? 2 : 1;\n"
 
+/-- The worker receives a local receiver snapshot. These operations access
+    only worker frames, separate outputs and the receiver's owned slot backing.
+    Opaque transfers copy the representation without calling its destructor. -/
+private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
+  let receiver ← args.find? (·.caller == .mutReceiver)
+  guard <| args.all fun a => match a.caller with
+    | .mutReceiver | .wordInput | .wordOutput => true
+    | .hostOutput => a.writeOk && !a.writeErr
+    | _ => false
+  guard <| root.program.procs.all fun p => p.decl.foreignSymbol.isNone &&
+    !p.decl.slots.any (·.ty.isBorrowed) && p.code.all fun
+      | .ret _ | .jump _ => true
+      | .step op _ _ => match op with
+        | .set .. | .bin .. | .cmp .. | .pack .. | .unpack .. | .slen .. | .scap ..
+        | .stake .. | .call _ _ _ [] => true
+        | _ => false
+      | .fault => false
+  return receiver.index
+
 private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
-  let params := args.map fun a => a.parameterType ++ "p" ++ toString a.index
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
   let mut overlap := []
@@ -247,11 +265,14 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : Strin
       !a.slot.live && a.writeOk && !a.writeErr
   let residentInputs := (args.filter fun a => a.caller == .hostInput).map (·.index)
   let typedBody := wrapperBody layout args (placed ++ residentInputs)
-  let head := fun name => "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
+  let head := fun name (exclusive : Option Nat) =>
+    let params := args.map fun a => a.parameterType ++
+      (if exclusive == some a.index then "restrict " else "") ++ "p" ++ toString a.index
+    "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
   let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
-  return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) ++
+  return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) none ++
     (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ byteGuards ++ body ++ "}\n" ++
-    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) ++ typedBody ++ "}\n"
+    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) (stagedReceiver root args) ++ typedBody ++ "}\n"
 
 def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
   let (owners, methods) ← parseConfig p config
