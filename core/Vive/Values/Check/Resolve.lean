@@ -163,16 +163,33 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   else if d.body.isEmpty then throw "empty procedure"
 
 private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
-  search d.slots 0
+  search d.args 0 fun i => search d.locals i fun _ => throw s!"unknown slot '{name}'"
 where
-  search : List Slot → Nat → Result α
-    | [], _ => throw s!"unknown slot '{name}'"
-    | slot :: rest, i => if slot.name == name then found i slot else search rest (i + 1)
+  search (slots : List Slot) (i : Nat) (missing : Nat → Result α) : Result α :=
+    match slots with
+    | [] => missing i
+    | slot :: rest => if slot.name == name then found i slot else search rest (i + 1) missing
 
 def Check.slotIndex (d : Proc) (name : String) : Result Nat :=
   withNamedSlot d name fun i _ => pure i
 
-def Check.slotAt (d : Proc) (i : Nat) : Slot := d.slots[i]!
+def Check.slotAt (d : Proc) (i : Nat) : Slot := search d.args i
+where
+  search : List Slot → Nat → Slot
+    | [], i => d.locals[i]!
+    | slot :: _, 0 => slot
+    | _ :: rest, i + 1 => search rest i
+
+private theorem slotAt_spec (d : Proc) (i : Nat) : Check.slotAt d i = d.slots[i]! := by
+  have search_eq (xs : List Slot) (j : Nat) :
+      Check.slotAt.search d xs j = (xs ++ d.locals)[j]! := by
+    induction xs generalizing j with
+    | nil => rfl
+    | cons slot xs ih =>
+      cases j with
+      | zero => simp [Check.slotAt.search]
+      | succ j => simpa [Check.slotAt.search] using ih j
+  exact search_eq d.args i
 
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
@@ -269,11 +286,11 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     (ok : checkCallArg d indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, slotAt] at ok
+  simp only [checkCallArg, checkCallType, slotAt_spec] at ok
   split at ok
   · cases ok
   · split at ok
-    · simp_all [slotAt]
+    · simp_all [slotAt_spec]
     · cases ok
 
 /-- Pair each actual slot with its formal type after substitution. -/
