@@ -12,6 +12,8 @@ import Vive.Values.RemainingBounds
 import Vive.Values.FixedByteBounds
 import Vive.Values.StoredWordBounds
 import Vive.Values.SignedProductBounds
+import Vive.Values.LowWordBounds
+import Vive.Values.StripLoopBounds
 import Vive.Values.WordInputs
 import Vive.Values.ScalarForwarding
 import Vive.Values.ForeignWords

@@ -12,13 +12,25 @@ CORE = HERE.parents[2]
 PROGRAM = HERE / "words.vive"
 MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
-NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32")
+NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32",
+         "accumulate", "observe_high")
 
 PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
     state = seed & MASK
+    if name == "accumulate":
+        if len(data) % 2:
+            return None
+        for i in range(0, len(data), 2):
+            value = int.from_bytes(data[i:i+2], "little")
+            state = (state + value if mode == 0 else state * value) & MASK
+        signed = state if state < 1 << 31 else state - (1 << 32)
+        return (signed >> (mode % 32)) & WORD
+    if name == "observe_high":
+        value = (seed + len(data)) & WORD
+        return value & 65535 if mode == 0 else value
     if name == "rolling":
         if mode > len(data):
             return None
