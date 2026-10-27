@@ -1,0 +1,44 @@
+module owner_helpers;
+domain Flow = 0..4;
+domain Value = 0..63;
+domain Small = 0..3;
+domain Code = 0..63;
+domain Done = 0..0;
+resource ExitResource using finish_resource;
+open_resource() -> Result[ExitResource,Code];
+read_resource(edit owner:ExitResource) -> Result[Value,Code];
+finish_resource(take owner:ExitResource) -> Result[Done,Code];
+sum Report { Ok(Value), Operation(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+
+checked_work(work:Result[Value,Code]) -> Small {
+  match work { Ok(v) => { return Small(v); } Err(_) => { return 0; } }
+}
+join(work:Result[Value,Code], final:Result[Done,Code]) -> Report {
+  match final {
+    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }
+    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }
+  }
+}
+inspect(edit h:ExitResource) -> Result[Value,Code] {
+  work := read_resource(h);
+  checked := checked_work(work);
+  return work;
+}
+relay(edit h:ExitResource) -> Result[Value,Code] {
+  return inspect(h);
+}
+pub run(flow:Flow, value:Value) -> Report {
+  if flow == 2 { checked := Small(value); }
+  match open_resource() {
+    Err(e) => { return Open(e); }
+    Ok(h) => {
+      work:Result[Value,Code] := Ok(value);
+      if flow == 1 { work = Err(Code(value)); }
+      else if flow == 3 { checked := Small(value); }
+      else if flow >= 2 {
+        work = relay(h);
+      }
+      return join(work,finish_resource(h));
+    }
+  }
+}

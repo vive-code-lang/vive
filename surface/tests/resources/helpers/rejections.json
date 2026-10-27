@@ -1,0 +1,53 @@
+{
+  "status": "frozen-before-private-edit-owner-helpers",
+  "cases": [
+    {
+      "id": "consume-edit-parameter",
+      "replace": "  work := read_resource(h);",
+      "with_text": "  closed := finish_resource(h);\n  work:Result[Value,Code] := Ok(0);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-edit-parameter",
+      "replace": "  work := read_resource(h);",
+      "with_text": "  copy := h;\n  work := read_resource(h);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "return-owner-as-value",
+      "replace": "  return inspect(h);",
+      "with_text": "  return h;",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "public-owner-input",
+      "replace": "relay(edit h:ExitResource)",
+      "with_text": "pub relay(edit h:ExitResource)",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "unmarked-owner-input",
+      "replace": "relay(edit h:ExitResource)",
+      "with_text": "relay(h:ExitResource)",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "consuming-helper-not-admitted",
+      "replace": "relay(edit h:ExitResource)",
+      "with_text": "relay(take h:ExitResource)",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "acquire-another-owner",
+      "replace": "  work := read_resource(h);",
+      "with_text": "  match open_resource() { Ok(other) => { closed := finish_resource(other); } Err(_) => {} }\n  work := read_resource(h);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "use-after-caller-consumption",
+      "replace": "        work = relay(h);",
+      "with_text": "        closed := finish_resource(h);\n        work = relay(h);",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}
