@@ -1,4 +1,4 @@
-import Vive.Values.Run
+import Vive.Values.Reference.Machine
 
 /-! A sequence of field reads and comparisons can share an entry length check
     when its only early exit is an ordinary refusal and it changes only locals. -/
