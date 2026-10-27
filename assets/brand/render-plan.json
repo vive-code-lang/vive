@@ -1,5 +1,12 @@
 [
   {
+    "source": "brand/readme/humans-sign.svg",
+    "destination": "brand/readme/humans-sign.png",
+    "width": 640,
+    "height": 220,
+    "title": "Humans: step away from the code. Your ideas are needed elsewhere."
+  },
+  {
     "source": "brand/logo/mark-light.svg",
     "destination": "brand/logo/mark-light@1x.png",
     "width": 64,

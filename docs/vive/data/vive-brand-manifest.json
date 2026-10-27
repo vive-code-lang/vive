@@ -1,7 +1,7 @@
 {
   "name": "Vive",
   "identity_version": 3,
-  "asset_count": 244,
+  "asset_count": 246,
   "files": [
     {
       "path": "README.md",
@@ -57,8 +57,8 @@
     },
     {
       "path": "github-export.json",
-      "bytes": 1577,
-      "sha256": "616641eba7ffe22fa013fcfce304036b593fc8548d4a4fab49a0951bc1c38b0c"
+      "bytes": 1792,
+      "sha256": "7a8f375b08cbb176d7cd1265a3d653f0361e66f0ffc4e3285982ba93a9641e8a"
     },
     {
       "path": "icons/apple-touch-icon.png",
@@ -194,8 +194,8 @@
     },
     {
       "path": "identity-lock.json",
-      "bytes": 833,
-      "sha256": "63b25c23aae8d168d16fa646dfa62e4b8c3de53db3368c723c832deebcfe71d3"
+      "bytes": 1017,
+      "sha256": "b777085e11aa19b2c1b7a5b7beb79a17966c322350d49ca182b1dbbeddb34a04"
     },
     {
       "path": "illustrations/compiler-path.png",
@@ -881,92 +881,105 @@
       "sha256": "84f43eed33dd2f0ab675616c5bb55cfcd80a29072af05566cf8c19cccb2cddf6"
     },
     {
+      "path": "readme/humans-sign.png",
+      "bytes": 22922,
+      "sha256": "a305d31eb98bc62fb7bc84db4feedf6f1dbe6f029e020ee0b6fe0a90614e015b",
+      "width": 640,
+      "height": 220,
+      "frames": 1
+    },
+    {
+      "path": "readme/humans-sign.svg",
+      "bytes": 25455,
+      "sha256": "bc8b1a6a9dfc4179549df76727af1b7b69635de6de4c32a6106d7260df2efb5b"
+    },
+    {
       "path": "readme/vive-readme-dark.gif",
-      "bytes": 2675861,
-      "sha256": "5168ed136f96ce0d53ca2afcf3b0a2751a9749573174f5f2dee5d3e4f4c1fcac",
+      "bytes": 3286545,
+      "sha256": "24f6aa5b52f88e11320b410f0b01c15975f34dc81a0d1d6e13b036e058bd476d",
       "width": 1600,
       "height": 600,
-      "frames": 32
+      "frames": 58
     },
     {
       "path": "readme/vive-readme-dark.png",
-      "bytes": 221253,
-      "sha256": "c2a93c46f64967eedd58321ffa6ef54e5ea3dfdaac07001f358de76683260afe",
+      "bytes": 210431,
+      "sha256": "808cb309a26e142319b59054d9762a2d3c50dbab34c1e8ac4e320c99fb3b01fd",
       "width": 1600,
       "height": 600,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-dark.svg",
-      "bytes": 350796,
-      "sha256": "bb80f45994c3612b301393ee2b037a2e0d52d0833d24852568078a5d121f9b0d"
+      "bytes": 375134,
+      "sha256": "a61510a26da974733e57dfc2ea79e73dbb421a96a592fca15359ba5d808e1d84"
     },
     {
       "path": "readme/vive-readme-dark.webm",
-      "bytes": 187996,
-      "sha256": "d64874a4e6e9472c8dda7be4ae08b2d1830ef70b3a40f236d9c95bb4ad4cc8e5"
+      "bytes": 342322,
+      "sha256": "b299c0530574657b622384b7379bb6c502649987469d720686b476112b4d6d1f"
     },
     {
       "path": "readme/vive-readme-light.gif",
-      "bytes": 2770980,
-      "sha256": "160be4551d542acfe3fe42d4b56ead873349a298456cd6eab5a483f6611d97d5",
+      "bytes": 3625531,
+      "sha256": "8f646114c76cf3a7354613800c0a02fb1e0d4db8837a8df16da50069f32d9c25",
       "width": 1600,
       "height": 600,
-      "frames": 32
+      "frames": 58
     },
     {
       "path": "readme/vive-readme-light.png",
-      "bytes": 236187,
-      "sha256": "3b77a96d928006f34ebe35efde33ca60a3ee1473bdf21f95377d11ff7b818a4a",
+      "bytes": 222850,
+      "sha256": "174d6994726c63e7d0ee3fca6f773de79d0ef5300d159e963a06f916391b007b",
       "width": 1600,
       "height": 600,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-light.svg",
-      "bytes": 350797,
-      "sha256": "1d7f4045bc980f845e4bce10d67633b905708c1ccea16ec6f77a3883cb19ee1a"
+      "bytes": 375135,
+      "sha256": "96014be1d2031d58bd9c081ca95e6b4786e4287879b8025d447ca158ea97b90d"
     },
     {
       "path": "readme/vive-readme-light.webm",
-      "bytes": 232853,
-      "sha256": "81742f64d17ca3500f5697e1f21d3eb893925440bb85996db2c60cdd00d791e4"
+      "bytes": 407538,
+      "sha256": "4b74f2adbee5a63ca8de65be28265bc013e105e2de4d4ed8f279fd5588b498d7"
     },
     {
       "path": "render-environment.json",
       "bytes": 159,
-      "sha256": "f316ec207af98fc590d30ee25ffcf7fa7cb3ec4822984962d124912c480466d0"
+      "sha256": "b98db7bd7b34bfe8e6ff90d17d49061e49a583839496bc8c2f73ec7cee8f3990"
     },
     {
       "path": "render-plan.json",
-      "bytes": 22635,
-      "sha256": "8782576a6c94d2934985825da9599e829fc8e046ce7d8a95a1b9efd17cbcc9f8"
+      "bytes": 22859,
+      "sha256": "3b2d81de733bd64fef8bf1c8bf17d783f501146355489dc77c241c57a61f6031"
     },
     {
       "path": "share/og-dark.png",
-      "bytes": 175880,
-      "sha256": "35bc96e5421fe1c778b6ff5e536d297ace9f607c2517c07f214ff4cce7ab7fcf",
+      "bytes": 197536,
+      "sha256": "383d2ee677b66ca7b13901d212e8f2927406eb10b4dea8ac7ae1720a197de800",
       "width": 1200,
       "height": 630,
       "frames": 1
     },
     {
       "path": "share/og-dark.svg",
-      "bytes": 350835,
-      "sha256": "557aaa06fc361466cd3927a0077183d908425941e7514f81f8651eabf98bd183"
+      "bytes": 375122,
+      "sha256": "5ac4ef4d617201801ea8e72a20ca01ca763ff33b49b9aaa24491dd00d681eb0a"
     },
     {
       "path": "share/og-light.png",
-      "bytes": 188392,
-      "sha256": "0546e5c63b8477b711e636b388039575fc8affbd2306671077f0a9b22ef909a9",
+      "bytes": 209712,
+      "sha256": "4e799e043552a54a05369deeac2e54a969089569b1104cb32b018e6210c3fe74",
       "width": 1200,
       "height": 630,
       "frames": 1
     },
     {
       "path": "share/og-light.svg",
-      "bytes": 350836,
-      "sha256": "ceb00b587db46a05f67d5462ff5178fc4f25464823a47b9de71ad16cd88f5119"
+      "bytes": 375123,
+      "sha256": "9d92f59efec4aa3fa87f33a62e35fcc882c3f3477d8fa3e78f6a62052882e266"
     },
     {
       "path": "social/discord/avatar-circle-dark.png",
@@ -1022,29 +1035,29 @@
     },
     {
       "path": "social/discord/invite-banner-dark.png",
-      "bytes": 139800,
-      "sha256": "cb0d683b084747c380596c00ba25304217a25aa70a9678ccc9e4da634760d40c",
+      "bytes": 157023,
+      "sha256": "8bf052fff34779a18661eb1cc15207ac7a9bfde288eef3699a467fb0c30f9668",
       "width": 960,
       "height": 540,
       "frames": 1
     },
     {
       "path": "social/discord/invite-banner-dark.svg",
-      "bytes": 350518,
-      "sha256": "4caf87c4ecb97764bd600f466400cb6ab46c1f96e701a21a3403986f8b2d3961"
+      "bytes": 374918,
+      "sha256": "62bb99c54d8a57608bb5380c6611d5bc892ba0695a7d9005b26ba6f1f387df35"
     },
     {
       "path": "social/discord/invite-banner-light.png",
-      "bytes": 149359,
-      "sha256": "c01df5508b558345b2993c05948c4e5a8d04a62fb54988e294bc4810123d49d5",
+      "bytes": 166083,
+      "sha256": "2decb0a4aac675651f8b4750d922078382db98bfcc49b54a4b0d9e3e0fed3bbe",
       "width": 960,
       "height": 540,
       "frames": 1
     },
     {
       "path": "social/discord/invite-banner-light.svg",
-      "bytes": 350518,
-      "sha256": "e9e3551de74c39a0ced2f2f55e834aec818fe0a40a7d4825601f5e43f4cea30b"
+      "bytes": 374918,
+      "sha256": "fdbb06ad98b37e2459104fdc5db9b521afd923db4f35cd9b88a6229173bfbcda"
     },
     {
       "path": "social/facebook/avatar-circle-dark.png",
@@ -1100,29 +1113,29 @@
     },
     {
       "path": "social/facebook/cover-dark.png",
-      "bytes": 73162,
-      "sha256": "63425db532c3a3297865d13f14465744b7109144f3ae0649b1ec52d8e2b0f699",
+      "bytes": 74430,
+      "sha256": "68fcf9b522038bcabeff4ca5cc1f4073de33e84cd70f23b7012e04744b4dc8ef",
       "width": 1640,
       "height": 856,
       "frames": 1
     },
     {
       "path": "social/facebook/cover-dark.svg",
-      "bytes": 353238,
-      "sha256": "082717a597b2b49cd874b6a3bbcd7c7826668e45155beea458527264d068679a"
+      "bytes": 364120,
+      "sha256": "9fbdf24a0a01c8332ddf99e62f82443cf83f888dd8e5530fedb923314954645a"
     },
     {
       "path": "social/facebook/cover-light.png",
-      "bytes": 73056,
-      "sha256": "1db07354a4382896da08777640573646a29f086f557c5dcbc807642307ce0749",
+      "bytes": 74511,
+      "sha256": "afd69d296ce022ccce6ca76cc4b21477fbcf93aeffd8053b1424aa0b0702d501",
       "width": 1640,
       "height": 856,
       "frames": 1
     },
     {
       "path": "social/facebook/cover-light.svg",
-      "bytes": 353238,
-      "sha256": "beba3e6965d02d09b5d38f9c7828adc888b7d9eeae7e9d1aca8119609bafd511"
+      "bytes": 364120,
+      "sha256": "e2624e1c42ed9dc5edb0c39ad4bb02b0da0f318a1861fe05b365ad4e90f5338c"
     },
     {
       "path": "social/github/avatar-circle-dark.png",
@@ -1178,29 +1191,29 @@
     },
     {
       "path": "social/github/repository-preview-dark.png",
-      "bytes": 176217,
-      "sha256": "3327c090b01ba24d462c78f9b9eb8a9a5298cd59ce9d4e1a073ad06c719ad421",
+      "bytes": 188501,
+      "sha256": "09da5fa008098cf310c6606f2b2b4f8e5039c57a452230f0720325b00eaa4740",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "social/github/repository-preview-dark.svg",
-      "bytes": 350855,
-      "sha256": "3d30bfc97411d80dd2ad1175756ee9d4f96acda31fe86add4ccf6eb34ce12bcf"
+      "bytes": 375152,
+      "sha256": "aef6cc8c34ae1e1899f1dd8737ed508a07ab0fb04e1f24487572619642f341f6"
     },
     {
       "path": "social/github/repository-preview-light.png",
-      "bytes": 188001,
-      "sha256": "d3534e5d8ba677487d2e476ed5b01d82bd0cc05d9be4f99ad4f83c944ec6423f",
+      "bytes": 200070,
+      "sha256": "9be1381536ccbccb2112540eb503fa66c7fa6c4960577ccc3d24aa39d7066af4",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "social/github/repository-preview-light.svg",
-      "bytes": 350855,
-      "sha256": "7441d140bf39b18d592b0210a09958932f734719e1d9e2a68126f3f66b79ce58"
+      "bytes": 375152,
+      "sha256": "fa326c02ee057cd756a8e21a6660b73fa551861beaad6df684cf2bc2a563fdc4"
     },
     {
       "path": "social/instagram/avatar-circle-dark.png",
@@ -1308,55 +1321,55 @@
     },
     {
       "path": "social/linkedin/company-cover-dark.png",
-      "bytes": 36375,
-      "sha256": "57226f09df17a82fcb29938cf4ae0588f6f429d502e9440f82602ded54832667",
+      "bytes": 46124,
+      "sha256": "303a2cffdf40c5d70797d2b7a932876b05dd2366da89486f7a083997c7b517fe",
       "width": 1128,
       "height": 191,
       "frames": 1
     },
     {
       "path": "social/linkedin/company-cover-dark.svg",
-      "bytes": 341528,
-      "sha256": "9ee5c91d745c921c8548d60a9c777631b752e11fc9d7d228dc3221dbfce516ae"
+      "bytes": 365276,
+      "sha256": "922846be608173cde405ed9600636a24adf7ead68bf409d09bec6241fbfac0e2"
     },
     {
       "path": "social/linkedin/company-cover-light.png",
-      "bytes": 36114,
-      "sha256": "7ac40c79454a6480da4f0eb099b5d559c9494f43f1575a172613d440a702c5f8",
+      "bytes": 45779,
+      "sha256": "b3465670dd311d8b1b59ef8266a615ca234d45f2865e4d810d6c77078c5d3203",
       "width": 1128,
       "height": 191,
       "frames": 1
     },
     {
       "path": "social/linkedin/company-cover-light.svg",
-      "bytes": 341528,
-      "sha256": "c34d86eb19d6e88cb7371b5a9296be57056174948077ae0b11df4c6fa60f6a89"
+      "bytes": 365276,
+      "sha256": "ae3cfacc94d7aef385af3fe927c11aa102ec683c33c343f729f86d10c1dcabc0"
     },
     {
       "path": "social/linkedin/personal-cover-dark.png",
-      "bytes": 104880,
-      "sha256": "b312592be6ef621b023e206939ba5158fc192eff2dfaf40acc9179cb443c75a8",
+      "bytes": 118336,
+      "sha256": "17398f1f37a932dbe9583186a76fac2e5eb521299e0e86737934453c549c47d3",
       "width": 1584,
       "height": 396,
       "frames": 1
     },
     {
       "path": "social/linkedin/personal-cover-dark.svg",
-      "bytes": 350969,
-      "sha256": "1d0258ffd97cd6419fff77711abc701bc8f8805064ea721a8f299995300eeef8"
+      "bytes": 375258,
+      "sha256": "a037e3e51d6243eede9313924fbc20c9862eb2f9dca0a489deacf1bf441b6e02"
     },
     {
       "path": "social/linkedin/personal-cover-light.png",
-      "bytes": 108733,
-      "sha256": "98a3c6dbef32bbcd1b479446f74a1df420011701ef738968279b170c05934cbd",
+      "bytes": 122150,
+      "sha256": "528e9b9cae3fff447ee27e913554032850e086a647251dcaece355c4724e3c00",
       "width": 1584,
       "height": 396,
       "frames": 1
     },
     {
       "path": "social/linkedin/personal-cover-light.svg",
-      "bytes": 350969,
-      "sha256": "39f4abeead2a43c7c375a5dc1a2cc41870a4e4cff9120e16e93b0ea8fca1f4fb"
+      "bytes": 375258,
+      "sha256": "a81927db86895b1f987eb994feebdcaf05978ce149467064e846483a4aac3776"
     },
     {
       "path": "social/x/avatar-circle-dark.png",
@@ -1412,29 +1425,29 @@
     },
     {
       "path": "social/x/header-dark.png",
-      "bytes": 139664,
-      "sha256": "232a548145b89e3695e3351158fff97457513e634ee421492f090ae33a7f93f0",
+      "bytes": 157365,
+      "sha256": "0de2930a09d05960ab330d9d604aa04a7718a493944472274e709ae4b1d808dc",
       "width": 1500,
       "height": 500,
       "frames": 1
     },
     {
       "path": "social/x/header-dark.svg",
-      "bytes": 350858,
-      "sha256": "0b362da50e0645dd3e21e1d430e71da4361bf37a83da05bbb3c2b11a67c54952"
+      "bytes": 375178,
+      "sha256": "601e987f0a7dd074bde1e6bac18f3c11525da8ec5e50894921aa4d53cf38ebda"
     },
     {
       "path": "social/x/header-light.png",
-      "bytes": 147409,
-      "sha256": "71c60a0655f2b6352afbda27c7dd3cf14933fb385d06dd346fcf5f6bb92ff9ad",
+      "bytes": 164503,
+      "sha256": "45aaacd67e7a5793421d30904eafc635d54806b0fcbaf03095bde32ad9d80a25",
       "width": 1500,
       "height": 500,
       "frames": 1
     },
     {
       "path": "social/x/header-light.svg",
-      "bytes": 350858,
-      "sha256": "e69ae87ab34f2a9365505bbacfc938ffefa1d6711cbb12d4a1c8c13719062db5"
+      "bytes": 375178,
+      "sha256": "16c99b1b2a8236a54e8858c05a3ffc2d0a0802f1b43bb469ddee229d6661a4c0"
     },
     {
       "path": "social/youtube/avatar-circle-dark.png",
@@ -1490,29 +1503,29 @@
     },
     {
       "path": "social/youtube/channel-banner-dark.png",
-      "bytes": 89767,
-      "sha256": "826d51ce02918a944b508febb1f1b449f58de598d2b949eae98fe645f8ff55cc",
+      "bytes": 93466,
+      "sha256": "724dc027e83d4388498d336028c4c6cb9996b9cbb647edd1bcfabd729fc3778e",
       "width": 2048,
       "height": 1152,
       "frames": 1
     },
     {
       "path": "social/youtube/channel-banner-dark.svg",
-      "bytes": 353984,
-      "sha256": "8159459fbb49b3740be6acd1a7dc8469ea8891a8452cea49ee7a682b72fc399d"
+      "bytes": 365261,
+      "sha256": "7108cd68c09749d58bcfd4ee8355c763ff9e91e5d5818e1f1e3ae93c77fa1eb8"
     },
     {
       "path": "social/youtube/channel-banner-light.png",
-      "bytes": 89093,
-      "sha256": "99d623e77a109c087edde1f70f1dcfa6297cc7b8bae1bc7184f166a6dcdee452",
+      "bytes": 92827,
+      "sha256": "ce4d5025824a3f10f5f9f5104cc8baa80a79a4d4fb8a3fa75f74a4c1a86941e2",
       "width": 2048,
       "height": 1152,
       "frames": 1
     },
     {
       "path": "social/youtube/channel-banner-light.svg",
-      "bytes": 353984,
-      "sha256": "8f835c475cc8537449ffbe4e84ae040a82cfd772ec4afe25e5d85a3751ab16d2"
+      "bytes": 365261,
+      "sha256": "87bcbd2d508e9acf99a44480437fb2143b633d92d6d2a57b6b237f9e91b49a06"
     },
     {
       "path": "supporting/jive-club/avatar-circle-dark.png",
@@ -1548,16 +1561,16 @@
     },
     {
       "path": "supporting/jive-club/repository-preview-dark.png",
-      "bytes": 144289,
-      "sha256": "71f96ecf4d18b144173affbb6dda55a746e552325b1dce42dee4150887b0bf5e",
+      "bytes": 155204,
+      "sha256": "605937e0572ad91031185e0e68bdc979e9cbcb0b2ac9e7f555ec85c9b5bb0c21",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/repository-preview-light.png",
-      "bytes": 156251,
-      "sha256": "782103108d666485479255aeada874e2cadfecd591e62bce4b5efed583ec9c2b",
+      "bytes": 168330,
+      "sha256": "f8a8fea282eb8bbfa45cbee3426630863416523e1899603e06be9a34521315d3",
       "width": 1280,
       "height": 640,
       "frames": 1
@@ -1604,16 +1617,16 @@
     },
     {
       "path": "supporting/soft-shuffle/repository-preview-dark.png",
-      "bytes": 195008,
-      "sha256": "70f18b2bab5aea169f7425a364cffe1f82798f7e8f23fb3ae6e82185f0bdbc4e",
+      "bytes": 207490,
+      "sha256": "1aeaf7f689eacd9148d5379fc9e9618c5c63f96ce7e01af799febd1507047782",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/repository-preview-light.png",
-      "bytes": 197354,
-      "sha256": "70b31c5190b8df5fa68b95e9b1570ad9e132347fc4b38b8066afc8df9dc72ba5",
+      "bytes": 209625,
+      "sha256": "f2772cdb05513acb1e893a9cdfca8593e5f59202b02118df3b3cb676897e55e6",
       "width": 1280,
       "height": 640,
       "frames": 1
@@ -1633,21 +1646,21 @@
     },
     {
       "path": "vive-brand-board.png",
-      "bytes": 173427,
-      "sha256": "d192a6ce7d7fbd9699eae115168ef2a30378da93016ed4d71807b47ca4d899ce",
+      "bytes": 177312,
+      "sha256": "171fe135cafe48359bec2ef2eadd1c691cda0681272e699bd18cdea273f4840b",
       "width": 1600,
       "height": 1100,
       "frames": 1
     },
     {
       "path": "vive-brand-board.svg",
-      "bytes": 403665,
-      "sha256": "4344de0756d215f37851945af7a6f36bd888ee574e631382264dab0cb1ca11e4"
+      "bytes": 410841,
+      "sha256": "2e77e153e7aa86a6fe4aeae6cacb4b2faebd6136143587bb2117c478b7773e0f"
     },
     {
       "path": "voice.json",
-      "bytes": 625,
-      "sha256": "495ce98745609f19815de4e4e8f79949086db207281c8ff5107a2bead250202f"
+      "bytes": 1750,
+      "sha256": "bd3055f25d0aad43f6f07b90ee86f19d3bc8fac5e924812545994f65eec71952"
     }
   ],
   "source": "Approved Golden Swing raster identity; hybrid SVG lockups with outlined lettering; native vector mini-icons; browser-composed GitHub assets",
@@ -1655,6 +1668,6 @@
     "renderer": "Chromium via Playwright",
     "engineVersion": "149.0.7827.55",
     "svgTypography": "Outlined from the bundled OFL fonts",
-    "assetCount": 116
+    "assetCount": 117
   }
 }
