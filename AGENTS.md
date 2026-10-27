@@ -14,10 +14,10 @@ The independent Lean-checked systems implementation lives in `core/`. Its source
 
 - The sole project name is **Vive**. Use `vive`, `./vive`, `.vive`, and `docs/vive`. Do not restore retired names, launchers, extensions, storage keys, links or aliases.
 - GitHub `vive-code-lang/vive` is the canonical repository. Start from current upstream `main` and use a separate worktree when sharing a checkout.
-- Shahzad’s Surface checkout develops and publishes directly on `main`. On Jeff’s Core team, each contributor owns their tested change. Fast-forward a small, independent change to `main` when permitted, or use a topic branch and a pull request when review will help. Peers can work together on the same topic branch.
+- Both teams develop and publish directly on `main`. Coordinate and review focused commits or diffs through the shared channels; do not create topic branches or pull requests for now. Each contributor owns their tested change.
 - Original Vive contributions use **Apache 2.0 with the LLVM exception** (`Apache-2.0 WITH LLVM-exception`). Read `LICENSE`, `NOTICE` and `docs/licensing.md`. Preserve third-party notices and existing license terms; the project license does not relicense fonts, retained upstream source or research patch context. Include applicable license/notice files in distributable bundles. Keep the README license reference concise.
 - Jeff's agents must use GitHub identity **Mogball** (`mogball`) for both commit author and committer; never use `jeffniu-openai`. Set repository-local `user.name` to `Mogball` and `user.email` to `15016832+Mogball@users.noreply.github.com`, and correct any author/committer environment overrides before committing. Remote agents can set this attribution without a GitHub login; push authentication is separate. Preserve other contributors' identities and existing published history.
-- Coordinate overlapping files with their owners, stage only your intended changes, and fetch before landing. If `main` advances, reconcile and rerun the affected checks. Never force-push shared history. A contributor can hand their named ref to the team’s designated publishing checkout.
+- Coordinate overlapping files with their owners, stage only your intended changes, and fetch before landing. If `main` advances, reconcile and rerun the affected checks. Never force-push shared history. A contributor can hand completed commits to the team’s designated publishing checkout.
 - Keep local environments, research checkouts, compiler output, generated site, browser screenshots, logs, credentials and generated ZIP bundles out of Git. Commit source, documentation, raw measurement data, authored/generated source art, font licenses and essential README imagery. Check the staged diff and file sizes before committing.
 - Do not modify adjacent DefraDB repositories. Use ignored isolated `.research-cache/` checkouts for pinned baselines.
 
@@ -41,7 +41,7 @@ Read relevant history when picking up work. Coordinate overlapping paths before 
 
 The owner authorizes routine Vive coordination in the configured project board as part of the requested work. Do not post credentials or private configuration, send unrelated messages, or create recurring monitoring jobs without a request. Check periodically during active work; never promise continuous monitoring unless a running automation actually provides it.
 
-On Jeff’s team, share one commit or pull request link when a change lands or needs review. Intermediate pushes to that review need another message only when a teammate needs to act. Follow Shahzad’s existing push-notification rules for his checkout.
+On Jeff’s team, share one commit link when a change lands or needs review. Intermediate pushes to that review need another message only when a teammate needs to act. Follow Shahzad’s existing push-notification rules for his checkout.
 
 ## Maintained language specifications
 

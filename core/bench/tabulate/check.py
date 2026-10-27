@@ -65,6 +65,10 @@ def main():
         check(path, missing_exit, "kept live on both exits")
         with_owner = PROGRAM.replace("identity<word>", "identity<owner>")
         check(path, with_owner, "table 'transform': tabulate reaches 'identity' with non-word slot 'spare': owner")
+        # Visiting the word-only instance must not hide another instance of the same helper.
+        mixed = with_owner.replace("  call identity<owner> x else refused",
+                                   "  call identity<owner> x else refused\n  call identity<word> x else refused")
+        check(path, mixed, "non-word slot 'spare': owner")
         # The same helper is permitted in a separate region that table execution cannot reach.
         unreachable = with_owner.replace("  call identity<owner>", "  return ok\n  call identity<owner>")
         check(path, unreachable)
