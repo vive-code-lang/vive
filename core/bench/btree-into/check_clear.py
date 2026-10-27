@@ -159,7 +159,7 @@ def check(tmp, sanitize):
         observed = [int(e.split(',')[2]) for e in events]
         assert (status,int(h),observed) == ('1',want,removed+settled),(c,line,removed,settled)
         assert list(map(int,rust_row.split())) == [want,*observed],(c,rust_row,observed)
-        key = n,order,prune,refill,rounds
+        key = n,order,prune,refill,rounds,pattern==0
         assert int(count)==alloc.setdefault(key,int(count))
     print(f'{len(cases)} Rust/finite-set clear and refill histories, {refs} Reference, {len(small)} allocation and disposal traces')
     check_growth(tmp,native,cc,sanitize)
