@@ -43,7 +43,9 @@ The full semantic configuration is in [theme.json](../assets/brand/theme.json). 
 
 ## Motion
 
-The README repeats eight generated Golden Swing dance poses at eight frames per second across a four-second loop. Arms, canes and feet change between poses; two short captions alternate every two seconds. The light/dark picture element selects a static poster when reduced motion is requested. Browser GitHub support determines which picture source is used; downloaded GIFs play independently.
+The README uses eight generated Golden Swing dance poses across three copy beats: vision, credit and dance. Each beat stays fully readable for five seconds while the pair dances briefly and rests; 240ms text crossfades connect the beats. The loop lasts about 15.7 seconds. Reduced motion selects a static poster with the owner's chosen headline and supporting line. Downloaded GIFs play independently.
+
+A native vector [warning placard](../assets/brand/readme/humans-sign.svg) adds a small joke between the introduction and quick start: "Humans: step away from the code. Your ideas are needed elsewhere." Its lettering is outlined, and the citrus-gold design works in both themes.
 
 The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are not articulated rigs. The [generation record](../assets/brand/mascot/dance-source.json) and [export record](../assets/brand/github-export.json) retain the animation source and method.
 
@@ -55,7 +57,9 @@ Run `make brand` with a local Playwright Chromium installation and FFmpeg. Set `
 
 ## Voice and current sources
 
-Vive is a programming language for agents. "Humans welcome. Tokens aren't free." is the public tagline; "Less boilerplate. More boogie." is a supporting line. [voice.json](../assets/brand/voice.json) keeps the exporter copy consistent. Human readability is not the primary language-design constraint. Marketing must not present token or deployment goals as measured wins. Internal database benchmarks stay out of the README and promotional art.
+The owner selected **"Keep the vision. Skip the syntax."** with **"Your ideas didn't ask you to learn another programming language."** as the lead. Vive is a programming language for AI agents; humans direct what gets built. The owner also approved alternating copy in the README GIF and requested a quirky warning sign for human readers.
+
+[voice.json](../assets/brand/voice.json) defines the lead, three-beat cover sequence and warning copy. The credit and dance jokes support the lead; they are not additional slogans repeated through the body. The cover moves from vision to credit to a tiny dance party; the README closes with "Made for agents. Rooting for you." Instructions, capability bullets and experimental status stay plain. Marketing must not turn token or deployment goals into measured wins. Internal database benchmarks stay out of promotional art and the README.
 
 The owner requested white mobility canes for the linked, dark-glasses-wearing Yuzus on 2026-10-26. Both partners hold a cane in their outer hand; their inner hands stay linked. Golden Swing remains primary, with Jive Club and Soft Shuffle as supporting styles. Humor comes from code and choreography, not blindness.
 
