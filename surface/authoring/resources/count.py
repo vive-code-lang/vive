@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--core-report',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--direct-report',type=Path)
+    parser.add_argument('--policy-report',type=Path)
     args=parser.parse_args()
     assert tiktoken.__version__=='0.12.0'
     surface=json.loads(args.surface_report.read_text());core=json.loads(args.core_report.read_text())
@@ -37,6 +38,13 @@ def main():
         assert len(direct['reference'])==26
         for records in direct['native'].values():assert [r['observed'] for r in records]==expected
         files['direct_surface_client']='surface/tests/resources/owned/direct.vive'
+    policy=None
+    if args.policy_report:
+        policy=json.loads(args.policy_report.read_text())
+        assert policy['status']=='passed' and policy['source_variant']=='later-private-outcome-helpers'
+        assert len(policy['reference'])==26
+        for records in policy['native'].values():assert [r['observed'] for r in records]==expected
+        files['policy_surface_client']='surface/tests/parameters/owned.vive'
     counts={}
     for name in ('cl100k_base','o200k_base'):
         tokenizer=tiktoken.get_encoding(name)
@@ -49,6 +57,11 @@ def main():
             counts[name].update(direct_surface_core_ratio=tokens['direct_surface_client']/tokens['core_client'],
                 direct_including_shared_provider_ratio=(tokens['direct_surface_client']+tokens['shared_provider'])/(tokens['core_client']+tokens['shared_provider']),
                 direct_vs_original_task_source_ratio=tokens['direct_surface_client']/total)
+        if policy:
+            counts[name].update(policy_surface_core_ratio=tokens['policy_surface_client']/tokens['core_client'],
+                policy_including_shared_provider_ratio=(tokens['policy_surface_client']+tokens['shared_provider'])/(tokens['core_client']+tokens['shared_provider']))
+            if direct:
+                counts[name]['policy_vs_direct_source_ratio']=tokens['policy_surface_client']/tokens['direct_surface_client']
     report={'status':'counted-after-finite-behavior-checks','study':'owner-source-diagnostic-1',
         'git_base':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         'source_paths':files,'tiktoken':tiktoken.__version__,'counts':counts,
@@ -62,6 +75,9 @@ def main():
             'The shared provider is shown separately and included once per treatment in the full-source ratio.',
             'Teaching, query context, tool traffic, repair attempts, runtime and deployed bytes are not measured.']}
     if direct: report['direct_execution_base']=direct['git_base']
+    if policy:
+        report['policy_execution_base']=policy['git_base']
+        report['limitations'].append('The complete policy source includes both helper bodies. Reuse across tasks and teaching cost are not measured; no helper is free or available only to one treatment.')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(counts,indent=2))

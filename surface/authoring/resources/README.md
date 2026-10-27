@@ -59,3 +59,19 @@ tokens, ratios 0.858/0.853. The finite-case and extra-boundary-guard caveats abo
 still apply. [Separate counts](../../../docs/spec/results/surface-owner-direct-source.json)
 retain the original figures alongside the new direct-provider replay base.
 No whole-agent, native-performance or binary-size improvement is inferred.
+
+## Private policy-helper cost
+
+The complete helper-based owner client uses **368 tokens** on both pinned
+tokenizers, versus **329** for the direct explicit client: **11.9% more cold
+source**. Both preserve the same thirteen-case oracle, including the helper trap
+while an owner is live. The helper form is useful composition, but it is not a
+token reduction for this single task. Against the hand-Core control its ratios
+are 0.862/0.854, still above the required 0.50. Including the shared provider
+gives 630 versus 689/693 tokens, with the original finite-case/guard caveats.
+
+[Retained counts](../../../docs/spec/results/surface-owner-policy-source.json) include both helper bodies, declarations and the provider
+cost. Repeated-use benefits and whole-agent cost remain unmeasured. Do not hide
+helpers in a prelude or add them only to one treatment. The next authoring
+experiment must remove repeated obligations through a checked reusable contract
+or simpler source form, then count cold setup and declared reuse independently.

@@ -1,0 +1,224 @@
+{
+  "status": "independent-expectations-before-replay",
+  "scope": "Existing one-owner Surface begin/abort boundary; no generated cursor transitions",
+  "cases": [
+    {
+      "id": "begin-and-abort",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "abort",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "abort-refusal-consumes",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "abort",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "begin-refusal-no-finalizer",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "begin_refused": true,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "checked-body-success",
+      "inputs": [
+        1,
+        2
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            2
+          ],
+          [
+            "abort",
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "id": "body-trap-aborts",
+      "inputs": [
+        1,
+        5
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "abort",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "body-trap-discards-abort-error",
+      "inputs": [
+        1,
+        5
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "abort",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "invalid-flow-no-begin",
+      "inputs": [
+        2,
+        5
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "id": "invalid-key-no-begin",
+      "inputs": [
+        0,
+        16
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "id": "zero-transaction-id",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            0
+          ],
+          [
+            "abort",
+            0
+          ]
+        ]
+      }
+    }
+  ]
+}

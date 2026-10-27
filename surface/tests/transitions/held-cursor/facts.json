@@ -1,0 +1,185 @@
+{
+  "status": "frozen-before-transition-replay",
+  "provider": "core/design/protocol-obligations/regolith/cursor.vive",
+  "provider_introduction": "47aeb6731071d73d2bfce9a07d758d1d0fac02fb",
+  "procedures": [
+    {
+      "name": "begin_txn",
+      "slots": [
+        [
+          "key",
+          "word",
+          true,
+          true,
+          true,
+          null
+        ],
+        [
+          "txn",
+          "Transaction",
+          false,
+          true,
+          false,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "open_cursor",
+      "slots": [
+        [
+          "txn",
+          "Transaction",
+          true,
+          false,
+          true,
+          null
+        ],
+        [
+          "live",
+          "LiveCursor",
+          false,
+          true,
+          false,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "close_cursor",
+      "slots": [
+        [
+          "live",
+          "LiveCursor",
+          true,
+          false,
+          false,
+          null
+        ],
+        [
+          "outcome",
+          "word",
+          true,
+          true,
+          true,
+          null
+        ],
+        [
+          "held",
+          "HeldCursor",
+          false,
+          true,
+          true,
+          null
+        ],
+        [
+          "why",
+          "word",
+          false,
+          false,
+          true,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "release_cursor",
+      "slots": [
+        [
+          "held",
+          "HeldCursor",
+          true,
+          false,
+          false,
+          null
+        ],
+        [
+          "txn",
+          "Transaction",
+          false,
+          true,
+          true,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "commit_txn",
+      "slots": [
+        [
+          "txn",
+          "Transaction",
+          true,
+          false,
+          true,
+          null
+        ],
+        [
+          "receipt",
+          "word",
+          false,
+          true,
+          false,
+          null
+        ]
+      ]
+    },
+    {
+      "name": "abort_txn",
+      "slots": [
+        [
+          "txn",
+          "Transaction",
+          true,
+          false,
+          false,
+          null
+        ]
+      ]
+    }
+  ],
+  "nominals": [
+    {
+      "name": "Transaction",
+      "resource": true,
+      "params": [],
+      "hostOwned": false,
+      "constructible": false,
+      "fields": [],
+      "anchor": null
+    },
+    {
+      "name": "LiveCursor",
+      "resource": true,
+      "params": [],
+      "hostOwned": false,
+      "constructible": false,
+      "fields": [],
+      "anchor": null
+    },
+    {
+      "name": "HeldCursor",
+      "resource": true,
+      "params": [],
+      "hostOwned": false,
+      "constructible": false,
+      "fields": [],
+      "anchor": null
+    }
+  ],
+  "hidden_procedures": [
+    "raw_begin",
+    "raw_open",
+    "raw_close",
+    "raw_release",
+    "raw_commit",
+    "raw_abort"
+  ],
+  "constraints": [
+    "Both close outcomes consume LiveCursor and produce HeldCursor; error zero still retains the holder.",
+    "Both release outcomes consume HeldCursor and return Transaction under this particular consuming adapter.",
+    "Commit refusal retains Transaction; commit is not a consuming finalizer on both outcomes.",
+    "The declaration query cannot identify the original runtime transaction by itself; library privacy, checked body and observer/model evidence stay separate.",
+    "Current Surface supports begin/abort only here. No transition, owned sum, retained refusal or cancellation lowering is claimed."
+  ]
+}

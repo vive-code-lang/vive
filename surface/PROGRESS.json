@@ -282,23 +282,21 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/parameters/",
+      "surface/authoring/resources/",
+      "surface/tests/transitions/",
       "Surface checkpoint"
     ],
-    "step": "Private outcome parameters and merged-Core qualification complete; publish and continue policy-cost/transition work",
+    "step": "Published private outcome helpers at 9b32882; measure cold policy cost and freeze held-cursor transitions",
     "source_freeze_commit": "3d04356",
     "core_tools_built_from": "f3ca1a5",
     "verified_this_checkpoint": [
-      "176 frozen cases under both strategies: 352 reference/1056 native observations per Clang/GCC",
-      "Live-owner policy refactor: 26 reference/78 native observations per Clang/GCC against unchanged thirteen-case oracle",
-      "106 unit groups; 50 earlier emissions and maps unchanged from 03a453b",
-      "Later holdouts per compiler: 24 reference/72 native observations and six standalone clients",
-      "Post-merge Core rebuild: full Clang matrix/owner replay and GCC later holdouts; paired D20/C19 static and16 Chromium reader cases pass"
+      "Private outcome helpers and paired specs published at 9b32882; verified board receipt",
+      "Complete policy client 368 tokens versus direct 329; 11.9% more cold source",
+      "Existing 13-case oracle remains unchanged; minimum 2x/whole-agent gate still unmet"
     ],
     "remaining": [
-      "Publish checkpoint and hand back paired files",
-      "Measure complete policy-helper source cost; freeze next transition contract",
+      "Freeze independent closed/held/released query and custody cases",
+      "Run checked metadata/native control without claiming Surface transition lowering",
       "Process optional owner-review findings if available"
     ],
     "continue_after_checkpoint": true
