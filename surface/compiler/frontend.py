@@ -422,8 +422,8 @@ class Checked:
             if self.owns(kind):
                 owners = [[p for p in fields if p in self.resources] for _, fields in kind.variants()]
                 if ({tag for tag, _ in kind.variants()} != {'Ok', 'Err'} or
-                        any(len(group) != 1 for group in owners) or owners[0] != owners[1]):
-                    fail('S_RESOURCE', 'owner outcomes require the same single owner type on Ok and Err', parser.sum_tokens[kind.name])
+                        any(len(group) != 1 for group in owners)):
+                    fail('S_RESOURCE', 'owner outcomes require one owner type on each of Ok and Err', parser.sum_tokens[kind.name])
             for tag, payloads in kind.variants():
                 self.constructor_names.add(tag)
                 for payload in payloads:
@@ -479,8 +479,9 @@ class Checked:
                             for kind in scalar_kinds)
                         owner, nominal, mode = owners[0]
                         output = next(p for p in fn.result.payloads('Ok') if p in self.resources)
+                        error_output = next(p for p in fn.result.payloads('Err') if p in self.resources)
                         self.externals[fn.name] = library.bind_transition(fn.name, parameters, nominal, mode,
-                            owner, output, scalar_kinds, singletons)
+                            owner, output, scalar_kinds, singletons, error_output)
                         continue
                     ranges = [self.domains.get(kind, (0, 1)) for kind in (fn.result.ok, fn.result.err)]
                     singletons = tuple(low if low == high else None for low, high in ranges)
@@ -1060,7 +1061,7 @@ class Emitter:
                 self.emit(f'set {snapshot} {value}', child.token)
                 self.guard(snapshot, child.type.root().name, child.token)
                 actuals[name] = snapshot
-        outer = self.owner_traps[actuals[plan.owner]][1]
+        input_cleanup, outer = self.owner_traps[actuals[plan.owner]]
         bindings = {arm.token.text: next(b for b in arm.binding if b is not None and
                     b.type.root().name in self.checked.resources) for arm in node.value}
         owner = env[bindings['Ok']]
@@ -1076,10 +1077,12 @@ class Emitter:
         for arm in node.value:
             tag = 0 if arm.token.text == 'Ok' else 1
             self.mark(labels[arm.token.text])
-            # Core has consumed the old input and returned this owner already.
-            # Its finalizer must protect even a failed returned-payload guard.
-            self.trap = cleanup
-            branch_env = {**env, bindings[arm.token.text]: owner}
+            # The old source binding has ended. Core may have returned a new
+            # slot or retained the input; protect the selected owner before guards.
+            retained = tag == 1 and plan.retained_error
+            self.trap = input_cleanup if retained else cleanup
+            selected_owner = actuals[plan.owner] if retained else owner
+            branch_env = {**env, bindings[arm.token.text]: selected_owner}
             for name, occupancy in zip(plan.formals, plan.occupancy):
                 if name not in (plan.owner, plan.output_owner) and not occupancy[tag + 1]:
                     self.emit(f'set {actuals[name]} 0', node.token)

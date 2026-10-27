@@ -59,4 +59,28 @@ class TransitionBindings(unittest.TestCase):
         for params in (('ticket','other'),('ticket','ticket','mode'),('mode',)):
             with self.subTest(params=params),self.assertRaises(ValueError):bind(interface(),params=params)
 
+    def test_retained_refusal_maps_to_input_not_vacant_output(self):
+        data=interface();formals=data['procedures'][0]['formals']
+        formals[0]['err']=True;formals[2]['err']=False
+        plan=CoreLibrary(LIBRARY,data).bind_transition('close',('ticket','mode'),
+            'Live','take','ticket','Held',(None,'Code'),(0,None),'Live')
+        self.assertTrue(plan.retained_error)
+        self.assertEqual((plan.owner,plan.output_owner),('before','after'))
+        # The error arm cannot claim the absent new owner, or a third nominal.
+        for error_nominal in ('Held','Other'):
+            with self.subTest(error_nominal=error_nominal),self.assertRaises(ValueError):
+                CoreLibrary(LIBRARY,data).bind_transition('close',('ticket','mode'),
+                    'Live','take','ticket','Held',(None,'Code'),(0,None),error_nominal)
+
+    def test_retained_refusal_requires_transfer_and_exactly_one_owner_per_exit(self):
+        for change in ('edit','both-live','neither-live','retained-success'):
+            data=interface();formals=data['procedures'][0]['formals']
+            formals[0]['err']=True;formals[2]['err']=False
+            if change=='both-live':formals[2]['err']=True
+            if change=='neither-live':formals[0]['err']=False
+            if change=='retained-success':formals[0]['ok']=True
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                CoreLibrary(LIBRARY,data).bind_transition('close',('ticket','mode'),
+                    'Live','edit' if change=='edit' else 'take','ticket','Held',(None,'Code'),(0,None),'Live')
+
 if __name__=='__main__':unittest.main()

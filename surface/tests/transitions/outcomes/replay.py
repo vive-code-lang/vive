@@ -39,16 +39,25 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake',required=True);parser.add_argument('--cc',default='clang')
     parser.add_argument('--variant',choices=('base','reversed','scalar-first'),default='base')
+    parser.add_argument('--client',choices=('returned','retained'),default='returned')
     parser.add_argument('--artifacts',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
+    corpus=HERE if args.client == 'returned' else HERE.parent/'retained'
+    if args.client == 'retained' and args.variant != 'base':
+        parser.error('retained-input source has its own frozen corpus; layout variants belong to the returned-owner client')
     cases=json.loads((HERE/'cases.json').read_text())['cases']
+    if args.client == 'retained':
+        extension=json.loads((corpus/'cases.json').read_text())
+        assert extension['shared_case_count'] == len(cases)
+        assert extension['additional_case_count'] == len(extension['additional_cases'])
+        cases += extension['additional_cases']
     if args.variant != 'base':
         selected={'ordinary-success','close-error-zero','close-error-upper-bound','zero-close-and-release-errors',
                   'trap-after-zero-close-error','returned-cause-guard-needs-held-finalizer','trap-before-close'}
         cases=[case for case in cases if case['id'] in selected]
-    source_path=HERE/'program.vive'
+    source_path=corpus/'program.vive'
     if args.variant != 'base':
         text=source_path.read_text()
         if args.variant == 'reversed':
@@ -57,7 +66,8 @@ def main():
         else:
             text=text.replace('Err(HeldCursor,Code)', 'Err(Code,HeldCursor)').replace('Err(held,e)', 'Err(e,held)')
         source_path=out/'variant.surface.vive';source_path.write_text(text)
-    report=dict(status='running',passed=False,freeze_commit='72789ec',generated_from_surface=True,reference=[],native={},rejections=[],controls=[])
+    report=dict(status='running',passed=False,freeze_commit='72789ec' if args.client == 'returned' else '163cf63',generated_from_surface=True,reference=[],native={},rejections=[],controls=[])
+    report['client']=args.client
     report['source_variant']=args.variant
     report['postimplementation_variant']=args.variant != 'base'
     def save():
@@ -68,7 +78,7 @@ def main():
         (out/(label+'.stdout')).write_text(p.stdout);(out/(label+'.stderr')).write_text(p.stderr)
         if p.returncode!=code:raise RuntimeError(f'{label}: exit {p.returncode}: {p.stderr[-1800:]}')
         return p
-    def emit(label,strategy,library=HERE/'library.vive',directory=out,source=source_path):
+    def emit(label,strategy,library=corpus/'library.vive',directory=out,source=source_path):
         path=directory/(label+'.vive')
         run(label+'-surface',[ROOT/'surface/vive','emit-core-export',source,'--core-library',library,
             '--lake',lake,'--entry','run','--calls',strategy,'--output',path])
@@ -84,16 +94,16 @@ def main():
     try:
         report.update(git_base=run('git',['git','rev-parse','HEAD']).stdout.strip(),compiler=run('cc',[cc,'--version']).stdout.splitlines()[0])
         source=source_path.read_text()
-        refusals=json.loads((HERE/'rejections.json').read_text())['cases'] if args.variant == 'base' else []
+        refusals=json.loads((corpus/'rejections.json').read_text())['cases'] if args.variant == 'base' else []
         for case in refusals:
             assert source.count(case['replace'])==1
             path=out/(case['id']+'.surface.vive');path.write_text(source.replace(case['replace'],case['with_text']))
-            diagnostic=json.loads(run(case['id'],[ROOT/'surface/vive','check',path,'--core-library',HERE/'library.vive','--lake',lake],2).stderr)['diagnostic']
+            diagnostic=json.loads(run(case['id'],[ROOT/'surface/vive','check',path,'--core-library',corpus/'library.vive','--lake',lake],2).stderr)['diagnostic']
             assert diagnostic['code']==case['diagnostic'],(case['id'],diagnostic)
             report['rejections'].append(dict(id=case['id'],diagnostic=diagnostic))
         for strategy in ('inline','shared'):
             path=emit(strategy,strategy)
-            for grant in (None,HERE/'library.vive'):
+            for grant in (None,corpus/'library.vive'):
                 label=strategy+('-ungranted' if grant is None else '-wrong-grant')
                 command=[CORE/'.lake/build/bin/nativeC','export',path,'surface_export','vive_transition']
                 if grant:command+=['--trust-foreign-module',grant]
@@ -103,7 +113,7 @@ def main():
             for case in cases:
                 directory=out/(strategy+'-'+case['id']);directory.mkdir()
                 (directory/'provider.vive').write_text(model(case))
-                library=directory/'library.vive';library.write_text((HERE/'library.vive').read_text().replace('../../../../core/design/protocol-obligations/regolith/cursor.vive','provider.vive'))
+                library=directory/'library.vive';library.write_text((corpus/'library.vive').read_text().replace('../../../../core/design/protocol-obligations/regolith/cursor.vive','provider.vive'))
                 generated=emit(strategy+'-'+case['id'],strategy,library,directory)
                 observed=json.loads(run(strategy+'-'+case['id']+'-ref',[lake,'env','lean','--run',ROOT/'surface/tests/results/Reference.lean',generated,'surface_export',','.join(map(str,case['inputs']))]).stdout)
                 wanted=dict(inputs=case['inputs'],ok=case['expected']['status']=='returned',words=case['expected']['words'],fault=None)
@@ -125,8 +135,9 @@ def main():
         assert observed['events']==case['expected']['events']
         report['controls'].append(dict(id='discard-zero-close-cause',admitted=True,detected=True,observed=observed))
         report.update(status='passed',passed=True,case_count=len(cases),limitations=[
-            'One consumed opaque input and the same returned owner slot on both exits; immediate private matching only.',
-            'No copied/stored/public owning outcomes, retained-input transitions, differing returned owner slots, loans or cancellation.',
+            ('One opaque input transfers into the new success slot or retained input refusal slot; immediate private matching only.'
+             if args.client == 'retained' else 'One consumed opaque input and the same returned owner slot on both exits; immediate private matching only.'),
+            'No copied/stored/public owning outcomes, multiple simultaneous owners, loans or cancellation.',
             'Instrumented synchronous provider and checked reference model, not actual database/OS execution.',
             'Modeled Surface traps only. Core/native faults and general native correctness remain outside the gate.'])
         save();print(f'PASS: {len(cases)*2} reference/{len(cases)*6} native cases, {len(refusals)} source refusals, four authority refusals, source-edit control');return 0

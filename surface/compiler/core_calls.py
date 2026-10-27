@@ -26,6 +26,7 @@ class OwnerCall(WordCall):
 class TransitionCall(OwnerCall):
     output_owner: str
     output_nominal: str
+    retained_error: bool = False
 
 
 class CoreLibrary:
@@ -100,8 +101,9 @@ class CoreLibrary:
                          words.constants, owner['name'], nominal, mode)
 
     def bind_transition(self, name, parameters, nominal, mode, owner_input,
-                        output_nominal, scalar_kinds, singletons):
-        """Consume one owner and return one new owner slot on both exits."""
+                        output_nominal, scalar_kinds, singletons, error_nominal=None):
+        """Transfer one owner into the selected ordinary outcome."""
+        error_nominal = output_nominal if error_nominal is None else error_nominal
         if mode != 'take':
             raise ValueError(f'{name}: owner transitions require a consuming input')
         for kind in (nominal, output_nominal):
@@ -120,8 +122,10 @@ class CoreLibrary:
                 vacant[0]['ty'] != ty(output_nominal) or any(f['loanFrom'] is not None for f in owners)):
             raise ValueError(f'{name}: requires one input owner and one exact returned owner slot')
         owner, returned = live[0], vacant[0]
-        if owner['ok'] or owner['err'] or not returned['ok'] or not returned['err']:
-            raise ValueError(f'{name}: requires input consumption and the returned owner on both exits')
+        retained_error = owner['err'] and not returned['err']
+        if (owner['ok'] or not returned['ok'] or owner['err'] == returned['err'] or
+                error_nominal != (nominal if retained_error else output_nominal)):
+            raise ValueError(f'{name}: each exit requires exactly its declared owner; refusal may retain the input')
         if parameters.count(owner_input) != 1:
             raise ValueError(f'{name}: declare the owner input exactly once')
         scalar = {**proc, 'formals': [f for f in proc['formals'] if f not in owners]}
@@ -133,4 +137,4 @@ class CoreLibrary:
         return TransitionCall(name, tuple(owner['name'] if p == owner_input else p for p in parameters),
             tuple(f['name'] for f in proc['formals']), words.success, words.error,
             tuple((f['entry'], f['ok'], f['err']) for f in proc['formals']), words.constants,
-            owner['name'], nominal, 'transition', returned['name'], output_nominal)
+            owner['name'], nominal, 'transition', returned['name'], output_nominal, retained_error)

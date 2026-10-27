@@ -1,6 +1,6 @@
 # Retained-input refusal contract
 
-This source is **frozen before implementation**. It replaces the ordinary
+This is an **experimental implemented** slice, frozen at `163cf63` before lowering. It replaces the ordinary
 `open_live` wrapper in the preceding owner-transition client with explicit
 Surface acquisition and immediate matching:
 
@@ -37,9 +37,11 @@ unchanged controls. Preserve their physical identity and ordered event checks.
 Both original compiler strategies must execute the real generated Core path,
 then native O0/O2/sanitizers with Clang and GCC. Preserve foreign-module grants,
 the cause-discard control and the old source/emission regression controls.
-Current source admission is expected to reject before the bounded implementation;
-grammar recognition and admission of the fourteen-procedure ordinary Core library
-alone do not establish a working connector.
+Both Clang and GCC pass all 24 cases: 48 reference/144 native observations per
+compiler, seven source refusals, four authority refusals and the cause-discard
+control. 120 unit groups pass. The previous fifty library/owner emissions and
+both same-output-owner transition emissions remain unchanged. Core tools were
+built from `4290d59`; this finite replay is not a general resource proof.
 
 Core's technical director reviewed this source-only lowering against the
 published `open_cursor` signature. Query facts establish nominal types and slot
@@ -48,3 +50,10 @@ library/provider and actual observations. Ownerless success such as `commit_txn`
 multiple simultaneous owners, returned loans and cancellation remain excluded.
 Count the complete source and remaining terminal-policy wrapper before claiming
 token savings. Removing one wrapper does not itself establish the 2x gate.
+
+
+```sh
+python3 surface/tests/transitions/outcomes/replay.py --client retained \
+  --lake /path/to/lake --cc clang --artifacts /tmp/vive-retained \
+  --report /tmp/vive-retained.json
+```
