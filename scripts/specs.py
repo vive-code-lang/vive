@@ -257,21 +257,35 @@ def check():
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
+        if fixture['profile'] == 'owning-rust-host':
+            assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
     print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
     return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'scalar-0-only'}
 
 
+def check_owning_fixture(fixture, binary, run):
+    with tempfile.TemporaryDirectory(prefix='vive-owning-spec-') as temporary:
+        temporary = Path(temporary)
+        metadata = temporary / 'host-metadata.txt'
+        metadata.write_text('')
+        output = temporary / 'generated'
+        status = 1 if fixture['kind'] == 'negative' else 0
+        run([binary, ROOT / fixture['path'], ROOT / fixture['api'], metadata, output], status, fixture.get('diagnostic'))
+        if status:
+            assert not output.exists(), 'refused export published partial artifacts'
+
+
 def conformance(lake=None):
     manifest = read_json(SHARED / 'compatibility.json')
     core = ROOT / 'core'
-    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeRust')}
+    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeRust', 'nativeOwn')}
     env = os.environ.copy()
     if lake:
         lake = str(Path(lake).resolve())
         env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
-    command = [lake or shutil.which('lake') or 'lake', 'build', 'vive', 'nativeC', 'nativeRust']
+    command = [lake or shutil.which('lake') or 'lake', 'build', *binaries]
     lean_version = subprocess.check_output([command[0], 'env', 'lean', '--version'], cwd=core, env=env, text=True).strip()
     expected_lean = (core / 'lean-toolchain').read_text().strip().split(':v')[-1]
     assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
@@ -292,6 +306,8 @@ def conformance(lake=None):
             out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status)
             if status == 0:
                 assert 'pub trait Host' in out and 'pub fn evaluate' in out
+        elif fixture['profile'] == 'owning-rust-host':
+            check_owning_fixture(fixture, binaries['nativeOwn'], run)
         else:
             run([binaries['vive'], fixture['check'], path], status, fixture.get('diagnostic'))
             if fixture.get('run'):

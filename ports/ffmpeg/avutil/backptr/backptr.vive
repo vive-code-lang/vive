@@ -1,0 +1,84 @@
+# Adapted from FFmpeg 8.1.1 libavutil/mem.c.
+# Copyright (c) 2002 Fabrice Bellard. SPDX-License-Identifier: LGPL-2.1-or-later.
+import ../../../../core/std/byte_io.vive
+
+private map copy_octets u8 u8 word_identity
+
+# Copy at most the known history into its adjacent output. The child views
+# share an owner, including when the source count comes from a caller.
+private proc copy_prefix in history:bytes output:mutbytes count:word ok = err =
+  locals copied:word
+  call copy_octets history[0,count] output copied ?
+  return ok
+end
+
+# Periods of one, two or four bytes fit in one repeated 64-bit word.
+private proc fill_words in dst:mutbytes tile:word ok = err =
+  locals size:word full:word pos:word octet:word
+  bytes.len size dst
+  and full size 0xfffffffffffffff8
+  set pos 0
+words:
+  lt pos full else tail
+  bytes.write dst pos u64le tile ?
+  add pos pos 8
+  jump words
+tail:
+  lt pos size else done
+  and octet tile 255
+  bytes.store dst pos octet ?
+  shr tile tile 8
+  add pos pos 1
+  jump tail
+done:
+  return ok
+end
+
+# The input view starts at dst-back. Bytes after the requested run are intact.
+proc av_backptr in buf:mutbytes back:word count:word written?:word ok = written err =
+  locals size:word room:word prefix:word left:word chunk:word tile:word
+  eq back 0 -> empty extent
+extent:
+  bytes.len size buf
+  le back size ?
+  sub room size back
+  le count room ?
+  eq count 0 -> done small
+small:
+  eq back 1 -> repeat1 test2
+test2:
+  eq back 2 -> repeat2 test4
+test4:
+  eq back 4 -> repeat4 grow
+repeat1:
+  bytes.load tile buf 0 ?
+  mul tile tile 0x0101010101010101
+  jump fill
+repeat2:
+  bytes.read tile buf 0 u16le ?
+  mul tile tile 0x0001000100010001
+  jump fill
+repeat4:
+  bytes.read tile buf 0 u32le ?
+  mul tile tile 0x0000000100000001
+fill:
+  call fill_words buf[back,count] tile ?
+  jump done
+grow:
+  set prefix back
+  set left count
+loop:
+  eq left 0 -> done copy
+copy:
+  select.lt chunk left prefix left prefix
+  call copy_prefix buf[0,prefix] buf[prefix,chunk] chunk ?
+  add prefix prefix chunk
+  sub left left chunk
+  jump loop
+done:
+  set written count
+  return ok
+empty:
+  set written 0
+  return ok
+end

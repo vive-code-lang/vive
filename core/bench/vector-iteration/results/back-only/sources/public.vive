@@ -1,0 +1,25 @@
+import ../core/bench/vector-iteration/workload.vive
+
+proc iter_words_run in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<word> item:word i:word rank:word
+  set mode 1
+  call vector_init<word> vec n else refused
+  set i 0
+fill:
+  lt i n else iterate
+  mul rank i 2654435761
+  add rank rank 109
+  set item rank
+  call vector_push<word> vec item else held
+  add i i 1
+  jump fill
+iterate:
+  call walk<word> vec n mode result else refused
+  return ok
+held:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end

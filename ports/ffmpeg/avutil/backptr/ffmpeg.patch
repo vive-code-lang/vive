@@ -1,0 +1,80 @@
+--- a/configure
++++ b/configure
+@@ -298,6 +298,7 @@
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-backptr use the checked Vive backpointer copy [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+@@ -2100,6 +2101,7 @@
+     libv4l2
+     libvmaf
+     libvorbis
++    libvive_backptr
+     libvpx
+     libvvenc
+     libwebp
+@@ -4300,7 +4302,7 @@
+ avfilter_suggest="libm stdatomic zlib spirv_library"
+ avformat_deps="avcodec avutil"
+ avformat_suggest="libm network zlib stdatomic"
+-avutil_suggest="clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
++avutil_suggest="libvive_backptr clock_gettime ffnvcodec gcrypt libm zlib libdrm libmfx opencl openssl user32 vaapi vulkan videotoolbox corefoundation corevideo coremedia bcrypt stdatomic"
+ swresample_deps="avutil"
+ swresample_suggest="libm libsoxr stdatomic"
+ swscale_deps="avutil"
+@@ -7397,6 +7399,7 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_backptr   && require libvive_backptr vive_backptr.h vive_av_backptr -lvive_backptr
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/mem.c
++++ b/libavutil/mem.c
+@@ -45,6 +45,9 @@
+ #include "intreadwrite.h"
+ #include "macros.h"
+ #include "mem.h"
++#if CONFIG_LIBVIVE_BACKPTR
++#include <vive_backptr.h>
++#endif
+ 
+ #ifdef MALLOC_PREFIX
+ 
+@@ -358,6 +361,7 @@
+     return tab_elem_data;
+ }
+ 
++#if !CONFIG_LIBVIVE_BACKPTR
+ static void fill16(uint8_t *dst, int len)
+ {
+     uint32_t v = AV_RN16(dst - 2);
+@@ -444,8 +448,16 @@
+     }
+ }
+ 
++#endif
++
+ void av_memcpy_backptr(uint8_t *dst, int back, int cnt)
+ {
++#if CONFIG_LIBVIVE_BACKPTR
++    uint64_t written;
++    if (back > 0 && cnt > 0)
++        av_assert0(vive_av_backptr(dst - back, (size_t)back + (size_t)cnt,
++                                   back, cnt, &written));
++#else
+     const uint8_t *src = &dst[-back];
+     if (!back)
+         return;
+@@ -492,6 +504,7 @@
+         if (cnt)
+             *dst = *src;
+     }
++#endif
+ }
+ 
+ void *av_fast_realloc(void *ptr, unsigned int *size, size_t min_size)

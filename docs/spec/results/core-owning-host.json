@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "status": "bounded-component-evidence",
+  "profile": "owning-rust-host",
+  "published_owning_source": "27cf85e1d3bbd1092e38ed1a67d85eb7cb44d90e",
+  "qualified_production_source": "8f5a38ea7f4be17bcc48f1edb695bf020c9f194f",
+  "qualified_carrier": "2ba246516da2c51af8c47243c6f7d6d0a48ccfe6",
+  "retained_runtime_baseline": "d9d7b0a5c2f99ef9f836dd4968cdb0726efe7401",
+  "target": "x86_64 Linux little-endian ELF; same provider, geometry and target throughout final link",
+  "source_postimage_join": {
+    "qualified_to_carrier": 24,
+    "carrier_to_published": 24,
+    "all_equal": true
+  },
+  "owner_qualification": {
+    "final_nativeOwn_build": {
+      "kind": "successful incremental graph",
+      "jobs": 121,
+      "explicit_built_lines": 41
+    },
+    "replayed_final_source": [
+      {
+        "family": "original owning",
+        "methods": 95,
+        "slots": 184
+      },
+      {
+        "family": "consuming control",
+        "methods": 3,
+        "slots": 4
+      }
+    ],
+    "negative_scope": "Eight original ownership/loan/nominal/Send/Sync/Unpin compile refusals, consuming move refusal, three unsupported exports, two reference observations and intentional drop-panic SIGABRT",
+    "retained_component_scope": "Maintained Queue/Pair and focused Page/Packet runtime records carry from d9d7 through complete generated C/header/manifest/geometry/Rust API correspondence. Page component constructs zero Docs; these are not actual database query gates.",
+    "sanitizers": "GCC 13 ASan/UBSan instruments generated C with fail-stop recovery and leak detection. Rust providers and hosts are uninstrumented. Ordinary focused C uses Clang 18.",
+    "rust_versions": "Original/maintained Rust 1.95.0; Packet Rust 1.99.1; Lean 4.19.0",
+    "setup_failures": "Obsolete maintained renderer-copy path and a controller journal-directory collision are retained; only unstarted phases resumed after repair. No Core source or test oracle changed to obtain a pass."
+  },
+  "sync_offline_verification": {
+    "reviewer": "Vive Sync f89",
+    "products": [
+      {
+        "name": "original",
+        "methods": 95,
+        "slots": 184,
+        "files": 102,
+        "bytes": 537176,
+        "all_equal": true
+      },
+      {
+        "name": "control",
+        "methods": 3,
+        "slots": 4,
+        "files": 10,
+        "bytes": 19379,
+        "all_equal": true
+      },
+      {
+        "name": "maintained",
+        "methods": 7,
+        "slots": 14,
+        "files": 13,
+        "bytes": 33193,
+        "all_equal": true
+      },
+      {
+        "name": "minimal",
+        "methods": 3,
+        "slots": 7,
+        "files": 9,
+        "bytes": 16902,
+        "all_equal": true
+      },
+      {
+        "name": "page",
+        "methods": 13,
+        "slots": 32,
+        "files": 19,
+        "bytes": 88749,
+        "all_equal": true
+      },
+      {
+        "name": "packet",
+        "methods": 3,
+        "slots": 7,
+        "files": 9,
+        "bytes": 21543,
+        "all_equal": true
+      }
+    ],
+    "total_files": 162,
+    "total_bytes": 716942,
+    "all_equal": true,
+    "scope": "Offline byte comparison of qualified8f5 products against retained d9d. Later safety-source correspondence is separately attributed below; this comparison ran no compiler/runtime.",
+    "compared_source": "8f5a38ea7f4be17bcc48f1edb695bf020c9f194f",
+    "baseline": "d9d7b0a5c2f99ef9f836dd4968cdb0726efe7401"
+  },
+  "sync_affected_admission": {
+    "source": "core/examples/host_owned/owners.vive",
+    "api": "core/examples/host_owned/owners.api",
+    "qualified_tool_source": "8f5a38ea7f4be17bcc48f1edb695bf020c9f194f",
+    "result": "accepted",
+    "generated_files": 11,
+    "all_equal_to_retained_maintained_products": true,
+    "scope": "One owning-admission/export invocation; reused target-provider metadata with only canonical source origin translated. No geometry, C/Rust compile or runtime repeat for this fixture."
+  },
+  "floating_environment_followup": {
+    "state": "corrected and focused verification passed",
+    "found_source": "27cf85e1d3bbd1092e38ed1a67d85eb7cb44d90e",
+    "correction_source": "4d101aa548a929e11605a3df009f7e5ecde8bc59",
+    "published_source": "1df7d235df6575969d5aa63e6543d799ff4793fd",
+    "old_native_witness": {
+      "expression": "1.0 + 2^-53 in f64 locals behind word-only formals",
+      "nearest": {
+        "status": 2,
+        "bits": "3ff0000000000000"
+      },
+      "upward": {
+        "status": 2,
+        "bits": "3ff0000000000001"
+      }
+    },
+    "policy": "Reject owning export using the existing concrete reachable floating-control predicate, before a bundle or output directory is published. Do not map no-transfer to ordinary worker refusal.",
+    "owner_qualification": {
+      "nativeOwn_build": {
+        "kind": "incremental graph",
+        "jobs": 121,
+        "explicit_built_lines": 5
+      },
+      "cases": [
+        {
+          "name": "direct",
+          "accepted": false,
+          "exit": 1,
+          "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission\n",
+          "output_directory_exists": false
+        },
+        {
+          "name": "transitive_with_owner",
+          "accepted": false,
+          "exit": 1,
+          "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission\n",
+          "output_directory_exists": false
+        },
+        {
+          "name": "conversion",
+          "accepted": false,
+          "exit": 1,
+          "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission\n",
+          "output_directory_exists": false
+        },
+        {
+          "name": "bits_only",
+          "accepted": true,
+          "exit": 0,
+          "diagnostic": "",
+          "output_directory_exists": true
+        },
+        {
+          "name": "uncalled_arithmetic",
+          "accepted": true,
+          "exit": 0,
+          "diagnostic": "",
+          "output_directory_exists": true
+        }
+      ],
+      "products": [
+        {
+          "name": "original",
+          "files": 102,
+          "methods": 95,
+          "slots": 184,
+          "equal_except_descriptive_profile": true
+        },
+        {
+          "name": "control",
+          "files": 10,
+          "methods": 3,
+          "slots": 4,
+          "equal_except_descriptive_profile": true
+        },
+        {
+          "name": "maintained",
+          "files": 13,
+          "methods": 7,
+          "slots": 14,
+          "equal_except_descriptive_profile": true
+        },
+        {
+          "name": "minimal",
+          "files": 9,
+          "methods": 3,
+          "slots": 7,
+          "equal_except_descriptive_profile": true
+        },
+        {
+          "name": "page",
+          "files": 19,
+          "methods": 13,
+          "slots": 32,
+          "equal_except_descriptive_profile": true
+        },
+        {
+          "name": "packet",
+          "files": 9,
+          "methods": 3,
+          "slots": 7,
+          "equal_except_descriptive_profile": true
+        }
+      ],
+      "scope": "Regenerated162 products;154 byte-identical and8 manifests changed only the descriptive profile. Existing runtime records retained, not newly replayed."
+    },
+    "independent_core_replay": "Exact old/corrected sources rebuilt separately. Original mismatch reproduced; corrected direct/conversion/transitive/discarded-result arithmetic refused. Bit-only, uncalled and same-method unreachable arithmetic exported; the unreachable native control retained identical bits under both roundings.",
+    "sync_original_witness_recheck": {
+      "tool_source": "4d101aa548a929e11605a3df009f7e5ecde8bc59",
+      "returncode": 1,
+      "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission",
+      "output_directory_exists": false
+    },
+    "sync_maintained_positive_recheck": {
+      "tool_source": "4d101aa548a929e11605a3df009f7e5ecde8bc59",
+      "returncode": 0,
+      "generated_files": 11,
+      "byte_identical_files": 10,
+      "manifest_changed_fields": [
+        "profile"
+      ],
+      "all_other_native_products_equal": true
+    },
+    "scope": "Original old-source native witness plus focused corrected admission/export checks; no new general component, provider, sanitizer, application or performance campaign."
+  },
+  "limits": [
+    "Finite source/component evidence; no C-renderer or Rust-value refinement theorem.",
+    "Trusted nominal grants, target geometry, valid live objects, allocator/drop and raw-pointer obligations remain.",
+    "Borrowed bytes are synchronous and nonescaping; no mutable or retained view admission.",
+    "Provider assertion and transitive Rust types determine Send; controls remain !Sync.",
+    "No automatic Surface connector, whole-application/database acceptance, performance result or eventual disposal/protocol-completion guarantee."
+  ],
+  "reviewed_source": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
+  "native_manifest_profile": "experimental-nominal-rust-owned-fault-free",
+  "paired_conformance": {
+    "fixtures": [
+      "owning-floating-admission",
+      "owning-bit-transport"
+    ],
+    "result": "passed",
+    "tool_source": "696311056d0fed16bf85af8da6b58529a7fd0c3e",
+    "implementation": "scripts/specs.py:check_owning_fixture",
+    "scope": "Executed the maintained profile-specific helper. Refused multi-method bundle creates no output directory; bit-only entry excludes uncalled arithmetic. Admission/emission only, not native worker execution.",
+    "published_source": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
+    "qualification_join": "Qualified compiler/runtime/stdlib/build and test sources match this published Core; only the two specification documents differ. Both maintained owning admission cases passed with that qualified executable; no rebuild or worker/runtime repeat."
+  },
+  "current_composition_owner_correspondence": {
+    "qualified_source": "696311056d0fed16bf85af8da6b58529a7fd0c3e",
+    "published_source": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
+    "products": 162,
+    "equal_to_corrected_baseline": true,
+    "scope": "Producer regenerated the six owning families including Rust API and executed geometry on the current Core composition. Prior ordinary runtime evidence remains retained; Sync independently compared tracked Core postimages and ran only the named admission/emission fixtures."
+  }
+}

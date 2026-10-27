@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "99f2b5300abbb5f93efffb88bdea4183cc3ec380",
+  "reviewed_commit": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -317,7 +317,46 @@
     },
     {
       "path": "core/std/vector_into_iter.vive"
+    },
+    {
+      "path": "core/HostOwnMain.lean"
+    },
+    {
+      "path": "core/Vive/Values/HostOwned.lean"
+    },
+    {
+      "path": "core/Vive/Values/HostOwnedExport.lean"
+    },
+    {
+      "path": "core/runtime/host_owned_storage.h"
+    },
+    {
+      "path": "core/tools/host_owned/render_rust.py"
+    },
+    {
+      "path": "core/tools/host_owned/PROVIDER.md"
+    },
+    {
+      "path": "core/Vive.lean"
+    },
+    {
+      "path": "core/Vive/BitCount.lean"
+    },
+    {
+      "path": "core/Vive/Values/ShiftRuns.lean"
+    },
+    {
+      "path": "core/Vive/Values/VacantSuffix.lean"
+    },
+    {
+      "path": "core/Vive/Values/VacantSuffixProof.lean"
+    },
+    {
+      "path": "core/std/bit_reader.vive"
+    },
+    {
+      "path": "core/std/deque_into_iter.vive"
     }
   ],
-  "review_reason": "Reviewed the actual merged scalar-call admission and both-edge slot certificate, private literal initialization, repeated-scalar C objects and finite reference/restoration lemmas. Added [ScalarInputs](../../core/Vive/Values/ScalarInputs.lean) beside the retained proof and checker dependencies, preserving all 104 prior sources. Draft.12 / contract 11 records VC-007 admission and VC-016 proof boundaries; current Surface emission, matching grammar, host ABI and recorded replay revisions remain unchanged. The prior parser, traversal, byte-map and missing-profile diagnostic reviews are included. No new native-refinement or performance claim."
+  "review_reason": "Reviewed the actual published owning+9800+Surface join at 942f474a. Core review includes nominal owning grants/disposal, distinct no-transfer and worker outcomes, synchronous bytes and receiver loans, reachable floating-control refusal, scalar byte-access footprints, indexed reachability, entry-scoped table diagnostics and native proof imports. Typed clz/ctz, certified fresh literal puts, checked shift loops and ordinary deque iteration retain their separate reference/native boundaries. All 105 prior sources remain, with six owning and seven storage/library dependencies for 118. The combined draft.13/contract12 preserves the published Result-local rules and their actual 6362fac replay provenance, prior matching reports and theme. Four named maintained admission cases pass using the qualified 69631105 compiler whose non-specification Core postimages match this published source. No new broad runtime, sanitizer, application, refinement or timing claim; adjacent dynamic windows remain a later source review."
 }

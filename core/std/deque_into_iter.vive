@@ -1,0 +1,58 @@
+import owned_deque.vive
+
+# The remaining interval is already a deque. Its original ring descriptor
+# holds the head, count, capacity and occupied slots across every step.
+private record DequeIntoIter<T> rest:Deque<T>
+
+proc deque_into_iter<T> in deq:Deque<T> iter?:DequeIntoIter<T> ok iter err deq
+  pack iter deq
+  return ok
+end
+
+proc deque_into_next<T> in iter:DequeIntoIter<T> item?:T ok iter item err iter
+  locals deq:Deque<T>
+  unpack iter deq
+  call deque_pop_front<T> deq item else empty
+  pack iter deq
+  return ok
+empty:
+  pack iter deq
+  return err
+end
+
+proc deque_into_next_back<T> in iter:DequeIntoIter<T> item?:T ok iter item err iter
+  locals deq:Deque<T>
+  unpack iter deq
+  call deque_pop_back<T> deq item else empty
+  pack iter deq
+  return ok
+empty:
+  pack iter deq
+  return err
+end
+
+proc deque_into_len<T> in iter:DequeIntoIter<T> n?:word ok iter n err iter
+  locals deq:Deque<T>
+  unpack iter deq
+  call deque_len<T> deq n else failed
+  pack iter deq
+  return ok
+failed:
+  pack iter deq
+  return err
+end
+
+proc deque_into_remaining<T> in iter:DequeIntoIter<T> deq?:Deque<T> ok deq err deq
+  unpack iter deq
+  return ok
+end
+
+proc deque_into_release_empty<T> in iter:DequeIntoIter<T> ok - err iter
+  locals deq:Deque<T>
+  unpack iter deq
+  call deque_release_empty<T> deq else occupied
+  return ok
+occupied:
+  pack iter deq
+  return err
+end

@@ -3,6 +3,7 @@ import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
 import Vive.Values.Loans
+import Vive.Values.VacantSuffix
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -273,24 +274,54 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
   exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
 
-def literalWindowsApart : Option CallWindow → Option CallWindow → Bool
-  | some ⟨_, .lit a, .lit n⟩, some ⟨_, .lit b, .lit m⟩ =>
-    decide (n = 0 ∨ m = 0 ∨ a.toNat + n.toNat ≤ b.toNat ∨ b.toNat + m.toNat ≤ a.toNat)
+/-- A prefix ends exactly at its count, even when the caller supplies that count. -/
+def windowBefore (start count next : Arg) : Bool :=
+  decide (start = .lit 0 ∧ count = next) || match start, count, next with
+  | .lit a, .lit n, .lit b => decide (a.toNat + n.toNat ≤ b.toNat)
+  | _, _, _ => false
+
+def windowsApart : Option CallWindow → Option CallWindow → Bool
+  | some a, some b => decide (a.count = .lit 0 ∨ b.count = .lit 0) ||
+    windowBefore a.start a.count b.start || windowBefore b.start b.count a.start
   | _, _ => false
+
+/-- The second window's start check already validates the whole prefix.
+    Only a non-prefix can supply this check, so two windows never rely on each other. -/
+def CallWindow.needsBounds (w : CallWindow) (args : List Nat) (windows : List CallWindow) : Bool :=
+  if w.start != .lit 0 then true else
+    match args[w.position]? with
+    | none => true
+    | some parent => !windows.any fun v =>
+      args[v.position]? == some parent && v.start == w.count && v.start != .lit 0
 
 structure WindowActual where
   slot : Nat
   formal : Ty
   window : Option CallWindow
 
-/-- Repeated byte views must share read access or have disjoint literal bounds.
+/-- Repeated byte views must share read access or have disjoint half-open ranges.
     The body check separately certifies repeated scalar inputs. -/
 def WindowActual.compatible (a b : WindowActual) : Bool :=
   a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
-    ((a.formal == .bytes && b.formal == .bytes) || literalWindowsApart a.window b.window))
+    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
+
+private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
+  let name := d.slots[a.slot]!.name
+  let word : Arg → String := fun | .lit v => toString v | .reg i => d.slots[i]!.name
+  match a.window with
+  | none => name
+  | some w => s!"{name}[{word w.start},{word w.count}]"
+
+private def duplicateMessage (d : Proc) : List WindowActual → String
+  | [] => "duplicate slot in call"
+  | a :: rest => match rest.find? (fun b => !a.compatible b) with
+    | some b => if a.formal.isByteView && b.formal.isByteView then
+        s!"duplicate slot in call: cannot prove {a.spelling d} and {b.spelling d} disjoint"
+      else "duplicate slot in call"
+    | none => duplicateMessage d rest
 
 def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
-  unless args.Pairwise (fun a b => a.compatible b = true) do throw "duplicate slot in call"
+  unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
@@ -408,6 +439,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
+  | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+  | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
   | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
   | ["sar", x, a, count, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
   | ["divmod", q, r, a, b] =>
@@ -633,7 +666,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
-  | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+  | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
   | .divmod q r a b => unchanged do
     fresh q; fresh r; word a; word b; pure (mark (mark s q true) r true)
@@ -725,6 +758,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
   let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
+  let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
     let (pc, incoming) := work.head!
     work := work.tail!
@@ -747,7 +781,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
             (fun e => "window preflight and call refusal: " ++ e))
         | _ => pure onNo
       work := (yes, onYes) :: work
-      if op.canTakeFailure then
+      if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
         work := (no, onNo) :: work

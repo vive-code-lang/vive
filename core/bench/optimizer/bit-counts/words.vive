@@ -1,0 +1,58 @@
+import storage
+
+proc count_ends in x:word high?:word low?:word ok = high low err =
+  clz high x
+  ctz low x
+  return ok
+end
+
+proc count_literals in high?:word low?:word ok = high low err =
+  clz high 0
+  ctz low 0x8000000000000000
+  return ok
+end
+
+# In either loop order, both modified words are observable on return.
+proc shift_frame in x:word seed:word acc?:word leftover?:word ok = acc leftover err =
+  set acc seed
+  set leftover x
+loop:
+  eq leftover 0 -> done step
+step:
+  shr leftover leftover 1
+  add acc acc 3
+  jump loop
+done:
+  return ok
+end
+
+proc jump_into_loop in x:word seed:word partial:word acc?:word leftover?:word ok = acc leftover err =
+  set acc seed
+  set leftover x
+  eq partial 1 -> shift loop
+loop:
+  eq leftover 0 -> done bump
+bump:
+  add acc acc 3
+  jump shift
+shift:
+  shr leftover leftover 1
+  jump loop
+done:
+  return ok
+end
+
+# An extra observable update keeps the source loop intact.
+proc observable_steps in x:word acc?:word parity?:word ok = acc parity err =
+  set acc 0
+  set parity 0
+loop:
+  eq x 0 -> done step
+step:
+  shr x x 1
+  xor parity parity x
+  add acc acc 1
+  jump loop
+done:
+  return ok
+end

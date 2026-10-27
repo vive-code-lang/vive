@@ -223,6 +223,14 @@ proc deque_len_ref<T> in deq:ref<Deque<T>> len?:word ok deq len err deq
   return ok
 end
 
+proc deque_capacity_ref<T> in deq:ref<Deque<T>> cap?:word ok deq cap err deq
+  locals cells:ref<slots<T>>
+  ref.field cells deq cells
+  slots.capacity cap cells
+  drop cells
+  return ok
+end
+
 proc deque_get<T> in deq:ref<Deque<T>> index:word item?:ref<T>@deq ok deq index item err deq index
   locals cells:ref<slots<T>> head_view:ref<word> len:word cap:word mask:word bucket:word
   ref.field cells deq cells

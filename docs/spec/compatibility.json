@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 12,
-  "core_reviewed_commit": "99f2b5300abbb5f93efffb88bdea4183cc3ec380",
+  "core_reviewed_commit": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -42,12 +42,13 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "returned-scalar-subset",
-      "core_status": "checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets",
       "connector_status": "returned-scalar-only",
       "profiles": [
         "system",
         "storage",
-        "rust-host"
+        "rust-host",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
@@ -57,11 +58,12 @@
       "id": "VC-004",
       "title": "Custody survives every path",
       "surface_status": "specified-candidate",
-      "core_status": "System receipts and separate typed-storage ownership checks",
+      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants",
       "connector_status": "pending",
       "profiles": [
         "system",
-        "storage"
+        "storage",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-004",
       "core": "core/spec/SPEC.md#vc-004"
@@ -70,12 +72,13 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal sibling loans; named private-field read grants; wider loans remain separate APIs",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans",
       "connector_status": "pending",
       "profiles": [
         "system",
         "traversal",
-        "storage"
+        "storage",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-005",
       "core": "core/spec/SPEC.md#vc-005"
@@ -96,10 +99,11 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts",
       "connector_status": "pending",
       "profiles": [
-        "storage"
+        "storage",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-007",
       "core": "core/spec/SPEC.md#vc-007"
@@ -161,11 +165,12 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "scalar-0-subset",
-      "core_status": "module/frame privacy; scoped per-field read grants; derived keys observe eligible private records; raw IR has no source visibility",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
-        "storage"
+        "storage",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-012",
       "core": "core/spec/SPEC.md#vc-012",
@@ -175,12 +180,13 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves; reachable typed floating arithmetic checks native thread controls; floating values remain internal to word/view exports",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views and host-authorized foreign leaves; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
         "system",
-        "storage"
+        "storage",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-013",
       "core": "core/spec/SPEC.md#vc-013",
@@ -219,12 +225,13 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained; certified scalar input preservation and distinct internal C scalar objects",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
-        "rust-host"
+        "rust-host",
+        "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-016",
       "core": "core/spec/SPEC.md#vc-016",
@@ -440,13 +447,19 @@
       "id": "storage",
       "entry": "Vive.Values / import storage",
       "status": "implemented-separate-slice",
-      "excludes": "common concurrent-resource mixing, mutable or escaping references, custom destructors and ref host exports"
+      "excludes": "common concurrent-resource mixing and general mutable/escaping references; nominal host grants and owning exports require separate nativeOwn admission"
     },
     {
       "id": "rust-host",
       "entry": "Vive.RustHost.compile / nativeRust export",
       "status": "implemented-readonly",
       "excludes": "mutation, allocation, calls, fork, retained/borrowed results; host-preservation theorem open"
+    },
+    {
+      "id": "owning-rust-host",
+      "entry": "nativeOwn SOURCE API HOST_METADATA OUTPUT / Native.HostOwning.bundle",
+      "status": "experimental-qualified-components",
+      "excludes": "Surface connector, inline opaque fields, protocol resources/fallible finalizers, floating formals or reachable floating arithmetic/conversions requiring control admission, cursors, mutable or retained slices, reachable Fault and foreign leaves; x86_64 Linux little-endian ELF/provider only"
     },
     {
       "id": "traversal",
@@ -1060,6 +1073,60 @@
         "VC-016"
       ],
       "note": "Word literal and repeated read-only scalar arguments, including a backedge to the first authored label and scalar arguments beside a borrowed byte window. The dedicated replay also exercises refusal, foreign and forwarded inputs, and the native caller."
+    },
+    {
+      "id": "owning-floating-admission",
+      "path": "core/spec/examples/owning-floating.vive",
+      "api": "core/spec/examples/owning-floating.api",
+      "profile": "owning-rust-host",
+      "kind": "negative",
+      "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-013",
+        "VC-016"
+      ],
+      "note": "Word-only formals still reach floating arithmetic. The preceding bit-only method must not cause partial artifact publication when the full bundle is refused."
+    },
+    {
+      "id": "owning-bit-transport",
+      "path": "core/spec/examples/owning-floating.vive",
+      "api": "core/spec/examples/owning-bits.api",
+      "profile": "owning-rust-host",
+      "kind": "positive",
+      "contracts": [
+        "VC-007",
+        "VC-013",
+        "VC-016"
+      ],
+      "note": "Bit-only floating transport exports while the uncalled arithmetic procedure in the same source is excluded. Admission/emission only; no worker/runtime or host-provider claim."
+    },
+    {
+      "id": "zero-count-words",
+      "path": "core/bench/optimizer/bit-counts/words.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "Maintained leading/trailing-zero and checked shift-loop source; admission only here. The dedicated component replay retains its own compiler/runtime scope."
+    },
+    {
+      "id": "fresh-slot-constructors",
+      "path": "core/bench/resource/fresh-suffix.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "Maintained ordinary constructors rely on certified literal puts into fresh vacant storage while preserving original inputs on allocation refusal. Dedicated reference/native failure injection remains separate."
     }
   ],
   "surface_development_profile": {
