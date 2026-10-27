@@ -32,6 +32,11 @@ def histories():
         mixed = [(rng.randrange(3),rng.randrange(350),rng.randrange(256)) for _ in range(1900)]
         for length in (25, 200, 555, 1024, 1900):
             yield inserts + mixed[:length]
+    # The right child is full. Its promoted median is 18, which must retain
+    # the original value on a duplicate. Its neighbors enter opposite halves.
+    full_child = [(0, 2*k, k) for k in range(14)]
+    for k in (17, 18, 19):
+        yield full_child + [(0, k, 231), (2, k, 0)]
     # The retired internal node becomes a leaf whose inactive child links still
     # point into the arena. Following one would cycle on this missing key.
     insert = [(0, 2*i, i) for i in range(55)]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9c68a48e0eb02af838feba22b63a3938e200b21a",
+  "reviewed_commit": "7d38b275c97830ac31c45098d4916dced78fe826",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -647,7 +647,46 @@
     },
     {
       "path": "core/bench/btree-into/workload.vive"
+    },
+    {
+      "path": "core/Vive/Optimize/Constants.lean"
+    },
+    {
+      "path": "core/bench/value-syntax/README.md"
+    },
+    {
+      "path": "core/bench/value-syntax/word_or.py"
+    },
+    {
+      "path": "core/bench/bit-reader/check_le.py"
+    },
+    {
+      "path": "core/bench/byte-ranges/README.md"
+    },
+    {
+      "path": "core/bench/byte-ranges/Reference.lean"
+    },
+    {
+      "path": "core/bench/byte-ranges/check.py"
+    },
+    {
+      "path": "core/bench/byte-ranges/host.c"
+    },
+    {
+      "path": "core/bench/byte-ranges/ranges.vive"
+    },
+    {
+      "path": "core/std/README.md"
+    },
+    {
+      "path": "core/std/bit_reader_le.vive"
+    },
+    {
+      "path": "core/std/byte_ranges.vive"
+    },
+    {
+      "path": "core/std/crc32.vive"
     }
   ],
-  "review_reason": "Reviewed the 23 exact 09d940c source/doc/result postimages composed at 9c68a48e on public 114fa6d7. Consuming B-tree map/set iterators reuse original storage, transfer original entries from either end and require named ordinary disposal or transfer of entries with their settlement duties. Empty-only release depends on remaining iterator entries, not settlement of transferred values. Stack/rank lemmas retain degree-five occupancy, capacity and unique-resident-slot premises; no source/native refinement or new Surface connector is claimed. Preserve D23/C22, all 200 prior source-row objects/order, all 65 fixture records and incoming Surface/strip/checker/ordered state; retain the four existing library/client source paths in place with their new postimages and append only the 15 named iterator source/doc paths for 215 sources, excluding the three timing TSVs. Original native/timing qualification remains separately scoped. This companion runs metadata refresh, generation and checks only."
+  "review_reason": "Reviewed all ten byte-range, LSB-first bit-reader and reflected CRC32 source/doc/check postimages in 7d38b275, preserving distinct byte-range and LSB/CRC donor ancestry on public da3702e5. Include the published four-path B-tree child-split median routing change: duplicate refusal and left/right descent retain their contracts. byte_move validates both complete ranges before writing and supports overlap; byte_fill validates its value and slice; bounded LSB reads preserve cursor/output on refusal and CRC32 accepts incremental reflected state. These are ordinary library procedures using existing Core operations, including already-published OR; they add no language admission rule or Surface syntax/lowering. Preserve D24/C23, all 218 prior source-row objects/order, all 65 fixture records and incoming Surface/owner/OR metadata; append only the ten named incoming paths for 228 sources. Historical source-specific qualification stays separate, including the reported byte-move overlap regression of 68-73x; no new performance or compiler-refinement claim. This companion runs metadata refresh, generation and checks only."
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.23 / contract 22.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9c68a48e0eb02af838feba22b63a3938e200b21a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.24 / contract 23.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d38b275c97830ac31c45098d4916dced78fe826`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -106,7 +106,7 @@ Imports precede declarations. A token ending in `.vive` or containing `/` denote
 
 Ordinary System slots have kind `vacant`, `word` or `owner`. A bare slot name in a header denotes a vacant local. A word is an unsigned 64-bit scalar; an owner denotes custody of a modeled allocation. Equal bit width does not make the ownership judgments interchangeable.
 
-`add`, `sub` and `mul` compute modulo `2^64`. `lt` and `le` compare unsigned values. `and` and `xor` are bitwise. `shl` and `shr` use the shift count modulo 64. `ctz 0` is 64. The System profile supplies no division, general signed arithmetic, floating operation or automatic narrow storage. Typed storage has the separate explicit numeric operations in VC-007. A Surface bounded integer therefore needs guards or proof that its checked arithmetic agrees with these operations.
+`add`, `sub` and `mul` compute modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` are bitwise; `or` sets each result bit when either input bit is set. `shl` and `shr` use the shift count modulo 64. `ctz 0` is 64. The System profile supplies no division, general signed arithmetic, floating operation or automatic narrow storage. Typed storage has the separate explicit numeric operations in VC-007. A Surface bounded integer therefore needs guards or proof that its checked arithmetic agrees with these operations.
 
 Typed storage also uses wrapping words. Rust-host words render as `u64` with wrapping operations. This does not settle Surface's numeric defaults or expose host layout as a wire codec. The source and native ABI of each profile remain distinct contracts.
 
@@ -152,7 +152,7 @@ In the separate typed-storage profile, a final standalone `?` on a fallible inst
 | System source form | Effect and outcome |
 | --- | --- |
 | `set dst value` | Write a word into a non-owner slot |
-| `add/sub/mul/and/xor/shl/shr dst a b` | Read word operands and write the corresponding wrapping/bitwise result |
+| `add/sub/mul/and/or/xor/shl/shr dst a b` | Read word operands and write the corresponding wrapping/bitwise result |
 | `ctz dst value` | Write the trailing-zero count, including 64 for zero |
 | `eq/lt/le a b` | Select success when the comparison is true, failure otherwise |
 | `alloc dst length` | Acquire an owner on success; refusal keeps the destination vacant |
@@ -345,7 +345,7 @@ An `anchored` declaration MUST be a private ordinary record, with an admitted st
 
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
-| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `eq`, `lt`, `le`; wrapping words and checked comparison outcomes. `divmod` has two word results and a zero-divisor refusal edge. |
+| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `or`, `eq`, `lt`, `le`; wrapping words and checked comparison outcomes. `divmod` has two word results and a zero-divisor refusal edge. |
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
@@ -690,6 +690,8 @@ A word-width analysis may emit a 32-bit right shift when its closed analysis pro
 
 A separate `LowWord.select` analysis may keep a private word local in 32-bit storage on speed-optimized x86-64 GCC when every use is insensitive to its upper bits. This is a property of uses, not a bound on the source value: arithmetic still evaluates on widened 64-bit operands before a selected local assignment discards upper bits. Full-width observations, escapes and unsupported operations prevent selection; formal parameters retain their original representation. Under its local-state relation and an original nonfaulting step, `LowWord.selected_step` preserves the control-flow edge, memory and formal slots while allowing low-word representatives for selected locals; an ordinary refused byte read is included. It is a per-step representation result, not a native-renderer or C-compiler proof. [Selection](../Vive/Values/LowWordPlan.lean) · [Reference relation](../Vive/Values/LowWordBounds.lean)
 
+For bitwise OR, [`WordNarrow`](../Vive/Values/WordNarrow.lean) bounds the result below `2^32` only when both read operands are established below that bound. The separate private OR recurrence selection through `LowWord.select` relies on uses that discard the upper bits; it leaves the logical word and formal parameters at full width. These are distinct analysis premises, and neither result is a general proof of emitted C or the host toolchain.
+
 `StripLoop` may select an inclusive counted loop with a positive fixed stride, straight-line local-word operations and reads from at least two distinct input-view slots. The views remain read-only and may alias. Its speed-only x86-64 GCC path checks every final read extent and the nonwrapping exit index, then visits groups of eight iterations followed by a scalar tail. A failed guard or unsupported target keeps the original scalar loop, including its successful prefix and original refusal edge. Selection retains the source header, increment, latch, read layouts and destinations. The selected-load and frame theorems cover individual reference steps; `schedule_eq` and `fold_eq` preserve the iteration order under an arbitrary transition. These results do not establish whole-procedure native refinement, vectorizer correctness or a general speed improvement. Other compilers and size profiles retain scalar execution. [Loop selection](../Vive/Values/StripLoop.lean) · [Schedule and load proofs](../Vive/Values/StripLoopBounds.lean) · [Focused checks](../bench/optimizer/strip-loops/README.md)
 
 An individual checked exchange or swap can lower recursively into scalar field transfers. Record and storage-descriptor fields retain their original values and pairings; the original bounds checks precede all transfers. This changes the representation of one instruction, without replacing a library loop or changing its outcomes. The C renderer and compiler remain trusted.
@@ -795,7 +797,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards | scalar-0-only |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
@@ -1063,4 +1065,17 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-into/set_into.vive](../bench/btree-into/set_into.vive) |
 | [core/bench/btree-into/tagged.vive](../bench/btree-into/tagged.vive) |
 | [core/bench/btree-into/workload.vive](../bench/btree-into/workload.vive) |
+| [core/Vive/Optimize/Constants.lean](../Vive/Optimize/Constants.lean) |
+| [core/bench/value-syntax/README.md](../bench/value-syntax/README.md) |
+| [core/bench/value-syntax/word_or.py](../bench/value-syntax/word_or.py) |
+| [core/bench/bit-reader/check_le.py](../bench/bit-reader/check_le.py) |
+| [core/bench/byte-ranges/README.md](../bench/byte-ranges/README.md) |
+| [core/bench/byte-ranges/Reference.lean](../bench/byte-ranges/Reference.lean) |
+| [core/bench/byte-ranges/check.py](../bench/byte-ranges/check.py) |
+| [core/bench/byte-ranges/host.c](../bench/byte-ranges/host.c) |
+| [core/bench/byte-ranges/ranges.vive](../bench/byte-ranges/ranges.vive) |
+| [core/std/README.md](../std/README.md) |
+| [core/std/bit_reader_le.vive](../std/bit_reader_le.vive) |
+| [core/std/byte_ranges.vive](../std/byte_ranges.vive) |
+| [core/std/crc32.vive](../std/crc32.vive) |
 <!-- sources:end -->

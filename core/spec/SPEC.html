@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.23 / contract 22<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9c68a48e0eb02af838feba22b63a3938e200b21a">9c68a48</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.24 / contract 23<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/7d38b275c97830ac31c45098d4916dced78fe826">7d38b27</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -123,7 +123,7 @@ access = &quot;read&quot; | &quot;write&quot; ;
 <p><a id="vc-001"></a></p>
 <h3 id="vc-001-meaning-and-representation"><a class="rule-id" href="#vc-001">VC-001</a>Meaning and representation</h3>
 <p>Ordinary System slots have kind <code>vacant</code>, <code>word</code> or <code>owner</code>. A bare slot name in a header denotes a vacant local. A word is an unsigned 64-bit scalar; an owner denotes custody of a modeled allocation. Equal bit width does not make the ownership judgments interchangeable.</p>
-<p><code>add</code>, <code>sub</code> and <code>mul</code> compute modulo <code>2^64</code>. <code>lt</code> and <code>le</code> compare unsigned values. <code>and</code> and <code>xor</code> are bitwise. <code>shl</code> and <code>shr</code> use the shift count modulo 64. <code>ctz 0</code> is 64. The System profile supplies no division, general signed arithmetic, floating operation or automatic narrow storage. Typed storage has the separate explicit numeric operations in VC-007. A Surface bounded integer therefore needs guards or proof that its checked arithmetic agrees with these operations.</p>
+<p><code>add</code>, <code>sub</code> and <code>mul</code> compute modulo <code>2^64</code>. <code>lt</code> and <code>le</code> compare unsigned values. <code>and</code>, <code>or</code> and <code>xor</code> are bitwise; <code>or</code> sets each result bit when either input bit is set. <code>shl</code> and <code>shr</code> use the shift count modulo 64. <code>ctz 0</code> is 64. The System profile supplies no division, general signed arithmetic, floating operation or automatic narrow storage. Typed storage has the separate explicit numeric operations in VC-007. A Surface bounded integer therefore needs guards or proof that its checked arithmetic agrees with these operations.</p>
 <p>Typed storage also uses wrapping words. Rust-host words render as <code>u64</code> with wrapping operations. This does not settle Surface's numeric defaults or expose host layout as a wire codec. The source and native ABI of each profile remain distinct contracts.</p>
 </section><section class="chapter"><h2 id="procedures-contexts-and-control">Procedures, contexts and control</h2>
 <p><a id="vc-002"></a></p>
@@ -163,7 +163,7 @@ see <a href="../../surface/spec/SPEC.html#s-outcome-005">S-OUTCOME-005</a> and i
 <td>Write a word into a non-owner slot</td>
 </tr>
 <tr>
-<td><code>add/sub/mul/and/xor/shl/shr dst a b</code></td>
+<td><code>add/sub/mul/and/or/xor/shl/shr dst a b</code></td>
 <td>Read word operands and write the corresponding wrapping/bitwise result</td>
 </tr>
 <tr>
@@ -343,7 +343,7 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <tbody>
 <tr>
 <td>Scalars</td>
-<td><code>set</code>, <code>add</code>, <code>sub</code>, <code>mul</code>, <code>xor</code>, <code>shl</code>, <code>shr</code>, <code>sext</code>, <code>sar</code>, <code>and</code>, <code>eq</code>, <code>lt</code>, <code>le</code>; wrapping words and checked comparison outcomes. <code>divmod</code> has two word results and a zero-divisor refusal edge.</td>
+<td><code>set</code>, <code>add</code>, <code>sub</code>, <code>mul</code>, <code>xor</code>, <code>shl</code>, <code>shr</code>, <code>sext</code>, <code>sar</code>, <code>and</code>, <code>or</code>, <code>eq</code>, <code>lt</code>, <code>le</code>; wrapping words and checked comparison outcomes. <code>divmod</code> has two word results and a zero-divisor refusal edge.</td>
 </tr>
 <tr>
 <td>Word selection</td>
@@ -609,6 +609,7 @@ end
 <p>The native C path can simplify constants, promote scalar frames and use admitted reachability, bounds, owner-access, descriptor, forwarding and saved-word analyses. Native lowering/export admission must agree on the final reachable graph. Any removed check or native assumption must concern the exact justified subject and be invalidated by interfering changes.</p>
 <p>A word-width analysis may emit a 32-bit right shift when its closed analysis proves the source word fits 32 bits at that instruction. The selected literal count still follows the source word's modulo 64 rule: effective counts 32..63 yield zero for a proven 32-bit value. Unknown or invalidated facts keep ordinary 64-bit lowering. The analysis follows actual call/refusal histories; it does not infer a floating arithmetic contract from raw binary32 transport. This is an internal selection with no source, custody, host-ABI or Surface change; its model proof and native measurements remain separate.</p>
 <p>A separate <code>LowWord.select</code> analysis may keep a private word local in 32-bit storage on speed-optimized x86-64 GCC when every use is insensitive to its upper bits. This is a property of uses, not a bound on the source value: arithmetic still evaluates on widened 64-bit operands before a selected local assignment discards upper bits. Full-width observations, escapes and unsupported operations prevent selection; formal parameters retain their original representation. Under its local-state relation and an original nonfaulting step, <code>LowWord.selected_step</code> preserves the control-flow edge, memory and formal slots while allowing low-word representatives for selected locals; an ordinary refused byte read is included. It is a per-step representation result, not a native-renderer or C-compiler proof. <a href="../Vive/Values/LowWordPlan.lean">Selection</a> · <a href="../Vive/Values/LowWordBounds.lean">Reference relation</a></p>
+<p>For bitwise OR, <a href="../Vive/Values/WordNarrow.lean"><code>WordNarrow</code></a> bounds the result below <code>2^32</code> only when both read operands are established below that bound. The separate private OR recurrence selection through <code>LowWord.select</code> relies on uses that discard the upper bits; it leaves the logical word and formal parameters at full width. These are distinct analysis premises, and neither result is a general proof of emitted C or the host toolchain.</p>
 <p><code>StripLoop</code> may select an inclusive counted loop with a positive fixed stride, straight-line local-word operations and reads from at least two distinct input-view slots. The views remain read-only and may alias. Its speed-only x86-64 GCC path checks every final read extent and the nonwrapping exit index, then visits groups of eight iterations followed by a scalar tail. A failed guard or unsupported target keeps the original scalar loop, including its successful prefix and original refusal edge. Selection retains the source header, increment, latch, read layouts and destinations. The selected-load and frame theorems cover individual reference steps; <code>schedule_eq</code> and <code>fold_eq</code> preserve the iteration order under an arbitrary transition. These results do not establish whole-procedure native refinement, vectorizer correctness or a general speed improvement. Other compilers and size profiles retain scalar execution. <a href="../Vive/Values/StripLoop.lean">Loop selection</a> · <a href="../Vive/Values/StripLoopBounds.lean">Schedule and load proofs</a> · <a href="../bench/optimizer/strip-loops/README.md">Focused checks</a></p>
 <p>An individual checked exchange or swap can lower recursively into scalar field transfers. Record and storage-descriptor fields retain their original values and pairings; the original bounds checks precede all transfers. This changes the representation of one instruction, without replacing a library loop or changing its outcomes. The C renderer and compiler remain trusted.</p>
 <p>For a certified read-only call input, <code>readOnly_reference_slot</code> preserves the complete value and occupancy of its slot at every finite, reachable reference-machine visit. <code>readOnly_pair</code> preserves the equality of two certified inputs that start equal. <code>restore_pair</code> shows that writing back the two unchanged copies to a repeated caller slot has the same effect as writing once. These lemmas do not prove termination, whole-procedure purity or native-renderer refinement.</p>
@@ -676,7 +677,7 @@ end
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-001">VC-001</a> - Meaning and representation</td>
 <td>scalar-0-subset</td>
-<td>wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards</td>
+<td>wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -1467,9 +1468,48 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <tr>
 <td><a href="../bench/btree-into/workload.vive">core/bench/btree-into/workload.vive</a></td>
 </tr>
+<tr>
+<td><a href="../Vive/Optimize/Constants.lean">core/Vive/Optimize/Constants.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/value-syntax/README.md">core/bench/value-syntax/README.md</a></td>
+</tr>
+<tr>
+<td><a href="../bench/value-syntax/word_or.py">core/bench/value-syntax/word_or.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/bit-reader/check_le.py">core/bench/bit-reader/check_le.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-ranges/README.md">core/bench/byte-ranges/README.md</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-ranges/Reference.lean">core/bench/byte-ranges/Reference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-ranges/check.py">core/bench/byte-ranges/check.py</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-ranges/host.c">core/bench/byte-ranges/host.c</a></td>
+</tr>
+<tr>
+<td><a href="../bench/byte-ranges/ranges.vive">core/bench/byte-ranges/ranges.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/README.md">core/std/README.md</a></td>
+</tr>
+<tr>
+<td><a href="../std/bit_reader_le.vive">core/std/bit_reader_le.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/byte_ranges.vive">core/std/byte_ranges.vive</a></td>
+</tr>
+<tr>
+<td><a href="../std/crc32.vive">core/std/crc32.vive</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 9c68a48e0eb02af838feba22b63a3938e200b21a -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 7d38b275c97830ac31c45098d4916dced78fe826 -->
 </body></html>

@@ -310,14 +310,14 @@ structure CallWindow where
   count : Arg
   deriving Repr, Inhabited
 
-inductive Bin where | add | sub | mul | xor | shl | shr | band | order | ashr (width : WordWidth)
+inductive Bin where | add | sub | mul | xor | shl | shr | band | bor | order | ashr (width : WordWidth)
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
   deriving Repr, Inhabited
 
 def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
-  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
+  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b | .bor => a ||| b
   | .order => if a < b then 0 else if a == b then 1 else 2
   | .ashr width => width.signedShift a b
 

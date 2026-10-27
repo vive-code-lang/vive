@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.23",
+  "edition": "0.1-draft.24",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 22,
-  "core_reviewed_commit": "9c68a48e0eb02af838feba22b63a3938e200b21a",
+  "contract_revision": 23,
+  "core_reviewed_commit": "7d38b275c97830ac31c45098d4916dced78fe826",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards",
+      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
