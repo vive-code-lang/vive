@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_copy.vive
+
+# Append whole source bytes at an MSB-first bit cursor. Preserve adjacent
+# bits and reject an undersized destination before writing into it.
+proc bits_copy_bytes in src:bytes dst:mutbytes pos:word ok = err =
+  locals n:word cap:word at:word shift:word room:word left:word index:word inverse:word mask:word carry:word value:word merged:word high:word copied?:word
+  bytes.len n src
+  bytes.len cap dst
+  shr at pos 3
+  and shift pos 7
+  sub left 0xffffffffffffffff pos
+  shr left left 3
+  le n left else failed
+  le at cap else failed
+  sub room cap at
+  eq shift 0 -> aligned skewed
+aligned: le n room else failed
+  call byte_copy src dst[at,n] copied ?
+  jump done
+skewed: lt n room else failed
+  eq n 0 -> done head
+head: sub inverse 8 shift
+  shl mask 1 inverse
+  sub mask mask 1
+  bytes.load carry dst at ?
+  xor high mask 255
+  and carry carry high
+  set index 0
+words: sub left n index
+  lt left 8 -> tail word
+word: bytes.read value src index u64be ?
+  shr merged value shift
+  shl high carry 56
+  or merged merged high
+  bytes.write dst at u64be merged ?
+  shl carry value inverse
+  and carry carry 255
+  add index index 8
+  add at at 8
+  jump words
+tail: eq index n -> last octet
+octet: bytes.load value src index ?
+  shr merged value shift
+  or merged merged carry
+  bytes.store dst at merged ?
+  shl carry value inverse
+  and carry carry 255
+  add index index 1
+  add at at 1
+  jump tail
+last: bytes.load value dst at ?
+  and value value mask
+  or value value carry
+  bytes.store dst at value ?
+done: shl n n 3
+  add pos pos n
+  return ok
+failed: return err
+end

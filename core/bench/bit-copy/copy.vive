@@ -1,0 +1,11 @@
+import ../../std/bit_copy.vive
+
+proc copy_bits in src:bytes dst:mutbytes pos:word next?:word accepted?:word ok = next accepted err =
+  call bits_copy_bytes src dst pos -> success refused
+success: set next pos
+  set accepted 1
+  return ok
+refused: set next pos
+  set accepted 0
+  return ok
+end
