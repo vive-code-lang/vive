@@ -1,4 +1,4 @@
-import Vive.HostLanguageWorker
+import Vive.HostLanguage.Worker
 
 /-!
 A suspended system call keeps its descriptor and transfer cursor. A resuming

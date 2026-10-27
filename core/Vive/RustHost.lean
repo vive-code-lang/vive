@@ -66,17 +66,12 @@ private def signature (s : SignatureNames) : Result (Signature Ctx) := do
   return ⟨names,xs.map Prod.snd,(← exit s.success,← exit s.failure)⟩
 private def primitive (names ts : List String) : Result Op := do
   let slot := fun n => nameIndex "slot" n names
-  let arg := fun n => match n.toNat? with
-    | some k => do
-      unless k < 2^64 do throw s!"literal '{n}' exceeds a word"
-      pure (System.Arg.lit k.toUInt64)
-    | none => return System.Arg.reg (← slot n)
   match ts with
   | ["field",d,s,f] =>
     let [r,m] := f.splitOn "." | throw "field needs Type.member"
     return .field (← slot d) (← slot s) r m
   | ["len",d,s] => return .length (← slot d) (← slot s)
-  | ["get",d,s,i] => return .get (← slot d) (← slot s) (← arg i)
+  | ["get",d,s,i] => return .get (← slot d) (← slot s) (← wordArg names i)
   | ["str-eq",a,b] => return .textEq (← slot a) (← slot b)
   | ["bool-eq",a,b] => return .boolEq (← slot a) (← slot b)
   | ["bool-xor",d,a,b] => return .boolXor (← slot d) (← slot a) (← slot b)
@@ -88,7 +83,8 @@ private def primitive (names ts : List String) : Result Op := do
 private def resolver : Resolver Ctx Op Unit :=
   ⟨signature,primitive,fun _ _ => throw "host leaves cannot call or fork",fun _ => (),fun _ => 0⟩
 private def parse (src : String) : Result (Schema × Document) := do
-  let mut schema : Schema := []; let mut body : List String := []
+  let mut schema : Schema := []
+  let mut body : Array String := #[]
   for line in src.splitOn "\n" do
     let code := (line.splitOn "#").head!
     match (code.split Char.isWhitespace).filter (· != "") with
@@ -98,8 +94,9 @@ private def parse (src : String) : Result (Schema × Document) := do
       let fs ← fs.mapM binding
       unless (fs.map Prod.fst).Nodup do throw "duplicate field"
       schema := schema ++ [(name,fs)]
-    | _ => body := body ++ [line]
-  return (schema,← Frontend.parse (String.intercalate "\n" body))
+      body := body.push ""
+    | _ => body := body.push line
+  return (schema,← Frontend.parse (String.intercalate "\n" body.toList))
 private def word : System.Arg → String
   | .lit n => s!"{n}u64" | .reg i => s!"v{i}"
 private def borrowed : Ty → Bool

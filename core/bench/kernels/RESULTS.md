@@ -55,7 +55,7 @@ application with allocation, cancellation, cleanup or task scheduling remains op
 From the project root on x86-64 Linux, choose an available logical CPU and run
 
 ```sh
-python3 bench/run.py --cpu 42 /tmp/vive-measure
+python3 bench/kernels/run.py --cpu 42 /tmp/vive-measure
 ```
 
 The [runner](run.py) builds the Lean executable and captures the C it actually
@@ -128,13 +128,13 @@ AXPY calls has a reason to select the larger version. Both use the same
 types and admission proof.
 
 ```sh
-python3 bench/run.py /tmp/vive-short --cpu 42 --words 23 32
-python3 bench/run.py /tmp/vive-epilogue --cpu 42 --epilogue --words 3 7 15 23 31 32 35 4093 1048573
+python3 bench/kernels/run.py /tmp/vive-short --cpu 42 --words 23 32
+python3 bench/kernels/run.py /tmp/vive-epilogue --cpu 42 --epilogue --words 3 7 15 23 31 32 35 4093 1048573
 ```
 
 ## Generic code growth
 
-The [typed query model](../Vive/Shape.lean) justifies sharing the body of
+The [typed query model](../../Vive/Shape.lean) justifies sharing the body of
 `length[T]` across record types. For `bytes[T]`, the result depends on record
 width. We instantiated each query for packed records of widths 1 through N,
 published an array of function pointers and called every entry. This forces
@@ -167,7 +167,7 @@ requires an additional 31 pointer slots and 31 ELF relocation records.
 Dispatch through this particular registry costs 32 bytes per exposed type in
 the file. Direct monomorphic calls do not require this registry.
 
-Run `python3 bench/shapes.py /tmp/vive-shapes` to repeat. The [runner](shapes.py)
+Run `python3 bench/kernels/shapes.py /tmp/vive-shapes` to repeat. The [runner](shapes.py)
 uses stock O3 frontends and LLD 22.1.2, position-independent x86-64-v3
 objects, function sections, section GC and a shared library without startup
 code. It calls each slot with valid lengths 0, 1 and 19 after stripping the

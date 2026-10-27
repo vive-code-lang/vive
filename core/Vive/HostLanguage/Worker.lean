@@ -1,4 +1,4 @@
-import Vive.HostLanguageCode
+import Vive.HostLanguage.Model
 
 /-!
 Worker-group replay through the erased instruction table. While the group

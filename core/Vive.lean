@@ -43,7 +43,7 @@ import Vive.Programs
 import Vive.References
 import Vive.Standard
 import Vive.SystemCounters
-import Vive.ChannelsExamples
+import Vive.Channels.Examples
 import Vive.ViewOrder
 import Vive.ActivationExamples
 import Vive.Socket

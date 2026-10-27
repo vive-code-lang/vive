@@ -171,7 +171,7 @@ def exitContext (locals tokens : List String) : Result System.Ctx := do
     discard <| nameIndex "result slot" name locals
   return locals.map fun x => (results.lookup x).getD .vacant
 
-private def arg (names : List String) (token : String) : Result System.Arg := do
+def wordArg (names : List String) (token : String) : Result System.Arg := do
   if let some n := token.toNat? then
     unless n < 2^64 do throw s!"literal '{token}' exceeds a word"
     return .lit n.toUInt64
@@ -214,7 +214,7 @@ private def readView : Nat → List String → Result (Memory.Program × List St
 
 def systemPrimitive (locals : List String) (words : List String) : Result System.Op := do
   let slot := fun s => nameIndex "slot" s locals
-  let value := arg locals
+  let value := wordArg locals
   match words with
   | ["set", dst, a] => return .set (← slot dst) (← value a)
   | ["add", dst, a, b] => return .bin .add (← slot dst) (← value a) (← value b)

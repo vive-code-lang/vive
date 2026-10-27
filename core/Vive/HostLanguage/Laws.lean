@@ -1,4 +1,4 @@
-import Vive.HostLanguageWorker
+import Vive.HostLanguage.Worker
 
 /-! The host's semantic instance of the common checker. A block carries its
     resource context, outstanding child IDs, and a lower bound on its worker phase.

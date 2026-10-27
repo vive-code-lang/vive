@@ -1,4 +1,4 @@
-import Vive.ChannelsCore
+import Vive.Channels.Model
 
 /-! Every queue key that once resolved survives an arbitrary finite execution.
     Its sent and received histories extend in order until the queue closes.

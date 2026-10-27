@@ -1,5 +1,5 @@
-import Vive.ChannelsPartition
-import Vive.ChannelsHistory
+import Vive.Channels.Partition
+import Vive.Channels.History
 
 namespace Vive.Channels
 

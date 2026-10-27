@@ -1,4 +1,4 @@
-import Vive.ChannelsCore
+import Vive.Channels.Model
 
 namespace Vive.Channels
 
