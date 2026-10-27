@@ -548,3 +548,67 @@ missing:
   drop list
   return err
 end
+
+# A shared walk follows list links even when freed arena slots have been reused.
+private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
+
+proc list_iter<T> in list:ref<LinkedList<T>> iter?:ListIter<T>@list ok = iter err =
+  locals field:ref<word> front:word back:word left:word
+  ref.field field list first
+  ref.word front field
+  drop field
+  ref.field field list last
+  ref.word back field
+  drop field
+  call list_len_ref<T> list left ?
+  pack iter front back left
+  return ok
+end
+
+proc list_iter_len<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list n?:word ok = n err =
+  locals front:word back:word left:word
+  unpack iter front back left
+  set n left
+  pack iter front back left
+  return ok
+end
+
+private proc list_iter_step<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list reverse:word item?:ref<T>@list ok = item err =
+  locals front:word back:word left:word node:word at:word direction:word neighbor:word links:ref<owner>
+  unpack iter front back left
+  eq left 0 -> empty visit
+visit:
+  select.eq node reverse 0 front back
+  sub at node 1
+  shl at at 1
+  select.eq direction reverse 0 1 0
+  add at at direction
+  ref.field links list links
+  ref.load neighbor links at else missing
+  drop links
+  call list_read_node<T> list node item else empty
+  sub left left 1
+  select.eq front reverse 0 neighbor front
+  select.eq back reverse 0 back neighbor
+  pack iter front back left
+  return ok
+missing:
+  drop links
+empty:
+  pack iter front back left
+  return err
+end
+
+proc list_iter_next<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list item?:ref<T>@list ok = item err =
+  locals reverse:word
+  set reverse 0
+  call list_iter_step<T> list iter reverse item ?
+  return ok
+end
+
+proc list_iter_next_back<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list item?:ref<T>@list ok = item err =
+  locals reverse:word
+  set reverse 1
+  call list_iter_step<T> list iter reverse item ?
+  return ok
+end
