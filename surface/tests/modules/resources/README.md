@@ -1,6 +1,7 @@
 # Encapsulated resource modules
 
-This is a frozen implementation contract, not an admitted feature yet. It
+Source checking and both emitters implement this frozen contract; full-flow
+native qualification is still pending. It
 reuses the unchanged [42-case nested-owner oracle](../../resources/nested/cases.json)
 and its independent physical-file observer. No expected output comes from the
 Surface compiler. Both root variants and both public entries must preserve every
@@ -38,7 +39,10 @@ cancellation retain their separate, unsupported guarantees.
 Closed APIs must expose only public value contracts, while complete source
 revisions include private dependencies. All loaded bodies are checked. Aliases
 must not change nominal identity or provider binding. Context retrieval and
-root-only edits retain their existing Core-validation/trust limits.
+root-only edits retain their existing Core-validation/trust limits. The edit
+writer has no provider argument and must refuse to certify or apply this graph;
+read-only context accepts an explicit checked provider. A source revision does
+not bind the external library or authorize foreign execution.
 
 This boundary enables checked reuse; it is not a token-saving claim. A later
 comparison must include all wrappers, declarations, provider source and the

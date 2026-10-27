@@ -1,4 +1,4 @@
-"""Bounded pure-module loading and lexical resolution; no textual inclusion."""
+"""Bounded lexical modules with closed values and private provider bindings."""
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -7,6 +7,24 @@ from .frontend import Checked, Node, OutcomeType, Parser, ResultType, SumType, T
 MAX_MODULES = 32
 MAX_DEPTH = 16
 MAX_BYTES = 256 * 1024
+
+
+class ModuleLibrary:
+    """Keep lexical Surface names separate from checked provider identities."""
+    def __init__(self, library, bindings, resources):
+        self.library, self.bindings, self.resources = library, bindings, resources
+        self.names, self.import_path = library.names, library.import_path
+
+    def bind(self, name, parameters, singletons):
+        return self.library.bind(self.bindings[name], parameters, singletons)
+
+    def bind_owner(self, name, parameters, nominal, mode, owner, singletons):
+        plan = self.library.bind_owner(self.bindings[name], parameters,
+                                       self.resources[nominal], mode, owner, singletons)
+        return replace(plan, nominal=nominal)
+
+    def bind_transition(self, *args):
+        raise ValueError('imported owner transitions require a separate module profile')
 
 
 @dataclass
@@ -115,9 +133,7 @@ class Graph:
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
             return checked
-        if library is not None:
-            fail('S_UNSUPPORTED', 'pure module imports cannot use Core binding libraries yet', entry.parser.token)
-        return self.link(entry)
+        return self.link(entry, library)
 
     def sources(self):
         return {m.path.relative_to(self.root).as_posix(): m.text for m in self.modules.values()}
@@ -132,15 +148,18 @@ class Graph:
         return {logical.relative_to(self.root).as_posix(): self.modules[actual].text
                 for logical, (actual, _) in self.files.items()}
 
-    def link(self, entry):
+    def link(self, entry, library=None):
         domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
         sums, sum_tokens = {}, {}
+        resources, core_resources, bindings = {}, {}, {}
         constructors = {'Ok', 'Err'}
         for module in self.modules.values():
-            if module.parser.resources or any(
-                    fn.body is None for fn in module.functions.values()):
-                fail('S_UNSUPPORTED', 'module imports support only pure domains and copyable outcome helpers',
+            if library is None and (module.parser.resources or any(
+                    fn.body is None for fn in module.functions.values())):
+                fail('S_LIBRARY', 'resource modules require an explicit checked Core library',
                      next(iter(module.parser.declaration_tokens.values())))
+            for name in module.parser.resources:
+                core_resources[module.name + '.' + name] = name
             for name, bounds in module.domains.items():
                 canonical = module.name + '.' + name
                 domains[canonical] = bounds
@@ -164,7 +183,7 @@ class Graph:
                 target, name = module.imports[parts[0]], parts[1]
                 if name not in target.parser.public:
                     fail('S_VISIBILITY', 'imported member is private or unavailable', token)
-            table = ({**target.domains, **target.parser.sums} if category == 'type'
+            table = ({**target.domains, **target.parser.sums, **target.parser.resources} if category == 'type'
                      else target.domains if category == 'domain' else target.functions)
             if name not in table:
                 fail('S_TYPE' if category in ('domain', 'type') else 'S_NAME', f'unknown {category} {spelling}', token)
@@ -185,8 +204,13 @@ class Graph:
                 sums[canonical] = SumType(canonical, variants)
         for name, outcome in sums.items():
             for _, fields in outcome.variants():
-                if any(isinstance(field, OutcomeType) or field in sums for field in fields):
+                if any(isinstance(field, OutcomeType) or field in sums or field in core_resources for field in fields):
                     fail('S_UNSUPPORTED', 'named module outcomes require scalar payloads', sum_tokens[name])
+
+        for module in self.modules.values():
+            for name, finalizer in module.parser.resources.items():
+                resources[module.name + '.' + name] = replace(finalizer,
+                    text=member(module, finalizer.text, finalizer, 'function'))
 
         def closed(value, token):
             if value in sums:
@@ -237,6 +261,8 @@ class Graph:
         for module in self.modules.values():
             for name, fn in module.functions.items():
                 public = name in module.parser.public
+                if public and fn.body is None:
+                    fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
                 fn.result = kind(module, fn.result, fn.token)
                 outcome = sums.get(fn.result, fn.result)
                 if isinstance(outcome, OutcomeType) and outcome.payloads(name) is not None:
@@ -246,7 +272,7 @@ class Graph:
                 for param, token in fn.params:
                     annotation = annotations.get(param.text)
                     if public:
-                        if isinstance(annotation, OutcomeType) or annotation in sums:
+                        if isinstance(annotation, OutcomeType) or annotation in sums or annotation in resources:
                             fail('S_UNSUPPORTED', 'public module inputs remain scalar', param)
                         closed(annotation, param)
                     params.append((param, replace(token, text=str(annotation)) if token else None))
@@ -255,12 +281,16 @@ class Graph:
                 fn.params, fn.annotations = params, annotations
                 walk(module, fn.body)
                 fn.name = member(module, name, fn.token, 'function')
+                if fn.body is None:
+                    bindings[fn.name] = name
                 fn.public = public and module is entry
                 functions[fn.name] = fn
                 origins[fn.name] = module.path.relative_to(self.root).as_posix()
                 visibility[fn.name] = public
-        parsed = Linked(entry.name, domains, functions, sums, {}, sum_tokens)
-        checked = Checked(entry.text, parsed=parsed)
+        parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens)
+        provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
+        checked = Checked(entry.text, parsed=parsed, library=provider)
+        checked.resource_core_names = core_resources
         checked.module_sources = self.sources()
         checked.function_sources = origins
         checked.module_public = visibility

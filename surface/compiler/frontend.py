@@ -928,7 +928,7 @@ class Emitter:
         if len(self.slots) >= 256:
             fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
         name = f'v{len(self.slots)}'; self.slots.append(name)
-        self.slot_types[name] = kind
+        self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
         return name
 
     def label(self):
@@ -1101,7 +1101,7 @@ class Emitter:
             if name != finish.owner:
                 args[name] = self.slot(); self.emit(f'drop {args[name]}', token)
         yes, no = self.label(), self.label()
-        self.emit(f'call {finalizer} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
+        self.emit(f'call {finish.procedure} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
         for index, label in ((1, yes), (2, no)):
             self.mark(label)
             for name, occupancy in zip(finish.formals, finish.occupancy):

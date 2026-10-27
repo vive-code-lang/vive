@@ -57,7 +57,7 @@ def main(argv=None):
                         help='experimental callable export strategy; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
     parser.add_argument('--lake', help="path to Core's pinned Lake for declaration queries")
-    parser.add_argument('--core-library', type=Path, help='experimental checked Core word library for bodyless Result declarations')
+    parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(argv)
     try:
         if args.command == 'core-api':
