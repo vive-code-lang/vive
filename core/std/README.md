@@ -14,6 +14,8 @@ Packed byte-string keys store eight bytes per word. Their structural order match
 
 `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)
 
+`bits_count_ones` returns the number of set bits in a 64-bit word. [Bit count](bit_count.vive)
+
 ## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).
