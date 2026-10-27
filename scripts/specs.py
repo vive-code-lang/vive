@@ -216,12 +216,16 @@ def check():
     for run in results['runs']:
         assert run['status'] == 'passed' and run['reference_observations'] == 262 and run['native_observations'] == 786
         assert run['wrong_tag_mutation']['wrong_tag_detected'] and run['source_edit']['changed_payload_detected']
+    structured = read_json(ROOT / manifest['surface_development_profile']['structured_outcome_evidence'])
+    assert structured['passed'] and structured['status'] == 'passed' and structured['profile'] == 'scalar-0-named-outcomes'
+    assert structured['merged_core_replay']['runs'] and all(run['status'] == 'passed' for run in structured['merged_core_replay']['runs'])
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
         syntax[example.name] = grammar.accepts(example.read_text())

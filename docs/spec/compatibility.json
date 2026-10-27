@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.14",
+  "edition": "0.1-draft.15",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 13,
+  "contract_revision": 14,
   "core_reviewed_commit": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
@@ -1147,14 +1147,17 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System and callable typed word entries; direct scalar-payload Result returns through named-word callable outputs and identical-contract Result forwarding; exhaustive direct-call Result matching with scalar arm bindings",
-    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Result locals/parameters and calls outside a complete return or direct match, general matching, propagation and standalone Result execution",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to two scalar payloads per alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching",
+    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; outcome-valued parameters, nested/resource payloads, general pattern matching, propagation and outcome-valued standalone entries",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
     "forwarding_evidence": "docs/spec/results/surface-forwarding.json",
     "matching_evidence": "docs/spec/results/surface-matching.json",
     "result_local_corpus": "surface/tests/results/locals.vive",
-    "result_local_evidence": "docs/spec/results/surface-locals.json"
+    "result_local_evidence": "docs/spec/results/surface-locals.json",
+    "structured_outcome_corpus": "surface/tests/structured/outcomes.vive",
+    "structured_outcome_evidence": "docs/spec/results/surface-structured.json",
+    "outcome_helper_name_rule": "A helper cannot share an alternative name of its own outcome return type, including Ok/Err Result helpers; rename that helper. Scalar helper/domain spellings remain contextual."
   }
 }

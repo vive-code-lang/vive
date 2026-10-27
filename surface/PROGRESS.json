@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "structured-outcomes-native-verified-spec-integration-pending",
+  "phase": "structured-outcomes-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -17,7 +17,8 @@
     "optional shared scalar procedures with unchanged callable ABI",
     "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs",
     "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients",
-    "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching"
+    "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching",
+    "closed nominal named outcomes with zero to two scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -194,14 +195,14 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.14",
-    "contract_revision": 13,
+    "edition": "0.1-draft.15",
+    "contract_revision": 14,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 with bounded scalar Result returns, forwarding and matching implemented; broader S0/resource/host-view/traversal connectors pending",
+    "status": "scalar-0 with bounded scalar Result and nominal named-outcome construction, forwarding, local copies and exhaustive matching; broader S0/resource/host-view/traversal connectors pending",
     "reviewed_core_revision": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -555,7 +556,7 @@
     "generated_cleanup": false
   },
   "structured_outcomes": {
-    "status": "native-verified-paired-publication-pending",
+    "status": "native-verified-paired-reference-integrated",
     "evidence": "docs/spec/results/surface-structured.json",
     "implementation_commit": "8afd2be",
     "oracle_freeze_commit": "a1ab7fc",
@@ -565,7 +566,9 @@
       "62f5197",
       "b893ec4",
       "c4e4639"
-    ]
+    ],
+    "paired_edition": "0.1-draft.15",
+    "contract_revision": 14
   },
   "resource_exits": {
     "status": "checked-reference-and-native-control",
