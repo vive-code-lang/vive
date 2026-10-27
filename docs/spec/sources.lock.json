@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "bed41a498b4e28f0fb16295306db35940dd38336",
+  "reviewed_commit": "0bb230f5de71559f6539c6977e6b7a4137ca9a71",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -560,7 +560,19 @@
     },
     {
       "path": "core/Vive/Values/Compaction/Cursor.lean"
+    },
+    {
+      "path": "core/bench/scalar-inputs/borrowed.vive"
+    },
+    {
+      "path": "core/bench/scalar-inputs/check.py"
+    },
+    {
+      "path": "core/bench/scalar-inputs/native.c"
+    },
+    {
+      "path": "core/spec/examples/scalar-borrowed-write-refusal.vive"
     }
   ],
-  "review_reason": "Reviewed the one-file df7 named-slot resolver change on public32ee, composed at bed41a49. The selected-slot continuation preserves first-match indices, types, floating precision and unknown-name/type diagnostics; numeric-index transfers retain their existing slotAt path. Read the three equivalence statements and recorded Lean output; full qualification accepted in14440 retains its original373b/df7 source and compiler-timing scope. Same D22/C21, all186 source-row objects and63 fixtures unchanged, with all S-OWNER004 text/profile/evidence data preserved. No new compiler build, Audit, native, broad suite or timing run."
+  "review_reason": "Reviewed the exact six7add scalar postimages and maintained refusal-edge fixture on public3865, committed as0bb230f5. D23/C22 records admission across shared field/word reads and borrowed comparisons under the complete checked both-exit forwarding closure. Slot-history preservation and local comparison initialization/restoration remain separate from full key-lowering, native rendering and provider correctness. Original joined0fe qualification retains its own source; ordered-library changes are excluded. Preserved all186 prior source-row objects and63 fixtures; four inspected paths and two admission rows extend the totals to190/65. S-OWNER004, cursor/Check content and profile/evidence metadata remain intact; bounded composed-source execution is recorded separately."
 }

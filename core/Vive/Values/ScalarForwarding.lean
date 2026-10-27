@@ -4,6 +4,41 @@ import Vive.Values.OwnerReturns
 namespace Vive.Values.ScalarInputs
 open Reference
 
+private theorem written_on_edge {op : Op} {i : Nat}
+    (kept : (written true op).any (fun changed => !changed.contains i)) (ok : Bool) :
+    ∃ changed, written ok op = some changed ∧ i ∉ changed := by
+  cases op <;> cases ok <;> simp_all [written,Range.writtenSlots,List.contains_iff_mem]
+
+/-- Identical operands need only the result initialization. The other
+    expansion can restore only its three actuals, on either return edge. -/
+theorem relation_lowering_keeps (slots returned : Slots) (dst a b i : Nat)
+    (outside : i ∉ [a,b,dst]) :
+    let initial := slots.set! dst (some (.word 1))
+    (if a == b then initial else
+      restoreArgs (moveArgs initial [a,b,dst]) [a,b,dst] returned)[i]? = slots[i]? := by
+  dsimp only
+  have hd : i ∉ [dst] := fun h => outside (List.mem_cons_of_mem a (List.mem_cons_of_mem b h))
+  split
+  · exact Range.set_other dst _ i hd
+  · exact (Range.call_other _ _ _ _ outside).trans (Range.set_other dst _ i hd)
+
+/-- Shared reads update their destination. A structural comparison runs
+    only in the concrete program produced by key lowering. -/
+private theorem reference_writes (raw : runOp policy s m op = .ok out)
+    (known : written out.ok op = some changed) :
+    ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
+  cases op <;> try exact Range.reference_writes raw known
+  case borrowField dst source field =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    split at done <;> try contradiction
+    split at done <;> try contradiction
+    cases done; cases known; exact Range.set_other dst _
+  case readRef dst source =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    split at done <;> try contradiction
+    cases done; cases known; exact Range.set_other dst _
+  case relateRefs => cases raw
+
 private theorem parents_plain (parents : List (Nat × ByteView)) (s : Slots)
     (outside : ∀ pair ∈ parents, pair.1 ≠ j) : (restoreParents parents s)[j]? = s[j]? := by
   induction parents generalizing s with
@@ -74,9 +109,10 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
   | @op proc start pc s op yes no m out _ atPC raw prior =>
     intro i row
     have permitted := permitted_at row atPC
-    have kept : untouched i op = true := by cases op <;> first | exact permitted | contradiction
-    obtain ⟨changed,known,outside⟩ := WordInputs.untouched_on_edge kept _
-    exact (Range.reference_writes raw known i outside).trans (prior i row)
+    have kept : (written true op).any (fun changed => !changed.contains i) := by
+      cases op <;> first | exact permitted | contradiction
+    obtain ⟨changed,known,outside⟩ := written_on_edge kept _
+    exact (reference_writes raw known i outside).trans (prior i row)
   | @call proc start pc s name types args windows yes no values parents callee ret returned ok
       _ atPC prepared found _ _ prior child =>
     intro i row

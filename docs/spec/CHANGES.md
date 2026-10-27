@@ -1,5 +1,37 @@
 # Specification changes
 
+## 0.1-draft.23 - contract revision 22
+
+Core now admits an unrelated literal or repeated read-only scalar across shared
+field/word reads and borrowed equality/comparison when the complete checked
+forwarding closure preserves its value and occupancy on both ordinary exits.
+Shared reads write their destination; comparisons conservatively include both
+operands and the result. A selected scalar write on either exit still rejects,
+even when it restores a known value. Existing valid programs need no migration;
+some previously refused calls now qualify under this body-dependent rule.
+
+VC-007, VC-012 and VC-016 distinguish source admission, reference-slot preservation
+and the local comparison initialization/restoration lemma. The latter preserves
+outside caller slots but does not prove the complete key-lowering pass, native
+emission or provider behavior. Native scalar selection, the host ABI, byte-window
+exclusions and direct trusted foreign-leaf requirements remain unchanged.
+Surface gains no syntax, connector or host grant; S-OWNER-004 remains intact.
+
+The source composition preserves public `3865a52f` and the six accepted `7add70ce`
+postimages. A maintained refusal-edge write fixture accompanies the existing
+borrowed-read positive. The 186 existing source rows and 63 fixture objects stay
+in order; four inspected paths and two admission rows bring the totals to 190
+and 65. The original joined `0fe285dc` qualification remains distinct from this
+composition; its eleven ordered-library/docs/consumer paths are excluded.
+
+The composed source builds `vive` and `nativeC` with pinned Lean 4.19.0. Both
+added source-admission fixtures pass. The existing scalar-inputs replay passes
+with GCC 13.3 at `-O2` under fail-stop ASan/UBSan. The replay records 15 reference
+observations, 35 export requests including 16 expected refusals, and 141 native
+assertion calls including five borrowed comparisons. This is finite functional
+evidence, separate from the original qualification, general native refinement,
+Surface execution, broad conformance and timing.
+
 ## 0.1-draft.22 - contract revision 21
 
 Core's reviewed release adds private anchored field wrappers and exact direct
@@ -417,3 +449,5 @@ Interface review at `8c8a9d89ce1eaacb0ff9aa3389e69d6728990290`: Reviewed exact8c
 Interface review at `7a19ccbd7decb5da5a29138df4809650a6aff026`: Reviewed the six-path a905 cursor split on public e79, composed at 7a19ccbd. The state and eight operations move unchanged into Compaction/Cursor; the existing module retains all laws and the checked finishing loop, with explicit imports for proof clients and the Vive umbrella. Register one source path for186 sources/63 unchanged fixtures. Preserve all185 prior inventory objects, all S-OWNER004 text, helper profile/evidence metadata and D22/C21. Existing26 API declarations, four C units and16 reference outcomes per arm retain their original8c8a/6233 qualification scope. No new compiler build, Audit, broad suite or timing.
 
 Interface review at `bed41a498b4e28f0fb16295306db35940dd38336`: Reviewed the one-file df7 named-slot resolver change on public32ee, composed at bed41a49. The selected-slot continuation preserves first-match indices, types, floating precision and unknown-name/type diagnostics; numeric-index transfers retain their existing slotAt path. Read the three equivalence statements and recorded Lean output; full qualification accepted in14440 retains its original373b/df7 source and compiler-timing scope. Same D22/C21, all186 source-row objects and63 fixtures unchanged, with all S-OWNER004 text/profile/evidence data preserved. No new compiler build, Audit, native, broad suite or timing run.
+
+Interface review at `0bb230f5de71559f6539c6977e6b7a4137ca9a71`: Reviewed the exact six7add scalar postimages and maintained refusal-edge fixture on public3865, committed as0bb230f5. D23/C22 records admission across shared field/word reads and borrowed comparisons under the complete checked both-exit forwarding closure. Slot-history preservation and local comparison initialization/restoration remain separate from full key-lowering, native rendering and provider correctness. Original joined0fe qualification retains its own source; ordered-library changes are excluded. Preserved all186 prior source-row objects and63 fixtures; four inspected paths and two admission rows extend the totals to190/65. S-OWNER004, cursor/Check content and profile/evidence metadata remain intact; bounded composed-source execution is recorded separately.

@@ -4,6 +4,13 @@ import Vive.Values.Foreign
 
 namespace Vive.Values.ScalarInputs
 
+/-- Key lowering initializes the result of a structural comparison, then
+    passes both references and the result to the derived comparator. -/
+def written (ok : Bool) : Op → Option (List Nat)
+  | .readRef dst _ | .borrowField dst .. => some [dst]
+  | .relateRefs _ dst a b => some [a,b,dst]
+  | op => Range.writtenSlots ok op
+
 /-- The success footprint covers writes on either return edge. Unknown writes
     or passing the slot to another call prevent this certificate. -/
 def untouched (i : Nat) (op : Op) :=
@@ -25,7 +32,8 @@ abbrev Formal := String × Nat
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
       a != i || (formals.contains (name,j) && !windows.any (·.position == j))
-  | instr => keeps i instr
+  | .step op .. => (written true op).any fun changed => !changed.contains i
+  | _ => true
 
 def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
   (p.procs.find? (·.decl.name == key.1)).any fun proc =>
