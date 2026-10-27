@@ -882,16 +882,16 @@
     },
     {
       "path": "readme/humans-sign.png",
-      "bytes": 22922,
-      "sha256": "a305d31eb98bc62fb7bc84db4feedf6f1dbe6f029e020ee0b6fe0a90614e015b",
+      "bytes": 25568,
+      "sha256": "ad375ca254f989d408785332a759850c9b5990f2438b8e5bc6096116a2c786f6",
       "width": 640,
       "height": 220,
       "frames": 1
     },
     {
       "path": "readme/humans-sign.svg",
-      "bytes": 25455,
-      "sha256": "bc8b1a6a9dfc4179549df76727af1b7b69635de6de4c32a6106d7260df2efb5b"
+      "bytes": 35350,
+      "sha256": "441f58e36ddbd6fe735de32415a877bed84cc5505df71cb7260fd2bc280be260"
     },
     {
       "path": "readme/vive-readme-dark.gif",
@@ -1659,8 +1659,8 @@
     },
     {
       "path": "voice.json",
-      "bytes": 1750,
-      "sha256": "bd3055f25d0aad43f6f07b90ee86f19d3bc8fac5e924812545994f65eec71952"
+      "bytes": 1770,
+      "sha256": "efdc02c68d18f6780da3599c70ee74320299274ec00985e4d8977a1f6a4033c3"
     }
   ],
   "source": "Approved Golden Swing raster identity; hybrid SVG lockups with outlined lettering; native vector mini-icons; browser-composed GitHub assets",

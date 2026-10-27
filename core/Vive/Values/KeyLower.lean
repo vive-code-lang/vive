@@ -48,6 +48,11 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.foreignSymbol.isSome then
     return { d with name := instanceName at_, args := d.args.map concrete }
+  -- The checker elaborates a map body from its declaration after linking the mapper.
+  if let some spec := d.byteMap then
+    return { d with
+      name := instanceName at_
+      byteMap := some { spec with mapper := instanceName ⟨spec.mapper, []⟩ } }
   let slot := fun i => d.slots[i]!.name
   let mut locals := d.locals.map concrete
   let mut labels := []
@@ -108,7 +113,6 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     for words in words do body := body.push { line with words, resolvedCall := none }
   return { d with
     name := instanceName at_
-    byteMap := d.byteMap.map fun spec => { spec with mapper := instanceName ⟨spec.mapper, []⟩ }
     params := []
     keyParams := []
     orderParams := []
