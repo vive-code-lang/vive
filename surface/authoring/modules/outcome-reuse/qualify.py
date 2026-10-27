@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--selected-core', action='store_true', help='qualify the later conditional-select Core controls only')
     args = parser.parse_args()
     out = args.artifacts.resolve();out.mkdir(parents=True, exist_ok=False)
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
@@ -30,8 +31,9 @@ def main():
     env = {**os.environ, 'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
     corpus = json.loads((HERE/'cases.json').read_text())
     cases = corpus['cases']
+    arms = ('core-selected-modular', 'core-selected-flat') if args.selected_core else ARMS
     report = dict(status='running', passed=False, protocol_commit='634cbfc5',
-        core_tools_built_from=args.core_tools_built_from, reference={}, native={}, controls=[])
+        core_tools_built_from=args.core_tools_built_from, reference={}, native={}, controls=[], arms=list(arms))
 
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
@@ -70,8 +72,8 @@ def main():
         report['source_state_start'] = state()
         report['git_base'] = report['source_state_start']['commit']
         report['compiler'] = run('cc-version',[cc,'--version']).splitlines()[0]
-        report['source_paths'] = [p.relative_to(ROOT).as_posix() for arm in ARMS for p in sorted((HERE/arm).glob('*.vive'))]
-        for arm in ARMS:
+        report['source_paths'] = [p.relative_to(ROOT).as_posix() for arm in arms for p in sorted((HERE/arm).glob('*.vive'))]
+        for arm in arms:
             for client in range(1,9):
                 selected = [c for c in cases if c['client']==client]
                 source = HERE/arm/f'client{client}.vive'
@@ -98,10 +100,15 @@ def main():
                             rows.append(dict(id=case['id'],observed=observed))
                         report['native'][name] = rows
                     save()
-        changed=out/'wrong-helper';shutil.copytree(HERE/'core-modular',changed)
+        changed=out/'wrong-helper';shutil.copytree(HERE/('core-selected-modular' if args.selected_core else 'core-modular'),changed)
         library=changed/'library.vive';text=library.read_text()
-        assert text.count('  set second cleanup')==1
-        library.write_text(text.replace('  set second cleanup','  set first cleanup\n  set second primary'))
+        if args.selected_core:
+            old='  select.eq second flags 3 cleanup 0'
+            assert text.count(old)==1
+            library.write_text(text.replace(old,'  select.eq first flags 3 cleanup first\n  select.eq second flags 3 primary 0'))
+        else:
+            assert text.count('  set second cleanup')==1
+            library.write_text(text.replace('  set second cleanup','  set first cleanup\n  set second primary'))
         path=changed/'client1.vive'
         run('wrong-helper-check',[CORE/'.lake/build/bin/vive','check',path])
         case=next(c for c in cases if c['id']=='client1-3-2-6')

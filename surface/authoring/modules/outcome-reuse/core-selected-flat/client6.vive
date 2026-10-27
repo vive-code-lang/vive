@@ -1,0 +1,13 @@
+import storage
+proc run in flags:word primary:word cleanup:word tag?:word first?:word second?:word ok = tag first second err =
+  le flags 3 else failed
+  le primary 7 else failed
+  le cleanup 7 else failed
+  set tag flags
+  select.eq first flags 0 5 primary
+  select.eq first flags 2 cleanup first
+  select.eq second flags 3 cleanup 0
+  return ok
+failed:
+  return err
+end
