@@ -1,4 +1,4 @@
-import Vive.Standard
+import Vive.Std.Model
 import Vive.Optimize.Flow
 
 /-! Conditional constant propagation on an already admitted procedure.
