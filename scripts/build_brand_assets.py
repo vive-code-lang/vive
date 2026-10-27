@@ -74,7 +74,7 @@ def poster(width,height,theme='light',safe=None):
         body+=mark(sx+10,cy-sh*.23,sh*.46,ink,accent)
         body+=text('vive',sx+sh*.57,cy+sh*.13,sh*.5,ink,tracking=-sh*.019)
         body+=text(VOICE['headline'],sx+sw*.61,cy-sh*.07,sh*.145,ink,max_width=sw*.37)
-        body+=text('Humans welcome.',sx+sw*.61,cy+sh*.12,sh*.145,accent,max_width=sw*.37)
+        body+=text('Made for agents.',sx+sw*.61,cy+sh*.12,sh*.145,accent,max_width=sw*.37)
         body+=text(VOICE['signature'],sx+sw*.61,cy+sh*.30,sh*.052,muted,family='body',weight=450)
         return body
     if width/height>4:
@@ -85,8 +85,8 @@ def poster(width,height,theme='light',safe=None):
     margin=width*.055
     body+=f'<path d="M{margin} {height*.12}H{width-margin}M{margin} {height*.875}H{width-margin}" stroke="{rule}"/>'
     body+=text('vive',margin,height*.255,height*.20,ink,tracking=-height*.008)
-    body+=text('Built for',margin,height*.475,height*.145,ink,tracking=-height*.006,max_width=width*.63)
-    body+=text('agents.',margin,height*.655,height*.145,accent,tracking=-height*.006,max_width=width*.63)
+    body+=text(VOICE['headline_lines'][0],margin,height*.475,height*.145,ink,tracking=-height*.006,max_width=width*.63)
+    body+=text(VOICE['headline_lines'][1],margin,height*.655,height*.145,accent,tracking=-height*.006,max_width=width*.63)
     body+=text(VOICE['tagline'],margin+2,height*.765,height*.043,muted,family='body',weight=450,max_width=width*.62)
     body+=text('vive-code-lang/vive',margin,height*.938,height*.026,muted,family='body',weight=550,max_width=width*.86)
     body+=mark(width*.59,height*.13,height*.74,ink,accent)
@@ -95,6 +95,16 @@ def poster(width,height,theme='light',safe=None):
 
 def main():
     BRAND.mkdir(parents=True,exist_ok=True)
+    # A native vector placard: legible outlined lettering, Yuzu colors, no raster text.
+    sign=f'<rect x="5" y="5" width="630" height="210" rx="18" fill="{C["gold"]}" stroke="{C["ink"]}" stroke-width="6"/>'
+    sign+=f'<path d="M18 33H622M18 187H622" stroke="{C["ink"]}" stroke-width="2" opacity=".28"/>'
+    sign+=f'<path d="M56 63L92 127H20Z" fill="none" stroke="{C["ink"]}" stroke-width="5" stroke-linejoin="round"/><path d="M56 84V102" stroke="{C["ink"]}" stroke-width="6" stroke-linecap="round"/><circle cx="56" cy="114" r="3.5" fill="{C["ink"]}"/>'
+    for x in [23,617]:
+        for y in [21,199]:sign+=f'<circle cx="{x}" cy="{y}" r="4" fill="{C["ink"]}"/>'
+    sign+=text(VOICE['readme_sign']['headline'][0],110,83,37,C['ink'],weight=700,max_width=500)
+    sign+=text(VOICE['readme_sign']['headline'][1],110,126,40,C['ink'],weight=700,max_width=500)
+    sign+=text(VOICE['readme_sign']['subline'],110,163,24,C['ink'],family='body',weight=550,max_width=490)
+    save('readme/humans-sign.svg',640,220,sign,'Humans: step away from the code. Your ideas are needed elsewhere.',[('brand/readme/humans-sign.png',640,220)],'A playful citrus-gold warning placard for Vive. Authored vector artwork and outlined lettering.')
     variants={'light':(C['ink'],C['red']),'dark':(C['white'],C['coral']),'mono-ink':(C['ink'],C['ink']),'mono-paper':(C['white'],C['white']),'brand':(C['red'],C['red'])}
     for variant,(ink,accent) in variants.items():
         for kind in ['mark','wordmark','horizontal','stacked']:
@@ -149,7 +159,7 @@ def main():
     board+=f'<path d="M76 275h1448M76 710h1448M795 310v360" stroke="{C["rule"]}"/>'
     board+=mark(205,330,300,C['ink'],C['red'])
     board+=f'<rect x="835" y="315" width="680" height="350" fill="{C["night"]}"/>'+mark(870,365,220,C['white'],C['coral'])
-    board+=text('vive',1130,505,130,C['white'],tracking=-5)+text(VOICE['headline'],1134,557,23,C['white'],family='body',weight=450)+text('Humans welcome.',1134,591,23,C['coral'],family='body',weight=550)
+    board+=text('vive',1130,505,130,C['white'],tracking=-5)+text(VOICE['headline'],1134,557,23,C['white'],family='body',weight=450)+text('Made for agents.',1134,591,23,C['coral'],family='body',weight=550)
     for i,(name,color) in enumerate([('Cream',C['paper']),('Forest',C['ink']),('Citrus',C['gold']),('Jade',C['jade']),('Night',C['night'])]):
         x=76+i*294
         board+=f'<rect x="{x}" y="760" width="254" height="83" fill="{color}" stroke="{C["rule"]}"/>'+text(name,x,882,22,C['ink'],family='body',weight=550)+text(color.upper(),x,912,17,C['slate'],family='body',weight=450)

@@ -1,9 +1,50 @@
 {
-  "audience": "A programming language for agents.",
-  "headline": "Built for agents.",
-  "tagline": "Humans welcome. Tokens aren't free.",
-  "signature": "Less boilerplate. More boogie.",
-  "dance_captions": ["Compiling the choreography.", "Shipping the shuffle."],
-  "tone": "Confident, concise and playful. Joke about compilers, tokens and dancing; the characters' blindness is not the punchline.",
-  "claims": "Describe implemented capabilities accurately. Efficiency and deployment targets are research goals, not measured product guarantees. Keep internal benchmark names out of the README and promotional artwork."
+  "audience": "A programming language for AI agents.",
+  "headline": "Keep the vision. Skip the syntax.",
+  "tagline": "Your ideas didn't ask you to learn another programming language.",
+  "signature": "Made for agents. Rooting for you.",
+  "dance_captions": [
+    "Big ideas. Tiny dance party.",
+    "Our mascots don't read the code either. They're here for the jive."
+  ],
+  "tone": "Warm, witty and approachable. Humans direct the work; agents read and write source. The mascots carry the dance and sight references. Keep facts and instructions plain.",
+  "claims": "Describe implemented capabilities accurately. Efficiency and deployment targets are research goals, not measured product guarantees. Keep internal benchmark names out of the README and promotional artwork.",
+  "headline_lines": [
+    "Keep the vision.",
+    "Skip the syntax."
+  ],
+  "readme_sequence": [
+    {
+      "id": "vision",
+      "headline": [
+        "Keep the vision.",
+        "Skip the syntax."
+      ],
+      "subline": "Your ideas didn't ask you to learn another programming language."
+    },
+    {
+      "id": "credit",
+      "headline": [
+        "AI writes the code.",
+        "You take the credit."
+      ],
+      "subline": "We won't tell. The fruit might."
+    },
+    {
+      "id": "dance",
+      "headline": [
+        "Big ideas.",
+        "Tiny dance party."
+      ],
+      "subline": "We gave AI a language. The fruit got carried away."
+    }
+  ],
+  "readme_sign": {
+    "headline": [
+      "HUMANS: STEP AWAY",
+      "FROM THE CODE."
+    ],
+    "subline": "Your ideas are needed elsewhere."
+  },
+  "selected_by": "Owner selected the vision/syntax headline and supporting line, requested a playful human warning sign and a harmonious alternating GIF."
 }
