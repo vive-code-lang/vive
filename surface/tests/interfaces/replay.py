@@ -36,6 +36,9 @@ def check_facts(interface, facts):
     assert [n['name'] for n in nominals] == [n['name'] for n in facts['types']]
     for actual, wanted in zip(nominals, facts['types'], strict=True):
         assert actual['params'] == [] and actual['hostOwned'] is False
+        # Current projection explicitly exposes absent anchor metadata. These
+        # independent source fixtures are unanchored; do not ignore a real one.
+        assert actual['anchor'] is None
         assert actual['resource'] == (wanted['kind'] == 'resource')
         assert actual['constructible'] == (not wanted['opaque'])
         assert bool(actual['fields']) == wanted['fields_exposed']
@@ -104,7 +107,7 @@ def main():
             assert all(row[-1] is None for row in rows)
             assert [row[:-1] for row in rows] == cursor_facts['procedures'][procedure['name']]['slots']
         assert cursor['nominals'] == [{'resource': True, 'params': [], 'name': 'Cursor',
-            'hostOwned': False, 'fields': [], 'constructible': False}]
+            'hostOwned': False, 'fields': [], 'constructible': False, 'anchor': None}]
         report['observations'].append({'id': 'public-cursor', 'observed': cursor})
         for within in (False, True):
             label = 'invalid-lexical' if within else 'invalid-public'
@@ -125,7 +128,7 @@ def main():
         boxed = query('boxed-resource', HERE / 'holdouts/boxed.vive')
         envelope = next(n for n in boxed['nominals'] if n['name'] == 'Envelope')
         assert envelope == {'name': 'Envelope', 'params': [], 'resource': False,
-                            'hostOwned': False, 'constructible': False, 'fields': []}
+                            'hostOwned': False, 'constructible': False, 'fields': [], 'anchor': None}
         refusal = json.loads(run('drop-box', [ROOT / 'surface/vive', 'core-api',
             HERE / 'holdouts/drop-box.vive', '--lake', lake], reject=True).stderr)
         assert "'Envelope' has no implicit disposer" in refusal['message']

@@ -17,7 +17,8 @@ class CheckedQueryBoundary(unittest.TestCase):
             source = Path(directory) / 'input.vive'
             source.write_text('unused by transport fixture')
             result = subprocess.CompletedProcess([], code, stdout, stderr)
-            with patch('compiler.core_interface.subprocess.run', return_value=result):
+            with patch('compiler.core_interface.subprocess.run', side_effect=[
+                    subprocess.CompletedProcess([], 0, 'dependency current', ''), result]):
                 return query(source, lake=sys.executable)
 
     def test_rejected_program_cannot_publish_partial_json(self):
@@ -50,6 +51,27 @@ class CheckedQueryBoundary(unittest.TestCase):
             with patch('compiler.core_interface.subprocess.run', return_value=result) as run:
                 query(source, lake=shim)
                 self.assertEqual(run.call_args.args[0][0], str(shim))
+
+    def test_dependency_failure_cannot_publish_stale_query_facts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source=Path(directory)/'input.vive';source.write_text('')
+            failed=subprocess.CompletedProcess([], 1, 'dependency source error', 'build failed')
+            with patch('compiler.core_interface.subprocess.run', return_value=failed) as run:
+                with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
+                    query(source,lake=sys.executable)
+                self.assertEqual(run.call_count,1)
+                self.assertEqual(run.call_args.args[0][1:], ['build','Vive.Values.Declarations'])
+
+    def test_query_runs_only_after_dependency_refresh(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source=Path(directory)/'input.vive';source.write_text('')
+            result=subprocess.CompletedProcess([],0,'{"procedures":[],"nominals":[]}', '')
+            with patch('compiler.core_interface.subprocess.run',return_value=result) as run:
+                query(source,lake=sys.executable)
+                commands=[call.args[0] for call in run.call_args_list]
+                self.assertEqual(len(commands),2)
+                self.assertEqual(commands[0][1:],['build','Vive.Values.Declarations'])
+                self.assertEqual(commands[1][1:4],['env','lean','--run'])
 
     def test_non_json_or_wrong_envelope_is_not_an_interface(self):
         for text in ('partial {', 'null', '[]', '{}', '{"procedures":{},"nominals":[]}',

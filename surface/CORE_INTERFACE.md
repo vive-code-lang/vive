@@ -248,3 +248,16 @@ up to four distinct result slots (tag plus payloads), with inactive words zero a
 all outputs untouched on a trap. The [three-cause corpus](tests/structured/three-causes/README.md)
 keeps its actual tool provenance. No borrowed/resource interface or Core-library
 multi-payload output is added; owned outcomes retain one owner plus one scalar.
+
+The declaration query first runs Lake's incremental `Vive.Values.Declarations`
+build. `lake env lean --run` alone does not refresh imported compiled modules;
+after a Core structure-layout change, a stale projection can report incorrect
+occupancy facts. A failed dependency build publishes no interface. This refresh
+adds development-tool work; it does not freeze the selected library source or
+replace final linked Core admission. Native tools remain separately built.
+
+The [separate query refresh replay](../docs/spec/results/surface-query-refresh.json)
+retains four declaration views, two later holdouts, four refusals and four
+mutation controls after the dependency refresh. The source facts stay unchanged;
+current unanchored nominal fixtures additionally require explicit `anchor: null`
+metadata. This is checked declaration evidence, not native execution.

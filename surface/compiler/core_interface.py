@@ -28,15 +28,19 @@ def query(source, *, within=False, lake=None):
         arguments += ['--', '--within']
     arguments.append(source)
     env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
-    result = subprocess.run([str(arg) for arg in arguments], cwd=CORE, env=env,
-                            capture_output=True, text=True, timeout=120)
-    if result.returncode:
-        # A failed check must never publish a partial declaration summary.
-        # Lean also reports missing modules and source errors on stdout.
-        diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
-                               (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
-        diagnostic = diagnostic or f'process exited with status {result.returncode}'
-        raise RuntimeError(f'Core declaration query rejected the program:\n{diagnostic}')
+    # `lake env lean --run` does not rebuild imported oleans. After a Core
+    # structure changes, a stale declaration projection can misread its fields.
+    # Let Lake refresh this exact query dependency before publishing any facts.
+    stages = [('dependency build failed', [executable, 'build', 'Vive.Values.Declarations'], 600),
+              ('rejected the program', arguments, 120)]
+    for failure, command, timeout in stages:
+        result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
+                                capture_output=True, text=True, timeout=timeout)
+        if result.returncode:
+            diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
+                                   (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
+            diagnostic = diagnostic or f'process exited with status {result.returncode}'
+            raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
     try:
         interface = json.loads(result.stdout)
     except (ValueError, RecursionError) as error:
