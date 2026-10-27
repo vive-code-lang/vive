@@ -1,0 +1,21 @@
+{
+  "scope": "Real browser sampling of the mascot region at 250ms intervals; frame timing is separately checked in theme-assets.json. This is not a browser FPS benchmark.",
+  "reports": [
+    {
+      "engine": "chromium",
+      "version": "149.0.7827.55",
+      "samples": 12,
+      "changedAdjacentSamples": 11,
+      "reducedMotion": "dark static poster selected",
+      "errors": []
+    },
+    {
+      "engine": "firefox",
+      "version": "151.0",
+      "samples": 12,
+      "changedAdjacentSamples": 11,
+      "reducedMotion": "dark static poster selected",
+      "errors": []
+    }
+  ]
+}

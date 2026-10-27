@@ -17,7 +17,8 @@
     "control": "#938873",
     "scrollbar": "#9B8D5F",
     "error": "#B13B3D",
-    "success": "#806000"
+    "success": "#806000",
+    "readme_canvas": "#FFF9DD"
   },
   "dark": {
     "canvas": "#171719",
@@ -35,6 +36,7 @@
     "control": "#7F7B72",
     "scrollbar": "#817B6E",
     "error": "#DF9290",
-    "success": "#F8CE46"
+    "success": "#F8CE46",
+    "readme_canvas": "#101114"
   }
 }

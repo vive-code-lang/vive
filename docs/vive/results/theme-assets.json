@@ -104,7 +104,7 @@
     },
     {
       "path": "assets/brand/readme/vive-readme-light.gif",
-      "frames": 58,
+      "frames": 120,
       "canvas": "#FFF9DD"
     },
     {
@@ -205,14 +205,34 @@
     {
       "path": "assets/brand/readme/vive-readme-dark.png",
       "frames": 1,
-      "canvas": "#171719"
+      "canvas": "#101114"
     },
     {
       "path": "assets/brand/readme/vive-readme-dark.gif",
-      "frames": 58,
-      "canvas": "#171719"
+      "frames": 120,
+      "canvas": "#101114"
+    }
+  ],
+  "readme_motion": [
+    {
+      "path": "assets/brand/readme/vive-readme-light.gif",
+      "frames": 120,
+      "frame_ms_min": 120,
+      "frame_ms_max": 130,
+      "duration_ms": 15010,
+      "bytes": 4566380,
+      "loop_seam_moves": true
+    },
+    {
+      "path": "assets/brand/readme/vive-readme-dark.gif",
+      "frames": 120,
+      "frame_ms_min": 120,
+      "frame_ms_max": 130,
+      "duration_ms": 15010,
+      "bytes": 3850061,
+      "loop_seam_moves": true
     }
   ],
   "manifest_files": 236,
-  "scope": "Known retired UI hex values absent; exported canvas pixels checked on each GIF frame; production manifest hashes match. Approved mascot natural colors are retained. Not a full perceptual or accessibility audit."
+  "scope": "Known retired UI hex values absent; exported canvas pixels and README timing/pose changes checked on every GIF frame; production manifest hashes match. Approved mascot natural colors are retained. Not a full perceptual or accessibility audit."
 }

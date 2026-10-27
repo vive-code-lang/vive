@@ -282,7 +282,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
       ("typed_symbol", toJson (typedSymbol root)), ("mode", toJson root.mode), ("receiver", toJson root.receiver),
       ("allocation_free", toJson allocationFree),
       ("slots", toJson (args.map (slotJson root.decl)))]
-  let manifest := Lean.Json.mkObj [("profile", toJson "experimental-nominal-rust-owned-fault-free-no-send"),
+  let manifest := Lean.Json.mkObj [("profile", toJson "experimental-nominal-rust-owned-fault-free"),
     ("status", Lean.Json.mkObj [("no_transfer", toJson (0 : Nat)), ("worker_err", toJson (1 : Nat)), ("worker_ok", toJson (2 : Nat))]),
     ("owners", toJson ownerJson), ("hosts", toJson hostJson), ("methods", toJson methodJson)]
   return [("own_layout.h", "#include \"values.h\"\n#include <string.h>\n" ++ header ++ "\n"),

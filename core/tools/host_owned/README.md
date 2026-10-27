@@ -20,6 +20,11 @@ checked formal. `method OWNER NAME PROC RECEIVER` selects a procedure and either
 its receiver slot or `-` for an associated function. See the independent Queue
 and Pair [source/config](../../examples/host_owned/owners.api).
 
+The owning profile rejects reachable floating arithmetic and numeric conversions,
+including operations in helpers, because its outcomes do not return all incoming
+custody when the caller's floating environment is unsupported. Bit-only floating
+operations remain admitted; uncalled procedures do not affect admission.
+
 Each metadata row is
 `VIVE_TYPE CANONICAL_DECLARING_FILE RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL`.
 The declaring path is the canonical file containing `opaque VIVE_TYPE`; an
@@ -51,8 +56,9 @@ This recipe uses a new example Value type containing String and Vec. Its provide
 owns allocation/drop, while all container algorithms remain the ordinary Vive
 source. Commands below target the current x86_64 Linux little-endian ELF profile;
 they are not a cross-target geometry or ABI guarantee. Use one Rust/C target
-and provider artifact for the entire build. The maintained placement and this
-new standalone example require their own build qualification before adoption.
+and provider artifact for the entire build. The maintained recipe passes ordinary
+and generated-C ASan/UBSan builds on that target; Rust hosts and providers were
+compiled without sanitizer instrumentation.
 
 ```sh
 out=$(mktemp -d)
