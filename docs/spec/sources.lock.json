@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
+  "reviewed_commit": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -343,7 +343,7 @@
       "path": "core/Vive/BitCount.lean"
     },
     {
-      "path": "core/Vive/Values/ShiftRuns.lean"
+      "path": "core/Vive/Values/Optimize/ShiftRuns.lean"
     },
     {
       "path": "core/Vive/Values/VacantSuffix.lean"
@@ -358,5 +358,5 @@
       "path": "core/std/deque_into_iter.vive"
     }
   ],
-  "review_reason": "Reviewed the actual published owning+9800+Surface join at 942f474a. Core review includes nominal owning grants/disposal, distinct no-transfer and worker outcomes, synchronous bytes and receiver loans, reachable floating-control refusal, scalar byte-access footprints, indexed reachability, entry-scoped table diagnostics and native proof imports. Typed clz/ctz, certified fresh literal puts, checked shift loops and ordinary deque iteration retain their separate reference/native boundaries. All 105 prior sources remain, with six owning and seven storage/library dependencies for 118. The combined draft.13/contract12 preserves the published Result-local rules and their actual 6362fac replay provenance, prior matching reports and theme. Four named maintained admission cases pass using the qualified 69631105 compiler whose non-specification Core postimages match this published source. No new broad runtime, sanitizer, application, refinement or timing claim; adjacent dynamic windows remain a later source review."
+  "review_reason": "Reviewed exact source 65f3d55f, the prepared source-only join over published 0ea258e0. It retains published adjacent-window source 154530a8, fresh-slot/bit-count, owning floating refusal, byte effects, table preparation and proof imports. Both optimizer bodies are unchanged R100 moves; Native differs only in their two import paths, and the current ShiftRuns inventory/link moves with them. All 118 source identities remain represented by one path remap. Draft.14 / contract 13 records structural matching-cut sibling admission, retained non-prefix guard premises, unchanged refusal/restoration boundaries and the existing split source fixture. The qualified dfd09d1d checker accepts its four procedures; retained owner R100 output comparisons cover 18 identical C files, without a new Sync compiler or runtime campaign. Surface Result-local rules and their replay at 6362fac retain their original provenance. The newer named-outcome contract update and CLI extraction are separate checkpoints."
 }
