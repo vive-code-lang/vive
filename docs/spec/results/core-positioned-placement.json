@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "profile": "positioned-compaction-and-owning-placement",
+  "status": "bounded-component-qualification",
+  "reviewed_source": "974aff770686f594026f70981fb2745010ceeda3",
+  "qualified_core_source": "ea69c88103dd1647d29b688e063d66694920b672",
+  "core_tree_equal_qualified_source": true,
+  "scope": "Manual source review, retained producer qualifications and one focused Sync source-admission check; no general C/Rust refinement, application acceptance or fresh Sync native campaign.",
+  "source_paths": [
+    "core/Vive/Values/Compaction.lean",
+    "core/Vive/Values/Run.lean",
+    "core/Vive/Values/OutputPlacement.lean",
+    "core/Vive/Values/HostOwnedExport.lean",
+    "core/Vive/Values/RemainingBounds.lean",
+    "core/tools/host_owned/render_rust.py",
+    "core/tools/host_owned/PROVIDER.md"
+  ],
+  "positioned": {
+    "semantics": "Checked start within initialized length; earlier prefix and original backing/capacity retained; refusal preserves complete frame and allocator memory.",
+    "model_results": [
+      "startAt_contents",
+      "startAt_kept_size",
+      "startAt_next_split",
+      "finish_removed",
+      "startAt_extent",
+      "Reference.compactOpen_at"
+    ],
+    "zero_based_certificate": "Only exact literal-zero openings retain the existing CursorBounds certificate.",
+    "source_admission": {
+      "tool_provenance": "Producer-qualified ea69 exported vive path; no independent ELF/environment seal",
+      "exit": 0,
+      "stdout": "checked 21 typed procedures",
+      "fixture": "core/bench/positioned-compaction/probe.vive",
+      "new_build_or_native_run": false
+    },
+    "native_scope": "Original producer-owned positioned/nested-owner fixtures retain payload identities, survivor/drop order, explicit settlement, refusal and backing/capacity observations; this summary is not a new replay."
+  },
+  "owning_placement": {
+    "original_final_source": "a4f90656edfe827218974729aad0e7d1c2b8dddd",
+    "original_runtime_join": "29a2cfb463fc899eb8b53dd8bed9e7193a7a669c",
+    "current_correspondence_source": "ea69c88103dd1647d29b688e063d66694920b672",
+    "recorded_methods": 128,
+    "recorded_slots": 255,
+    "recorded_complete_products": 164,
+    "recorded_recursive_control_products": 6,
+    "producer_correspondence": "All selector streams and complete C/header/manifest/geometry/Rust products match. Geometry receipts reused only after geometry source, manifest and input metadata matched; Rust rendering rerun.",
+    "original_runtime_scope": "Producer-owned owner/control, Queue/Pair, Packet and Slot ordinary/native-C ASan/UBSan gates; later equal generated products reuse those observations. Rust/provider code was uninstrumented.",
+    "boundaries": [
+      "Private typed head only; raw staging/preflight remains.",
+      "Fresh success-only word/nominal-host outputs require conservative bounded analysis and actual ABI filtering.",
+      "Only opaque hostInput is resident; native controls, words, loans and byte descriptors retain staging.",
+      "Unsupported, recursive and exhausted analyses preserve staging.",
+      "Slot InvalidState performs no C call or transfer; ordinary Refused may consume inputs; complete exit occupancy commits before scalar publication.",
+      "Unpin/move validity does not prove equality of arbitrary address-observing callback traces."
+    ]
+  },
+  "remaining_bytes": {
+    "qualified_source": "ea69c88103dd1647d29b688e063d66694920b672",
+    "source_corpus_requests": 1655,
+    "accepted": 526,
+    "refused": 1129,
+    "sole_changed_export": "ports/ffmpeg/png_encode.vive:png_encode_row",
+    "recorded_reference_frames": 1248,
+    "recorded_native_frames_per_compiler": 3744,
+    "toolchains": [
+      "Clang",
+      "GCC"
+    ],
+    "recorded_historical_products_reproduced": 80,
+    "recorded_abi_control_arms": 8,
+    "recorded_complete_abi_cases_per_arm": 282,
+    "recorded_gcc_sanitized_png": {
+      "stock_and_independent_images": 130,
+      "FATE_encodes": 78,
+      "refusals": 9
+    },
+    "model_boundary": "Measured extent, ordered cursor and checked subtraction/width comparisons; joins intersect and calls invalidate affected facts on both exits. Reachable-reference extent/load/oversized-store results do not prove native rendering.",
+    "retained_measurements": "Timing and compiler-cost records remain in core/bench/optimizer/remaining-bounds at their original source/toolchain cohorts; no new timing claim."
+  },
+  "limitations": [
+    "Counts and native outcomes are retained producer records; raw per-command/runtime evidence remains with the original qualification, not recreated by this summary.",
+    "The original finite placement compiler-cost study retains its short shared-export regression; no zero compiler-cost claim.",
+    "Native renderer/compiler, allocator, provider validity, Rust value/lifetime and address-observer behavior remain separate boundaries.",
+    "No generated Surface resource connector, cleanup, full-DB Rust win, production acceptance or overall performance claim.",
+    "Existing owning-host and Surface replay reports keep their original Git bases and are not relabeled as this source."
+  ]
+}
