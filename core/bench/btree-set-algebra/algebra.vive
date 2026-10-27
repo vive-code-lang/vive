@@ -359,3 +359,102 @@ bad_left:
 miss:
   return err
 end
+
+private proc mix_hint in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> pos:BTreeSetAlgebra<AlgebraKey>@a&b h:word ok = err =
+  locals lo:word hi:word
+  call btree_set_algebra_size_hint<AlgebraKey> a b pos lo hi ?
+  mul h h 33
+  add h h lo
+  mul h h 33
+  add h h hi
+  return ok
+end
+
+private proc hint_scan in a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> op:word each:word result?:word ok = result err =
+  locals pos:BTreeSetAlgebra<AlgebraKey>@a&b held:ref<AlgebraKey> h:word
+  call open_kind a b op pos ?
+  set h 7
+  call mix_hint a b pos h else bad
+next:
+  call btree_set_algebra_next<AlgebraKey> a b pos held else done
+  call fold held h else bad_item
+  drop held
+  eq each 0 -> next size
+size:
+  call mix_hint a b pos h -> next bad
+done:
+  drop pos
+  set result h
+  return ok
+bad_item:
+  drop held
+bad:
+  drop pos
+  return err
+end
+
+# An actual client queries once on opening or after each yield. Both arms
+# construct and explicitly settle the same two sets of payload-owning keys.
+proc hint_client_run in n:word mode:word result?:word ok = result err =
+  locals kind:word op:word scenario:word each:word left:BTreeSet<AlgebraKey> right:BTreeSet<AlgebraKey> a:ref<BTreeSet<AlgebraKey>> b:ref<BTreeSet<AlgebraKey>> na:word nb:word a0:word b0:word sa:word sb:word tag:word reverse:word
+  divmod each kind mode 20 else bad
+  divmod scenario op kind 4 else bad
+  set na n
+  set nb n
+  set a0 0
+  set b0 1
+  set sa 2
+  set sb 2
+  eq scenario 0 -> make equal_test
+equal_test:
+  eq scenario 1 -> equal small_right_test
+equal:
+  set b0 0
+  jump make
+small_right_test:
+  eq scenario 2 -> small_right small_left_test
+small_right:
+  add nb n 31
+  shr nb nb 5
+  set b0 2
+  set sb 64
+  jump make
+small_left_test:
+  eq scenario 3 -> small_left touching
+small_left:
+  add na n 31
+  shr na na 5
+  set a0 2
+  set sa 64
+  set b0 0
+  jump make
+touching:
+  sub b0 n 1
+  mul b0 b0 2
+make:
+  set tag 1
+  set reverse 1
+  call build na a0 sa tag reverse left ?
+  set tag 2
+  set reverse 0
+  call build nb b0 sb tag reverse right else bad_left
+  ref.local a left
+  ref.local b right
+  call hint_scan a b op each result -> close release
+close:
+  drop b
+  drop a
+  call release_set right -> left_done left_done
+left_done:
+  call release_set left -> ok ok
+ok:
+  return ok
+release:
+  drop b
+  drop a
+  call release_set right -> bad_left bad_left
+bad_left:
+  call release_set left -> bad bad
+bad:
+  return err
+end
