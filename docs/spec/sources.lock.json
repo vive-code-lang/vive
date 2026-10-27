@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "907f86fc31419987f1704a661ccfbb053027a45a",
+  "reviewed_commit": "7b019a3e017e8723083cee1fbb08d8cb3eddb3e6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -599,7 +599,10 @@
     },
     {
       "path": "core/bench/optimizer/word-narrow/accumulators.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/Resolve.lean"
     }
   ],
-  "review_reason": "Reviewed all 15 a640/d2fa source postimages on current public 6d, composed at 907f86fc. Low-word local representation and guarded read-only counted loops are internal backend selections; source words, aliasable read-only views, scalar failed-prefix behavior and Surface support remain unchanged. Per-step representation, selected-load and iteration-schedule theorems remain separate from whole-procedure native and toolchain correctness. Preserve D23/C22, all 190 prior source-row objects and 65 fixtures, S-OWNER-005 and ordered-library metadata; append only the nine named modules and focused fixture/doc files for 199 sources. Original a640/d2fa qualification retains its own source and product scope. This companion adds no compiler, proof, native, broad-suite or timing run."
+  "review_reason": "Reviewed the exact three 5a791dfe checker-split postimages composed at 7b019a3e on public 248c8e5a. Check.Resolve exposes declaration, call-argument and instruction resolution helpers; complete withChecked custody, scalar-call, finite-instantiation, disposal and table admission remains separate. ByteCalls imports the resolver without the full checker. Ordinary source outcomes, Surface contracts and host ABI remain unchanged. Preserve D23/C22, all 199 previous source-row objects/order, all 65 fixture records and incoming Surface/strip/ordered/S-OWNER metadata; append only core/Vive/Values/Check/Resolve.lean for 200 sources. Prior source/API and qualification evidence remains separately scoped; this companion runs metadata refresh, generation and checks only."
 }

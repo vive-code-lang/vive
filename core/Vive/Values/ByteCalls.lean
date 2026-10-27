@@ -1,4 +1,4 @@
-import Vive.Values.Check
+import Vive.Values.Check.Resolve
 import Vive.Values.ByteRanges
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
