@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -278,2 +278,3 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-jpegls-sample decode RGB sample-interleaved JPEG-LS in Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+@@ -2085,2 +2086,3 @@
+     libsmbclient
++    libvive_jpegls_sample
+     libsnappy
+@@ -7371,2 +7373,4 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_jpegls_sample && { require libvive_jpegls_sample jpegls_sample_vive.h vive_jls_sample_layout -lvive_jpegls_sample;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_jpegls_sample_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+--- a/libavcodec/jpeglsdec.c
++++ b/libavcodec/jpeglsdec.c
+@@ -354,2 +354,6 @@
+ 
++#if CONFIG_LIBVIVE_JPEGLS_SAMPLE
++#include "jpegls_sample_adapter.h"
++#endif
++
+ int ff_jpegls_decode_picture(MJpegDecodeContext *s)
+@@ -484,2 +488,7 @@
+     } else if (ilv == 2) { /* sample interleaving */
++#if CONFIG_LIBVIVE_JPEGLS_SAMPLE
++        ret = jls_decode_sample_rows(s, state, zero, &decoded_height);
++        if (ret < 0)
++            goto end;
++#else
+         avpriv_report_missing_feature(s->avctx, "Sample interleaved images");
+@@ -487,2 +496,3 @@
+         goto end;
++#endif
+     } else { /* unknown interleaving */
