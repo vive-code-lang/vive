@@ -1,6 +1,6 @@
 # Private copyable outcome parameters
 
-This corpus is frozen before implementation. It proposes private, explicitly
+This corpus was frozen in `3d04356` before implementation. It covers private, explicitly
 typed parameters containing an existing scalar-payload `Result` or named outcome.
 A call copies the complete tag and payload before entering the callee; assigning
 the parameter cannot mutate the caller's value. Scalar domains and nominal
@@ -20,8 +20,34 @@ slice. The public word-only entry contract does not change. This is a foundation
 for reusable ordinary policy functions, not automatic resource finalization or
 a universal cleanup-error wrapper.
 
-Required later integration: call an outcome-accepting helper while an opaque
-owner is live, trap inside that helper, and preserve exactly one finalization in
-both strategies. Deliberately swap the two copied outcome arguments and alias
-parameter storage to the caller; independent results must detect the changes.
-Retain the explicit owner-policy client and count cold helper/setup cost.
+`replay.py` exercises all 176 frozen cases under both strategies through Core
+admission, reference execution, C emission and native O0/O2/sanitizers. Two
+admitted Core mutations swap the outcome arguments and alias the callee's
+parameter to its caller; the independent expectations detect both changes.
+`738ffa6` corrects one new diagnostic expectation to the existing `S_TYPE`
+refusal without changing accepted programs or the value oracle.
+
+`holdouts.py` adds later cases for mixed argument widths, repeated actuals,
+helper-local `?` returns, and six standalone System clients. These cases were
+written after implementation and are kept distinct from the frozen matrix.
+
+`owned.vive` factors the existing owner client into a checked-value helper and
+an ordinary error-combination helper. Run the existing owner replay with
+`--binding direct --outcome-helpers`: it retains the original thirteen-case
+oracle, including a trap inside the helper while the owner is live, exactly one
+finalization, error zero and both error causes. The resource finalizer still
+consumes explicitly before `join`; private value parameters transfer no custody.
+
+```sh
+python3 surface/tests/parameters/replay.py --lake /path/to/lake --cc clang \
+  --artifacts /tmp/vive-parameters --report /tmp/vive-parameters.json
+python3 surface/tests/parameters/holdouts.py --lake /path/to/lake --cc gcc \
+  --artifacts /tmp/vive-parameter-holdouts --report /tmp/vive-parameter-holdouts.json
+python3 surface/tests/resources/owned/replay.py --binding direct --outcome-helpers \
+  --lake /path/to/lake --cc clang --artifacts /tmp/vive-parameter-owners \
+  --report /tmp/vive-parameter-owners.json
+```
+
+These are finite behavior checks, not a native-correctness proof or token-gate
+pass. Retain the explicit owner-policy client and count helper/setup cost when
+comparing authoring forms.

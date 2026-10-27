@@ -282,19 +282,19 @@
       "surface/tests/parameters/",
       "Surface checkpoint"
     ],
-    "step": "Freeze private copyable-outcome parameter corpus; next implement without public ABI expansion",
-    "source_freeze_commit": "e8a06d8",
-    "core_tools_built_from": "5210dd2",
+    "step": "Private outcome parameters qualified; publish implementation/evidence and await paired spec handoff",
+    "source_freeze_commit": "3d04356",
+    "core_tools_built_from": "ea14fb5",
     "verified_this_checkpoint": [
-      "Direct provider:26 reference/78 native outcomes per Clang/GCC",
-      "101 unit groups",
-      "Direct client329 tokens; original460 including adapter; minimum2x gate still unmet"
+      "176 frozen cases under both strategies: 352 reference/1056 native observations per Clang/GCC",
+      "Live-owner policy refactor: 26 reference/78 native observations per Clang/GCC against unchanged thirteen-case oracle",
+      "106 unit groups; 50 earlier emissions and maps unchanged from 03a453b",
+      "Later holdouts per compiler: 24 reference/72 native observations and six standalone clients"
     ],
     "remaining": [
-      "Implement explicit private Result/named-outcome inputs with value snapshots",
-      "Run independent full-flow and owner-live helper-trap controls",
-      "Process pending read-only owner implementation review",
-      "Coordinate paired spec status after current Core inventory handoff"
+      "Publish cohesive implementation and retained evidence",
+      "Update paired specs after Core inventory handoff",
+      "Process pending optional read-only owner implementation review"
     ],
     "continue_after_checkpoint": true
   },
