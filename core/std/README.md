@@ -14,6 +14,8 @@ Packed byte-string keys store eight bytes per word. Their structural order match
 
 `byte_rows_within` tests whether every row lies in one allocation. It accepts an offset, capacity, row width, count and signed byte stride. Zero rows or zero width touch no bytes. For three five-byte rows beginning at byte 16 with stride −8, a 21-byte allocation suffices, and 20 bytes do not. [Source](strided_range.vive) · [Signed 128-bit reference](../bench/strided-range/check.c)
 
+`byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. It reads full eight-byte words inside the borrowed view and checks its final bytes individually. [Source](byte_search.vive) · [Guarded native comparison](../bench/byte-search/host.c)
+
 [Borrowed byte comparison](byte_order.vive) returns 0, 1 or 2 for less, equal or greater in unsigned lexicographic order. It compares complete eight-byte groups as big-endian words, then reads the tail one byte at a time. A proper prefix sorts before the longer input. The procedure allocates no storage. [Proofs and executable checks](../bench/byte-order/README.md)
 
 `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)
