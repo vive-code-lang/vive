@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "authoring-cost-experiments",
+  "phase": "private-outcome-inference-planning",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -286,27 +286,26 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tools/",
+      "surface/compiler/",
       "surface/tests/",
-      "Surface authoring research and checkpoint"
+      "Surface authoring docs and checkpoint"
     ],
-    "step": "Publish committed-source loop replay, then screen the next complete-source/authoring improvement",
-    "published_checkpoint": "e7a12cc",
+    "step": "Publish read-only context tooling and measured negative/positive retrieval cases; prepare bounded private outcome inference",
+    "published_checkpoint": "6152331",
     "core_tools_built_from": "f84bb6c",
     "verified_this_checkpoint": [
-      "20 literal loop cases: 40 Reference and 120 native observations per Clang/GCC",
-      "Six source refusals, eight authority refusals and admitted wrong-break control per compiler",
-      "Earlier helper corpus: 26 Reference and 78 native per compiler; historical empty-loop source admitted by both Core strategies",
-      "125 unit groups and 50 earlier emissions/maps unchanged",
-      "Paired static checks and 16 Chromium theme/viewport/reader cases pass",
-      "Atlas: 203 pages and 34,946 local links pass",
-      "Committed-source replay at ccc5d8b: unchanged clean commit/tree, 40 Reference and 120 native per compiler; dirty-source control refused before execution"
+      "Bodyless editor selection fix and 10 context tests pass",
+      "136 unit groups and paired static checks pass",
+      "Actual Core-library metadata queries for reader, ticket and helper sources pass",
+      "12-task retrieval diagnostic: median 1.59; one-request helper closure reduces it to 1.24, still above plain source",
+      "No new compiler behavior/native execution or paired language rule is claimed by read-only tooling"
     ],
     "remaining": [
-      "Publish committed-source replay and notify the team",
-      "Select a bounded authoring experiment from complete-source measurements; freeze behavior controls before implementation"
+      "Publish focused context checkpoints and notify team",
+      "Freeze private outcome inference acceptance/refusal cases before implementation",
+      "Coordinate paired status update after Jeff releases his active Core iterator review"
     ],
-    "paired_files": "Released after S-OWNER-005; Jeff source5408 review at 6d542ea preserves D23/C22, 190 sources and 65 fixtures",
+    "paired_files": "Jeff holds paired files for consuming iterator review; no edits needed for current read-only tooling",
     "continue_after_checkpoint": true,
     "source_freeze_commit": "bc8d751",
     "implementation_commit": "6b974bb"
@@ -736,5 +735,14 @@
     "historical_promotion": "owner-loop in surface/tests/resources/owned/rejections.json",
     "scope": "One retained owner on continuing loop edges; function return obligations remain independent; no direct acquisition/transition in body, loans or cancellation",
     "committed_replay_source": "ccc5d8bc42cc28b14accdda4a584c8d6165723d0"
+  },
+  "context_retrieval": {
+    "status": "experimental-read-only",
+    "implementation": "4e0e69b",
+    "dependencies": "3340b8d",
+    "original_evidence": "docs/spec/results/surface-context-cost.json",
+    "dependency_evidence": "docs/spec/results/surface-context-dependencies.json",
+    "scope": "Selected private body, resolved contracts, direct callers and explicit reachable-body retrieval; no effect summary or flow-sensitive custody map",
+    "minimum_2x_gate": "open"
   }
 }

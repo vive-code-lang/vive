@@ -20,6 +20,31 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Current continuation
+
+Read-only private function context is implemented at `4e0e69b`; reachable helper
+retrieval at `3340b8d`. The body editor refuses bodyless declarations at `4ab540e`.
+Read [EDITING.md](EDITING.md) for commands and source-only revision limits. Resource
+queries include declared trap finalizers but no flow-sensitive obligation map;
+these changes neither alter language semantics nor run native programs.
+
+The twelve-task retrieval diagnostic retains the original 1.59 median cost ratio
+and the later 1.24 ratio with one-request helper bodies. Tiny sources remain
+cheaper to read directly; selected policy bodies can be cheaper to retrieve. Both
+are Surface tool-format observations, not whole-agent or Surface/Core acceptance.
+See [the complete count breakdown](authoring/context-cost.md).
+
+Next prepare bounded private copyable-outcome inference using existing syntax.
+Resolve only exact nominal contracts forced by calls/annotations/returns, reject
+conflicting or unconstrained parameters, and preserve explicit public/owner
+boundaries. Freeze order-independence, alias, constructor-context, nominal mismatch
+and no-owner-inference cases before implementation. Coordinate the paired status
+update after Jeff's active Core iterator review; independent Surface tests can
+proceed. Keep all existing resource/custody oracles unchanged.
+
+The following sections retain historical checkpoints; their former next actions
+are superseded by this continuation and `PROGRESS.json`.
+
 ## Current implementation
 
 The Python development frontend at `./surface/vive` emits checked Core; generated

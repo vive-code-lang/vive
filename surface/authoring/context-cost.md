@@ -45,3 +45,28 @@ retrieval forms with the same plain-source control, and retain small-file losses
 .venv/bin/python surface/authoring/context_cost.py --lake /path/to/pinned/lake \
   --report /tmp/vive-context-cost.json
 ```
+
+## Single-request follow-up
+
+`--dependencies` retrieves the selected body's reachable Surface callees in one
+response. The same twelve selections now take one request each; foreign binding
+bodies stay external. The retained [second report](../../docs/spec/results/surface-context-dependencies.json)
+keeps the original measurements separate.
+
+| Task needing expansion | Earlier ratio (o200k) | One-request ratio | With shared provider source |
+| --- | ---: | ---: | ---: |
+| combine-and-policy | 1.198 | 0.662 | 0.662 |
+| retained-reader | 1.490 | 0.761 | 0.827 |
+| nested-owner-helper | 1.401 | 0.725 | 0.845 |
+
+The overall median is still **1.244 / 1.242**, above a plain source read. All six
+small scalar sources lose to metadata overhead. The six policy/helper selections
+use fewer retrieval tokens, but this does not establish equivalent agent success,
+complete task cost or a Surface/Core win. Use the query when resolved private
+contracts or a bounded part of a larger module is useful; a plain source read
+remains the better measured control for these tiny modules.
+
+```sh
+.venv/bin/python surface/authoring/context_cost.py --lake /path/to/pinned/lake \
+  --dependencies --report /tmp/vive-context-dependencies.json
+```
