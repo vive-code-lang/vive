@@ -61,6 +61,11 @@ with tempfile.TemporaryDirectory() as scratch:
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
+    result = invoke("reference", BORROWED, "capacity_write", "17")
+    assert json.loads(result.stdout) == dict(status="ok", result=5), result.stderr
+    path.write_text(BORROWED.read_text().replace("call read_capacity data value", "call read_capacity data 7"))
+    rejected = invoke("export", path, "capacity_write", "vive_test")
+    assert rejected.returncode == 1 and "'read_capacity.value' may write back" in rejected.stderr, rejected.stderr
     path.write_text(SOURCE.read_text().replace("unpack pair a b", "unpack pair width b\n  set a width"))
     result = invoke("export", path, "record_words", "vive_test")
     assert result.returncode == 1 and "'unpack_pair.width' may write back" in result.stderr, result.stderr

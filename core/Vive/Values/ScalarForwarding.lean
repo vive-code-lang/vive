@@ -1,5 +1,6 @@
 import Vive.Values.WordInputs
 import Vive.Values.OwnerReturns
+import Vive.Values.SlotUseReference
 
 namespace Vive.Values.ScalarInputs
 open Reference
@@ -100,6 +101,19 @@ private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.al
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same] using Array.all_eq_true.mp all pc bound
 
+private theorem primitive_frame (raw : runOp policy s m op = .ok out)
+    (permit : permits formals i (.step op yes no) = true) : out.slots[i]? = s[i]? := by
+  have rule : primitiveKeeps i op = true := by cases op <;> first | exact permit | cases raw
+  cases summary : written true op with
+  | some changed =>
+    have kept : (written true op).any (fun xs => !xs.contains i) := by
+      simpa [primitiveKeeps, summary] using rule
+    obtain ⟨js, known, outside⟩ := written_on_edge kept out.ok
+    exact reference_writes raw known i outside
+  | none =>
+    have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | contradiction
+    exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps, summary] using rule) raw
+
 private theorem plan_slot (closed : formals.all (validates p formals) = true)
     (path : History p policy proc start pc s) :
     ∀ i, proc.code.all (permits formals i) = true → s[i]? = start[i]? := by
@@ -108,11 +122,7 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
   | jump _ _ prior | windowRefused _ _ _ prior => exact prior
   | @op proc start pc s op yes no m out _ atPC raw prior =>
     intro i row
-    have permitted := permitted_at row atPC
-    have kept : (written true op).any (fun changed => !changed.contains i) := by
-      cases op <;> first | exact permitted | contradiction
-    obtain ⟨changed,known,outside⟩ := written_on_edge kept _
-    exact (reference_writes raw known i outside).trans (prior i row)
+    exact (primitive_frame raw (permitted_at row atPC)).trans (prior i row)
   | @call proc start pc s name types args windows yes no values parents callee ret returned ok
       _ atPC prepared found _ _ prior child =>
     intro i row

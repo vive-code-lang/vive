@@ -33,24 +33,27 @@ def footprint (i : Nat) : Op → Option Bool
   | .smove s a t b => some (s == i || t == i || argUses i a || argUses i b)
   | _ => none
 
-/-- A discarded word may be assigned by division or by a pure copy. A call
-    may observe its actuals and either bound of a byte window. -/
+/-- The register occurs in no explicit operand, destination or call window. -/
+def disjoint (slot : Nat) : Op → Bool
+  | .scalar dst f => dst != slot && !f.inputs.contains slot
+  | .countZeros _ dst a => dst != slot && !argUses slot a
+  | .call _ _ actuals windows =>
+    !actuals.contains slot && !windows.any (fun w => argUses slot w.start || argUses slot w.count)
+  | .compactOpen dst buf a | .smask dst buf a =>
+    dst != slot && buf != slot && !argUses slot a
+  | .sfind dst buf a b =>
+    dst != slot && buf != slot && !argUses slot a && !argUses slot b
+  | .hash dst key | .hashRef dst key | .equal dst key =>
+    dst != slot && key != slot
+  | .relateRefs _ dst a b | .compareKeys dst a b =>
+    dst != slot && a != slot && b != slot
+  | op => footprint slot op == some false
+
+/-- A discarded word may also be assigned by division or by a pure copy. -/
 private def permitsDiscard (slot : Nat) : Instr → Bool
   | .step (.divmod _ _ a b) .. => !(argUses slot a || argUses slot b)
   | .step (.set _ a) .. => !argUses slot a
-  | .step (.scalar dst f) .. => dst != slot && !f.inputs.contains slot
-  | .step (.countZeros _ dst a) .. => dst != slot && !argUses slot a
-  | .step (.call _ _ actuals windows) .. =>
-    !actuals.contains slot && !windows.any (fun w => argUses slot w.start || argUses slot w.count)
-  | .step (.compactOpen dst buf a) .. | .step (.smask dst buf a) .. =>
-    dst != slot && buf != slot && !argUses slot a
-  | .step (.sfind dst buf a b) .. =>
-    dst != slot && buf != slot && !argUses slot a && !argUses slot b
-  | .step (.hash dst key) .. | .step (.hashRef dst key) .. | .step (.equal dst key) .. =>
-    dst != slot && key != slot
-  | .step (.relateRefs _ dst a b) .. | .step (.compareKeys dst a b) .. =>
-    dst != slot && a != slot && b != slot
-  | .step op .. => footprint slot op == some false
+  | .step op .. => disjoint slot op
   | _ => true
 
 /-- External formals remain observable. Consider each local division result once. -/

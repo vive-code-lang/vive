@@ -4,7 +4,7 @@ enum { RECORD_SIZE = 40 };
 static bool replaying;
 
 bool journal_open(const char *path) {
-    return records_open(path, "VIVE-WORD-JOURNAL 1\n", RECORD_SIZE, ".defradb-words-XXXXXX");
+    return records_open(path, "VIVE-WORD-JOURNAL 1\n", RECORD_SIZE);
 }
 
 bool journal_close(void) {
