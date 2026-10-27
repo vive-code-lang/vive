@@ -1,0 +1,47 @@
+{
+  "status": "frozen-before-retained-input-lowering",
+  "cases": [
+    {
+      "id": "abandoned-refusal",
+      "replace": "          checked := check_after(flow,key);\n          match abort_txn(retained) {\n            Ok(_) => { return Open(2); }\n            Err(_) => { return Open(3); }\n          }",
+      "with_text": "          return Open(2);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "old-input-on-refusal",
+      "replace": "abort_txn(retained)",
+      "with_text": "abort_txn(txn)",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "old-input-on-success",
+      "replace": "checked := check_after(flow,key);\n              return combine(Ok(0),finish_held(held));",
+      "with_text": "bad := abort_txn(txn);\n              return combine(Ok(0),finish_held(held));",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "discard-retained-owner",
+      "replace": "Err(retained) =>",
+      "with_text": "Err(_) =>",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-retained-owner",
+      "replace": "checked := check_after(flow,key);\n          match abort_txn(retained)",
+      "with_text": "copy := retained;\n          match abort_txn(retained)",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "edit-instead-of-transfer",
+      "replace": "open_cursor(take txn:Transaction)",
+      "with_text": "open_cursor(edit txn:Transaction)",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "stored-transition",
+      "replace": "match open_cursor(txn) {",
+      "with_text": "stored := open_cursor(txn);\n      match stored {",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}

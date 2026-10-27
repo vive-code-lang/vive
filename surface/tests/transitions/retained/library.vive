@@ -1,0 +1,50 @@
+import ../../../../core/design/protocol-obligations/regolith/cursor.vive
+
+# A release refusal still returns Transaction. Abort it on either exit.
+# Error bits preserve release refusal (1) and abort refusal (2).
+proc finish_held in held:HeldCursor why?:word ok - err why
+  locals txn:Transaction flags:word
+  set flags 0
+  call release_cursor held txn else release_failed
+  jump abort
+release_failed:
+  set flags 1
+abort:
+  call abort_txn txn -> check abort_failed
+abort_failed:
+  add flags flags 2
+check:
+  eq flags 0 else failed
+  drop flags
+  return ok
+failed:
+  move flags why
+  return err
+end
+
+# Selected only on a modeled trap in this Surface client. It records which
+# cleanup steps refused, not the close payload; the trap publishes no result.
+proc finish_live in live:LiveCursor why?:word ok - err why
+  locals held:HeldCursor outcome:word close_code:word close_flag:word final_code:word
+  set outcome 0
+  set close_flag 0
+  call close_cursor live outcome held close_code else close_failed
+  jump finish
+close_failed:
+  drop close_code
+  set close_flag 4
+finish:
+  drop outcome
+  call finish_held held final_code else finish_failed
+  eq close_flag 0 else report_close
+  drop close_flag
+  return ok
+report_close:
+  move close_flag why
+  return err
+finish_failed:
+  add why close_flag final_code
+  drop close_flag
+  drop final_code
+  return err
+end

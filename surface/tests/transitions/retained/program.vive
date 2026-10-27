@@ -1,0 +1,63 @@
+module retained_open;
+domain Key = 0..15;
+domain Flow = 0..2;
+domain Small = 0..3;
+domain Mode = 0..1;
+domain Code = 0..63;
+domain Cleanup = 0..7;
+domain OpenCode = 1..3;
+domain Done = 0..0;
+domain BeginFailed = 1..1;
+domain AbortFailed = 1..1;
+resource Transaction using abort_txn;
+resource LiveCursor using finish_live;
+resource HeldCursor using finish_held;
+sum Opened { Ok(LiveCursor), Err(Transaction) }
+sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }
+sum Report { Ok(Done), Close(Code), Cleanup(Cleanup), Both(Code,Cleanup), Open(OpenCode) }
+begin_txn(key:Key) -> Result[Transaction,BeginFailed];
+open_cursor(take txn:Transaction) -> Opened;
+abort_txn(take txn:Transaction) -> Result[Done,AbortFailed];
+close_cursor(take live:LiveCursor,outcome:Mode) -> Closed;
+finish_live(take live:LiveCursor) -> Result[Done,Cleanup];
+finish_held(take held:HeldCursor) -> Result[Done,Cleanup];
+
+check_after(flow:Flow,key:Key) -> Done {
+  if flow == 1 { checked := Small(key); }
+  return 0;
+}
+combine(work:Result[Done,Code],final:Result[Done,Cleanup]) -> Report {
+  match final {
+    Ok(_) => { match work { Ok(v)=>{return Ok(v);} Err(e)=>{return Close(e);} } }
+    Err(c) => { match work { Ok(_)=>{return Cleanup(c);} Err(e)=>{return Both(e,c);} } }
+  }
+}
+pub run(flow:Flow,key:Key,outcome:Mode) -> Report {
+  match begin_txn(key) {
+    Err(_) => { return Open(1); }
+    Ok(txn) => {
+      match open_cursor(txn) {
+        Err(retained) => {
+          checked := check_after(flow,key);
+          match abort_txn(retained) {
+            Ok(_) => { return Open(2); }
+            Err(_) => { return Open(3); }
+          }
+        }
+        Ok(live) => {
+          if flow == 2 { checked := Small(key); }
+          match close_cursor(live,outcome) {
+            Ok(held) => {
+              checked := check_after(flow,key);
+              return combine(Ok(0),finish_held(held));
+            }
+            Err(held,e) => {
+              checked := check_after(flow,key);
+              return combine(Err(e),finish_held(held));
+            }
+          }
+        }
+      }
+    }
+  }
+}

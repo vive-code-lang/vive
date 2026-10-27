@@ -1,0 +1,153 @@
+{
+  "status": "frozen-before-retained-input-lowering",
+  "shared_cases": "surface/tests/transitions/outcomes/cases.json",
+  "shared_freeze": "72789ec",
+  "shared_case_count": 20,
+  "additional_case_count": 4,
+  "additional_cases": [
+    {
+      "id": "retained-owner-helper-trap",
+      "inputs": [
+        1,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-owner-trap-abort-refused",
+      "inputs": [
+        1,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-zero-identity",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          2,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            0
+          ],
+          [
+            "open:err",
+            0
+          ],
+          [
+            "abort:ok",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-upper-identity",
+      "inputs": [
+        0,
+        15,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          3,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            15
+          ],
+          [
+            "open:err",
+            15
+          ],
+          [
+            "abort:err",
+            15
+          ]
+        ]
+      }
+    }
+  ]
+}
