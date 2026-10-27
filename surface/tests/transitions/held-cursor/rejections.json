@@ -1,0 +1,35 @@
+{
+  "status": "frozen-current-profile-refusals",
+  "cases": [
+    {
+      "id": "close-is-not-terminal",
+      "source": "module boundary; domain Done=0..0; domain Code=0..255; resource LiveCursor using close_cursor; close_cursor(take value:LiveCursor,outcome:Code)->Result[Done,Code]; pub run()->Done{return 0;}",
+      "diagnostic": "S_LIBRARY",
+      "detail": "requires exactly one unborrowed LiveCursor formal"
+    },
+    {
+      "id": "close-does-not-retain-live",
+      "source": "module boundary; domain Done=0..0; domain Code=0..255; resource LiveCursor using close_cursor; close_cursor(edit value:LiveCursor,outcome:Code)->Result[Done,Code]; pub run()->Done{return 0;}",
+      "diagnostic": "S_LIBRARY",
+      "detail": "requires exactly one unborrowed LiveCursor formal"
+    },
+    {
+      "id": "release-still-returns-transaction",
+      "source": "module boundary; domain Done=0..0; domain Code=0..255; resource HeldCursor using release_cursor; release_cursor(take value:HeldCursor)->Result[Done,Done]; pub run()->Done{return 0;}",
+      "diagnostic": "S_LIBRARY",
+      "detail": "requires exactly one unborrowed HeldCursor formal"
+    },
+    {
+      "id": "commit-refusal-retains",
+      "source": "module boundary; domain Done=0..0; domain Code=0..255; resource Transaction using commit_txn; commit_txn(take value:Transaction)->Result[Code,Done]; pub run()->Done{return 0;}",
+      "diagnostic": "S_LIBRARY",
+      "detail": "owner occupancy does not match take"
+    },
+    {
+      "id": "open-is-a-transfer",
+      "source": "module boundary; domain Done=0..0; domain Code=0..255; resource Transaction using open_cursor; open_cursor(take value:Transaction)->Result[Done,Done]; pub run()->Done{return 0;}",
+      "diagnostic": "S_LIBRARY",
+      "detail": "requires exactly one unborrowed Transaction formal"
+    }
+  ]
+}

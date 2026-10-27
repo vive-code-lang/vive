@@ -1,0 +1,17 @@
+module transaction_boundary;
+domain Key = 0..15;
+domain Flow = 0..1;
+domain Small = 0..3;
+domain Done = 0..0;
+resource Transaction using abort_txn;
+begin_txn(key:Key) -> Result[Transaction,Done];
+abort_txn(take transaction:Transaction) -> Result[Done,Done];
+pub run(flow:Flow, key:Key) -> Result[Done,Done] {
+  match begin_txn(key) {
+    Err(e) => { return Err(e); }
+    Ok(txn) => {
+      if flow == 1 { checked := Small(key); }
+      return abort_txn(txn);
+    }
+  }
+}
