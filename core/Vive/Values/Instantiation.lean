@@ -78,7 +78,7 @@ def finiteNativeInstantiations (p : Checked) : Result Unit := do
   for caller in p.procs do
     for (ins,_) in ← caller.reachable do
       if let .step (.call name types _ _) _ _ := ins then
-        let some callee := p.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+        let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
         for (arg, param) in types.zip callee.decl.params do
           for (var, grows) in variables arg do
             edges := { src := (caller.decl.name,var), dst := (name,param), grows : Edge } :: edges
