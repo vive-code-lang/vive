@@ -6,7 +6,7 @@ The analysis intersects facts at every incoming edge. It establishes `cursor <= 
 
 A limit can also be a copied length or the shorter of a measured length and another unsigned value. Scalar upper bounds relative to the view pass through copies and unsigned comparison edges, then intersect at joins. A known zero cursor survives unrelated assignments, so zero initialization may precede selection of the limit. Replacing a scalar clears its upper bound; a call that may replace the view clears all its bounds on either exit. [Selected and replaced limits](limits.vive) exercise the reads and the refused paths.
 
-Before solving a candidate, discovery checks whether its limit is reachable from a length measurement of that view through register copies and either direction of a register comparison. This graph is built once, and reachability is computed once per accessed view. It deliberately ignores control flow, writes and refusal; the unchanged certificate solver still decides every admitted access.
+Before solving a candidate, discovery checks whether its limit is reachable from a length measurement of that view through register copies and both syntactic directions of unsigned register-to-register `lt`. This graph is built once, and a depth first worklist computes reachability once per accessed view. It deliberately ignores control flow, writes and refusal; the unchanged certificate solver still decides every admitted access.
 
 ## The existing PNG encoder
 
