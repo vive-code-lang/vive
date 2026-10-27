@@ -1,0 +1,15 @@
+{
+  "provenance": "Literal postimplementation controls, separate from the a1ab7fc freeze: late payload trap must publish no output; a single nullary alternative requires only its tag. Later name-collision controls check that an outcome tag does not hide a numeric-domain conversion outside constructor context.",
+  "widths": {"late_trap":3,"constant":1,"conversion":2},
+  "cases": [
+    {"entry":"late_trap","inputs":[0],"expected":{"status":"returned","words":[1,1,1]}},
+    {"entry":"late_trap","inputs":[62],"expected":{"status":"returned","words":[1,1,63]}},
+    {"entry":"late_trap","inputs":[63],"expected":{"status":"trap"}},
+    {"entry":"late_trap","inputs":[64],"expected":{"status":"trap"}},
+    {"entry":"late_trap","inputs":[18446744073709551615],"expected":{"status":"trap"}},
+    {"entry":"constant","inputs":[],"expected":{"status":"returned","words":[0]}},
+    {"entry":"conversion","inputs":[0],"expected":{"status":"returned","words":[0,0]}},
+    {"entry":"conversion","inputs":[63],"expected":{"status":"returned","words":[0,63]}},
+    {"entry":"conversion","inputs":[64],"expected":{"status":"trap"}}
+  ]
+}

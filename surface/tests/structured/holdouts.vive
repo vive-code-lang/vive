@@ -1,0 +1,8 @@
+module structured_holdouts;
+domain Data = 0..63;
+domain Ready = 0..63;
+sum Signal { Ready, Failed(Data,Data) }
+sum Single { Done }
+pub late_trap(n:Data) -> Signal { return Failed(1,n + 1); }
+pub constant() -> Single { return Done(); }
+pub conversion(n:Data) -> Result[Ready,Data] { value := Ready(n); return Ok(value); }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "result-locals-verified",
+  "phase": "structured-outcomes-native-verified-spec-integration-pending",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -282,23 +282,30 @@
       "surface/tests/test_structured*",
       "Surface plan and checkpoint"
     ],
-    "step": "Freeze bounded named scalar outcomes before implementation",
+    "step": "Structured outcomes and audit fixes verified; paired integration pending",
     "verified_this_checkpoint": [
-      "624 independent callable cases authored before structured lowering",
-      "Three oracle groups pass literal/uniqueness/width/zero-error controls"
+      "64 unit groups passed",
+      "624 independent cases per compiler x2 strategies:1248reference and3744native observations",
+      "Six additional late-trap/nullary controls per compiler x2 strategies:12reference and36native observations",
+      "Two standalone scalar clients per compiler passed reference/O0/O2; source-edit control passed",
+      "Three admitted mutations detect swapped/lost errors and stale inactive words",
+      "Earlier constructor/forwarding/matching/local suites pass at their recorded compiler/profile combinations",
+      "Opus5.5max read-only audit completed; two reproduced name-resolution defects fixed",
+      "65 unit groups pass; declaration-only ambiguity rejection preserves exact Core source for122previously replayed programs",
+      "Merged Core rebuilt and624cases repeated percompiler;9late-trap/nullary/conversion holdouts percompiler pass"
     ],
     "remaining": [
-      "Implement closed nominal alternatives with zero to two scalar payloads",
-      "Run both call strategies through Core/reference/native and source rejection controls",
-      "Coordinate paired spec update after Jeff/Vive Sync f89 combined-edition handoff",
-      "Connect resource cleanup only after custody and both-error policy are preserved"
+      "Publish focused code/evidence/prose and coordinate combined draft.14 with Jeff/Vive Sync f89",
+      "Verify/rebuild paired HTML after the final combined publication",
+      "Freeze the resource connector contract/corpus with Core before implementation"
     ],
     "resume_commands": [
       "git status --short",
       "cat surface/tests/structured/README.md",
       "python3 -m unittest discover -s surface/tests -p test_structured_oracle.py -v"
     ],
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "implementation_commit": "8afd2be"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -549,5 +556,18 @@
     "oracle_freeze_commit": "8bcdd07",
     "parameters_and_structured_payloads": "pending",
     "generated_cleanup": false
+  },
+  "structured_outcomes": {
+    "status": "native-verified-paired-publication-pending",
+    "evidence": "docs/spec/results/surface-structured.json",
+    "implementation_commit": "8afd2be",
+    "oracle_freeze_commit": "a1ab7fc",
+    "resource_payloads": false,
+    "generated_cleanup": false,
+    "followup_commits": [
+      "62f5197",
+      "b893ec4",
+      "c4e4639"
+    ]
   }
 }
