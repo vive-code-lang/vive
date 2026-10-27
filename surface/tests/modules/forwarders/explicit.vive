@@ -1,0 +1,14 @@
+module bindings;
+import contracts as c;
+pub identity(n:c.Value)->c.Value{return c.identity(n);}
+pub plus(n:c.Value)->c.Value{return c.add(n,1);}
+pub middle(left:c.Value,right:c.Value)->c.Value{return c.mix(left,0,right);}
+pub reverse(delta:c.Value)->c.Value{return c.mix(1,delta,2);}
+pub zero()->c.Value{return c.identity(3);}
+pub refuse(n:c.Value)->Result[c.Value,c.Code]{return c.choose(false,n);}
+pub accept(n:c.Value)->Result[c.Value,c.Code]{return c.choose(true,n);}
+pub report()->c.Report{return c.report(2);}
+pub chained(n:c.Value)->c.Value{return c.add(n,1);}
+pub all_bool()->Result[c.Value,c.Code]{return c.choose(true,0);}
+step(n:c.Value)->c.Value{return c.add(n,2);}
+pub hidden_route(n:c.Value)->c.Value{return step(n);}

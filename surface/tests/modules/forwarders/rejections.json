@@ -1,0 +1,89 @@
+{
+  "status": "frozen-before-implementation",
+  "cases": [
+    {
+      "id": "unknown-formal",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(absent:0);",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "duplicate-formal",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(delta:0,delta:1);",
+      "diagnostic": "S_DUPLICATE"
+    },
+    {
+      "id": "expression-binding",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(delta:1+1);",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "captured-name",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(delta:identity);",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "out-of-range",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(delta:8);",
+      "diagnostic": "S_CONSTANT"
+    },
+    {
+      "id": "integer-for-bool",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.choose(enabled:0);",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "bool-for-number",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.add(delta:false);",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "private-target",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.hidden();",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "missing-target",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.absent();",
+      "diagnostic": "S_NAME"
+    },
+    {
+      "id": "domain-target",
+      "target": "bindings.vive",
+      "append": "pub wrong = c.Value();",
+      "diagnostic": "S_NAME"
+    },
+    {
+      "id": "unqualified-target",
+      "target": "bindings.vive",
+      "append": "pub wrong = identity();",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "unknown-import",
+      "target": "bindings.vive",
+      "append": "pub wrong = missing.identity();",
+      "diagnostic": "S_IMPORT"
+    },
+    {
+      "id": "ambiguous-result-tag",
+      "target": "bindings.vive",
+      "append": "pub Good = c.report();",
+      "diagnostic": "S_DUPLICATE"
+    },
+    {
+      "id": "resource-graph",
+      "target": "bindings.vive",
+      "append": "resource Lease using close; close(take h:Lease)->Result[c.Value,c.Code];",
+      "diagnostic": "S_UNSUPPORTED"
+    }
+  ]
+}

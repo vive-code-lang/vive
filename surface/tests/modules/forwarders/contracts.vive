@@ -1,0 +1,12 @@
+module contracts;
+pub domain Value = 0..7;
+pub domain Code = 0..1;
+pub sum Report { Good(Value), Bad(Code) }
+pub identity(n:Value)->Value{return n;}
+pub add(n:Value,delta:Value)->Value{return n+delta;}
+pub mix(left:Value,delta:Value,right:Value)->Value{return left+delta+right;}
+pub choose(enabled:Bool,n:Value)->Result[Value,Code]{
+  if enabled{return Ok(n);}return Err(0);
+}
+pub report(n:Value)->Report{return Good(n);}
+hidden(n:Value)->Value{return n;}

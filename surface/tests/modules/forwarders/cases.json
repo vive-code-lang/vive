@@ -1,0 +1,107 @@
+{
+  "status": "frozen-before-forwarding-implementation",
+  "source": "bindings.vive",
+  "explicit_control": "explicit.vive",
+  "legacy_oracle": "surface/authoring/modules/outcome-reuse/cases.json",
+  "api_contracts": {
+    "identity": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": "contracts.Value"
+    },
+    "plus": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": "contracts.Value"
+    },
+    "middle": {
+      "parameters": [["left", "contracts.Value"], ["right", "contracts.Value"]],
+      "result": "contracts.Value"
+    },
+    "reverse": {
+      "parameters": [["delta", "contracts.Value"]],
+      "result": "contracts.Value"
+    },
+    "zero": {
+      "parameters": [],
+      "result": "contracts.Value"
+    },
+    "refuse": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": {
+        "Result": ["contracts.Value", "contracts.Code"]
+      }
+    },
+    "accept": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": {
+        "Result": ["contracts.Value", "contracts.Code"]
+      }
+    },
+    "report": {
+      "parameters": [],
+      "result": "contracts.Report"
+    },
+    "chained": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": "contracts.Value"
+    },
+    "all_bool": {
+      "parameters": [],
+      "result": {
+        "Result": ["contracts.Value", "contracts.Code"]
+      }
+    },
+    "hidden_route": {
+      "parameters": [["n", "contracts.Value"]],
+      "result": "contracts.Value"
+    }
+  },
+  "dimensions": {
+    "identity": [1, 1],
+    "plus": [1, 1],
+    "middle": [2, 1],
+    "reverse": [1, 1],
+    "zero": [0, 1],
+    "refuse": [1, 2],
+    "accept": [1, 2],
+    "report": [0, 2],
+    "chained": [1, 1],
+    "all_bool": [0, 2],
+    "hidden_route": [1, 1]
+  },
+  "cases": [
+    {"id":"identity-0","entry":"identity","inputs":[0],"expected":{"status":"returned","words":[0]}},
+    {"id":"identity-1","entry":"identity","inputs":[3],"expected":{"status":"returned","words":[3]}},
+    {"id":"identity-2","entry":"identity","inputs":[7],"expected":{"status":"returned","words":[7]}},
+    {"id":"identity-3","entry":"identity","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"plus-0","entry":"plus","inputs":[0],"expected":{"status":"returned","words":[1]}},
+    {"id":"plus-1","entry":"plus","inputs":[6],"expected":{"status":"returned","words":[7]}},
+    {"id":"plus-2","entry":"plus","inputs":[7],"expected":{"status":"trap","words":[]}},
+    {"id":"plus-3","entry":"plus","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"middle-0","entry":"middle","inputs":[0,0],"expected":{"status":"returned","words":[0]}},
+    {"id":"middle-1","entry":"middle","inputs":[3,4],"expected":{"status":"returned","words":[7]}},
+    {"id":"middle-2","entry":"middle","inputs":[7,0],"expected":{"status":"returned","words":[7]}},
+    {"id":"middle-3","entry":"middle","inputs":[7,1],"expected":{"status":"trap","words":[]}},
+    {"id":"middle-4","entry":"middle","inputs":[0,8],"expected":{"status":"trap","words":[]}},
+    {"id":"reverse-0","entry":"reverse","inputs":[0],"expected":{"status":"returned","words":[3]}},
+    {"id":"reverse-1","entry":"reverse","inputs":[4],"expected":{"status":"returned","words":[7]}},
+    {"id":"reverse-2","entry":"reverse","inputs":[5],"expected":{"status":"trap","words":[]}},
+    {"id":"reverse-3","entry":"reverse","inputs":[7],"expected":{"status":"trap","words":[]}},
+    {"id":"zero-0","entry":"zero","inputs":[],"expected":{"status":"returned","words":[3]}},
+    {"id":"refuse-0","entry":"refuse","inputs":[0],"expected":{"status":"returned","words":[1,0]}},
+    {"id":"refuse-1","entry":"refuse","inputs":[7],"expected":{"status":"returned","words":[1,0]}},
+    {"id":"refuse-2","entry":"refuse","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"accept-0","entry":"accept","inputs":[0],"expected":{"status":"returned","words":[0,0]}},
+    {"id":"accept-1","entry":"accept","inputs":[7],"expected":{"status":"returned","words":[0,7]}},
+    {"id":"accept-2","entry":"accept","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"report-0","entry":"report","inputs":[],"expected":{"status":"returned","words":[0,2]}},
+    {"id":"chained-0","entry":"chained","inputs":[0],"expected":{"status":"returned","words":[1]}},
+    {"id":"chained-1","entry":"chained","inputs":[6],"expected":{"status":"returned","words":[7]}},
+    {"id":"chained-2","entry":"chained","inputs":[7],"expected":{"status":"trap","words":[]}},
+    {"id":"chained-3","entry":"chained","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"all_bool-0","entry":"all_bool","inputs":[],"expected":{"status":"returned","words":[0,0]}},
+    {"id":"hidden_route-0","entry":"hidden_route","inputs":[0],"expected":{"status":"returned","words":[2]}},
+    {"id":"hidden_route-1","entry":"hidden_route","inputs":[5],"expected":{"status":"returned","words":[7]}},
+    {"id":"hidden_route-2","entry":"hidden_route","inputs":[6],"expected":{"status":"trap","words":[]}}
+  ],
+  "source_and_tool_duties": ["Derived APIs equal the explicit contract and ordinary-wrapper API", "Target body edits change graph revision, not closed API", "Target formal edits change or reject the derived API", "Alias declarations reject body editing without altering any source", "Reachable context includes actual alias declaration and target body", "Imported alias chains preserve canonical nominal IDs and target formal order"]
+}

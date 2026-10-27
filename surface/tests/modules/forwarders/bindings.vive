@@ -1,0 +1,15 @@
+module bindings;
+import contracts as c;
+import bridge as b;
+pub identity = c.identity();
+pub plus = c.add(delta:1);
+pub middle = c.mix(delta:0);
+pub reverse = c.mix(right:2,left:1);
+pub zero = c.identity(n:3);
+pub refuse = c.choose(enabled:false);
+pub accept = c.choose(enabled:true);
+pub report = c.report(n:2);
+pub chained = b.plus();
+pub all_bool = c.choose(enabled:true,n:0);
+step = c.add(delta:2);
+pub hidden_route(n:c.Value)->c.Value{return step(n);}

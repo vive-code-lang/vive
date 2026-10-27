@@ -1,0 +1,3 @@
+module bridge;
+import contracts as c;
+pub plus = c.add(delta:1);
