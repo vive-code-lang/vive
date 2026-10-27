@@ -1,0 +1,74 @@
+module structured;
+domain Data = 0..63;
+domain Flags = 0..3;
+sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }
+sum Signal { Ready, Failed(Data,Data) }
+sum Switch { Off, On }
+
+work(failed:Bool, value:Data) -> Result[Data,Data] {
+    if failed { return Err(value); }
+    return Ok(value);
+}
+pub combine(flags:Flags, primary:Data, secondary:Data) -> Outcome {
+    operation := work(flags == 1 || flags == 3, primary);
+    cleanup := work(flags >= 2, secondary);
+    match operation {
+        Ok(value) => {
+            match cleanup {
+                Ok(_) => { return Ok(value); }
+                Err(error) => { return Cleanup(error); }
+            }
+        }
+        Err(error) => {
+            match cleanup {
+                Ok(_) => { return Read(error); }
+                Err(last) => { return Both(error,last); }
+            }
+        }
+    }
+}
+pub relay(flags:Flags, primary:Data, secondary:Data) -> Outcome {
+    saved := combine(flags,primary,secondary);
+    copy := saved;
+    saved = Both(0,0);
+    return copy;
+}
+pub forward(flags:Flags, primary:Data, secondary:Data) -> Outcome {
+    return combine(flags,primary,secondary);
+}
+pub inspect(flags:Flags, primary:Data, secondary:Data) -> Result[Data,Data] {
+    result := combine(flags,primary,secondary);
+    match result {
+        Ok(value) => { return Ok(value); }
+        Read(error) => { return Err(error); }
+        Cleanup(error) => { return Err(error); }
+        Both(first,last) => { return Err(last); }
+    }
+}
+pub signal(n:Data) -> Signal {
+    if n == 0 { return Ready(); }
+    return Failed(n,0);
+}
+pub cleared(n:Data) -> Signal {
+    result := signal(n);
+    result = Ready();
+    return result;
+}
+pub snapshot(n:Data) -> Signal {
+    result := signal(n);
+    match result {
+        Ready => { result = Failed(1,2); return Ready(); }
+        Failed(first,last) => { result = Ready(); return Failed(first,last); }
+    }
+}
+pub toggle(flag:Bool) -> Switch {
+    if flag { return On(); }
+    return Off();
+}
+pub scalar(flag:Bool) -> Data {
+    result := toggle(flag);
+    match result {
+        Off => { return 0; }
+        On => { return 1; }
+    }
+}

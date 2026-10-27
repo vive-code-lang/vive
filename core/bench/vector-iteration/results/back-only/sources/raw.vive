@@ -1,0 +1,47 @@
+import ../core/bench/vector-iteration/workload.vive
+
+proc iter_words_run in n:word mode:word result?:word ok = result err =
+  locals cur:compact<word> ref:ref<word> H:word h:word left:word vec:Vector<word> item:word i:word rank:word
+  call vector_init<word> vec n else refused
+  set i 0
+fill:
+  lt i n else iterate
+  mul rank i 2654435761
+  add rank rank 109
+  set item rank
+  call vector_push<word> vec item else held
+  add i i 1
+  jump fill
+iterate:
+  set h 7
+  set i 0
+  compact.open cur vec
+again:
+  lt i n else exhausted
+  compact.next_back cur item else bad_cur
+  ref.local ref item
+  ref.hash H ref
+  drop ref
+  drop item
+  mul h h 33
+  add h h H
+  add i i 1
+  jump again
+exhausted:
+  call compact_finish<word> cur vec -> length length
+length:
+  buffer.len left vec
+  mul h h 33
+  add result h left
+  drop vec
+  return ok
+bad_cur:
+  drop cur
+  return err
+held:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end

@@ -1,0 +1,14 @@
+{
+  "provenance": "Literal holdouts authored after Result-local implementation and before their native replay, prompted by the read-only Opus 5.5 design review. Separate from the preimplementation 8bcdd07 corpus.",
+  "cases": [
+    {"entry":"snapshot","inputs":[0],"expected":{"status":"returned","words":[0,0]}},
+    {"entry":"snapshot","inputs":[1],"expected":{"status":"returned","words":[0,1]}},
+    {"entry":"snapshot","inputs":[7],"expected":{"status":"returned","words":[0,7]}},
+    {"entry":"snapshot","inputs":[10],"expected":{"status":"returned","words":[0,10]}},
+    {"entry":"snapshot","inputs":[11],"expected":{"status":"trap"}},
+    {"entry":"snapshot","inputs":[18446744073709551615],"expected":{"status":"trap"}},
+    {"entry":"disjoint","inputs":[0],"expected":{"status":"returned","words":[1,21]}},
+    {"entry":"disjoint","inputs":[1],"expected":{"status":"returned","words":[0,3]}},
+    {"entry":"disjoint","inputs":[2],"expected":{"status":"trap"}}
+  ]
+}

@@ -95,7 +95,7 @@ def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   | .reference (.owner _ cells) => return cells.toSubarray
   | _ => throw "reference: expected an owner or span"
 
-private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
+def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
   match ← liveAt slots i with
   | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
   | _ => throw "reference: expected indexed storage"
@@ -191,6 +191,8 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     | some v => return ⟨true, slots.set! dst (some v), mem⟩
     | none => return ⟨false, slots, mem⟩
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
+  | .countZeros side dst a => do
+    return ⟨true, slots.set! dst (some (.word (side.count (← readArg slots a)))), mem⟩
   | .bin fn dst a b => do
     let v := fn.eval (← readArg slots a) (← readArg slots b)
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
