@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Count set bits in a 64-bit word. Sum adjacent one-, two- and four-bit
+# counts, then collect the eight byte counts in the high product byte.
+proc bits_count_ones in value:word count?:word ok = count err =
+  locals high:word low:word
+  shr high value 1
+  and high high 0x5555555555555555
+  sub low value high
+  shr high low 2
+  and high high 0x3333333333333333
+  and low low 0x3333333333333333
+  add low low high
+  shr high low 4
+  add low low high
+  and low low 0x0f0f0f0f0f0f0f0f
+  mul low low 0x0101010101010101
+  shr count low 56
+  return ok
+end
