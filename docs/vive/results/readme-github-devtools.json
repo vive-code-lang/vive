@@ -1,11 +1,9 @@
 {
   "tool": "Chrome DevTools Protocol",
-  "commit": "84c51f6d62e6ac62369fb3536779db8427128a2b",
-  "url": "https://github.com/vive-code-lang/vive/blob/84c51f6d62e6ac62369fb3536779db8427128a2b/README.md",
+  "version": "149.0.7827.55",
+  "commit": "5b0088ce573c8213b8ef78dccbab3f3aecd2c394",
+  "url": "https://github.com/vive-code-lang/vive/blob/5b0088ce573c8213b8ef78dccbab3f3aecd2c394/README.md",
   "cases": [],
   "status": "unverified",
-  "reason": "GitHub document returned HTTP 404",
-  "version": "149.0.7827.55",
-  "access_context": "Unauthenticated browser; GitHub CLI has no authenticated session in this environment",
-  "local_review": "readme-devtools.json: 12 Chrome DevTools theme/motion/viewport cases passed"
+  "reason": "GitHub document returned HTTP 404"
 }
