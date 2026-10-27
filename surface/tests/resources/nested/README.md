@@ -1,7 +1,8 @@
 # Two nested synchronous owners
 
-This is a proposed bounded extension, not implemented support. The previous
-single-owner sources and oracles remain controls. The new source uses two opaque,
+The development checker admits two live owners with strict LIFO consumption.
+Runtime qualification is pending; the previous single-owner sources and oracles
+remain controls. The new source uses two opaque,
 unanchored owners of the same nominal type; ownership identity must remain
 separate. Ordinary finalization is explicit and consumes the most recently
 acquired live owner first. Attempts to consume an outer owner while the inner
@@ -21,7 +22,7 @@ still attempt the remaining finalizer, without interpreting an ordinary cleanup
 payload as another Surface guard. Core/native/provider faults and cancellation
 remain outside this modeled-trap guarantee.
 
-The native observer will use two independent temporary files and record ordered
+The native observer uses two independent temporary files and record ordered
 open/read/close events, finalization counts and remaining live files. The separate
 Core model is generated from provider inputs only and does not implement physical
 file effects. Neither observer may import compiler code or derive expected values
@@ -39,6 +40,13 @@ checked custody, while physical close order/counts come from the native observer
 Neither path establishes safety for arbitrary foreign providers.
 
 Before changing admission, the checked library and all 42 generated provider
-models must admit; the full Surface client must still reject at the current
-one-owner guard. The twelve refusal sources already parse and reject. These are
-fixture checks, not a passing two-owner integration result.
+models admitted; the full Surface client rejected at the previous one-owner
+guard. The twelve refusal sources parsed and rejected. Those preimplementation
+checks were fixture validation, not a passing two-owner integration result.
+
+The checker tracks acquisition order through branches and loop edges, allows
+editing either live owner, and permits consumption only of the innermost one.
+A third live owner, acquisitions/transitions inside loops, or an acquiring helper
+called with a live caller owner remain refused. Retained private helpers still
+accept at most one owner. No syntax, generated runtime registry or ordinary
+cleanup policy is added. Final linked Core admission remains mandatory.

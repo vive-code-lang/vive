@@ -3,6 +3,8 @@ from .frontend import ResultType, fail
 
 
 def check_ownership(checked):
+    # Live obligations are ordered by acquisition. Consuming only the last
+    # entry preserves the existing nested trap-cleanup continuations.
     acquiring = {name for name, plan in checked.externals.items() if getattr(plan, 'mode', None) == 'acquire'}
     owning = set(acquiring)
     for _ in checked.functions:
@@ -24,14 +26,16 @@ def check_ownership(checked):
             plan = checked.externals.get(node.value)
             mode = getattr(plan, 'mode', None)
             if mode == 'acquire':
-                if live:
-                    error('a second simultaneous owner is outside this profile', node)
+                if len(live) >= 2:
+                    error('at most two simultaneous owners are admitted', node)
             elif mode in ('edit', 'take', 'transition'):
                 arg = node.children[plan.inputs.index(plan.owner)]
                 if arg.binding not in live:
                     error('owner is unavailable or already consumed', arg)
                 if mode in ('take', 'transition'):
-                    live = live - {arg.binding}
+                    if arg.binding != live[-1]:
+                        error('consume the innermost live owner first', arg)
+                    live = live[:-1]
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)
             else:
@@ -82,7 +86,7 @@ def check_ownership(checked):
                     owner = next((binding for binding in arm.binding if binding is not None and
                                   binding.type.root().name in checked.resources), None) if acquire or transition else None
                     if owner:
-                        arm_live = live | {owner}
+                        arm_live = live + (owner,)
                     state = statements(arm.children, arm_live, loop_entry)
                     if owner and state is not None and owner in state:
                         error('owner must be consumed before leaving its acquisition arm', arm)
@@ -104,6 +108,6 @@ def check_ownership(checked):
 
     for fn in checked.functions.values():
         if fn.body is not None:
-            expected_exit = {binding for binding in fn.bindings[:len(fn.params)]
-                             if binding.type.root().name in checked.resources}
-            statements(fn.body, set(expected_exit))
+            expected_exit = tuple(binding for binding in fn.bindings[:len(fn.params)]
+                                  if binding.type.root().name in checked.resources)
+            statements(fn.body, expected_exit)
