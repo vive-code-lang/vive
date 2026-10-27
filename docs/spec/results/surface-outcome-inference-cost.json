@@ -1,0 +1,107 @@
+{
+  "status": "passed",
+  "git_base": "db14ae69327686ce7ba6b341a29764e615f6e2ed",
+  "sources": {
+    "explicit": "surface/tests/parameters/program.vive",
+    "inferred": "surface/tests/inference/outcomes/program.vive"
+  },
+  "tokenizer": "tiktoken 0.12.0",
+  "core_text_equal": [
+    {
+      "entry": "combine",
+      "strategy": "inline"
+    },
+    {
+      "entry": "combine",
+      "strategy": "shared"
+    },
+    {
+      "entry": "copy",
+      "strategy": "inline"
+    },
+    {
+      "entry": "copy",
+      "strategy": "shared"
+    },
+    {
+      "entry": "nested",
+      "strategy": "inline"
+    },
+    {
+      "entry": "nested",
+      "strategy": "shared"
+    },
+    {
+      "entry": "project",
+      "strategy": "inline"
+    },
+    {
+      "entry": "project",
+      "strategy": "shared"
+    },
+    {
+      "entry": "flip",
+      "strategy": "inline"
+    },
+    {
+      "entry": "flip",
+      "strategy": "shared"
+    }
+  ],
+  "counts": {
+    "cl100k_base": {
+      "explicit": 488,
+      "inferred": 469,
+      "ratio": 0.961066
+    },
+    "o200k_base": {
+      "explicit": 490,
+      "inferred": 470,
+      "ratio": 0.959184
+    }
+  },
+  "limits": [
+    "Complete source counts for one existing development program, not a held-out corpus.",
+    "Both forms are Surface; this is not a direct-Core or whole-agent comparison.",
+    "Emitted Core equality does not replace independent native behavior or prove general inference correctness."
+  ],
+  "checking_cpu": {
+    "iterations_per_batch": 200,
+    "batches": [
+      {
+        "inferred": 2175353.455,
+        "explicit": 1889950.7
+      },
+      {
+        "inferred": 2109965.815,
+        "explicit": 2114772.25
+      },
+      {
+        "explicit": 1979515.94,
+        "inferred": 2212274.44
+      },
+      {
+        "explicit": 1770463.88,
+        "inferred": 2124510.59
+      },
+      {
+        "explicit": 1864064.41,
+        "inferred": 2270082.365
+      },
+      {
+        "inferred": 2334125.83,
+        "explicit": 2285245.1
+      },
+      {
+        "explicit": 1783478.875,
+        "inferred": 2077271.535
+      }
+    ],
+    "median_ns": {
+      "inferred": 2175353.455,
+      "explicit": 1889950.7
+    },
+    "inferred_explicit_ratio": 1.1510106877391035,
+    "scope": "Warm in-process checking CPU only. Excludes imports, I/O, Core admission, emission and native compilation; no production compile-time claim."
+  }
+}

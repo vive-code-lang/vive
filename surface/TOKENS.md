@@ -140,3 +140,15 @@ source. It compares Surface forms only; it does not establish a Surface/Core
 acceptance ratio or general equivalence.
 
 [Count record](../docs/spec/results/surface-owner-helper-source.json).
+
+
+## Exact private outcome inputs
+
+The explicit parameter program costs 488/490 tokens (cl100k/o200k); inferring its
+closed private input contracts reduces that to 469/470, about 4%. All declarations
+and helper bodies remain counted. Both forms emit identical Core text for five
+entries and two strategies, and the separate reference/native oracle passes.
+This is one development Surface-to-Surface measurement, not a direct-Core ratio
+or an agent study. The [cost report](../docs/spec/results/surface-outcome-inference-cost.json)
+also retains warm checker CPU overhead instead of treating inference as free.
+Minimum source/whole-agent 2x acceptance remains open.
