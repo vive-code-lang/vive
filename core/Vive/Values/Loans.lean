@@ -5,17 +5,21 @@ namespace Vive.Values
 /-- A local read loan retains its immediate source until the local is dropped.
     Incoming borrowed parameters are live for the entire call. -/
 inductive SlotState where
-  | vacant | live | maybeScalar | borrowed (origin : Nat)
+  | vacant | live | maybeScalar | borrowed (origin : Nat) (field : Option Nat := none)
   deriving DecidableEq, Inhabited
 
+def SlotState.origin? : SlotState → Option Nat
+  | .borrowed origin _ => some origin
+  | _ => none
+
 def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
-  slots.contains (.borrowed origin)
+  slots.any (·.origin? == some origin)
 
 /-- A source can have several simultaneous readers, and each reader can
     project a field, a word subspan, or another read loan. -/
 inductive BorrowPath (slots : Array SlotState) : Nat → Nat → Prop
-  | direct (edge : slots[child]? = some (.borrowed parent)) : BorrowPath slots parent child
-  | extend (path : BorrowPath slots root parent) (edge : slots[child]? = some (.borrowed parent)) :
+  | direct (edge : slots[child]? = some (.borrowed parent field)) : BorrowPath slots parent child
+  | extend (path : BorrowPath slots root parent) (edge : slots[child]? = some (.borrowed parent field)) :
       BorrowPath slots root child
 
 /-- Checking only immediate children suffices at a mutation, move or drop:
@@ -24,7 +28,7 @@ theorem BorrowPath.protects_root (path : BorrowPath slots root child) :
     SlotState.hasLoan slots root = true := by
   induction path with
   | direct edge =>
-    simpa [SlotState.hasLoan] using Array.mem_of_getElem? edge
+    exact Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? edge, by simp [SlotState.origin?]⟩
   | extend _ _ ih => exact ih
 
 /-- Follow at most one edge per live slot. A result borrowed from a caller
@@ -34,7 +38,7 @@ def BorrowPath.reaches (slots : Array SlotState) (root source : Nat) : Nat → B
   | fuel + 1 =>
     if root = source then true
     else match slots[source]? with
-      | some (.borrowed parent) => reaches slots root parent fuel
+      | some (.borrowed parent _) => reaches slots root parent fuel
       | _ => false
 
 theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : Nat}
@@ -49,7 +53,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | some state =>
         cases state with
         | vacant | live | maybeScalar => simp [reaches, same, edge] at h
-        | borrowed parent =>
+        | borrowed parent field =>
           have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
           rcases prev with rfl | path
           · exact Or.inr (.direct edge)

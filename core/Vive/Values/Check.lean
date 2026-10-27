@@ -62,8 +62,14 @@ private def checkRecords (p : Program) : Result (List Record) := do
       unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
       validTy p r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
+    if r.anchorField.isSome then
+      let [inner] := r.fields | throw "a scoped projection requires one nested position"
+      unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"
+      let some (_, field) := r.rootProjection? p.records | throw "unknown or private scoped projection"
+      unless inner.ty.scopeRoot? p.records == some field.ty do
+        throw "nested position must be scoped to the declared field type"
     for f in r.fields do
-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
+      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params r.anchorField.isSome f.ty)
   let mut sorted : List Record := []
   let mut pending := p.records
   for _ in [:p.records.length] do
@@ -659,12 +665,24 @@ private def readWord (d : Proc) (s : Live) : Arg → Result Unit
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
-private def borrowState (d : Proc) (s : Live) (dst src : Nat) : Result SlotState := do
-  let some name := (slotAt d dst).loanFrom | return .borrowed src
+private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none) : Result SlotState := do
+  let some name := (slotAt d dst).loanFrom | return .borrowed src field
   let root ← slotIndex d name
   unless BorrowPath.reaches s root src s.size do
     throw s!"reference result '{(slotAt d dst).name}' must derive from '{name}'"
   return .borrowed root
+
+/-- A nested position transfers only through a live local ref.field of the
+    wrapper's immutable root. Recreating that projection needs no runtime data. -/
+private def nestedPosition? (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
+    (fields : List Nat) : Result (Option (Nat × Nat)) := do
+  let [inner] := fields | return none
+  let some childName := (slotAt d inner).loanFrom | return none
+  let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
+  let some (index, _) := (← findRecord p name).rootProjection? p.records | throw "expected scoped projection"
+  let child ← slotIndex d childName
+  ScopedRecords.checkField s[child]! root index
+  return some (inner, child)
 
 private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
   let read := fun i => requireState d s i true
@@ -703,11 +721,19 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     if let some root := (slotAt d dst).loanFrom then
       let parent ← slotIndex d root
       read parent
+      if let some (inner, child) ← nestedPosition? p d s dst parent fields then
+        ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
   | .unpack src fields => unchanged do
     need src; fields.forM fresh
-    pure (fields.foldl (fun a i => mark a i true) (mark s src false))
+    let opened := fields.foldl (fun a i => mark a i true) (mark s src false)
+    if let some root := (slotAt d src).loanFrom then
+      let parent ← slotIndex d root
+      if let some (inner, child) ← nestedPosition? p d s src parent fields then
+        ScopedRecords.checkSource s[src]! parent
+        return opened.set! inner (.borrowed child)
+    pure opened
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
@@ -720,7 +746,9 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .openSlice dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (← borrowState d s dst src))
-  | .borrowLocal dst src | .borrowField dst src _ | .compactLast dst src => unchanged do
+  | .borrowField dst src field => unchanged do
+    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src (some field)))
+  | .borrowLocal dst src | .compactLast dst src => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
@@ -784,12 +812,16 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
   let mut result := old
   for (slot, i) in d.slots.zipIdx do
     if old[i]! != incoming[i]! then
+      if let .borrowed parent _ := old[i]! then
+        if incoming[i]!.origin? == some parent then
+          result := result.set! i (.borrowed parent)
+          continue
       unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
       result := result.set! i .maybeScalar
   return result
 
-/-- Each new visit either reaches an instruction for the first time or removes at
-    least one definite scalar fact. Affine facts must agree immediately. -/
+/-- A new visit may forget a definite scalar or an exact field. At joins,
+    affine occupancy and the identity of each immediate loan parent must agree. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
   let entry : Live ← d.slots.toArray.mapM fun slot => do
     if !slot.live then return .vacant

@@ -119,6 +119,8 @@ structure Record where
   readableFields : List String := []
   /-- An owned local record can require an exact shared view for its lifetime. -/
   anchor : Option Ty := none
+  /-- A scoped wrapper owns the position for this specific field of its root. -/
+  anchorField : Option String := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
