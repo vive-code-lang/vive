@@ -488,3 +488,16 @@ def check_nested_evidence(evidence, base_cases, join_cases, refusals, older_case
                             if entry is None or c['entry'] == entry]
                 for profile in PROFILES:
                     assert run['native'][strategy+('-'+entry if entry else '')+'-'+profile] == expected
+    query = evidence['paired_query']
+    assert query['view'] == 'public' and query['core_tools_built_from'] == evidence['core_tools_built_from']
+    nominal = next(n for n in query['observed']['nominals'] if n['name'] == 'PairPos')
+    assert nominal['anchor'] is None and nominal['pairedRoots'] == [
+        dict(kind='nominal',name='PairRow',arguments=[])] * 2
+    assert nominal['constructible'] is False and 'pairedFields' not in nominal
+    procs = {p['name']:p for p in query['observed']['procedures']}
+    for name in ('pair_open','pair_next'):
+        formal = next(f for f in procs[name]['formals'] if f['name'] == 'pos')
+        assert formal['loanFrom'] is None and formal['pairedFrom'] == ['a','b']
+        assert 'loanFromAny' not in formal
+    item = next(f for f in procs['pair_next']['formals'] if f['name'] == 'item')
+    assert item['loanFrom'] is None and item['loanFromAny'] == ['a','b'] and 'pairedFrom' not in item

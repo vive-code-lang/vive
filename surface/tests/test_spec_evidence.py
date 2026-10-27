@@ -276,7 +276,7 @@ class NestedOwnerEvidence(unittest.TestCase):
         for cohort in ('base','joins'):
             for mode in ('wrong-identity','wrong-order','missing-close','leak','duplicate',
                          'missing-profile','dirty-source','changed-tree','fake-control','lost-refusal',
-                         'lost-trust','promoted-failure','old-loop','old-ticket'):
+                         'lost-trust','promoted-failure','old-loop','old-ticket','lost-pair'):
                 with self.subTest(cohort=cohort,mode=mode):
                     changed=copy.deepcopy(evidence);run=changed['runs'][cohort]['gcc']
                     row=run['native']['shared-O2'][0]['observed']
@@ -293,7 +293,8 @@ class NestedOwnerEvidence(unittest.TestCase):
                     elif mode=='lost-trust':run['grants'].pop()
                     elif mode=='promoted-failure':changed['initial_incomplete_runs']['gcc']['status']='passed'
                     elif mode=='old-loop':changed['older_corpus_replay']['loops']['native']['shared-run-O2'][0]['observed']['finalizations']=0
-                    else:changed['older_corpus_replay']['ticket']['native']['shared-O2'][0]['observed']['committed']=False
+                    elif mode=='old-ticket':changed['older_corpus_replay']['ticket']['native']['shared-O2'][0]['observed']['committed']=False
+                    else:next(n for n in changed['paired_query']['observed']['nominals'] if n['name']=='PairPos')['pairedRoots']=[]
                     with self.assertRaises(AssertionError):check_nested_evidence(changed,*args)
 
 
