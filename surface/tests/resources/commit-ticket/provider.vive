@@ -1,0 +1,58 @@
+import storage
+
+resource Transaction handle:word
+resource CommitTicket handle:word
+private foreign trusted nounwind proc raw_begin c vticket_begin in key:word handle?:word data?:word ok key handle data err key data
+private foreign trusted nounwind proc raw_submit c vticket_submit in txn:word ticket?:word data?:word ok ticket data err ticket data
+private foreign trusted nounwind proc raw_poll c vticket_poll in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_abort c vticket_abort in handle:word data?:word ok data err data
+private foreign trusted nounwind proc raw_release c vticket_release in handle:word data?:word ok data err data
+
+proc begin_transaction in key:word txn?:Transaction data?:word ok key txn data err key data
+  locals handle:word
+  call raw_begin key handle data else refused
+  pack txn handle
+  return ok
+refused:
+  return err
+end
+
+proc submit in txn:Transaction ticket?:CommitTicket data?:word ok ticket data err ticket data
+  locals old:word current:word
+  unpack txn old
+  call raw_submit old current data else unknown
+  pack ticket current
+  return ok
+unknown:
+  pack ticket current
+  return err
+end
+
+proc poll_ticket in ticket:CommitTicket data?:word ok ticket data err ticket data
+  locals handle:word
+  unpack ticket handle
+  call raw_poll handle data else unknown
+  pack ticket handle
+  return ok
+unknown:
+  pack ticket handle
+  return err
+end
+
+proc abort_transaction in txn:Transaction data?:word ok data err data
+  locals handle:word
+  unpack txn handle
+  call raw_abort handle data else refused
+  return ok
+refused:
+  return err
+end
+
+proc release_ticket in ticket:CommitTicket data?:word ok data err data
+  locals handle:word
+  unpack ticket handle
+  call raw_release handle data else refused
+  return ok
+refused:
+  return err
+end

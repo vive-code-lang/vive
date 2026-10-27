@@ -1,9 +1,9 @@
 # A ticket is not a rollback promise
 
-This source and literal case corpus are frozen **before their provider and replay
-harness**. They compose existing S-OWNER-002 transitions and S-OWNER-004 private
-helpers; no new parser or Core feature is proposed. Execution remains unrun until
-an actual Surface → Core → reference/native report is retained.
+This source and literal case corpus were frozen at `893aebb` **before their provider
+and replay harness**. They compose existing S-OWNER-002 transitions and S-OWNER-004 private
+helpers; no new parser or Core feature is proposed. Both inline/shared paths now pass actual Core reference execution and Clang/GCC
+native O0/O2/sanitizers against the unchanged twenty-case oracle.
 
 The deterministic protocol is deliberately different from a closeable file:
 
@@ -46,3 +46,24 @@ acknowledgement about external completion. Frozen cases include no acknowledgeme
 with a committed effect, error zero, cleanup refusal, checked payload boundaries,
 pre-submit abort and post-submit release. Source refusal edits cover consumption,
 copying, reuse of the old transaction and use after ticket release.
+
+## Replay and evidence
+
+Each compiler passes 40 reference and 120 native observations, five source
+refusals and four missing/wrong foreign-grant refusals. Two deliberately incorrect
+variants are detected: an admitted source edit discards uncertainty despite
+correct cleanup, and a provider edit resets external state while preserving the
+whole local outcome and event trace. Neither local custody nor a pass flag alone
+is sufficient evidence.
+
+```sh
+python3 surface/tests/resources/commit-ticket/replay.py --lake /path/to/lake \
+  --cc clang --artifacts /tmp/vive-ticket-clang --report /tmp/vive-ticket-clang.json
+```
+
+Repeat with GCC and a fresh artifact directory. The first harness attempt passed
+all behavior cases but reused the same filename for the mutated observer and
+emitted C in the final control. Separate filenames fixed that harness error; full
+replays then passed without changing source or literal expectations. Actual Git
+and tool-build provenance belongs in the retained reports. These checks add no
+new language semantics or general native proof.

@@ -289,21 +289,25 @@
       "surface/authoring/resources/",
       "Surface checkpoint"
     ],
-    "step": "Freeze independent commit-ticket source and twenty cases before provider/replay implementation",
+    "step": "Ticket policy passes both compilers and deliberate edit controls; publish source/provider/evidence and reconcile named-slot checker",
     "published_helper_checkpoint": "e79d148",
-    "core_tools_built_from": "67f4b3b",
+    "core_tools_built_from": "a0afab0",
     "verified_this_checkpoint": [
       "Private edit helper checkpoint published and reviewed by Core team",
-      "Complete helper source is 415 versus 329 tokens on both encodings; no cold-source reduction"
+      "Complete helper source is 415 versus 329 tokens on both encodings; no cold-source reduction",
+      "Surface source check and Core provider admission pass",
+      "Native observer passes Clang/GCC strict syntax diagnostics",
+      "20 ticket cases: 40 reference and 120 native observations per Clang/GCC",
+      "Five source refusals, four authority refusals and two deliberate edits pass per compiler"
     ],
     "remaining": [
-      "Implement deterministic provider and independent native observer without changing frozen expectations",
-      "Replay both emission strategies through Core reference and Clang/GCC O0/O2/sanitizers",
-      "Detect admitted uncertainty-loss and external-state-reset controls",
-      "Preserve current paired spec metadata when reconciling upstream; no new semantics required"
+      "Retain evidence/checker and publish exact source freeze for peer review",
+      "Merge named-slot checker and rebuild/replay affected paths with separate provenance",
+      "Continue independent resource-policy and authoring work"
     ],
     "paired_files": "Released; Jeff published separate cursor inventory update with 186 paths/63 fixtures",
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "source_freeze_commit": "893aebb"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
