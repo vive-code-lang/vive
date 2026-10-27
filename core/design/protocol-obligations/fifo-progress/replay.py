@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Replay the closed sequential progress check and its two native FIFO witnesses on Linux."""
+"""Replay the sequential or forked FIFO progress check and its native witnesses on Linux."""
 import argparse
 import itertools
 import json
@@ -14,6 +14,7 @@ cli = argparse.ArgumentParser(description=__doc__)
 cli.add_argument("--core", type=Path, default=here.parent.parent.parent)
 cli.add_argument("--lean", default=shutil.which("lean"))
 cli.add_argument("--out", type=Path, required=True)
+cli.add_argument("--group", action="store_true", help="exercise the forked-group progress policy")
 args = cli.parse_args()
 core = args.core.resolve()
 out = args.out.resolve()
@@ -24,7 +25,7 @@ native = core / ".lake/build/bin/nativeC"
 records = []
 
 
-def record(label, argv, park=False, expect=0):
+def record(label, argv, park=0, expect=0, timeout=60):
     argv = list(map(str, argv))
     start = time.time_ns()
     with subprocess.Popen(argv, cwd=core, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -36,17 +37,19 @@ def record(label, argv, park=False, expect=0):
                 proc = Path("/proc") / str(child.pid)
                 deadline = time.monotonic() + 10
                 while child.poll() is None and time.monotonic() < deadline:
-                    wchan = (proc / "wchan").read_text().strip()
-                    if "futex" in wchan:
-                        tids = [int(task.name) for task in (proc / "task").iterdir()]
-                        assert tids == [child.pid], tids
-                        row.update(wchan=wchan, tids=tids)
+                    try:
+                        waits = {int(task.name): (task / "wchan").read_text().strip()
+                                 for task in (proc / "task").iterdir()}
+                    except FileNotFoundError:
+                        continue
+                    if len(waits) == park and all("futex" in w for w in waits.values()):
+                        row.update(wchan=waits[child.pid], tids=sorted(waits), wait_channels=waits)
                         break
                     time.sleep(0.005)
                 else:
-                    raise RuntimeError(f"{label}: no single-thread futex wait observed")
+                    raise RuntimeError(f"{label}: no {park}-thread futex wait observed")
                 child.terminate()
-            stdout, stderr = child.communicate(timeout=60)
+            stdout, stderr = child.communicate(timeout=timeout)
         finally:
             if child.poll() is None:
                 child.kill()
@@ -119,7 +122,7 @@ def native_cases(source, wait_flags, recover_flags):
         for label, options in (("success", []), ("recovery", recover_flags)):
             stdout, _ = record(f"native/{name}/{cc}/{label}", [binary, *options])
             assert json.loads(stdout) == refs[label]
-        record(f"park/{name}/{cc}", [binary, *wait_flags], park=True, expect=-15)
+        record(f"park/{name}/{cc}", [binary, *wait_flags], park=1, expect=-15)
 
 
 def emit_cases(paths, prior):
@@ -168,6 +171,13 @@ record("compiler-source", ["git", "rev-parse", "HEAD"])
 record("policy-source", ["git", "-C", here, "rev-parse", "HEAD"])
 record("proof", [args.lean, "-R", here, "-o", out / "Progress.olean", here / "Progress.lean"])
 record("emit-proof", [args.lean, "-R", here, "-o", out / "Emit.olean", here / "Emit.lean"])
+for module in ("Group", "GroupEmit"):
+    record(module, [args.lean, "-R", here, "-o", out / (module + ".olean"), here / (module + ".lean")])
+if args.group:
+    from group_cases import suite
+    record("unfair-control", [args.lean, "-R", here, here / "GroupControls.lean"])
+    suite(core, here, out, args.lean, record)
+    raise SystemExit(0)
 prior = core / "design/protocol-obligations/fifo-wait"
 paths = [here / name for name in ("branch-full.vive", "allocation-failure.vive", "busy.vive", "counted.vive")]
 paths += [prior / "receive-first.vive", prior / "send-first.vive", core / "bench/native/channel-discard.vive",
