@@ -293,21 +293,21 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish context format measurements, then freeze reusable named-outcome module contracts",
-    "published_checkpoint": "0ec9adcf82cd9d00893666e978139e2c9a49471c",
+    "step": "Qualify named-outcome module sources through rebuilt Core/reference/native tools",
+    "published_checkpoint": "e6629e3654cff9951412509c55eda814fb9e8308",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
-      "186 unit groups; paired static checks preserve D30/C29, 20 VC, 42 SF, 24 RP and the 266-source Core review",
-      "Lexical corpus at faaeaf2e: 240 Reference /720 native per compiler across both roots and strategies; two refusals and admitted wrong-helper control",
-      "Original module follow-up: 72 Reference /216 native per compiler; reuse follow-up: 576 /1728 per compiler",
-      "All Clang/GCC cohorts include O0/O2/ASan+UBSan; separate retained sanitizer execution stderr is empty",
-      "Earlier D30/C29 69-fixture Core conformance and 16-case reader evidence retain their own run scope"
+      "200 Surface unit groups pass before latest Core merge",
+      "80 preimplementation literal cases, two root variants and 13 refusals; both strategies emit",
+      "Context symlink reconstruction repair published at e6629e36; peer laptop/source review confirmed",
+      "Seventeen-task context costs remain pinned to cef2ef14; nine plain-source losses retained"
     ],
     "remaining": [
-      "Retain small-file context losses and keep structured default",
-      "Freeze nominal identity, public closure, constructor resolution and full-flow cases for pure named-outcome modules before implementation"
+      "Build Core tools at a recorded current source revision, run Clang/GCC O0/O2/sanitizer cohorts without changing tracked source",
+      "Request paired-file window after full-flow qualification, update D31 contracts and evidence, then publish",
+      "Preserve ongoing Core scalar/B-tree companion work and reviewed source pin"
     ],
-    "paired_files": "Released after bb76c952 publication; coordinate before further paired edits",
+    "paired_files": "CoreOrg owns current documentation window; Surface implementation/test scope only",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -922,5 +922,15 @@
     "plain_source_losses": 9,
     "minimum_gate_established": false,
     "whole_agent_cost": "unmeasured"
+  },
+  "named_module_outcomes": {
+    "status": "surface-checked-native-qualification-pending",
+    "freeze_commit": "7e28e146",
+    "implementation": "a92a6750",
+    "harness": "85037019",
+    "cases": 80,
+    "refusals": 13,
+    "corpus": "surface/tests/modules/outcomes/cases.json",
+    "scope": "Pure nominal sums with scalar payloads; no public outcome input, nested/resource/generic imports or new Core ABI"
   }
 }

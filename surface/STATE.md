@@ -78,6 +78,16 @@ contract for reusable named outcomes across pure modules. Use the strongest qual
 modules nor selected signatures alone establish token savings. Continue after
 publication without waiting for another user prompt.
 
+Named-outcome module source is implemented at `a92a6750`; 200 unit groups pass.
+The 80-case/two-root and 13-refusal freeze is `7e28e146`; its full-flow harness is
+`surface/tests/modules/outcomes/replay.py`. Core updates through `cb396449` are
+merged, including cursor cloning and proven indexed fills. Next build current
+Core tools, record their exact build source, and run both compiler cohorts while
+keeping tracked source/HEAD fixed. A running/failed report is not a pass. Ask for
+the paired-file window only after actual execution closes; CoreOrg currently owns
+it. Do not update the deliberate Core review pin automatically. The intended
+module slice excludes public outcome inputs, nested payloads and resources.
+
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
 
