@@ -21,6 +21,11 @@ At Vive `127e50cc`, **0 of the 2,304 configurable upstream registry entries have
 
 <!-- /inventory-summary -->
 
+The later [Linux packet-filter qualification](linux-public-bsfs/README.md)
+records two named registrations, `chomp` and `dump_extradata` (`dump_extra`), at
+public `dc277de0`. Its source and result records are separate from this dated
+global classification.
+
 Each row counts one configurable role and name. Encoding and decoding are distinct roles. Four mandatory filters, `abuffer`, `buffer`, `abuffersink` and `buffersink`, are outside the 593 configurable filters. They remain upstream. The generator reconciles all eleven `configure --list-*` lists with their extern declarations and retains every unported name. [Pinned configure](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/configure) · [Named complements](inventory.json)
 
 A complete entry would own the upstream component's public setup, options, media algorithm, error behavior and teardown. A partial callback executes checked code inside an opt-in registered FFmpeg path. A partial standalone entry implements a comparable profile in a separate command or caller. If several paths qualify, the table counts the strongest status once and the JSON retains every evidence card. A stock fixture encoder, oracle decoder, CLI format alias or linked library does not by itself establish ownership of its registration.
