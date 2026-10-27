@@ -291,7 +291,7 @@ cancellation, paired dependencies and broader resource graphs remain excluded.
 
 [S-MODULE-003](spec/SPEC.md#s-module-003) resolves private Surface nominals and
 finalizers before emission. The one explicit checked Core provider supplies the
-original resource/procedure names and declaring-module authority; an import
+original resource/procedure names and declaring-module identity; an import
 alias cannot substitute them. Public wrappers accept scalar inputs and return
 closed copyable values. Both emitters retain ordinary Core admission, exact
 foreign grants and the existing owner bounds. No Core operation or ABI changes.
