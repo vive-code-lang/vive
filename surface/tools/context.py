@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Read-only, source-bound function context for the development Surface profile."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from surface.compiler.frontend import Checked, Diagnostic, Node, OutcomeType, SumType, PROFILE
+from surface.tools.edit import EditError, body_span, read_source, revision
+
+
+def nodes(value):
+    if isinstance(value, Node):
+        yield value
+        yield from nodes(value.children)
+        # Match arms live in value, not children. Scalar values are ignored.
+        yield from nodes(value.value)
+    elif isinstance(value, list):
+        for item in value:
+            yield from nodes(item)
+
+
+def describe(checked, entry, expand=()):
+    """Close types/signatures, not behavior or flow-sensitive resource duties."""
+    bodies = {entry, *expand}
+    for name in sorted(bodies):
+        fn = checked.functions.get(name)
+        if fn is None:
+            raise EditError('E_ENTRY', f'function does not exist: {name}')
+        if fn.body is None:
+            raise EditError('E_ENTRY', f'binding declaration has no Surface body: {name}')
+    functions = set(bodies)
+    for name in bodies:
+        functions.update(checked.calls[name])
+    types, domains, sums, resources = set(), {}, {}, {}
+
+    def use(kind):
+        if kind is None or kind in types:
+            return
+        types.add(kind)
+        if isinstance(kind, OutcomeType):
+            if isinstance(kind, SumType):
+                sums[kind.name] = [[tag, list(fields)] for tag, fields in kind.variants()]
+            for _, fields in kind.variants():
+                for field in fields:
+                    use(field)
+        elif kind in checked.domains:
+            domains[kind] = list(checked.domains[kind])
+        elif kind in checked.resources:
+            finalizer = checked.resources[kind].text
+            resources[kind] = {'trap_finalizer': finalizer}
+            functions.add(finalizer)
+
+    for name in bodies:
+        fn = checked.functions[name]
+        for binding in fn.bindings:
+            use(binding.type.root().name)
+        for node in nodes(fn.body):
+            use(node.type.root().name)
+    pending = functions.copy(); seen = set(); records = {}
+    while pending:
+        name = min(pending); pending.remove(name); seen.add(name)
+        fn = checked.functions[name]
+        use(fn.result)
+        parameters = []
+        for (token, _), kind in zip(fn.params, fn.parameter_types):
+            kind = kind.root().name; use(kind)
+            parameter = [token.text, str(kind)]
+            if token.text in fn.modes:
+                parameter.append(fn.modes[token.text])
+            parameters.append(parameter)
+        record = dict(parameters=parameters, result=str(fn.result), public=fn.public)
+        if fn.body is None:
+            record['body'] = 'Core binding'
+        elif name in bodies:
+            start, end = body_span(checked.source, name)
+            record['body'] = checked.source[start:end]
+            record['calls'] = sorted(checked.calls[name])
+        else:
+            record['body'] = 'omitted; use --expand ' + name
+        records[name] = record
+        pending.update(functions - seen)
+    return dict(module=checked.module, entry=entry,
+        domains=dict(sorted(domains.items())), sums=dict(sorted(sums.items())),
+        resources=dict(sorted(resources.items())), functions=dict(sorted(records.items())),
+        callers=sorted(name for name, calls in checked.calls.items() if entry in calls),
+        omitted_functions=len(checked.functions.keys() - functions),
+        boundaries=dict(signatures='not behavior summaries', custody='no flow-sensitive obligation map',
+                        core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
+
+
+def inspect(path, entry, expand=(), library=None):
+    data, _ = read_source(path)
+    checked = Checked(data.decode('utf-8'), library=library)
+    return dict(profile=PROFILE, revision=revision(data), validation='surface-check-passed',
+                **describe(checked, entry, expand))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--entry', required=True)
+    parser.add_argument('--expand', action='append', default=[], help='also include this function body')
+    parser.add_argument('--core-library', type=Path)
+    parser.add_argument('--lake')
+    args = parser.parse_args(argv)
+    try:
+        if args.lake and not args.core_library:
+            raise EditError('E_ARGUMENT', '--lake requires --core-library')
+        library = None
+        if args.core_library:
+            from surface.compiler.core_interface import query
+            from surface.compiler.core_calls import CoreLibrary
+            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake))
+        result = inspect(args.source, args.entry, args.expand, library)
+        print(json.dumps(result, separators=(',', ':'), ensure_ascii=False))
+        return 0
+    except Diagnostic as error:
+        result = dict(status='rejected', diagnostic=error.record())
+    except EditError as error:
+        result = dict(status='rejected', code=error.code, message=str(error))
+    except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        result = dict(status='tool-error', message=str(error))
+    print(json.dumps(result, separators=(',', ':')), file=sys.stderr)
+    return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

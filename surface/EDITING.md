@@ -18,6 +18,52 @@ The revision is Git's normal blob identity for the exact file bytes. Computing i
 
 `inspect` returns the selected body and check status. It does not pretend to provide all usable operations, inferred effects or resource duties. Retrieve source and relevant API contracts separately. No resource, concurrency or synthesis feature is introduced by this tool.
 
+Bodyless Core binding declarations have no editable body. Both inspection and
+replacement reject them with `E_ENTRY`; they cannot accidentally select a later
+function's body.
+
+## Selected function context
+
+The separate read-only context query checks the complete module, then returns an
+exact selected body, its resolved parameter/result contracts, direct callee
+signatures, caller names and the nominal types needed to understand those facts.
+It includes types used inside nested arms and conversions, not only the public
+signature. Unlike `api --entry`, it can select private helpers.
+
+```sh
+python3 surface/tools/context.py surface/tests/parameters/program.vive --entry join
+python3 surface/tools/context.py surface/tests/parameters/program.vive \
+  --entry combine --expand join
+python3 surface/tools/context.py surface/tests/resources/loops/program.vive \
+  --entry scan --expand ready --core-library surface/tests/resources/loops/provider.vive \
+  --lake /path/to/pinned/lake
+```
+
+`--expand` adds a named Surface body and its direct dependencies; repeat it to
+include another. Every omitted callee body is marked explicitly. Other omitted
+functions are counted, and direct callers of the selected entry are named. Read
+the complete source when choosing a new operation or assessing a broader change.
+This is bounded retrieval, not semantic slicing or an effect summary: a callee's
+signature alone cannot tell an agent what that callee does.
+
+For opaque resources, the query includes declared access modes and configured
+trap finalizers, even when the selected body has no explicit call to that
+finalizer. It does **not** infer a flow-sensitive custody/terminal-duty map, prove
+external completion or grant foreign execution permission. Core binding bodies
+remain in their library. Supply the library to validate a resource module; an
+invalid module produces no successful partial context. Use ordinary `inspect`
+for a parseable scalar module that needs semantic repair.
+
+The query writes no source and runs no Core/native program. Its source revision
+has the same limited meaning as the editor's: compiler and imported-library
+changes are not bound by it. The current editor cannot apply resource edits that
+need a Core library; that remains a separate extension. Neither paired language
+spec needs a semantic change for this read-only tool.
+
+Structured context has overhead and can be larger than a short source file.
+Measure requests and expansions as well as the initial reply before claiming
+agent-token savings. Whole-agent and Surface/Core acceptance remain unmeasured.
+
 ## Concurrent work and interruption
 
 Cooperating editor processes in the same checkout serialize through one ignored local advisory lock. They recheck the source revision while holding the lock; two different edits against one revision cannot both succeed. After validation, the writer synchronizes a temporary file, rechecks the source, atomically replaces it and synchronizes the containing directory.
