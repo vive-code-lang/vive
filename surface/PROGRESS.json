@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "checked-body-edits-verified",
+  "phase": "result-forwarding-in-progress",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -270,32 +270,29 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified-checkpoint",
-    "base_commit": "b551583",
+    "status": "in-progress",
+    "base_commit": "7b3bfe3",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
       "surface/tests/results/",
+      "surface/tests/resources/cleanup-policy.json",
       "paired specification documentation"
     ],
-    "step": "Returned scalar Results pass actual Surface/Core/reference/native integration",
+    "step": "Freeze independent Result-forwarding and combined cleanup expectations before implementation",
     "verified_this_checkpoint": [
-      "30 unit groups",
-      "131 independent inputs x 2 strategies x 2 compiler runs",
-      "262 reference and 786 native observations per compiler, with sentinels/mutation/source-edit controls",
-      "391 existing standalone scalar inputs at reference/O0/O2",
-      "393 existing callable inputs each through inline GCC and shared Clang plus Rust callers",
-      "Paired draft.9 / contract 8 static checks",
-      "Chromium: 16 theme/viewport cases and reader/offline/motion/keyboard flows",
-      "Local atlas: 187 pages and 31,742 links"
+      "167 independently specified forwarding inputs; two oracle anchor groups passed"
     ],
     "remaining": [
-      "Publish returned-Result checkpoint and notify the board",
-      "Freeze reviewed operation-plus-cleanup error cases before resource lowering"
+      "Implement direct return of a helper with the identical scalar Result contract",
+      "Run public Core admission/reference/native integration for inline/shared calls",
+      "Preserve existing returned-result and scalar controls",
+      "Publish verified implementation and paired references",
+      "Implement the separately frozen cleanup policy runner before resource lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/results/README.md",
+      "cat surface/tests/results/forwarded.vive",
       "python3 -m unittest discover -s surface/tests -p test_*.py"
     ],
     "continue_after_checkpoint": true
@@ -499,5 +496,12 @@
     "native_observations_per_compiler": 786,
     "general_Result_operations": "pending",
     "resource_cleanup": "pending"
+  },
+  "cleanup_policy": {
+    "status": "frozen-expectations-only",
+    "cases": "surface/tests/resources/cleanup-policy.json",
+    "case_count": 8,
+    "review": "Core director accepted Read, Cleanup and ReadAndCleanup; preserve both errors and finalize exactly once",
+    "generated_surface_cleanup": false
   }
 }

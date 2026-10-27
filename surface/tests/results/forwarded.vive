@@ -1,0 +1,53 @@
+module forwarded;
+domain N = 0..10;
+domain Small = 0..3;
+domain Error = 20..21;
+
+choose(n) -> Result[N, Error] {
+  if n == 0 { return Err(20); }
+  return Ok(n);
+}
+relay(n) -> Result[N, Error] { return choose(n); }
+next(n) -> N { return n + 1; }
+small(n) -> Result[Small, Error] {
+  if n == 0 { return Err(21); }
+  return Ok(Small(n));
+}
+decide(flag) -> Result[Bool, Error] {
+  if flag { return Ok(false); }
+  return Err(21);
+}
+boolean_error(n) -> Result[N, Bool] {
+  if n == 0 { return Ok(0); }
+  return Err(n < 5);
+}
+zero() -> Result[N, Error] { return Ok(0); }
+refuse() -> Result[N, Error] { return Err(20); }
+trapped() -> Result[N, Error] { n: N := 10; return Ok(next(n)); }
+combine(a, b) -> Result[N, Error] {
+  if a == 0 { return Err(21); }
+  return Ok(a + b);
+}
+
+pub route(n: N) -> Result[N, Error] { return choose(n); }
+pub chain(n: N) -> Result[N, Error] { return relay(n); }
+pub branch(n: N) -> Result[N, Error] {
+  if n < 5 { return choose(n); }
+  return Err(21);
+}
+pub looper(n: N) -> Result[N, Error] {
+  i := 0;
+  while i < n {
+    i = i + 1;
+    if i == 3 { return choose(i); }
+  }
+  return zero();
+}
+pub argument_trap(n: N) -> Result[N, Error] { return choose(next(n)); }
+pub narrow(n: N) -> Result[Small, Error] { return small(n); }
+pub bool_input(flag: Bool) -> Result[Bool, Error] { return decide(flag); }
+pub bool_error(n: N) -> Result[N, Bool] { return boolean_error(n); }
+pub constant_success() -> Result[N, Error] { return zero(); }
+pub constant_error() -> Result[N, Error] { return refuse(); }
+pub constant_trap() -> Result[N, Error] { return trapped(); }
+pub two_inputs(a: N, b: N) -> Result[N, Error] { return combine(a, b); }

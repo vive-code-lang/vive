@@ -1,0 +1,16 @@
+{
+  "status": "frozen-expectations-before-generated-cleanup",
+  "scope": "One acquired resource, one operation and one consuming finalizer; library-owned error policy",
+  "cases": [
+    {"id":"success", "read":{"ok":11}, "close":{"ok":true}, "expected":{"variant":"Ok","value":11}, "events":["acquire","read:ok:11","close:ok"], "finalizations":1},
+    {"id":"read-only-error", "read":{"err":17}, "close":{"ok":true}, "expected":{"variant":"Read","error":17}, "events":["acquire","read:err:17","close:ok"], "finalizations":1},
+    {"id":"cleanup-only-error", "read":{"ok":11}, "close":{"err":23}, "expected":{"variant":"Cleanup","error":23}, "events":["acquire","read:ok:11","close:err:23"], "finalizations":1},
+    {"id":"both-errors", "read":{"err":17}, "close":{"err":23}, "expected":{"variant":"ReadAndCleanup","read_error":17,"cleanup_error":23}, "events":["acquire","read:err:17","close:err:23"], "finalizations":1},
+    {"id":"zero-read-error", "read":{"err":0}, "close":{"ok":true}, "expected":{"variant":"Read","error":0}, "events":["acquire","read:err:0","close:ok"], "finalizations":1},
+    {"id":"zero-cleanup-error", "read":{"ok":11}, "close":{"err":0}, "expected":{"variant":"Cleanup","error":0}, "events":["acquire","read:ok:11","close:err:0"], "finalizations":1},
+    {"id":"both-zero-errors", "read":{"err":0}, "close":{"err":0}, "expected":{"variant":"ReadAndCleanup","read_error":0,"cleanup_error":0}, "events":["acquire","read:err:0","close:err:0"], "finalizations":1},
+    {"id":"changed-payloads", "read":{"err":41}, "close":{"err":53}, "expected":{"variant":"ReadAndCleanup","read_error":41,"cleanup_error":53}, "events":["acquire","read:err:41","close:err:53"], "finalizations":1}
+  ],
+  "rejections": ["Retrying a consuming finalizer after either outcome", "Dropping either error in ReadAndCleanup", "Swapping read and cleanup payloads", "Skipping cleanup after an ordinary read error", "Using zero as an implicit success sentinel"],
+  "limits": ["These expectations have no generated Surface cleanup runner yet", "Actual machine/native faults are distinct and outside this ordinary-result policy", "Acquisition failure and retained-custody retry remain covered separately by cases.json", "This is a library policy, not a universal error wrapper or production representation"]
+}
