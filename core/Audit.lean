@@ -2,6 +2,7 @@ import Lean
 import Vive
 import Vive.Values.IndexedBuffer
 import Vive.Values.Native
+import Vive.Values.Run
 import Vive.Values.Loans
 import Vive.Values.CursorReference
 import Vive.Values.CursorClose
