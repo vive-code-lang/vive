@@ -69,7 +69,8 @@ def main():
                         report['explicit_core_equal'].append(dict(entry=entry,strategy=strategy))
                     observed=[json.loads(line) for line in run(label+'-ref',[lake,'env','lean','--run',TESTS/'results/Reference.lean',path,'surface_export',*inputs]).stdout.splitlines()]
                     assert observed==expected,(label,'reference',observed,expected)
-                    row=dict(group=group['id'],strategy=strategy,entry=entry,ids=[c['id'] for c in selected],reference=observed,native={})
+                    row=dict(group=group['id'],strategy=strategy,entry=entry,
+                        inputs=[c['inputs'] for c in selected],reference=observed,native={})
                     for profile,flags in profiles.items():
                         binary=native(label+'-'+profile,path,arity,width,flags)
                         observed=[json.loads(line) for line in run(label+'-'+profile,[binary,*inputs]).stdout.splitlines()]
