@@ -13,6 +13,19 @@ validate = module.validate
 
 
 class OutcomeReuseEvidence(unittest.TestCase):
+    def test_conditional_select_controls_keep_the_original_oracle(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-outcome-reuse-selected.json').read_text())
+        validate(evidence,selected=True)
+        with self.assertRaises(AssertionError):validate(evidence)
+        for change in ('cause','profile','mutation','source'):
+            with self.subTest(change=change):
+                altered=copy.deepcopy(evidence);run=altered['runs']['clang']
+                if change=='cause':run['native']['core-selected-modular-direct-1-O2'][18]['observed']['words']=[3,6,2]
+                elif change=='profile':run['native'].pop('core-selected-flat-direct-8-sanitized')
+                elif change=='mutation':run['controls'][0]['detected']=False
+                else:run['source_state_end']['tracked_clean']=False
+                with self.assertRaises(AssertionError):validate(altered,selected=True)
+
     def test_complete_arm_and_native_observations(self):
         evidence=json.loads((ROOT/'docs/spec/results/surface-outcome-reuse.json').read_text())
         validate(evidence)
