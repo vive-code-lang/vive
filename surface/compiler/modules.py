@@ -90,13 +90,26 @@ class Graph:
     def unchanged(self):
         for logical, (actual, data) in self.files.items():
             try:
-                if logical.resolve() != actual or actual.read_bytes() != data:
+                if logical.resolve() != actual:
+                    return False
+                with actual.open('rb') as stream:
+                    current = stream.read(65537)
+                if current != data:
                     return False
             except OSError:
                 return False
         return True
 
     def check(self, entry, library=None):
+        # A cached dependency still contributes its full depth to every importer.
+        # Checking only recursive read calls makes the bound depend on import order.
+        depths = {}
+        def depth(module):
+            if module.path not in depths:
+                depths[module.path] = max((1 + depth(child) for child in module.imports.values()), default=0)
+            return depths[module.path]
+        if depth(entry) > MAX_DEPTH:
+            fail('S_LIMIT', 'module graph depth budget exceeded', entry.parser.token)
         if not entry.parser.imports:
             checked = Checked(entry.text, library=library)
             if not self.unchanged():

@@ -56,3 +56,8 @@ nested imports. Development loading is bounded to 32 files, depth 16 and 256 KiB
 aggregate source, retaining the individual 64 KiB lexical limit. Filesystem
 escape and graph over-budget refusals are checked independently of code emission.
 Existing single-file behavior remains a separate regression control.
+
+A later holdout found that preloading a leaf could hide a depth-17 path from
+the recursive reader. Admission now checks the complete DAG depth independently
+of import order; depth 16 remains accepted. Snapshot rereads are bounded even
+when an outside writer grows a source file.

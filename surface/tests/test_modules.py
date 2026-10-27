@@ -111,5 +111,19 @@ class Modules(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught:load(entry)
             self.assertEqual(caught.exception.code,'S_LIMIT')
 
+    def test_cached_dependency_cannot_hide_graph_depth(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);entry=root/'entry.vive'
+            for i in range(17):
+                tail=f'import m{i+1};' if i<16 else ''
+                (root/f'm{i}.vive').write_text(f'module m{i};'+tail+'pub domain N=0..7;')
+            for imports in ('import m16; import m0;', 'import m0; import m16;'):
+                entry.write_text('module entry;'+imports+'pub domain N=0..7;pub run(n:N)->N{return n;}')
+                with self.subTest(imports=imports), self.assertRaises(Diagnostic) as caught:
+                    load(entry)
+                self.assertEqual(caught.exception.code,'S_LIMIT')
+            entry.write_text('module entry;import m16;import m1;pub domain N=0..7;pub run(n:N)->N{return n;}')
+            self.assertEqual(len(load(entry).module_sources),17)
+
 
 if __name__=='__main__':unittest.main()
