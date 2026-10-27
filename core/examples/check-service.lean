@@ -1,5 +1,6 @@
 import Vive.LowLevel
 import Vive.SourceFiles
+import Vive.Standard
 
 /-! Run `lake env lean examples/check-service.lean` to compare the current
 editable pilot with its Lean witness, including every opcode and edge. -/
