@@ -32,3 +32,13 @@ pub to_result(n:a.N) -> Result[a.N,a.Code] {
     }
 }
 pub qualified(n:a.N) -> c.Report { return Value(c.Value(c.N(n))); }
+
+Fault(report) -> a.N {
+    match report {
+        Value(value) => { return value; }
+        Fault(_) => { return 0; }
+        Pair(_,_) => { return 0; }
+        Empty => { return 0; }
+    }
+}
+pub extract(n:a.N) -> a.N { saved := Fault(a.inferred(n)); return saved; }

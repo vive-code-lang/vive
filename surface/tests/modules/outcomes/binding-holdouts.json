@@ -1,0 +1,109 @@
+{
+  "status": "frozen-after-initial-qualification-before-inference-repair",
+  "dimensions": {
+    "extract": 1
+  },
+  "cases": [
+    {
+      "id": "extract-0",
+      "entry": "extract",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "extract-1",
+      "entry": "extract",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "extract-2",
+      "entry": "extract",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "extract-3",
+      "entry": "extract",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "extract-6",
+      "entry": "extract",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          6
+        ]
+      }
+    },
+    {
+      "id": "extract-7",
+      "entry": "extract",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "extract-8",
+      "entry": "extract",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "extract-18446744073709551615",
+      "entry": "extract",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    }
+  ],
+  "reason": "A scalar-returning helper named like a tag is a definite function call in an unannotated local binding. Its outcome input must be inferred as for the renamed-helper control; unknown parameter contexts must remain conservative."
+}

@@ -45,3 +45,13 @@ grant, runtime sum object, resource connector or native proof is introduced.
 The preimplementation follow-up also freezes an explicitly qualified public scalar
 `Value` helper. It remains a function inside a payload and cannot become a tag
 when used directly as an outcome return.
+
+## Scalar-helper binding holdout
+
+The original eighty cases passed actual Core/Reference/native at `a83ac44d`.
+A later inspection found that a scalar-returning helper sharing a tag name lost
+private outcome-input inference in an unannotated local binding; renaming only
+the helper admitted the same program. The eight [binding holdouts](binding-holdouts.json)
+are frozen before that repair. Unknown argument contexts must remain conservative;
+a definitively scalar binding must use its known function-result contract.
+The original corpus and its execution pin remain separate.
