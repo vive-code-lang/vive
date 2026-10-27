@@ -7,6 +7,7 @@ namespace Vive.Values
 inductive SlotState where
   | vacant | live | maybeScalar | borrowed (origin : Nat) (field : Option Nat := none)
   | alternatives (first second : Nat) (others : List Nat)
+  | paired (left right : Nat)
   deriving DecidableEq, Inhabited
 
 def SlotState.origin? : SlotState → Option Nat
@@ -17,6 +18,7 @@ def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
   match state with
   | .borrowed parent _ => origin == parent
   | .alternatives first second rest => origin == first || origin == second || rest.contains origin
+  | .paired left right => origin == left || origin == right
   | _ => false
 
 def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
@@ -99,6 +101,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
         cases state with
         | vacant | live | maybeScalar => simp [reaches, same, edge] at h
         | alternatives first second rest => simp [reaches, same, edge] at h
+        | paired left right => simp [reaches, same, edge] at h
         | borrowed parent field =>
           have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
           rcases prev with rfl | path
@@ -147,6 +150,7 @@ private theorem grow_sound (valid : ∀ p ∈ known, CoveredBy slots roots p)
     | some state =>
       cases state with
       | vacant | live | maybeScalar => simp [atSlot, parentsReady] at added
+      | paired left right => simp [atSlot, parentsReady] at added
       | borrowed parent field =>
         exact .projection atSlot (valid _ (by simpa [atSlot, parentsReady] using added))
       | alternatives first second rest =>

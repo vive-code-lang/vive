@@ -68,6 +68,23 @@ private def nestedPosition? (p : Program) (d : Proc) (s : Live) (wrapper root : 
   ScopedRecords.checkField s[child]! root index
   return some (inner, child)
 
+/-- Packing and unpacking route each nested position through its own declared
+    view. The order comes from the two named fields, not their nominal types. -/
+private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
+    (fields : List Nat) : Result (Nat × Nat) := do
+  let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
+  let some (i,j) := (← findRecord p name).pairIndices? | throw "expected paired fields"
+  let a := fields[i]!
+  let b := fields[j]!
+  for (member, root) in [(a,left), (b,right)] do
+    let some view := (slotAt d member).loanFrom | throw "paired field must name its exact view"
+    unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
+  return (a,b)
+
+private def declaredLoan (d : Proc) (slot : Slot) (first : Nat) : Result SlotState := do
+  if let some second := slot.secondView then return .paired first (← slotIndex d second)
+  return .fromOrigins first (← slot.otherOrigins.mapM (slotIndex d))
+
 private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
   let read := fun i => requireState d s i true
   let available := fun i => do
@@ -92,6 +109,10 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     let moved := mark s src false
     if let some root := (slotAt d dst).loanFrom then
       let parent ← slotIndex d root
+      if let some name := (slotAt d dst).secondView then
+        let second ← slotIndex d name
+        ScopedRecords.checkPair s[src]! parent second
+        return moved.set! dst (.paired parent second)
       ScopedRecords.checkSource s[src]! parent
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
@@ -105,6 +126,13 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     if let some root := (slotAt d dst).loanFrom then
       let parent ← slotIndex d root
       read parent
+      if let some name := (slotAt d dst).secondView then
+        let second ← slotIndex d name
+        read second
+        let (a,b) ← pairedMembers p d dst parent second fields
+        ScopedRecords.checkSource s[a]! parent
+        ScopedRecords.checkSource s[b]! second
+        return moved.set! dst (.paired parent second)
       if let some (inner, child) ← nestedPosition? p d s dst parent fields then
         ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
@@ -114,6 +142,11 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     let opened := fields.foldl (fun a i => mark a i true) (mark s src false)
     if let some root := (slotAt d src).loanFrom then
       let parent ← slotIndex d root
+      if let some name := (slotAt d src).secondView then
+        let second ← slotIndex d name
+        ScopedRecords.checkPair s[src]! parent second
+        let (a,b) ← pairedMembers p d src parent second fields
+        return (opened.set! a (.borrowed parent)).set! b (.borrowed second)
       if let some (inner, child) ← nestedPosition? p d s src parent fields then
         ScopedRecords.checkSource s[src]! parent
         return opened.set! inner (.borrowed child)
@@ -168,7 +201,19 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
       requireState d s actual formal.live
       if let some source := formal.loanFrom then
         let parent := args[← slotIndex callee source]!
-        if (formal.ty.scopeRoot? p.records).isSome then
+        if let some nextView := formal.secondView then
+          let second := args[← slotIndex callee nextView]!
+          let slot := slotAt d actual
+          let some firstName := slot.loanFrom | throw "paired actual must name both exact views"
+          let some secondName := slot.secondView | throw "paired actual must name both exact views"
+          unless (← slotIndex d firstName) == parent && (← slotIndex d secondName) == second do
+            throw "paired position belongs to a different ordered pair of views"
+          if formal.live then ScopedRecords.checkPair s[actual]! parent second
+          available actual
+          let held := SlotState.paired parent second
+          yes := yes.set! actual (if callee.liveOnExit true formal then held else .vacant)
+          no := no.set! actual (if callee.liveOnExit false formal then held else .vacant)
+        else if (formal.ty.scopeRoot? p.records).isSome then
           let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
           unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
           if formal.live then ScopedRecords.checkSource s[actual]! parent
@@ -190,8 +235,8 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   for (arg, i) in d.args.zipIdx do
     requireState d s i (d.liveOnExit ok arg)
     if let some name := arg.loanFrom then
-      let others ← arg.otherOrigins.mapM (slotIndex d)
-      if d.liveOnExit ok arg && s[i]! != .fromOrigins (← slotIndex d name) others then
+      let expected ← declaredLoan d arg (← slotIndex d name)
+      if d.liveOnExit ok arg && s[i]! != expected then
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
   for (localSlot, i) in d.locals.zipIdx d.args.length do
     unless localSlot.ty.isScalar do requireState d s i false
@@ -219,7 +264,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
   let slots := d.slots.toArray
   let entry : Live ← slots.mapM fun slot => do
     if !slot.live then return .vacant
-    if let some root := slot.loanFrom then return .borrowed (← slotIndex d root)
+    if let some root := slot.loanFrom then return ← declaredLoan d slot (← slotIndex d root)
     return .live
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
