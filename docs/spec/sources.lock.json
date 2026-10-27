@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a2ceedc336ef5568cceb0e3474bc7e394042ac3b",
+  "reviewed_commit": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -785,7 +785,22 @@
     },
     {
       "path": "core/spec/examples/paired-order-refusal.vive"
+    },
+    {
+      "path": "core/Vive/Values/SourceScope.lean"
+    },
+    {
+      "path": "core/Vive/Values/SlotUse.lean"
+    },
+    {
+      "path": "core/Vive/Values/ByteRanges/Guards.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/RepeatedStores.lean"
+    },
+    {
+      "path": "core/Vive/Values/RepeatedStoreBounds.lean"
     }
   ],
-  "review_reason": "Reviewed the exact 58-path c1da Core union on released Surface 4ff, composed at 3db1b3, plus the scoped paired-order fixture a2ceedc3. D28/C27 specifies exact ordered paired views, distinct alternative-origin loans, paired declaration metadata, retained by-value foreign-word forwarding and ordinary signed i64_to_f64. Preserve all incoming D27 three-cause and query-refresh source/evidence/checkpoint fields, all 247 prior inventory rows and 65 fixture records; append 14 reviewed paths and four admission cases. Existing selected source bodies advance deliberately, including the retained foreign-word fixture. The original c1da executable passes the four new admissions; model, pointer, native, Surface replay and publication gates retain their separately recorded scope."
+  "review_reason": "Reviewed procedure scope, primitive slot use, host overlap guards, the repeated-store selector and its field and counter proofs. The recovering B-tree entry returns the candidate on a hit and transfers it to the vacant ticket on a miss. Reviewed editable heap roots and the intervening checker and native changes under the existing Core and Surface contracts."
 }

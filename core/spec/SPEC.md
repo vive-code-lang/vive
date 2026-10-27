@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -432,7 +432,7 @@ The separate [borrowed iterator libraries](../std/borrowed-iteration.md) retain 
 
 [`LinkedList<T>`](../std/linked-list.md) supplies an anchored `ListIter<T>` whose front and back follow logical node links and share one exact remaining count, including after arena-slot reuse. Its resident references retain the list view independently of the iterator. The ordinary [`ListIntoIter<T>`](../std/list_into_iter.vive) instead owns the list: each successful front/back step transfers one element, and an exhausted step retains the iterator. `list_into_remaining` returns the original arena and remaining nodes; `list_into_release_empty` consumes only an empty iterator and preserves a nonempty one on refusal. Disposable elements may be dropped; unsettled resources still require explicit settlement or transfer. These are checked source libraries, not new iterator instructions or a Surface collection connector. The map reader separately uses `slots.find`; the hash-set reader retains its existing scan.
 
-The ordinary B-tree map and set libraries use `K:ord` for ordering. A record or resource may select only its order fields while other fields retain their ownership duties; equal order fields identify the same entry. On a duplicate, `btree_try_insert` and `btree_set_try_insert` preserve the resident and return the incoming key. An occupied `btree_entry` disposes of its incoming candidate and therefore also requires an implicit disposer. Ordering grants neither hashing nor disposal. The valid-tree and lawful, stable-order premises still apply. [API contract](../std/btree.md) · [Projected-key workload](../bench/btree-order/README.md)
+The ordinary B-tree map and set libraries use `K:ord` for ordering. A record or resource may select only its order fields while other fields retain their ownership duties; equal order fields identify the same entry. On a duplicate, `btree_try_insert` and `btree_set_try_insert` preserve the resident and return the incoming key. An occupied `btree_entry` disposes of its incoming candidate and therefore also requires an implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss, its vacant ticket owns the incoming key. A caller can use this entry with a key that requires explicit settlement. Ordering grants neither hashing nor disposal. The valid-tree and lawful, stable-order premises still apply. [API contract](../std/btree.md) · [Projected-key workload](../bench/btree-order/README.md)
 
 `BTreeMap` provides borrowed bounds, double-ended ranges and a one-path directional reader; `BTreeSet` projects borrowed bound keys. Bounds select inclusive or exclusive endpoints under the collection's lawful, stable key order and valid balanced-tree invariants. Range ends share stable resident handles: alternating ends yield the final member once, then remain exhausted. Nonempty trees refuse reversed bounds and equal bounds excluded at both ends; empty trees admit those bounds as an empty range. Construction refusal releases acquired scratch while retaining the map. An empty range may retain its allocated traversal stacks until it is dropped; closing a reader releases scratch, not the resident payloads or map. The [bound](../bench/btree-bounds/Bounds.lean) and [range](../bench/btree-bounds/Range.lean) models have separate ordering and stable-handle premises. They do not prove the source traversal or C renderer. The current reader can treat an internal traversal refusal as exhaustion; it supplies no corrupt-tree diagnosis or repair guarantee.
 
@@ -452,7 +452,7 @@ Ordered vector insertion and removal are library algorithms over checked element
 
 The library also provides word-span search, checked vector reversal/rotation, a full-key maximum heap and `vector_stable_sort_by_key<K:key,V>` over `KeyValue<K,V>`. Stable sorting compares only `K`, preserves the input order of equal keys and moves complete entries without requiring a key or disposer for `V`. Empty, singleton and already sorted vectors allocate no scratch. Otherwise both scratch allocations precede payload rearrangement; refusal of either preserves original order and ownership. A private index permutation is applied with checked resident swaps. This is not recovery from arbitrary corrupted internal state.
 
-The heap stores residents in a dense buffer and ends read loans before swaps or backing growth. Failed growth retains the heap and incoming item; equal-key extraction order is unspecified. Its full-key and fault/disposal requirements remain, so it does not admit arbitrary nondisposable payloads merely because stable sorting does. These APIs retain separate source, runtime and performance evidence.
+The heap stores residents in a dense buffer and ends read loans before swaps or backing growth. Editing its root transfers the item and a `HeapRootEdit<T>` ticket to the caller. Closing the edit fills the vacancy with a replacement and repairs heap order. Popping the edit repairs the heap without the removed root. Failed growth retains the heap and incoming item; equal-key extraction order is unspecified. Its full-key and fault/disposal requirements remain, so it does not admit arbitrary nondisposable payloads merely because stable sorting does. These APIs retain separate source, runtime and performance evidence.
 
 ## Scoped work and observations
 
@@ -905,6 +905,8 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
+Standalone Lean clients can import `Vive.Values.SourceScope` for procedure lookup and diagnostics or `Vive.Values.Syntax` for storage parsing. `Vive.Values.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Values.ByteRanges`.
+
 The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
 
 <!-- sources:start -->
@@ -1171,4 +1173,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/btree-set-algebra/check.py](../bench/btree-set-algebra/check.py) |
 | [core/bench/btree-set-algebra/stock.rs](../bench/btree-set-algebra/stock.rs) |
 | [core/spec/examples/paired-order-refusal.vive](examples/paired-order-refusal.vive) |
+| [core/Vive/Values/SourceScope.lean](../Vive/Values/SourceScope.lean) |
+| [core/Vive/Values/SlotUse.lean](../Vive/Values/SlotUse.lean) |
+| [core/Vive/Values/ByteRanges/Guards.lean](../Vive/Values/ByteRanges/Guards.lean) |
+| [core/Vive/Values/Optimize/RepeatedStores.lean](../Vive/Values/Optimize/RepeatedStores.lean) |
+| [core/Vive/Values/RepeatedStoreBounds.lean](../Vive/Values/RepeatedStoreBounds.lean) |
 <!-- sources:end -->
