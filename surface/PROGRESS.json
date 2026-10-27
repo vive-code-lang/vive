@@ -282,20 +282,22 @@
       "surface/tests/test_structured*",
       "Surface plan and checkpoint"
     ],
-    "step": "Named scalar outcomes native-verified; code review and paired publication pending",
+    "step": "Structured outcomes and audit fixes verified; paired integration pending",
     "verified_this_checkpoint": [
       "64 unit groups passed",
       "624 independent cases per compiler x2 strategies:1248reference and3744native observations",
       "Six additional late-trap/nullary controls per compiler x2 strategies:12reference and36native observations",
       "Two standalone scalar clients per compiler passed reference/O0/O2; source-edit control passed",
       "Three admitted mutations detect swapped/lost errors and stale inactive words",
-      "Earlier constructor/forwarding/matching/local suites pass at their recorded compiler/profile combinations"
+      "Earlier constructor/forwarding/matching/local suites pass at their recorded compiler/profile combinations",
+      "Opus5.5max read-only audit completed; two reproduced name-resolution defects fixed",
+      "65 unit groups pass; declaration-only ambiguity rejection preserves exact Core source for122previously replayed programs",
+      "Merged Core rebuilt and624cases repeated percompiler;9late-trap/nullary/conversion holdouts percompiler pass"
     ],
     "remaining": [
-      "Finish focused read-only implementation audit; preserve any minimized regressions",
-      "Merge Jeff combined draft.13 and hand off focused structured-outcome prose/evidence for combined draft.14",
-      "Rebuild/replay after incoming Core integration where affected",
-      "Implement the separately admitted resource cleanup connector after its contracts/corpus are frozen"
+      "Publish focused code/evidence/prose and coordinate combined draft.14 with Jeff/Vive Sync f89",
+      "Verify/rebuild paired HTML after the final combined publication",
+      "Freeze the resource connector contract/corpus with Core before implementation"
     ],
     "resume_commands": [
       "git status --short",
@@ -561,6 +563,11 @@
     "implementation_commit": "8afd2be",
     "oracle_freeze_commit": "a1ab7fc",
     "resource_payloads": false,
-    "generated_cleanup": false
+    "generated_cleanup": false,
+    "followup_commits": [
+      "62f5197",
+      "b893ec4",
+      "c4e4639"
+    ]
   }
 }

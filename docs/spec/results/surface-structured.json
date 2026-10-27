@@ -359,5 +359,86 @@
     "Foreign outcome inputs are not admitted; valid tags are an internal construction invariant.",
     "No token-efficiency, production layout/deployment-size or application-parity claim.",
     "The first paired-reference update for this slice is pending coordinated integration after combined draft.13; exact replay bases must be retained."
-  ]
+  ],
+  "followup_commits": [
+    "62f5197",
+    "b893ec411cefb8dba56ffb026bf1caf03c6c8b95",
+    "c4e4639"
+  ],
+  "merged_core_replay": {
+    "core_build_base": "786b97a",
+    "source_state": "Core rebuilt after integrating origin154530a; replay includes the conversion correction later committed atb893ec411cefb8dba56ffb026bf1caf03c6c8b95",
+    "runs": [
+      {
+        "git_base": "62f519740b916d6d8b5df6b0352a34e136572952",
+        "compiler": "clang version 18.1.8",
+        "reference_observations": 1248,
+        "native_observations": 3744,
+        "independent_callable_inputs": 624,
+        "postimplementation_holdout_inputs": 9,
+        "holdout_reference_observations": 18,
+        "holdout_native_observations": 54,
+        "standalone_inputs": 2,
+        "source_edit_and_mutations": "passed",
+        "status": "passed"
+      },
+      {
+        "git_base": "62f519740b916d6d8b5df6b0352a34e136572952",
+        "compiler": "gcc (GCC) 14.2.1 20240910",
+        "reference_observations": 1248,
+        "native_observations": 3744,
+        "independent_callable_inputs": 624,
+        "postimplementation_holdout_inputs": 9,
+        "holdout_reference_observations": 18,
+        "holdout_native_observations": 54,
+        "standalone_inputs": 2,
+        "source_edit_and_mutations": "passed",
+        "status": "passed"
+      }
+    ]
+  },
+  "implementation_audit": {
+    "reviewer": "claude-opus-5-5",
+    "effort": "max",
+    "scope": "Read-only review of supplied source/diff; reviewer did not execute tools",
+    "reproduced_findings": [
+      {
+        "issue": "Domain conversion hidden by outcome tag",
+        "fix_commit": "b893ec4",
+        "verification": "source contracts and both native-compiler holdout replays"
+      },
+      {
+        "issue": "Helper/constructor ambiguity changed execution after annotation",
+        "fix_commit": "c4e4639",
+        "before": {
+          "a": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [],
+            "fault": null
+          },
+          "b": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [],
+            "fault": null
+          }
+        },
+        "after": "S_DUPLICATE at helper declaration, with explicit rename instruction",
+        "migration": "Rename a helper that shares an alternative name with its own outcome result, including Ok/Err helpers returning Result"
+      }
+    ],
+    "unit_groups_passed": 65,
+    "generated_core_equality_after_declaration_fix": {
+      "programs": 122,
+      "matches_retained_native_replay_inputs": true,
+      "new_native_run_claimed": false
+    }
+  }
 }
