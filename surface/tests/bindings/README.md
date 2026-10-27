@@ -16,3 +16,5 @@ python3 surface/tests/bindings/replay.py --lake /path/to/pinned/lake --report /t
 ```
 
 The implementation is an internal eligibility check, not a new user-facing binding language. Explicit finalizer selection remains required; the compiler must never guess a terminal action from its name or from the existence of one consuming procedure. Source policy and error propagation are staged separately.
+
+The [retained binding evidence](../../../docs/spec/results/surface-bindings.json) records the observed eligibility codes and immutable call layouts at their actual replay base.

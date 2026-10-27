@@ -1,0 +1,605 @@
+{
+  "status": "passed",
+  "passed": true,
+  "oracle_freeze_commit": "97b83f8",
+  "generated_surface_cleanup": false,
+  "cases": [
+    {
+      "id": "opaque-owner",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Handle",
+        "acquire": {
+          "procedure": "acquire",
+          "formal_order": [
+            "value",
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "read",
+          "formal_order": [
+            "handle",
+            "data",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "finish",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "different-formal-order",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Handle",
+        "acquire": {
+          "procedure": "acquire_reordered",
+          "formal_order": [
+            "error",
+            "value",
+            "handle"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              false,
+              false,
+              true
+            ],
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "read",
+          "formal_order": [
+            "handle",
+            "data",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "finish",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "record-contains-owner",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Wrapped",
+        "acquire": {
+          "procedure": "wrapped_acquire",
+          "formal_order": [
+            "value",
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "wrapped_read",
+          "formal_order": [
+            "handle",
+            "data",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "wrapped_finish",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "shared-read-payload",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Handle",
+        "acquire": {
+          "procedure": "acquire",
+          "formal_order": [
+            "value",
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "read_shared",
+          "formal_order": [
+            "handle",
+            "data"
+          ],
+          "owner": "handle",
+          "error": "data",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "finish",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "acquisition-status-on-success",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Handle",
+        "acquire": {
+          "procedure": "acquire_status",
+          "formal_order": [
+            "value",
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              true,
+              true
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "read",
+          "formal_order": [
+            "handle",
+            "data",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "finish",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "close-status-on-success",
+      "observed": "eligible",
+      "binding": {
+        "nominal": "Handle",
+        "acquire": {
+          "procedure": "acquire",
+          "formal_order": [
+            "value",
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [
+            "value"
+          ],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "read": {
+          "procedure": "read",
+          "formal_order": [
+            "handle",
+            "data",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": "data",
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              true,
+              true
+            ],
+            [
+              false,
+              true,
+              false
+            ],
+            [
+              false,
+              false,
+              true
+            ]
+          ]
+        },
+        "finish": {
+          "procedure": "finish_status",
+          "formal_order": [
+            "handle",
+            "error"
+          ],
+          "owner": "handle",
+          "error": "error",
+          "value": null,
+          "inputs": [],
+          "occupancy": [
+            [
+              true,
+              false,
+              false
+            ],
+            [
+              false,
+              true,
+              true
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "private-finish",
+      "observed": "B_NAME"
+    },
+    {
+      "id": "misspelled-slot",
+      "observed": "B_SLOT"
+    },
+    {
+      "id": "unmapped-input",
+      "observed": "B_SHAPE"
+    },
+    {
+      "id": "partial-acquisition-owner",
+      "observed": "B_CUSTODY"
+    },
+    {
+      "id": "different-nominal-read",
+      "observed": "B_TYPE"
+    },
+    {
+      "id": "borrow-is-not-owner",
+      "observed": "B_TYPE"
+    },
+    {
+      "id": "retained-close-refusal",
+      "observed": "B_CUSTODY"
+    },
+    {
+      "id": "replacement-owner-on-close",
+      "observed": "B_SHAPE"
+    },
+    {
+      "id": "generic-close",
+      "observed": "B_GENERIC"
+    },
+    {
+      "id": "missing-close-error-contract",
+      "observed": "B_SLOT"
+    },
+    {
+      "id": "erased-owner-word",
+      "observed": "B_TYPE"
+    }
+  ],
+  "git_base": "97b83f84f4c627e0e6503f986713bfb941f5cdf3",
+  "checked_declarations": 18,
+  "later_controls": [
+    "preserve-reordered-formals",
+    "validated-call-independent-of-input-mutation",
+    "reject-missing-actual"
+  ],
+  "limitations": [
+    "Role-shape eligibility only; full generated clients still require Core admission.",
+    "No source import syntax, runtime cleanup or foreign grant is introduced.",
+    "One monomorphic opaque nominal, retained read and consuming finalizer; no generalized protocol analysis.",
+    "Scalar payload domains and error-combination policy remain separate obligations."
+  ],
+  "implementation_commit": "b17b7a57b278b86afcef79b87287e9c3b01aca79",
+  "unit_groups": 74,
+  "source_paths": [
+    "surface/compiler/bindings.py",
+    "surface/tests/bindings/"
+  ]
+}

@@ -282,7 +282,7 @@
       "surface/tests/bindings/",
       "Surface source cleanup design and checkpoint"
     ],
-    "step": "Freeze explicit cleanup binding roles before validation/lowering",
+    "step": "Cleanup role validator verified; freeze exact-error Result propagation before scope lowering",
     "verified_this_checkpoint": [
       "74 Surface unit groups pass",
       "Four independent query views preserve ordered declarations, visibility, typed formals, exit occupancy and loan source",
@@ -293,18 +293,18 @@
       "Query replay repeated after rebuilding linked-source loader45c9e1d at434fe24",
       "Existing Linux import-replacement, thread-create-failure and allocator-refusal controls pass",
       "Paired query-only editorial update passes16Chromium cases and189-page/32507-link checks",
-      "17 binding eligibility cases frozen; all19Core procedures admit and18public declarations query successfully"
+      "17 binding eligibility cases frozen; all19Core procedures admit and18public declarations query successfully",
+      "Internal cleanup binding validator passes17frozen cases and3later call-order/immutability controls"
     ],
     "remaining": [
-      "Implement and replay the bounded role validator against the frozen public Core query",
-      "Finish read-only Opus design review and freeze source/error-policy forms",
-      "Implement generated synchronous cleanup and replay independent full-flow cases"
+      "Freeze and implement scalar Result postfix propagation with independent full-flow tests",
+      "Resolve first source scope/error-policy form before generated cleanup",
+      "Implement generated synchronous cleanup and replay independent13-case controls"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/interfaces/README.md",
-      "python3 -m unittest discover -s surface/tests -p test_core_interface.py -v",
-      "python3 surface/tests/interfaces/replay.py --lake /path/to/pinned/lake --artifacts /tmp/query-new --report /tmp/query-new.json"
+      "cat surface/tests/bindings/README.md",
+      "python3 surface/tests/bindings/replay.py --lake /path/to/pinned/lake --report /tmp/binding-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -612,7 +612,7 @@
     "post_loader_replay_base": "434fe24"
   },
   "cleanup_binding": {
-    "status": "frozen-before-validator",
+    "status": "internal-role-validator-verified",
     "cases": "surface/tests/bindings/cases.json",
     "library": "surface/tests/bindings/library.vive",
     "case_count": 17,
@@ -621,6 +621,9 @@
     "core_procedures_admitted": 19,
     "public_declarations": 18,
     "library_binding_syntax_final": false,
-    "generated_cleanup": false
+    "generated_cleanup": false,
+    "implementation_commit": "b17b7a57b278b86afcef79b87287e9c3b01aca79",
+    "evidence": "docs/spec/results/surface-bindings.json",
+    "later_call_controls": 3
   }
 }
