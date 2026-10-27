@@ -1,0 +1,13 @@
+import provider.vive
+import other.vive
+
+proc client in value:word ok value err value
+  locals ticket:Ticket failed:word error:word
+  call issue value ticket else refused
+  set failed 0
+  call consume ticket failed error -> done refused
+done:
+  return ok
+refused:
+  return err
+end

@@ -1,0 +1,11 @@
+import provider.vive
+
+# A query must check the whole supplied program, not extract this signature
+# while overlooking an undischargeable owner in its body.
+proc invalid in value:word ok value err value
+  locals ticket:Ticket
+  call issue value ticket else refused
+  return ok
+refused:
+  return err
+end

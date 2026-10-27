@@ -1,0 +1,13 @@
+import storage
+
+# A second private helper deliberately reuses the first module's spelling.
+private proc helper in value:word ok value err value
+  return err
+end
+
+proc other_probe in value:word ok value err value
+  call helper value else refused
+  return ok
+refused:
+  return err
+end

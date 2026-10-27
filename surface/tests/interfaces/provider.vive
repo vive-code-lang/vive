@@ -1,0 +1,49 @@
+import storage
+
+# Both types remain nominally identifiable in public signatures. Their fields
+# are private to this module; only Ticket carries a nondiscardable obligation.
+private record Secret value:word
+resource Ticket value:word
+
+private proc helper in value:word ok value err value
+  return ok
+end
+
+proc issue in value:word ticket?:Ticket ok value ticket err value
+  locals copy:word
+  set copy value
+  pack ticket copy
+  return ok
+end
+
+proc consume in ticket:Ticket failed:word error?:word ok failed err failed error
+  locals value:word
+  unpack ticket value
+  eq failed 0 -> done refused
+done:
+  return ok
+refused:
+  set error value
+  return err
+end
+
+proc try_consume in ticket:Ticket refused:word ok refused err ticket refused
+  locals value:word
+  eq refused 0 else retain
+  unpack ticket value
+  return ok
+retain:
+  return err
+end
+
+proc secret in value:word result?:Secret ok value result err value
+  locals copy:word
+  set copy value
+  pack result copy
+  return ok
+end
+
+proc secret_field in data:ref<Secret> field?:ref<word>@data ok data field err data
+  ref.field field data value
+  return ok
+end
