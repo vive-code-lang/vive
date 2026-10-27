@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Compute (value + mask) & ~mask, refusing overflow before adding.
+# The mask may contain any combination of bits.
+proc word_round_mask in value:word mask:word result?:word ok = result err =
+  locals inverse:word sum:word
+  xor inverse mask 0xffffffffffffffff
+  le value inverse ?
+  add sum value mask
+  and result sum inverse
+  return ok
+end
