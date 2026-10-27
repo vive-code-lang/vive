@@ -1,0 +1,58 @@
+import storage
+
+private record Document fields:owner
+private record Table rows:slots<Document>
+
+proc table_create in table?:Table ok table err -
+  locals rows:slots<Document>
+  slots.init rows 2 else refused
+  pack table rows
+  return ok
+refused:
+  return err
+end
+
+proc table_insert in table:Table handle:word input:owner ok = err =
+  locals rows:slots<Document> doc:Document fields:owner size:word i:word value:word
+  owner.len size input
+  owner.new fields size else refused
+  set i 0
+copy:
+  lt i size else insert
+  owner.load value input i else discard_copy
+  owner.store fields i value else discard_copy
+  add i i 1
+  jump copy
+insert:
+  pack doc fields
+  unpack table rows
+  slots.put rows handle doc else refused_doc
+  pack table rows
+  return ok
+refused_doc:
+  pack table rows
+  drop doc
+  return err
+discard_copy:
+  drop fields
+refused:
+  return err
+end
+
+proc table_get in table:ref<Table> handle:word field:word value?:word ok = value err =
+  locals rows:ref<slots<Document>> doc:ref<Document> fields:ref<owner>
+  ref.field rows table rows
+  slots.borrow doc rows handle else absent
+  ref.field fields doc fields
+  ref.load value fields field else absent_field
+  drop fields
+  drop doc
+  drop rows
+  return ok
+absent_field:
+  drop fields
+  drop doc
+absent:
+  drop rows
+  return err
+end
