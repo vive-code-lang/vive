@@ -33,10 +33,11 @@ def footprint (i : Nat) : Op → Option Bool
   | .smove s a t b => some (s == i || t == i || argUses i a || argUses i b)
   | _ => none
 
-/-- A division destination can be elided only if no other instruction names it.
-    A call may observe its actuals and either bound of a byte window. -/
+/-- A discarded word may be assigned by division or by a pure copy. A call
+    may observe its actuals and either bound of a byte window. -/
 private def permitsDiscard (slot : Nat) : Instr → Bool
   | .step (.divmod _ _ a b) .. => !(argUses slot a || argUses slot b)
+  | .step (.set _ a) .. => !argUses slot a
   | .step (.scalar dst f) .. => dst != slot && !f.inputs.contains slot
   | .step (.countZeros _ dst a) .. => dst != slot && !argUses slot a
   | .step (.call _ _ actuals windows) .. =>

@@ -195,7 +195,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
-  | .set i x => return success (r i ++ " = " ++ a x ++ ";")
+  | .set i x =>
+    if e.discardedDivResults.contains i then return go yes
+    return success (r i ++ " = " ++ a x ++ ";")
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
