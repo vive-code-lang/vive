@@ -104,13 +104,16 @@ class Binding:
     type: Type
 
 
-@dataclass
+@dataclass(frozen=True)
 class ResultType:
     ok: str
     err: str
 
     def api(self):
         return {'Result': [self.ok, self.err]}
+
+    def __str__(self):
+        return f'Result[{self.ok},{self.err}]'
 
 
 @dataclass
@@ -165,6 +168,21 @@ class Parser:
             fail('S_LIMIT', 'integer literal exceeds the development parsing budget', token)
         return int(token.text.replace('_', ''), 16 if token.text.startswith('0x') else 10)
 
+    def type_name(self):
+        kind = self.name().text
+        if not self.accept('['):
+            return kind
+        if kind != 'Result':
+            fail('S_UNSUPPORTED', 'only scalar Result contracts are supported', self.token)
+        ok = self.name().text
+        if self.token.text == '[':
+            fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
+        self.take(','); err = self.name().text
+        if self.token.text == '[':
+            fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
+        self.take(']')
+        return ResultType(ok, err)
+
     def parse(self):
         self.take('module')
         module = self.name().text
@@ -200,6 +218,8 @@ class Parser:
                             fail('S_UNSUPPORTED', 'explicit access modes are outside scalar-0', self.token)
                         param = self.name()
                         kind = self.name() if self.accept(':') else None
+                        if self.token.text == '[':
+                            fail('S_UNSUPPORTED', 'Result parameters are outside scalar-0', self.token)
                         if public and kind is None:
                             fail('S_SIGNATURE', 'public parameters require explicit contracts', param)
                         params.append((param, kind))
@@ -208,17 +228,7 @@ class Parser:
                 self.take(')')
                 if self.token.text != '->':
                     fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
-                self.take('->'); result = self.name().text
-                if self.accept('['):
-                    if result != 'Result':
-                        fail('S_UNSUPPORTED', 'only scalar Result return contracts are supported', self.token)
-                    ok = self.name().text
-                    if self.token.text == '[':
-                        fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
-                    self.take(','); err = self.name().text
-                    if self.token.text == '[':
-                        fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
-                    self.take(']'); result = ResultType(ok, err)
+                self.take('->'); result = self.type_name()
                 obj = Function(name.text, name, public, params, result, self.block())
                 target = functions
             if name.text in declared:
@@ -276,7 +286,7 @@ class Parser:
             fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
         name = self.name(); annotation = None
         if self.accept(':'):
-            annotation = self.name().text
+            annotation = self.type_name()
         if self.accept(':='):
             kind = 'bind'
         else:
@@ -381,6 +391,9 @@ class Checked:
             self.check_calls(name, [])
 
     def named_type(self, name, token):
+        if isinstance(name, ResultType):
+            self.named_type(name.ok, token); self.named_type(name.err, token)
+            return Type(name)
         if name != 'Bool' and name not in self.domains:
             fail('S_TYPE', f'unknown type {name}', token)
         return Type(name)
@@ -397,6 +410,8 @@ class Checked:
         self.nodes.append(node)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
+            if isinstance(node.binding.type.root().name, ResultType):
+                fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
             unify(node.type, node.binding.type, node.token)
         elif node.kind == 'bool':
             unify(node.type, Type('Bool'), node.token)
@@ -432,7 +447,7 @@ class Checked:
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
                 if isinstance(fn.result, ResultType):
-                    fail('S_UNSUPPORTED', 'Result calls require a complete return or match statement', node.token)
+                    fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
                 self.call_arguments(node, fn)
                 unify(node.type, Type(fn.result), node.token)
 
@@ -443,6 +458,51 @@ class Checked:
             unify(arg.type, kind, arg.token); self.stored.append(arg)
         self.calls[self.current.name].add(fn.name)
 
+    def result_value(self, node, scopes, expected=None):
+        """Check a complete Result value; scalar payloads remain copyable.
+
+        Constructors require a closed context. No partial Result inference or
+        implicit lifting of scalars is introduced by local storage.
+        """
+        if node.kind == 'name':
+            node.binding = self.lookup(scopes, node)
+            kind = node.binding.type.root().name
+        elif node.kind == 'call' and node.value in ('Ok', 'Err') and expected is not None:
+            if len(node.children) != 1:
+                fail('S_ARITY', 'Result constructor expects one payload', node.token)
+            payload = node.children[0]
+            self.expression(payload, scopes)
+            unify(payload.type, Type(expected.ok if node.value == 'Ok' else expected.err), payload.token)
+            self.stored.append(payload)
+            node.kind = 'result'; kind = expected
+        elif node.kind == 'call':
+            fn = self.functions.get(node.value)
+            if fn is None:
+                if node.value in ('Ok', 'Err'):
+                    fail('S_INFERENCE', 'Result constructor needs an explicit Result contract', node.token)
+                fail('S_NAME', f'unknown function {node.value}', node.token)
+            kind = fn.result
+            if isinstance(kind, ResultType):
+                for arg in node.children:
+                    self.expression(arg, scopes)
+                self.call_arguments(node, fn)
+        else:
+            kind = None
+        if not isinstance(kind, ResultType):
+            fail('S_RESULT', 'expected a Result constructor, local or helper call', node.token)
+        if expected is not None and kind != expected:
+            fail('S_TYPE', 'Result payload contracts must match exactly', node.token)
+        node.type = Type(kind)
+        return kind
+
+    def is_result_value(self, node, scopes):
+        if node.kind == 'name':
+            return isinstance(self.lookup(scopes, node).type.root().name, ResultType)
+        if node.kind == 'call':
+            fn = self.functions.get(node.value)
+            return isinstance(fn.result, ResultType) if fn else node.value in ('Ok', 'Err')
+        return False
+
     def statements(self, statements, scopes, loop_depth, reuse_scope=False):
         scopes = scopes if reuse_scope else scopes + [{}]
         terminal = False
@@ -450,41 +510,31 @@ class Checked:
             if terminal:
                 fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
             if node.kind in ('bind', 'assign'):
-                value = node.children[0]; self.expression(value, scopes)
+                value = node.children[0]
                 if node.kind == 'bind':
                     if node.token.text in scopes[-1]:
                         fail('S_DUPLICATE', 'duplicate local binding', node.token)
                     kind = self.named_type(node.value, node.token) if node.value else Type()
                     node.binding = Binding(node.token.text, node.token, kind)
-                    scopes[-1][node.token.text] = node.binding
-                    self.current.bindings.append(node.binding)
                 else:
                     node.binding = self.lookup(scopes, node)
+                expected = node.binding.type.root().name
+                if isinstance(expected, ResultType) or self.is_result_value(value, scopes):
+                    if node.kind == 'assign' and not isinstance(expected, ResultType):
+                        fail('S_TYPE', 'cannot assign a Result to a scalar binding', node.token)
+                    self.result_value(value, scopes, expected if isinstance(expected, ResultType) else None)
+                else:
+                    self.expression(value, scopes)
                 unify(node.binding.type, value.type, node.token); self.stored.append(value)
+                if node.kind == 'bind':
+                    scopes[-1][node.token.text] = node.binding
+                    self.current.bindings.append(node.binding)
             elif node.kind == 'return':
                 value = node.children[0]; kind = self.current.result
                 if isinstance(kind, ResultType):
-                    if value.kind != 'call' or value.value not in ('Ok', 'Err'):
-                        if value.kind != 'call':
-                            fail('S_RESULT', 'return a Result constructor or Result helper call', value.token)
-                        fn = self.functions.get(value.value)
-                        if fn is None:
-                            fail('S_NAME', f'unknown function {value.value}', value.token)
-                        if not isinstance(fn.result, ResultType):
-                            fail('S_RESULT', 'forwarded call must return a Result', value.token)
-                        if fn.result != kind:
-                            fail('S_TYPE', 'forwarded Result payload contracts must match exactly', value.token)
-                        for arg in value.children:
-                            self.expression(arg, scopes)
-                        self.call_arguments(value, fn)
-                        node.value = 'forward'
-                        terminal = True
-                        continue
-                    if len(value.children) != 1:
-                        fail('S_ARITY', 'Result constructor expects one payload', value.token)
-                    node.value = 0 if value.value == 'Ok' else 1
-                    kind = kind.ok if node.value == 0 else kind.err
-                    value = value.children[0]; node.children = [value]
+                    self.result_value(value, scopes, kind)
+                    terminal = True
+                    continue
                 self.expression(value, scopes)
                 unify(value.type, Type(kind), node.token)
                 self.stored.append(value); terminal = True
@@ -496,16 +546,11 @@ class Checked:
                 terminal = a and b
             elif node.kind == 'match':
                 value = node.children[0]
-                if value.kind != 'call':
-                    fail('S_MATCH', 'match requires a direct Result helper call', value.token)
-                fn = self.functions.get(value.value)
-                if fn is None:
+                if value.kind == 'call' and value.value not in self.functions and value.value not in ('Ok', 'Err'):
                     fail('S_NAME', f'unknown function {value.value}', value.token)
-                if not isinstance(fn.result, ResultType):
-                    fail('S_MATCH', 'match requires a Result-returning helper', value.token)
-                for arg in value.children:
-                    self.expression(arg, scopes)
-                self.call_arguments(value, fn)
+                if not self.is_result_value(value, scopes):
+                    fail('S_MATCH', 'match requires a Result local or helper call', value.token)
+                result_kind = self.result_value(value, scopes)
                 tags, exits = set(), []
                 for arm in node.value:
                     if arm.token.text in tags:
@@ -513,7 +558,7 @@ class Checked:
                     tags.add(arm.token.text)
                     local = {}
                     if arm.value.text != '_':
-                        kind = fn.result.ok if arm.token.text == 'Ok' else fn.result.err
+                        kind = result_kind.ok if arm.token.text == 'Ok' else result_kind.err
                         arm.binding = Binding(arm.value.text, arm.value, Type(kind))
                         local[arm.value.text] = arm.binding
                         self.current.bindings.append(arm.binding)
@@ -676,25 +721,47 @@ class Emitter:
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
         self.function(self.checked.functions[node.value], args, result)
 
+    def result_value(self, node, env, outputs=None):
+        if node.kind == 'name':
+            return env[node.binding]
+        outputs = outputs or (self.slot(), self.slot())
+        if node.kind == 'result':
+            value = self.expression(node.children[0], env)
+            self.guard(value, node.children[0].type.root().name, node.token)
+            self.emit(f'set {outputs[0]} {0 if node.value == "Ok" else 1}', node.token)
+            self.emit(f'set {outputs[1]} {value}', node.token)
+        else:
+            self.call(node, env, outputs)
+        return outputs
+
+    def copy_result(self, outputs, values, token):
+        for output, value in zip(outputs, values):
+            self.emit(f'set {output} {value}', token)
+
     def statements(self, statements, env, result, returned, loop=None):
         for node in statements:
             token = node.token
             if node.kind in ('bind', 'assign'):
+                if isinstance(node.binding.type.root().name, ResultType):
+                    outputs = env[node.binding]
+                    values = self.result_value(node.children[0], env, outputs)
+                    if values != outputs:
+                        self.copy_result(outputs, values, token)
+                    continue
                 value = self.expression(node.children[0], env)
                 self.guard(value, node.binding.type.root().name, token)
                 self.emit(f'set {env[node.binding]} {value}', token)
             elif node.kind == 'return':
-                if node.value == 'forward':
-                    self.call(node.children[0], env, result)
+                if isinstance(result, tuple):
+                    # Calls and constructors write directly into output slots.
+                    values = self.result_value(node.children[0], env, result)
+                    if values != result:
+                        self.copy_result(result, values, token)
                     self.emit(f'jump {returned}', token)
                     return False
                 value = self.expression(node.children[0], env)
                 self.guard(value, node.children[0].type.root().name, token)
-                if isinstance(result, tuple):
-                    self.emit(f'set {result[0]} {node.value}', token)
-                    self.emit(f'set {result[1]} {value}', token)
-                else:
-                    self.emit(f'set {result} {value}', token)
+                self.emit(f'set {result} {value}', token)
                 self.emit(f'jump {returned}', token)
                 return False
             elif node.kind == 'if':
@@ -709,8 +776,7 @@ class Emitter:
                 if a or b: self.mark(done)
                 else: return False
             elif node.kind == 'match':
-                tag, payload = self.slot(), self.slot()
-                self.call(node.children[0], env, (tag, payload))
+                tag, payload = self.result_value(node.children[0], env)
                 labels = {'Ok': self.label(), 'Err': self.label()}
                 done = self.label(); falls_through = False
                 self.emit(f'eq {tag} 0 -> {labels["Ok"]} {labels["Err"]}', token)
@@ -741,7 +807,8 @@ class Emitter:
         self.expansions += 1
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
-        env = {binding: self.slot() for binding in fn.bindings}
+        env = {binding: (self.slot(), self.slot()) if isinstance(binding.type.root().name, ResultType)
+               else self.slot() for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
             self.emit(f'set {env[binding]} {value}', binding.token)
             self.guard(env[binding], binding.type.root().name, binding.token)

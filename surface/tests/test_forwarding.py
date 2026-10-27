@@ -28,7 +28,6 @@ class ForwardingContracts(unittest.TestCase):
             ('pub f()->Result[N,E] { return g(true); }', 'S_TYPE'),
             ('pub f()->Result[N,E] { return g(11); }', 'S_CONSTANT'),
             ('pub f()->Result[N,E] { return Ok(g(0)); }', 'S_UNSUPPORTED'),
-            ('pub f()->Result[N,E] { x := g(0); return Ok(0); }', 'S_UNSUPPORTED'),
             ('scalar()->N { return 0; } pub f()->Result[N,E] { return scalar(); }', 'S_RESULT'),
         ]:
             with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
