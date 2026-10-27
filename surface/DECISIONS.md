@@ -122,3 +122,36 @@ snapshot or foreign authorization is claimed. Public declaration metadata does
 not expose every effect or a schema version; do not invent either or infer
 fault-freedom from ordinary exit masks. General module/FFI syntax, an immutable
 linked artifact and automatic resource finalization remain separate work.
+
+### First opaque-owner slice: explicit ordinary finalization
+
+The follow-up Opus 5.5 review recommends an owned opaque local with ordinary
+finalizer calls written explicitly, and generated finalization only for modeled
+Surface trap edges. Adopt this bounded staging rather than freezing a universal
+cleanup-error wrapper. Ordinary matching preserves the library's chosen error
+shape, including acquisition, operation, cleanup and combined failures. Automatic
+ordinary-return `using` policies remain a later compositional step. This does not
+complete lexical resource management or the 24 resource profiles.
+
+The proposed source declaration `resource H finally close;` selects the modeled
+trap finalizer explicitly for this local binding profile. Acquisition Results
+may initially occur only as direct match scrutinees; the successful arm receives
+a noncopy owner. Retained exclusive calls use `edit`; consuming calls use `take`.
+Ordinary exits with an unconsumed owner must reject. Query occupancy alone never
+proves read-only access. Core Fault, native failure, cancellation, transfer,
+resource containers and general loans retain separate boundaries. Complete
+lowered programs still require Core admission. This source slice is not yet
+implemented; freeze its independent controls before coding it.
+
+One prerequisite uses existing domain semantics: if an exit produces no payload
+word and the corresponding Surface domain has exactly one value, that value is
+unambiguous. Permit this explicit singleton reconstruction without adding Unit
+or widening the numeric default. Nonsingleton missing payloads must reject.
+Both ordinary exit tags remain significant, including an error domain `0..0`.
+No public ABI elision or binary-size improvement is claimed by this rule.
+
+Do not adopt the review's blanket ban on shared scalar calls while an owner is
+live without inspecting the emitter: shared Surface traps already return on an
+explicit caller error edge. Whether that edge can safely select a local cleanup
+continuation must be established by the resource replay. The consultation's
+example spellings (`fn`, `type`, argument mode placement) are not Vive syntax.
