@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 20,
-  "core_reviewed_commit": "0d59509095580b7537b4aa3f92d2051fffbc61e7",
+  "core_reviewed_commit": "b899412ceeaf7010d9c3094db86c63e9364e9502",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -226,7 +226,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses retain value-width checks; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -1234,6 +1234,18 @@
         "VC-016"
       ],
       "note": "Source admission for a repeated live word and a literal at a direct trusted C leaf whose inputs survive both ordinary exits. This row neither grants provider authority nor executes foreign code; provider initialization, external effects and native ABI remain separate obligations."
+    },
+    {
+      "id": "stored-word-value-bounds",
+      "path": "core/bench/optimizer/fixed-byte-bounds/words.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-016"
+      ],
+      "note": "Source admission for equality/unsigned store bounds, joined and bypassed comparisons, both-exit callee clobbers and 24-bit short-view refusal. The dedicated original reference/native writer suite has separate exact-source qualification; this row does not execute that suite or prove C refinement."
     }
   ],
   "surface_development_profile": {

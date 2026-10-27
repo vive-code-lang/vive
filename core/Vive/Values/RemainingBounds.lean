@@ -1,6 +1,5 @@
 import Vive.Values.RemainingPlan
-import Vive.Values.RangeReference
-import Vive.Values.ReferenceHistory
+import Vive.Values.RangeHistory
 
 /-! Connect the selected accesses to executions of the reference machine. -/
 namespace Vive.Values.Remaining
@@ -58,13 +57,6 @@ private theorem preserve_sound (h : Valid r f s)
 private theorem word_after {s : Slots} (w : UInt64) (different : d ≠ i) :
     Range.word (s.set! d (some (.word w))) i = Range.word s i :=
   Range.word_eq (Range.set_other d _ i (by simpa using Ne.symm different))
-
-private theorem comparison (raw : runOp policy s m (.cmp fn a b) = .ok out) :
-    out.slots = s ∧ ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ out.ok = fn.eval x y := by
-  obtain ⟨x,left,more⟩ := bind_ok raw
-  obtain ⟨y,right,done⟩ := bind_ok more
-  cases done
-  exact ⟨rfl,x,y,left,right,rfl⟩
 
 private def Bounded (view : Nat) (bounds : List Nat) (s : Slots) :=
   ∀ j ∈ bounds, Range.word s j ≤ Range.extent s view
@@ -134,7 +126,7 @@ private theorem bounded_operation (h : Bounded view bounds s) (raw : runOp polic
   | cmp fn a b =>
     cases fn <;> cases a <;> cases b <;> try exact keep
     rename_i a b
-    obtain ⟨same,x,y,rx,ry,result⟩ := comparison raw
+    obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values raw
     simp only [boundedAfter]
     cases taken : out.ok
     · simp only [Bool.false_eq_true,if_false]
@@ -280,7 +272,7 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
     simp only [Bin.eval,UInt64.toNat_add]
     exact Nat.le_trans (Nat.mod_le ..) bound
   | atLeast k eq =>
-    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     change Except.ok k = _ at rx; cases rx
     have cmp : k.toNat ≤ y.toNat := UInt64.le_iff_toNat_le.mp (of_decide_eq_true (taken ▸ result.symm))
     refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
@@ -291,7 +283,7 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
       rw [Range.seen ry] at margin
       omega
   | notBelow k eq =>
-    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     change Except.ok k = _ at ry; cases ry
     have cmp : ¬x < k := of_decide_eq_false (taken ▸ result.symm)
     have ord := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp cmp)
@@ -303,7 +295,7 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
       rw [Range.seen rx] at margin
       omega
   | unequal =>
-    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     have test : (x == y) = false := result.symm.trans taken
     have ne : x.toNat ≠ y.toNat := fun e => (beq_eq_false_iff_ne.mp test) (UInt64.toNat_inj.mp e)
     refine ⟨keep.cap,keep.ordered,keep.room,keep.wide,fun good => ?_⟩
@@ -314,7 +306,7 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
       rw [Range.seen rx,Range.seen ry] at le
       omega
   | ordered =>
-    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     have le : x ≤ y := of_decide_eq_true (result.symm.trans taken)
     refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
     rw [same,Range.seen rx,Range.seen ry]
@@ -360,20 +352,11 @@ private theorem edge_valid (c : Certificate p) (fit : Observed c.rule f s)
       advance_call fit (Range.call_other _ returned args)⟩
     cases ok <;> simp [Rule.edges,atPC]
 
-private theorem history_visit (h : History prog policy proc start pc s) :
-    Optimize.Visit (Range.RawStep proc policy) start pc s := by
-  induction h with
-  | entry => exact .entry
-  | jump _ atPC ih => exact .next ih (.jump atPC)
-  | op _ atPC raw ih => exact .next ih (.op atPC raw)
-  | windowRefused _ atPC _ ih => exact .next ih (.windowRefused atPC)
-  | call _ atPC _ _ _ _ ih _ => exact .next ih (.call atPC _ _)
-
 private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
     (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
   have init : Observed c.rule {} start := ⟨by constructor <;> simp,by simp [Bounded],by simp⟩
   obtain ⟨facts,found,h⟩ := Optimize.facts_on_visit c.closed init
-    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (history_visit trace)
+    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (Range.history_visit trace)
   change (c.table[pc]?).join = some facts at found
   have h := refresh_sound h
   simp only [Certificate.admits,found,Option.any_some,Bool.and_eq_true_iff,Bool.or_eq_true_iff,beq_iff_eq] at admit

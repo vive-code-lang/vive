@@ -1,7 +1,6 @@
 import Vive.Values.FixedBytePlan
 import Vive.Values.CopyBytes
-import Vive.Values.RangeReference
-import Vive.Values.ReferenceHistory
+import Vive.Values.RangeHistory
 
 namespace Vive.Values.FixedBytes
 open Reference
@@ -76,13 +75,6 @@ private theorem literal_right (cmp : Cmp) (k v : UInt64) :
     · have ordered : k.toNat < v.toNat := Nat.lt_of_not_ge (fun le => h (UInt64.le_iff_toNat_le.mpr le))
       simpa [Cmp.eval,threshold,h] using ordered
 
-private theorem cmp_values (raw : runOp policy s m (.cmp cmp a b) = .ok out) :
-    out.slots = s ∧ ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ out.ok = cmp.eval x y := by
-  obtain ⟨x,left,more⟩ := bind_ok raw
-  obtain ⟨y,right,done⟩ := bind_ok more
-  cases done
-  exact ⟨rfl,x,y,left,right,rfl⟩
-
 private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .ok out) :
     Valid view (transfer view op out.ok f) out.slots := by
   have keep := preserve_sound fit (fun j => Range.run_permits (⟨view,j,j⟩ : Range.Rule) raw)
@@ -111,7 +103,7 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
         exact Nat.le_trans (Range.set_word_le d v) (by simpa [Range.seen read] using fit.2 j (List.contains_iff_mem.mp old))
       · exact keep
   | cmp cmp a b =>
-    obtain ⟨same,x,y,left,right,edge⟩ := cmp_values raw
+    obtain ⟨same,x,y,left,right,edge⟩ := Range.cmp_values raw
     cases a <;> cases b
     all_goals first | exact keep | skip
     case lit.reg k j =>
@@ -146,19 +138,10 @@ private theorem edge_sound (c : Certificate p) (fit : Valid c.view f s)
     refine ⟨transfer c.view (.call name types args windows) ok f,?_,call_preserves fit (Range.call_other _ returned _)⟩
     cases ok <;> simp [edges,atPC]
 
-private theorem history_visit (h : History prog policy proc start pc s) :
-    Optimize.Visit (Range.RawStep proc policy) start pc s := by
-  induction h with
-  | entry => exact .entry
-  | jump _ atPC ih => exact .next ih (.jump atPC)
-  | op _ atPC raw ih => exact .next ih (.op atPC raw)
-  | windowRefused _ atPC _ ih => exact .next ih (.windowRefused atPC)
-  | call _ atPC _ _ _ _ ih _ => exact .next ih (.call atPC _ _)
-
 private theorem Certificate.extent (c : Certificate proc) (trace : History prog policy proc start pc s)
     (hit : c.admits pc owner stop = true) : stop ≤ Range.extent s owner := by
   obtain ⟨f,found,h⟩ := Optimize.facts_on_visit c.closed (empty_valid (view := c.view) (s := start))
-    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_sound c v e) (history_visit trace)
+    (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_sound c v e) (Range.history_visit trace)
   change (c.table[pc]?).join = some f at found
   obtain ⟨key,minimum⟩ := Bool.and_eq_true_iff.mp hit
   have same := beq_iff_eq.mp key

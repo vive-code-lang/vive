@@ -1,3 +1,4 @@
+import Vive.Values.ByteMap
 import Vive.Values.Syntax
 import Vive.Values.Foreign
 import Vive.Values.ScalarInputs

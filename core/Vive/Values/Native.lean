@@ -10,6 +10,7 @@ import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
+import Vive.Values.StoredWordPlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
@@ -38,6 +39,7 @@ private structure Emitter where
   narrowWords : List Nat := []
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
+  storedWords : StoredWord.Plan proc := []
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -231,14 +233,17 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";"] ++ guard ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
-    let valueFits := a val ++ " <= UINT8_MAX"
-    let test := if ranges.admits hot pc i idx || e.byteFits pc i idx 1 then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
-    return guarded test
-      (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
+    let inside := ranges.admits hot pc i idx || e.byteFits pc i idx 1
+    let valueFits := e.storedWords.admits pc val .u8
+    let tests := (if inside then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
+      (if valueFits then [] else [a val ++ " <= UINT8_MAX"])
+    let write := r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";"
+    return if tests.isEmpty then success write else guarded (String.intercalate " && " tests) write
   | .byteStore i idx val layout =>
     let dst := r i
     let some short := shortByteRange dst layout idx | return go no
-    let tests := (if e.byteFits pc i idx layout.bytes then [] else [short]) ++ (oversizedElement layout).toList
+    let tests := (if e.byteFits pc i idx layout.bytes then [] else [short]) ++
+      (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
     let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
       "  const uint64_t value = " ++ a val ++ ";"] ++ guards ++
@@ -701,7 +706,7 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
-       fixedBytes := FixedBytes.analyze w.proc, ranges := w.ranges, stores := w.stores,
+       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
@@ -745,7 +750,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc,
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
        ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
