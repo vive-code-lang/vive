@@ -40,9 +40,18 @@ Run `replay.py --lake PATH --cc clang --core-tools-built-from REVISION
 --artifacts NEW_DIRECTORY --report PRIVATE_JSON`, then repeat with GCC. It
 materializes the exact frozen `.txt` sketches as source in the artifact directory,
 including the original shared policy. Per compiler, the required totals are
-900 Reference and 2,700 native observations: the two 192-case policy spellings
+944 Reference and 2,832 native observations: the two 192-case policy spellings
 and both 33-case declaration/explicit-control sources, each under both call
-strategies. Native profiles are O0, O2 and ASan+UBSan. Fourteen located source
-refusals and two admitted wrong-literal controls are recorded separately.
+strategies, plus both forms of eleven later asymmetric peer holdouts.
+Native profiles are O0, O2 and ASan+UBSan. Fourteen located source
+refusals and six admitted wrong-literal/argument-position controls are recorded separately.
 Both source snapshots must identify the same clean commit. Raw process logs,
 generated Core/maps/C and executables stay in the private artifact directory.
+
+Peer review identified that addition in the original `mix` cannot expose a
+same-domain argument swap. `asymmetric.json` and its separate sources were frozen
+at `39b56f0e` after implementation but before replay. The positional weights
+4/2/1 distinguish bound and unbound argument swaps without changing the earlier
+oracle or measured source workload. The first replay at `53a0a3da` stopped on a
+harness transport error: zero-argument Reference cases require `-`. Those failed
+reports remain local; their partial observations are not qualification evidence.

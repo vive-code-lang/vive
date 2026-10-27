@@ -21,6 +21,17 @@ def fixture(root):
 
 
 class Forwarders(unittest.TestCase):
+    def test_reference_transport_distinguishes_zero_arguments_from_bad_decimal(self):
+        from surface.tests.modules.forwarders.replay import reference_inputs
+        self.assertEqual(reference_inputs([{'inputs':[]}, {'inputs':[0]}, {'inputs':[1,0]}]),
+                         ['-', '0', '1,0'])
+
+    def test_asymmetric_holdouts_have_the_independent_closed_contract(self):
+        corpus = json.loads((HERE/'asymmetric.json').read_text())
+        actual = load(HERE/'asymmetric.vive').api()
+        self.assertEqual(actual['functions'], corpus['api_contracts'])
+        self.assertEqual(actual, load(HERE/'asymmetric_explicit.vive').api())
+
     def test_derived_api_matches_frozen_contracts_and_explicit_wrappers(self):
         checked = load(HERE/'bindings.vive')
         self.assertEqual(checked.api()['functions'], CORPUS['api_contracts'])

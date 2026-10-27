@@ -21,6 +21,10 @@ PROFILES = {'O0': ['-O0'], 'O2': ['-O2'],
     'sanitized': ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']}
 
 
+def reference_inputs(cases):
+    return [','.join(map(str, case['inputs'])) if case['inputs'] else '-' for case in cases]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('lake', 'cc', 'core-tools-built-from'):
@@ -33,10 +37,12 @@ def main():
     cc = shutil.which(args.cc)
     env = {**os.environ, 'PATH': str(lake.parent)+os.pathsep+os.environ['PATH']}
     holdouts = json.loads((HERE/'cases.json').read_text())
+    asymmetric = json.loads((HERE/'asymmetric.json').read_text())
     policy = json.loads((POLICY/'cases.json').read_text())
     assert len(holdouts['cases']) == 33 and len(policy['cases']) == 192
     report = dict(status='running', passed=False, freeze_commit='c3152cf0',
-        diagnostic_correction='61b4fed4', core_tools_built_from=args.core_tools_built_from,
+        diagnostic_correction='61b4fed4', asymmetric_freeze='39b56f0e',
+        core_tools_built_from=args.core_tools_built_from,
         reference={}, native={}, apis={}, rejections=[], controls=[], commands=[])
 
     def save():
@@ -74,7 +80,7 @@ def main():
     def reference(label, path, cases):
         text = run(label+'-reference', [lake, 'env', 'lean', '--run',
             ROOT/'surface/tests/results/Reference.lean', path, 'surface_export',
-            *[','.join(map(str, case['inputs'])) for case in cases]])
+            *reference_inputs(cases)])
         return [json.loads(line) for line in text.splitlines()]
 
     def native(label, path, dimensions, cases, flags):
@@ -107,7 +113,7 @@ def main():
         report['source_state_start'] = state()
         report['compiler'] = run('cc-version', [cc, '--version']).splitlines()[0]
         report['source_paths'] = [p.relative_to(ROOT).as_posix() for p in sorted({
-            HERE/'replay.py', HERE/'cases.json', HERE/'rejections.json',
+            HERE/'replay.py', HERE/'cases.json', HERE/'asymmetric.json', HERE/'rejections.json',
             *HERE.glob('*.vive'), *STUDY.glob('*/*.txt'), POLICY/'cases.json',
             *(POLICY/'surface-modular').glob('*.vive')})]
         for arm in ('qualified-name', 'direct-name'):
@@ -122,13 +128,15 @@ def main():
                 cases = [c for c in policy['cases'] if c['client']==client]
                 qualify(f'{arm}-{client}', source, 'run',
                         [policy['input_arity'], policy['output_width']], cases)
-        for source_name in ('bindings', 'explicit'):
-            source = HERE/(source_name+'.vive'); contract = load(source).api()
-            assert contract['functions'] == holdouts['api_contracts']
-            report['apis'][source_name] = contract
-            for entry, dimensions in holdouts['dimensions'].items():
-                cases = [c for c in holdouts['cases'] if c['entry']==entry]
-                qualify(source_name+'-'+entry, source, entry, dimensions, cases)
+        for corpus, sources in ((holdouts, ('bindings', 'explicit')),
+                                (asymmetric, ('asymmetric', 'asymmetric_explicit'))):
+            for source_name in sources:
+                source = HERE/(source_name+'.vive'); contract = load(source).api()
+                assert contract['functions'] == corpus['api_contracts']
+                report['apis'][source_name] = contract
+                for entry, dimensions in corpus['dimensions'].items():
+                    cases = [c for c in corpus['cases'] if c['entry']==entry]
+                    qualify(source_name+'-'+entry, source, entry, dimensions, cases)
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
             directory = out/('reject-'+case['id']); directory.mkdir()
             for path in HERE.glob('*.vive'):
@@ -155,6 +163,25 @@ def main():
             assert modeled == observed == wrong and observed != expected([case])
             report['controls'].append(dict(id=label, admitted=True, detected=True,
                 unchanged_api=True, case=case['id'], reference=modeled, native=observed))
+        for mutation in asymmetric['mutation_controls']:
+            directory = out/mutation['id']; directory.mkdir()
+            for path in HERE.glob('*.vive'):
+                shutil.copy(path, directory/path.name)
+            source = directory/'asymmetric.vive'; original = source.read_text()
+            old, new = mutation['replace']; assert original.count(old) == 1
+            source.write_text(original.replace(old, new))
+            assert load(source).api() == load(HERE/'asymmetric.vive').api()
+            case = next(c for c in asymmetric['cases'] if c['id']==mutation['case'])
+            dimensions = asymmetric['dimensions'][mutation['entry']]
+            for strategy in ('inline', 'shared'):
+                label = mutation['id']+'-'+strategy
+                path = emit(label, source, mutation['entry'], strategy)
+                modeled = reference(label, path, [case])
+                observed = native(label, path, dimensions, [case], ['-O2'])
+                wrong = [dict(inputs=case['inputs'], ok=True, words=mutation['mutant_words'], fault=None)]
+                assert modeled == observed == wrong and observed != expected([case])
+                report['controls'].append(dict(id=label, admitted=True, detected=True,
+                    unchanged_api=True, case=case['id'], reference=modeled, native=observed))
         report['source_state_end'] = state()
         assert report['source_state_start'] == report['source_state_end'], 'qualification source changed'
         report.update(status='passed', passed=True,
