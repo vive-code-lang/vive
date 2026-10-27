@@ -162,3 +162,20 @@ the original thirteen literal exit-policy expectations; ordinary finalization
 is explicit there. A tiny checked Core forwarding adapter retains provider
 provenance and uses exact nonreserved input names. Its source/glue cost must
 remain visible in later efficiency measurements.
+
+### Resource source cost and the next binding simplification
+
+The first owner task's complete Surface client plus forwarding adapter is
+460tokens, versus427/431 for the hand-Core control on two tokenizers. This is a
+finite-case development diagnostic with different out-of-domain guard coverage,
+not a held-out source or whole-agent gate. The adapter contributes132tokens only
+to reconcile Core's reserved owner-formal spelling with a Surface parameter.
+
+The next candidate maps the single checked owner formal by its exact nominal
+type and custody mode while leaving scalar input names exact. Because this
+profile already rejects multiple owner formals, the mapping can be unambiguous
+without another syntax alias. Source argument position and evaluation order
+must remain unchanged. Freeze direct-provider cases and mixed scalar/owner
+rejection controls before implementing this relaxation; retain the old adapter
+client as a control. This candidate does not remove repeated policy matching or
+establish the minimum2x target by itself.

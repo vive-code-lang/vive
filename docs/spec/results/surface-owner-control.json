@@ -1,0 +1,972 @@
+{
+  "status": "passed",
+  "passed": true,
+  "generated_from_surface": false,
+  "oracle_freeze_commit": "ee586cc",
+  "reference": [
+    {
+      "id": "early-value",
+      "observed": {
+        "words": [
+          0,
+          5,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          5
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "early-value-close-zero-error",
+      "observed": {
+        "words": [
+          2,
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          5
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "early-error-zero",
+      "observed": {
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "early-two-errors",
+      "observed": {
+        "words": [
+          3,
+          0,
+          53
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "trap-before-acquisition",
+      "observed": {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          2,
+          7
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "trap-after-acquisition",
+      "observed": {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          3,
+          7
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "trap-with-close-error",
+      "observed": {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          3,
+          7
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "trap-after-read",
+      "observed": {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "read-trap-close-zero-error",
+      "observed": {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "read-error-bypasses-guard",
+      "observed": {
+        "words": [
+          3,
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "acquisition-zero-error",
+      "observed": {
+        "words": [
+          4,
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "guard-success",
+      "observed": {
+        "words": [
+          0,
+          3,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "guard-success-close-error",
+      "observed": {
+        "words": [
+          2,
+          53,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          4,
+          0
+        ],
+        "fault": null
+      }
+    }
+  ],
+  "native": {
+    "O0": [
+      {
+        "id": "early-value",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 5,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-value-close-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-error-zero",
+        "observed": {
+          "status": "returned",
+          "variant": "Operation",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-two-errors",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 53,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-before-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-with-close-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-read",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-trap-close-zero-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-error-bypasses-guard",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 0,
+          "events": [
+            "open:ok",
+            "read:err:0",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "acquisition-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Open",
+          "error": 0,
+          "events": [
+            "open:err:0"
+          ],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 3,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success-close-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 53,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      }
+    ],
+    "O2": [
+      {
+        "id": "early-value",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 5,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-value-close-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-error-zero",
+        "observed": {
+          "status": "returned",
+          "variant": "Operation",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-two-errors",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 53,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-before-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-with-close-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-read",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-trap-close-zero-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-error-bypasses-guard",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 0,
+          "events": [
+            "open:ok",
+            "read:err:0",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "acquisition-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Open",
+          "error": 0,
+          "events": [
+            "open:err:0"
+          ],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 3,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success-close-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 53,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      }
+    ],
+    "sanitized": [
+      {
+        "id": "early-value",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 5,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-value-close-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-error-zero",
+        "observed": {
+          "status": "returned",
+          "variant": "Operation",
+          "error": 0,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "early-two-errors",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 53,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-before-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-acquisition",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-with-close-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "trap-after-read",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-trap-close-zero-error",
+        "observed": {
+          "status": "trap",
+          "output_unchanged": true,
+          "events": [
+            "open:ok",
+            "read:ok:7",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "read-error-bypasses-guard",
+        "observed": {
+          "status": "returned",
+          "variant": "Both",
+          "primary": 0,
+          "secondary": 0,
+          "events": [
+            "open:ok",
+            "read:err:0",
+            "close:err:0"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "acquisition-zero-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Open",
+          "error": 0,
+          "events": [
+            "open:err:0"
+          ],
+          "finalizations": 0,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success",
+        "observed": {
+          "status": "returned",
+          "variant": "Ok",
+          "value": 3,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:ok"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      },
+      {
+        "id": "guard-success-close-error",
+        "observed": {
+          "status": "returned",
+          "variant": "Cleanup",
+          "error": 53,
+          "events": [
+            "open:ok",
+            "read:ok:3",
+            "close:err:53"
+          ],
+          "finalizations": 1,
+          "live": 0
+        }
+      }
+    ]
+  },
+  "rejections": [
+    {
+      "id": "no-host-grant",
+      "diagnostic": "requires host trust for declaring module"
+    },
+    {
+      "id": "wrong-host-grant",
+      "diagnostic": "requires host trust for declaring module"
+    },
+    {
+      "id": "foreign-reference",
+      "diagnostic": "trusted foreign execution refused"
+    },
+    {
+      "id": "abandon-after-error",
+      "diagnostic": "must be vacant"
+    },
+    {
+      "id": "abandon-after-trap",
+      "diagnostic": "must be vacant"
+    },
+    {
+      "id": "retry-after-success",
+      "diagnostic": "not definitely live"
+    },
+    {
+      "id": "retry-after-both_errors",
+      "diagnostic": "not definitely live"
+    },
+    {
+      "id": "unpack-private-resource",
+      "diagnostic": "private"
+    },
+    {
+      "id": "abandon-retained-refusal",
+      "diagnostic": "must be vacant"
+    }
+  ],
+  "mutations": [
+    {
+      "id": "publish-early-value",
+      "case": "early-value-close-zero-error",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "lose-cleanup-error",
+      "case": "early-two-errors",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 0,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 53,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "swap-errors",
+      "case": "early-two-errors",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 53,
+        "secondary": 0,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 53,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "zero-as-success",
+      "case": "early-error-zero",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Operation",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "read-on-early-return",
+      "case": "early-value",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-becomes-ordinary",
+      "case": "trap-with-close-error",
+      "admitted": true,
+      "detected": true,
+      "observed": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 53,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    }
+  ],
+  "git_base": "6661d94d7c6d9b7ecd01a23097d982099cf39bfc",
+  "compiler": "clang version 18.1.8",
+  "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+  "source_paths": [
+    "surface/tests/resources/",
+    "core/Vive/Values/"
+  ],
+  "limitations": [
+    "Hand-authored Core control, not generated Surface cleanup or imported-resource support.",
+    "The checked provider is a finite input script; it checks outcomes/custody, not external events.",
+    "Native event observations use real stdio files and injected errors; no particular OS failure is claimed.",
+    "The trusted native adapter must actually perform and truthfully report its external actions.",
+    "Private Core err models a synchronous Surface trap; actual Core/native faults, process death and async cancellation are excluded.",
+    "Single acquired owner and consuming finalizer only; nested/refusal/resource-family controls remain separate.",
+    "C rendering, compiler and runtime remain trusted; finite observations are not a general cleanup proof."
+  ]
+}

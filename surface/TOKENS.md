@@ -78,3 +78,14 @@ Pair token measurements with Core acceptance, independent behavior tests, source
 A 2x token result does not establish faster machine code. A source abstraction that adds dispatch, allocation, copies or a mandatory scheduler must disclose those costs and pass its workload gate. A faster prepared-input kernel does not establish faster first calls or complete applications.
 
 Production syntax selection requires S3/G2 evidence. The target remains open until the study runs. See [syntax candidates](SYNTAX.md), the [implementation plan](PLAN.md) and [existing evaluation protocol](../docs/vive/11-evaluation.md).
+
+## First resource source diagnostic
+
+The [explicit owner client](authoring/resources/README.md) currently uses460
+source tokens including its132-token forwarding adapter, versus427/431 for the
+hand-Core control. This one-task diagnostic misses the minimum target. It is
+qualified only for the unchanged thirteen bounded cases: the old Core control
+does not enforce every Surface boundary guard. Whole-agent cost and general
+public-contract equivalence remain unmeasured. Preserve this negative evidence
+while simplifying repeated contracts and ordinary finalization; do not treat
+verbose generated Core as the baseline or hide adapter/setup costs.
