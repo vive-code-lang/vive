@@ -42,6 +42,52 @@ fn observe<'a>(mut iter: impl Iterator<Item=&'a Key>, limit: u64) -> u64 {
     fold(mix(h, mark), held)
 }
 
+#[cfg(any(not(vive_clock),vive_clone_clock))]
+fn observe_clone<'a>(mut iter: impl Iterator<Item=&'a Key> + Clone, limit: u64) -> u64 {
+    let mut h=7;
+    for key in iter.by_ref().take(limit as usize) { h=fold(h,key); }
+    let mut copy=iter.clone();
+    let held=copy.next();
+    if let Some(key)=held { h=fold(h,key); }
+    h=iter.fold(mix(h,61),fold);
+    h=copy.fold(mix(h,62),fold);
+    held.map_or(h,|key| fold(h,key))
+}
+
+#[cfg(any(not(vive_clock),vive_clone_clock))]
+fn observe_forks<'a>(mut iter: impl Iterator<Item=&'a Key> + Clone, width: u64) -> u64 {
+    let mut h=7;
+    while let Some(key)=iter.next() {
+        h=fold(h,key);
+        if width!=0 {
+            h=iter.clone().take(width as usize).fold(h,fold);
+        }
+        h=fold(h,key);
+    }
+    h
+}
+
+#[cfg(any(not(vive_clock),vive_clone_clock))]
+fn clone_lifecycle([n,m,x,y,s,t,op,flags,limit]: [u64;9]) -> u64 {
+    let a=build(n,x,s,1,flags&1!=0);
+    let b=build(m,y,t,2,flags&2!=0);
+    let other=if flags&4==0 { &b } else { &a };
+    let result=match op {
+        0=>observe_clone(a.union(other),limit),
+        1=>observe_clone(a.intersection(other),limit),
+        2=>observe_clone(a.difference(other),limit),
+        3=>observe_clone(a.symmetric_difference(other),limit),
+        4=>observe_forks(a.union(other),limit),
+        5=>observe_forks(a.intersection(other),limit),
+        6=>observe_forks(a.difference(other),limit),
+        7=>observe_forks(a.symmetric_difference(other),limit),
+        _=>unreachable!(),
+    };
+    for key in b { drop(key.payload); }
+    for key in a { drop(key.payload); }
+    result
+}
+
 fn lifecycle([n,m,x,y,s,t,op,flags,limit]: [u64;9]) -> u64 {
     let a = build(n,x,s,1,flags&1!=0);
     let b = build(m,y,t,2,flags&2!=0);
@@ -78,11 +124,29 @@ pub extern "C" fn run_set_algebra(n: u64, mode: u64, out: &mut u64) -> bool {
     true
 }
 
+#[cfg(vive_clone_clock)]
+#[no_mangle]
+pub extern "C" fn run_clone_clock(n:u64,mode:u64,out:&mut u64)->bool {
+    let scenario=mode/4;
+    let mut op=mode%4;
+    let (mut m,mut b,mut sb,mut limit)=(n,1,2,0);
+    match scenario {
+        0=>(),
+        1=>{b=0;limit=n/2;},
+        2=>{m=n.div_ceil(32);b=2;sb=64;},
+        3=>limit=2*n,
+        _=>{op+=4;b=0;limit=match scenario {4=>0,5=>1,_=>8};},
+    }
+    *out=clone_lifecycle([n,m,0,b,2,sb,op,1,limit]);
+    true
+}
+
 #[cfg(not(vive_clock))]
 fn main() {
     use std::io::{self, BufRead};
+    let run=if std::env::args().nth(1).as_deref()==Some("clone") { clone_lifecycle } else { lifecycle };
     for line in io::stdin().lock().lines() {
         let v: Vec<u64> = line.unwrap().split_whitespace().map(|x| x.parse().unwrap()).collect();
-        println!("{}", lifecycle(v.try_into().unwrap()));
+        println!("{}", run(v.try_into().unwrap()));
     }
 }

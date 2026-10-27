@@ -1264,6 +1264,30 @@ end
 private record TreeSide path:owner depth:word
 private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
 
+private proc tree_side_try_clone in side:TreeSide copy?:TreeSide ok = copy err =
+  locals path:owner depth:word other:owner size:word i:word frame:word copied:word
+  unpack side path depth
+  owner.len size path
+  owner.new other size else refused
+  set i 0
+frames:
+  lt i depth else ready
+  owner.load frame path i else bad
+  owner.store other i frame else bad
+  add i i 1
+  jump frames
+ready:
+  set copied depth
+  pack copy other copied
+  pack side path depth
+  return ok
+bad:
+  drop other
+refused:
+  pack side path depth
+  return err
+end
+
 private proc tree_side_next in nodes:ref<owner> side:TreeSide reverse:word handle:word ok = err =
   locals path:owner depth:word slot:word
   unpack side path depth
@@ -1615,6 +1639,26 @@ proc btree_read_empty<K,V> in tree:ref<BTreeMap<K,V>> cursor?:BTreeReadCursor<K,
   set reverse 0
   pack cursor side handle reverse
   return ok
+end
+
+proc btree_read_try_clone<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree copy?:BTreeReadCursor<K,V>@tree ok = copy err =
+  locals side:TreeSide other:TreeSide handle:word reverse:word h:word r:word
+  unpack cursor side handle reverse
+  eq handle 0 -> empty active
+active:
+  call tree_side_try_clone side other else refused
+  set h handle
+  set r reverse
+  pack copy other h r
+  jump ready
+empty:
+  call btree_read_empty<K,V> tree copy else refused
+ready:
+  pack cursor side handle reverse
+  return ok
+refused:
+  pack cursor side handle reverse
+  return err
 end
 
 proc btree_read_peek<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =

@@ -1,0 +1,19 @@
+import storage
+
+proc fill in dst:mutbytes index:word stop:word value:word status?:word cursor?:word bound?:word ok = status cursor bound err =
+loop:
+  lt index stop -> write done
+write:
+  bytes.store dst index value else short
+  add index index 1
+  jump loop
+short:
+  set status 0
+  jump publish
+done:
+  set status 1
+publish:
+  set cursor index
+  set bound stop
+  return ok
+end
