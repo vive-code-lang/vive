@@ -1,5 +1,5 @@
 import storage
-import commands.vive
+import registry.vive
 import stdio.vive
 
 private proc send_reply in out:bytes size:word ok = err =
@@ -20,13 +20,12 @@ end
 # Mode 0 is transient stdin, 1 is journal replay, and 2 is durable stdin.
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
-private proc settle_record in mode:word body:bytes response:bytes emit?:word ok = emit err =
-  locals reason:word op:word
+private proc settle_record in mode:word op:word response:bytes emit?:word ok = emit err =
+  locals reason:word
   eq mode 0 -> answer inspect
 inspect:
   bytes.read reason response 0 u16be else failed
   eq reason 0 else not_mutation
-  bytes.load op body 1 else failed
   eq op 1 -> mutation maybe_update
 maybe_update:
   eq op 3 -> mutation maybe_delete
@@ -37,7 +36,9 @@ maybe_batch:
 maybe_patch:
   eq op 7 -> mutation maybe_schema
 maybe_schema:
-  eq op 8 -> mutation not_mutation
+  eq op 8 -> mutation maybe_create
+maybe_create:
+  eq op 9 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
@@ -57,13 +58,11 @@ answer:
   return ok
 end
 
-# One collection lives across journal replay and stdin records. EOF between records closes the
-# session; EOF in a record reports malformed input before closing.
+# The registry lives across journal replay and stdin records.
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals collection:TypedCollection length:word at:word byte:word size:word count:word mode:word emit:word schema:word next_schema:word
+  locals registry:TypedRegistry length:word at:word byte:word size:word count:word mode:word emit:word effective:word
   set count 0
-  set schema 0
-  call typed_collection_new collection else failed
+  call typed_registry_new registry else failed
 next:
   call record_source mode else release
   call next_octet length else release
@@ -80,10 +79,9 @@ store:
   add at at 1
   jump fill
 apply:
-  call apply_command collection schema input[0,length] scratch out size next_schema else release
-  set schema next_schema
-  drop next_schema
-  call settle_record mode input[0,length] out emit else release
+  call apply_registry registry input[0,length] scratch out size effective else release
+  call settle_record mode effective out emit else release
+  drop effective
   eq emit 0 -> advance answer
 answer:
   call send_reply out size else release
@@ -101,10 +99,10 @@ truncated:
   add count count 1
 done:
   set replies count
-  drop collection
+  drop registry
   return ok
 release:
-  drop collection
+  drop registry
 failed:
   return err
 end

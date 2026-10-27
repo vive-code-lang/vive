@@ -1,0 +1,132 @@
+import storage
+import commands.vive
+
+private record CollectionEntry schema:word data:TypedCollection
+private record TypedRegistry entries:slots<CollectionEntry>
+
+private proc create_collection in registry:TypedRegistry scope:word code?:word ok = code err =
+  locals entries:slots<CollectionEntry> entry:CollectionEntry data:TypedCollection schema:word capacity:word
+  unpack registry entries
+  slots.capacity capacity entries
+  lt scope capacity else outside
+  slots.has entries scope -> occupied vacant
+vacant:
+  call typed_collection_new data else unavailable
+  set schema 0
+  pack entry schema data
+  slots.put entries scope entry else invalid
+  set code 0
+  jump finish
+outside:
+  set code 15
+  jump finish
+occupied:
+  set code 16
+  jump finish
+unavailable:
+  set code 3
+finish:
+  pack registry entries
+  return ok
+invalid:
+  fault
+end
+
+# The original v1 collection is always available as scope zero.
+proc typed_registry_new in registry?:TypedRegistry ok registry err -
+  locals entries:slots<CollectionEntry> zero:word code:word
+  slots.init entries 2 else failed
+  pack registry entries
+  set zero 0
+  call create_collection registry zero code else release
+  eq code 0 else release
+  return ok
+release:
+  drop registry
+failed:
+  return err
+end
+
+# The selected slot was emptied by slots.take. Return its owner to that same slot.
+private proc restore in entries:slots<CollectionEntry> scope:word schema:word data:TypedCollection registry?:TypedRegistry ok scope registry err -
+  locals entry:CollectionEntry
+  pack entry schema data
+  slots.put entries scope entry else invalid
+  pack registry entries
+  return ok
+invalid:
+  fault
+end
+
+private proc status_reply in out:mutbytes code:word size?:word ok = size err =
+  bytes.write out 0 u16be code ?
+  set size 2
+  return ok
+end
+
+private proc apply_to in registry:TypedRegistry scope:word scoped:word body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals entries:slots<CollectionEntry> entry:CollectionEntry data:TypedCollection schema:word query_layout:word next_schema:word code:word
+  bytes.load effective body 1 -> select unknown
+unknown:
+  set effective 0
+select:
+  unpack registry entries
+  slots.take entries scope entry else missing
+  unpack entry schema data
+  eq scoped 0 -> unscoped explicit
+unscoped:
+  call apply_command data schema body scratch out size next_schema -> applied failed
+explicit:
+  set query_layout schema
+  call apply_command_with_query_schema data schema query_layout body scratch out size next_schema -> applied failed
+applied:
+  call restore entries scope next_schema data registry else invalid
+  return ok
+failed:
+  call restore entries scope schema data registry else invalid
+  jump discard_effective
+missing:
+  pack registry entries
+  set code 15
+  call status_reply out code size else discard_effective
+  return ok
+discard_effective:
+  drop effective
+  return err
+invalid:
+  fault
+end
+
+# Return the selected inner opcode for journal settlement. The host retains the full envelope.
+proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals n:word version:word op:word scope:word zero:word inner:word code:word
+  set zero 0
+  bytes.len n body
+  le 3 n else implicit
+  bytes.load version body 0 else implicit
+  eq version 1 else implicit
+  bytes.load op body 1 else implicit
+  eq op 9 -> create check_scoped
+check_scoped:
+  eq op 10 -> scoped implicit
+implicit:
+  set scope 0
+  call apply_to registry scope zero body scratch out size effective ?
+  return ok
+scoped:
+  bytes.load scope body 2 ?
+  sub inner n 3
+  call apply_to registry scope op body[3,inner] scratch out size effective ?
+  return ok
+create:
+  eq n 3 else malformed
+  bytes.load scope body 2 ?
+  call create_collection registry scope code ?
+  jump reply
+malformed:
+  set code 1
+reply:
+  call status_reply out code size ?
+  set effective 9
+  return ok
+end

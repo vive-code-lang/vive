@@ -2,6 +2,7 @@ import storage
 import ../bootstrap_typed_scan/scan.vive
 import ../bootstrap_typed_input/frame.vive
 import response.vive
+import schema.vive
 
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
 private proc declared_field in tag:word frame:bytes field?:Field reason?:word ok = field err = reason
@@ -85,7 +86,7 @@ end
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
 # internal output-window error remains a transport failure.
-private proc run_query in collection:ref<TypedCollection> frame:bytes start:word project:word limit:word mode:word key:word tag:word out:mutbytes code?:word size?:word ok = code size err =
+private proc run_query in collection:ref<TypedCollection> layout:word frame:bytes start:word project:word limit:word mode:word key:word tag:word out:mutbytes code?:word size?:word ok = code size err =
   locals operand:Field declared:Field schema:ref<Field> cursor:TypedScan reason:word
   eq mode 0 -> all decode
 all:
@@ -95,6 +96,10 @@ decode:
   call decode_field frame operand reason else refused
 declaration:
   call declared_field tag frame declared reason else release_operand
+  eq mode 0 -> open check_slot
+check_slot:
+  call schema_accepts layout key frame else wrong_slot
+open:
   ref.local schema declared
   call typed_scan_open start limit mode key schema operand cursor else wrong_type
   drop schema
@@ -104,6 +109,7 @@ declaration:
   return ok
 wrong_type:
   drop schema
+wrong_slot:
   drop declared
   set reason 11
 release_operand:
@@ -121,7 +127,7 @@ release_cursor:
   return err
 end
 
-proc apply_query in collection:ref<TypedCollection> body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
+proc apply_query_with_schema in collection:ref<TypedCollection> layout:word body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
   locals n:word project:word limit:word mode:word key:word tag:word width:word
   bytes.len n body
   le 6 n else malformed
@@ -137,13 +143,13 @@ check_mode:
   lt key 4 else bad_slot
   bytes.load tag body 7 else malformed
   sub width n 8
-  call run_query collection body[8,width] start project limit mode key tag out code size ?
+  call run_query collection layout body[8,width] start project limit mode key tag out code size ?
   return ok
 all:
   eq n 6 else malformed
   set key 0
   set tag 0
-  call run_query collection body[0,0] start project limit mode key tag out code size ?
+  call run_query collection layout body[0,0] start project limit mode key tag out code size ?
   return ok
 malformed:
   set code 1
@@ -155,5 +161,12 @@ unsupported:
   set code 10
 empty:
   set size 2
+  return ok
+end
+
+proc apply_query in collection:ref<TypedCollection> body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
+  locals open:word
+  set open 0
+  call apply_query_with_schema collection open body start out code size ?
   return ok
 end

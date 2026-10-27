@@ -1,6 +1,6 @@
 # Live typed collection client
 
-This native program holds a two-row typed collection while it reads standard input. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and implements three octet I/O calls. EOF releases the collection.
+This native program owns two collection slots with room for two rows each. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and transports records. EOF releases the registry.
 
 ## Version 1
 
@@ -16,6 +16,8 @@ Each request starts with an unsigned one-byte body length (0–255). Its body st
 | 6 | Length-prefixed write bodies | Apply the counted writes atomically |
 | 7 | Zero or more entries | Patch supplied fields on an existing row |
 | 8 | Four slot/kind pairs | Declare the scalar schema before any accepted write |
+| 9 | Empty | Create an empty collection at the third-byte scope |
+| 10 | One complete v1 schema, data or query body | Run the body in the third-byte scope |
 
 An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
 
@@ -37,9 +39,19 @@ The reply body begins with a two-byte big-endian reason. Successful writes and d
 | 12 | Invalid schema declaration |
 | 13 | The collection has already accepted a declaration or a data mutation |
 | 14 | A non-null write field has a different kind from its declared slot |
+| 15 | Collection scope missing or out of range |
+| 16 | Collection scope already occupied |
 | 256 + tag | Unsupported field kind, including float 260, list 261, time 262 and blob 263 |
 
 The client consumes the complete length-delimited body before executing it. A malformed record earns one response and the next record can proceed. EOF partway through a record emits reason 1 and closes the session without applying that record. Each no-argument process starts empty.
+
+## Address a collection
+
+Scope 0 exists at startup and receives ordinary v1 requests. Scope 1 starts absent. `01 09 01` creates it. A duplicate creation, including creation of scope 0, returns reason 16. Each scope has its own declaration and its own local row and field handles.
+
+To address either scope explicitly, send `01 0a SCOPE` followed by the complete inherited request body without an inner length prefix. For example, `01 0a 01 01 02 00 00` gets field 0 of row 0 in scope 1. The outer one-byte length includes all three prefix bytes. The reply uses the same format as the inner command. Missing scopes return reason 15. An inner batch belongs to one scope and only accepts data mutations. It cannot create or select further collections.
+
+A scoped equality query checks its non-null operand against the addressed collection's declared slot kind before scanning. A mismatch returns reason 11 even when that collection has no rows. A null operand is permitted for every declared kind. Ordinary unscoped v1 queries retain their original operand-led behavior. Run the [two-collection example](collections-example.py) with the executable to read the same row and field handles as different types after reopening.
 
 ## Declare nullable scalar fields
 
@@ -79,7 +91,7 @@ The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é�
 
 ## Reopen the collection
 
-Pass `--journal PATH` to reopen a schema declaration and accepted inserts, replacements, deletes, patches and batches across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
+Pass `--journal PATH` to reopen created collections, schema declarations and accepted writes across processes. A scoped write or declaration stores its complete envelope as one record. Scoped reads, queries and refusals append nothing. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked registry and collection code and only then reads standard input.
 
 ```sh
 dir=$(mktemp -d)
