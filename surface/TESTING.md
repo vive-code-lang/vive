@@ -59,13 +59,13 @@ Schema/specification checks continue separately. Before changing an expected res
 
 The experimental [checked editor](EDITING.md) has independent stale/invalid/concurrent/interrupted-write controls and a separate before/after Surface-to-Core/native replay. Run `python3 surface/tests/edit_integration.py --artifacts /tmp/surface-edits --report /tmp/surface-edits.json` after editor or related lowering changes. Missing tools fail; semantic validation alone is not a native integration result.
 
-The [synchronous resource controls](tests/resources/README.md) now provide the first independent S1 lifecycle corpus: partial acquisition, LIFO cleanup, consumed close errors and retained close refusal. These are hand-authored Core/native controls; automatic Surface resource lowering remains pending.
+The [synchronous resource controls](tests/resources/README.md) now provide the first independent S1 lifecycle corpus: partial acquisition, LIFO cleanup, consumed close errors and retained close refusal. These controls remain hand-authored Core/native evidence; the separate opaque-owner gate below exercises generated Surface lowering.
 
 The [tagged-outcome control](tests/outcomes/README.md) checks the prerequisite boundary for returned `Result` alternatives: named tag/payload outputs, private failure without publication, and an independently detected wrong-tag mutation. It is hand-authored Core evidence, not Surface Result implementation.
 
 The [result corpora](tests/results/README.md) separately test generated Surface `Result[A,B]` returns. Run `replay.py` with Core’s pinned Lake and a C compiler: the default constructor suite has 131 independent inputs, `--suite forwarded` has 167 for direct helper forwarding, and `--suite matched` has 225 for exhaustive direct-call matching plus 16 standalone scalar cases. `--suite locals` adds 225 independently frozen composition inputs, 16 standalone cases and copy/snapshot/zero-error mutation controls. Both callable strategies must pass reference/O0/O2/sanitized, plus wrong-tag and source-edit controls; standalone matching must pass reference/O0/O2. The [propagation corpus](tests/propagation/README.md) adds 337 exact-error `?` cases under both strategies and 24 standalone clients, with independent order/trap/error-zero expectations. General resource cleanup remains pending.
 
-The [combined cleanup control](tests/resources/README.md#operation-and-cleanup-errors) runs the eight frozen operation/finalizer cases through a checked Core provider model and native builds. It must preserve both error payloads, ordinary error value zero, modeled event order and one finalization. It also rejects abandonment/retry and detects admitted payload/count mutations. Keep this hand-authored control separate from the actual-file resource replay and future generated Surface cleanup.
+The [combined cleanup control](tests/resources/README.md#operation-and-cleanup-errors) runs the eight frozen operation/finalizer cases through a checked Core provider model and native builds. It must preserve both error payloads, ordinary error value zero, modeled event order and one finalization. It also rejects abandonment/retry and detects admitted payload/count mutations. Keep this hand-authored control separate from the actual-file resource replay and the separately recorded generated Surface cleanup.
 
 The [checked-library corpus](tests/libraries/README.md) covers 176 independently
 frozen inputs under inline/shared lowering, actual Core admission, reference and
@@ -90,3 +90,18 @@ Core must reject skipped ordinary and trap finalizers. Test refusing or anchored
 providers as incompatible contracts, not permission to erase their obligations.
 Keep model/native-fault/cancellation exclusions and source/tool revisions in the
 retained report. These checks do not certify every resource family.
+
+## Private copyable outcome parameters
+
+The [parameter corpus](tests/parameters/README.md) freezes 176 input/outcome
+cases before implementation. Each compiler must pass 352 reference and 1,056
+native observations across both strategies and O0/O2/sanitizers. Preserve the
+nine refusals, caller-isolation and argument-swap mutations. Later mixed-width,
+repeated-actual and helper-local propagation cases retain their later status;
+six System clients cover the separate standalone path.
+
+Run the owner replay with `--binding direct --outcome-helpers` against its
+unchanged thirteen-case oracle. The helper can trap while the caller owns the
+resource, and a finalization error can accompany the operation error. Neither
+case may disappear behind a pure value test. Public input ABI, API fingerprints
+and old emissions remain separate regression controls.
