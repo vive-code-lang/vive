@@ -310,3 +310,23 @@ and optimized evidence, explicit-Core comparisons and admitted wrong-code
 controls. The complete program saves about 4% source tokens while requiring
 additional warm checking CPU. It adds no source keyword or runtime metadata;
 it does not meet the overall 2x target. See [the corpus and costs](tests/inference/outcomes/README.md).
+
+## Bounded pure modules before resource exports
+
+S-MODULE-001 resolves domains and pure scalar/Result helpers beneath the entry
+directory, without textual inclusion or runtime loading. Declared module paths
+define nominal identity; aliases and diamonds preserve it. Explicit public
+contracts cannot leak private domains, and every loaded body is checked. Legacy
+import-free sources retain their behavior; adding the first import selects
+qualified API identities and explicit public-domain closure.
+
+Source revisions bind all imported bodies independently of public API
+fingerprints. The editor atomically replaces only its root file, and the context
+query retrieves actual dependency bodies with their source and module visibility.
+No private-body lookup grants cross-module call access. Named sums, resources,
+generics, package management and separate compilation remain separate slices.
+
+The independent corpus predates implementation; current finite reference/native
+evidence and tool race tests are retained in [the module guide](tests/modules/README.md).
+The cached-leaf depth regression has a specific refusal witness. This capability
+adds no Core primitive and no measured token-efficiency claim.

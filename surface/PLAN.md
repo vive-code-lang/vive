@@ -9,7 +9,7 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Area | State | What that means |
 | --- | --- | --- |
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
-| Semantic baseline, S1 | Scalar and one-owner corpora verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
+| Semantic baseline, S1 | Scalar, pure-module and bounded two-owner corpora verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
 | Surface checker and automatic lowering, S2 | Scalar and opaque-owner paths implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
 | Agent efficiency, S3 | Whole-task study unrun; source probe below floor | Six scalar tasks measure a median source ratio of 0.670; at least 2x remains the minimum, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
@@ -382,17 +382,24 @@ refused acquisition and modeled-trap behavior. Do not infer a 2x win from wider
 expressiveness or generated Core verbosity. General `using`, cancellation,
 borrowed graphs and broader RP profiles still need their own contracts and gates.
 
-The existing private-inference follow-up reduces the client to 506/497 tokens,
-with unchanged behavior; provider-inclusive ratios remain 0.758/0.744. A flat
-match sketch saves only six more tokens and remains unimplemented. Continue the
-[bounded reusable-module experiment](authoring/modules/README.md), beginning with
-independent domains and pure scalar/Result helpers before resource exports.
+The private-inference client uses 506/497 tokens. The strongest qualified Core
+control now uses its checked-close helper at 638/638 tokens: ratios 0.793/0.779,
+or 0.862/0.852 including the provider. Preserve the earlier controls as historical
+comparisons. A flat-match sketch saves only six further tokens and remains
+unimplemented; the minimum 2x and whole-agent gates are still unmet.
 
-Before adding imports, define canonical nominal identity, qualification/aliases,
-public/private visibility, dependency-sensitive summaries/edits, diagnostic source
-paths and a bounded loading/inference budget. Textual inclusion is not module
-semantics. Relocating declarations cannot count as a cold-source reduction; freeze
-explicit reuse counts and give Core its ordinary imports/helpers too. Before
+The [bounded pure-module experiment](authoring/modules/README.md) is implemented
+and qualified. Canonical nominal identities, explicit qualifiers, closed public
+signatures, file-aware diagnostics, aggregate graph limits and dependency-aware
+edits now have independent witnesses. The root-only writer remains distinct
+from a multi-file transaction. Named sums, resources and Core bindings cannot yet
+be imported through this profile.
+
+Next freeze complete-source/retrieval comparisons for one, two and eight clients,
+including a flat Surface control and ordinary handwritten Core modules/helpers.
+Count all dependencies, contracts, tool replies and repairs; moving declarations
+is not itself a cold-source saving. Use observed overhead to select the next
+reusable operation or qualified module boundary. Before
 adding a product of outcomes, preserve role identities and zero failures without
 exponential source/checker expansion. A changed public report needs an explicitly
 counted adapter when compared with the existing four-word report. Screen syntax

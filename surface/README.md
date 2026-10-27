@@ -36,6 +36,13 @@ Callable exports support `Ok`/`Err` returns with scalar payloads through `Result
 
 Private owner transitions can consume a live resource and return a held resource on either ordinary exit. Match it immediately and handle its terminal duty explicitly; see the [transition guide](tests/transitions/outcomes/README.md). A refused call can also bind its retained input to a fresh arm name; see the [retained-input guide](tests/transitions/retained/README.md). Owning outcomes are not copyable helper values or public parameters.
 
+Pure modules now share domains and scalar/Result helpers with qualified imports,
+closed public contracts and canonical nominal identities. Try
+`./surface/vive check surface/tests/modules/fixtures/entry.vive`; read
+[the module guide](tests/modules/README.md) and [S-MODULE-001](spec/SPEC.md#s-module-001).
+Body edits and context retrieval track every imported source. Resource, named-sum,
+generic and Core-library imports remain separate future slices.
+
 Inspect an existing checked Core library with `./surface/vive core-api FILE --lake /path/to/pinned/lake`. Add `--within` for the entry module's lexical view. This preserves Core's visibility, typed formals, both ordinary-exit occupancies and returned-loan sources; it does not add Surface imports or cleanup. See the [query guide](tests/interfaces/README.md).
 
 The experimental `--core-library FILE` bridge binds private bodyless `Result` declarations to checked public Core word procedures. It keeps explicit Surface domains, copies input values and checks both output domains. Use `emit-core-export` with `--output`; general module linking remains pending. See the [library guide](tests/libraries/README.md).

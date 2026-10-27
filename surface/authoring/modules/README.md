@@ -1,6 +1,6 @@
 # Reusable Surface contracts
 
-Status: implementation experiment planned; no Surface import support is claimed.
+Status: bounded pure-module implementation qualified through Core/reference/native execution; see [S-MODULE-001](../../spec/SPEC.md#s-module-001).
 The existing S0 candidate already supplies `import package.module;` and explicit
 aliases. Reuse that direction instead of adding a prelude flag or textual include.
 The [resource authoring comparison](../resources/nested/README.md) establishes
@@ -67,10 +67,27 @@ whole-task study. A smaller edited file alone is not lower total agent cost.
 
 ## Keep these decisions open
 
-The module root convention, development budgets, source-map/API representation
-and exact migration rules for visibility need a concrete fixture and code review
-before becoming normative. Existing single-file API behavior must not change
+The entry-directory root, development budgets, file-aware maps and stricter
+public-domain migration are now specified for this bounded profile. Package
+roots, separate compilation, cache identities and larger profiles remain open. Existing single-file API behavior must not change
 silently. Imported resource finalizers need an explicit authority/nominal mapping
 study rather than stripping qualifiers to match a same-spelled Core declaration.
 Product-shaped error reports also retain their separate public-ABI question;
 modules do not choose a retry, cleanup or error-combination policy.
+
+## Qualification and next experiment
+
+The original 36 cases and eleven refusals were frozen at `b5cb22cf`. Both
+compilers and lowering strategies pass through real Core/reference/native output;
+[the corpus guide](../../tests/modules/README.md) retains the original and later
+source/tool revisions. Six preimplementation tool cases check graph revisions,
+actual imported-body retrieval and refused stale edits. A later execution replay
+checks the edited root and a changed dependency through the native path.
+
+Next freeze complete-source and retrieval-cost comparisons for one, two and
+eight callers. Keep a flat Surface control and handwritten Core with equivalent
+ordinary helpers, count all module/provider bodies, and vary private body versus
+public contract edits. Report context bytes/tokens and tool responses separately
+from whole-agent success. Do not add more module syntax to manufacture a win; use
+the result to choose between better retrieval, reusable operations and the next
+qualified named-outcome/resource module boundary.

@@ -14,7 +14,7 @@ eleven source refusals preserve privacy, nominal distinction, declaration paths,
 closed exported signatures, cycle rejection and whole-import validation.
 No oracle calls the compiler or derives expectations from emitted Core.
 
-The entry file's parent is the proposed development module root. A dotted import
+The entry file's parent is the development module root. A dotted import
 resolves to the corresponding relative `.vive` path under that root; its declared
 module name must match. One canonical file is loaded once even through aliases
 or a diamond. Absolute roots do not enter nominal identities or public summaries.
@@ -50,7 +50,7 @@ migration. Read the [experiment plan](../../authoring/modules/README.md).
 
 
 Implementation qualification uses `replay.py` and the independent `observer.c`.
-The six unit groups also exercise alias-neutral API fingerprints, diamond reuse,
+Independent unit groups also exercise alias-neutral API fingerprints, diamond reuse,
 private name isolation, dependency snapshot changes, file-aware maps and in-root
 nested imports. Development loading is bounded to 32 files, depth 16 and 256 KiB
 aggregate source, retaining the individual 64 KiB lexical limit. Filesystem
@@ -61,3 +61,18 @@ A later holdout found that preloading a leaf could hide a depth-17 path from
 the recursive reader. Admission now checks the complete DAG depth independently
 of import order; depth 16 remains accepted. Snapshot rereads are bounded even
 when an outside writer grows a source file.
+
+The [current replay](../../../docs/spec/results/surface-modules-current.json)
+repeats all 36 cases after the depth fix with Surface and rebuilt Core tools at
+`9a2dd5ea`. The [edit replay](../../../docs/spec/results/surface-module-edits.json)
+uses six separately frozen output cases and the actual editor CLI. Clang/GCC
+each pass 12 reference /36 native observations across both strategies, then
+observe a dependency-body change and refuse the stale root edit. Source freshness
+is independent of the unchanged public API.
+
+```sh
+.venv/bin/python surface/tests/modules/replay.py --lake /path/to/pinned/lake \
+  --cc clang --core-tools-built-from REV --artifacts /tmp/vive-modules \
+  --report /tmp/vive-modules.json
+# Add --edited with a fresh artifact directory for the root edit/retry replay.
+```
