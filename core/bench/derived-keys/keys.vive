@@ -34,6 +34,20 @@ proc word_alias in result?:word input:word ok result input err input
   return ok
 end
 
+proc repeated_word_hash in count:word result?:word ok count result err count
+  locals i:word hash:word
+  set i 0
+  set result 0
+loop:
+  lt i count else done
+  value.hash hash i
+  xor result result hash
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
 proc packet_hash in result?:word tag:word ok result tag err tag
   locals item:Packet word:word
   set word 8

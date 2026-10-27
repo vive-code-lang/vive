@@ -5,7 +5,7 @@ import Vive.Values.Syntax
 namespace Vive.Values.Keys
 
 inductive Kind where
-  | seed | finish | fold | hash | foldRef | hashRef | equal | compare | compareRef | equalRef
+  | fold | hash | foldRef | hashRef | equal | compare | compareRef | equalRef
   deriving BEq, Repr
 
 def Kind.ofRef : RefRelation → Kind
@@ -40,6 +40,21 @@ private def template (library : Program) (which : String) : Result Proc :=
   (library.procs.find? (·.name == which)).elim
     (.error s!"missing structural key template '{which}'") .ok
 
+private def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
+  | "call" :: name :: _ => some name
+  | _ => none
+
+private def bindCalls (p : Proc) (bind : String → List String → Result (List String)) : Result Proc := do
+  let body ← p.body.mapM fun line => do
+    let "call" :: name :: args := line.words | return line
+    return {line with words := "call" :: (← bind name args)}
+  return {p with body}
+
+private partial def includeHelper (library : Program) (seen : List Proc) (callee : String) : Result (List Proc) := do
+  if seen.any (·.name == callee) then return seen
+  let p ← template library callee
+  (callees p).foldlM (includeHelper library) (p :: seen)
+
 private def specialize (source : Proc) (kind : Kind) (ty : Ty) (origin : String)
     (name : Kind → Ty → String) : Proc :=
   { source with
@@ -73,13 +88,23 @@ private def fold (library : Program) (records : List Record) (ty : Ty)
       ("fault", [["fault"]])]
   | _ => throw s!"not a structural key type: {ty.spelling}"
 
-private def hash (origin : String) (ty : Ty) (name : Kind → Ty → String) : Proc :=
-  procedure (name .hash ty) origin [slot "key" ty true, slot "result" .word true]
-    [] ["key", "result"] [
-      ("entry", [call (name .seed .word) ["result"] "fault",
-        call (name .fold ty) ["key", "result"] "fault",
-        call (name .finish .word) ["result"] "fault", ["return", "ok"]]),
-      ("fault", [["fault"]])]
+private def hash (recipe : Proc) (helperName : String → String) (origin : String) (ty : Ty)
+    (borrowed : Bool) (name : Kind → Ty → String) : Result Proc := do
+  let kind := if borrowed then Kind.hashRef else .hash
+  let foldKind := if borrowed then Kind.foldRef else .fold
+  let p := specialize recipe kind ty origin name
+  let p := {p with args := p.args.modify 0 fun key => {key with ty := if borrowed then .ref ty else ty}}
+  -- A read-only hash is total. An owned traversal faults if a stage refuses its key.
+  let fault := "hash refusal"  -- A source label is one token.
+  let p ← bindCalls p fun callee operands => do
+    let target := if callee == "fold_word" then name foldKind ty else helperName callee
+    let (args, exits) := operands.span (· != "->")
+    let ["->", yes, no] := exits | throw "a structural hash stage must name both exits"
+    return target :: args ++ ["->", yes, if borrowed then no else fault]
+  if borrowed then return p
+  return {p with
+    labels := p.labels ++ [(fault, p.body.size)]
+    body := p.body.push {location := p.location, words := ["fault"]}}
 
 private def foldRef (library : Program) (records : List Record) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
@@ -100,14 +125,6 @@ private def foldRef (library : Program) (records : List Record) (ty : Ty)
     return procedure (name .foldRef ty) origin [slot "key" (.ref ty) true, slot "state" .word true]
       locals ["key", "state"] (blocks ++ [("done", [["return", "ok"]])])
   | _ => throw s!"not a structural key type: {ty.spelling}"
-
-private def hashRef (origin : String) (ty : Ty) (name : Kind → Ty → String) : Proc :=
-  procedure (name .hashRef ty) origin [slot "key" (.ref ty) true, slot "result" .word true]
-    [] ["key", "result"] [
-      ("seed", [["call", name .seed .word, "result", "->", "fold", "fold"]]),
-      ("fold", [["call", name .foldRef ty, "key", "result", "->", "finish", "finish"]]),
-      ("finish", [["call", name .finish .word, "result", "->", "done", "done"]]),
-      ("done", [["return", "ok"]])]
 
 private def equal (library : Program) (records : List Record) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
@@ -176,21 +193,28 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
   | _ => throw s!"not a structural key type: {ty.spelling}"
 
 /-- Generate the concrete key closure in its supplied dependency order. -/
-def generate (records : List Record) (types ordered : List Ty)
-    (borrowed : List (RefRelation × Ty)) (readHashes : List Ty) (name : Kind → Ty → String) :
-    Result (List Proc) := do
+def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
+    (helperName : String → String) : Result (List Proc) := do
+  if requests.isEmpty then return []
   let library ← library
-  let groups ← types.mapM fun ty => do
-    let folding ← fold library records ty name
-    let equality ← equal library records ty name
-    return [folding, hash folding.origin ty name, equality]
-  let comparisons ← ordered.mapM fun t => compareKeys library records t name
-  let readOnly ← borrowed.mapM fun (relation, t) => relateRefs library records relation t name
-  let hashes ← readHashes.mapM fun t => do
-    let folding ← foldRef library records t name
-    return [folding, hashRef folding.origin t name]
-  return groups.flatten ++ comparisons ++ readOnly ++ hashes.flatten ++
-    [specialize (← template library "hash_seed") .seed .word "" name,
-     specialize (← template library "hash_finish") .finish .word "" name]
+  let pipeline := template library "structural_hash_pipeline"
+  let derived ← requests.mapM fun (kind,t) => do
+    match kind with
+    | .hash | .hashRef =>
+      let origin ← match t with | .named .. => pure (← record records t).1 | _ => pure ""
+      hash (← pipeline) helperName origin t (kind == .hashRef) name
+    | .fold => fold library records t name
+    | .foldRef => foldRef library records t name
+    | .equal => equal library records t name
+    | .compare => compareKeys library records t name
+    | .equalRef => relateRefs library records .equal t name
+    | .compareRef => relateRefs library records .compare t name
+  let hashing := requests.any fun (kind,_) => kind == .hash || kind == .hashRef
+  let roots ← if hashing then pure ((callees (← pipeline)).filter (· != "fold_word")) else pure []
+  let helpers ← roots.foldlM (includeHelper library) []
+  let linked ← helpers.mapM fun p => do
+    let bound ← bindCalls p fun callee operands => pure (helperName callee :: operands)
+    return {bound with name := helperName p.name, isPrivate := false}
+  return derived ++ linked
 
 end Vive.Values.Keys

@@ -23,15 +23,20 @@ private partial def instances (p : Checked) (at_ : Instance) (seen : List Instan
       instances p ⟨name, types.map (·.subst bindings)⟩ found
     else pure found) (seen ++ [at_])
 
-private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) (ordering := false) : Result (List Ty) := do
-  if seen.contains t then return seen
-  match t with
-  | .word | .owner => return seen ++ [t]
-  | .named name args =>
-    let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    let fields := if ordering then record.orderFieldsAt args else record.fieldsAt args
-    return (← fields.foldlM (fun found f => keyTypes p found f.ty ordering) seen) ++ [t]
-  | _ => throw s!"unresolved key type '{t.spelling}'"
+private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
+    Result (List (Keys.Kind × Ty)) := do
+  if seen.contains (kind,t) then return seen
+  let found ← match kind with
+    | .hash => request p seen .fold t
+    | .hashRef => request p seen .foldRef t
+    | _ => match t with
+      | .word | .owner => pure seen
+      | .named name args => do
+        let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+        let fields := if kind == .compareRef then record.orderFieldsAt args else record.fieldsAt args
+        fields.foldlM (fun found f => request p found kind f.ty) seen
+      | _ => throw s!"unresolved key type '{t.spelling}'"
+  return found ++ [(kind,t)]
 
 private def freshPrefix (entry : String) : String := Id.run do
   let mut stem := "__vive_"
@@ -39,7 +44,6 @@ private def freshPrefix (entry : String) : String := Id.run do
   return stem
 
 private def kindName : Keys.Kind → String
-  | .seed => "seed" | .finish => "finish"
   | .foldRef => "fold_ref" | .hashRef => "hash_ref"
   | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
 
@@ -131,10 +135,7 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
   let stem := freshPrefix entry
   let instanceName := fun (i : Instance) =>
     if i == ⟨entry, []⟩ then entry else stem ++ "proc_" ++ toString (all.idxOf i)
-  let mut keys := []
-  let mut ordered := []
-  let mut borrowed := []
-  let mut readHashes := []
+  let mut requests := []
   for at_ in all do
     let proc ← procedure p at_.name
     let bindings := proc.decl.params.zip at_.types
@@ -143,24 +144,24 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
         match op with
         | .hashRef _ key =>
           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          readHashes ← keyTypes p readHashes t
-        | .hash _ key | .equal key _ =>
-          keys ← keyTypes p keys (proc.decl.slots[key]!.ty.subst bindings)
-        | .compareKeys _ key _ =>
-          ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
+          requests ← request p requests .hashRef t
+        | .hash _ key => requests ← request p requests .hash (proc.decl.slots[key]!.ty.subst bindings)
+        | .equal key _ => requests ← request p requests .equal (proc.decl.slots[key]!.ty.subst bindings)
+        | .compareKeys _ key _ => requests ← request p requests .compare (proc.decl.slots[key]!.ty.subst bindings)
         | .relateRefs relation _ key _ =>
           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          let closure ← keyTypes p [] t (relation == .compare)
-          borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
+          requests ← request p requests (.ofRef relation) t
         | _ => pure ()
-  let types := (keys ++ ordered ++ borrowed.map Prod.snd ++ readHashes).eraseDups
+  let types := (requests.map Prod.snd).eraseDups
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← all.mapM (clone p all · instanceName keyName)
-  let derived ← Keys.generate p.records keys ordered borrowed readHashes keyName
+  let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
   let checked ← check { records := p.records, procs := procs ++ derived }
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
-  let readOps := borrowed.map (fun (r, t) => keyName (.ofRef r) t) ++ readHashes.map (keyName .hashRef)
+  let readOps := requests.filterMap fun (kind,t) => match kind with
+    | .compareRef | .equalRef | .hashRef => some (keyName kind t)
+    | _ => none
   if !readOps.isEmpty then
     let faulty ← checked.faultingProcs
     for op in readOps do

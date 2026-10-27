@@ -105,6 +105,18 @@ proc hash_finish in result:word ok result err result
   return ok
 end
 
+# Both hash modes call these stages in order. The compiler binds fold_word
+# to the owning or borrowed fold for the concrete key type.
+private proc structural_hash_pipeline in key:word result:word ok = err =
+  call hash_seed result -> fold fold
+fold:
+  call fold_word key result -> finish finish
+finish:
+  call hash_finish result -> done done
+done:
+  return ok
+end
+
 # Three-way order: less = 0, equal = 1, greater = 2.
 proc compare_word in left:word right:word order:word ok = err =
   value.cmp order left right
