@@ -1,0 +1,838 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "scope": "Later nested retained/transferred-owner holdouts; no new compiler behavior",
+  "surface_source": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+  "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+  "runs": {
+    "original": {
+      "clang": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "0a2140c",
+        "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+        "generated_from_surface": true,
+        "reference": [
+          {"strategy": "inline", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "inline", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "inline", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "shared", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "shared", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}}
+        ],
+        "native": {
+          "inline-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ]
+        },
+        "rejections": [
+          {"id": "outer-before-inner", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 1, "column": 384}},
+          {"id": "double-inner-close", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "read-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "abandon-both", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 372}},
+          {"id": "abandon-outer", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 387}},
+          {"id": "propagate-with-two-live", "diagnostic": {"code": "S_RESOURCE", "message": "propagation can abandon a live owner; finalize explicitly first", "line": 1, "column": 386}},
+          {"id": "branch-custody-disagreement", "diagnostic": {"code": "S_RESOURCE", "message": "continuing branches disagree about owner custody", "line": 1, "column": 372}},
+          {"id": "third-live-owner", "diagnostic": {"code": "S_RESOURCE", "message": "at most two simultaneous owners are admitted", "line": 1, "column": 378}},
+          {"id": "copy-outer-owner", "diagnostic": {"code": "S_RESOURCE", "message": "owner use requires an edit/take argument", "line": 1, "column": 378}},
+          {"id": "break-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "continue-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "acquiring-helper-with-live-caller-owner", "diagnostic": {"code": "S_RESOURCE", "message": "a helper acquiring another owner requires a nested-owner profile", "line": 1, "column": 408}},
+          {"id": "transition-outer-before-new", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 54, "column": 41}},
+          {"id": "transition-outer-before-retained", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 60, "column": 41}}
+        ],
+        "grants": [
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "force-transition-success",
+            "admitted": true,
+            "detected": true,
+            "native": {
+              "status": "returned",
+              "words": [0, 5, 0, 0],
+              "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"],
+              "finalizations": [1, 1],
+              "live": [false, false]
+            },
+            "reference": {
+              "words": [0, 5, 0, 0],
+              "ok": true,
+              "inputs": [1, 2],
+              "fault": null
+            }
+          }
+        ],
+        "source_variant": "nested-transitions",
+        "arm_order": "original",
+        "source_state_start": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "require_clean_source": true,
+        "git_base": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+        "compiler": "clang version 18.1.8",
+        "source_state_end": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "case_count": 14,
+        "limitations": ["Two synchronous unanchored owners, strict LIFO consumption; no general close order.", "Modeled Surface traps only; arbitrary Core/native/provider faults and cancellation excluded.", "Model checks values/custody; native temporary files independently check identity and events.", "Injected close refusal follows successful fclose; actual OS failure aborts the observer.", "No proof of native refinement, production resource coverage or token-efficiency gain."]
+      },
+      "gcc": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "0a2140c",
+        "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+        "generated_from_surface": true,
+        "reference": [
+          {"strategy": "inline", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "inline", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "inline", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "shared", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "shared", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}}
+        ],
+        "native": {
+          "inline-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ]
+        },
+        "rejections": [
+          {"id": "outer-before-inner", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 1, "column": 384}},
+          {"id": "double-inner-close", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "read-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "abandon-both", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 372}},
+          {"id": "abandon-outer", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 387}},
+          {"id": "propagate-with-two-live", "diagnostic": {"code": "S_RESOURCE", "message": "propagation can abandon a live owner; finalize explicitly first", "line": 1, "column": 386}},
+          {"id": "branch-custody-disagreement", "diagnostic": {"code": "S_RESOURCE", "message": "continuing branches disagree about owner custody", "line": 1, "column": 372}},
+          {"id": "third-live-owner", "diagnostic": {"code": "S_RESOURCE", "message": "at most two simultaneous owners are admitted", "line": 1, "column": 378}},
+          {"id": "copy-outer-owner", "diagnostic": {"code": "S_RESOURCE", "message": "owner use requires an edit/take argument", "line": 1, "column": 378}},
+          {"id": "break-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "continue-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "acquiring-helper-with-live-caller-owner", "diagnostic": {"code": "S_RESOURCE", "message": "a helper acquiring another owner requires a nested-owner profile", "line": 1, "column": 408}},
+          {"id": "transition-outer-before-new", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 54, "column": 41}},
+          {"id": "transition-outer-before-retained", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 60, "column": 41}}
+        ],
+        "grants": [
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "force-transition-success",
+            "admitted": true,
+            "detected": true,
+            "native": {
+              "status": "returned",
+              "words": [0, 5, 0, 0],
+              "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"],
+              "finalizations": [1, 1],
+              "live": [false, false]
+            },
+            "reference": {
+              "words": [0, 5, 0, 0],
+              "ok": true,
+              "inputs": [1, 2],
+              "fault": null
+            }
+          }
+        ],
+        "source_variant": "nested-transitions",
+        "arm_order": "original",
+        "source_state_start": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "require_clean_source": true,
+        "git_base": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+        "compiler": "gcc (GCC) 14.2.1 20240910",
+        "source_state_end": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "case_count": 14,
+        "limitations": ["Two synchronous unanchored owners, strict LIFO consumption; no general close order.", "Modeled Surface traps only; arbitrary Core/native/provider faults and cancellation excluded.", "Model checks values/custody; native temporary files independently check identity and events.", "Injected close refusal follows successful fclose; actual OS failure aborts the observer.", "No proof of native refinement, production resource coverage or token-efficiency gain."]
+      }
+    },
+    "reversed": {
+      "clang": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "0a2140c",
+        "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+        "generated_from_surface": true,
+        "reference": [
+          {"strategy": "inline", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "inline", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "inline", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "shared", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "shared", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}}
+        ],
+        "native": {
+          "inline-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ]
+        },
+        "rejections": [
+          {"id": "outer-before-inner", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 1, "column": 384}},
+          {"id": "double-inner-close", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "read-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "abandon-both", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 372}},
+          {"id": "abandon-outer", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 387}},
+          {"id": "propagate-with-two-live", "diagnostic": {"code": "S_RESOURCE", "message": "propagation can abandon a live owner; finalize explicitly first", "line": 1, "column": 386}},
+          {"id": "branch-custody-disagreement", "diagnostic": {"code": "S_RESOURCE", "message": "continuing branches disagree about owner custody", "line": 1, "column": 372}},
+          {"id": "third-live-owner", "diagnostic": {"code": "S_RESOURCE", "message": "at most two simultaneous owners are admitted", "line": 1, "column": 378}},
+          {"id": "copy-outer-owner", "diagnostic": {"code": "S_RESOURCE", "message": "owner use requires an edit/take argument", "line": 1, "column": 378}},
+          {"id": "break-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "continue-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "acquiring-helper-with-live-caller-owner", "diagnostic": {"code": "S_RESOURCE", "message": "a helper acquiring another owner requires a nested-owner profile", "line": 1, "column": 408}},
+          {"id": "transition-outer-before-new", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 60, "column": 41}},
+          {"id": "transition-outer-before-retained", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 53, "column": 41}}
+        ],
+        "grants": [
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "force-transition-success",
+            "admitted": true,
+            "detected": true,
+            "native": {
+              "status": "returned",
+              "words": [0, 5, 0, 0],
+              "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"],
+              "finalizations": [1, 1],
+              "live": [false, false]
+            },
+            "reference": {
+              "words": [0, 5, 0, 0],
+              "ok": true,
+              "inputs": [1, 2],
+              "fault": null
+            }
+          }
+        ],
+        "source_variant": "nested-transitions",
+        "arm_order": "reversed",
+        "source_state_start": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "require_clean_source": true,
+        "git_base": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+        "compiler": "clang version 18.1.8",
+        "source_state_end": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "case_count": 14,
+        "limitations": ["Two synchronous unanchored owners, strict LIFO consumption; no general close order.", "Modeled Surface traps only; arbitrary Core/native/provider faults and cancellation excluded.", "Model checks values/custody; native temporary files independently check identity and events.", "Injected close refusal follows successful fclose; actual OS failure aborts the observer.", "No proof of native refinement, production resource coverage or token-efficiency gain."]
+      },
+      "gcc": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "0a2140c",
+        "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+        "generated_from_surface": true,
+        "reference": [
+          {"strategy": "inline", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "inline", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "inline", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "inline", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "inline", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "inline", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "inline", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-owner", "observed": {"words": [0, 5, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-three-causes", "observed": {"words": [7, 7, 11, 13], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-refusal-zero", "observed": {"words": [1, 0, 0, 0], "ok": true, "inputs": [1, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-three-causes-zero-closers", "observed": {"words": [7, 7, 0, 0], "ok": true, "inputs": [2, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-upper-cause", "observed": {"words": [1, 63, 0, 0], "ok": true, "inputs": [3, 2], "fault": null}},
+          {"strategy": "shared", "id": "transferred-guard-before-work", "observed": {"words": [], "ok": false, "inputs": [0, 1], "fault": null}},
+          {"strategy": "shared", "id": "retained-guard-before-close", "observed": {"words": [], "ok": false, "inputs": [1, 1], "fault": null}},
+          {"strategy": "shared", "id": "transferred-join-trap", "observed": {"words": [], "ok": false, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-join-trap", "observed": {"words": [], "ok": false, "inputs": [1, 5], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "retained-payload-guard-failed-cleanup", "observed": {"words": [], "ok": false, "inputs": [4, 2], "fault": null}},
+          {"strategy": "shared", "id": "refused-inner-and-cleanup", "observed": {"words": [10, 9, 11, 0], "ok": true, "inputs": [0, 5], "fault": null}},
+          {"strategy": "shared", "id": "refused-outer-zero", "observed": {"words": [8, 0, 0, 0], "ok": true, "inputs": [0, 2], "fault": null}},
+          {"strategy": "shared", "id": "invalid-flow", "observed": {"words": [], "ok": false, "inputs": [5, 2], "fault": null}}
+        ],
+        "native": {
+          "inline-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "inline-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O0": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-O2": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ],
+          "shared-sanitized": [
+            {"id": "transferred-owner", "observed": {"status": "returned", "words": [0, 5, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-three-causes", "observed": {"status": "returned", "words": [7, 7, 11, 13], "events": ["open:outer:ok", "open:inner:ok", "read:outer:err:7", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-refusal-zero", "observed": {"status": "returned", "words": [1, 0, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-three-causes-zero-closers", "observed": {"status": "returned", "words": [7, 7, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:0", "close:outer:err:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-upper-cause", "observed": {"status": "returned", "words": [1, 63, 0, 0], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-guard-before-work", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-guard-before-close", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "transferred-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-join-trap", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:ok:0", "close:outer:ok:0"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "retained-payload-guard-failed-cleanup", "observed": {"status": "trap", "words": [], "events": ["open:outer:ok", "open:inner:ok", "close:inner:err:13", "close:outer:err:11"], "finalizations": [1, 1], "live": [false, false]}},
+            {"id": "refused-inner-and-cleanup", "observed": {"status": "returned", "words": [10, 9, 11, 0], "events": ["open:outer:ok", "open:inner:err:9", "close:outer:err:11"], "finalizations": [1, 0], "live": [false, false]}},
+            {"id": "refused-outer-zero", "observed": {"status": "returned", "words": [8, 0, 0, 0], "events": ["open:outer:err:0"], "finalizations": [0, 0], "live": [false, false]}},
+            {"id": "invalid-flow", "observed": {"status": "trap", "words": [], "events": [], "finalizations": [0, 0], "live": [false, false]}}
+          ]
+        },
+        "rejections": [
+          {"id": "outer-before-inner", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 1, "column": 384}},
+          {"id": "double-inner-close", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "read-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "owner is unavailable or already consumed", "line": 1, "column": 399}},
+          {"id": "abandon-both", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 372}},
+          {"id": "abandon-outer", "diagnostic": {"code": "S_RESOURCE", "message": "ordinary return must consume the live owner", "line": 1, "column": 387}},
+          {"id": "propagate-with-two-live", "diagnostic": {"code": "S_RESOURCE", "message": "propagation can abandon a live owner; finalize explicitly first", "line": 1, "column": 386}},
+          {"id": "branch-custody-disagreement", "diagnostic": {"code": "S_RESOURCE", "message": "continuing branches disagree about owner custody", "line": 1, "column": 372}},
+          {"id": "third-live-owner", "diagnostic": {"code": "S_RESOURCE", "message": "at most two simultaneous owners are admitted", "line": 1, "column": 378}},
+          {"id": "copy-outer-owner", "diagnostic": {"code": "S_RESOURCE", "message": "owner use requires an edit/take argument", "line": 1, "column": 378}},
+          {"id": "break-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "continue-with-consumed-inner", "diagnostic": {"code": "S_RESOURCE", "message": "loop control must preserve entry owner custody", "line": 1, "column": 401}},
+          {"id": "acquiring-helper-with-live-caller-owner", "diagnostic": {"code": "S_RESOURCE", "message": "a helper acquiring another owner requires a nested-owner profile", "line": 1, "column": 408}},
+          {"id": "transition-outer-before-new", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 60, "column": 41}},
+          {"id": "transition-outer-before-retained", "diagnostic": {"code": "S_RESOURCE", "message": "consume the innermost live owner first", "line": 53, "column": 41}}
+        ],
+        "grants": [
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "force-transition-success",
+            "admitted": true,
+            "detected": true,
+            "native": {
+              "status": "returned",
+              "words": [0, 5, 0, 0],
+              "events": ["open:outer:ok", "open:inner:ok", "read:outer:ok:5", "close:inner:ok:0", "close:outer:ok:0"],
+              "finalizations": [1, 1],
+              "live": [false, false]
+            },
+            "reference": {
+              "words": [0, 5, 0, 0],
+              "ok": true,
+              "inputs": [1, 2],
+              "fault": null
+            }
+          }
+        ],
+        "source_variant": "nested-transitions",
+        "arm_order": "reversed",
+        "source_state_start": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "require_clean_source": true,
+        "git_base": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+        "compiler": "gcc (GCC) 14.2.1 20240910",
+        "source_state_end": {
+          "commit": "04f755032590edfef01c3fb11e35e70d048fc6e9",
+          "tree": "d4201a6ae04dc225eeb0dc747b88e9a2e58f95ca",
+          "tracked_clean": true
+        },
+        "case_count": 14,
+        "limitations": ["Two synchronous unanchored owners, strict LIFO consumption; no general close order.", "Modeled Surface traps only; arbitrary Core/native/provider faults and cancellation excluded.", "Model checks values/custody; native temporary files independently check identity and events.", "Injected close refusal follows successful fclose; actual OS failure aborts the observer.", "No proof of native refinement, production resource coverage or token-efficiency gain."]
+      }
+    }
+  },
+  "limitations": ["Finite Core/reference/native evidence, not a native/provider proof.", "Success performs work after transfer; refused transfer skips that work and preserves its own cause.", "Both arm orders use the same independent literal oracle.", "No wider multi-owner call ABI, generic resource connector or minimum 2x token result."]
+}
