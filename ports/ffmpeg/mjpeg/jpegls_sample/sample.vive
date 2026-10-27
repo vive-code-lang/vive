@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The existing FFmpeg entropy reader and regular/run contexts are shared with
+# the line-interleaved decoder. The checked row owns all image accesses.
+private foreign trusted nounwind proc entropy_bits c ff_vive_jls_bits in job:word width:word value?:word ok = value err =
+private foreign trusted nounwind proc regular_error c ff_vive_jls_regular in job:word context:word bias?:word errval?:word ok = bias errval err =
+private foreign trusted nounwind proc interruption_error c ff_vive_jls_interrupt in job:word exponent:word errval?:word ok = errval err =
+
+proc jls_sample_layout in channels:word bits:word width:word stride:word size?:word ok = size err =
+  locals n:word
+  eq channels 3 ?
+  le 2 bits ?
+  le bits 8 ?
+  lt 0 width ?
+  le width 0x5555555555555555 ?
+  mul n width 3
+  le n stride ?
+  set size n
+  return ok
+end
+
+private proc jls_gradient in a:word b:word near:word t1:word t2:word t3:word value?:word ok = value err =
+  locals distance:word level:word negative:word
+  lt a b -> down up
+down: sub distance b a
+  set negative 1
+  jump quantize
+up: sub distance a b
+  set negative 0
+quantize: le distance near -> zero beyond
+beyond: select.lt level distance t1 1 2
+  select.lt level distance t2 level 3
+  select.lt level distance t3 level 4
+  eq negative 0 -> positive negate
+positive: set value level
+  return ok
+negate: sub value 0 level
+  return ok
+zero: set value 0
+  return ok
+end
+
+private proc jls_color_context in left:word above:word diagonal:word right:word shift:word near:word t1:word t2:word t3:word ctx?:word pred?:word ok = ctx pred err =
+  locals a:word b:word c:word d:word q0?:word q1?:word q2?:word lo:word hi:word value:word
+  shr a left shift
+  and a a 255
+  shr b above shift
+  and b b 255
+  shr c diagonal shift
+  and c c 255
+  shr d right shift
+  and d d 255
+  call jls_gradient d b near t1 t2 t3 q0 ?
+  call jls_gradient b c near t1 t2 t3 q1 ?
+  call jls_gradient c a near t1 t2 t3 q2 ?
+  mul value q0 81
+  mul hi q1 9
+  add value value hi
+  add ctx value q2
+  select.lt lo a b a b
+  select.lt hi a b b a
+  le hi c -> lower check_upper
+check_upper: le c lo -> upper middle
+lower: set pred lo
+  return ok
+upper: set pred hi
+  return ok
+middle: add value a b
+  sub pred value c
+  return ok
+end
+
+private proc jls_clip in value:word maxval:word out?:word ok = out err =
+  lt value 0x8000000000000000 -> positive negative
+positive: select.lt out maxval value maxval value
+  return ok
+negative: set out 0
+  return ok
+end
+
+private proc jls_reconstruct in pred:word error:word near:word maxval:word span:word out?:word ok = out err =
+  locals value:word limit:word
+  add value pred error
+  add limit value near
+  lt limit 0x8000000000000000 -> upper wrap_low
+wrap_low: add value value span
+  jump clip
+upper: lt value 0x8000000000000000 else clip
+  add limit maxval near
+  le value limit else wrap_high
+  jump clip
+wrap_high: sub value value span
+clip: call jls_clip value maxval out ?
+  return ok
+end
+
+private proc jls_regular_sample in job:word ctx:word pred:word near:word maxval:word span:word out?:word ok = out err =
+  locals q:word sign:word bias?:word decoded?:word error:word estimate:word base?:word
+  lt ctx 0x8000000000000000 -> positive negative
+positive: set q ctx
+  set sign 0
+  jump read
+negative: sub q 0 ctx
+  set sign 1
+read: call regular_error job q bias decoded ?
+  eq sign 0 -> plus minus
+plus: add estimate pred bias
+  set error decoded
+  jump clip
+minus: sub estimate pred bias
+  sub error 0 decoded
+clip: call jls_clip estimate maxval base ?
+  call jls_reconstruct base error near maxval span out ?
+  return ok
+end
+
+private proc jls_run_exponent in index:word exponent?:word ok = exponent err =
+  locals n:word
+  lt index 16 -> four two
+four: shr exponent index 2
+  return ok
+two: lt index 24 else single
+  sub n index 16
+  shr n n 1
+  add exponent n 4
+  return ok
+single: sub exponent index 16
+  return ok
+end
+
+private proc jls_run_length in job:word room:word index:word count?:word ok = count err =
+  locals done:word left:word exponent?:word bit?:word step:word tail?:word
+  set done 0
+symbol: call entropy_bits job 1 bit ?
+  call jls_run_exponent index exponent ?
+  eq bit 0 -> partial full
+full: shl step 1 exponent
+  sub left room done
+  le step left else through_end
+  add done done step
+  lt index 31 -> increase more
+increase: add index index 1
+more: lt done room -> again finish
+again: drop bit
+  drop exponent
+  jump symbol
+through_end: set done room
+  jump finish
+partial: call entropy_bits job exponent tail ?
+  add done done tail
+  le done room ?
+finish: set count done
+  return ok
+end
+
+private proc jls_interrupt_sample in job:word left:word above:word shift:word exponent:word near:word maxval:word span:word out?:word ok = out err =
+  locals a:word b:word decoded?:word error:word
+  shr a left shift
+  and a a 255
+  shr b above shift
+  and b b 255
+  call interruption_error job exponent decoded ?
+  lt b a -> negate positive
+negate: sub error 0 decoded
+  jump finish
+positive: set error decoded
+finish: call jls_reconstruct b error near maxval span out ?
+  return ok
+end
+
+# In sample interleave all three gradients must be zero before entering a
+# run. Its interruption always uses run context zero, once per component.
+proc jls_sample_line in last:bytes dst:mutbytes job:word edge:word near:word t1:word t2:word t3:word maxval:word span:word prior_index:word next_index?:word ok = next_index err =
+  locals n:word at:word left:word above:word diagonal:word right:word next:word prev:word q0?:word q1?:word q2?:word p0?:word p1?:word p2?:word active:word index:word x?:word y?:word z?:word triplet:word room:word rest:word count?:word end:word exponent?:word
+  bytes.len n dst
+  set index prior_index
+  set at 0
+pixel: lt at n else finish
+  bytes.read above last at u24le ?
+  eq at 0 -> first interior
+first: set left above
+  set diagonal edge
+  jump lookahead
+interior: sub prev at 3
+  bytes.read left dst prev u24le ?
+  bytes.read diagonal last prev u24le ?
+lookahead: add next at 3
+  lt next n -> neighbor border
+neighbor: bytes.read right last next u24le ?
+  jump contexts
+border: set right above
+contexts: call jls_color_context left above diagonal right 0 near t1 t2 t3 q0 p0 ?
+  call jls_color_context left above diagonal right 8 near t1 t2 t3 q1 p1 ?
+  call jls_color_context left above diagonal right 16 near t1 t2 t3 q2 p2 ?
+  or active q0 q1
+  or active active q2
+  eq active 0 -> run regular
+regular: call jls_regular_sample job q0 p0 near maxval span x ?
+  call jls_regular_sample job q1 p1 near maxval span y ?
+  call jls_regular_sample job q2 p2 near maxval span z ?
+  jump store
+run: sub rest n at
+  divmod room rest rest 3 ?
+  call jls_run_length job room index count ?
+  mul end count 3
+  drop count
+  add end at end
+copy: lt at end -> fill after
+fill: bytes.write dst at u24le left ?
+  add at at 3
+  jump copy
+after: lt at n else finish
+  bytes.read above last at u24le ?
+  call jls_run_exponent index exponent ?
+  call jls_interrupt_sample job left above 0 exponent near maxval span x ?
+  call jls_interrupt_sample job left above 8 exponent near maxval span y ?
+  call jls_interrupt_sample job left above 16 exponent near maxval span z ?
+  drop exponent
+  eq index 0 -> store decrease
+decrease: sub index index 1
+store: shl triplet y 8
+  or triplet triplet x
+  shl active z 16
+  or triplet triplet active
+  bytes.write dst at u24le triplet ?
+  drop q0
+  drop q1
+  drop q2
+  drop p0
+  drop p1
+  drop p2
+  drop x
+  drop y
+  drop z
+  add at at 3
+  jump pixel
+finish: set next_index index
+  return ok
+end
