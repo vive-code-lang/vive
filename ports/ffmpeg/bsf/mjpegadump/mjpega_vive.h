@@ -5,8 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-bool ff_vive_mja_receive(uint64_t job, uint64_t *raw, uint64_t *status);
-bool ff_vive_mja_allocate(uint64_t job, uint64_t *raw);
+bool ff_vive_mja_receive(uint64_t job, uint64_t *raw, uint64_t *length, uint64_t *status);
+bool ff_vive_mja_allocate(uint64_t job, uint64_t size, uint64_t *raw);
 bool ff_vive_mja_properties(uint64_t job);
 bool ff_vive_mja_plan(uint64_t job, uint64_t *action, uint64_t *quant, uint64_t *huff,
                       uint64_t *frame, uint64_t *scan, uint64_t *data);

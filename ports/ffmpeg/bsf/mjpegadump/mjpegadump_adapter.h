@@ -18,7 +18,7 @@ static MjpegaJob *mja_job(uint64_t raw)
     return (MjpegaJob *)(uintptr_t)raw;
 }
 
-bool ff_vive_mja_receive(uint64_t job, uint64_t *raw, uint64_t *status)
+bool ff_vive_mja_receive(uint64_t job, uint64_t *raw, uint64_t *length, uint64_t *status)
 {
     MjpegaJob *j = mja_job(job);
     int rc = ff_bsf_get_packet(j->ctx, &j->in);
@@ -27,13 +27,14 @@ bool ff_vive_mja_receive(uint64_t job, uint64_t *raw, uint64_t *status)
         return false;
     }
     *raw = job;
+    *length = j->in->size;
     return true;
 }
 
-bool ff_vive_mja_allocate(uint64_t job, uint64_t *raw)
+bool ff_vive_mja_allocate(uint64_t job, uint64_t size, uint64_t *raw)
 {
     MjpegaJob *j = mja_job(job);
-    if (j->in->size > INT_MAX - 44 || av_new_packet(j->out, j->in->size + 44) < 0) {
+    if (size > INT_MAX || av_new_packet(j->out, size) < 0) {
         av_packet_unref(j->out);
         return false;
     }

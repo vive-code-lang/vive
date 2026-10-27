@@ -102,20 +102,19 @@ bool ff_vive_unpack_notice(uint64_t job, uint64_t event, uint64_t count)
     return true;
 }
 
+bool ff_vive_unpack_config_notice(uint64_t raw)
+{
+    av_log((AVBSFContext *)(uintptr_t)raw, AV_LOG_DEBUG,
+           "Updating DivX userdata (remove trailing 'p') in extradata.\n");
+    return true;
+}
+
 static int mpeg4_unpack_bframes_init(AVBSFContext *ctx)
 {
     AVCodecParameters *in = ctx->par_in;
-    uint64_t marker, count, second;
-    if (!in->extradata)
-        return 0;
-    if (!vive_unpack_scan(in->extradata, in->extradata_size, &marker, &count, &second))
-        return AVERROR_BUG;
-    if (marker < in->extradata_size) {
-        av_log(ctx, AV_LOG_DEBUG, "Updating DivX userdata (remove trailing 'p') in extradata.\n");
-        if (!vive_unpack_clear_marker(ctx->par_out->extradata, ctx->par_out->extradata_size, marker))
-            return AVERROR_BUG;
-    }
-    return 0;
+    AVCodecParameters *out = ctx->par_out;
+    return vive_unpack_config(in->extradata, in->extradata_size, out->extradata, out->extradata_size,
+                              (uintptr_t)ctx) ? 0 : AVERROR_BUG;
 }
 
 static int mpeg4_unpack_bframes_filter(AVBSFContext *ctx, AVPacket *pkt)

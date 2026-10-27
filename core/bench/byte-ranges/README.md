@@ -3,3 +3,5 @@
 `byte_move data src dst count` moves bytes within a mutable view. The ranges can overlap. `byte_fill data first count value` fills a slice with a value from 0 through 255. Both check the full range before writing, including the start of an empty range. A refusal leaves every byte unchanged.
 
 From `core/`, run `lake env lean --run bench/byte-ranges/Reference.lean` for the interpreter comparison. Run `python3 bench/byte-ranges/check.py` for the guarded native comparison. Use `--native-c PATH` to select a compiler and `--sanitize` to enable address and undefined-behavior sanitizers.
+
+The native compiler can lower an ordinary directional byte loop to a bulk move after it checks both ranges and the direction. A loop that reads its earlier writes or fails partway through still follows its sequential instructions. From `core/`, run `python3 bench/byte-ranges/check.py --scans` for the protected-page comparison and `lake env lean --run bench/byte-ranges/ScanReference.lean` for the interpreter. Both compare the full buffer and the state returned by the loop.

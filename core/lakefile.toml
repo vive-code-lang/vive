@@ -13,6 +13,7 @@ name = "Vive"
 roots = [
   "Vive",
   "Vive.Values.CursorReference",
+  "Vive.Values.ByteMoveMemory",
   "Vive.Values.WindowReference",
   "Vive.Values.ScalarForwarding",
   "Vive.Values.ForeignWords",

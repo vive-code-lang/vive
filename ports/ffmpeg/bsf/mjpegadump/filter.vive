@@ -4,8 +4,8 @@ import wire.vive
 resource JpegInput handle:word
 resource JpegOutput handle:word
 
-private foreign trusted nounwind proc receive c ff_vive_mja_receive in job:word raw?:word status?:word ok = raw err = status
-private foreign trusted nounwind proc allocate c ff_vive_mja_allocate in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc receive c ff_vive_mja_receive in job:word raw?:word length?:word status?:word ok = raw length err = status
+private foreign trusted nounwind proc allocate c ff_vive_mja_allocate in job:word size:word raw?:word ok = raw err =
 private foreign trusted nounwind proc properties c ff_vive_mja_properties in job:word ok = err =
 private foreign trusted nounwind proc plan c ff_vive_mja_plan in job:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word ok = action quant huff frame scan data err =
 private foreign trusted nounwind proc render c ff_vive_mja_render in job:word quant:word huff:word frame:word scan:word data:word ok = err =
@@ -29,10 +29,11 @@ private proc release_output in item:JpegOutput ok - err -
 end
 
 proc mjpega_filter in job:word status?:word ok = status err =
-  locals input:JpegInput output:JpegOutput raw?:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word
-  call receive job raw status -> received reported
+  locals input:JpegInput output:JpegOutput raw?:word length?:word size?:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word
+  call receive job raw length status -> received reported
 received: pack input raw
-  call allocate job raw -> reserved input_only
+  call mjpega_size length size -> sized input_only
+sized: call allocate job size raw -> reserved input_only
 reserved: pack output raw
   call properties job -> inspect discard
 inspect: call plan job action quant huff frame scan data -> select discard

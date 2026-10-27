@@ -1,0 +1,71 @@
+import storage
+
+# These ordinary scans intentionally have no preflight. A later bad index
+# exposes the partially consumed indices, loaded byte and already written bytes.
+proc scan_up in data:mutbytes a:word b:word left:word value:word ok = err =
+head:
+  eq left 0 -> done body
+body:
+  bytes.load value data a ?
+  bytes.store data b value ?
+  add a a 1
+  add b b 1
+  sub left left 1
+  jump head
+done:
+  return ok
+end
+
+proc scan_down in data:mutbytes a:word b:word left:word value:word ok = err =
+head:
+  eq left 0 -> done body
+body:
+  sub a a 1
+  sub b b 1
+  bytes.load value data a ?
+  bytes.store data b value ?
+  sub left left 1
+  jump head
+done:
+  return ok
+end
+
+private proc scan_summary in a:word b:word left:word value:word status:word result?:word ok = result err =
+  mul result a 17
+  add result result b
+  mul result result 31
+  add result result left
+  mul result result 257
+  add result result value
+  mul result result 2
+  add result result status
+  return ok
+end
+
+proc observe_up in data:mutbytes a:word b:word left:word result?:word ok = result err =
+  locals value:word status:word
+  set value 233
+  call scan_up data a b left value -> worked refused
+worked:
+  set status 1
+  jump observed
+refused:
+  set status 0
+observed:
+  call scan_summary a b left value status result ?
+  return ok
+end
+
+proc observe_down in data:mutbytes a:word b:word left:word result?:word ok = result err =
+  locals value:word status:word
+  set value 233
+  call scan_down data a b left value -> worked refused
+worked:
+  set status 1
+  jump observed
+refused:
+  set status 0
+observed:
+  call scan_summary a b left value status result ?
+  return ok
+end

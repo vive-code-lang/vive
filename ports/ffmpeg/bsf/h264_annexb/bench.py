@@ -54,7 +54,8 @@ def scores(pairs, arms):
     return result
 
 
-def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h264", filter_name=None):
+def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h264", filter_name=None,
+            balanced=False):
     os.sched_setaffinity(0, {cpu})
     sibling_list = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text()
     sibling = next(i for i in range(os.cpu_count()) if i != cpu and
@@ -70,7 +71,7 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h
             quiet = []
             start = time.monotonic()
             while time.monotonic() - start < seconds:
-                index = len(pairs)
+                index = len(quiet) if balanced else len(pairs)
                 shift = index % len(arms)
                 order = arms[shift:] + arms[:shift]
                 if index // len(arms) % 2:
@@ -85,7 +86,7 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h
                 pairs.append(row)
                 if row["idle"] >= 0.9 * row["total"]:
                     quiet.append(row)
-                if len(quiet) >= minimum and len(pairs) % (2 * len(arms)) == 0:
+                if len(quiet) >= minimum and (balanced or len(pairs) % (2 * len(arms)) == 0):
                     break
             results.append(dict(file=film.name, mode=mode, filter=filter_name or codec + "_mp4toannexb",
                                 cpu=cpu, sibling=sibling, witness=expected,
@@ -94,6 +95,8 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h
             (work/"timing.json").write_text(json.dumps(results, indent=2)+"\n")
             print(film.name, mode, len(quiet), len(pairs),
                   {arm:round(v["ratio"],4) for arm,v in results[-1]["quiet"].items()}, flush=True)
+            if balanced and len(quiet) < minimum:
+                raise RuntimeError(f"{film.name} {mode}: admitted {len(quiet)} of {minimum} rounds")
     return results
 
 
@@ -107,6 +110,7 @@ if __name__ == "__main__":
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--cpu", type=int, required=True)
     p.add_argument("--pairs", type=int, default=24, help="minimum rounds with at least 90%% sibling idle ticks")
+    p.add_argument("--balanced", action="store_true", help="retry each order until it passes the idle threshold")
     p.add_argument("--seconds", type=float, default=120, help="maximum time per cell; all rounds are retained")
     p.add_argument("--bytes", type=int, default=64<<20)
     a = p.parse_args()
@@ -118,7 +122,10 @@ if __name__ == "__main__":
     for item in a.compare:
         name, path = item.split("=", 1)
         products[name] = Path(path).resolve()
+    if a.balanced and a.pairs % (2 * len(products)):
+        p.error("--balanced needs a full number of rotation cycles")
     tools = {name:w/("benchmark-"+name) for name in products}
     for name in products:
         cc(products[name], tools[name], a.codec, a.filter)
-    measure(tools, products, [f.resolve() for f in a.film], w, a.cpu, a.pairs, a.bytes, a.seconds, a.codec, a.filter)
+    measure(tools, products, [f.resolve() for f in a.film], w, a.cpu, a.pairs, a.bytes, a.seconds, a.codec,
+            a.filter, a.balanced)

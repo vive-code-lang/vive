@@ -39,7 +39,7 @@ def library(here, out, core, native, cc, cflags, local, groups, header, macro):
 
 
 def check_registered_exports(target, unit, groups, local):
-    obj = target / "libavcodec/bsf" / (unit + ".o")
+    obj = target / "libavcodec" / (unit + ".o")
     symbols = subprocess.check_output(["nm", "-u", obj], text=True).splitlines()
     imports = {s.split()[-1].lstrip("_") for s in symbols if s.split()}
     exported = {"vive_" + name for names in groups.values() for name in names}
@@ -48,7 +48,7 @@ def check_registered_exports(target, unit, groups, local):
         raise ValueError(f"{obj} imported {sorted(actual)} with local exports {local}")
 
 
-def registered(a, here, components, build_library, *, unit=None, groups=None):
+def registered(a, here, components, build_library, *, unit=None, groups=None, programs=("ffprobe", "ffmpeg")):
     out, core = a.out.resolve(), a.core.resolve()
     out.mkdir(exist_ok=True, parents=True)
     src, target = out/("src-" + a.mode), out/a.mode
@@ -72,7 +72,7 @@ def registered(a, here, components, build_library, *, unit=None, groups=None):
     if ldflags:
         flags.append("--extra-ldflags=" + " ".join(ldflags))
     subprocess.run([src/"configure", *flags], cwd=target, env=env, check=True)
-    subprocess.run(["make", "-j" + str(a.jobs), "ffprobe", "ffmpeg"], cwd=target, env=env, check=True)
+    subprocess.run(["make", "-j" + str(a.jobs), *programs], cwd=target, env=env, check=True)
     if unit and a.mode == "vive":
         check_registered_exports(target, unit, groups, a.local_exports)
 

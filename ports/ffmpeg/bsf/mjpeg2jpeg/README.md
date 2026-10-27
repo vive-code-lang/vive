@@ -14,6 +14,16 @@ Changing only the Vive APP0 skip changed the original three-packet filtered AVI 
 | SMJPEG movie, 565,097 bytes | 1.117 (1.100–1.146) | 1.001 (0.991–1.008) |
 | Field-order AVI, 725,126 bytes | 0.991 (0.968–1.003) | 0.989 (0.965–1.004) |
 
-CPU 6 ran the three stock/archive/local arms in rotating order. At least 24 groups per cell passed the 90% SMT-idle threshold. Each direct trial replayed the original packets until it had processed at least 64 MiB. Whole-command trials emitted the elementary stream. The current checked packet writer rebuilds the identical 440-byte prefix for every input. [Profiles, source counts and controls](linux.json) · [Individual timing rows](timing.tsv)
+CPU 6 ran the three stock/archive/local arms in rotating order. At least 24 groups per cell passed the 90% SMT-idle threshold. Each direct trial replayed the original packets until it had processed at least 64 MiB. Whole-command trials emitted the elementary stream. This version (`6ef41fbc`) rebuilt the 440-byte prefix for each packet. [Profiles, source counts and controls](linux.json) · [Individual timing rows](timing.tsv)
+
+At `15c30543`, the registered filter prepares the checked 440-byte header once through FFmpeg’s thread-once primitive. The no-thread configuration prepares the header on each caller’s stack. Sixteen simultaneous callers each opened eight independent contexts in eight fresh processes per build. Across three threaded and two no-thread products, all 5,120 packets remained readable after closing their contexts. Each matched the original 3,065-byte stock output. The three threaded products also passed the original media, mutation and guard-page checks, including all 440 short header destinations.
+
+| Input | Warm filter / stock | Warm filter / previous Vive | Complete command / stock | Complete command / previous Vive |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline JPEG | 1.044 | 0.908 | 1.005 | 1.015 |
+| SMJPEG movie | 1.028 | 0.923 | 1.007 | 1.008 |
+| Field-order AVI | 1.005 | 0.996 | 1.006 | 1.022 |
+
+Each entry is a paired median CPU-time ratio. CPU 16 ran six admitted groups in each of six arm orders, with at least 90% idle ticks on sibling 17. The complete command includes process launch and first initialization. Its ratio to the previous Vive version exceeded one throughout the interquartile range for each input. The direct test and complete command measure different amounts of work. [Profiles, quartiles and method](prefix-linux.json) · [Individual timing rows](prefix-timing.tsv)
 
 Use the FFmpeg archive at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. Run `build.py stock` and `build.py vive --local-exports` with `--archive`, `--out` and `--core`. Run `check.py` on both products and `controls.py` on the selected one using `mjpeg/mjpeg_field_order.avi`. The shared `../mjpegadump/products.py --filter mjpeg2jpeg` compares the original media. Link `bounds.c` with the generated archive and the stock `libavcodec/jpegtables.o` to repeat the protected-buffer checks.
