@@ -1,4 +1,5 @@
 import Vive.Values.Check
+import Vive.Values.Syntax
 
 open Vive.Values
 

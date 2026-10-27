@@ -1,5 +1,6 @@
 import Vive.Values.Check
 import Vive.Values.RangeBounds
+import Vive.Values.Syntax
 
 open Vive.Values
 

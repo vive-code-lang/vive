@@ -1,5 +1,7 @@
 import Vive.Values.ByteMap
-import Vive.Values.Syntax
+import Vive.Values.Aliases
+import Vive.Values.LiteralTable
+import Vive.Values.SourceScope
 import Vive.Values.Foreign
 import Vive.Values.ScopedRecords
 
