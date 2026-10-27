@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.13",
+  "edition": "0.1-draft.14",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 12,
-  "core_reviewed_commit": "942f474adacdc992c3bf7bb713e262c7f8c7af60",
+  "contract_revision": 13,
+  "core_reviewed_commit": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -72,7 +72,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -1127,6 +1127,19 @@
         "VC-016"
       ],
       "note": "Maintained ordinary constructors rely on certified literal puts into fresh vacant storage while preserving original inputs on allocation refusal. Dedicated reference/native failure injection remains separate."
+    },
+    {
+      "id": "adjacent-byte-windows",
+      "path": "core/bench/byte-windows/split-at.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-016"
+      ],
+      "note": "Maintained matching-cut writable sibling windows and an ordinary checked helper for independently selected positions. This conformance row checks source admission; reference/native bounds, refusal and media observations retain their original qualification scope."
     }
   ],
   "surface_development_profile": {
