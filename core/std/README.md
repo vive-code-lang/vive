@@ -8,6 +8,8 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
 
+[Borrowed byte comparison](byte_order.vive) returns 0, 1 or 2 for less, equal or greater in unsigned lexicographic order. It compares complete eight-byte groups as big-endian words, then reads the tail one byte at a time. A proper prefix sorts before the longer input. The procedure allocates no storage. [Proofs and executable checks](../bench/byte-order/README.md)
+
 `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)
 
 ## Generic collections

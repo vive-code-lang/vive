@@ -1,0 +1,50 @@
+import storage
+
+# Return 0, 1 or 2 for less, equal or greater unsigned byte strings.
+proc byte_compare in left:bytes right:bytes order?:word ok left right order err left right
+  locals left_len:word right_len:word common:word i:word remaining:word a:word b:word
+  bytes.len left_len left
+  bytes.len right_len right
+  set i 0
+  lt left_len right_len -> left_shorter right_shorter
+left_shorter:
+  set common left_len
+  jump words
+right_shorter:
+  set common right_len
+words:
+  sub remaining common i
+  lt remaining 8 -> tail word
+word:
+  # Big-endian word order compares the first differing byte in this group.
+  bytes.read a left i u64be ?
+  bytes.read b right i u64be ?
+  eq a b -> next_word decide
+next_word:
+  add i i 8
+  jump words
+tail:
+  eq i common -> lengths byte
+byte:
+  bytes.load a left i ?
+  bytes.load b right i ?
+  eq a b -> next_byte decide
+next_byte:
+  add i i 1
+  jump tail
+decide:
+  lt a b -> less greater
+lengths:
+  eq left_len right_len -> equal different_lengths
+different_lengths:
+  lt left_len right_len -> less greater
+less:
+  set order 0
+  return ok
+equal:
+  set order 1
+  return ok
+greater:
+  set order 2
+  return ok
+end
