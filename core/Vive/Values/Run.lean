@@ -71,7 +71,9 @@ inductive Value where
 abbrev Slots := Array (Option Value)
 
 def liveAt (slots : Slots) (i : Nat) : Result Value :=
-  (slots[i]?.join).elim (.error s!"reference: vacant slot {i}") .ok
+  match slots[i]?.join with
+  | some value => .ok value
+  | none => throw s!"reference: vacant slot {i}"
 
 def readArg (slots : Slots) : Arg → Result UInt64
   | .lit n => pure n
@@ -630,7 +632,9 @@ structure Continuation where
   no : Nat
 
 def findProc (p : Checked) (name : String) : Result CheckedProc :=
-  (p.procs.find? (·.decl.name == name)).elim (.error s!"unknown value procedure '{name}'") .ok
+  match p.procs.find? (·.decl.name == name) with
+  | some proc => .ok proc
+  | none => throw s!"unknown value procedure '{name}'"
 
 def frame (p : CheckedProc) (args : Slots) : Frame :=
   ⟨p, 0, entrySlots p args⟩
