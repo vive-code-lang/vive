@@ -8,6 +8,7 @@ import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.RemainingPlan
+import Vive.Values.FixedBytePlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
@@ -35,6 +36,7 @@ private structure Emitter where
   valueWords : List Nat := []
   narrowWords : List Nat := []
   remaining : Remaining.Plan proc := []
+  fixedBytes : FixedBytes.Plan proc := []
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -42,6 +44,11 @@ private structure Emitter where
   vacancies : CursorVacancy.Plan proc := []
 
 private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
+
+private def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
+  match index with
+  | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
+  | .reg _ => e.remaining.admits pc view index width
 
 private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
@@ -214,23 +221,23 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
-      | _ => ranges.admits hot pc i idx || e.remaining.admits pc i idx 1
+      | _ => ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
     let some short := shortByteRange src layout idx | return go no
-    let guard := if e.remaining.admits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";"] ++ guard ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
     let valueFits := a val ++ " <= UINT8_MAX"
-    let test := if ranges.admits hot pc i idx || e.remaining.admits pc i idx 1 then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
+    let test := if ranges.admits hot pc i idx || e.byteFits pc i idx 1 then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
     return guarded test
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
   | .byteStore i idx val layout =>
     let dst := r i
     let some short := shortByteRange dst layout idx | return go no
-    let tests := (if e.remaining.admits pc i idx layout.bytes then [] else [short]) ++ (oversizedElement layout).toList
+    let tests := (if e.byteFits pc i idx layout.bytes then [] else [short]) ++ (oversizedElement layout).toList
     let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
       "  const uint64_t value = " ++ a val ++ ";"] ++ guards ++
@@ -688,7 +695,7 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
-    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, ranges := w.ranges, stores := w.stores,
+    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, fixedBytes := FixedBytes.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
@@ -732,7 +739,8 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc,
+       ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
        cursors := if arity then CursorBounds.select w.proc else [],
