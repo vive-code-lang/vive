@@ -378,3 +378,22 @@ provider declarations and diagnostic repair context; retain zero-valued causes,
 refused acquisition and modeled-trap behavior. Do not infer a 2x win from wider
 expressiveness or generated Core verbosity. General `using`, cancellation,
 borrowed graphs and broader RP profiles still need their own contracts and gates.
+
+### Concrete next Core boundaries
+
+The reviewed `heap_peek_mut_edit<T>` in `core/std/binary_heap.vive` returns both
+`HeapRootEdit<T>` and the removed `T`; `heap_edit_close<T>` consumes both on
+success and retains both on refusal. For owning `T`, two-live-owner support is
+insufficient: the current Surface call shape still accepts one owner formal and
+one selected owner per outcome. Evaluate a checked monomorphic adapter or a
+separately qualified wider call profile. Do not discard the item's custody,
+confuse release with repair, or introduce a database-specific primitive.
+
+Core's opt-in FIFO study offers `FifoProgress.emitBounded p e bound` for the same
+checked System executable that is emitted. A consumer must require `.ok` from
+that hook; the diagnostic `Screen` command can exit zero for wait/inconclusive
+and is not admission. The current profile is one active System task, not typed
+storage, a forked scheduler or a general native progress proof. Preserve its
+empty-output refusal behavior if evaluating a future Surface route. See the
+[Core study](../core/design/protocol-obligations/fifo-progress/README.md), introduced
+at `7ac5df10`; default Surface emission is unchanged.
