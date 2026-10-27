@@ -1,0 +1,31 @@
+--- a/configure
++++ b/configure
+@@ -266,2 +266,3 @@
+   --enable-libplacebo      enable libplacebo library [no]
++  --enable-libvive-h264-annexb use checked AVC packet conversion [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+@@ -2019,2 +2020,4 @@
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_h264_annexb"
+ 
+@@ -7339,2 +7342,4 @@
+                                require libopencore_amrwb opencore-amrwb/dec_if.h D_IF_init -lopencore-amrwb; }
++enabled libvive_h264_annexb && { require libvive_h264_annexb annexb_vive.h vive_annexb_existing -lvive_h264_annexb;
++                                avcodec_extralibs="$avcodec_extralibs libvive_h264_annexb_extralibs"; }
+ enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
+--- a/libavcodec/bsf/h264_mp4toannexb.c
++++ b/libavcodec/bsf/h264_mp4toannexb.c
+@@ -48,2 +48,7 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_H264_ANNEXB
++#include "h264_annexb_adapter.h"
++#else
++
+ enum PsSource {
+@@ -460,2 +465,4 @@
+ 
++#endif
++
+ static const enum AVCodecID codec_ids[] = {

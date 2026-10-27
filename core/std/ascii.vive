@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+proc ascii_skip_space in src:bytes at:word next:word ok = err =
+  locals pos:word size:word c:word ctl:word
+  bytes.len size src
+  set pos at
+loop: lt pos size -> read done
+read: bytes.read c src pos u8 ?
+  eq c 32 -> space control
+control: sub ctl c 9
+  lt ctl 5 -> space done
+space: add pos pos 1
+  jump loop
+done: set next pos
+  return ok
+end
+
+private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
+  locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+  bytes.len size src
+  divmod max_prefix last_digit limit 10 ?
+  set pos at
+  set n 0
+  set large 0
+loop: lt pos size -> read finish
+read: bytes.read c src pos u8 ?
+  sub digit c 48
+  lt digit 10 -> append finish
+append: lt n max_prefix -> decimal threshold
+threshold: eq n max_prefix -> last clamp
+last: le digit last_digit -> decimal clamp
+decimal: mul n n 10
+  add n n digit
+  jump advance
+clamp: eq saturate 0 -> refuse capped
+capped: set n limit
+  set large 1
+advance: add pos pos 1
+  jump loop
+finish: lt at pos ?
+  set next pos
+  set value n
+  set overflow large
+  return ok
+refuse: return err
+end
+
+# Consume the entire decimal field and report whether its value exceeded limit.
+proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+  call ascii_scan_uint src at limit 1 next value overflow ?
+  return ok
+end
+
+# Refuse at the first overflowing digit, leaving both outputs vacant.
+proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+  locals overflow?:word
+  call ascii_scan_uint src at limit 0 next value overflow ?
+  return ok
+end

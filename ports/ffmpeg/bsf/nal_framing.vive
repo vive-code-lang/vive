@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC and HEVC share the Annex B prefix and the 1- to 4-byte MP4 NAL length.
+import ../../../core/std/byte_io.vive
+
+private map byte_copy_bulk u8 u8 word_identity
+
+# Copy into the destination prefix. A short destination keeps every byte.
+proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
+  locals size:word value:word
+  bytes.len size src
+  eq size 8 -> word check_four
+check_four:
+  eq size 4 -> half bulk
+word:
+  bytes.read value src 0 u64le ?
+  bytes.write dst 0 u64le value ?
+  set count 8
+  return ok
+half:
+  bytes.read value src 0 u32le ?
+  bytes.write dst 0 u32le value ?
+  set count 4
+  return ok
+bulk:
+  call byte_copy_bulk src dst count ?
+  return ok
+end
+
+proc nal_start_coded in src:bytes existing?:word ok = existing err =
+  locals n:word value:word tail:word
+  bytes.len n src
+  eq n 0 -> yes prefix
+prefix: lt n 3 -> no read
+read: bytes.read value src 0 u16be ?
+  eq value 0 -> third no
+third: bytes.load tail src 2 ?
+  eq tail 1 -> yes fourth
+fourth: lt n 4 -> no check
+check: bytes.read value src 0 u32be ?
+  eq value 1 -> yes no
+yes: set existing 1
+  return ok
+no: set existing 0
+  return ok
+end
+
+proc nal_length_span in src:bytes pos:word width:word body:word size:word ok = err =
+  locals n:word d:word value:word room:word
+  bytes.len n src
+  eq width 4 -> long_code short_width
+long_code: bytes.read size src pos u32be ?
+  jump header
+short_width: eq width 2 -> pair other_width
+pair: bytes.read size src pos u16be ?
+  jump header
+other_width: eq width 1 -> octet triple
+octet: bytes.load size src pos ?
+  jump header
+triple: eq width 3 ?
+  bytes.read size src pos u16be ?
+  add d pos 2
+  bytes.load value src d ?
+  shl size size 8
+  add size size value
+header: add body pos width
+  le body n ?
+  sub room n body
+  le size room ?
+  return ok
+end
+
+proc nal_copy_start4 in src:bytes dst:mutbytes used?:word ok = used err =
+  locals size:word moved?:word
+  bytes.len size src
+  bytes.write dst 0 u32be 1 ?
+  call byte_copy src dst[4,size] moved ?
+  add used moved 4
+  return ok
+end

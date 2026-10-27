@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/bsf/h264_mp4toannexb.c, Copyright (c) 2007 Benoit Fouet.
+import ../nal_framing.vive
+
+# Empty and already start-coded codec headers leave packets in pass-through mode.
+proc annexb_existing in src:bytes existing?:word ok = existing err =
+  call nal_start_coded src existing ?
+  return ok
+end
+
+# Each append advances the same cursor in the size and copy passes.
+private proc annexb_put in src:bytes dst:mutbytes at:word prefix:word emit:word ok = err =
+  locals size:word next:word padded:word copied?:word
+  bytes.len size src
+  add padded at prefix
+  add next padded size
+  eq emit 0 -> advance header
+header: eq prefix 0 -> copy added
+added: eq prefix 4 -> long_code short_code
+long_code: bytes.write dst at u32be 1 ?
+  jump copy
+short_code: bytes.write dst at u16be 0 ?
+  add at at 2
+  bytes.store dst at 1 ?
+copy: call byte_copy src dst[padded,size] copied ?
+advance: set at next
+  return ok
+end
+
+# FFmpeg grows the partially built header after each validated SPS/PPS.
+# A later malformed length and an earlier allocation failure have distinct results.
+private foreign trusted nounwind proc grow_config c ff_vive_annexb_grow in job:word at:word size:word used:word rc?:word ok = rc err =
+
+proc annexb_config_unit in src:bytes dst:mutbytes used?:word ok = used err =
+  call nal_copy_start4 src dst used ?
+  return ok
+end
+
+proc annexb_config in src:bytes job:word width?:word split?:word total?:word status?:word ok = width split total status err =
+  locals n:word cursor:word size:word count:word length:word remaining:word
+  locals part:word at:word boundary:word rc?:word
+  bytes.len n src
+  le 7 n ?
+  bytes.load length src 4 ?
+  and length length 3
+  add length length 1
+  bytes.load count src 5 ?
+  and count count 31
+  set cursor 6
+  set at 0
+  set boundary 0
+  set part 0
+group: eq count 0 -> complete unit
+unit: bytes.read size src cursor u16be ?
+  add cursor cursor 2
+  sub remaining n cursor
+  le size remaining ?
+  eq part 0 -> sps grow
+sps: lt size remaining ?
+grow: call grow_config job cursor size at rc ?
+  lt rc 0x8000000000000000 -> next failed
+next: drop rc
+  add at at 4
+  add at at size
+  add cursor cursor size
+  sub count count 1
+  jump group
+complete: eq part 0 -> pps_count done
+pps_count: set boundary at
+  bytes.load count src cursor ?
+  add cursor cursor 1
+  set part 1
+  jump group
+done: set width length
+  set split boundary
+  set total at
+  set status 0
+  return ok
+failed: set width 0
+  set split 0
+  set total 0
+  set status rc
+  return ok
+end
+
+# The registry accepts all four AVC length widths, zero units and every header byte.
+private proc annexb_span in src:bytes pos:word width:word body:word size:word kind:word second:word ok = err =
+  locals n:word after:word
+  call nal_length_span src pos width body size ?
+  bytes.len n src
+  set kind 0
+  set second 0
+  eq size 0 -> done type
+type: bytes.load kind src body ?
+  and kind kind 31
+  add after body 1
+  lt after n -> look done
+look: bytes.load second src after ?
+done: return ok
+end
+
+private foreign trusted nounwind proc save_set c ff_vive_annexb_save in job:word kind:word first:word at:word size:word ok = err =
+private foreign trusted nounwind proc warn c ff_vive_annexb_warn in job:word kind:word ok = err =
+
+# In-band parameter sets and the first output NAL carry a four-byte start code.
+private proc annexb_prefix in kind:word at:word prefix:word ok = err =
+  eq kind 7 -> four check_pps
+check_pps: eq kind 8 -> four other
+other: select.eq prefix at 0 4 3
+  return ok
+four: set prefix 4
+  return ok
+end
+
+# Scan and size together while no in-band parameter set has changed the
+# per-packet cache. When a group changes, finish caching it and request a
+# second size pass with the final SPS/PPS, including those later in the packet.
+proc annexb_plan in src:bytes width:word job:word initial:word sps:word pps:word changed?:word total?:word ok = changed total err =
+  locals n:word pos:word body:word size:word kind:word second:word first_s:word first_p:word
+  locals state:word dirty:word at:word next?:word sets?:word note?:word flag:word add_s:word add_p:word prefix:word
+  bytes.len n src
+  set pos 0
+  set body 0
+  set size 0
+  set kind 0
+  set second 0
+  set first_s 1
+  set first_p 1
+  set state initial
+  set dirty 0
+  set prefix 0
+  set at 0
+unit: call annexb_span src pos width body size kind second ?
+  eq kind 7 -> save_s other
+other: eq kind 8 -> save_p normal
+save_s: call save_set job kind first_s body size ?
+  set first_s 0
+  set dirty 1
+  jump advance
+save_p: call save_set job kind first_p body size ?
+  set first_p 0
+  set dirty 1
+  jump advance
+normal: eq dirty 0 -> size_test advance
+size_test: eq size 0 -> advance measure
+measure: call annexb_decide kind second state sps pps next sets note ?
+  set state next
+  and flag sets 1
+  select.eq add_s flag 0 0 sps
+  and flag sets 2
+  select.eq add_p flag 0 0 pps
+  add at at add_s
+  add at at add_p
+  call annexb_prefix kind at prefix ?
+  add at at prefix
+  add at at size
+  drop next
+  drop sets
+  drop note
+advance: add pos body size
+  lt pos n -> unit done
+done: set changed dirty
+  set total at
+  return ok
+end
+
+# State bits are new IDR, SPS seen and PPS seen. Insertion bits name the cached
+# groups to prepend. An IDR after an SPS can require the cached PPS repeatedly.
+proc annexb_decide in kind:word second:word state:word have_s:word have_p:word next?:word insert?:word warning?:word ok = next insert warning err =
+  locals idr:word s:word p:word sets:word note:word flag:word
+  and idr state 1
+  and s state 2
+  and p state 4
+  set sets 0
+  set note 0
+  eq kind 7 -> sps test_pps
+sps: set s 2
+  set idr 1
+  jump finish
+test_pps: eq kind 8 -> pps test_sei
+pps: set p 4
+  set idr 1
+  eq s 0 -> need_s finish
+need_s: eq have_s 0 -> warn_s add_s
+warn_s: set note 1
+  jump finish
+add_s: set s 2
+  set sets 1
+  jump finish
+test_sei: eq kind 6 -> sei test_idr
+sei: eq second 0 -> missing finish
+missing: add flag s p
+  eq flag 0 -> sei_s finish
+sei_s: eq have_s 0 -> sei_p take_s
+take_s: set sets 1
+  set s 2
+sei_p: eq have_p 0 -> finish take_p
+take_p: add sets sets 2
+  set p 4
+  jump finish
+test_idr: eq kind 5 -> idr_slice ordinary
+idr_slice: eq idr 0 -> first_mb picture
+first_mb: and flag second 128
+  eq flag 0 -> finish new_picture
+new_picture: set idr 1
+picture: eq p 0 -> need_pps finish
+need_pps: eq s 0 -> both only_pps
+both: select.eq sets have_s 0 0 1
+  eq have_p 0 -> clear add_both
+add_both: add sets sets 2
+clear: set idr 0
+  jump finish
+only_pps: eq have_p 0 -> warn_p add_p
+warn_p: set note 2
+  jump finish
+add_p: set sets 2
+  jump finish
+ordinary: eq kind 1 -> next_picture finish
+next_picture: set idr 1
+  set s 0
+  set p 0
+finish: add next idr s
+  add next next p
+  set insert sets
+  set warning note
+  return ok
+end
+
+proc annexb_walk in src:bytes sps:bytes pps:bytes dst:mutbytes width:word initial:word emit:word job:word total?:word final?:word ok = total final err =
+  locals n:word pos:word body:word size:word kind:word second:word state:word
+  locals s:word p:word next?:word sets?:word note?:word flag:word prefix:word zero:word at:word
+  bytes.len n src
+  bytes.len s sps
+  bytes.len p pps
+  set pos 0
+  set body 0
+  set size 0
+  set kind 0
+  set second 0
+  set state initial
+  set zero 0
+  set prefix 0
+  set at 0
+unit: call annexb_span src pos width body size kind second ?
+  eq size 0 -> advance action
+action: call annexb_decide kind second state s p next sets note ?
+  set state next
+  eq emit 0 -> insert_s log_test
+log_test: eq note 0 -> insert_s log
+log: call warn job note ?
+insert_s: and flag sets 1
+  eq flag 0 -> insert_p write_s
+write_s: call annexb_put sps dst at zero emit ?
+insert_p: and flag sets 2
+  eq flag 0 -> code write_p
+write_p: call annexb_put pps dst at zero emit ?
+code: call annexb_prefix kind at prefix ?
+  call annexb_put src[body,size] dst at prefix emit ?
+  drop next
+  drop sets
+  drop note
+advance: add pos body size
+  lt pos n -> unit done
+done: set total at
+  set final state
+  return ok
+end
