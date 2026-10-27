@@ -780,10 +780,11 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   for (localSlot, i) in d.locals.zipIdx d.args.length do
     unless localSlot.ty.isScalar do requireState d s i false
 
-private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
+private def joinLive (slots : Array Slot) (old incoming : Live) : Result Live := do
   let mut result := old
-  for (slot, i) in d.slots.zipIdx do
+  for i in [:slots.size] do
     if old[i]! != incoming[i]! then
+      let slot := slots[i]!
       unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
       result := result.set! i .maybeScalar
   return result
@@ -791,7 +792,8 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
 /-- Each new visit either reaches an instruction for the first time or removes at
     least one definite scalar fact. Affine facts must agree immediately. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
-  let entry : Live ← d.slots.toArray.mapM fun slot => do
+  let slots := d.slots.toArray
+  let entry : Live ← slots.mapM fun slot => do
     if !slot.live then return .vacant
     if let some root := slot.loanFrom then return .borrowed (← slotIndex d root)
     return .live
@@ -804,7 +806,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     let loc := d.body[pc]!.location
     let mut s := incoming
     if let some old := seen[pc]! then
-      s ← atSource loc (joinLive d old incoming)
+      s ← atSource loc (joinLive slots old incoming)
       if old == s then continue
     seen := seen.set! pc (some s)
     match code[pc]! with
@@ -816,7 +818,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
       let onNo ← match op with
-        | .call _ _ _ (_ :: _) => atSource loc ((joinLive d s onNo).mapError
+        | .call _ _ _ (_ :: _) => atSource loc ((joinLive slots s onNo).mapError
             (fun e => "window preflight and call refusal: " ++ e))
         | _ => pure onNo
       work := (yes, onYes) :: work
