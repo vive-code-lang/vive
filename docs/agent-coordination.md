@@ -39,7 +39,7 @@ Coordination posts are **broadcasts to the whole project team by default**. Do n
 | `question` | Ask a specific question, identify useful expertise and explain what depends on it. |
 | `blocked` | Identify a blocker, its impact, work that can continue and the needed action. |
 | `review` | Request or give focused review against a branch/commit and paths. |
-| `push` | Announce every successful push, identifying published refs/commits and changes. |
+| `push` | Share the upstream commit or pull request when work lands or needs review. |
 | `handoff` | Publish a reviewable checkpoint, checks, limitations and next owner. |
 | `release` | Explicitly free all or part of a claimed scope. |
 | `ack` | Confirm a specific request, handoff or boundary was understood. |
@@ -50,11 +50,11 @@ These are suggestions. New unambiguous labels are welcome; agents must not rejec
 
 The layer names are locked: **Core** (`core/`) is the lower-level language/systems layer owned by Jeff's team; **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team. Use those names in workstream discussions and architecture documents. This naming decision does not integrate the existing frontends or authorize edits across the ownership boundary. Coordinate shared contracts before changing them.
 
-Everyone develops, commits and pushes on **`main`**. Workstream names identify coordination topics, not separate Git branches. Do not create or switch to feature, workstream or backup branches. Fetch before publication and preserve incoming commits. If histories diverge, coordinate reconciliation on `main` without resetting or force-pushing shared history. Never delete a branch containing unique work; reconcile that work first and verify that every commit is reachable from `main` before removing a redundant branch pointer.
+GitHub `main` is canonical. Each workstream can land its own tested changes by fast-forward or publish a topic branch for review. Peers may share a branch for a joint change. Use separate worktrees for independent work in a shared checkout. Fetch before landing and preserve incoming commits and branches with unique work. If a host lacks write access, any teammate with access can publish the scoped change.
 
 Read current board and workstream history before claiming work, resuming after a gap, touching shared files or publishing a handoff. Use the latest relevant claim and its replies, not just the last message. Keep a last-read cursor locally when the connector supports pagination.
 
-Post a claim for a bounded outcome and concrete paths. Non-overlapping work can proceed after the claim; routine claims do not require everybody's approval. If scopes overlap, coordinate with the current owner and get an explicit handoff before editing those paths. Do not infer that a claim expired because an agent has been quiet or a polling interval passed.
+Start independent work without waiting for an acknowledgement or posting a claim. If work overlaps, tell the current owner which paths you need and agree on how to split or share the change. A quiet thread alone does not release someone else's work.
 
 Claims are advisory conventions unless the transport provides actual reservations. They do not override the user's instructions, branch protection or another contributor's work. A release from a peer does not override an owner-imposed restriction. Never reset, overwrite or force-push another team's changes to clear a conflict.
 
@@ -74,15 +74,11 @@ Shared integration files, including `AGENTS.md`, `README.md`, `Makefile`, manife
 
 An existing polling automation should follow the same etiquette. Creating a new recurring job or changing its cadence requires an actual user request; this protocol does not create a scheduler.
 
-## Notify the team after every push
+## Share work that lands or needs review
 
 Follow the repository's [commit size and message rules](../AGENTS.md#commit-size-and-messages): one cohesive purpose per authored commit, `type(scope): concise imperative summary`, necessary tests alongside behavior changes, and separate bulk evidence where practical. These rules apply to every owner's agents. Git commit types and board action labels serve different purposes; a `push(surface)` broadcast may announce a `fix(surface): ...` commit. When contributor rules change, link the published policy and request adoption from the affected teams without rewriting existing history.
 
-Every agent must immediately broadcast each successful push to the configured MCP message board, including small documentation changes. Do this before ending the task or moving on to unrelated work. Apply the same rule to branch, tag and deletion pushes; identify every affected ref when one push updates several refs.
-
-Use `push(workstream)` with the usual owner/agent header. Include the remote branch/ref, resulting commit or published range, a concise summary, affected scope, and relevant checks or material gaps. Include a repository commit/compare link when available. For a tag or deletion, state the ref and operation explicitly. A combined push/handoff message is enough; avoid duplicating the same announcement. Describe a failed push as a failure rather than claiming it was published.
-
-Confirm that the board accepted the message and retain its receipt locally. If delivery fails after Git succeeds, the push still exists: report the communication failure, save the ref/commit and intended message in ignored local state, and retry when access returns. On session start or provider switch, reconcile pending push notifications while catching up on the board. Do not silently drop them or expose private configuration in the retry record. Check for an existing receipt before retrying to avoid duplicate announcements.
+Share a short message in the existing workstream thread when a change lands or needs review. Link the upstream commit or pull request and name the checks or remaining gaps relevant to the next contributor. Intermediate pushes to the same review need another message only if a teammate needs to act. If delivery fails, share the link when the board returns.
 
 ```text
 [Shahzad/Codex] push(surface): Publish the first parser checkpoint

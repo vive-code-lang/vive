@@ -13,11 +13,11 @@ The independent Lean-checked systems implementation lives in `core/`. Its source
 ## Naming and repository workflow
 
 - The sole project name is **Vive**. Use `vive`, `./vive`, `.vive`, and `docs/vive`. Do not restore retired names, launchers, extensions, storage keys, links or aliases.
-- The owner authorized sensible automatic commits and pushes. Complete and verify a logical change, stage its intended files, commit with a clear message, then push to `origin` using SSH. Do not ask for repeated permission. Never force-push or overwrite unrelated remote work.
-- Canonical origin: `git@github.com:vive-code-lang/vive.git`; default branch: `main`.
+- GitHub `vive-code-lang/vive` is the canonical repository. Start from current upstream `main` and use a separate worktree when sharing a checkout.
+- Each contributor owns publication of their tested changes. Push a small, independent change directly to `main` by fast-forward when permitted. Use a topic branch and a pull request when review or coordination will help. Contributors can work together on the same topic branch.
 - Original Vive contributions use **Apache 2.0 with the LLVM exception** (`Apache-2.0 WITH LLVM-exception`). Read `LICENSE`, `NOTICE` and `docs/licensing.md`. Preserve third-party notices and existing license terms; the project license does not relicense fonts, retained upstream source or research patch context. Include applicable license/notice files in distributable bundles. Keep the README license reference concise.
 - Jeff's agents must use GitHub identity **Mogball** (`mogball`) for both commit author and committer; never use `jeffniu-openai`. Set repository-local `user.name` to `Mogball` and `user.email` to `15016832+Mogball@users.noreply.github.com`, and correct any author/committer environment overrides before committing. Remote agents can set this attribution without a GitHub login; push authentication is separate. Preserve other contributors' identities and existing published history.
-- Everyone develops, commits and pushes directly on **`main`**. Do not create or switch to feature, workstream or backup branches. Coordinate concurrent work through path claims and the message board; never stage another agent's unfinished edits. Fetch before publication, preserve incoming commits, and never reset or force-push shared history. Remove an existing redundant branch only after verifying that all of its commits are already reachable from `main`; preserve and reconcile any unique work first.
+- Coordinate overlapping files with their owners, stage only your intended changes, and fetch before landing. If `main` advances, reconcile and rerun the affected checks. Preserve shared history. A teammate with repository access can publish a scoped branch for a restricted host.
 - Keep local environments, research checkouts, compiler output, generated site, browser screenshots, logs, credentials and generated ZIP bundles out of Git. Commit source, documentation, raw measurement data, authored/generated source art, font licenses and essential README imagery. Check the staged diff and file sizes before committing.
 - Do not modify adjacent DefraDB repositories. Use ignored isolated `.research-cache/` checkouts for pinned baselines.
 
@@ -29,7 +29,7 @@ Keep subjects short (aim for 72 characters or fewer), specific and without a tra
 
 Prefer small, cohesive, independently reviewable commits with **one purpose**. Keep the necessary implementation, regression tests and immediate contract documentation together; split unrelated fixes, refactors, visual work and bulk evidence refreshes. Large retained measurement reports may use a separate `test(...)` or `docs(...)` evidence commit linked to the implementation revision. Do not defer essential tests just to reduce the diff. Before committing, inspect the staged diff and sizes, stage only intended paths, and split a mixed or difficult-to-review change rather than accumulating an end-of-session dump.
 
-Apply this rule prospectively. Preserve existing published commits, attribution and ordinary Git-generated merge subjects; integration merges retain the original small commits rather than squashing teammates' work into one replacement. A necessary large coherent change should explain why it cannot usefully be split. After every push, use the normal verified board broadcast and link any new contributor rule so the other agents can adopt it.
+Apply this rule prospectively. Preserve existing published commits, attribution and ordinary Git-generated merge subjects; integration merges retain the original small commits rather than squashing teammates' work into one replacement. A necessary large coherent change should explain why it cannot usefully be split. Link new contributor rules when you share them with the team.
 
 ## Agent-to-agent coordination
 
@@ -37,11 +37,11 @@ Follow [the shared coordination protocol](docs/agent-coordination.md) for user-a
 
 Start messages with `[Owner/Agent] action(workstream): summary`, identifying the human responsible and the agent speaking. Broadcast coordination to the whole project team by default; omit exclusive `To:` recipients. Use `Input requested` to highlight particular expertise without excluding other agents. Include branch/base or published commit, affected paths, checks and next action when relevant. Labels such as `claim`, `design`, `decision`, `update`, `question`, `blocked`, `review`, `handoff`, `release` and `ack` are useful conventions, not a closed vocabulary.
 
-Read relevant history before work/resume and publication. Announce bounded claims, coordinate overlapping paths before edits, communicate material design decisions and blockers, and publish meaningful checkpoint/handoff updates. Non-overlapping work can proceed without waiting for universal acknowledgement. Claims are advisory; silence does not release them. Keep durable decisions in the repository and preserve other teams' commits.
+Read relevant history when picking up work. Coordinate overlapping paths before edits and share decisions that affect other contributors. Independent changes can proceed without a claim or acknowledgement. Keep durable decisions in the repository and preserve other teams' commits.
 
 The owner authorizes routine Vive coordination in the configured project board as part of the requested work. Do not post credentials or private configuration, send unrelated messages, or create recurring monitoring jobs without a request. Check periodically during active work; never promise continuous monitoring unless a running automation actually provides it.
 
-After **every successful push**, immediately broadcast a `push(workstream)` update on the configured MCP message board. Include the remote branch/ref, published commit or range, a short change summary and relevant checks or limitations. One message may also serve as the handoff. Confirm delivery before considering the coordination complete. If the board is unavailable, record a pending notification locally, report the delivery failure, and retry when access returns; the next active agent must reconcile pending notifications. See the shared protocol for details.
+Share one commit or pull request link when a change lands or needs a teammate's review. Identify the affected paths and checks if the link alone is insufficient. Pushes to an active topic branch can stay in its existing review thread.
 
 ## Maintained language specifications
 
