@@ -71,8 +71,8 @@ done:
   return ok
 end
 
-# A forward drain initially leaves the untouched tail in the unread region.
-# A back step parks that tail only when more than one selected owner remains.
+# Keep the range in place until its first yield. A single owner or an
+# unvisited range can be removed without rotating the untouched tail.
 resource VectorDrain<T> cursor:compact<T> left:word tail:word
 
 proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> ok first end drain err vec first end
@@ -97,33 +97,15 @@ proc vector_drain_len<T> in drain:ref<VectorDrain<T>> n?:word ok = n err =
   return ok
 end
 
-proc vector_drain_next<T> in drain:VectorDrain<T> item?:T ok = item err =
-  locals cursor:compact<T> left:word tail:word
-  unpack drain cursor left tail
-  eq left 0 -> empty step
-step:
-  compact.next cursor item else empty
-  sub left left 1
-  pack drain cursor left tail
-  return ok
-empty:
-  pack drain cursor left tail
-  return err
-end
-
-proc vector_drain_next_back<T> in drain:VectorDrain<T> item?:T ok = item err =
-  locals cursor:compact<T> left:word tail:word vec:Vector<T> size:word end:word first:word kept:word
-  unpack drain cursor left tail
-  eq left 0 -> empty choose
-choose:
-  eq left 1 -> front orient
-front:
-  compact.next cursor item -> moved empty
-orient:
-  eq tail 0 -> back materialize
-materialize:
-  call compact_finish<T> cursor vec -> bounds bounds
-bounds:
+# With an untouched tail, a multi-element cursor has never yielded and is
+# still contiguous. Move the tail once so either endpoint is then exposed.
+private proc drain_position<T> in cursor:compact<T> left:word tail:word ok = err =
+  locals vec:Vector<T> size:word end:word first:word kept:word
+  eq tail 0 -> ready single
+single:
+  eq left 1 -> ready park
+park:
+  compact.close vec cursor else refused
   buffer.len size vec
   sub end size tail
   sub first end left
@@ -134,14 +116,44 @@ open:
   compact.open cursor vec kept -> oriented open
 oriented:
   set tail 0
+ready:
+  return ok
+restore:
+  compact.open cursor vec first -> refused restore
+refused:
+  return err
+end
+
+proc vector_drain_next<T> in drain:VectorDrain<T> item?:T ok = item err =
+  locals cursor:compact<T> left:word tail:word
+  unpack drain cursor left tail
+  eq left 0 -> empty position
+position:
+  call drain_position<T> cursor left tail else empty
+  compact.next cursor item else empty
+  sub left left 1
+  pack drain cursor left tail
+  return ok
+empty:
+  pack drain cursor left tail
+  return err
+end
+
+proc vector_drain_next_back<T> in drain:VectorDrain<T> item?:T ok = item err =
+  locals cursor:compact<T> left:word tail:word
+  unpack drain cursor left tail
+  eq left 0 -> empty position
+position:
+  call drain_position<T> cursor left tail else empty
+  eq left 1 -> front back
+front:
+  compact.next cursor item -> moved empty
 back:
   compact.next_back cursor item else empty
 moved:
   sub left left 1
   pack drain cursor left tail
   return ok
-restore:
-  compact.open cursor vec first -> empty restore
 empty:
   pack drain cursor left tail
   return err
@@ -160,14 +172,20 @@ retained:
 end
 
 proc vector_drain_close<T> in drain:VectorDrain<T> vec?:Vector<T> ok vec err drain
-  locals item:T
+  locals cursor:compact<T> left:word tail:word item:T
+  unpack drain cursor left tail
 next:
-  call vector_drain_next<T> drain item else empty
+  eq left 0 -> finish step
+step:
+  compact.next cursor item else retained
   drop item
+  sub left left 1
   jump next
-empty:
-  call vector_drain_finish_empty<T> drain vec else retained
+finish:
+  call compact_finish<T> cursor vec -> done done
+done:
   return ok
 retained:
+  pack drain cursor left tail
   return err
 end
