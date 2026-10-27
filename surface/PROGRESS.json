@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "result-matching-verified",
+  "phase": "result-locals-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -16,7 +16,8 @@
     "monomorphic private parameter inference and selective closed API retrieval",
     "optional shared scalar procedures with unchanged callable ABI",
     "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs",
-    "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients"
+    "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients",
+    "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -193,8 +194,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.12",
-    "contract_revision": 11,
+    "edition": "0.1-draft.13",
+    "contract_revision": 12,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -272,8 +273,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
-    "base_commit": "4437e90",
+    "status": "verified",
+    "base_commit": "6362facd5d502fccea0700bf2de93a02360cdef8",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
@@ -281,22 +282,29 @@
       "surface/tests/test_result_local*",
       "paired specifications"
     ],
-    "step": "Freeze Result-local composition corpus before implementation",
+    "step": "Copyable scalar-payload Result locals verified through Core/reference/native",
     "verified_this_checkpoint": [
-      "225 independent callable inputs and 16 standalone cases authored before lowering",
-      "Three oracle test groups pass literal controls and corpus uniqueness/boundaries"
+      "55 unit groups passed",
+      "Clang/GCC each: 225 inputs x inline/shared, 450 reference and 1350 native observations",
+      "16 standalone cases per compiler passed reference/O0/O2",
+      "Nine postimplementation holdouts per compiler: 18 reference and 54 native observations",
+      "Wrong-tag, lost-copy, lost-arm-snapshot and zero-as-success mutations detected; source-edit sensitivity passed",
+      "Constructor GCC, forwarding Clang and matching Clang regressions passed; 391 standalone scalar cases passed",
+      "Paired draft.13/contract12 generated and checked; reviewed Core source pin unchanged",
+      "16 Chromium paired-reader theme/viewport cases plus keyboard, motion and offline flows passed; generated atlas links passed"
     ],
     "remaining": [
-      "Implement copyable scalar-payload Result locals, contextual constructors, assignment, return and match",
-      "Run both call strategies through Core/reference/native and source rejection controls",
-      "Freeze structured multi-payload errors before generated resource cleanup"
+      "Freeze structured outcome cases with multiple scalar payloads, keeping both operation and cleanup errors",
+      "Implement the bounded structured outcome slice, then connect explicit resource cleanup without weakening custody"
     ],
     "resume_commands": [
       "git status --short",
       "cat surface/STATE.md",
-      "python3 -m unittest discover -s surface/tests -p test_result_local_oracle.py -v"
+      "python3 -m unittest discover -s surface/tests -p test_*.py -v",
+      "python3 surface/tests/results/replay.py --suite locals --cc clang --lake /path/to/core-pinned/lake --artifacts /tmp/vive-locals-new --report /tmp/vive-locals-new.json"
     ],
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "implementation_commit": "4b213f5"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -540,5 +548,12 @@
     "standalone_reference_observations_per_compiler": 16,
     "standalone_native_observations_per_compiler": 32,
     "general_matching_result_locals_propagation_resources": "pending"
+  },
+  "result_locals": {
+    "status": "implemented-verified",
+    "evidence": "docs/spec/results/surface-locals.json",
+    "oracle_freeze_commit": "8bcdd07",
+    "parameters_and_structured_payloads": "pending",
+    "generated_cleanup": false
   }
 }
