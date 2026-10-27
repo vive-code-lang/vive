@@ -1,0 +1,45 @@
+import storage
+
+private record Pair left:word right:word
+
+private proc relation in view:ref<Pair> bias:word other:word out?:word ok = out err =
+  locals x:ref<word> y:ref<word> value:word order:word equal:word same:word
+  ref.field x view left
+  ref.field y view right
+  ref.word value x
+  ref.cmp order x y
+  ref.eq equal x y
+  ref.cmp same x x
+  drop y
+  drop x
+  eq bias 0xffffffffffffffff -> refused result
+result:
+  mul out order 8
+  add out out equal
+  add out out same
+  add out out value
+  add out out bias
+  add out out other
+  return ok
+refused:
+  set bias 0
+  return err
+end
+
+proc borrowed in value:word out?:word ok = out err =
+  locals pair:Pair view:ref<Pair> a:word b:word repeated:word literal:word
+  set a value
+  set b 5
+  pack pair a b
+  ref.local view pair
+  call relation view value value repeated else bad
+  call relation view 0 0 literal else bad
+  add out repeated literal
+  drop view
+  drop pair
+  return ok
+bad:
+  drop view
+  drop pair
+  return err
+end

@@ -10,6 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 TOOL = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parents[1] / ".lake/build/bin/nativeC"
 SOURCE = HERE / "inputs.vive"
+BORROWED = HERE / "borrowed.vive"
 
 
 def invoke(*args):
@@ -27,6 +28,13 @@ for name, input_word, expected in observations:
     output = json.loads(result.stdout)
     assert output["status"] == ("err" if expected is None else "ok") and output.get("result") == expected, output
 
+for value in (0, 4, 5, 6, 2**64 - 1):
+    order = (value >= 5) + (value > 5)
+    expected = 4 * value + 2 * (8 * order + (value == 5) + 1)
+    observed = json.loads(invoke("reference", BORROWED, "borrowed", str(value)).stdout)
+    assert observed == (dict(status="err", result=None) if value == 2**64 - 1
+                        else dict(status="ok", result=expected))
+
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
@@ -35,6 +43,10 @@ with tempfile.TemporaryDirectory() as scratch:
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
         units.append(unit)
+    unit = temp / "borrowed.c"
+    with unit.open("w") as output:
+        subprocess.run([TOOL, "export", BORROWED, "borrowed", "vive_borrowed"], stdout=output, check=True)
+    units.append(unit)
     foreign_source = HERE / "foreign.vive"
     unit = temp / "foreign.c"
     with unit.open("w") as output:
@@ -50,6 +62,10 @@ with tempfile.TemporaryDirectory() as scratch:
     path.write_text(SOURCE.read_text().replace("bytes.load out data at ?", "bytes.load at data at ?\n  set out at"))
     result = invoke("export", path, "byte_alias", "vive_test")
     assert result.returncode == 1 and "'put_byte.at' may write back" in result.stderr, result.stderr
+
+    path.write_text(BORROWED.read_text().replace("refused:\n  return err", "refused:\n  set bias 0\n  return err"))
+    rejected = invoke("export", path, "borrowed", "vive_test")
+    assert rejected.returncode == 1 and "'relation.bias' may write back" in rejected.stderr, rejected.stderr
 
     for written in ("a", "b"):
         for edge in ("ok", "err"):
