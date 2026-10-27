@@ -39,6 +39,8 @@ def main():
         result = subprocess.run(list(map(str,argv)),cwd=CORE,env=env,text=True,capture_output=True,timeout=180)
         (out/(label+'.stdout')).write_text(result.stdout)
         (out/(label+'.stderr')).write_text(result.stderr)
+        if '-sanitized-' in label and not label.endswith(('-cc', '-export')) and result.stderr:
+            raise RuntimeError(f'{label}: sanitizer execution emitted stderr: {result.stderr[-1800:]}')
         if result.returncode:
             raise RuntimeError(f'{label}: exit {result.returncode}: {result.stderr[-1800:]}')
         return result.stdout
