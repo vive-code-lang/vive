@@ -52,6 +52,11 @@ class PrivateOutcomeInference(unittest.TestCase):
         inferred = Checked((HERE/'program.vive').read_text())
         explicit = Checked((HERE.parents[1]/'parameters/program.vive').read_text())
         self.assertEqual(inferred.api(), explicit.api())
+        reversed_source = Checked(reverse_functions((HERE/'program.vive').read_text()))
+        self.assertEqual(inferred.api(), reversed_source.api())
+        for name, fn in inferred.functions.items():
+            self.assertEqual([k.root().name for k in fn.parameter_types],
+                             [k.root().name for k in reversed_source.functions[name].parameter_types])
         for entry in ('combine','copy','nested','project','flip'):
             for emit in (lambda c,e:Emitter(c).program_export(e), emit_shared):
                 with self.subTest(entry=entry,emit=emit):

@@ -310,3 +310,48 @@ def check_owner_loop_evidence(evidence, cases, refusals, owner_cases):
     assert dirty['source_state_start']['tracked_clean'] is False
     assert dirty['error'] == 'committed replay requires clean tracked source'
     assert dirty['reference'] == [] and dirty['native'] == {}
+
+
+def check_outcome_inference_evidence(evidence, cases, additions, historical):
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    expected = {}
+    def observation(case):
+        result = case['expected']
+        return dict(inputs=case['inputs'],ok=result['status']=='returned',words=result.get('words',[]),fault=None)
+    entries = {case['entry'] for case in cases}
+    for strategy in STRATEGIES:
+        for entry in entries:
+            selected = [c for c in cases if c['entry']==entry]
+            expected['parameters',strategy,entry] = list(map(observation,selected))
+        for case in additions['accepted']:
+            for order in ('original','reversed'):
+                expected[case['id']+'-'+order,strategy,case['entry']] = [observation(case)]
+    denied = {c['id']:c['diagnostic'] for c in additions['rejected']}
+    denied.update({'historical-'+c['id']:c['diagnostic'] for c in historical
+                   if c['id']!='unresolved-private-outcome'})
+    for cohort in (evidence['runs'], evidence['optimized_replay']['runs']):
+        assert set(cohort) == {'clang','gcc'}
+        for run in cohort.values():
+            assert run['status']=='passed' and run['passed']
+            rows = indexed(run['observations'],lambda r:(r['group'],r['strategy'],r['entry']),expected)
+            for key, observations in expected.items():
+                row = rows[key]
+                assert row['inputs'] == [r['inputs'] for r in observations]
+                assert row['reference'] == observations
+                assert set(row['native']) == set(PROFILES)
+                assert all(actual==observations for actual in row['native'].values())
+            assert run['reference_count'] == sum(map(len,expected.values()))
+            assert run['native_count'] == len(PROFILES)*run['reference_count']
+            indexed(run['explicit_core_equal'],lambda r:(r['strategy'],r['entry']),
+                    {(s,e) for s in STRATEGIES for e in entries})
+            refusals = indexed(run['rejections'],lambda r:r['id'],denied)
+            for name,code in denied.items(): assert refusals[name]['diagnostic']['code']==code
+            assert run['promoted_sources']==[dict(id='unresolved-private-outcome',previous='S_TYPE',
+                current='Core-admitted',strategies=['inline','shared'])]
+            controls = indexed(run['controls'],lambda r:r['id'],{'swap-outcome-arguments','alias-private-parameter'})
+            for control in controls.values():
+                assert control['admitted'] and control['detected'] and control['observed']['ok']
+            assert controls['swap-outcome-arguments']['observed']['inputs']==[3,1,2]
+            assert controls['swap-outcome-arguments']['observed']['words']==[3,2,1]
+            assert controls['alias-private-parameter']['observed']['inputs']==[0,1]
+            assert controls['alias-private-parameter']['observed']['words']!=[2,3,0]
