@@ -22,26 +22,32 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The latest inference repair is `c3c3f3d3`, tested at `feae7597`: 55 frozen
-cases across definite expression contexts pass 110 Reference /330 native
-observations per Clang and GCC, both call strategies and O0/O2/sanitizers.
-The bare-constructor refusal and admitted wrong-value mutation also pass.
-Forty-four prior named-module emissions are unchanged; earlier native records
-retain their original pins. D31/C30 receives only an editorial correction;
-Core review 71482339, its 266 paths and 69 fixtures stay unchanged.
+The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
+65 isolated one-entry cases pass 130 Reference /390 native observations per
+Clang and GCC, both strategies and O0/O2/sanitizers. Refusal and admitted mutation
+controls pass; all 22 earlier inference emissions remain unchanged. These later
+holdouts prevent another entry from supplying a missing helper contract.
+D31/C30 receives an editorial correction only; Core review 71482339 stays intact.
 
-The four-arm shared error-policy study is already qualified at `74a4d165`:
-1,152 Reference /3,456 native observations per compiler. Its 192 literal cases,
-zero-valued errors, both-cause order and trap sentinels remain independent.
-The complete observations and accounting are retained in the
-[study guide](authoring/modules/outcome-reuse/README.md). Counting at `a34c3786`
-gives best Surface/Core ratios 0.773/0.717/0.685; the minimum remains unmet.
-Checked-source/auto costs 1.37/1.38 times plain source at eight clients despite
-improving on structured context. Review stronger peer Core controls before
-replacing any denominator. Next choose a bounded resource/policy composition
-contract from this evidence, freeze independent cases, then implement. The
-inference repair is published at `56f1e95d` and paired files are released.
-Continue autonomously after publishing accounting; no owner prompt is needed.
+The original four-arm shared error-policy study is qualified at `74a4d165`.
+DefraLens's shorter conditional-select Core controls are separately qualified at
+`63e68f70`:384 Reference /1152 native observations per compiler. Six-arm accounting
+at `9f580b27` gives best Surface/Core ratios **1.048/0.928/0.818**; it supersedes
+the original .773/.717/.685 as the strongest comparison while retaining all raw
+records. One client loses; eight clients save only18%. The minimum remains unmet.
+Read [the study guide](authoring/modules/outcome-reuse/README.md).
+
+The host restarted after all four reports were fully saved. Complete observations,
+source start/end records, mutation/refusal controls and all1028 sanitizer execution
+logs have been validated; no completed run was repeated. Private Discord monitoring
+has been restored and history processed. Optional Opus consultation was interrupted
+without a result; no advice from it is claimed.
+
+Next freeze an encapsulated resource-module contract: public scalar/copyable
+wrappers, private owner bindings, defining-module finalizers and exact provider
+names/grants. Include lexical collisions, same-spelled owners, private access,
+all prior owner limits and provider costs. Do not broaden public custody or
+promise token savings merely by sharing modules. Continue after publication.
 
 ### Earlier module checkpoints
 

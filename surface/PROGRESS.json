@@ -293,26 +293,23 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish qualified error-policy accounting, then freeze the next resource/composition contract",
-    "published_checkpoint": "56f1e95d5f890bfe006eaa27c38486d7dcbff420",
+    "step": "Publish isolated assignment repair and stronger Core comparison, then freeze encapsulated resource-module contracts",
+    "published_checkpoint": "b412c2833de5c92fe47c6b7bf841b21f1c83a9c8",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
-      "204 Surface unit groups pass",
-      "Final named-module cohort:352 Reference/1056 native per compiler at19810400 with Core tools a83ac44d; both roots/strategies and O0/O2/sanitizers",
-      "Thirteen located refusals, admitted payload-swap control, exact zero/trap output checks; sanitizer execution stderr empty",
-      "CoreOrg scalar/cursor documentation at e7b4298e preserved; review71482339 remains separate",
-      "Definite-context repair at feae7597:110 Reference/330 native per compiler, both strategies, bare constructor refusal and admitted wrong-value control",
-      "44 prior named-module Core emissions byte-identical to qualified 19810400 artifacts",
-      "Shared error-policy study at74a4d165:1152 Reference/3456 native per compiler; no counts yet",
-      "209 Surface unit groups, paired static checks and 218-page atlas pass",
-      "Shared error-policy counts at a34c3786:best source ratios .773/.717/.685; minimum gate unmet"
+      "211 unit groups before later evidence corruption checks",
+      "65 isolated inference cases at63e68f70:130 Reference/390 native per compiler;22 prior emissions unchanged",
+      "Two select.eq Core controls at63e68f70:384 Reference/1152 native per compiler against original192-case oracle",
+      "All1028 new sanitizer execution logs empty; complete reports recovered after restart",
+      "Stronger six-arm counts at9f580b27:best ratios1.048/.928/.818; source and whole-agent minimum unmet",
+      "213 Surface unit groups, paired specs and221 atlas pages pass"
     ],
     "remaining": [
       "Review stronger peer Core controls, qualify before replacing the denominator",
       "Choose a bounded composition experiment from measured repetition, then freeze independent cases",
       "Continue autonomously after publication"
     ],
-    "paired_files": "Released after inference publication56f1e95d; no new paired edits in accounting",
+    "paired_files": "D31/C30 assignment correction complete; release on publication",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -948,6 +945,12 @@
       "execution_source": "feae7597b8159a42d23bb95b23e6e459a08ee71f",
       "evidence": "docs/spec/results/surface-inference-contexts.json",
       "cases": 55
+    },
+    "assignment_inference_repair": {
+      "implementation": "1542309c",
+      "execution_source": "63e68f70",
+      "cases": 65,
+      "evidence": "docs/spec/results/surface-inference-assignment.json"
     }
   },
   "named_outcome_reuse": {
@@ -963,10 +966,18 @@
     "count_evidence": "docs/spec/results/surface-outcome-reuse-counts.json",
     "counting_source": "a34c37864c89d18342abea384f691391b01ee0de",
     "best_source_ratios": [
+      1.0480769230769231,
+      0.9278846153846154,
+      0.8180076628352491
+    ],
+    "whole_agent_cost": "unmeasured",
+    "original_best_source_ratios": [
       0.7730496453900709,
       0.7174721189591078,
       0.6853932584269663
     ],
-    "whole_agent_cost": "unmeasured"
+    "stronger_core_evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
+    "stronger_count_evidence": "docs/spec/results/surface-outcome-reuse-selected-counts.json",
+    "stronger_counting_source": "9f580b27719e5a7282a7d58c21302b53a6fc5298"
   }
 }
