@@ -79,6 +79,25 @@ Retrieving a private project's helper body does not make it callable across a
 language visibility boundary. The context and editor return the same complete
 module-source revision.
 
+`--format source` returns an exact `files` map of the complete loaded Surface
+source graph, including unused imports and private bodies. It retains the source
+revision, Surface validation status and trust boundaries. It is not minified or
+generated source and does not include external Core provider implementations.
+The source response has `format: "source"`; the default structured schema remains
+unchanged. Both forms validate the entire graph and every selection/expansion.
+
+`--format auto` chooses whichever complete serialized reply has fewer UTF-8
+bytes, preferring structured on ties. This uses no tokenizer runtime dependency
+and does **not** guarantee fewer model tokens. A full-source response includes
+more source than the selected view; its scope is explicit in `files`. Use
+`--dependencies` when requesting all reachable bodies in the structured candidate.
+Neither form guarantees that user intent, tests or external behavior are present.
+
+```sh
+python3 surface/tools/context.py surface/authoring/modules/reuse/surface-modular/client1.vive \
+  --entry run --dependencies --format auto
+```
+
 Structured context has overhead and can be larger than a short source file.
 Measure requests and expansions as well as the initial reply before claiming
 agent-token savings. Whole-agent and Surface/Core acceptance remain unmeasured.

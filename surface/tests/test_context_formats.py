@@ -1,0 +1,125 @@
+"""Checked-source replies preserve full snapshots, validation and boundaries."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from surface.compiler.frontend import Diagnostic, Emitter
+from surface.compiler.modules import load
+from surface.compiler.shared import emit_shared
+from surface.compiler.core_calls import CoreLibrary
+from surface.tools import context, edit
+from test_owned import interface
+
+FORMATS = ('structured', 'source', 'auto')
+FILES = {
+    'entry.vive': 'module client; import units as u; import extra; pub run(n:u.N)->u.N{return u.inc(n);}\n',
+    'units.vive': 'module units; pub domain N=0..7; hidden(n)->N{return n+1;} pub inc(n:N)->N{return hidden(n);}\n',
+    'extra.vive': 'module extra; domain Other=0..7; private(n)->Other{return n;} // café 🍋\n',
+}
+
+
+def write_files(root, files=FILES):
+    for name, text in files.items():
+        path = root/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
+    return root/'entry.vive'
+
+
+class ContextFormats(unittest.TestCase):
+    def test_complete_source_includes_unused_private_files_and_roundtrips(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as restored:
+            path = write_files(Path(directory))
+            result = context.inspect(path, 'run', output_format='source')
+            self.assertEqual(result['files'], FILES)
+            self.assertEqual(result['format'], 'source')
+            self.assertEqual(result['revision_scope'], 'complete-module-source-graph')
+            self.assertEqual(result['validation'], 'surface-check-passed')
+            self.assertEqual(result['boundaries']['core_admission'], 'not-run')
+            self.assertEqual(result['revision'], edit.inspect(path, 'run')['revision'])
+            copied = write_files(Path(restored), result['files'])
+            original, replayed = load(path), load(copied)
+            self.assertEqual(original.api('run'), replayed.api('run'))
+            for strategy in ('inline','shared'):
+                emit = (lambda c: Emitter(c).program_export('run')[0]) if strategy=='inline' else (lambda c:emit_shared(c,'run')[0])
+                self.assertEqual(emit(original), emit(replayed))
+            self.assertEqual({name:(path.parent/name).read_text() for name in FILES}, FILES)
+
+    def test_default_schema_and_both_auto_choices(self):
+        for large in (False, True):
+            with self.subTest(large=large), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory)/'entry.vive'
+                text = 'module sample; domain N=0..7; pub run(n:N)->N{return n;}\n'
+                if large:text += '\n'.join(f'unrelated{i}(n)->N{{return n;}}' for i in range(80))
+                path.write_text(text)
+                structured = context.inspect(path, 'run')
+                self.assertEqual(structured, context.inspect(path, 'run', output_format='structured'))
+                self.assertNotIn('format', structured)
+                source = context.inspect(path, 'run', output_format='source')
+                chosen = context.inspect(path, 'run', output_format='auto')
+                self.assertEqual(chosen, structured if large else source)
+                self.assertLessEqual(len(context.serialized(chosen).encode('utf-8')),
+                                    min(len(context.serialized(r).encode('utf-8')) for r in (structured, source)))
+
+    def test_invalid_selections_cannot_hide_behind_a_full_source_reply(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory))
+            for output_format in FORMATS:
+                for entry, expand in [('absent',()), ('run',('absent',))]:
+                    with self.subTest(output_format=output_format, entry=entry), self.assertRaises(edit.EditError) as caught:
+                        context.inspect(path, entry, expand, output_format=output_format)
+                    self.assertEqual(caught.exception.code, 'E_ENTRY')
+            with self.assertRaises(edit.EditError) as caught:context.inspect(path,'run',output_format='unknown')
+            self.assertEqual(caught.exception.code,'E_ARGUMENT')
+
+    def test_invalid_unused_dependency_has_no_successful_cli_response(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory), {**FILES, 'extra.vive':FILES['extra.vive'].replace('return n;', 'return missing;')})
+            for output_format in FORMATS:
+                with self.subTest(output_format=output_format):
+                    result=subprocess.run([sys.executable,str(ROOT/'surface/tools/context.py'),str(path),
+                        '--entry','run','--format',output_format],text=True,capture_output=True)
+                    self.assertEqual(result.returncode,2);self.assertEqual(result.stdout,'')
+                    diagnostic=json.loads(result.stderr)['diagnostic']
+                    self.assertEqual(diagnostic['code'],'S_NAME');self.assertEqual(diagnostic['source'],'extra.vive')
+
+    def test_private_dependency_edit_binds_revision_without_changing_api(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=write_files(Path(directory));api=load(path).api('run')
+            before={kind:context.inspect(path,'run',output_format=kind) for kind in FORMATS}
+            dependency=path.parent/'units.vive';dependency.write_text(FILES['units.vive'].replace('n+1','n+2'))
+            self.assertEqual(load(path).api('run'),api)
+            for kind in FORMATS:
+                self.assertNotEqual(context.inspect(path,'run',output_format=kind)['revision'],before[kind]['revision'])
+            self.assertEqual(context.inspect(path,'run',output_format='source')['files']['units.vive'],dependency.read_text())
+
+    def test_owned_source_keeps_external_provider_and_custody_limits(self):
+        base=ROOT/'surface/tests/resources/owned'
+        library=CoreLibrary(base/'library.vive',interface())
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'owned.vive'
+            text=(base/'program.vive').read_text().split('sum Report')[0]+'inspect(edit h:ExitResource)->Value{return 0;}'
+            path.write_text(text)
+            result=context.inspect(path,'inspect',library=library,output_format='source')
+            self.assertEqual(result['files'],{'owned.vive':text})
+            self.assertIn('compiler and libraries unbound',result['boundaries']['revision'])
+            self.assertEqual(result['boundaries']['custody'],'no flow-sensitive obligation map')
+            self.assertEqual(result['boundaries']['core_admission'],'not-run')
+            for kind in FORMATS:
+                with self.assertRaises(edit.EditError):context.inspect(path,'close_owner',library=library,output_format=kind)
+
+    def test_cli_exact_unicode_snapshot_and_read_only_operation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=write_files(Path(directory));before={name:(path.parent/name).stat().st_mtime_ns for name in FILES}
+            for kind in FORMATS:
+                run=subprocess.run([sys.executable,str(ROOT/'surface/tools/context.py'),str(path),
+                    '--entry','run','--dependencies','--format',kind],text=True,capture_output=True,check=True)
+                self.assertEqual(json.loads(run.stdout),context.inspect(path,'run',dependencies=True,output_format=kind))
+            self.assertEqual(before,{name:(path.parent/name).stat().st_mtime_ns for name in FILES})
+            self.assertEqual(context.inspect(path,'run',output_format='source')['files']['extra.vive'],FILES['extra.vive'])
+
+
+if __name__=='__main__':unittest.main()

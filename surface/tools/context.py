@@ -104,7 +104,13 @@ def describe(checked, entry, expand=(), dependencies=False):
                         core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
 
 
-def inspect(path, entry, expand=(), library=None, dependencies=False):
+def serialized(value):
+    return json.dumps(value, separators=(',', ':'), ensure_ascii=False)
+
+
+def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured'):
+    if output_format not in ('structured', 'source', 'auto'):
+        raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
     graph, root = source_graph(path, data)
     checked = graph.check(root, library)
@@ -112,7 +118,17 @@ def inspect(path, entry, expand=(), library=None, dependencies=False):
                   **revision_scope(root), **describe(checked, entry, expand, dependencies))
     if root.parser.imports:
         result['boundaries']['revision'] = 'complete module source graph; compiler and libraries unbound'
-    return result
+    if output_format == 'structured':
+        return result
+    # Build both replies from the same checked snapshot. Validate selections even
+    # when returning every source file; a size fallback cannot conceal an error.
+    source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
+    source.update(format='source', files=graph.sources(), **revision_scope(root))
+    if output_format == 'source':
+        return source
+    # No tokenizer dependency in the tool. UTF-8 length is only a transport-size
+    # heuristic; token counts and agent outcomes require separate measurement.
+    return source if len(serialized(source).encode('utf-8')) < len(serialized(result).encode('utf-8')) else result
 
 
 def main(argv=None):
@@ -121,6 +137,8 @@ def main(argv=None):
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expand', action='append', default=[], help='also include this function body')
     parser.add_argument('--dependencies', action='store_true', help='include reachable Surface callee bodies in one reply')
+    parser.add_argument('--format', choices=('structured', 'source', 'auto'), default='structured',
+                        help='source returns all checked files; auto chooses the shorter UTF-8 reply')
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
     args = parser.parse_args(argv)
@@ -132,8 +150,8 @@ def main(argv=None):
             from surface.compiler.core_interface import query
             from surface.compiler.core_calls import CoreLibrary
             library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake))
-        result = inspect(args.source, args.entry, args.expand, library, args.dependencies)
-        print(json.dumps(result, separators=(',', ':'), ensure_ascii=False))
+        result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
+        print(serialized(result))
         return 0
     except Diagnostic as error:
         result = dict(status='rejected', diagnostic=error.record())
