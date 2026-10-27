@@ -1,0 +1,140 @@
+{
+  "status": "passed",
+  "current_source": "63e68f70bf746c783696ef39fda1e07adb9f8b2f",
+  "qualified_source": "feae7597b8159a42d23bb95b23e6e459a08ee71f",
+  "comparisons": [
+    {
+      "source": "scalar.vive",
+      "entry": "direct",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "direct",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "plus",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "plus",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "compare",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "compare",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "cast",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "cast",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "condition",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "condition",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "nested",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "scalar.vive",
+      "entry": "nested",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "boxed.vive",
+      "entry": "bound",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "boxed.vive",
+      "entry": "bound",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "boxed.vive",
+      "entry": "matched",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "boxed.vive",
+      "entry": "matched",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "propagated.vive",
+      "entry": "run",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "propagated.vive",
+      "entry": "run",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "unknown.vive",
+      "entry": "run",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "unknown.vive",
+      "entry": "run",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "unknown_reversed.vive",
+      "entry": "run",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "unknown_reversed.vive",
+      "entry": "run",
+      "strategy": "shared",
+      "identical": true
+    }
+  ],
+  "scope": "Byte comparison to retained emitted Core; earlier native records remain pinned, not rerun."
+}

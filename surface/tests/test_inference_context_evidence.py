@@ -10,6 +10,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class InferenceContextEvidence(unittest.TestCase):
+    def test_isolated_assignment_cohort_is_separate_and_complete(self):
+        evidence = json.loads((ROOT / 'docs/spec/results/surface-inference-assignment.json').read_text())
+        validate(evidence, isolated=True)
+        with self.assertRaises(AssertionError): validate(evidence)
+        for source in ('assign.vive', 'branch.vive', 'loop.vive'):
+            with self.subTest(source=source):
+                changed = copy.deepcopy(evidence)
+                rows = changed['runs']['gcc']['observations']
+                row = next(r for r in rows if r['source'] == source and r['strategy'] == 'shared')
+                row['native']['sanitized'][1]['words'] = [0]
+                with self.assertRaises(AssertionError): validate(changed, isolated=True)
+
     def test_exact_frozen_observations_and_controls(self):
         evidence = json.loads((ROOT / 'docs/spec/results/surface-inference-contexts.json').read_text())
         validate(evidence)
