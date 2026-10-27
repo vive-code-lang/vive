@@ -8,6 +8,8 @@ The common control language runs recursive graph traversals, stateful indirect c
 
 Surface targets one Core language. It can emit `.vive` source or supply named procedures to `LowLevel.compileSource`. Channels, publication and transaction settlement are separately imported libraries. Each defines its operations and capability transitions. They share one call convention, one fork instruction, one checker and one native backend. [Source format and library operations](examples/README.md) · [Lean entry points](Vive/LowLevel.lean)
 
+For checked value libraries, a frontend can query formal types, ownership on both ordinary exits, returned loan origins and caller-visible nominal declarations. The query is available through Lean and JSON. [Checked declaration interface](design/checked-declarations.md)
+
 Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms and private storage layouts are declared in Vive; clients use named frames such as `%Map` without naming the underlying buffer or scratch slots. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
 The [generic vector](std/owned-vector.md), [deque, hash map and set](std/owned-collections.md) store client-defined records with owned fields. Their algorithms, including [structural hashing and equality](std/structural_keys.vive), are Vive source. Failed growth returns the original inputs; keyed removal returns the stored value rather than a copy. [Runnable example](examples/owned-collections.vive) · [Vector timings](bench/owned-vector/README.md) · [Deque, map and set timings](bench/owned-collections/README.md)

@@ -1,0 +1,35 @@
+# Checked library declarations
+
+A frontend can ask Core what a library procedure accepts and what it returns on either ordinary exit. The query runs the same source loader, checker and procedure-name resolver used by the compiler. A source error anywhere in the linked program prevents it from emitting an interface.
+
+From `core/`, run
+
+```sh
+lake build Vive.Values.Declarations
+lake env lean --run tools/declarations.lean examples/resource/cursor.vive
+lake env lean --run tools/declarations.lean -- --within ../surface/tests/resources/pair.vive
+```
+
+The command writes the library's public interface as one JSON object to stdout. Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
+
+Procedures and nominals appear in linked source order within their respective lists. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
+
+For the imported cursor library the resulting cursor formal has these values.
+
+| Procedure | Entry | Ok | Err |
+| --- | --- | --- | --- |
+| `cursor_open` | vacant | live | vacant |
+| `cursor_next` | live | live | live |
+| `cursor_destroy` | live | vacant | vacant |
+| `cursor_try_destroy` | live | vacant | live |
+
+A frontend that selects cleanup on refusal must keep the owner in the last row. Retrying the third row would reuse a consumed handle. An exit mask describes what the caller gets **if that exit is taken**. A separate trapping path has no ordinary-exit mask. Error pairing, early-return cleanup and the choice of a finalizer belong to the frontend and library. [Cursor library](../examples/resource/cursor.vive) · [Paired cleanup control](../../surface/tests/resources/cleanup-policy.vive)
+
+The importing client sees the nominal resource `Cursor` and cannot see or construct its stored handle. Private helpers stay in their defining module. A same-name local procedure takes precedence over an imported public one. Nominals expose their type parameters, resource/host-owned classification, whether the caller may pack or unpack them, and fields that the caller may read through a reference. A declared `read` field can be visible across a private representation.
+
+The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
+
+```sh
+lake env lean bench/declarations/Visibility.lean
+python3 bench/declarations/check.py
+```
