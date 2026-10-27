@@ -9,8 +9,9 @@ The [build/export guide](../../tools/host_owned/README.md) uses the opt-in
 [provider.rs](provider.rs) supplies one standalone Rust Value with String/Vec
 payloads, target geometry, allocation and non-unwinding drop glue.
 [main.rs](main.rs) uses generated safe bindings for loans, moves, refusal and
-Pair's actual partial outcome. The new maintained-entry example is source-only
-until its build recipe is qualified.
+Pair's actual partial outcome. The maintained recipe passes ordinary and
+generated-C ASan/UBSan builds on x86_64 Linux. Rust hosts and providers were
+compiled without sanitizer instrumentation.
 
 The first profile requires nonzero Sized+Unpin+'static values and whole-owner
 shared references. It rejects inline opaque fields, resources, escaping borrows,
