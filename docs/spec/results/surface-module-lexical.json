@@ -1,0 +1,2666 @@
+{
+  "status": "passed",
+  "execution_source": "faaeaf2e779f284a159e629cea50d770e8589216",
+  "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "ae4cbf56",
+      "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "reference": [
+        {"variant":"entry.vive","strategy":"inline","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}}
+      ],
+      "native": {
+        "entry-inline-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ]
+      },
+      "rejections": [
+        {
+          "id": "missing-local-helper",
+          "diagnostic": {
+            "code": "S_NAME",
+            "message": "unknown function missing.Ok",
+            "line": 1,
+            "column": 60,
+            "source": "missing.vive"
+          }
+        },
+        {
+          "id": "qualified-helper-is-not-a-constructor",
+          "diagnostic": {
+            "code": "S_RESULT",
+            "message": "expected an outcome constructor, local or helper call",
+            "line": 1,
+            "column": 76,
+            "source": "entry.vive"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "wrong-private-helper",
+          "admitted": true,
+          "detected": true,
+          "reference": {
+            "words": [
+              0,
+              2
+            ],
+            "ok": true,
+            "inputs": [
+              2
+            ],
+            "fault": null
+          },
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              2
+            ]
+          }
+        }
+      ],
+      "source_state_start": {
+        "commit": "faaeaf2e779f284a159e629cea50d770e8589216",
+        "tree": "da8e37cba7ebc238ea06a4bf3af469b36096cf6f",
+        "tracked_clean": true
+      },
+      "git_base": "faaeaf2e779f284a159e629cea50d770e8589216",
+      "compiler": "clang version 18.1.8",
+      "source_state_end": {
+        "commit": "faaeaf2e779f284a159e629cea50d770e8589216",
+        "tree": "da8e37cba7ebc238ea06a4bf3af469b36096cf6f",
+        "tracked_clean": true
+      },
+      "case_count": 60,
+      "limitations": [
+        "Finite lexical-resolution regression; both roots and call strategies execute independently.",
+        "No new constructor syntax, Core primitive, ABI, resource or token-efficiency claim."
+      ],
+      "sanitizer_execution_stderr_audit": {
+        "case_run_files": 240,
+        "nonempty": [],
+        "scope": "Retained native sanitized case runs only; compiler/export stderr excluded."
+      }
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "ae4cbf56",
+      "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "reference": [
+        {"variant":"entry.vive","strategy":"inline","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"inline","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"entry.vive","strategy":"shared","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"inline","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"next-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"later-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-0","observed":{"words":[1,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-2","observed":{"words":[1,0],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-6","observed":{"words":[1,0],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-7","observed":{"words":[1,0],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"failed-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"bound-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"assigned-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"through-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"inferred_scalar-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"cast-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-0","observed":{"words":[0,0],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-2","observed":{"words":[0,2],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-6","observed":{"words":[0,6],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-7","observed":{"words":[0,7],"ok":true,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"domain_wrapped-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-0","observed":{"words":[0,1],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-2","observed":{"words":[0,3],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-6","observed":{"words":[0,7],"ok":true,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-0","observed":{"words":[0,2],"ok":true,"inputs":[0],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-2","observed":{"words":[0,4],"ok":true,"inputs":[2],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-6","observed":{"words":[],"ok":false,"inputs":[6],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-7","observed":{"words":[],"ok":false,"inputs":[7],"fault":null}},
+        {"variant":"clean.vive","strategy":"shared","id":"qualified_err-8","observed":{"words":[],"ok":false,"inputs":[8],"fault":null}}
+      ],
+      "native": {
+        "entry-inline-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-inline-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "entry-shared-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-inline-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-O0": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-O2": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-next-sanitized": [
+          {"id":"next-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"next-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"next-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"next-7","observed":{"status":"trap","words":[]}},
+          {"id":"next-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-O0": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-O2": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-later-sanitized": [
+          {"id":"later-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"later-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"later-6","observed":{"status":"trap","words":[]}},
+          {"id":"later-7","observed":{"status":"trap","words":[]}},
+          {"id":"later-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-O0": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-O2": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-wrapped-sanitized": [
+          {"id":"wrapped-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"wrapped-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"wrapped-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"wrapped-7","observed":{"status":"trap","words":[]}},
+          {"id":"wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-O0": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-O2": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-failed-sanitized": [
+          {"id":"failed-0","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-2","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-6","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-7","observed":{"status":"returned","words":[1,0]}},
+          {"id":"failed-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-O0": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-O2": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-bound-sanitized": [
+          {"id":"bound-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"bound-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"bound-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"bound-7","observed":{"status":"trap","words":[]}},
+          {"id":"bound-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-O0": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-O2": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-assigned-sanitized": [
+          {"id":"assigned-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"assigned-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"assigned-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"assigned-7","observed":{"status":"trap","words":[]}},
+          {"id":"assigned-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-O0": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-O2": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-through-sanitized": [
+          {"id":"through-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"through-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"through-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"through-7","observed":{"status":"trap","words":[]}},
+          {"id":"through-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-O0": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-O2": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-inferred_scalar-sanitized": [
+          {"id":"inferred_scalar-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"inferred_scalar-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"inferred_scalar-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"inferred_scalar-7","observed":{"status":"trap","words":[]}},
+          {"id":"inferred_scalar-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-O0": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-O2": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-cast-sanitized": [
+          {"id":"cast-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"cast-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"cast-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"cast-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"cast-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-O0": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-O2": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-domain_wrapped-sanitized": [
+          {"id":"domain_wrapped-0","observed":{"status":"returned","words":[0,0]}},
+          {"id":"domain_wrapped-2","observed":{"status":"returned","words":[0,2]}},
+          {"id":"domain_wrapped-6","observed":{"status":"returned","words":[0,6]}},
+          {"id":"domain_wrapped-7","observed":{"status":"returned","words":[0,7]}},
+          {"id":"domain_wrapped-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-O0": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-O2": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified-sanitized": [
+          {"id":"qualified-0","observed":{"status":"returned","words":[0,1]}},
+          {"id":"qualified-2","observed":{"status":"returned","words":[0,3]}},
+          {"id":"qualified-6","observed":{"status":"returned","words":[0,7]}},
+          {"id":"qualified-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-O0": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-O2": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ],
+        "clean-shared-qualified_err-sanitized": [
+          {"id":"qualified_err-0","observed":{"status":"returned","words":[0,2]}},
+          {"id":"qualified_err-2","observed":{"status":"returned","words":[0,4]}},
+          {"id":"qualified_err-6","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-7","observed":{"status":"trap","words":[]}},
+          {"id":"qualified_err-8","observed":{"status":"trap","words":[]}}
+        ]
+      },
+      "rejections": [
+        {
+          "id": "missing-local-helper",
+          "diagnostic": {
+            "code": "S_NAME",
+            "message": "unknown function missing.Ok",
+            "line": 1,
+            "column": 60,
+            "source": "missing.vive"
+          }
+        },
+        {
+          "id": "qualified-helper-is-not-a-constructor",
+          "diagnostic": {
+            "code": "S_RESULT",
+            "message": "expected an outcome constructor, local or helper call",
+            "line": 1,
+            "column": 76,
+            "source": "entry.vive"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "wrong-private-helper",
+          "admitted": true,
+          "detected": true,
+          "reference": {
+            "words": [
+              0,
+              2
+            ],
+            "ok": true,
+            "inputs": [
+              2
+            ],
+            "fault": null
+          },
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              2
+            ]
+          }
+        }
+      ],
+      "source_state_start": {
+        "commit": "faaeaf2e779f284a159e629cea50d770e8589216",
+        "tree": "da8e37cba7ebc238ea06a4bf3af469b36096cf6f",
+        "tracked_clean": true
+      },
+      "git_base": "faaeaf2e779f284a159e629cea50d770e8589216",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "source_state_end": {
+        "commit": "faaeaf2e779f284a159e629cea50d770e8589216",
+        "tree": "da8e37cba7ebc238ea06a4bf3af469b36096cf6f",
+        "tracked_clean": true
+      },
+      "case_count": 60,
+      "limitations": [
+        "Finite lexical-resolution regression; both roots and call strategies execute independently.",
+        "No new constructor syntax, Core primitive, ABI, resource or token-efficiency claim."
+      ],
+      "sanitizer_execution_stderr_audit": {
+        "case_run_files": 240,
+        "nonempty": [],
+        "scope": "Retained native sanitized case runs only; compiler/export stderr excluded."
+      }
+    }
+  },
+  "limitations": [
+    "Finite regression evidence after lexical-constructor repair; earlier records retain their own source pins.",
+    "Sanitizer execution stderr audited separately; no native-correctness proof or whole-agent claim."
+  ],
+  "freeze_commit": "ae4cbf56"
+}
