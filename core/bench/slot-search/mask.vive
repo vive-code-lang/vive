@@ -1,0 +1,42 @@
+import storage
+
+proc mask_probe in cap:word start:word flags:word via:word bits?:word live?:word ok = bits live err =
+  locals cells:slots<word> view:ref<slots<word>> i:word lane:word flag:word value:word
+  slots.init cells cap ?
+  set i 0
+fill:
+  lt i cap else mask
+  and lane i 63
+  shr flag flags lane
+  and flag flag 1
+  eq flag 0 -> advance store
+store:
+  set value i
+  slots.put cells i value else bad
+advance:
+  add i i 1
+  jump fill
+mask:
+  eq via 0 -> owned shared
+owned:
+  slots.mask bits cells start
+  jump finish
+shared:
+  ref.local view cells
+  eq via 1 -> borrow alias
+borrow:
+  slots.mask bits view start
+  jump close
+alias:
+  slots.mask start view start
+  set bits start
+close:
+  drop view
+finish:
+  slots.len live cells
+  drop cells
+  return ok
+bad:
+  drop cells
+  return err
+end

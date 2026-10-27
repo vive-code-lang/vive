@@ -183,3 +183,86 @@ missing:
   drop map
   return err
 end
+
+# The two traversal stacks stay scoped to the map field of this exact shared set.
+private record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>
+
+proc btree_set_range_all<K:key> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
+  ref.field map set map
+  call btree_range_all<K,word> map inner else refused
+  pack range inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+proc btree_set_range_from<K:key> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
+  ref.field map set map
+  call btree_range_from<K,word> map lower strict inner else refused
+  pack range inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+proc btree_set_range_to<K:key> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
+  ref.field map set map
+  call btree_range_to<K,word> map upper strict inner else refused
+  pack range inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+proc btree_set_range<K:key> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map
+  ref.field map set map
+  call btree_range<K,word> map lower lower_strict upper upper_strict inner else refused
+  pack range inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+proc btree_set_range_next<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map pair:ref<KeyValue<K,word>>
+  ref.field map set map
+  unpack range inner
+  call btree_range_next<K,word> map inner pair else empty
+  ref.field key pair key
+  drop pair
+  pack range inner
+  drop map
+  return ok
+empty:
+  pack range inner
+  drop map
+  return err
+end
+
+proc btree_set_range_next_back<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeRange<K,word>@map pair:ref<KeyValue<K,word>>
+  ref.field map set map
+  unpack range inner
+  call btree_range_next_back<K,word> map inner pair else empty
+  ref.field key pair key
+  drop pair
+  pack range inner
+  drop map
+  return ok
+empty:
+  pack range inner
+  drop map
+  return err
+end

@@ -54,6 +54,8 @@ structure Nominal where
   hostOwned : Bool
   /-- Declared referent type of the required shared view, in this nominal's type parameters. -/
   anchor : Option Ty
+  /-- Visible only inside the module that can pack or unpack the nested position. -/
+  anchorField? : Option String := none
   /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
   constructible : Bool
   fields : List ReadableField
@@ -73,7 +75,8 @@ private def nominal (origin : Option String) (r : Record) : Nominal :=
   let fields := r.fields.filterMap fun f =>
     if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
-    anchor := r.anchor, constructible := r.canOpenFrom origin, fields }
+    anchor := r.anchor, anchorField? := if r.canOpenFrom origin then r.anchorField else none,
+    constructible := r.canOpenFrom origin, fields }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

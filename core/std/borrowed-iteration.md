@@ -10,6 +10,7 @@ Call the constructor with a shared view and keep that view until you drop the it
 | `HashMap<K,V>` | `map_iter` | `next` returns borrowed key and value. `len` counts remaining occupied entries. Physical order depends on the table. [Source](owned_hash_map.vive) |
 | `HashSet<K>` | `set_iter` | `next` returns a borrowed key and skips vacant cells. `len` counts remaining keys. [Source](owned_hash_set.vive) |
 | `BTreeMap<K,V>` | `btree_range_all`, `btree_range_from`, `btree_range_to`, `btree_range` | `btree_range_next` and `btree_range_next_back` meet once and remain exhausted. Each endpoint selects inclusive or exclusive bounds. [Source](btree.vive) |
+| `BTreeSet<K>` | `btree_set_range_all`, `btree_set_range_from`, `btree_set_range_to`, `btree_set_range` | `btree_set_range_next` and `btree_set_range_next_back` borrow resident keys from the same shared set and stay empty after meeting. [Source](btree_set.vive) |
 | `BTreeMap<K,V>` | `btree_read_start`, `btree_read_from` | A forward or reverse walk holds one search path. `btree_read_next` returns the resident binding. `btree_bound` and `btree_set_bound` also return a single borrowed result. [Map](btree.vive) · [Set](btree_set.vive) |
 
 The declaration query reports both the nominal anchor type and the formal's `loanFrom` view. A scoped record requires a live Vive view, so the owning host exporter rejects a freestanding handle to it. The small host fixture exercises a word-only position. Removing the anchor and its view association gives an ordinary control that the exporter accepts. [Declaration query](../design/checked-declarations.md) · [Owning export test](../bench/scoped-records/check_host.py)
@@ -26,6 +27,7 @@ python3 bench/scoped-records/check_host.py
 python3 bench/shared-iteration/check.py --sanitize
 python3 bench/btree-bounds/check.py --sanitize
 python3 bench/btree-bounds/range_check.py --sanitize
+python3 bench/btree-bounds/range_check.py --set --sanitize
 python3 bench/btree-bounds/range_check.py --sanitize --directional
 ```
 
