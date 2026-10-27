@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "nested-transitions-qualified",
+  "phase": "nested-authoring-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -287,33 +287,34 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/resources/nested/transitions/",
-      "surface/authoring/resources/",
+      "surface/authoring/resources/nested/",
+      "surface/tests/resources/nested/replay.py",
       "Surface recovery checkpoint"
     ],
-    "step": "Publish nested-transition holdouts; author an independent equivalent Core resource baseline",
-    "published_checkpoint": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
-    "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+    "step": "Publish qualified authoring comparison; screen contract reuse and factored outcomes",
+    "published_checkpoint": "308c5385d16b9c8713e54db8535dfed7fb34c508",
+    "core_tools_built_from": "cd6136a1edb4cfc7ec5396dd2d34945a11c6181a",
     "verified_this_checkpoint": [
-      "Four original/reversed-arm Clang/GCC cohorts each: 28 Reference /84 native, fourteen source refusals, four trust refusals and admitted force-success mutation",
-      "Source/compiler unchanged from the D29 implementation; Core tools rebuilt at ffa87a6; later pushes retain separate provenance",
-      "161 unit groups pass; unchanged D29/C28 paired check passes; refreshed atlas has 210 pages and 36154 local links",
-      "Source partition: client 629/619 tokens, shared provider 319/315; no qualified Core baseline or whole-agent ratio yet"
+      "Per compiler: hand-Core 42 Reference /126 native; minimal Surface 84 /252, both strategies, O0/O2/sanitizers",
+      "Exact frozen values, events, finalizations, liveness, trust refusals and admitted wrong-owner control; original twelve Surface source refusals",
+      "Two initial Core mutation-harness import failures remain incomplete records",
+      "Exact counted source is checked against qualified Git revisions; 524/515 versus Core 770/776, provider-inclusive ratios 0.774/0.761",
+      "162 unit groups, unchanged D29/C28 paired checks and atlas 211 pages /36324 local links pass"
     ],
     "remaining": [
       "Publish focused evidence/guides with verified board receipt",
-      "Author and qualify direct-Core two-owner control with equivalent input/provider guards, effects and ordinary causes",
-      "Compare cold setup and declared reuse; screen checked reusable contracts and factored copyable outcome products before adding syntax"
+      "Screen checked reusable contracts and factored copyable outcomes; preserve nominal identity, privacy, unchanged report or counted adapter",
+      "Freeze independent accepted/refused cases before extending language admission"
     ],
     "paired_files": "D29/C28 files released; this checkpoint supplements existing semantics without changing either spec or manifest.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "0a2140c",
+    "source_freeze_commit": "ca4136fa (Core); 3a22887f (minimal Surface)",
     "implementation_commits": [
       "f03bcca",
       "c21cbb8"
     ],
-    "qualified_surface_source": "04f7550",
-    "later_upstream_review": "Preserved ef7dd1ee, including JPEG, opt-in System FIFO and unused division-result emission. This resource corpus imports none of those library examples and contains no divmod; exact native evidence stays on ffa87a6 tools."
+    "qualified_surface_source": "67dceb80",
+    "later_upstream_review": "Preserved Core return-checker traversal change 2a405410; rebuilt native and reference tools at cd6136a1 before all current qualification."
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -778,5 +779,22 @@
     "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
     "evidence": "docs/spec/results/surface-nested-transitions.json",
     "semantic_change": false
+  },
+  "nested_authoring": {
+    "status": "qualified-finite-development-task",
+    "source": "67dceb80",
+    "core_tools_built_from": "cd6136a1edb4cfc7ec5396dd2d34945a11c6181a",
+    "evidence": "docs/spec/results/surface-nested-authoring.json",
+    "counts": "docs/spec/results/surface-nested-authoring-source.json",
+    "client_ratios": [
+      0.6805194805194805,
+      0.663659793814433
+    ],
+    "provider_inclusive_ratios": [
+      0.7741046831955923,
+      0.7607699358386801
+    ],
+    "minimum_gate_established": false,
+    "whole_agent_cost": "unmeasured"
   }
 }

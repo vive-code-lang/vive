@@ -4,7 +4,7 @@
 [42-case resource contract](../../../tests/resources/nested/README.md). It was
 written from the observable contract and literal cases, not transformed from
 Surface's emitted Core. The shared provider and independent file observer are
-unchanged. Qualification must precede a source-cost comparison.
+unchanged. The complete qualification and source comparison are now retained below.
 
 The client checks the same input and provider bounds, reads the outer owner
 while the inner owner is live, consumes the inner owner first, and preserves
@@ -25,4 +25,58 @@ the empty exit spelling, retained input words on both exits, and deferring outpu
 publication until all trapping guards had passed. These attempts are not hidden
 whole-agent savings; this study does not measure agent repair cost. The final
 source admits through Core's checker. Reference and native execution results
-will be recorded separately at their actual source and tool revisions.
+retain their actual source and tool revisions below.
+
+
+## Qualified comparison
+
+At source `67dceb80`, using Core tools built at `cd6136a1`, the handwritten
+client passes 42 reference and 126 native observations per compiler. The
+simplified Surface client passes 84 reference and 252 native observations per
+compiler across inline/shared calls. Clang and GCC both cover O0, O2 and
+ASan/UBSan. Both detect an admitted wrong-owner read that preserves the close
+counts but changes the value and event identity. Foreign trust refusals remain
+checked; the Surface replay also retains the original twelve source refusals.
+
+The first two Core runs matched ordinary observations but failed the final
+mutation stage because the harness used an absolute import. They remain failed
+records. The corrected complete replays do not replace or relabel them.
+
+| Complete source | cl100k | o200k |
+| --- | ---: | ---: |
+| Original Surface compiler fixture | 629 | 619 |
+| Simplified Surface client | 524 | 515 |
+| Handwritten Core client | 770 | 776 |
+| Shared provider, counted once per treatment | 319 | 315 |
+
+Simplified Surface/Core ratios are **0.681 / 0.664**, or **0.774 / 0.761** when
+including the shared provider. The original fixture's client ratios are
+0.817 / 0.798. The minimum 2x gate remains unmet. Contracts, comments, helper
+bodies and provider setup are counted; generated Core is never the denominator.
+`minimal.vive` removes the original dead loop and private helper, combines equal
+flow branches and removes an unnecessary initialized temporary. It keeps every
+input/provider guard, cause, event and cleanup obligation in the frozen oracle.
+
+This is one visible development task, not held-out authoring or general
+behavioral equivalence. The earlier original Surface replay retains its older
+source/tool basis. Tokenizers are pinned to tiktoken 0.12.0. No teaching, query,
+repair, compilation, runtime or deployment-size saving is measured here.
+
+[Complete behavior record](../../../../docs/spec/results/surface-nested-authoring.json)
+and [source counts](../../../../docs/spec/results/surface-nested-authoring-source.json)
+are checked against the unchanged literal cases. `count.py` additionally checks
+that counted files match the Git source that actually passed qualification.
+
+```sh
+python3 surface/authoring/resources/nested/qualify.py --lake /path/to/pinned/lake \
+  --cc clang --artifacts /tmp/vive-nested-core --report /tmp/vive-nested-core.json \
+  --core-tools-built-from FULL_BUILD_REVISION
+python3 surface/tests/resources/nested/replay.py --minimal --require-clean-source \
+  --lake /path/to/pinned/lake --cc gcc --artifacts /tmp/vive-nested-minimal \
+  --report /tmp/vive-nested-minimal.json --core-tools-built-from FULL_BUILD_REVISION
+.venv/bin/python surface/authoring/resources/nested/count.py --output /tmp/vive-nested-counts.json
+```
+
+Build Core's `vive`, `nativeC` and `Vive.Values.Declarations` at the recorded
+revision first. Keep tracked source and HEAD unchanged during each replay.
+Use fresh artifact paths; a missing stage or interrupted report never passes.

@@ -116,10 +116,10 @@ The qualified two-owner fixture contains **629 / 619 client tokens** and a
 | Retained edit helper | 31 | 30 |
 | Entry control flow, including guard/loop cases | 227 | 227 |
 
-This is a source screen of one visible test fixture. It has no independently
-qualified two-owner Core authoring baseline yet and establishes no ratio or
-whole-agent gain. Provider setup, agent context and repairs cannot disappear from
-later comparisons. [The record](../../../docs/spec/results/surface-nested-source-partitions.json)
+This historical source screen covered one visible test fixture before an
+independently qualified Core baseline existed. Its partition record establishes
+no ratio or whole-agent gain; the later comparison is linked below. Provider
+setup, agent context and repairs cannot disappear from later comparisons. [The record](../../../docs/spec/results/surface-nested-source-partitions.json)
 comes from `partitions.py` with the pinned tokenizers; whole-client and segmented
 counts are recorded separately.
 
@@ -132,9 +132,25 @@ zero-valued failures, every payload guard and independent copies. Factored tags
 must not require enumerating exponentially many alternatives during compilation.
 These are candidates, not implemented types, syntax or performance results.
 
-First author a concise direct-Core control with the same boundary guards and
-observable policy, then run the frozen oracle on both. Do not use generated Core
-as the cost baseline or add redundant checks merely to enlarge it. Compare cold
+The later [qualified authoring comparison](nested/README.md) now supplies a
+handwritten Core control and a simplified Surface treatment with the same
+observed boundary guards and policy across all 42 literal cases. Do not use
+generated Core as the cost baseline or add redundant checks merely to enlarge it. Compare cold
 setup and declared repeated-use workloads separately. Retain the explicit
 three-cause source and the parked scope sketches as controls. A reusable
 combiner is not permission to choose retry, rollback or cancellation policy.
+
+
+## Qualified two-owner authoring cost
+
+The simplified client uses **524/515** tokens versus handwritten Core's
+**770/776**. Ratios are **0.681/0.664**, or **0.774/0.761** including the shared
+provider once per treatment. Both versions pass the frozen behavior oracle,
+including guarded input/provider failures, zero-valued causes and exact cleanup.
+The original compiler fixture remains a separate control at 629/619 tokens.
+
+[Read the comparison and rerun commands](nested/README.md). The minimum 2x
+source gate and whole-agent gate remain open. Relocating contracts alone cannot
+reduce cold total source; evaluate declared repeated-use workloads separately.
+A product-shaped report changes the public result unless a counted adapter
+preserves the existing contract. Future syntax must retain that distinction.

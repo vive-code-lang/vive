@@ -372,12 +372,25 @@ C compilers exercise physical identity, ordered effects and all ordinary cause
 combinations; a same-nominal wrong-handle mutation admits but is detected. The
 original one-owner sources and oracles remain controls. See [S-OWNER-006](spec/SPEC.md#s-owner-006).
 
-Next extend independent nested-transition/continuation witnesses, then compare
-compact resource-policy authoring with equivalent hand-authored Core. Include
+Nested-transition/continuation holdouts and the [independent authoring
+comparison](authoring/resources/nested/README.md) now pass. The simplified
+Surface/Core client ratios are 0.681/0.664, or 0.774/0.761 with the shared provider;
+the minimum 2x target remains unmet. Continue checked reusable contract and
+factored copyable-outcome experiments. Include
 provider declarations and diagnostic repair context; retain zero-valued causes,
 refused acquisition and modeled-trap behavior. Do not infer a 2x win from wider
 expressiveness or generated Core verbosity. General `using`, cancellation,
 borrowed graphs and broader RP profiles still need their own contracts and gates.
+
+Before adding imports, define canonical nominal identity, qualification/aliases,
+public/private visibility, dependency-sensitive summaries/edits, diagnostic source
+paths and a bounded loading/inference budget. Textual inclusion is not module
+semantics. Relocating declarations cannot count as a cold-source reduction; freeze
+explicit reuse counts and give Core its ordinary imports/helpers too. Before
+adding a product of outcomes, preserve role identities and zero failures without
+exponential source/checker expansion. A changed public report needs an explicitly
+counted adapter when compared with the existing four-word report. Screen syntax
+against these obligations before freezing an implementation choice.
 
 ### Concrete next Core boundaries
 

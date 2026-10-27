@@ -22,32 +22,35 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published D29/C28 checkpoint: `ffa87a6`. Its 42-case nested-owner corpus and six
-join holdouts remain qualified with their original Core tool basis and failed
-attempts kept distinct. Shared paired files are released; neither specification
-nor the compatibility manifest changes in this follow-up.
+The D29/C28 two-owner implementation and later transition holdouts are published
+through `308c5385`. The next checkpoint qualifies an independent handwritten Core
+control and a simpler equivalent Surface client; compiler semantics, paired specs
+and the shared manifest remain unchanged.
 
-Fourteen later nested-transition histories were frozen at `0a2140c`. At Surface
-`04f7550`, Core tools rebuilt at `ffa87a6` pass 28 reference /84 native observations
-for each original/reversed-arm and Clang/GCC cohort. Each retains fourteen source
-refusals, four trust refusals and an admitted mutation that wrongly turns retained
-error zero into success. Both selected owner types settle inner before outer;
-post-join and returned-payload traps preserve exact cleanup and unpublished outputs.
-Read [the guide](tests/resources/nested/transitions/README.md) and
-[the complete evidence](../docs/spec/results/surface-nested-transitions.json).
+At source `67dceb80`, tools rebuilt at `cd6136a1` include Jeff's `2a405410`
+return-checker change. Core passes 42 reference /126 native observations per
+compiler; Surface passes 84 /252 across inline/shared calls. Clang/GCC exercise
+O0/O2/sanitizers, exact file events and cleanup, trust refusals and an admitted
+wrong-owner mutation. The original twelve Surface source refusals remain checked.
+Two initial Core runs failed only at the mutation harness's absolute import and
+remain incomplete records, alongside the later complete successes.
+All 162 unit groups, unchanged D29/C28 paired checks and 211 atlas pages /36,324
+local links pass. No reader assets changed; the prior D29 browser run remains
+separate evidence.
 
-No compiler change was needed for these holdouts. All 161 unit groups and the
-paired check pass; the refreshed atlas has 210 pages /36,154 local links. Publish
-with a verified board receipt. Continue the independent direct-Core authoring control afterward;
-a checkpoint does not end autonomous development.
+Read [the qualified authoring comparison](authoring/resources/nested/README.md).
+Simplified Surface uses 524/515 tokens versus handwritten Core 770/776: ratios
+0.681/0.664, or 0.774/0.761 with shared provider setup. This visible finite task
+still misses the minimum 2x gate; whole-agent costs remain unmeasured. The
+original dead-loop/helper fixture is retained at 629/619 tokens and keeps its
+older execution provenance. Do not use generated Core as an authoring baseline.
 
-The source screen counts 629/619 client tokens and 319/315 provider tokens. It
-has no equivalent two-owner Core baseline or whole-agent result yet. Contracts
-and complete error composition dominate this fixture; screen reusable checked
-contracts and factored copyable outcome products without hiding setup or losing
-causes. Keep the earlier scope-syntax negative result. Broader call shapes such
-as HeapRootEdit plus owning item and the one-task FIFO progress hook have separate
-integration limits recorded in PLAN.md. Neither is admitted automatically here.
+Continue checked contract reuse and factored copyable-outcome studies. Count
+cold setup and declared reuse independently. Preserve the existing public report
+or count its adapter; a product representation is not the same API by default.
+Retain the earlier scope-syntax negative result. Wider owning call shapes and the
+one-task FIFO progress hook retain separate limits in PLAN.md. Publish focused
+changes with a verified board receipt, then resume the next authorized slice.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
