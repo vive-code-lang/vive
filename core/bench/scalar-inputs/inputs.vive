@@ -90,3 +90,21 @@ proc byte_alias in data:mutbytes value:word out?:word ok = out err =
   call put_byte data value value out ?
   return ok
 end
+
+private record WordPair first:word second:word
+
+private proc unpack_pair in input:word width:word out?:word ok = out err =
+  locals pair:WordPair a:word b:word
+  set a input
+  set b width
+  pack pair a b
+  unpack pair a b
+  lt 0 a ?
+  add out a b
+  return ok
+end
+
+proc record_words in input:word out?:word ok = out err =
+  call unpack_pair input 32 out ?
+  return ok
+end

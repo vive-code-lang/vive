@@ -21,6 +21,7 @@ observations = [
     ("repeated", 0, None), ("repeated", 17, 1), ("integer", 1, 0),
     ("integer", 2**64-1, 1), ("looped", 35, 0), ("float_bits", 0x40000000, 0x40800000),
     ("float_bits", 2**32, None),
+    ("record_words", 0, None), ("record_words", 17, 49), ("record_words", 2**64-1, 31),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -38,7 +39,7 @@ for value in (0, 4, 5, 6, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias"):
+    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_words"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -59,6 +60,9 @@ with tempfile.TemporaryDirectory() as scratch:
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
+    path.write_text(SOURCE.read_text().replace("unpack pair a b", "unpack pair width b\n  set a width"))
+    result = invoke("export", path, "record_words", "vive_test")
+    assert result.returncode == 1 and "'unpack_pair.width' may write back" in result.stderr, result.stderr
     path.write_text(SOURCE.read_text().replace("bytes.load out data at ?", "bytes.load at data at ?\n  set out at"))
     result = invoke("export", path, "byte_alias", "vive_test")
     assert result.returncode == 1 and "'put_byte.at' may write back" in result.stderr, result.stderr
