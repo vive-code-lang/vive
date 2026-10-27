@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.24 / contract 23.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c56c72a921101079db6c1da5c8daeb65ddab2f1c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.24 / contract 23.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d38b275c97830ac31c45098d4916dced78fe826`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1068,4 +1068,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Optimize/Constants.lean](../Vive/Optimize/Constants.lean) |
 | [core/bench/value-syntax/README.md](../bench/value-syntax/README.md) |
 | [core/bench/value-syntax/word_or.py](../bench/value-syntax/word_or.py) |
+| [core/bench/bit-reader/check_le.py](../bench/bit-reader/check_le.py) |
+| [core/bench/byte-ranges/README.md](../bench/byte-ranges/README.md) |
+| [core/bench/byte-ranges/Reference.lean](../bench/byte-ranges/Reference.lean) |
+| [core/bench/byte-ranges/check.py](../bench/byte-ranges/check.py) |
+| [core/bench/byte-ranges/host.c](../bench/byte-ranges/host.c) |
+| [core/bench/byte-ranges/ranges.vive](../bench/byte-ranges/ranges.vive) |
+| [core/std/README.md](../std/README.md) |
+| [core/std/bit_reader_le.vive](../std/bit_reader_le.vive) |
+| [core/std/byte_ranges.vive](../std/byte_ranges.vive) |
+| [core/std/crc32.vive](../std/crc32.vive) |
 <!-- sources:end -->

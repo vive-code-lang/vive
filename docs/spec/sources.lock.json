@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c56c72a921101079db6c1da5c8daeb65ddab2f1c",
+  "reviewed_commit": "7d38b275c97830ac31c45098d4916dced78fe826",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -656,7 +656,37 @@
     },
     {
       "path": "core/bench/value-syntax/word_or.py"
+    },
+    {
+      "path": "core/bench/bit-reader/check_le.py"
+    },
+    {
+      "path": "core/bench/byte-ranges/README.md"
+    },
+    {
+      "path": "core/bench/byte-ranges/Reference.lean"
+    },
+    {
+      "path": "core/bench/byte-ranges/check.py"
+    },
+    {
+      "path": "core/bench/byte-ranges/host.c"
+    },
+    {
+      "path": "core/bench/byte-ranges/ranges.vive"
+    },
+    {
+      "path": "core/std/README.md"
+    },
+    {
+      "path": "core/std/bit_reader_le.vive"
+    },
+    {
+      "path": "core/std/byte_ranges.vive"
+    },
+    {
+      "path": "core/std/crc32.vive"
     }
   ],
-  "review_reason": "Reviewed the 15 OR source postimages in c56c72a9, preserving the qualified ee7857 Core tree and incoming public 872ea0c9 Surface state. System and typed storage add full-u64 bitwise OR; the parser arm remains in Check/Resolve, not the full ownership checker. D24/C23 records this additive VC-001 source admission; existing valid Core semantics, Surface syntax/lowering and host ABI contracts stay unchanged. WordNarrow requires both operands below 2^32, while private low-word OR selection depends on upper-bit-insensitive uses and leaves formals full width. Preserve all 215 prior source-row objects/order, all 65 fixture records and incoming Surface/owner metadata; append only Constants.lean, value-syntax README and word_or.py for 218 sources. Original and focused compiler/native qualification retain their source scopes. This companion runs metadata refresh, generation and checks only."
+  "review_reason": "Reviewed all ten byte-range, LSB-first bit-reader and reflected CRC32 source/doc/check postimages in 7d38b275, preserving distinct byte-range and LSB/CRC donor ancestry on public da3702e5. Include the published four-path B-tree child-split median routing change: duplicate refusal and left/right descent retain their contracts. byte_move validates both complete ranges before writing and supports overlap; byte_fill validates its value and slice; bounded LSB reads preserve cursor/output on refusal and CRC32 accepts incremental reflected state. These are ordinary library procedures using existing Core operations, including already-published OR; they add no language admission rule or Surface syntax/lowering. Preserve D24/C23, all 218 prior source-row objects/order, all 65 fixture records and incoming Surface/owner/OR metadata; append only the ten named incoming paths for 228 sources. Historical source-specific qualification stays separate, including the reported byte-move overlap regression of 68-73x; no new performance or compiler-refinement claim. This companion runs metadata refresh, generation and checks only."
 }
