@@ -48,6 +48,7 @@ def compare(cli,stock,temp,name,stream,expected=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--compiler-revision',help='Git revision used to build the Core compiler for this run')
     p.add_argument('--out',type=Path,required=True);p.add_argument('--reference',type=Path,required=True)
     p.add_argument('--native-c',type=Path,default=ROOT/'core/.lake/build/bin/nativeC')
     p.add_argument('--sanitize',action='store_true');p.add_argument('--results',type=Path)
@@ -99,7 +100,7 @@ def main():
         denied=run(cli,'decode',packet,alias,check=False)
         expect_refusal(denied,1,'invalid lossless WebP input or I/O failure')
         assert packet.read_bytes()==good
-    record={'ffmpeg_revision':PIN,'ffmpeg_release':'8.1.1','core_revision':'fc5d5d5307b5efda65744ae73528238c06740a34',
+    record={'ffmpeg_revision':PIN,'ffmpeg_release':'8.1.1','core_revision':args.compiler_revision,
             'pillow':PIL.__version__,'libwebp':features.version('webp'),'sanitizers':args.sanitize,'raw_rgba_bytes':total,
             'fate':fate,'fate_targets':TARGETS,'fate_native_argb_compared':True,'direct_encoding_cases':len(direct),'libwebp_encoding_cases':len(external),
             'libwebp_encoding':{'dimensions':shapes,'methods':methods,'exact':True,'patterns':['palette','gradient','noise','smooth','tiles','transparent']},

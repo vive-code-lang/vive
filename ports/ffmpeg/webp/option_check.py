@@ -44,6 +44,7 @@ def image_chunk(stream):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--compiler-revision',help='Git revision used to build the Core compiler for this run')
     p.add_argument('--cli',type=Path,required=True);p.add_argument('--reference',type=Path,required=True)
     p.add_argument('--results',type=Path)
     args=p.parse_args();cli=args.cli.resolve();stock=args.reference.resolve()/'stock-enc/ffmpeg'
@@ -106,7 +107,7 @@ def main():
                 refused(failure,1,'invalid lossless WebP input or I/O failure')
                 assert not failure.stdout and ours.read_bytes()==b'keep'
     record={'ffmpeg_release':'8.1.1','ffmpeg_revision':PIN,'libwebp_release':'1.6.0','libwebp_revision':LIBWEBP,
-            'core_revision':'fc5d5d5307b5efda65744ae73528238c06740a34','stock_cli_one_frame':named,
+            'core_revision':args.compiler_revision,'stock_cli_one_frame':named,
             'raw_layout_exact_rgba_bytes':layout_counts,'public_dimension_boundary':native_edges,
             'gradient_71x37':status,'invalid_raw_preserved':['short','long','short palette','unknown layout']}
     if args.results: args.results.write_text(json.dumps(record,indent=2)+'\n')

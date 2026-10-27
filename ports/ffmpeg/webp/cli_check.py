@@ -22,6 +22,7 @@ def invoke(exe,args,data=None,check=True):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compiler-revision',help='Git revision used to build the Core compiler for this run')
     parser.add_argument('--app',required=True,type=Path);parser.add_argument('--reference',required=True,type=Path)
     parser.add_argument('--results',type=Path)
     args=parser.parse_args();app=args.app.resolve();root=args.reference.resolve();stock=root/'stock-enc/ffmpeg'
@@ -133,7 +134,7 @@ def main():
         else:
             refused(closed,1,'invalid or unsupported image')
         negative+=['source-output-alias','closed-output-pipe']
-    result={'ffmpeg_revision':PIN,'libwebp_revision':LIBWEBP,'core_revision':'fc5d5d5307b5efda65744ae73528238c06740a34',
+    result={'ffmpeg_revision':PIN,'libwebp_revision':LIBWEBP,'core_revision':args.compiler_revision,
             'registered_decode_comparisons':len(modes),'decode_rgba_or_native_bytes_total':sum(a['raw_bytes'] for a in modes),
             'fate_assets':FATE,'decode_input_modes':sorted({r['source'] for r in modes}),'decode_raw_formats':sorted({r['format'] for r in modes}),
             'registered_encoded_layout_codec_mux_comparisons':len(encodes),'encoder_input_layouts':sorted({r['raw'] for r in encodes}),
