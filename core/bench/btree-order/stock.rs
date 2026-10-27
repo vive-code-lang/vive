@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(not(vive_clock))]
 use std::io::{self, BufRead};
 
 struct Scheduled {
@@ -31,6 +32,7 @@ impl Ord for Scheduled {
 
 fn fold(h: &mut u64, x: u64) { *h = h.wrapping_mul(33).wrapping_add(x); }
 
+#[cfg(not(vive_clock))]
 fn set(n: u64, query: u64) -> u64 {
     let mut tree = BTreeSet::new();
     let mut h = 7;
@@ -44,6 +46,7 @@ fn set(n: u64, query: u64) -> u64 {
     h
 }
 
+#[cfg(not(vive_clock))]
 fn map(n: u64, query: u64) -> u64 {
     let mut tree = BTreeMap::new();
     let mut h = 7;
@@ -65,13 +68,116 @@ fn map(n: u64, query: u64) -> u64 {
     h
 }
 
+type Ready = BTreeMap<Scheduled,Scheduled>;
+
+fn build(n:u64,shape:u64) -> Ready {
+    let mut tree = BTreeMap::new();
+    for i in 0..n {
+        let rank = if shape & 1 == 0 { i } else { n-1-i };
+        assert!(tree.insert(Scheduled::new(rank,100), Scheduled::new(rank,200)).is_none());
+    }
+    tree
+}
+
+fn visit_recover(tree: &mut Ready, query:u64, mode:u64, h:&mut u64) {
+    let incoming = Scheduled::new(query,1000);
+    if let Some((resident,_)) = tree.get_key_value(&incoming) {
+        fold(h, *resident.payload);
+        let current = tree.get_mut(&incoming).unwrap();
+        incoming.finish(h);
+        if mode & 1 != 0 {
+            std::mem::replace(current,Scheduled::new(query.wrapping_add(1),1999)).finish(h);
+        }
+    } else {
+        fold(h, *incoming.payload);
+        if mode & 1 != 0 {
+            assert!(tree.insert(incoming,Scheduled::new(query.wrapping_add(1),1999)).is_none());
+        } else {
+            incoming.finish(h);
+        }
+    }
+}
+
+// Stock entry consumes an equal incoming key. This one-search control keeps
+// the two scalar observations the workload needs before handing the key over.
+fn visit_entry(tree: &mut Ready, query:u64, mode:u64, h:&mut u64) {
+    use std::collections::btree_map::Entry;
+    let incoming = Scheduled::new(query,1000);
+    let kept = (incoming.rank,*incoming.payload);
+    match tree.entry(incoming) {
+        Entry::Occupied(mut pos) => {
+            fold(h,*pos.key().payload);
+            fold(h,kept.0);
+            fold(h,kept.1);
+            if mode & 1 != 0 { pos.insert(Scheduled::new(query.wrapping_add(1),1999)).finish(h); }
+        }
+        Entry::Vacant(pos) => {
+            fold(h,*pos.key().payload);
+            if mode & 1 != 0 { pos.insert(Scheduled::new(query.wrapping_add(1),1999)); }
+            else { pos.into_key().finish(h); }
+        }
+    }
+}
+
+fn drain(mut tree:Ready,mut h:u64)->u64 {
+    while let Some((key,value))=tree.pop_first() {
+        key.finish(&mut h);
+        value.finish(&mut h);
+    }
+    h
+}
+
+#[cfg(not(vive_clock))]
+fn recovered(n:u64,query:u64,mode:u64,shape:u64,visit:impl Fn(&mut Ready,u64,u64,&mut u64))->u64 {
+    let mut tree=build(n,shape);
+    let mut h=7;
+    visit(&mut tree,query,mode,&mut h);
+    drain(tree,h)
+}
+
+#[cfg(vive_clock)]
+fn many(n:u64,mode:u64,visit:impl Fn(&mut Ready,u64,u64,&mut u64))->u64 {
+    let shape=mode&1;
+    let mut tree=build(n,shape);
+    let mut h=7;
+    if mode>>1 != 0 {
+        let (mut q,step) = if shape==0 { (0u64,1u64) } else { (109,2654435761) };
+        for i in 0..n {
+            let mut key = q & (n-1);
+            if mode>>1==2 || (mode>>1==3 && i&1!=0) { key+=n; }
+            visit(&mut tree,key,1,&mut h);
+            q=q.wrapping_add(step);
+        }
+    }
+    drain(tree,h)
+}
+
+#[cfg(vive_clock)]
+#[no_mangle]
+pub extern "C" fn run_entry_recover(n:u64,mode:u64,out:&mut u64)->bool {
+    *out=many(n,mode,visit_recover); true
+}
+
+#[cfg(vive_clock)]
+#[no_mangle]
+pub extern "C" fn run_stock_entry(n:u64,mode:u64,out:&mut u64)->bool {
+    *out=many(n,mode,visit_entry); true
+}
+
+#[cfg(not(vive_clock))]
 fn main() {
-    let is_map = std::env::args().nth(1).unwrap() == "map";
+    let kind = std::env::args().nth(1).unwrap();
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         let mut fields = line.split_whitespace().map(|x| x.parse().unwrap());
         let n = fields.next().unwrap();
         let q = fields.next().unwrap();
-        println!("{}", if is_map { map(n,q) } else { set(n,q) });
+        println!("{}", match kind.as_str() {
+            "map" => map(n,q),
+            "set" => set(n,q),
+            "recover" => recovered(n,q,fields.next().unwrap(),fields.next().unwrap(),visit_recover),
+            "entry" => recovered(n,q,fields.next().unwrap(),fields.next().unwrap(),visit_entry),
+            _ => unreachable!(),
+        });
     }
 }
