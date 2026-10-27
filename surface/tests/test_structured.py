@@ -1,0 +1,91 @@
+"""Closed nominal outcome source contracts and bounded payload diagnostics."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from compiler.frontend import Checked, Diagnostic, Emitter, compile_source
+from compiler.shared import emit_shared
+
+PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
+SUMS = 'sum S { Ready, One(N), Two(N,E) } sum T { Ready, One(N), Two(N,E) } '
+
+
+class StructuredContracts(unittest.TestCase):
+    def rejected(self, source, code):
+        with self.assertRaises(Diagnostic) as caught:
+            Checked(PREFIX + source)
+        self.assertEqual(caught.exception.code, code)
+        self.assertGreater(caught.exception.token.column, 0)
+
+    def test_declarations_and_payload_limits(self):
+        for decl, code in [
+            ('sum S {}', 'S_UNSUPPORTED'),
+            ('sum S { A, A }', 'S_DUPLICATE'),
+            ('sum S { A(N,N,N) }', 'S_UNSUPPORTED'),
+            ('sum S[T] { A(T) }', 'S_UNSUPPORTED'),
+            ('sum S { A(Missing) }', 'S_TYPE'),
+            ('sum S { A(S) }', 'S_UNSUPPORTED'),
+            ('sum S { A(Result[N,E]) }', 'S_UNSUPPORTED'),
+            ('sum S { A } sum S { B }', 'S_DUPLICATE'),
+        ]:
+            with self.subTest(decl=decl):
+                self.rejected(decl + 'pub f()->N{return 0;}', code)
+
+    def test_exact_nominal_and_constructor_contracts(self):
+        for body, code in [
+            ('pub f()->S{r:T:=Ready();return r;}', 'S_TYPE'),
+            ('pub f()->S{r:=Ready();return r;}', 'S_INFERENCE'),
+            ('pub f()->S{return One();}', 'S_ARITY'),
+            ('pub f()->S{return Two(0);}', 'S_ARITY'),
+            ('pub f()->S{return Ready(0);}', 'S_ARITY'),
+            ('pub f()->S{return Two(0,0);}', 'S_CONSTANT'),
+            ('pub f()->S{return Two(true,20);}', 'S_TYPE'),
+            ('pub f()->S{return Err(20);}', 'S_TYPE'),
+            ('pub f()->S{return 0;}', 'S_RESULT'),
+            ('pub f(s:S)->N{return 0;}', 'S_UNSUPPORTED'),
+            ('pub f()->Result[S,E]{return Ok(0);}', 'S_UNSUPPORTED'),
+            ('g()->S{return Ready();} pub f()->N{return g();}', 'S_UNSUPPORTED'),
+            ('pub f()->S{r:S:=Ready();r=0;return r;}', 'S_RESULT'),
+            ('pub f()->S{return f();}', 'S_UNSUPPORTED'),
+        ]:
+            with self.subTest(body=body):
+                self.rejected(SUMS + body, code)
+
+    def test_exhaustive_patterns_and_binding_scope(self):
+        arms = ['Ready=>{return 0;} One(v)=>{return v;}',
+                'Ready=>{return 0;} One(v)=>{return v;} Two(v)=>{return v;}',
+                'Ready=>{return 0;} One(v)=>{return v;} Two(v,v)=>{return v;}',
+                'Ready=>{return 0;} One(v)=>{return v;} Two(v,e)=>{return e;}',
+                'Ready=>{return 0;} One(v)=>{return v;} Two(v,e)=>{return v;} Ready=>{return 0;}',
+                'Missing=>{return 0;} One(v)=>{return v;} Two(v,e)=>{return v;}']
+        for body, code in zip(arms, ('S_MATCH','S_MATCH','S_DUPLICATE','S_TYPE','S_MATCH','S_MATCH')):
+            with self.subTest(body=body):
+                self.rejected(SUMS + 'pub f()->N{r:S:=Ready();match r{'+body+'}}', code)
+        self.rejected(SUMS + 'pub f()->N{r:S:=Ready();match r{Ready=>{} One(v)=>{} Two(v,e)=>{}}return v;}', 'S_NAME')
+
+    def test_closed_api_tracks_nominal_tags_order_and_payloads(self):
+        source = PREFIX + SUMS + 'pub f()->S{return Ready();}'
+        api = Checked(source).api('f')
+        self.assertEqual(api['functions']['f']['result'], 'S')
+        self.assertEqual(api['sums'], {'S': [['Ready', []], ['One', ['N']], ['Two', ['N','E']]]})
+        self.assertEqual(api['domains'], {'N': [0,10], 'E': [20,21]})
+        self.assertEqual(api, Checked(source.replace('return Ready()', 'return Two(0,20)')).api('f'))
+        for changed in (source.replace('Ready, One(N)', 'One(N), Ready'), source.replace('Two(N,E)', 'Two(E,N)'), source.replace('->S', '->T')):
+            self.assertNotEqual(api['fingerprint'], Checked(changed).api('f')['fingerprint'])
+
+    def test_corpus_lowers_with_each_width_and_strategy(self):
+        source = (Path(__file__).parent / 'structured/outcomes.vive').read_text()
+        checked = Checked(source)
+        for name, fn in checked.functions.items():
+            if fn.public:
+                Emitter(checked).program_export(name)
+                emit_shared(checked, name)
+        compile_source(source, 'scalar', [True])
+        # A one-alternative nullary type needs a tag, no fictitious payload.
+        source = PREFIX + 'sum Single{Done} pub f()->Single{return Done();}'
+        Emitter(Checked(source)).program_export('f')
+
+    def test_constructor_names_stay_contextual(self):
+        Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->N{x:=Ready(3);return x;}')
+        Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->S{return One(Ready(3));}')

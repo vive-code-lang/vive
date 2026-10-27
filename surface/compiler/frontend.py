@@ -104,8 +104,17 @@ class Binding:
     type: Type
 
 
+class OutcomeType:
+    @property
+    def width(self):
+        return 1 + max(len(types) for _, types in self.variants())
+
+    def payloads(self, tag):
+        return dict(self.variants()).get(tag)
+
+
 @dataclass(frozen=True)
-class ResultType:
+class ResultType(OutcomeType):
     ok: str
     err: str
 
@@ -115,6 +124,24 @@ class ResultType:
     def __str__(self):
         return f'Result[{self.ok},{self.err}]'
 
+    def variants(self):
+        return (('Ok', (self.ok,)), ('Err', (self.err,)))
+
+
+@dataclass(frozen=True)
+class SumType(OutcomeType):
+    name: str
+    alternatives: tuple
+
+    def variants(self):
+        return self.alternatives
+
+    def api(self):
+        return self.name
+
+    def __str__(self):
+        return self.name
+
 
 @dataclass
 class Function:
@@ -122,7 +149,7 @@ class Function:
     token: Token
     public: bool
     params: list
-    result: str | ResultType
+    result: str | OutcomeType
     body: list
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
@@ -136,6 +163,8 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 class Parser:
     def __init__(self, source):
         self.tokens, self.pos, self.depth = lex(source), 0, 0
+        self.sums = {}
+        self.sum_tokens = {}
 
     @property
     def token(self):
@@ -204,6 +233,30 @@ class Parser:
                     fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..4294967295', name)
                 obj = (low, high)
                 target = domains
+            elif self.accept('sum'):
+                name = self.name()
+                self.sum_tokens[name.text] = name
+                if self.token.text == '[':
+                    fail('S_UNSUPPORTED', 'generic sums are outside scalar-0', self.token)
+                self.take('{'); variants = []
+                while self.token.text != '}':
+                    tag = self.name(); payloads = []
+                    if any(v == tag.text for v, _ in variants):
+                        fail('S_DUPLICATE', 'duplicate outcome alternative', tag)
+                    if self.accept('('):
+                        payloads.append(self.type_name())
+                        while self.accept(','):
+                            payloads.append(self.type_name())
+                        self.take(')')
+                    if len(payloads) > 2:
+                        fail('S_UNSUPPORTED', 'scalar-0 admits at most two payloads per named alternative', tag)
+                    variants.append((tag.text, tuple(payloads)))
+                    if not self.accept(','):
+                        break
+                self.take('}')
+                if not variants:
+                    fail('S_UNSUPPORTED', 'empty sums are outside scalar-0', name)
+                obj = SumType(name.text, tuple(variants)); target = self.sums
             else:
                 if self.token.text in RESERVED:
                     fail('S_UNSUPPORTED', 'declaration is outside scalar-0', self.token)
@@ -259,10 +312,14 @@ class Parser:
             value = self.expression(); self.take('{'); arms = []
             while self.token.text != '}':
                 tag = self.name()
-                if tag.text not in ('Ok', 'Err'):
-                    fail('S_MATCH', 'scalar Result match requires Ok and Err arms', tag)
-                self.take('('); payload = self.name(); self.take(')'); self.take('=>')
-                arms.append(Node('arm', tag, value=payload, children=self.block()))
+                payloads = []
+                if self.accept('('):
+                    payloads.append(self.name())
+                    while self.accept(','):
+                        payloads.append(self.name())
+                    self.take(')')
+                self.take('=>')
+                arms.append(Node('arm', tag, value=payloads, children=self.block()))
             self.take('}')
             return Node('match', token, value=arms, children=[value])
         if self.accept('if'):
@@ -338,13 +395,20 @@ class Parser:
 class Checked:
     def __init__(self, source):
         self.source = source
-        self.module, self.domains, self.functions = Parser(source).parse()
+        parser = Parser(source)
+        self.module, self.domains, self.functions = parser.parse()
+        self.sums = parser.sums
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
+        self.constructor_names = {'Ok', 'Err'}
+        for kind in self.sums.values():
+            for tag, payloads in kind.variants():
+                self.constructor_names.add(tag)
+                for payload in payloads:
+                    self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
-            for kind in ((fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,)):
-                self.named_type(kind, fn.token)
+            fn.result = self.named_type(fn.result, fn.token).name
             for _, kind in fn.params:
-                fn.parameter_types.append(self.named_type(kind.text, kind) if kind else Type())
+                fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
         for fn in self.functions.values():
             self.current = fn
             scope = {}
@@ -392,8 +456,17 @@ class Checked:
 
     def named_type(self, name, token):
         if isinstance(name, ResultType):
-            self.named_type(name.ok, token); self.named_type(name.err, token)
+            self.scalar_type(name.ok, token); self.scalar_type(name.err, token)
             return Type(name)
+        if isinstance(name, SumType):
+            return Type(name)
+        if name in self.sums:
+            return Type(self.sums[name])
+        return self.scalar_type(name, token)
+
+    def scalar_type(self, name, token):
+        if isinstance(name, OutcomeType) or name in self.sums:
+            fail('S_UNSUPPORTED', 'outcome parameters and nested payloads are outside scalar-0', token)
         if name != 'Bool' and name not in self.domains:
             fail('S_TYPE', f'unknown type {name}', token)
         return Type(name)
@@ -410,7 +483,7 @@ class Checked:
         self.nodes.append(node)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
-            if isinstance(node.binding.type.root().name, ResultType):
+            if isinstance(node.binding.type.root().name, OutcomeType):
                 fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
             unify(node.type, node.binding.type, node.token)
         elif node.kind == 'bool':
@@ -446,7 +519,7 @@ class Checked:
                 fn = self.functions.get(node.value)
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
-                if isinstance(fn.result, ResultType):
+                if isinstance(fn.result, OutcomeType):
                     fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
                 self.call_arguments(node, fn)
                 unify(node.type, Type(fn.result), node.token)
@@ -467,40 +540,43 @@ class Checked:
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
-        elif node.kind == 'call' and node.value in ('Ok', 'Err') and expected is not None:
-            if len(node.children) != 1:
-                fail('S_ARITY', 'Result constructor expects one payload', node.token)
-            payload = node.children[0]
-            self.expression(payload, scopes)
-            unify(payload.type, Type(expected.ok if node.value == 'Ok' else expected.err), payload.token)
-            self.stored.append(payload)
+        elif node.kind == 'call' and expected is not None and expected.payloads(node.value) is not None:
+            payloads = expected.payloads(node.value)
+            if len(node.children) != len(payloads):
+                fail('S_ARITY', f'{node.value} expects {len(payloads)} payloads', node.token)
+            for payload, kind in zip(node.children, payloads):
+                self.expression(payload, scopes)
+                unify(payload.type, Type(kind), payload.token)
+                self.stored.append(payload)
             node.kind = 'result'; kind = expected
         elif node.kind == 'call':
             fn = self.functions.get(node.value)
             if fn is None:
-                if node.value in ('Ok', 'Err'):
-                    fail('S_INFERENCE', 'Result constructor needs an explicit Result contract', node.token)
+                if node.value in self.constructor_names:
+                    if expected is not None:
+                        fail('S_TYPE', f'{node.value} is not an alternative of {expected}', node.token)
+                    fail('S_INFERENCE', 'outcome constructor needs an explicit matching contract', node.token)
                 fail('S_NAME', f'unknown function {node.value}', node.token)
             kind = fn.result
-            if isinstance(kind, ResultType):
+            if isinstance(kind, OutcomeType):
                 for arg in node.children:
                     self.expression(arg, scopes)
                 self.call_arguments(node, fn)
         else:
             kind = None
-        if not isinstance(kind, ResultType):
-            fail('S_RESULT', 'expected a Result constructor, local or helper call', node.token)
+        if not isinstance(kind, OutcomeType):
+            fail('S_RESULT', 'expected an outcome constructor, local or helper call', node.token)
         if expected is not None and kind != expected:
-            fail('S_TYPE', 'Result payload contracts must match exactly', node.token)
+            fail('S_TYPE', f'outcome contracts must match exactly: expected {expected}, found {kind}', node.token)
         node.type = Type(kind)
         return kind
 
     def is_result_value(self, node, scopes):
         if node.kind == 'name':
-            return isinstance(self.lookup(scopes, node).type.root().name, ResultType)
+            return isinstance(self.lookup(scopes, node).type.root().name, OutcomeType)
         if node.kind == 'call':
             fn = self.functions.get(node.value)
-            return isinstance(fn.result, ResultType) if fn else node.value in ('Ok', 'Err')
+            return isinstance(fn.result, OutcomeType) if fn else node.value in self.constructor_names
         return False
 
     def statements(self, statements, scopes, loop_depth, reuse_scope=False):
@@ -519,10 +595,10 @@ class Checked:
                 else:
                     node.binding = self.lookup(scopes, node)
                 expected = node.binding.type.root().name
-                if isinstance(expected, ResultType) or self.is_result_value(value, scopes):
-                    if node.kind == 'assign' and not isinstance(expected, ResultType):
+                if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
+                    if node.kind == 'assign' and not isinstance(expected, OutcomeType):
                         fail('S_TYPE', 'cannot assign a Result to a scalar binding', node.token)
-                    self.result_value(value, scopes, expected if isinstance(expected, ResultType) else None)
+                    self.result_value(value, scopes, expected if isinstance(expected, OutcomeType) else None)
                 else:
                     self.expression(value, scopes)
                 unify(node.binding.type, value.type, node.token); self.stored.append(value)
@@ -531,7 +607,7 @@ class Checked:
                     self.current.bindings.append(node.binding)
             elif node.kind == 'return':
                 value = node.children[0]; kind = self.current.result
-                if isinstance(kind, ResultType):
+                if isinstance(kind, OutcomeType):
                     self.result_value(value, scopes, kind)
                     terminal = True
                     continue
@@ -546,25 +622,35 @@ class Checked:
                 terminal = a and b
             elif node.kind == 'match':
                 value = node.children[0]
-                if value.kind == 'call' and value.value not in self.functions and value.value not in ('Ok', 'Err'):
+                if value.kind == 'call' and value.value not in self.functions and value.value not in self.constructor_names:
                     fail('S_NAME', f'unknown function {value.value}', value.token)
                 if not self.is_result_value(value, scopes):
                     fail('S_MATCH', 'match requires a Result local or helper call', value.token)
                 result_kind = self.result_value(value, scopes)
                 tags, exits = set(), []
                 for arm in node.value:
+                    payloads = result_kind.payloads(arm.token.text)
+                    if payloads is None:
+                        fail('S_MATCH', f'unknown alternative {arm.token.text} for {result_kind}', arm.token)
                     if arm.token.text in tags:
-                        fail('S_MATCH', 'duplicate Result match arm', arm.token)
+                        fail('S_MATCH', 'duplicate outcome match arm', arm.token)
+                    if len(arm.value) != len(payloads):
+                        fail('S_MATCH', f'{arm.token.text} requires {len(payloads)} payload bindings', arm.token)
                     tags.add(arm.token.text)
-                    local = {}
-                    if arm.value.text != '_':
-                        kind = result_kind.ok if arm.token.text == 'Ok' else result_kind.err
-                        arm.binding = Binding(arm.value.text, arm.value, Type(kind))
-                        local[arm.value.text] = arm.binding
-                        self.current.bindings.append(arm.binding)
+                    local = {}; arm.binding = []
+                    for token, kind in zip(arm.value, payloads):
+                        binding = None
+                        if token.text != '_':
+                            if token.text in local:
+                                fail('S_DUPLICATE', 'duplicate pattern binding', token)
+                            binding = Binding(token.text, token, Type(kind))
+                            local[token.text] = binding
+                            self.current.bindings.append(binding)
+                        arm.binding.append(binding)
                     exits.append(self.statements(arm.children, scopes + [local], loop_depth, reuse_scope=True))
-                if tags != {'Ok', 'Err'}:
-                    fail('S_MATCH', 'Result match must handle both Ok and Err', node.token)
+                required = {tag for tag, _ in result_kind.variants()}
+                if tags != required:
+                    fail('S_MATCH', 'missing outcome arms: ' + ', '.join(sorted(required - tags)), node.token)
                 terminal = all(exits)
             elif node.kind == 'while':
                 condition, body = node.children
@@ -619,19 +705,24 @@ class Checked:
     def api(self, entry=None):
         functions = {n: f for n, f in self.functions.items() if f.public}
         domains = self.domains
+        sums = self.sums
         if entry is not None:
             if entry not in functions:
                 fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
             functions = {entry: functions[entry]}
             fn = functions[entry]
-            returns = (fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,)
+            returns = tuple(t for _, fields in fn.result.variants() for t in fields) if isinstance(fn.result, OutcomeType) else (fn.result,)
             used = {*returns, *(kind.text for _, kind in fn.params)}
             domains = {name: bounds for name, bounds in domains.items() if name in used}
+            sums = {fn.result.name: fn.result} if isinstance(fn.result, SumType) else {}
         contract = {'profile': PROFILE, 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
                     'functions': {n: {'parameters': [[t.text, k.text] for t, k in f.params],
-                                      'result': f.result.api() if isinstance(f.result, ResultType) else f.result}
+                                      'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
                                   for n, f in sorted(functions.items())}}
+        if sums:
+            contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
+                                for name, kind in sorted(sums.items())}
         fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         return {**contract, 'fingerprint': fingerprint}
 
@@ -724,12 +815,18 @@ class Emitter:
     def result_value(self, node, env, outputs=None):
         if node.kind == 'name':
             return env[node.binding]
-        outputs = outputs or (self.slot(), self.slot())
+        kind = node.type.root().name
+        outputs = outputs or tuple(self.slot() for _ in range(kind.width))
         if node.kind == 'result':
-            value = self.expression(node.children[0], env)
-            self.guard(value, node.children[0].type.root().name, node.token)
-            self.emit(f'set {outputs[0]} {0 if node.value == "Ok" else 1}', node.token)
-            self.emit(f'set {outputs[1]} {value}', node.token)
+            values = []
+            for child in node.children:
+                value = self.expression(child, env)
+                self.guard(value, child.type.root().name, child.token)
+                values.append(value)
+            tag = [name for name, _ in kind.variants()].index(node.value)
+            self.emit(f'set {outputs[0]} {tag}', node.token)
+            for output, value in zip(outputs[1:], values + ['0'] * (kind.width - 1 - len(values))):
+                self.emit(f'set {output} {value}', node.token)
         else:
             self.call(node, env, outputs)
         return outputs
@@ -742,7 +839,7 @@ class Emitter:
         for node in statements:
             token = node.token
             if node.kind in ('bind', 'assign'):
-                if isinstance(node.binding.type.root().name, ResultType):
+                if isinstance(node.binding.type.root().name, OutcomeType):
                     outputs = env[node.binding]
                     values = self.result_value(node.children[0], env, outputs)
                     if values != outputs:
@@ -776,14 +873,23 @@ class Emitter:
                 if a or b: self.mark(done)
                 else: return False
             elif node.kind == 'match':
-                tag, payload = self.result_value(node.children[0], env)
-                labels = {'Ok': self.label(), 'Err': self.label()}
+                values = self.result_value(node.children[0], env)
+                variants = node.children[0].type.root().name.variants()
+                labels = {name: self.label() for name, _ in variants}
                 done = self.label(); falls_through = False
-                self.emit(f'eq {tag} 0 -> {labels["Ok"]} {labels["Err"]}', token)
+                if len(variants) == 1:
+                    self.emit(f'jump {labels[variants[0][0]]}', token)
+                for index, (name, _) in enumerate(variants[:-1]):
+                    last_test = index == len(variants) - 2
+                    next_test = labels[variants[-1][0]] if last_test else self.label()
+                    self.emit(f'eq {values[0]} {index} -> {labels[name]} {next_test}', token)
+                    if not last_test:
+                        self.mark(next_test)
                 for arm in node.value:
                     self.mark(labels[arm.token.text])
-                    if arm.binding is not None:
-                        self.emit(f'set {env[arm.binding]} {payload}', arm.value)
+                    for binding, payload in zip(arm.binding, values[1:]):
+                        if binding is not None:
+                            self.emit(f'set {env[binding]} {payload}', binding.token)
                     if self.statements(arm.children, env, result, returned, loop):
                         self.emit(f'jump {done}')
                         falls_through = True
@@ -807,7 +913,7 @@ class Emitter:
         self.expansions += 1
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
-        env = {binding: (self.slot(), self.slot()) if isinstance(binding.type.root().name, ResultType)
+        env = {binding: tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot() for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
             self.emit(f'set {env[binding]} {value}', binding.token)
@@ -820,7 +926,7 @@ class Emitter:
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
-        if isinstance(fn.result, ResultType):
+        if isinstance(fn.result, OutcomeType):
             fail('S_UNSUPPORTED', 'Result entries require emit-core-export; standalone execution is scalar-only', fn.token)
         if len(args) != len(fn.params):
             fail('S_INPUT', f'entry needs {len(fn.params)} input values', fn.token)
@@ -850,9 +956,9 @@ class Emitter:
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
-        outputs = (self.result, self.slot()) if isinstance(fn.result, ResultType) else (self.result,)
+        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         values = [self.slot() for _ in fn.params]
-        self.function(fn, values, outputs if len(outputs) == 2 else self.result)
+        self.function(fn, values, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             self.emit(f'drop {slot}')
