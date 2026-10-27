@@ -1,0 +1,303 @@
+{
+  "status": "counted-conditional-lower-bound",
+  "tokenizer": "tiktoken 0.12.0",
+  "counting_provenance": {
+    "commit": "374110d0643f590b3dabc94e6bc64faec2ab38a0",
+    "tracked_inputs_clean": true,
+    "inputs": [
+      "docs/spec/results/surface-outcome-reuse-selected-counts.json",
+      "surface/authoring/modules/outcome-reuse/core-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/library.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/library.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/policy.vive",
+      "surface/authoring/outcome-products/PROTOCOL.md",
+      "surface/authoring/outcome-products/ceiling.py",
+      "surface/authoring/outcome-products/corpus.json"
+    ]
+  },
+  "qualifications": {
+    "surface-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "surface-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-selected-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
+      "execution_source": "63e68f70bf746c783696ef39fda1e07adb9f8b2f",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-selected-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
+      "execution_source": "63e68f70bf746c783696ef39fda1e07adb9f8b2f",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    }
+  },
+  "counts": {
+    "cl100k_base": {
+      "tokens_by_file": {
+        "surface-modular": {
+          "client1.vive": 39,
+          "client2.vive": 39,
+          "client3.vive": 39,
+          "client4.vive": 39,
+          "client5.vive": 39,
+          "client6.vive": 39,
+          "client7.vive": 39,
+          "client8.vive": 39,
+          "policy.vive": 115
+        },
+        "surface-flat": {
+          "client1.vive": 109,
+          "client2.vive": 109,
+          "client3.vive": 109,
+          "client4.vive": 109,
+          "client5.vive": 109,
+          "client6.vive": 109,
+          "client7.vive": 109,
+          "client8.vive": 109
+        },
+        "core-modular": {
+          "client1.vive": 59,
+          "client2.vive": 59,
+          "client3.vive": 59,
+          "client4.vive": 59,
+          "client5.vive": 59,
+          "client6.vive": 59,
+          "client7.vive": 59,
+          "client8.vive": 59,
+          "library.vive": 151
+        },
+        "core-flat": {
+          "client1.vive": 141,
+          "client2.vive": 141,
+          "client3.vive": 141,
+          "client4.vive": 141,
+          "client5.vive": 141,
+          "client6.vive": 141,
+          "client7.vive": 141,
+          "client8.vive": 141
+        },
+        "core-selected-modular": {
+          "client1.vive": 51,
+          "client2.vive": 51,
+          "client3.vive": 51,
+          "client4.vive": 51,
+          "client5.vive": 51,
+          "client6.vive": 51,
+          "client7.vive": 51,
+          "client8.vive": 51,
+          "library.vive": 114
+        },
+        "core-selected-flat": {
+          "client1.vive": 104,
+          "client2.vive": 104,
+          "client3.vive": 104,
+          "client4.vive": 104,
+          "client5.vive": 104,
+          "client6.vive": 104,
+          "client7.vive": 104,
+          "client8.vive": 104
+        }
+      },
+      "fixed_cost_only_bounds": [
+        {
+          "clients": 1,
+          "unchanged_surface_wrappers": 39,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 104,
+          "optimistic_ratio": 0.375,
+          "could_reach_source_minimum": true
+        },
+        {
+          "clients": 2,
+          "unchanged_surface_wrappers": 78,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 208,
+          "optimistic_ratio": 0.375,
+          "could_reach_source_minimum": true
+        },
+        {
+          "clients": 8,
+          "unchanged_surface_wrappers": 312,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 522,
+          "optimistic_ratio": 0.5977011494252874,
+          "could_reach_source_minimum": false
+        }
+      ],
+      "same_family_marginal_ratio": 0.7647058823529411,
+      "surface_fixed": 115,
+      "selected_core_fixed": 114
+    },
+    "o200k_base": {
+      "tokens_by_file": {
+        "surface-modular": {
+          "client1.vive": 39,
+          "client2.vive": 39,
+          "client3.vive": 39,
+          "client4.vive": 39,
+          "client5.vive": 39,
+          "client6.vive": 39,
+          "client7.vive": 39,
+          "client8.vive": 39,
+          "policy.vive": 115
+        },
+        "surface-flat": {
+          "client1.vive": 109,
+          "client2.vive": 109,
+          "client3.vive": 109,
+          "client4.vive": 109,
+          "client5.vive": 109,
+          "client6.vive": 109,
+          "client7.vive": 109,
+          "client8.vive": 109
+        },
+        "core-modular": {
+          "client1.vive": 59,
+          "client2.vive": 59,
+          "client3.vive": 59,
+          "client4.vive": 59,
+          "client5.vive": 59,
+          "client6.vive": 59,
+          "client7.vive": 59,
+          "client8.vive": 59,
+          "library.vive": 151
+        },
+        "core-flat": {
+          "client1.vive": 141,
+          "client2.vive": 141,
+          "client3.vive": 141,
+          "client4.vive": 141,
+          "client5.vive": 141,
+          "client6.vive": 141,
+          "client7.vive": 141,
+          "client8.vive": 141
+        },
+        "core-selected-modular": {
+          "client1.vive": 51,
+          "client2.vive": 51,
+          "client3.vive": 51,
+          "client4.vive": 51,
+          "client5.vive": 51,
+          "client6.vive": 51,
+          "client7.vive": 51,
+          "client8.vive": 51,
+          "library.vive": 114
+        },
+        "core-selected-flat": {
+          "client1.vive": 104,
+          "client2.vive": 104,
+          "client3.vive": 104,
+          "client4.vive": 104,
+          "client5.vive": 104,
+          "client6.vive": 104,
+          "client7.vive": 104,
+          "client8.vive": 104
+        }
+      },
+      "fixed_cost_only_bounds": [
+        {
+          "clients": 1,
+          "unchanged_surface_wrappers": 39,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 104,
+          "optimistic_ratio": 0.375,
+          "could_reach_source_minimum": true
+        },
+        {
+          "clients": 2,
+          "unchanged_surface_wrappers": 78,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 208,
+          "optimistic_ratio": 0.375,
+          "could_reach_source_minimum": true
+        },
+        {
+          "clients": 8,
+          "unchanged_surface_wrappers": 312,
+          "hypothetical_surface_setup": 0,
+          "strongest_qualified_core": 522,
+          "optimistic_ratio": 0.5977011494252874,
+          "could_reach_source_minimum": false
+        }
+      ],
+      "same_family_marginal_ratio": 0.7647058823529411,
+      "surface_fixed": 115,
+      "selected_core_fixed": 114
+    }
+  },
+  "assumptions": [
+    "Every Surface policy declaration and body costs zero; forwarding clients stay byte-identical.",
+    "Core uses the strongest previously qualified source at each prefix; no extra optimization assumed.",
+    "Marginal costs compare the same modular families, never a fit across switching best arms."
+  ],
+  "limitations": [
+    "This optimistic lower bound is not an implementable language or measured candidate.",
+    "It rules out fixed-cost-only changes on this forwarding workload, not every outcome mechanism.",
+    "Changing call sites, public contracts or the workload needs a separate frozen comparison.",
+    "No new execution, whole-agent, runtime or binary-size result."
+  ],
+  "minimum_gate_established": false
+}

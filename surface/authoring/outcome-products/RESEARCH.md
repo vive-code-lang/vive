@@ -44,3 +44,34 @@ flat-to-modular crossover. A successful work value must remain available to an
 explicit all-success policy without being silently discarded or captured by
 an unspecified binder. Ordinary refusals may accumulate, but a modeled trap
 still stops evaluation; arbitrary provider faults gain no continuation promise.
+
+
+## Fixed-cost screen result
+
+The committed counter at `374110d0` reproduces every qualified source count.
+Both tokenizers assign 115 tokens to the shared Surface policy and 39 to each
+unchanged forwarding file. The selected modular Core family has 114 shared
+tokens and 51 per client. Its marginal ratio is therefore 39/51, not a fitted
+line through different flat and modular families.
+
+| Clients | Unchanged Surface wrappers | Strongest qualified Core | Ratio with hypothetical free Surface policy |
+| ---: | ---: | ---: | ---: |
+| 1 | 39 | 104 | 0.375 |
+| 2 | 78 | 208 | 0.375 |
+| 8 | 312 | 522 | 0.598 |
+
+This is an optimistic bound, not implemented compression. At eight callers,
+fixed-cost-only changes cannot reach 0.50 on this forwarding workload. Preserve
+products as an unimplemented expressiveness/composition candidate; do not add
+product syntax on the claim that deleting a shared combiner meets the target.
+The [complete count record](../../../docs/spec/results/surface-outcome-fixed-cost-bound.json)
+keeps exact source qualifications and all per-file counts. No native runs were
+repeated and no whole-agent or binary result follows.
+
+Next screen declaration-level forwarding against the same untouched behavior:
+can an explicitly selected imported public contract supply the repeated
+parameter/result declarations while statically binding selected scalar literals?
+The proposed form must preserve formal names/order, guards, exact API closure,
+nominal identity and dependency freshness. It is not yet syntax, re-export
+support, runtime partial application or a permission to infer arbitrary public
+contracts. Count teaching and tool changes separately before any whole-agent claim.

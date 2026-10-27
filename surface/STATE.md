@@ -39,7 +39,10 @@ and multiple providers remain excluded. Sixteen Chromium theme/viewport cases
 and the 222-page atlas pass. Publication `211ca476` and its verified board
 notification are complete; paired files are released. Continue the source-only
 [outcome composition screen](authoring/outcome-products/PROTOCOL.md): the protocol
-and 33 value /6 evaluation-trace cases precede candidate source. No new syntax
+and 33 value /6 evaluation-trace cases precede candidate source. The fixed-cost
+ceiling at `374110d0` is 0.598 for eight clients even with a free Surface policy.
+Do not implement product syntax as a solution to that forwarding workload. Next
+screen explicit contract reuse in static forwarding declarations. No new syntax
 or product ABI is implemented. Preserve the independent physical oracle
 and compare against strong handwritten Core; no token win is claimed.
 
