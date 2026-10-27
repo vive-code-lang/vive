@@ -278,11 +278,11 @@
     "base_commit": "434fe24",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/bindings.py",
-      "surface/tests/bindings/",
-      "Surface source cleanup design and checkpoint"
+      "surface/compiler/",
+      "surface/tests/propagation/",
+      "Surface checkpoint"
     ],
-    "step": "Cleanup role validator verified; freeze exact-error Result propagation before scope lowering",
+    "step": "Freeze exact-error Result propagation; implement only after the oracle commit",
     "verified_this_checkpoint": [
       "74 Surface unit groups pass",
       "Four independent query views preserve ordered declarations, visibility, typed formals, exit occupancy and loan source",
@@ -297,9 +297,10 @@
       "Internal cleanup binding validator passes17frozen cases and3later call-order/immutability controls"
     ],
     "remaining": [
-      "Freeze and implement scalar Result postfix propagation with independent full-flow tests",
-      "Resolve first source scope/error-policy form before generated cleanup",
-      "Implement generated synchronous cleanup and replay independent13-case controls"
+      "Implement exact-error Result postfix ? against frozen corpus",
+      "Replay Core/reference/native, source-edit/mutation and rejection cases",
+      "Coordinate paired spec status after Core export-local publication",
+      "Continue generated synchronous cleanup"
     ],
     "resume_commands": [
       "git status --short",

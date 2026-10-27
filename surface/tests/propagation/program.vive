@@ -1,0 +1,80 @@
+module propagation;
+domain N = 0..31;
+domain Code = 0..7;
+domain Count = 0..3;
+
+choose(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    if ok { return Ok(n); }
+    return Err(e);
+}
+flag(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
+    if ok { return Ok(n > 0); }
+    return Err(e);
+}
+take_two(a:N, b:N) -> N { return a + b; }
+inner(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    x := choose(ok, n, e)?;
+    return Ok(x + 1);
+}
+pub direct(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    return Ok(choose(ok, n, e)?);
+}
+pub after(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    x := choose(ok, n, e)?;
+    return Ok(x + 1);
+}
+pub snapshot(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    r := choose(ok, n, e);
+    x := r?;
+    y := (r)?;
+    r = Err(7);
+    if x == y { return Ok(x); }
+    return Err(6);
+}
+pub converted(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
+    return Ok(choose(ok, n, e)? > 0);
+}
+pub conjunction(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
+    return Ok(n > 0 && flag(ok, n, e)?);
+}
+pub disjunction(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
+    return Ok(n > 0 || flag(ok, n, e)?);
+}
+pub negation(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
+    return Ok(!flag(ok, n, e)?);
+}
+pub looped(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    i:Count := 0;
+    total:N := 0;
+    while i < 3 {
+        x := choose(ok, N(i), e)?;
+        total = total + x;
+        i = i + 1;
+    }
+    return Ok(total);
+}
+pub error_first(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    return Ok(take_two(choose(false, n, e)?, N(31) + 1));
+}
+pub trap_first(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    return Ok(take_two(N(31) + 1, choose(false, n, e)?));
+}
+pub two_errors(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    return Ok(choose(false, n, e)? + choose(false, n, 7)?);
+}
+pub recovered(ok:Bool, n:N, e:Code) -> Result[N,Code] {
+    match inner(ok, n, e) {
+        Ok(x) => { return Ok(x); }
+        Err(error) => { return Ok(N(error) + 10); }
+    }
+}
+pub scalar(ok:Bool, n:N, e:Code) -> N {
+    match inner(ok, n, e) {
+        Ok(x) => { return x; }
+        Err(error) => { return N(error) + 10; }
+    }
+}
+pub typed() -> Result[N,Code] {
+    r:Result[N,Code] := Err(0);
+    return Ok(r?);
+}

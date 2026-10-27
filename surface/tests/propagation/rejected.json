@@ -1,0 +1,45 @@
+{
+  "provenance": "Frozen before implementation; exact nominal errors and complete operand contracts required.",
+  "cases": [
+    {
+      "name": "scalar-operand",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,E] { return Ok(n?); }",
+      "code": "S_RESULT"
+    },
+    {
+      "name": "scalar-function",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> N { return f(n)?; }",
+      "code": "S_RESULT"
+    },
+    {
+      "name": "different-error",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,Other] { return Ok(f(n)?); }",
+      "code": "S_TYPE"
+    },
+    {
+      "name": "untyped-ok",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,E] { return Ok(Ok(n)?); }",
+      "code": "S_INFERENCE"
+    },
+    {
+      "name": "untyped-err",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,E] { return Ok(Err(0)?); }",
+      "code": "S_INFERENCE"
+    },
+    {
+      "name": "twice",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,E] { return Ok(f(n)??); }",
+      "code": "S_RESULT"
+    },
+    {
+      "name": "wrong-payload",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[Bool,E] { return Ok(f(n)?); }",
+      "code": "S_TYPE"
+    },
+    {
+      "name": "unknown",
+      "source": "module reject; domain N = 0..31; domain E = 0..7; domain Other = 0..7; f(n:N) -> Result[N,E] { return Err(0); }\npub bad(n:N) -> Result[N,E] { return Ok(missing(n)?); }",
+      "code": "S_NAME"
+    }
+  ]
+}
