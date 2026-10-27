@@ -33,13 +33,13 @@ unsupported:
 end
 
 # A successful exhaustion returns found=0. A wrong stored kind takes err.
-proc typed_scan_next in collection:ref<TypedCollection> cursor:TypedScan found?:word handle?:word ok = found handle err =
+proc typed_scan_next_visible in collection:ref<TypedCollection> cursor:TypedScan inclusive:word found?:word handle?:word ok = found handle err =
   locals next:word remaining:word mode:word key:word operand:Field needle:ref<Field> doc:ref<TypedDocument> resident:ref<Field> equal:word
   unpack cursor next remaining mode key operand
   ref.local needle operand
   eq remaining 0 -> exhausted seek
 seek:
-  call typed_collection_next collection next handle doc else exhausted
+  call typed_collection_next_visible collection next inclusive handle doc else exhausted
   eq mode 0 -> accept predicate
 predicate:
   call document_get doc key resident else missing
@@ -90,10 +90,17 @@ wrong_kind:
   return err
 end
 
+proc typed_scan_next in collection:ref<TypedCollection> cursor:TypedScan found?:word handle?:word ok = found handle err =
+  locals inclusive:word
+  set inclusive 0
+  call typed_scan_next_visible collection cursor inclusive found handle ?
+  return ok
+end
+
 # A matched row may have an absent projected slot or an occupied null Field.
-proc typed_scan_project in collection:ref<TypedCollection> handle:word slot:word projected?:ref<Field>@collection ok = projected err =
+proc typed_scan_project_visible in collection:ref<TypedCollection> handle:word slot:word inclusive:word projected?:ref<Field>@collection ok = projected err =
   locals doc:ref<TypedDocument>
-  call typed_collection_get collection handle doc else absent
+  call typed_collection_get_visible collection handle inclusive doc else absent
   call document_get doc slot projected else missing
   drop doc
   return ok
@@ -101,4 +108,11 @@ missing:
   drop doc
 absent:
   return err
+end
+
+proc typed_scan_project in collection:ref<TypedCollection> handle:word slot:word projected?:ref<Field>@collection ok = projected err =
+  locals inclusive:word
+  set inclusive 0
+  call typed_scan_project_visible collection handle slot inclusive projected ?
+  return ok
 end

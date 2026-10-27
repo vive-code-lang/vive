@@ -42,7 +42,9 @@ maybe_create:
 maybe_drop:
   eq op 11 -> mutation maybe_cross_batch
 maybe_cross_batch:
-  eq op 12 -> mutation not_mutation
+  eq op 12 -> mutation maybe_retain
+maybe_retain:
+  eq op 14 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:

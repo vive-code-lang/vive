@@ -56,14 +56,15 @@ unavailable:
 end
 
 private proc write_document in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
-  locals doc:TypedDocument source:ref<TypedDocument> view:ref<TypedCollection> previous:ref<TypedDocument> reason:word
+  locals doc:TypedDocument source:ref<TypedDocument> view:ref<TypedCollection> previous:ref<TypedDocument> reason:word inclusive:word
   call read_document schema body doc reason -> check invalid
 invalid:
   set code reason
   return ok
 check:
   ref.local view collection
-  call typed_collection_get view row previous -> present absent
+  select.eq inclusive op 1 1 0
+  call typed_collection_get_visible view row inclusive previous -> present absent
 present:
   eq op 7 -> patch existing
 patch:
@@ -107,7 +108,7 @@ end
 
 # A batch member uses the same write checks and reason codes as a single write.
 private proc mutate in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
-  locals n:word
+  locals n:word retain:word
   lt row 2 else missing
   eq op 1 -> write check_update
 check_update:
@@ -115,10 +116,14 @@ check_update:
 check_patch:
   eq op 7 -> write check_delete
 check_delete:
-  eq op 4 else bad_opcode
+  eq op 4 -> remove check_retained
+check_retained:
+  eq op 14 else bad_opcode
+remove:
   bytes.len n body
   eq n 3 else malformed
-  call typed_collection_delete collection row else missing
+  select.eq retain op 14 1 0
+  call typed_collection_remove collection row retain else missing
   set code 0
   return ok
 write:
@@ -150,7 +155,9 @@ check_scope:
 check_drop:
   eq op 11 -> not_member check_cross
 check_cross:
-  eq op 12 -> not_member check_row
+  eq op 12 -> not_member check_read
+check_read:
+  eq op 13 -> not_member check_row
 check_row:
   bytes.load row body 2 else malformed
   call mutate staged schema op row body scratch code ?
@@ -248,7 +255,9 @@ proc apply_command in collection:TypedCollection schema:word body:bytes scratch:
   bytes.load selector body 2 else malformed
   eq op 8 -> declare check_query
 check_query:
-  eq op 5 -> query check_batch
+  eq op 5 -> query check_inclusive
+check_inclusive:
+  eq op 13 -> query check_batch
 check_batch:
   eq op 6 -> batch check_get
 check_get:

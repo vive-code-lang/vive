@@ -1,12 +1,13 @@
 import storage
 import ../bootstrap_typed_fields/document.vive
 
-private record TypedCollection rows:slots<TypedDocument>
+private record TypedCollection rows:slots<TypedDocument> retired:word
 
 proc typed_collection_new in collection?:TypedCollection ok collection err -
-  locals rows:slots<TypedDocument>
+  locals rows:slots<TypedDocument> retired:word
   slots.init rows 2 else refused
-  pack collection rows
+  set retired 0
+  pack collection rows retired
   return ok
 refused:
   return err
@@ -14,11 +15,12 @@ end
 
 # An independent collection copy owns every row and its variable-width fields.
 proc typed_collection_copy in source:ref<TypedCollection> scratch:mutbytes staged?:TypedCollection ok = staged err =
-  locals start:word handle:word doc:ref<TypedDocument>
+  locals start:word handle:word doc:ref<TypedDocument> inclusive:word rows:slots<TypedDocument> mask:ref<word> retired:word
   call typed_collection_new staged else failed
   set start 0
+  set inclusive 1
 next:
-  call typed_collection_next source start handle doc -> copy done
+  call typed_collection_next_visible source start inclusive handle doc -> copy done
 copy:
   call typed_collection_insert staged handle doc scratch else refused
   drop doc
@@ -26,6 +28,12 @@ copy:
   drop handle
   jump next
 done:
+  unpack staged rows retired
+  drop retired
+  ref.field mask source retired
+  ref.word retired mask
+  drop mask
+  pack staged rows retired
   return ok
 refused:
   drop doc
@@ -35,28 +43,31 @@ failed:
 end
 
 proc typed_collection_insert in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
-  locals rows:slots<TypedDocument> copy:TypedDocument
+  locals rows:slots<TypedDocument> copy:TypedDocument retired:word
   call document_copy input scratch copy else refused
-  unpack collection rows
+  unpack collection rows retired
   slots.put rows handle copy else occupied
-  pack collection rows
+  pack collection rows retired
   return ok
 occupied:
-  pack collection rows
+  pack collection rows retired
   drop copy
 refused:
   return err
 end
 
 proc typed_collection_update in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
-  locals rows:slots<TypedDocument> old:TypedDocument copy:TypedDocument
-  unpack collection rows
+  locals rows:slots<TypedDocument> old:TypedDocument copy:TypedDocument retired:word deleted:word
+  unpack collection rows retired
   slots.has rows handle else refused
+  shr deleted retired handle
+  and deleted deleted 1
+  eq deleted 0 else refused
   call document_copy input scratch copy else refused
   slots.take rows handle old else discard
   slots.put rows handle copy else restore
   drop old
-  pack collection rows
+  pack collection rows retired
   return ok
 restore:
   slots.put rows handle old else release_old
@@ -66,42 +77,98 @@ release_old:
 discard:
   drop copy
 refused:
-  pack collection rows
+  pack collection rows retired
+  return err
+end
+
+# Physical removal releases the row. Retained removal marks the same owned slot.
+proc typed_collection_remove in collection:TypedCollection handle:word retain:word ok = err =
+  locals rows:slots<TypedDocument> old:TypedDocument retired:word deleted:word bit:word
+  unpack collection rows retired
+  slots.has rows handle else refused
+  set bit 1
+  shl bit bit handle
+  and deleted retired bit
+  eq deleted 0 else refused
+  eq retain 0 -> release mark
+release:
+  slots.take rows handle old else refused
+  drop old
+  jump done
+mark:
+  or retired retired bit
+done:
+  pack collection rows retired
+  return ok
+refused:
+  pack collection rows retired
   return err
 end
 
 proc typed_collection_delete in collection:TypedCollection handle:word ok = err =
-  locals rows:slots<TypedDocument> old:TypedDocument
-  unpack collection rows
-  slots.take rows handle old else refused
-  drop old
-  pack collection rows
+  locals retain:word
+  set retain 0
+  call typed_collection_remove collection handle retain ?
   return ok
-refused:
-  pack collection rows
+end
+
+# Status exists only for an occupied slot.
+proc typed_collection_deleted in collection:ref<TypedCollection> handle:word deleted?:word ok = deleted err =
+  locals rows:ref<slots<TypedDocument>> mask:ref<word> value:word
+  ref.field rows collection rows
+  slots.has rows handle else outside
+  drop rows
+  ref.field mask collection retired
+  ref.word value mask
+  drop mask
+  shr deleted value handle
+  and deleted deleted 1
+  return ok
+outside:
+  drop rows
   return err
 end
 
-proc typed_collection_get in collection:ref<TypedCollection> handle:word doc?:ref<TypedDocument>@collection ok = doc err =
-  locals rows:ref<slots<TypedDocument>>
+proc typed_collection_get_visible in collection:ref<TypedCollection> handle:word inclusive:word doc?:ref<TypedDocument>@collection ok = doc err =
+  locals rows:ref<slots<TypedDocument>> deleted:word
+  eq inclusive 0 -> live borrow_row
+live:
+  call typed_collection_deleted collection handle deleted else absent
+  eq deleted 0 else absent
+borrow_row:
   ref.field rows collection rows
   slots.borrow doc rows handle else missing
   drop rows
   return ok
 missing:
   drop rows
+absent:
   return err
 end
 
-# Borrow the lowest occupied row at or after start.
-proc typed_collection_next in collection:ref<TypedCollection> start:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
-  locals rows:ref<slots<TypedDocument>> capacity:word
+proc typed_collection_get in collection:ref<TypedCollection> handle:word doc?:ref<TypedDocument>@collection ok = doc err =
+  locals inclusive:word
+  set inclusive 0
+  call typed_collection_get_visible collection handle inclusive doc ?
+  return ok
+end
+
+# Borrow the first visible row in physical handle order at or after start.
+proc typed_collection_next_visible in collection:ref<TypedCollection> start:word inclusive:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
+  locals rows:ref<slots<TypedDocument>> capacity:word at:word
   ref.field rows collection rows
   slots.capacity capacity rows
-  lt start capacity else empty
-  slots.find handle rows start capacity
+  set at start
+seek:
+  lt at capacity else empty
+  slots.find handle rows at capacity
   lt handle capacity else missing
-  slots.borrow doc rows handle else missing
+  call typed_collection_get_visible collection handle inclusive doc -> found skip
+skip:
+  add at handle 1
+  drop handle
+  jump seek
+found:
   drop rows
   return ok
 missing:
@@ -109,4 +176,11 @@ missing:
 empty:
   drop rows
   return err
+end
+
+proc typed_collection_next in collection:ref<TypedCollection> start:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
+  locals inclusive:word
+  set inclusive 0
+  call typed_collection_next_visible collection start inclusive handle doc ?
+  return ok
 end

@@ -17,3 +17,5 @@ src=../ports/defradb/bootstrap_typed_collection
 cc -std=c11 -O2 -Iruntime "$out/collection.c" "$src/example.c" -o "$out/collection"
 "$out/collection"
 ```
+
+Retained deletion marks an owned slot without releasing its fields. Active lookups and scans skip it. Inclusive scans visit occupied slots in handle order and can report the deleted status separately from an absent field. Staged copies deep-copy every occupied row and preserve those status bits. Physical delete continues to release a live slot. [Typed client operations](../bootstrap_typed_client/README.md)

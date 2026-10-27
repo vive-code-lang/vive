@@ -134,3 +134,11 @@ python3 ports/defradb/bootstrap_typed_client/query-example.py /tmp/typed-client-
 ```
 
 The example inserts the higher handle first and queries two nullable slots. It prints `0 00` for the occupied null and `1 missing` for the absent slot. Queries through `--journal` read the same live registry after replay and append no journal records. [Checked command](query.vive) · [Underlying typed scan](../bootstrap_typed_scan/scan.vive)
+
+## Inspect retained rows
+
+Opcode 14 accepts `01 0e HANDLE` and retires one live row. Its collection keeps the last field values and the occupied slot. Ordinary GET and query 5 hide it. A well-formed insert into the same slot returns 8, and replacement, patch, physical delete and another retirement return 7. A different vacant handle can hold another row. Dropping the collection releases all its rows. Opcode 4 still physically removes a live row and permits numeric handle reuse. These handles name two slots in a local collection. Defra document identities and commit CIDs have their own lifetimes.
+
+Opcode 13 takes the same `START PROJECT LIMIT MODE [KEY TAG OPERAND]` arguments as query 5. It applies the same equality, null, ordering and limit rules across both live and retired rows. Each hit becomes `HANDLE DELETED WIDTH FIELD`, where `DELETED` is 0 for live and 1 for retired. An unoccupied handle emits no row. An absent projected field has width 0 and an explicit null has width 1 and tag 0. Two 64-byte UTF-8 values yield the largest response body of 139 bytes.
+
+Retirement is a write on the ordinary or explicitly selected collection and can join a single-collection or cross-collection write batch. The staged copies preserve both the deleted flag and the owned field values. A committed standalone retirement uses its own journal record. A successful batch still records one complete request. Inclusive queries are read-only. [Runnable example](retained-example.py) · [Collection storage](../bootstrap_typed_collection/collection.vive)
