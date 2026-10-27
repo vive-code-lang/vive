@@ -225,3 +225,21 @@ Current Surface implementation status is **scalar-0 development subset implement
 ## Maintained language reference
 
 [Surface S0](spec/SPEC.md) and [Core C0](../core/spec/SPEC.md) supply paired rule references and local HTML editions. The shared VC contract, reviewed source lock and separate Core/Surface conformance reports are maintained under [docs/spec](../docs/spec/README.md). S0 remains a candidate beyond scalar-0. Broad resource cases, host/traversal connectors and the held-out authoring study remain pending.
+
+### Opaque-owner implementation checkpoint
+
+The first synchronous owner connector now emits real checked Core from Surface
+source; see [the independent replay](tests/resources/owned/README.md). It binds
+one opaque unanchored ordinary owner, keeps ordinary finalization/error policy
+explicit, and generates cleanup only for modeled Surface traps. The thirteen
+original cases and later boundary holdouts retain separate evidence. This is an
+S2 connector milestone, not completion of S5, the 24 resource profiles or the
+minimum 2x whole-agent token gate.
+
+Next preserve this primitive while evaluating compositional ordinary scope
+handling, consuming/retained refusal, distinct library finalizer policies and
+multiple dependent obligations. Freeze independent examples before extending
+source admission. Anchored views/loans, generic owners and asynchronous cleanup
+require their own Core interface review and full-flow cases. Keep the explicit
+form as a semantic control for any future shorthand, and count the binding
+adapter and error policy in token comparisons.

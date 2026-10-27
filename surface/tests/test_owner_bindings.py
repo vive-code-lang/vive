@@ -1,0 +1,50 @@
+"""Independent owner-call shapes; metadata never substitutes for Core admission."""
+from pathlib import Path
+import sys
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from compiler.core_calls import CoreLibrary
+
+LIBRARY=Path(__file__).parent/'resources/owned/library.vive'
+
+def interface():
+    def formal(name,ty,bits):
+        return dict(name=name,ty=ty,loanFrom=None,**dict(zip(('entry','ok','err'),bits)))
+    return dict(nominals=[dict(name='H',params=[],resource=False,hostOwned=False,constructible=False)],
+        procedures=[dict(name='finish',params=[],keyParams=[],orderParams=[],formals=[
+            formal('h',{'kind':'nominal','name':'H','arguments':[]},(True,False,False)),
+            formal('error',{'kind':'word'},(False,False,True))])])
+
+def bind(data):
+    return CoreLibrary(LIBRARY,data).bind_owner('finish',['h'],'H','take','h',(0,None))
+
+class OwnerBindings(unittest.TestCase):
+    def test_singleton_success_and_ordinary_wrapper(self):
+        p=bind(interface())
+        self.assertEqual((p.mode,p.nominal,p.owner,p.constants),('take','H','h',(0,None)))
+        self.assertEqual(p.occupancy,((True,False,False),(False,False,True)))
+
+    def test_both_exits_must_consume(self):
+        for exit in ('ok','err'):
+            data=interface();data['procedures'][0]['formals'][0][exit]=True
+            with self.subTest(exit=exit),self.assertRaises(ValueError):bind(data)
+
+    def test_wrong_nominal_or_loan_cannot_bind(self):
+        for field,value in [('ty',{'kind':'nominal','name':'Other','arguments':[]}),('loanFrom','error')]:
+            data=interface();data['procedures'][0]['formals'][0][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
+
+    def test_representation_host_and_generic_contracts_refuse(self):
+        for field,value in [('constructible',True),('hostOwned',True),('params',['T']),
+                            ('anchor',{'kind':'word'})]:
+            data=interface();data['nominals'][0][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
+
+    def test_unmatched_input_and_extra_owner_refuse(self):
+        with self.assertRaises(ValueError):
+            CoreLibrary(LIBRARY,interface()).bind_owner('finish',['other'],'H','take','other',(0,None))
+        data=interface();extra={**data['procedures'][0]['formals'][0],'name':'second'}
+        data['procedures'][0]['formals'].append(extra)
+        with self.assertRaises(ValueError):bind(data)
+
+if __name__=='__main__':unittest.main()

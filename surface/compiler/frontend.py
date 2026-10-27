@@ -153,6 +153,7 @@ class Function:
     body: list | None
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
+    modes: dict = field(default_factory=dict)
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -165,6 +166,7 @@ class Parser:
         self.tokens, self.pos, self.depth = lex(source), 0, 0
         self.sums = {}
         self.sum_tokens = {}
+        self.resources = {}
 
     @property
     def token(self):
@@ -233,6 +235,11 @@ class Parser:
                     fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..4294967295', name)
                 obj = (low, high)
                 target = domains
+            elif self.accept('resource'):
+                name = self.name(); self.take('using'); finalizer = self.name(); self.take(';')
+                if public:
+                    fail('S_RESOURCE', 'opaque resource bindings are private', name)
+                obj = finalizer; target = self.resources
             elif self.accept('sum'):
                 name = self.name()
                 self.sum_tokens[name.text] = name
@@ -266,12 +273,12 @@ class Parser:
                 if self.token.text == '[':
                     fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
                 self.take('(')
-                params = []
+                params, modes = [], {}
                 if self.token.text != ')':
                     while True:
-                        if self.token.text in ('view', 'edit', 'take'):
-                            fail('S_UNSUPPORTED', 'explicit access modes are outside scalar-0', self.token)
+                        mode = self.take().text if self.token.text in ('view', 'edit', 'take') else None
                         param = self.name()
+                        if mode: modes[param.text] = mode
                         kind = self.name() if self.accept(':') else None
                         if self.token.text == '[':
                             fail('S_UNSUPPORTED', 'Result parameters are outside scalar-0', self.token)
@@ -286,6 +293,7 @@ class Parser:
                 self.take('->'); result = self.type_name()
                 body = None if self.accept(';') else self.block()
                 obj = Function(name.text, name, public, params, result, body)
+                obj.modes = modes
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -404,6 +412,7 @@ class Checked:
         parser = Parser(source)
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
+        self.resources = parser.resources
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
@@ -412,11 +421,27 @@ class Checked:
                 for payload in payloads:
                     self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
-            fn.result = self.named_type(fn.result, fn.token).name
+            owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
+            if owner_result:
+                if fn.body is not None or fn.public:
+                    fail('S_RESOURCE', 'owner results require a private acquisition prototype', fn.token)
+                self.scalar_type(fn.result.err, fn.token)
+            else:
+                fn.result = self.named_type(fn.result, fn.token).name
             if isinstance(fn.result, OutcomeType) and fn.result.payloads(fn.name) is not None:
                 fail('S_DUPLICATE', f'{fn.name} also names an alternative of {fn.result}; rename the helper', fn.token)
-            for _, kind in fn.params:
-                fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
+            owners = []
+            for param, kind in fn.params:
+                mode = fn.modes.get(param.text)
+                if kind and kind.text in self.resources:
+                    if fn.body is not None or fn.public or mode not in ('edit', 'take'):
+                        fail('S_RESOURCE', 'owner inputs require edit/take on a private Core prototype', param)
+                    owners.append((param.text, kind.text, mode))
+                    fn.parameter_types.append(Type(kind.text))
+                else:
+                    if mode:
+                        fail('S_RESOURCE', 'access modes require an opaque owner input', param)
+                    fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
             if fn.body is None:
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
@@ -425,9 +450,22 @@ class Checked:
                 try:
                     ranges = [self.domains.get(kind, (0, 1)) for kind in (fn.result.ok, fn.result.err)]
                     singletons = tuple(low if low == high else None for low, high in ranges)
-                    self.externals[fn.name] = library.bind(fn.name, [token.text for token, _ in fn.params], singletons)
+                    parameters = [token.text for token, _ in fn.params]
+                    if owner_result or owners:
+                        if len(owners) > 1 or (owner_result and owners):
+                            fail('S_RESOURCE', 'one owner per Core call; transfers are not admitted', fn.token)
+                        owner, nominal, mode = owners[0] if owners else (None, fn.result.ok, 'acquire')
+                        if owner_result: singletons = (0, singletons[1])
+                        self.externals[fn.name] = library.bind_owner(fn.name, parameters, nominal, mode, owner, singletons)
+                    else:
+                        self.externals[fn.name] = library.bind(fn.name, parameters, singletons)
                 except ValueError as error:
                     fail('S_LIBRARY', str(error), fn.token)
+        for nominal, token in self.resources.items():
+            plan = self.externals.get(token.text)
+            if (getattr(plan, 'mode', None) != 'take' or plan.nominal != nominal or
+                    plan.inputs != (plan.owner,)):
+                fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
         for fn in self.functions.values():
             self.current = fn
             scope = {}
@@ -474,6 +512,9 @@ class Checked:
         self.call_heights = {}
         for name in self.functions:
             self.check_calls(name, [])
+        if self.resources:
+            from .ownership import check_ownership
+            check_ownership(self)
 
     def named_type(self, name, token):
         if isinstance(name, ResultType):
@@ -486,6 +527,8 @@ class Checked:
         return self.scalar_type(name, token)
 
     def scalar_type(self, name, token):
+        if isinstance(name, str) and name in self.resources:
+            fail('S_RESOURCE', 'opaque owners are not copyable scalar values', token)
         if isinstance(name, OutcomeType) or name in self.sums:
             fail('S_UNSUPPORTED', 'outcome parameters and nested payloads are outside scalar-0', token)
         if name != 'Bool' and name not in self.domains:
@@ -504,6 +547,8 @@ class Checked:
         self.nodes.append(node)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
+            if node.binding.type.root().name in self.resources:
+                fail('S_RESOURCE', 'owner use requires an edit/take argument', node.token)
             if isinstance(node.binding.type.root().name, OutcomeType):
                 fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
             unify(node.type, node.binding.type, node.token)
@@ -561,7 +606,7 @@ class Checked:
             unify(arg.type, kind, arg.token); self.stored.append(arg)
         self.calls[self.current.name].add(fn.name)
 
-    def result_value(self, node, scopes, expected=None):
+    def result_value(self, node, scopes, expected=None, allow_owner=False):
         """Check a complete Result value; scalar payloads remain copyable.
 
         Constructors require a closed context. No partial Result inference or
@@ -589,8 +634,17 @@ class Checked:
                 fail('S_NAME', f'unknown function {node.value}', node.token)
             kind = fn.result
             if isinstance(kind, OutcomeType):
-                for arg in node.children:
-                    self.expression(arg, scopes)
+                if isinstance(kind, ResultType) and kind.ok in self.resources and not allow_owner:
+                    fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
+                for index, arg in enumerate(node.children):
+                    owner_arg = index < len(fn.parameter_types) and fn.parameter_types[index].root().name in self.resources
+                    if owner_arg:
+                        if arg.kind != 'name':
+                            fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
+                        arg.binding = self.lookup(scopes, arg)
+                        arg.type = arg.binding.type
+                    else:
+                        self.expression(arg, scopes)
                 self.call_arguments(node, fn)
         else:
             kind = None
@@ -627,6 +681,8 @@ class Checked:
                 else:
                     node.binding = self.lookup(scopes, node)
                 expected = node.binding.type.root().name
+                if expected in self.resources:
+                    fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
                     if node.kind == 'assign' and not isinstance(expected, OutcomeType):
                         fail('S_TYPE', 'cannot assign a Result to a scalar binding', node.token)
@@ -658,7 +714,7 @@ class Checked:
                     fail('S_NAME', f'unknown function {value.value}', value.token)
                 if not self.is_result_value(value, scopes):
                     fail('S_MATCH', 'match requires a Result local or helper call', value.token)
-                result_kind = self.result_value(value, scopes)
+                result_kind = self.result_value(value, scopes, allow_owner=True)
                 tags, exits = set(), []
                 for arm in node.value:
                     payloads = result_kind.payloads(arm.token.text)
@@ -672,6 +728,8 @@ class Checked:
                     local = {}; arm.binding = []
                     for token, kind in zip(arm.value, payloads):
                         binding = None
+                        if kind in self.resources and token.text == '_':
+                            fail('S_RESOURCE', 'an acquired owner cannot be discarded', token)
                         if token.text != '_':
                             if token.text in local:
                                 fail('S_DUPLICATE', 'duplicate pattern binding', token)
@@ -763,15 +821,17 @@ class Emitter:
     def __init__(self, checked):
         self.checked = checked
         self.slots, self.lines, self.maps = [], [], []
+        self.slot_types, self.owner_traps = {}, {}
         self.labels, self.expansions = 0, 0
         self.result = self.slot()
         self.trap = self.label()
         self.returns = []
 
-    def slot(self):
+    def slot(self, kind='word'):
         if len(self.slots) >= 256:
             fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
         name = f'v{len(self.slots)}'; self.slots.append(name)
+        self.slot_types[name] = kind
         return name
 
     def label(self):
@@ -851,6 +911,8 @@ class Emitter:
     def call(self, node, env, result):
         args = []
         for child in node.children:
+            if child.type.root().name in self.checked.resources:
+                args.append(env[child.binding]); continue
             value = self.expression(child, env); snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
         fn = self.checked.functions[node.value]
@@ -863,25 +925,81 @@ class Emitter:
         plan = self.checked.externals[fn.name]
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
-            self.guard(value, kind.root().name, token)
+            if kind.root().name not in self.checked.resources:
+                self.guard(value, kind.root().name, token)
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0]:
                 actuals[name] = self.slot()
                 self.emit(f'drop {actuals[name]}', token)
         good, bad, done = self.label(), self.label(), self.label()
         self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
+        if getattr(plan, 'mode', None) == 'take':
+            # Consumption precedes returned-payload guards on either exit.
+            self.trap = self.owner_traps[actuals[plan.owner]][1]
         for tag, label, field, kind in ((0, good, plan.success, fn.result.ok),
                                        (1, bad, plan.error, fn.result.err)):
             self.mark(label)
             # Normalize vacant scalar slots before a guard can take the trap path.
             for name, occupancy in zip(plan.formals, plan.occupancy):
-                if not occupancy[tag + 1]:
+                if not occupancy[tag + 1] and name != getattr(plan, 'owner', None):
                     self.emit(f'set {actuals[name]} 0', token)
             value = actuals[field] if field is not None else str(plan.constants[tag])
             self.guard(value, kind, token)
             self.copy_result(result, (str(tag), value), token)
             self.emit(f'jump {done}', token)
         self.mark(done)
+
+    def owner_match(self, node, env, result, returned, loop):
+        call = node.children[0]
+        fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
+        ok_arm = next(a for a in node.value if a.token.text == 'Ok')
+        owner = env[ok_arm.binding[0]]
+        actuals = {plan.owner: owner}
+        for name, child in zip(plan.inputs, call.children):
+            value = self.expression(child, env); snapshot = self.slot()
+            self.emit(f'set {snapshot} {value}', child.token)
+            self.guard(snapshot, child.type.root().name, child.token)
+            actuals[name] = snapshot
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0] and name != plan.owner:
+                actuals[name] = self.slot(); self.emit(f'drop {actuals[name]}', node.token)
+        labels = {'Ok': self.label(), 'Err': self.label()}
+        outer, cleanup, done = self.trap, self.label(), self.label()
+        self.owner_traps[owner] = (cleanup, outer)
+        self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
+        falls = False
+        for arm in node.value:
+            good = arm.token.text == 'Ok'; tag = 0 if good else 1
+            self.mark(labels[arm.token.text]); self.trap = cleanup if good else outer
+            for name, occupancy in zip(plan.formals, plan.occupancy):
+                if name != plan.owner and not occupancy[tag + 1]:
+                    self.emit(f'set {actuals[name]} 0', node.token)
+            if not good:
+                value = actuals[plan.error] if plan.error else str(plan.constants[1])
+                self.guard(value, fn.result.err, arm.token)
+                if arm.binding[0] is not None:
+                    self.emit(f'set {env[arm.binding[0]]} {value}', arm.token)
+            if self.statements(arm.children, env, result, returned, loop):
+                self.emit(f'jump {done}'); falls = True
+        # The trap continuation discards both ordinary cleanup payloads. It is
+        # deliberately not an ordinary Result call with another domain guard.
+        self.mark(cleanup); self.trap = outer
+        finalizer = self.checked.resources[plan.nominal].text
+        finish = self.checked.externals[finalizer]
+        args = {finish.owner: owner}
+        for name in finish.formals:
+            if name != finish.owner:
+                args[name] = self.slot(); self.emit(f'drop {args[name]}', node.token)
+        yes, no = self.label(), self.label()
+        self.emit(f'call {finalizer} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', node.token)
+        for index, label in ((1, yes), (2, no)):
+            self.mark(label)
+            for name, occupancy in zip(finish.formals, finish.occupancy):
+                if name != finish.owner and not occupancy[index]:
+                    self.emit(f'set {args[name]} 0', node.token)
+            self.emit(f'jump {outer}', node.token)
+        if falls: self.mark(done)
+        return falls
 
     def imports(self):
         return ['import storage'] + ([f'import {self.checked.library.import_path}'] if self.checked.externals else [])
@@ -940,12 +1058,19 @@ class Emitter:
                 value = self.expression(condition, env)
                 yes, no, done = self.label(), self.label(), self.label()
                 self.emit(f'eq {value} 1 -> {yes} {no}', token)
+                before = self.trap
                 self.mark(yes); a = self.statements(yes_body, env, result, returned, loop)
+                after_yes = self.trap
                 if a: self.emit(f'jump {done}')
+                self.trap = before
                 self.mark(no); b = self.statements(no_body, env, result, returned, loop)
                 if b: self.emit(f'jump {done}')
+                if a: self.trap = after_yes
                 if a or b: self.mark(done)
                 else: return False
+            elif node.kind == 'owner_match':
+                if not self.owner_match(node, env, result, returned, loop):
+                    return False
             elif node.kind == 'match':
                 values = self.result_value(node.children[0], env)
                 variants = node.children[0].type.root().name.variants()
@@ -959,14 +1084,18 @@ class Emitter:
                     self.emit(f'eq {values[0]} {index} -> {labels[name]} {next_test}', token)
                     if not last_test:
                         self.mark(next_test)
+                before, after = self.trap, self.trap
                 for arm in node.value:
+                    self.trap = before
                     self.mark(labels[arm.token.text])
                     for binding, payload in zip(arm.binding, values[1:]):
                         if binding is not None:
                             self.emit(f'set {env[binding]} {payload}', binding.token)
                     if self.statements(arm.children, env, result, returned, loop):
+                        after = self.trap
                         self.emit(f'jump {done}')
                         falls_through = True
+                self.trap = after
                 if falls_through: self.mark(done)
                 else: return False
             elif node.kind == 'while':
@@ -988,7 +1117,7 @@ class Emitter:
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
         env = {binding: tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
-               else self.slot() for binding in fn.bindings}
+               else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
             self.emit(f'set {env[binding]} {value}', binding.token)
             self.guard(env[binding], binding.type.root().name, binding.token)
@@ -1040,11 +1169,13 @@ class Emitter:
         self.function(fn, values, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
-            self.emit(f'drop {slot}')
+            if self.slot_types[slot] == 'word':
+                self.emit(f'drop {slot}')
         self.emit('return ok')
         self.mark(self.trap)
         for slot in scratch:
-            self.emit(f'drop {slot}')
+            if self.slot_types[slot] == 'word':
+                self.emit(f'drop {slot}')
         for slot in outputs:
             self.emit(f'drop {slot}')
         self.emit('return err')
@@ -1055,8 +1186,8 @@ class Emitter:
                   f'# Generated by Vive Surface {PROFILE}; direct scalar export.',
                   f'proc {EXPORT_ENTRY} in {inputs} ok {success} err {failure}']
         if scratch:
-            prefix.append('  locals ' + ' '.join(f'{slot}:word' for slot in scratch))
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values]
+            prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.slot_types[slot] == 'word']
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}

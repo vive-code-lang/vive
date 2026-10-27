@@ -1,0 +1,97 @@
+"""Bounded source custody checks; complete generated programs still need Core admission."""
+from .frontend import ResultType, fail
+
+
+def check_ownership(checked):
+    acquiring = {name for name, plan in checked.externals.items() if getattr(plan, 'mode', None) == 'acquire'}
+    owning = set(acquiring)
+    for _ in checked.functions:
+        owning |= {name for name, callees in checked.calls.items() if callees & owning}
+
+    def error(message, node):
+        fail('S_RESOURCE', message, node.token)
+
+    def expression(node, live):
+        if node.kind == 'binary' and node.value in ('&&', '||'):
+            live = expression(node.children[0], live)
+            right = expression(node.children[1], live)
+            if right != live:
+                error('short-circuit paths disagree about owner custody', node)
+            return live
+        for child in node.children:
+            live = expression(child, live)
+        if node.kind == 'call':
+            plan = checked.externals.get(node.value)
+            mode = getattr(plan, 'mode', None)
+            if mode == 'acquire':
+                if live:
+                    error('a second simultaneous owner is outside this profile', node)
+            elif mode in ('edit', 'take'):
+                arg = node.children[plan.inputs.index(plan.owner)]
+                if arg.binding not in live:
+                    error('owner is unavailable or already consumed', arg)
+                if mode == 'take':
+                    live = live - {arg.binding}
+            elif live and node.value in owning:
+                error('a helper acquiring another owner requires a nested-owner profile', node)
+        if node.kind == 'propagate' and live:
+            error('propagation can abandon a live owner; finalize explicitly first', node)
+        return live
+
+    def join(states, node):
+        continuing = [s for s in states if s is not None]
+        if not continuing:
+            return None
+        if any(s != continuing[0] for s in continuing):
+            error('continuing branches disagree about owner custody', node)
+        return continuing[0]
+
+    def statements(nodes, live, in_loop=False):
+        for node in nodes:
+            if node.kind in ('bind', 'assign', 'return'):
+                live = expression(node.children[0], live)
+                if node.kind == 'return':
+                    if live:
+                        error('ordinary return must consume the live owner', node)
+                    return None
+            elif node.kind == 'if':
+                live = expression(node.children[0], live)
+                live = join([statements(branch, live, in_loop) for branch in node.children[1:]], node)
+                if live is None:
+                    return None
+            elif node.kind == 'match':
+                value = node.children[0]
+                live = expression(value, live)
+                kind = value.type.root().name
+                acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
+                if acquire:
+                    if in_loop:
+                        error('acquisition inside a loop requires a separate profile', node)
+                    node.kind = 'owner_match'
+                states = []
+                for arm in node.value:
+                    arm_live = live
+                    owner = arm.binding[0] if acquire and arm.token.text == 'Ok' else None
+                    if owner:
+                        arm_live = live | {owner}
+                    state = statements(arm.children, arm_live, in_loop)
+                    if owner and state is not None and owner in state:
+                        error('owner must be consumed before leaving its acquisition arm', arm)
+                    states.append(state)
+                live = join(states, node)
+                if live is None:
+                    return None
+            elif node.kind == 'while':
+                if live:
+                    error('loops with a live owner require a separate profile', node)
+                expression(node.children[0], live)
+                statements(node.children[1], live, True)
+            elif node.kind in ('break', 'continue'):
+                if live:
+                    error('loop control cannot abandon a live owner', node)
+                return None
+        return live
+
+    for fn in checked.functions.values():
+        if fn.body is not None:
+            statements(fn.body, set())

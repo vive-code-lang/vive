@@ -75,3 +75,18 @@ prototype rejections and three provider/order controls accompany it. Later
 literal holdouts distinguish Core Fault from ordinary error, exercise private
 helper collisions and Bool contracts, and refuse ungranted foreign execution.
 Those later cases do not become preimplementation evidence.
+
+## Generated opaque-owner gate
+
+Run the [owner replay and later holdouts](tests/resources/owned/README.md#reproduce)
+with Core's pinned Lake. The unchanged thirteen-case oracle is independent of
+Surface lowering. Both strategies must preserve real native open/read/close
+order, error zero, both error causes, one finalization and untouched caller
+outputs on a modeled trap. Acquisition refusal must finalize nothing.
+
+Later holdouts cover invalid boundary payloads, a shared helper's trap, and an
+argument trap before consumption. Deliberate semantic mutations must be caught;
+Core must reject skipped ordinary and trap finalizers. Test refusing or anchored
+providers as incompatible contracts, not permission to erase their obligations.
+Keep model/native-fault/cancellation exclusions and source/tool revisions in the
+retained report. These checks do not certify every resource family.

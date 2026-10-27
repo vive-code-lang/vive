@@ -28,10 +28,12 @@ class ProcedureEmitter(Emitter):
         self.function(fn, values, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
-            self.emit(f'drop {slot}')
+            if self.slot_types[slot] == 'word':
+                self.emit(f'drop {slot}')
         self.emit('return ok'); self.mark(self.trap)
         for slot in scratch:
-            self.emit(f'drop {slot}')
+            if self.slot_types[slot] == 'word':
+                self.emit(f'drop {slot}')
         if entry:
             for slot in outputs:
                 self.emit(f'drop {slot}')
@@ -41,8 +43,8 @@ class ProcedureEmitter(Emitter):
         failure = ' '.join(values if entry else [*values, *outputs]) or '-'
         prefix = [f'proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:
-            prefix.append('  locals ' + ' '.join(f'{slot}:word' for slot in scratch))
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values]
+            prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.slot_types[slot] == 'word']
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}
                    for i, pos in enumerate(self.maps) if pos is not None]

@@ -464,6 +464,20 @@ Surface exposes this existing projection through its query-only `core-api` tool;
 
 Surface's experimental [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001) separately binds private bodyless scalar Result declarations to public Core word procedures. It matches input formal names, preserves declared call order, passes value snapshots and guards both ordinary output payload domains. A Core refusal becomes an ordinary Surface `Err`; Core Fault keeps its separate unwinding behavior. The generated client uses a relative import and existing Core admission/export, preserving module privacy and host-grant obligations. It does not select a finalizer, grant foreign authority or freeze dependency bytes. An absent output may reconstruct an explicitly singleton Surface domain; a present word is still guarded, and the ordinary exit tag remains significant. This changes no Core occupancy or export contract. Existing Core rules and the reviewed source pin remain compatible; [bridge evidence](../../docs/spec/results/surface-libraries.json) records the actual tested revisions.
 
+Surface's experimental [S-OWNER-001](../../surface/spec/SPEC.md#s-owner-001)
+additionally binds one opaque unanchored ordinary nominal through explicit
+acquire/edit/take declarations. Ordinary finalization and error policy remain
+Surface source; generated cleanup handles modeled Surface trap continuations
+only. The owner remains a typed Core local, and all generated joins, calls and
+exits require the existing custody checker. Acquisition refusal creates no
+owner; consumption precedes returned-word guards. No Core instruction, exit
+mask, public word ABI, implicit disposer or foreign grant changes. Anchored
+positions, generic/host-owned values, Core Fault, native failure and cancellation
+remain outside this connector. This bounded [Surface replay](../../docs/spec/results/surface-owners.json)
+is separate from Core's model theorems and does not establish general native
+refinement or external protocol completion.
+
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
@@ -670,7 +684,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
-| [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | pending |
+| [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants | pending |

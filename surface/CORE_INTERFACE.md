@@ -26,7 +26,7 @@ The C signature contains one `uint64_t` argument per Surface parameter, followed
 
 The generated pure-word entry needs the runtime headers but no `runtime.c` linkage. This boundary does not admit resources, borrowed memory or foreign operations. `python3 surface/tests/exports.py --core PATH --artifacts OUT --cc COMPILER` exercises independent expected results and zero-argument success/trap cases through the Values reference and a Rust caller with runtime inputs; missing required tools fail rather than skip a stage. It records source/Core paths and Git HEAD only when the detected repository root is the expected project root. Optional `--core-revision REV` is recorded as supplied, not authenticated.
 
-For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone System path. This uses existing Core multi-result admission and `Vive.Values.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Result parameters, nested/resource payloads, general matching and resource cleanup are still pending.
+For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone System path. This uses existing Core multi-result admission and `Vive.Values.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Result parameters, nested/general resource payloads and general matching remain pending. The opaque-owner connector below adds its narrowly scoped cleanup path.
 
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 
@@ -157,3 +157,31 @@ Generated relative imports retain source privacy and foreign authority; final
 Core admission/export remain required. The query is not an immutable dependency
 snapshot. Core Fault bypasses ordinary error mapping. General resource payloads,
 cleanup and standalone System imports remain outside this bridge.
+
+## Experimental opaque-owner connector
+
+[S-OWNER-001](spec/SPEC.md#s-owner-001) uses the existing typed-storage call and
+nominal-local rules. One private opaque ordinary nominal may bind direct
+acquisition, retained `edit` calls and consuming `take` calls. The finalizer is
+selected explicitly in `resource H using finish;`; its only input is that owner,
+and both ordinary exits consume it. Public exports still carry words only.
+
+The source checker tracks owner identity and branch custody; final linked Core
+checks all emitted joins, calls and exits again. Ordinary finalization and error
+combination remain explicit Surface code. A modeled arithmetic/domain trap or
+checked Surface-helper trap while the owner is live calls the selected finalizer
+once, then publishes no caller output. A consuming call marks custody gone
+before guarding its output. No generic `drop` substitutes for protocol cleanup.
+
+Core's optional nominal `anchor` and formal `loanFrom` are dependency facts.
+This first binding rejects anchored/borrowed owners rather than discarding those
+facts. The nominal resource flag is not an implicit-disposal oracle. Generic,
+host-owned and representation-exposing types remain outside this profile.
+Query metadata supplies no fault-freedom proof: Core Fault, native failures,
+process death, cancellation and remote completion retain separate boundaries.
+Foreign execution still requires the provider's exact declaring-module grant.
+
+The [replay guide](tests/resources/owned/README.md) preserves the thirteen-case
+hand-Core oracle and labels later invalid-payload/helper/argument holdouts
+separately. [Evidence](../docs/spec/results/surface-owners.json) records source and
+actual tool-build bases; passing finite cases does not prove general refinement.

@@ -176,7 +176,7 @@ def check():
     ids = {r['id'] for r in manifest['contracts']}
     assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
     assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
-    assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-only', 'unreviewed connector claim'
+    assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-with-experimental-owner', 'unreviewed connector claim'
     profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
         scalar_rules = {'VC-001', 'VC-002', 'VC-012', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
@@ -187,6 +187,10 @@ def check():
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
+        elif rule['id'] == 'VC-004':
+            assert rule['connector_status'] == 'single-owner-synchronous-only'
+            assert rule['surface_status'] == 'single-owner-synchronous-subset'
+            assert rule['evidence'] == manifest['surface_development_profile']['owner_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -230,13 +234,24 @@ def check():
                        case['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
                        for case in run['runs'])
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
+    owners = read_json(ROOT / manifest['surface_development_profile']['owner_evidence'])
+    owner_cases = read_json(ROOT / 'surface/tests/resources/exit-policy.json')['cases']
+    assert owners['status'] == 'passed' and owners['generated_from_surface']
+    assert owners['cases'] == owner_cases and owners['case_count'] == len(owner_cases) == 13
+    assert set(owners['runs']) == {'clang', 'gcc'}
+    for run in owners['runs'].values():
+        assert run['status'] == 'passed' and len(run['reference']) == 26
+        assert len(run['native']) == 6
+        for observations in run['native'].values():
+            assert [r['observed'] for r in observations] == [c['expected'] for c in owner_cases]
+    assert owners['later_holdouts']['status'] == 'passed'
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
