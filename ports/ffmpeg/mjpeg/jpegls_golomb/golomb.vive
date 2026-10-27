@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The Rice parameter is the smallest k for which count * 2^k reaches target.
+# A run interruption of type one adds half the count to the accumulated sum.
+proc jls_golomb_k in count:word sum:word run_type:word k?:word ok = k err =
+  locals target:word half:word nz:word az:word scaled:word
+  lt 0 count ?
+  le count 0x7fffffff ?
+  le sum 0x7fffffff ?
+  le run_type 1 ?
+  set target sum
+  eq run_type 0 -> compare adjust
+adjust: shr half count 1
+  add target target half
+  le target 0x7fffffff ?
+compare: le target count -> zero normalize
+zero: set k 0
+  return ok
+normalize: clz nz count
+  clz az target
+  sub k nz az
+  shl scaled count k
+  lt scaled target -> round done
+round: add k k 1
+done: return ok
+end
+
+# Lossless, zero-parameter regular contexts reverse the error mapping when
+# their signed bias is at most minus half the count.
+private proc jls_regular_flip in count:word bias:word near:word k:word flip?:word ok = flip err =
+  locals signed:word magnitude:word
+  set flip 0
+  eq near 0 else done
+  eq k 0 else done
+  sext signed bias 32
+  lt signed 0x8000000000000000 -> done negative
+negative: sub magnitude 0 signed
+  shl magnitude magnitude 1
+  le count magnitude else done
+  set flip 1
+done: return ok
+end
+
+proc jls_regular_decode in raw:word count:word bias:word near:word k:word error?:word ok = error err =
+  locals odd:word flip?:word
+  call jls_regular_flip count bias near k flip ?
+  sext error raw 32
+  and odd error 1
+  eq odd 0 -> even negative
+negative: add error error 1
+  sar error error 1 64
+  sub error 0 error
+  jump mapping
+even: sar error error 1 32
+mapping: eq flip 0 else reverse
+  return ok
+reverse: add error error 1
+  sub error 0 error
+  return ok
+end
+
+proc jls_regular_encode in residual:word range:word count:word bias:word near:word k:word error?:word code?:word ok = error code err =
+  locals folded:word middle:word magnitude:word flip?:word
+  lt 0 range ?
+  le range 65536 ?
+  sext folded residual 32
+  lt folded 0x8000000000000000 -> bounded add_range
+add_range: add folded folded range
+bounded: lt folded range ?
+  call jls_regular_flip count bias near k flip ?
+  add middle range 1
+  shr middle middle 1
+  lt folded middle -> positive negative
+positive: set error folded
+  shl code folded 1
+  add code code flip
+  return ok
+negative: sub magnitude range folded
+  sub error folded range
+  shl code magnitude 1
+  sub code code 1
+  sub code code flip
+  return ok
+end
+
