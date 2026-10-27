@@ -65,6 +65,14 @@ Checked source/context replies cost 1.413/1.428x plain source reads across eight
 clients. Exact exchanges and all losses are retained in
 `docs/spec/results/surface-static-forwarding-counts.json`.
 
+The dependency delivery screen at `5cae6821` passes 100 packet treatments,
+64 actual source checks and three corrupt-view controls. Best warm Surface/Core
+ratios are 486/768 and 490/771 with batching; the proposed delta protocol loses
+to that control, so no cache is adopted. Cold sessions still favor flat Core.
+Read [the result](authoring/context-reuse/README.md); language teaching and
+whole-agent costs remain unmeasured. D34/C33 from Core Organization is integrated;
+Surface retains existing argument snapshots and the forwarding qualification pins.
+
 Follow `surface/authoring/modules/forwarders/NEXT.md`. Screen repeated dependency
 retrieval and protocol overhead, giving Core and
 plain reads the same batching/reuse. Count any schema or teaching rather than

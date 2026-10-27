@@ -16,6 +16,11 @@ by a contract.
 
 ## First: dependency delivery with fair controls
 
+The [frozen packet screen](../../context-reuse/README.md) is complete: batching
+wins every multi-client trace, and the best warm Surface/Core ratio is 0.633/0.636.
+It does not justify implementing the proposed stateful delta tool for this
+workload. The requirements below remain the controls for broader delivery work.
+
 Freeze traces for one-client cold sessions, repeated reads within one session,
 a shared-body edit and loss of the agent's prior context. Compare complete
 snapshots, a single batch read, ordinary Git patches and proposed revision deltas.

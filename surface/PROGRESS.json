@@ -1056,5 +1056,19 @@
     },
     "strongest_existing_surface_cold_ratio": 1.0480769230769231,
     "next_screen": "surface/authoring/modules/forwarders/NEXT.md"
+  },
+  "context_delivery": {
+    "status": "packet-screen-passed-no-cache-adopted",
+    "source": "5cae682141862145657e21f2b6f881373d247abf",
+    "protocol_freeze": "f29cb92c",
+    "report": "docs/spec/results/surface-context-delivery.json",
+    "source_checks": 64,
+    "trace_treatments": 100,
+    "corruption_rejections": 3,
+    "best_warm_ratios": {
+      "cl100k_base": 0.6328125,
+      "o200k_base": 0.6355382619974059
+    },
+    "next": "Broader authoring sites and matched teaching costs; preserve batch and cold controls"
   }
 }
