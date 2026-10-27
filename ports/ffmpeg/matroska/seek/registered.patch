@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -250,4 +250,5 @@
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
++  --enable-libvive-mkvseek use checked Matroska cue timestamp lookup [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+@@ -2012,4 +2013,5 @@
+     libaribb24
+     liblensfun
++    libvive_mkvseek
+     libopencore_amrnb
+     libopencore_amrwb
+@@ -7322,4 +7324,6 @@
+ fi
+ 
++enabled libvive_mkvseek   && { require libvive_mkvseek mkv_seek.h vive_mkv_time_us -lvive_mkvseek;
++                               avformat_extralibs="$avformat_extralibs libvive_mkvseek_extralibs"; }
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -4331,4 +4331,10 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKVSEEK
++#include "mkv_seek_adapter.h"
++#else
++#define matroska_index_seek av_index_search_timestamp
++#endif
++
+ static int matroska_read_seek(AVFormatContext *s, int stream_index,
+                               int64_t timestamp, int flags)
+@@ -4350,8 +4356,8 @@
+     timestamp = FFMAX(timestamp, sti->index_entries[0].timestamp);
+ 
+-    if ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
++    if ((index = matroska_index_seek(st, timestamp, flags)) < 0 ||
+          index == sti->nb_index_entries - 1) {
+         matroska_reset_status(matroska, 0, sti->index_entries[sti->nb_index_entries - 1].pos);
+-        while ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
++        while ((index = matroska_index_seek(st, timestamp, flags)) < 0 ||
+                index == sti->nb_index_entries - 1) {
+             matroska_clear_queue(matroska);
