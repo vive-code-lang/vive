@@ -56,6 +56,7 @@ class ResultLocalContracts(unittest.TestCase):
         Checked(PREFIX + HELPER + 'pub f(n:N)->Result[N,E]{r:=g(n);if n>0{r:=r;return r;}return r;}')
         Checked(PREFIX + 'Ok(n:N)->N{return n;} pub f()->N{x:=Ok(1);return x;}')
         Checked(PREFIX + HELPER + 'pub f(n:N)->Result[N,E]{r:Result[N,E]:=Ok(n);r=Err(0);return r;}')
+        compile_source('module t; domain Ok=0..10; pub f()->Ok{x:=Ok(1);return x;}', 'f', [])
 
     def test_api_ignores_local_storage(self):
         direct = Checked(PREFIX + HELPER + 'pub f(n:N)->Result[N,E]{return g(n);}')

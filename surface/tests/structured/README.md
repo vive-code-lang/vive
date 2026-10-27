@@ -10,7 +10,7 @@ The smaller candidate uses named alternatives to reuse a compact contract across
 
 Before support is claimed, require exact nominal/arity/exhaustiveness diagnostics, source-budget checks, independent reference and native O0/O2/sanitizer observations under both call strategies, preserved output sentinels on traps, and mutations that swap/drop errors or retain stale inactive words. Existing Result/scalar suites remain regressions. Type checking or a handwritten Core model alone cannot pass this gate.
 
-`holdouts.vive` / `holdouts.json` add six literal postimplementation controls: failure while constructing the second payload must preserve all caller sentinels; a single nullary alternative needs only a tag. These are separate from the 624-case freeze. The holdout replay also executes two scalar clients of the frozen nullary `Switch` through standalone Core/reference/native output and checks a source edit changes native behavior.
+`holdouts.vive` / `holdouts.json` add nine literal postimplementation controls: failure while constructing the second payload must preserve all caller sentinels; a single nullary alternative needs only a tag; a tag sharing a domain name must not hide that numeric conversion outside constructor context. These are separate from the 624-case freeze. The holdout replay also executes two scalar clients of the frozen nullary `Switch` through standalone Core/reference/native output and checks a source edit changes native behavior.
 
 ```sh
 ./surface/vive check surface/tests/structured/outcomes.vive

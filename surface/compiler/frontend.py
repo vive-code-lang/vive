@@ -577,6 +577,8 @@ class Checked:
         if node.kind == 'name':
             return isinstance(self.lookup(scopes, node).type.root().name, OutcomeType)
         if node.kind == 'call':
+            if node.value in self.domains:
+                return False
             fn = self.functions.get(node.value)
             return isinstance(fn.result, OutcomeType) if fn else node.value in self.constructor_names
         return False

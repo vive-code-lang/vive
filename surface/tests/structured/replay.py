@@ -145,7 +145,7 @@ def main():
                 assert all(v==expected for v in observed.values()), observed
                 report['standalone'].append({'inputs':[value],'expected':expected,'observed':observed})
             report.update(status='passed',passed=True)
-            save(); print('PASS: six late-trap/nullary holdouts x2 strategies, source edit and standalone scalar clients')
+            save(); print(f'PASS: {len(cases)} late-trap/nullary/conversion holdouts x2 strategies, source edit and standalone scalar clients')
             return 0
         report['mutations'] = []
         for label, replacement in [('swapped-errors','Both(last,error)'), ('lost-cleanup','Read(error)')]:

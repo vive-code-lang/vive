@@ -90,3 +90,6 @@ class StructuredContracts(unittest.TestCase):
     def test_constructor_names_stay_contextual(self):
         Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->N{x:=Ready(3);return x;}')
         Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->S{return One(Ready(3));}')
+        source = PREFIX + SUMS + 'domain Ready=0..10; pub f()->Ready{x:=Ready(3);return x;}'
+        compile_source(source, 'f', [])
+        Checked(source + 'pub g()->S{return Ready();}')
