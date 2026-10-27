@@ -48,3 +48,14 @@ The result directs the next design work:
 
 None of these follow-ups is measured or implemented by this report. Keep the
 explicit source and independent oracle as controls for future shorthand.
+
+## Direct-owner follow-up
+
+The checked unique-owner mapping removes the forwarding adapter. The new client
+uses **329 tokens** on both tokenizers, a 28.5% reduction from the original 460
+client-plus-adapter count. Its Surface/Core ratios are 0.770/0.763; the minimum 2x
+target is still not met. Including the shared provider gives 591 versus 689/693
+tokens, ratios 0.858/0.853. The finite-case and extra-boundary-guard caveats above
+still apply. [Separate counts](../../../docs/spec/results/surface-owner-direct-source.json)
+retain the original figures alongside the new direct-provider replay base.
+No whole-agent, native-performance or binary-size improvement is inferred.
