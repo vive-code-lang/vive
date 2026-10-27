@@ -100,7 +100,7 @@ private def demands (p : Checked) (faulty : List String) (known : Requirements)
     if let some passed := ins.faultArgs faulty then
       types := types ++ ((proc.unwind[pc]!).filter (fun i => !passed.contains i)).map slotType
     if let .step (.call name args _ _) .. := ins then
-      let some callee := p.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+      let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
       let required := (known.lookup name).getD []
       types := types ++ (callee.decl.params.zip args).filterMap fun (n,t) =>
         if required.contains n then some t else none
