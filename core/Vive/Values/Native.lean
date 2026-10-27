@@ -90,7 +90,7 @@ private def signedName (namePrefix : String) (width : WordWidth) := namePrefix +
 
 private def binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
-  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
+  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
   | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
