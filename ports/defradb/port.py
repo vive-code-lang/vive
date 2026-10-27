@@ -70,7 +70,7 @@ def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
 def install_native_storage(checkout: Path, core: Path) -> None:
     storage = checkout / "crates/storage"
     (storage / "vive-native").mkdir()
-    install_native_archive(storage, core, [("unique_delete", HERE / "unique_delete/native.vive", "unique_delete")])
+    install_native_archive(storage, core, [("unique_owner_equal", HERE.parents[1] / "core/std/byte_order.vive", "byte_equal")])
 
 
 def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Path, str]]) -> None:
@@ -142,7 +142,7 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
         target.write_bytes(code)
 
     if not native:
-        code = subprocess.check_output([compiler, "export", HERE / "unique_delete/action.vive", "unique_delete"])
+        code = subprocess.check_output([compiler, "export", HERE / "unique_delete/action.vive", "owner_equal"])
         (stored_index / "vive_unique_delete_generated.rs").write_bytes(code)
 
     for source, target in [

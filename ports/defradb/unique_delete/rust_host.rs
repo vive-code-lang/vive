@@ -13,6 +13,6 @@ impl generated::Host for Bytes {
     }
 }
 
-pub(super) fn evaluate(observed: bool, has_nil: bool, stored: &[u8], owner: &[u8]) -> (bool, u64) {
-    generated::evaluate::<Bytes>(observed, has_nil, stored, owner)
+pub(super) fn evaluate(stored: &[u8], owner: &[u8]) -> (bool, u64) {
+    generated::evaluate::<Bytes>(stored, owner)
 }

@@ -1,23 +1,20 @@
 unsafe extern "C" {
-    fn vive_unique_delete(
-        observed: u64,
-        has_nil: u64,
+    fn vive_unique_owner_equal(
         stored: *const u8,
         stored_len: usize,
         owner: *const u8,
         owner_len: usize,
-        action: *mut u64,
+        equal: *mut u64,
     ) -> bool;
 }
 
-pub(super) fn evaluate(observed: bool, has_nil: bool, stored: &[u8], owner: &[u8]) -> (bool, u64) {
-    let mut action = 0;
+pub(super) fn evaluate(stored: &[u8], owner: &[u8]) -> (bool, u64) {
+    let mut equal = 0;
     // Both slices live through the synchronous call. The result is separate from their storage.
     let ok = unsafe {
-        vive_unique_delete(
-            observed.into(), has_nil.into(),
-            stored.as_ptr(), stored.len(), owner.as_ptr(), owner.len(), &mut action,
+        vive_unique_owner_equal(
+            stored.as_ptr(), stored.len(), owner.as_ptr(), owner.len(), &mut equal,
         )
     };
-    (ok, action)
+    (ok, equal)
 }
