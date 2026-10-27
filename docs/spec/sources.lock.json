@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "feaf33a6c9f008394dba0b200e967c630f9ee4bb",
+  "reviewed_commit": "546bcb0b6e7fb2acaf9f367ee403e7b966256b72",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -371,7 +371,13 @@
     },
     {
       "path": "core/tools/declarations.lean"
+    },
+    {
+      "path": "core/Vive/Values/CLI/LocalExports.lean"
+    },
+    {
+      "path": "core/Vive/Values/RemainingPlan.lean"
     }
   ],
-  "review_reason": "Reviewed public feaf33a6: checked Declarations API and JSON tool, shared Check/IR visibility predicates, one-pass checker/name bindings, public and lexical shadowing, entry-first depth-first source order, nominal/readable-field projection and conditional ordinary-exit occupancy. Read all nine query paths and the separate SystemOps import substitution. Preserve all 121 prior inventory entries and add Declarations/tool for 123; all 52 existing conformance fixtures and prior evidence reports remain unchanged. Producer public query build22 and both-view13-formal/39-bit controls retain their scope; native observations remain at original b5aed77a. No new Sync native/proof/timing or Surface adapter campaign; finalizer, fault, disposal, host authority and whole-client admission remain explicit. Later optimizer and held whole-algorithm experiments are excluded."
+  "review_reason": "Reviewed complete546bcb0b over publicbaca86ff and corrected e743b91f: six native-local donor files match; Native differs only by the retained public RemainingPlan import. The public proof split, byte-order library and complete Surface source are preserved. Manual five-production-path and successor review covers isolated module grants, C namespaces, provider compatibility/deduplication, C11 host-prototype assertions and their separate strict-prototypes obligation, no partial stdout and the per-origin renderer theorem. Retain draft17/contract16, all123 prior identities plus CLI/LocalExports and RemainingPlan for125, RemainingBounds proofs and all52 fixtures. Owner runtime records remain separate; no new Sync native, timing or general C-refinement claim."
 }

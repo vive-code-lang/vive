@@ -30,11 +30,12 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
 structure Layout where
   types : List Ty
   hosts : List (Ty × HostOwnedBinding) := []
+  namePrefix : String := "vv_"
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let types ← roots.foldlM (visitType p) []
   let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
-  return ⟨types, hosts⟩
+  return { types, hosts }
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
@@ -50,8 +51,8 @@ def Layout.ctype (l : Layout) : Ty → String
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
-  | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
-  | t => "vv_type_" ++ toString (l.types.idxOf t)
+  | t@(.ref _) => l.namePrefix ++ "ref_" ++ toString (l.types.idxOf t)
+  | t => l.namePrefix ++ "type_" ++ toString (l.types.idxOf t)
 
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
@@ -103,7 +104,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
   | _ =>
     return scalar (l.ctype t) left right
 
-private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
+private def dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/
