@@ -1,0 +1,40 @@
+import storage
+import frame.vive
+
+# Project an existing field without exposing its private representation.
+# Modes are null, integer bits, boolean, text length, and text byte.
+proc observe in doc:ref<TypedDocument> slot:word mode:word index:word out?:word ok = out err =
+  locals field:ref<Field>
+  call document_get doc slot field else absent
+  eq mode 0 -> null integer_mode
+integer_mode:
+  eq mode 1 -> integer boolean_mode
+boolean_mode:
+  eq mode 2 -> boolean length_mode
+length_mode:
+  eq mode 3 -> length byte_mode
+byte_mode:
+  eq mode 4 -> byte release
+null:
+  call read_null field else release
+  set out 1
+  jump read
+integer:
+  call read_integer field out else release
+  jump read
+boolean:
+  call read_boolean field out else release
+  jump read
+length:
+  call text_length field out else release
+  jump read
+byte:
+  call text_byte field index out else release
+read:
+  drop field
+  return ok
+release:
+  drop field
+absent:
+  return err
+end
