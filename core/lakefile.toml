@@ -43,3 +43,7 @@ root = "NativeMain"
 [[lean_exe]]
 name = "nativeRust"
 root = "RustHostMain"
+
+[[lean_exe]]
+name = "nativeOwn"
+root = "HostOwnMain"

@@ -47,6 +47,11 @@ The ordinary C backend produces standalone executables and can export a checked 
 
 For direct Rust ports, `lake exe nativeRust export FILE PROCEDURE` emits an inline Rust module over the caller's existing records, slices and strings. Host bindings expose borrowed fields; scalar results return without packing or allocation. This route uses a host-specific type table in the shared elaborator and safe Rust lifetime checking. It is separate from the System value universe and has no native correspondence theorem. [Rust host interface and example](bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
+The opt-in `nativeOwn` target exports the separate experimental owning-host
+profile for admitted non-Copy Rust values inside ordinary Vive owners. Its
+[build/export guide](tools/host_owned/README.md) includes the renderer, target
+geometry and provider obligations, with a standalone Queue/Pair example.
+
 The earlier Vive compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview).
 
 ## Import provenance

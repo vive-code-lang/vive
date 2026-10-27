@@ -1,5 +1,9 @@
 # Writing a .vive program
 
+[host_owned/](host_owned/README.md) demonstrates the experimental owning-Rust
+entry with an ordinary Deque and independent Pair. Its guide uses the opt-in
+`nativeOwn` build target and maintained renderer/provider contract.
+
 [owned-records.vive](owned-records.vive) demonstrates the typed storage subset: it transfers a record with an owned payload into and out of a generic vector. See the [stdlib guide](../std/owned-vector.md) for its signatures, compiler support, and proof scope.
 
 [owned-collections.vive](owned-collections.vive) edits an owned packet in a deque, stores it in a hash map, and retrieves it without copying its payload. From `core/`, `lake exe vive run examples/owned-collections.vive` returns `42`. The [collection guide](../std/owned-collections.md) describes the move and lookup APIs.

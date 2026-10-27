@@ -30,5 +30,5 @@ def main : List String → IO UInt32
       IO.eprintln (toString e)
       return (1 : UInt32)
   | _ => do
-    IO.eprintln "usage: host-own-export SOURCE API HOST_METADATA OUTPUT"
+    IO.eprintln "usage: nativeOwn SOURCE API HOST_METADATA OUTPUT"
     return (2 : UInt32)

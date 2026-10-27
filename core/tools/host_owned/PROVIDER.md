@@ -1,0 +1,57 @@
+# Owning-host provider contract
+
+The host grant binds one canonical declaring-module/type pair to one Rust type,
+target size/alignment and monomorphized drop symbol. The Rust type path may name
+an external crate or `crate::...`. Build the final wrapper and linked provider
+against that exact nominal type on the same target. Equal geometry does not
+establish type identity. Metadata is a trusted host assertion, not authentication
+of an arbitrary object or proof of Rust validity.
+
+The initial profile admits `Sized + Unpin + 'static` values of nonzero size.
+Values may contain ordinary Rust owners such as String and Vec. They must remain
+valid after a Rust move; pinned/address-dependent and borrowed values are outside
+this profile. Opaque values cannot be packed, projected, hashed or compared in
+Vive. Inline opaque record fields, resources/fallible finalizers, reachable Fault
+and foreign leaves remain rejected.
+
+Provide these non-unwinding C symbols in the final host link:
+
+```c
+void *vive_host_allocate(size_t bytes, size_t alignment);
+void vive_host_deallocate(void *data, size_t bytes, size_t alignment);
+void TYPE_SPECIFIC_DROP(void *initialized_value);
+```
+
+Allocation returns a uniquely owned block with the requested size/alignment or
+null for ordinary refusal. Deallocation uses the matching original Layout tuple
+and allocator. A failed growth retains the prior allocation and all residents.
+The native storage layer recomputes data and sparse flags from the new block;
+it never treats the old allocation as live after transfer. The drop shim invokes
+`drop_in_place::<T>` exactly at the live resident's aligned address. Padding need
+not be initialized or exposed as a Rust reference. Drop/provider panic aborts
+instead of unwinding through C. A drop shim cannot return a recoverable error.
+
+Passing `--thread-neutral-provider` asserts that allocation and release may occur
+on different Rust threads and every drop shim may run on any thread allowed by
+its T. The example uses std::alloc, atomics and no captured allocator/TLS handle.
+This assertion does not make a thread-affine provider safe. The generated control
+owners retain PhantomData of every transitive host T, so Rust permits Send only
+when those Ts are Send. Cell keeps controls !Sync. There is no blanket unsafe
+Send, no Sync promise and no runtime type/Send tag.
+
+The generated safe methods call separate hidden typed entries. Their typed
+locals/references establish positive whole-object size, alignment, valid live
+inputs, distinct writable output storage and appropriate lifetimes. Shared/shared
+aliases are allowed. No slices or empty borrows are admitted. A returned resident
+loan is tied to its exact shared receiver; heap residence permits copying that
+receiver's descriptor, while inline opaque fields remain rejected. No panic-capable
+work occurs between ManuallyDrop detachment and outcome recovery. Worker bounds
+and occupancy checks remain.
+
+Raw entries retain pointer preflight and return status0 before any transfer.
+Worker Err1 and Ok2 each publish their own checked live set. Raw no-transfer must
+never be decoded as ordinary Err; typed wrappers abort on any unexpected status.
+Link one provider/geometry/wrapper instance with its generated native units.
+Private typed symbols do not validate arbitrary unsafe callers or establish a
+stable public ABI. Safe mem::forget can leak a disposable wrapper; eventual Drop
+and must-finish protocol actions are not guaranteed.
