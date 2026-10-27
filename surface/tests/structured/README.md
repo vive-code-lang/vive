@@ -1,0 +1,11 @@
+# Structured outcome behavior freeze
+
+This corpus precedes structured-outcome compiler support. `outcomes.vive` uses the existing candidate `sum` declaration for named, closed, nominal alternatives with zero, one or two scalar payloads. This is a bounded step toward explicit combined operation/cleanup errors, not full aggregate types, nested sums or a resource connector.
+
+`oracle.py` independently fixes 624 callable inputs with literal controls: all four operation/cleanup outcomes, distinct and zero error payloads, direct/local forwarding, copies, matching, reassignment, nullary outcomes and invalid caller inputs. The expected export transport is a declaration-order tag plus as many payload words as the largest alternative; inactive words are zero on every construction. Existing scalar and `Result[A,B]` contracts retain their current ABI. This new transport is a development contract, not a production layout freeze.
+
+The `combine` fixture composes two **pure** Results. It does not open a resource or observe finalizer events. `inspect` explicitly selects a diagnostic payload and is not the lossless cleanup API. The separate resource corpus retains acquisition, custody, exactly-once modeled finalization, event order and actual-file controls. Its eight combined-error cases remain the policy authority.
+
+The smaller candidate uses named alternatives to reuse a compact contract across helpers. It does not introduce a record grammar, field access, generic instantiation, recursive storage, foreign sum inputs or resource copying. Constructors require an expected nominal contract; calls/copies infer it. Matching must cover each alternative exactly once with the declared payload arity; `_` discards only an individual scalar payload. Nullary expressions use `Ready()` and nullary patterns use `Ready`.
+
+Before support is claimed, require exact nominal/arity/exhaustiveness diagnostics, source-budget checks, independent reference and native O0/O2/sanitizer observations under both call strategies, preserved output sentinels on traps, and mutations that swap/drop errors or retain stale inactive words. Existing Result/scalar suites remain regressions. Type checking or a handwritten Core model alone cannot pass this gate.
