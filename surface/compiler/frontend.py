@@ -241,6 +241,8 @@ class Parser:
                 self.take('{'); variants = []
                 while self.token.text != '}':
                     tag = self.name(); payloads = []
+                    if tag.text == '_':
+                        fail('S_SYNTAX', 'underscore is reserved for discarded pattern payloads', tag)
                     if any(v == tag.text for v, _ in variants):
                         fail('S_DUPLICATE', 'duplicate outcome alternative', tag)
                     if self.accept('('):

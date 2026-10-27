@@ -22,6 +22,7 @@ class StructuredContracts(unittest.TestCase):
         for decl, code in [
             ('sum S {}', 'S_UNSUPPORTED'),
             ('sum S { A, A }', 'S_DUPLICATE'),
+            ('sum S { _, A }', 'S_SYNTAX'),
             ('sum S { A(N,N,N) }', 'S_UNSUPPORTED'),
             ('sum S[T] { A(T) }', 'S_UNSUPPORTED'),
             ('sum S { A(Missing) }', 'S_TYPE'),
