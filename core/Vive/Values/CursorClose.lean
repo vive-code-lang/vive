@@ -1,3 +1,4 @@
+import Vive.Values.Optimize.Compaction.Close
 import Vive.Values.ReferenceHistory
 
 namespace Vive.Values.CursorClose
@@ -52,27 +53,6 @@ theorem close_result (observed : liveAt slots cursor = .ok (.compact cap c))
   rw [raw] at exactResult
   cases exactResult
   exact ⟨rfl,rfl,rfl⟩
-
-/-- Only a failed next or a refused self close may enter the selected close. -/
-def incoming (target cursor pred : Nat) : Instr → Bool
-  | .step (.compactNext c _) yes no =>
-    if yes = target ∨ no = target then
-      decide (c = cursor ∧ yes ≠ target ∧ no = target)
-    else true
-  | .step (.compactClose _ c) yes no =>
-      decide (yes ≠ target ∧ (no ≠ target ∨ (pred = target ∧ c = cursor)))
-  | .step _ yes no => decide (yes ≠ target ∧ no ≠ target)
-  | .jump dst => decide (dst ≠ target)
-  | _ => true
-
-structure Certificate (proc : CheckedProc) (pc cursor : Nat) : Type where
-  nonentry : pc ≠ 0
-  edges : proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true
-
-def certify (proc : CheckedProc) (pc cursor : Nat) : Option (Certificate proc pc cursor) :=
-  if safe : pc ≠ 0 ∧ proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true then
-    some ⟨safe.1,safe.2⟩
-  else none
 
 theorem Certificate.edge (cert : Certificate proc pc cursor) {pred : Nat} {instr : Instr}
     (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true := by
@@ -136,7 +116,5 @@ theorem Certificate.on_prefix (cert : Certificate proc pc cursor)
         .ok ⟨true,(slots.set! cursor none).set! dst (some (.buffer cap c.kept)),mem⟩ := by
   obtain ⟨start,history⟩ := reach.history
   exact cert.on_history history
-
-def admits (proc : CheckedProc) (pc cursor : Nat) : Bool := (certify proc pc cursor).isSome
 
 end Vive.Values.CursorClose

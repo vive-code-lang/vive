@@ -1,3 +1,4 @@
+import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.RangeReference
 import Vive.Values.ReferenceHistory
 
@@ -51,13 +52,6 @@ private theorem seen_in_frame (seen : liveAt slots cursor = .ok value) : cursor 
   · exact inside
   · simp [liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt inside)] at seen
 
-/-- Known disjoint writes preserve the fact. Unknown effects, including all
-    calls, reset it. No shape or liveness assumption enters at procedure entry. -/
-def preserve (cursor : Nat) (changed : Option (List Nat)) (lower : Nat) : Nat :=
-  match changed with
-  | none => 0
-  | some ds => if cursor ∈ ds then 0 else lower
-
 private theorem preserve_known (valid : Valid cursor lower before)
     (same : ∀ i, i ∉ changed → after[i]? = before[i]?) :
     Valid cursor (preserve cursor (some changed) lower) after := by
@@ -72,24 +66,6 @@ private theorem ordinary (valid : Valid cursor lower slots)
   | none => simpa [known,preserve] using (zero_valid : Valid cursor 0 out.slots)
   | some changed =>
     simpa only [known] using preserve_known valid (Range.reference_writes raw known)
-
-/-- Capping controls analysis cost, without wrapping the mathematical count.
-    A refused next preserves every hole. A refused keep edge is absent only
-    when its positive incoming fact makes that actual outcome impossible. -/
-def effect (cap cursor : Nat) (ok : Bool) (op : Op) (lower : Nat) : Option Nat :=
-  match op with
-  | .compactNext c dst =>
-    if c = cursor ∧ dst ≠ cursor then
-      some (if ok then min cap (lower+1) else lower)
-    else some 0
-  | .compactKeep c src =>
-    if c = cursor then
-      if ok then some (if src = cursor then 0 else lower-1)
-      else if lower = 0 then some 0 else none
-    else some 0
-  | .compactOpen .. | .compactClose .. | .call .. => some 0
-  | .compactLast dst _ => some (preserve cursor (some (if ok then [dst] else [])) lower)
-  | _ => some (preserve cursor (Range.writtenSlots ok op) lower)
 
 private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok out) :
@@ -194,17 +170,6 @@ theorem refused_keep_zero (valid : Valid cursor lower slots)
   · exact empty
   · simp [effect,refused,empty] at transferred
 
-def advance (proc : CheckedProc) (cursor pc lower : Nat) : List (Nat × Nat) :=
-  match proc.code[pc]? with
-  | some (.jump dst) => [(dst,lower)]
-  | some (.step op yes no) =>
-    ((effect (proc.code.size+1) cursor true op lower).toList.map (yes,·)) ++
-    ((effect (proc.code.size+1) cursor false op lower).toList.map (no,·))
-  | _ => []
-
-def solve (proc : CheckedProc) (cursor : Nat) :=
-  Optimize.forward proc.code.size 0 min (advance proc cursor)
-
 private theorem step_member (atPC : proc.code[pc]? = some (.step op yes no))
     (transferred : effect (proc.code.size+1) cursor ok op lower = some after) :
     ((if ok then yes else no),after) ∈ advance proc cursor pc lower := by
@@ -220,14 +185,6 @@ private theorem edge_valid (valid : Valid cursor lower before)
     exact ⟨fact,step_member atPC transferred,good⟩
   | windowRefused atPC => exact ⟨0,step_member (ok := false) (cursor := cursor) (lower := lower) atPC rfl,zero_valid⟩
   | call atPC ok returned => exact ⟨0,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,zero_valid⟩
-
-structure Certificate (proc : CheckedProc) where
-  cursor : Nat
-  table : Array (Option Nat)
-  closed : solve proc cursor = some table
-
-def Certificate.admits (cert : Certificate proc) (pc cursor : Nat) : Bool :=
-  cursor == cert.cursor && (cert.table[pc]?).join.any (fun n => decide (0 < n))
 
 private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
     (trace : Optimize.Visit (Range.RawStep proc policy) start pc slots)
@@ -273,10 +230,6 @@ theorem Certificate.on_prefix (cert : Certificate proc) {cursor : Nat}
   obtain ⟨start,path⟩ := reach.history
   exact cert.on_history path hit raw
 
-abbrev Plan (proc : CheckedProc) := List (Certificate proc)
-
-def Plan.admits (plan : Plan proc) (pc cursor : Nat) := plan.any (·.admits pc cursor)
-
 theorem Plan.on_history (plan : Plan proc) {cursor : Nat}
     (path : History p policy proc start pc slots) (hit : plan.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
@@ -289,17 +242,5 @@ theorem Plan.on_prefix (plan : Plan proc) {cursor : Nat}
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
   obtain ⟨cert,_,admitted⟩ := List.any_eq_true.mp hit
   exact cert.on_prefix reach admitted raw
-
-/-- Candidate selection is by cursor operand only. Each accepted table is
-    independently closed over the entire CFG, including failed edges and
-    loop backedges. No algorithm, source spelling, or entry fact is matched. -/
-def select (proc : CheckedProc) : Plan proc :=
-  let cursors := (proc.code.toList.filterMap fun
-    | .step (.compactKeep cursor _) .. => some cursor
-    | _ => none).eraseDups
-  cursors.filterMap fun cursor =>
-    match closed : solve proc cursor with
-    | some table => some ⟨cursor,table,closed⟩
-    | none => none
 
 end Vive.Values.CursorVacancy
