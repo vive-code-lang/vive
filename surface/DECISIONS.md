@@ -185,3 +185,19 @@ at `40c83ca`. Both compilers replay the original oracle directly. Later mixed
 argument-order cases and an admitted swap mutation verify the mapping. The
 client uses329 tokens rather than460 including its prior adapter, still short
 of the minimum2x target. Reusable policy composition remains the next concern.
+
+### Explicit private outcome parameters
+
+Implemented at `05ed358` after the `3d04356` source/behavior freeze. A private
+Surface function may receive an explicitly annotated scalar-payload Result or
+named outcome by independent value. Snapshot each argument before evaluating
+the next; flatten only at the existing internal Core word-call boundary. This
+permits ordinary reusable error policies without a compiler-specific error
+combiner or ownership transfer. Public/Core-library outcome inputs, inferred
+outcome parameters and nested/owning payloads remain excluded. Existing scalar
+inference and the public entry ABI stay intact.
+
+The old thirteen-case owner oracle also passes when the checked-value and
+ordinary error policy become helpers. This establishes the bounded integration,
+not shorter source, automatic ordinary cleanup or general exception safety.
+Keep the explicit client as a control and measure complete helper/setup costs.

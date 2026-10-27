@@ -154,6 +154,7 @@ class Function:
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
     modes: dict = field(default_factory=dict)
+    annotations: dict = field(default_factory=dict)
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -273,15 +274,16 @@ class Parser:
                 if self.token.text == '[':
                     fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
                 self.take('(')
-                params, modes = [], {}
+                params, modes, annotations = [], {}, {}
                 if self.token.text != ')':
                     while True:
                         mode = self.take().text if self.token.text in ('view', 'edit', 'take') else None
                         param = self.name()
                         if mode: modes[param.text] = mode
-                        kind = self.name() if self.accept(':') else None
-                        if self.token.text == '[':
-                            fail('S_UNSUPPORTED', 'Result parameters are outside scalar-0', self.token)
+                        kind = None
+                        if self.accept(':'):
+                            kind = self.token
+                            annotations[param.text] = self.type_name()
                         if public and kind is None:
                             fail('S_SIGNATURE', 'public parameters require explicit contracts', param)
                         params.append((param, kind))
@@ -294,6 +296,7 @@ class Parser:
                 body = None if self.accept(';') else self.block()
                 obj = Function(name.text, name, public, params, result, body)
                 obj.modes = modes
+                obj.annotations = annotations
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -433,7 +436,12 @@ class Checked:
             owners = []
             for param, kind in fn.params:
                 mode = fn.modes.get(param.text)
-                if kind and kind.text in self.resources:
+                annotation = fn.annotations.get(param.text)
+                if isinstance(annotation, OutcomeType) or annotation in self.sums:
+                    if fn.public or fn.body is None or mode:
+                        fail('S_UNSUPPORTED', 'outcome inputs require an explicitly typed private Surface helper', param)
+                    fn.parameter_types.append(self.named_type(annotation, kind))
+                elif kind and kind.text in self.resources:
                     if fn.body is not None or fn.public or mode not in ('edit', 'take'):
                         fail('S_RESOURCE', 'owner inputs require edit/take on a private Core prototype', param)
                     owners.append((param.text, kind.text, mode))
@@ -582,11 +590,10 @@ class Checked:
             else:
                 unify(node.type, Type('Bool'), node.token)
         elif node.kind == 'call':
-            for arg in node.children:
-                self.expression(arg, scopes, depth + 1)
             if node.value in self.domains:
                 if len(node.children) != 1:
                     fail('S_ARITY', 'domain conversion expects one argument', node.token)
+                self.expression(node.children[0], scopes, depth + 1)
                 node.kind = 'convert'
                 unify(node.type, Type(node.value), node.token)
                 self.conversions.append(node)
@@ -596,13 +603,24 @@ class Checked:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
                 if isinstance(fn.result, OutcomeType):
                     fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
-                self.call_arguments(node, fn)
+                self.call_arguments(node, fn, scopes, depth + 1)
                 unify(node.type, Type(fn.result), node.token)
 
-    def call_arguments(self, node, fn):
+    def call_arguments(self, node, fn, scopes, depth=0):
         if len(node.children) != len(fn.params):
             fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
         for arg, kind in zip(node.children, fn.parameter_types):
+            expected = kind.root().name
+            if isinstance(expected, OutcomeType):
+                self.result_value(arg, scopes, expected)
+            elif expected in self.resources:
+                if arg.kind != 'name':
+                    fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
+                arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
+            else:
+                if expected is None and self.is_result_value(arg, scopes):
+                    fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
+                self.expression(arg, scopes, depth)
             unify(arg.type, kind, arg.token); self.stored.append(arg)
         self.calls[self.current.name].add(fn.name)
 
@@ -636,16 +654,7 @@ class Checked:
             if isinstance(kind, OutcomeType):
                 if isinstance(kind, ResultType) and kind.ok in self.resources and not allow_owner:
                     fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
-                for index, arg in enumerate(node.children):
-                    owner_arg = index < len(fn.parameter_types) and fn.parameter_types[index].root().name in self.resources
-                    if owner_arg:
-                        if arg.kind != 'name':
-                            fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
-                        arg.binding = self.lookup(scopes, arg)
-                        arg.type = arg.binding.type
-                    else:
-                        self.expression(arg, scopes)
-                self.call_arguments(node, fn)
+                self.call_arguments(node, fn, scopes)
         else:
             kind = None
         if not isinstance(kind, OutcomeType):
@@ -911,6 +920,11 @@ class Emitter:
     def call(self, node, env, result):
         args = []
         for child in node.children:
+            if isinstance(child.type.root().name, OutcomeType):
+                values = self.result_value(child, env)
+                snapshots = tuple(self.slot() for _ in values)
+                self.copy_result(snapshots, values, child.token)
+                args.append(snapshots); continue
             if child.type.root().name in self.checked.resources:
                 args.append(env[child.binding]); continue
             value = self.expression(child, env); snapshot = self.slot()
@@ -1119,8 +1133,11 @@ class Emitter:
         env = {binding: tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
-            self.emit(f'set {env[binding]} {value}', binding.token)
-            self.guard(env[binding], binding.type.root().name, binding.token)
+            if isinstance(binding.type.root().name, OutcomeType):
+                self.copy_result(env[binding], value, binding.token)
+            else:
+                self.emit(f'set {env[binding]} {value}', binding.token)
+                self.guard(env[binding], binding.type.root().name, binding.token)
         returned = self.label()
         # Nested inline calls must propagate to their own continuation.
         self.returns.append((result, returned))

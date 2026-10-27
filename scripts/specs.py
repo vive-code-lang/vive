@@ -249,13 +249,31 @@ def check():
     assert direct['status'] == 'passed' and direct['generated_from_surface']
     assert all(run['status'] == 'passed' for run in direct['runs'].values())
     assert len(direct['runs']['mapping-final']['controls']) == 6
+    parameters = read_json(ROOT / manifest['surface_development_profile']['outcome_parameter_evidence'])
+    parameter_cases = read_json(ROOT / 'surface/tests/parameters/cases.json')['cases']
+    assert parameters['status'] == 'passed' and parameters['generated_from_surface']
+    assert parameters['case_count'] == len(parameter_cases) == 176
+    for compiler in ('clang', 'gcc'):
+        run = parameters['runs']['parameters-' + compiler]
+        assert run['passed'] and run['status'] == 'passed'
+        assert sum(row['cases'] for row in run['runs']) == len(parameter_cases) * 2
+        assert all(row['reference'] == 'passed' and
+                   row['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
+                   for row in run['runs'])
+        assert len(run['rejections']) == 9 and len(run['controls']) == 2
+        assert all(control['admitted'] and control['detected'] for control in run['controls'])
+        owned = parameters['runs']['parameters-owned-' + compiler]
+        assert owned['status'] == 'passed' and len(owned['reference']) == 26
+        assert len(owned['native']) == 6
+        for observations in owned['native'].values():
+            assert [row['observed'] for row in observations] == [case['expected'] for case in owner_cases]
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
