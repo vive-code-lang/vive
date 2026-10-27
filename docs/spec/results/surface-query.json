@@ -1,0 +1,909 @@
+{
+  "status": "passed",
+  "passed": true,
+  "generated_surface_resources": false,
+  "original_freeze_commit": "bfe19d5",
+  "order_correction_commit": "f9273eb",
+  "observations": [
+    {
+      "id": "public-client",
+      "procedures": 7,
+      "formals": {
+        "client": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "issue": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "failed",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": false,
+            "name": "error",
+            "loanFrom": null,
+            "err": true,
+            "entry": false
+          }
+        ],
+        "try_consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "refused",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "secret": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Secret",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "result",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "secret_field": [
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "name": "Secret",
+                "kind": "nominal",
+                "arguments": []
+              }
+            },
+            "ok": true,
+            "name": "data",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "ok": true,
+            "name": "field",
+            "loanFrom": "data",
+            "err": false,
+            "entry": false
+          }
+        ],
+        "other_probe": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ]
+      },
+      "procedure_order": [
+        "client",
+        "issue",
+        "consume",
+        "try_consume",
+        "secret",
+        "secret_field",
+        "other_probe"
+      ],
+      "nominals": [
+        {
+          "resource": false,
+          "params": [],
+          "name": "Secret",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        },
+        {
+          "resource": true,
+          "params": [],
+          "name": "Ticket",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        }
+      ]
+    },
+    {
+      "id": "lexical-client",
+      "procedures": 7,
+      "formals": {
+        "client": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "issue": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "failed",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": false,
+            "name": "error",
+            "loanFrom": null,
+            "err": true,
+            "entry": false
+          }
+        ],
+        "try_consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "refused",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "secret": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Secret",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "result",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "secret_field": [
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "name": "Secret",
+                "kind": "nominal",
+                "arguments": []
+              }
+            },
+            "ok": true,
+            "name": "data",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "ok": true,
+            "name": "field",
+            "loanFrom": "data",
+            "err": false,
+            "entry": false
+          }
+        ],
+        "other_probe": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ]
+      },
+      "procedure_order": [
+        "client",
+        "issue",
+        "consume",
+        "try_consume",
+        "secret",
+        "secret_field",
+        "other_probe"
+      ],
+      "nominals": [
+        {
+          "resource": false,
+          "params": [],
+          "name": "Secret",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        },
+        {
+          "resource": true,
+          "params": [],
+          "name": "Ticket",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        }
+      ]
+    },
+    {
+      "id": "lexical-provider",
+      "procedure_order": [
+        "helper",
+        "issue",
+        "consume",
+        "try_consume",
+        "secret",
+        "secret_field"
+      ],
+      "formals": {
+        "helper": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "issue": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": false,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "failed",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": false,
+            "name": "error",
+            "loanFrom": null,
+            "err": true,
+            "entry": false
+          }
+        ],
+        "try_consume": [
+          {
+            "ty": {
+              "name": "Ticket",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "ticket",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "refused",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ],
+        "secret": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "value",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Secret",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "result",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "secret_field": [
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "name": "Secret",
+                "kind": "nominal",
+                "arguments": []
+              }
+            },
+            "ok": true,
+            "name": "data",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "ref",
+              "element": {
+                "kind": "word"
+              }
+            },
+            "ok": true,
+            "name": "field",
+            "loanFrom": "data",
+            "err": false,
+            "entry": false
+          }
+        ]
+      },
+      "nominals": [
+        {
+          "resource": false,
+          "params": [],
+          "name": "Secret",
+          "hostOwned": false,
+          "fields": [
+            {
+              "ty": {
+                "kind": "word"
+              },
+              "name": "value"
+            }
+          ],
+          "constructible": true
+        },
+        {
+          "resource": true,
+          "params": [],
+          "name": "Ticket",
+          "hostOwned": false,
+          "fields": [
+            {
+              "ty": {
+                "kind": "word"
+              },
+              "name": "value"
+            }
+          ],
+          "constructible": true
+        }
+      ]
+    },
+    {
+      "id": "public-cursor",
+      "procedure_order": [
+        "cursor_open",
+        "cursor_next",
+        "cursor_destroy",
+        "cursor_try_destroy"
+      ],
+      "formals": {
+        "cursor_open": [
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "start",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "count",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "name": "Cursor",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "cursor",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "cursor_next": [
+          {
+            "ty": {
+              "name": "Cursor",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": true,
+            "name": "cursor",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          },
+          {
+            "ty": {
+              "kind": "word"
+            },
+            "ok": true,
+            "name": "item",
+            "loanFrom": null,
+            "err": false,
+            "entry": false
+          }
+        ],
+        "cursor_destroy": [
+          {
+            "ty": {
+              "name": "Cursor",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "cursor",
+            "loanFrom": null,
+            "err": false,
+            "entry": true
+          }
+        ],
+        "cursor_try_destroy": [
+          {
+            "ty": {
+              "name": "Cursor",
+              "kind": "nominal",
+              "arguments": []
+            },
+            "ok": false,
+            "name": "cursor",
+            "loanFrom": null,
+            "err": true,
+            "entry": true
+          }
+        ]
+      },
+      "nominals": [
+        {
+          "resource": true,
+          "params": [],
+          "name": "Cursor",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        }
+      ]
+    }
+  ],
+  "rejections": [
+    {
+      "id": "invalid-public",
+      "stdout_empty": true,
+      "diagnostic": "ticket must be vacant"
+    },
+    {
+      "id": "invalid-lexical",
+      "stdout_empty": true,
+      "diagnostic": "ticket must be vacant"
+    },
+    {
+      "id": "invalid-option-entry",
+      "stdout_empty": true
+    },
+    {
+      "id": "invalid-option-inputs",
+      "stdout_empty": true
+    }
+  ],
+  "mutations": [
+    {
+      "id": "wrong-order",
+      "detected": true
+    },
+    {
+      "id": "lost-error-custody",
+      "detected": true
+    },
+    {
+      "id": "lost-loan-source",
+      "detected": true
+    },
+    {
+      "id": "exposed-private-field",
+      "detected": true
+    }
+  ],
+  "git_base": "f131255fff260dc9c7e11c480316089e92637345",
+  "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+  "holdouts": [
+    {
+      "id": "non-resource-record-still-owns",
+      "nominal": {
+        "resource": false,
+        "params": [],
+        "name": "Envelope",
+        "hostOwned": false,
+        "fields": [],
+        "constructible": false
+      },
+      "drop_rejected": true,
+      "selected_after_implementation": true
+    },
+    {
+      "id": "source-edit-consumes-on-error",
+      "before": [
+        true,
+        false,
+        true
+      ],
+      "after": [
+        true,
+        false,
+        false
+      ],
+      "checked_changed_program": true,
+      "selected_after_implementation": true
+    }
+  ],
+  "limitations": [
+    "Query-only Surface tooling; no source imports, resource values, using or generated cleanup.",
+    "Core checks and projects declarations; Surface preserves data rather than inferring custody or disposal.",
+    "The resource declaration flag is not a disposability proof; private records may contain resource obligations.",
+    "Query results confer no host execution grant, trap/cancellation policy or immutable source snapshot.",
+    "Mutations corrupt observed query data to test the independent comparison; they are not admitted runtime mutations.",
+    "Core C/native execution is not exercised by this metadata query replay."
+  ],
+  "implementation_commit": "f131255",
+  "source_paths": [
+    "surface/compiler/core_interface.py",
+    "surface/compiler/cli.py",
+    "surface/tests/interfaces/",
+    "surface/tests/test_core_interface.py"
+  ],
+  "unit_groups": 74,
+  "regression_checks": {
+    "core_build_base": "6c268e2",
+    "clang_resource_exits": {
+      "reference": 13,
+      "native": 39,
+      "profiles": [
+        "O0",
+        "O2",
+        "ASan+UBSan"
+      ],
+      "custody_privacy_rejections": 6,
+      "host_reference_rejections": 3,
+      "admitted_mutations": 6
+    },
+    "clang_structured_holdouts": {
+      "cases": 9,
+      "strategies": 2,
+      "standalone_clients": 2,
+      "source_edit": "passed"
+    },
+    "scope": "Separate existing lowerer controls after Core rebuild; not native execution of metadata."
+  },
+  "post_loader_replay": {
+    "git_base": "434fe2489414817527cd4d4789aaf2fd0faa623d",
+    "core_loader_commit": "45c9e1d",
+    "rebuilt_tools": true,
+    "query_views": 4,
+    "later_holdouts": [
+      {
+        "id": "non-resource-record-still-owns",
+        "nominal": {
+          "resource": false,
+          "params": [],
+          "name": "Envelope",
+          "hostOwned": false,
+          "fields": [],
+          "constructible": false
+        },
+        "drop_rejected": true,
+        "selected_after_implementation": true
+      },
+      {
+        "id": "source-edit-consumes-on-error",
+        "before": [
+          true,
+          false,
+          true
+        ],
+        "after": [
+          true,
+          false,
+          false
+        ],
+        "checked_changed_program": true,
+        "selected_after_implementation": true
+      }
+    ],
+    "rejections": [
+      {
+        "id": "invalid-public",
+        "stdout_empty": true,
+        "diagnostic": "ticket must be vacant"
+      },
+      {
+        "id": "invalid-lexical",
+        "stdout_empty": true,
+        "diagnostic": "ticket must be vacant"
+      },
+      {
+        "id": "invalid-option-entry",
+        "stdout_empty": true
+      },
+      {
+        "id": "invalid-option-inputs",
+        "stdout_empty": true
+      }
+    ],
+    "data_mutations": [
+      {
+        "id": "wrong-order",
+        "detected": true
+      },
+      {
+        "id": "lost-error-custody",
+        "detected": true
+      },
+      {
+        "id": "lost-loan-source",
+        "detected": true
+      },
+      {
+        "id": "exposed-private-field",
+        "detected": true
+      }
+    ],
+    "status": "passed"
+  },
+  "linux_support_checks": {
+    "status": "passed",
+    "git_base": "434fe2489414817527cd4d4789aaf2fd0faa623d",
+    "checks": [
+      {
+        "name": "check_replaced_import",
+        "status": "passed",
+        "seconds": 0.017
+      },
+      {
+        "name": "check_thread_creation_failure",
+        "status": "passed",
+        "seconds": 1.108
+      },
+      {
+        "name": "check_allocator_refusal",
+        "status": "passed",
+        "seconds": 0.285
+      }
+    ],
+    "scope": "Existing Linux fault-hook controls and replaced-import control only; no broad native campaign"
+  },
+  "paired_reader": {
+    "edition": "0.1-draft.17",
+    "contract_revision": 16,
+    "core_pin_unchanged": "feaf33a6",
+    "chromium_cases": 16,
+    "site_pages": 189,
+    "local_links_checked": 32507,
+    "scope": "Query-only editorial update; no new shared observable contract"
+  }
+}

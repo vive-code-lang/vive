@@ -29,3 +29,5 @@ python3 surface/tests/interfaces/replay.py --lake /path/to/pinned/lake --artifac
 ```
 
 Build `Vive.Values.Declarations` with Core's pinned Lake first. `LAKE` or a `lake` on PATH may supply the tool when `--lake` is omitted. The adapter runs Core's public query and preserves its JSON fields, nested types and list order. Core owns checking and visibility. A malformed envelope, tool failure or invalid linked program publishes no usable summary. Query inspection can display Core types not yet supported by Surface lowering; this does not authorize importing those values. Host grants, finalizer selection, source-snapshot consistency and generated resource cleanup remain separate.
+
+The [query evidence](../../../docs/spec/results/surface-query.json) records the actual projection observations, rejection controls and later holdouts.

@@ -275,33 +275,35 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "in-progress",
-    "base_commit": "7088d5c",
+    "base_commit": "434fe24",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/core-interface adapter (next)",
+      "surface/compiler/",
       "surface/tests/interfaces/",
-      "surface/tests/resources/interface-facts.json",
-      "Surface resource and checkpoint documentation"
+      "Surface resource binding corpus and checkpoint",
+      "Narrow approved paired VC-012 tooling update"
     ],
-    "step": "Independent query fixtures frozen; awaiting Core-owned callable interface",
+    "step": "Checked query adapter verified; prepare the first library binding and cleanup lowering",
     "verified_this_checkpoint": [
-      "13 frozen cases passed checked Core reference execution per compiler",
-      "Clang and GCC each passed 39 native observations at O0/O2/ASan+UBSan",
-      "Six custody/privacy and three host/reference rejections pass; six admitted mutants detected per compiler",
-      "70 Surface unit groups pass",
-      "Core tools rebuilt after 7088d5c; full exit-control matrices repeated",
-      "Paired draft.15/contract14 integrated at cdaed43; 16 Chromium reader cases pass; rebuilt atlas has188pages/32326local links",
-      "Separate module/privacy/loan fixture admits9procedures; abandoned-ticket fixture rejects. Query execution not yet run."
+      "74 Surface unit groups pass",
+      "Four independent query views preserve ordered declarations, visibility, typed formals, exit occupancy and loan source",
+      "Invalid Core programs publish no query output; malformed/failed transport rejected",
+      "Later record-wrapper and changed-provider holdouts pass; four query-data corruptions detected",
+      "Core rebuilt at6c268e2; Clang resource-exit and structured-outcome holdouts repeated",
+      "Paired draft.17/contract16 Core handoff preserved; query-only editorial update keeps feaf33a6 source pin",
+      "Query replay repeated after rebuilding linked-source loader45c9e1d at434fe24",
+      "Existing Linux import-replacement, thread-create-failure and allocator-refusal controls pass",
+      "Paired query-only editorial update passes16Chromium cases and189-page/32507-link checks"
     ],
     "remaining": [
-      "Consume the Core-owned checked interface query when published, preserving visibility and exit occupancy",
+      "Freeze first library-binding contracts and source-to-Core cleanup expectations",
       "Implement the admitted Surface resource connector with independent full-flow tests"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/resources/README.md",
-      "python3 -m unittest discover -s surface/tests -p test_resource_exit_policy.py -v",
-      "python3 surface/tests/resources/exit_policy_replay.py --cc clang --lake /path/to/pinned/lake --artifacts /tmp/resource-exits-new --report /tmp/resource-exits-new.json"
+      "cat surface/tests/interfaces/README.md",
+      "python3 -m unittest discover -s surface/tests -p test_core_interface.py -v",
+      "python3 surface/tests/interfaces/replay.py --lake /path/to/pinned/lake --artifacts /tmp/query-new --report /tmp/query-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -589,7 +591,7 @@
     "host_reference_rejections": 3
   },
   "resource_query": {
-    "status": "independent-fixtures-frozen-query-adapter-pending",
+    "status": "implemented-query-only-independent-replay",
     "facts": "surface/tests/interfaces/facts.json",
     "source": "surface/tests/interfaces/client.vive",
     "invalid_source": "surface/tests/interfaces/invalid.vive",
@@ -597,7 +599,15 @@
     "expected_visible_procedures": 7,
     "query_owner": "Core team",
     "source_admission": "positive admitted; invalid ticket lifetime rejected",
-    "query_executed": false,
-    "generated_surface_resources": false
+    "query_executed": true,
+    "generated_surface_resources": false,
+    "implementation_commit": "f131255",
+    "order_correction_commit": "f9273eb",
+    "evidence": "docs/spec/results/surface-query.json",
+    "command": "./surface/vive core-api FILE [--within] [--lake PATH]",
+    "query_views": 4,
+    "postimplementation_holdouts": 2,
+    "mutations_detected": 4,
+    "post_loader_replay_base": "434fe24"
   }
 }
