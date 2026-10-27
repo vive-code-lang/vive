@@ -11,20 +11,25 @@ text = true
 name = "Vive"
 needs = ["structuralKeys"]
 
+# C generators for the kernel, scanner, pipeline and host benchmark suites.
 [[lean_exe]]
 name = "kernelC"
+srcDir = "tools/emitters"
 root = "KernelMain"
 
 [[lean_exe]]
 name = "scanC"
+srcDir = "tools/emitters"
 root = "ScanMain"
 
 [[lean_exe]]
 name = "pipelineC"
+srcDir = "tools/emitters"
 root = "PipelineMain"
 
 [[lean_exe]]
 name = "hostC"
+srcDir = "tools/emitters"
 root = "HostMain"
 
 [[lean_exe]]
