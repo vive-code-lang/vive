@@ -1,5 +1,4 @@
 import Vive.Values.SignedProductPlan
-import Std.Tactic.BVDecide
 
 namespace Vive.Values.SignedProduct
 
@@ -22,7 +21,21 @@ private theorem encode_written (x : Int) : (x % (2^64 : Int)).toNat.toUInt64 = e
 
 private theorem operand_eq (v : UInt64) :
     operand v = (((v.toNat+32768)%65536 : Nat) : Int) - 32768 := by
-  have flip (w : UInt16) : w ^^^ 32768 = w + 32768 := by bv_decide
+  have flip (w : UInt16) : w ^^^ 32768 = w + 32768 := by
+    apply UInt16.toNat_inj.mp
+    rw [UInt16.toNat_xor,UInt16.toNat_add]
+    change w.toNat ^^^ 2^15 = (w.toNat+2^15) % 2^16
+    rw [Nat.add_comm w.toNat]
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_xor,Nat.testBit_two_pow,Nat.testBit_mod_two_pow]
+    rcases Nat.lt_trichotomy i 15 with below | rfl | above
+    · simp [show 15 ≠ i by omega,show i < 16 by omega,Nat.testBit_two_pow_add_gt below]
+    · rw [Nat.testBit_two_pow_add_eq w.toNat 15]
+      simp
+    · have zero := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le w.toNat_lt
+          (Nat.pow_le_pow_right (by decide : 0 < 2) (show 16 ≤ i by omega)))
+      simp [zero,show 15 ≠ i by omega,show ¬ i < 16 by omega]
   rw [operand,flip,UInt16.toNat_add,UInt64.toNat_toUInt16]
   change (((v.toNat % 65536 + 32768) % 65536 : Nat) : Int) - 32768 = _
   rw [Nat.mod_add_mod]

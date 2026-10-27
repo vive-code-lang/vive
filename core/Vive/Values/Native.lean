@@ -111,6 +111,9 @@ private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
 private def signedHalf (x : String) :=
   "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
 
+private def clangX86Speed :=
+  "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
 
@@ -190,7 +193,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .bin f i x y =>
     if let .mul := f then
       if e.signedProducts.admits pc x y then
-        return success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
+        let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+        let signed := success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
+        return "\n#if " ++ clangX86Speed ++ "\n" ++ signed ++ "\n#else\n" ++ wide ++ "\n#endif"
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -645,7 +650,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let first :: rest := results | return separate
   let last :: prior := results.reverse | return separate
   let group := s!"result_group, UINT64_C({bytes})"
-  return ["#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+  return ["#if " ++ clangX86Speed,
           "  const uint64_t *result_group = NULL;",
           s!"  if ({contiguous first rest}) result_group = {first};",
           s!"  else if ({contiguous last prior}) result_group = {last};",
