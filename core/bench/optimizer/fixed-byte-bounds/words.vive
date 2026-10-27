@@ -1,0 +1,79 @@
+import storage
+
+# Both an equality and an unsigned upper bound admit the byte store.
+proc word_octet in src:mutbytes mode:word value:word out?:word ok = out err =
+  bytes.store src 0 93 ?
+  eq mode 0 -> exact upper
+exact:
+  eq value 255 -> write done
+upper:
+  le value 255 -> write done
+write:
+  bytes.store src mode value ?
+done:
+  set out value
+  return ok
+end
+
+# Two comparisons reach the same field store through opposite exits.
+proc word_field in src:mutbytes mode:word value:word out?:word ok = out err =
+  bytes.store src 0 93 ?
+  eq mode 0 -> left right
+left:
+  lt value 65536 -> write large
+right:
+  lt 65535 value -> large write
+write:
+  bytes.write src 1 u16be value ?
+large:
+  set out value
+  return ok
+end
+
+# The bypass must retain the byte's value check.
+proc word_bypass in src:mutbytes mode:word value:word out?:word ok = out err =
+  bytes.store src 0 93 ?
+  eq mode 3 -> write test
+test:
+  le value 255 -> write done
+write:
+  bytes.store src mode value ?
+done:
+  set out value
+  return ok
+end
+
+private proc replace_word in value:word mode:word ok = err =
+  eq mode 1 -> small large
+small:
+  set value 17
+  return ok
+large:
+  set value 256
+  eq mode 2 -> refused accepted
+refused:
+  return err
+accepted:
+  return ok
+end
+
+# The callee can replace a bounded word on either return.
+proc word_call in src:mutbytes mode:word value:word out?:word ok = out err =
+  bytes.store src 0 93 ?
+  le value 255 ?
+  call replace_word value mode -> write write
+write:
+  bytes.store src 1 value ?
+  set out value
+  return ok
+end
+
+# A nonstandard-width field still has an independent short-view exit.
+proc word_24 in src:mutbytes mode:word value:word out?:word ok = out err =
+  lt value 16777216 -> write done
+write:
+  bytes.write src mode u24le value ?
+done:
+  set out value
+  return ok
+end
