@@ -3,6 +3,7 @@
 This is query-only tooling. The result grants no execution authority and does
 not establish resource disposability, a cleanup policy or source immutability.
 """
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -33,14 +34,21 @@ def query(source, *, within=False, lake=None):
     # Let Lake refresh this exact query dependency before publishing any facts.
     stages = [('dependency build failed', [executable, 'build', 'Vive.Values.Declarations'], 600),
               ('rejected the program', arguments, 120)]
-    for failure, command, timeout in stages:
-        result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
-                                capture_output=True, text=True, timeout=timeout)
-        if result.returncode:
-            diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
-                                   (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
-            diagnostic = diagnostic or f'process exited with status {result.returncode}'
-            raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
+    # Lake writes shared dependency artifacts. Cooperating Surface processes
+    # must not rebuild them concurrently or read midway through another refresh.
+    # Direct Lake invocations still require ordinary checkout coordination.
+    cache = CORE / '.lake'
+    cache.mkdir(exist_ok=True)
+    with (cache / 'surface-query.lock').open('a') as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        for failure, command, timeout in stages:
+            result = subprocess.run([str(arg) for arg in command], cwd=CORE, env=env,
+                                    capture_output=True, text=True, timeout=timeout)
+            if result.returncode:
+                diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
+                                       (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
+                diagnostic = diagnostic or f'process exited with status {result.returncode}'
+                raise RuntimeError(f'Core declaration query {failure}:\n{diagnostic}')
     try:
         interface = json.loads(result.stdout)
     except (ValueError, RecursionError) as error:

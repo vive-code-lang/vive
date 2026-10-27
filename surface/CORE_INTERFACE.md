@@ -261,6 +261,14 @@ all outputs untouched on a trap. The [three-cause corpus](tests/structured/three
 keeps its actual tool provenance. No borrowed/resource interface or Core-library
 multi-payload output is added; owned outcomes retain one owner plus one scalar.
 
+Cooperating Surface queries hold an OS file lock across dependency refresh and
+declaration reading, so simultaneous clients cannot write the same compiled
+artifacts or read between those two stages. Failures release the lock. Direct
+Lake builds still require checkout coordination. After Core IR changes, prepare
+the execution tools and Reference dependencies together before a native replay;
+a declaration-only rebuild does not make an older Reference executable current.
+This operational serialization changes no Core declaration or language contract.
+
 The declaration query first runs Lake's incremental `Vive.Values.Declarations`
 build. `lake env lean --run` alone does not refresh imported compiled modules;
 after a Core structure-layout change, a stale projection can report incorrect

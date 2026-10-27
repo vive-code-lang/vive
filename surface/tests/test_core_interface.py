@@ -5,6 +5,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -12,6 +14,45 @@ from compiler.core_interface import query
 
 
 class CheckedQueryBoundary(unittest.TestCase):
+    def test_concurrent_queries_do_not_overlap_build_or_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'tools').mkdir(); (root/'tools/declarations.lean').write_text('')
+            source = root/'input.vive'; source.write_text('')
+            lake = root/'lake'
+            lake.write_text('#!'+sys.executable+'''\nfrom pathlib import Path
+import sys, time
+marker = Path('refresh-in-progress')
+if sys.argv[1] == 'build':
+    marker.mkdir()  # Exclusive: another build or outstanding read is a failure.
+    time.sleep(0.1)
+else:
+    assert marker.is_dir()
+    time.sleep(0.1)
+    marker.rmdir()
+    print('{"procedures":[],"nominals":[]}')
+''')
+            lake.chmod(0o700)
+            barrier = Barrier(2)
+            def invoke():
+                barrier.wait(timeout=5)
+                return query(source, lake=lake)
+            with patch('compiler.core_interface.CORE',root), ThreadPoolExecutor(2) as pool:
+                jobs = [pool.submit(invoke) for _ in range(2)]
+                self.assertEqual([job.result(timeout=10) for job in jobs],
+                                 [{'procedures':[], 'nominals':[]}]*2)
+            self.assertFalse((root/'refresh-in-progress').exists())
+
+    def test_failed_refresh_releases_the_lock_for_the_next_query(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)/'input.vive'; source.write_text('')
+            failed = subprocess.CompletedProcess([],1,'first refresh failed','')
+            passed = subprocess.CompletedProcess([],0,'{"procedures":[],"nominals":[]}','')
+            with patch('compiler.core_interface.subprocess.run',side_effect=[failed,passed,passed]):
+                with self.assertRaisesRegex(RuntimeError,'dependency build failed'):
+                    query(source,lake=sys.executable)
+                self.assertEqual(query(source,lake=sys.executable),{'procedures':[], 'nominals':[]})
+
     def invoke(self, stdout, code=0, stderr=''):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'input.vive'
