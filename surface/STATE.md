@@ -50,9 +50,11 @@ existing explicit wrappers and the original192 policy cases. Missing qualified
 targets preserve S_VISIBILITY; cap synthesized formal/argument work at8192.
 Forwarding checking and static elaboration are implemented at `4625bde6`;
 all 231 unit groups pass, including frozen APIs, refusals, source origins,
-context and fail-closed editing. Harness `717d7b88` requires 900 Reference and
-2,700 native observations per compiler, plus located refusals and admitted
-wrong-literal controls. Full qualification and paired-reference promotion are
+context and fail-closed editing. Harness `b306b683` requires 944 Reference and
+2,832 native observations per compiler, plus located refusals and six admitted
+literal/position controls. The first run at `53a0a3da` failed on empty-input
+Reference transport; that harness issue is repaired. Separate asymmetric peer
+holdouts at `39b56f0e` distinguish argument placement without revising the original oracle. Full qualification and paired-reference promotion are
 pending. Product ABI remains unimplemented; source-only counts do not establish
 the whole-agent gate. Preserve the independent physical oracle and strongest
 handwritten Core controls.

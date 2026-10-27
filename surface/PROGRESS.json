@@ -295,22 +295,25 @@
       "surface/tests/modules/forwarders",
       "surface/authoring/modules/forwarders"
     ],
-    "step": "Qualify static forwarding through real Core and native outputs",
+    "step": "Rerun forwarding qualification with empty-input transport repair and asymmetric peer holdouts",
     "published_checkpoint": "61b4fed416b425fb88311352990b5323b719f82e",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "231 Surface unit groups pass, including nine forwarding groups against frozen APIs/refusals and source/editor duties",
-      "Forwarding changes are Surface-checked only; full Core/native replay has not completed"
+      "Forwarding changes are Surface-checked only; full Core/native replay has not completed",
+      "Eleven focused forwarding unit groups pass after zero-input harness repair; full suite previously passed 231 groups"
     ],
     "remaining": [
-      "Run both compilers: 900 Reference and 2700 native observations each, 14 located refusals and two admitted wrong-literal controls",
+      "Run both compilers: 944 Reference and 2832 native observations each, 14 located refusals and six admitted literal/position controls",
       "Retain independent evidence, request source review and update paired specs after qualification",
       "Measure actual context/teaching/edit costs separately; visible source savings are not the whole-agent gate"
     ],
     "paired_files": "D32/C31 published and released",
     "continue_after_checkpoint": true,
     "implementation_commit": "4625bde6",
-    "harness_commit": "717d7b88"
+    "harness_commit": "b306b683",
+    "asymmetric_freeze": "39b56f0e",
+    "initial_attempt": "53a0a3da: both runs stopped at zero-argument Reference transport; failed artifacts retained, no qualification pass"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
