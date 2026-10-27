@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-outcome-inference-qualified",
+  "phase": "scalar-writeback-isolation-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -287,30 +287,30 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/inference/outcomes/",
-      "Paired specs and Surface checkpoint"
+      "surface/tests/libraries/writeback/",
+      "surface/SYNTAX.md",
+      "Surface resource-composition planning"
     ],
-    "step": "Qualification and reader checks complete; publish and release shared files, then exercise scalar writeback isolation",
-    "published_checkpoint": "872ea0c",
-    "core_tools_built_from": "6b6ee9f",
+    "step": "Publish qualified scalar isolation holdouts; continue independent resource-obligation design",
+    "published_checkpoint": "c9fa666",
+    "core_tools_built_from": "c9fa666",
     "verified_this_checkpoint": [
-      "143 unit groups and 50 earlier emissions/maps unchanged",
-      "Both initial and optimized Clang/GCC cohorts: 384 Reference /1152 native each, 16 refusals, 2 admitted mutation controls",
-      "10 explicit/inferred Core text comparisons per cohort; historical unresolved-private-outcome source preserved and promoted",
-      "Complete source: 488 to 469 cl100k, 490 to 470 o200k; about 4% fewer, not a Surface/Core or agent ratio",
-      "Warm in-process checking CPU is recorded separately and includes inference overhead; full compile cost remains unmeasured",
-      "D24/C23 paired checks pass: 228 reviewed sources /65 fixtures; 16 Chromium reader cases and 205 atlas pages /35295 local links"
+      "146 unit groups including exact writeback evidence and corruption controls",
+      "Clang and GCC each pass64 Surface Reference /192 native observations across both call strategies and O0/O2/ASan+UBSan",
+      "Separate direct Core witness:3 Reference /9 native observations per compiler; ordinary writeback preserved",
+      "Snapshot-bypass mutation admitted and detected on success/refusal; repeated writing formal rejects for writeback",
+      "Actual Core build c9fa666; subsequent source review does not relabel native provenance",
+      "D25/C24 checks:240 reviewed sources/65 fixtures;16 browser cases and206 atlas pages/35466 local links"
     ],
     "remaining": [
-      "Publish focused commits, notify team and release shared files",
-      "Freeze independent scalar writeback success/refusal and aliasing holdouts; preserve Core writeback semantics",
-      "Continue independent resource-obligation composition; retain all causes before expanding owner support"
+      "Publish qualified test checkpoint and verify mandatory board notification",
+      "Design independent multi-resource obligations before relaxing one-owner limits",
+      "Preserve every operation/finalization cause; assess payload-width changes separately from ownership"
     ],
-    "paired_files": "Claim held by Shahzad for S-INFER-002; preserve D24/C23, 228 sources and 65 fixtures; release after push for Jeff D25/C24",
+    "paired_files": "D25/C24 integrated at6a76d4d; Jeff now owns D26/C25 paired update. Preserve his version/review pins when reconciling; local active_work checkpoint is separately announced.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "c4eb1e2",
-    "implementation_commit": "48d14d7"
+    "source_freeze_commit": "32516c0",
+    "implementation_commit": "11f4c74"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -756,5 +756,6 @@
     "cost": "docs/spec/results/surface-outcome-inference-cost.json",
     "core_tools_built_from": "6b6ee9f",
     "scope": "Exact private copyable contracts only; no constructor guessing, owner/mode/public/Core-signature inference or polymorphism"
-  }
+  },
+  "writeback_evidence": "docs/spec/results/surface-writeback.json"
 }

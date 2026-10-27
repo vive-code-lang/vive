@@ -1,0 +1,32 @@
+module writeback;
+domain N = 0..7;
+domain Flag = 0..2;
+domain W = 0..31;
+sum Snapshot { Passed(N,W), Refused(N,W) }
+
+rewrite(n:N, flag:Flag) -> Result[W,W];
+pair(left:N, right:N) -> Result[W,W];
+
+helper(n:N, flag:Flag) -> Result[W,W] {
+    n = n + 1;
+    return rewrite(n,flag);
+}
+
+pub exits(n:N, flag:Flag) -> Snapshot {
+    match rewrite(n,flag) {
+        Ok(value) => { return Passed(n,value); }
+        Err(error) => { return Refused(n,error); }
+    }
+}
+pub repeated(n:N) -> Snapshot {
+    match pair(n,n) {
+        Ok(value) => { return Passed(n,value); }
+        Err(error) => { return Refused(n,error); }
+    }
+}
+pub nested(n:N, flag:Flag) -> Snapshot {
+    match helper(n,flag) {
+        Ok(value) => { return Passed(n,value); }
+        Err(error) => { return Refused(n,error); }
+    }
+}

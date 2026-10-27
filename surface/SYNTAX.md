@@ -63,3 +63,19 @@ The [authoring experiments](EXPERIMENTS.md) extend these lessons with revision-b
 Use the [token protocol](TOKENS.md) to compare familiar text, compact text and structured edits with identical semantics and API access. Retain canonical spelling, bounded local inference and clear errors. Do not choose punctuation by character count, hide required API information in the benchmark setup, or advertise a one-shot guarantee from a grammar mask.
 
 The preferred candidate is the one that removes repeated reasoning and source work while preserving guarantees, independent success rates, compile budgets and execution efficiency. The recovered notes provide mechanisms to test, not permission to freeze syntax without that evidence.
+
+## Parameter access and writeback
+
+The implemented scalar and copyable-outcome parameters are **values**. Assigning
+one in a helper does not assign its caller's variable. The Core word bridge also
+snapshots scalar arguments; a Core provider may write those snapshots on either
+ordinary exit. Its declared output payload, not incidental input writeback, is
+what Surface exposes. See the [independent writeback cases](tests/libraries/writeback/README.md).
+
+SX-01's future borrowed `view` and `edit` parameters are a separate contract.
+A read-only view must not satisfy a formal that can write the same storage;
+exclusive edit permission must appear in the boundary contract and checked Core
+mapping. Automatic copying must not hide that mismatch for reference/resource
+values. The existing opaque-owner `edit`/`take` subset does not establish the
+broader borrowed connector. Keep Core writeback semantics intact, and freeze
+read/write capability, aliasing and both-exit cases before extending that path.

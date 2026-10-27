@@ -1,0 +1,34 @@
+import storage
+
+proc rewrite in n:word flag:word out?:word ok n flag out err n flag out
+  shl n n 1
+  add out n 1
+  eq flag 0 -> good failed
+good:
+  return ok
+failed:
+  eq flag 2 -> invalid ordinary
+invalid:
+  set out 32
+ordinary:
+  return err
+end
+
+proc pair in left:word right:word out?:word ok left right out err left right out
+  add left left 1
+  shl right right 1
+  add out left right
+  return ok
+end
+
+proc witness in n:word flag:word tag?:word changed?:word out?:word ok n flag tag changed out err n flag tag changed out
+  call rewrite n flag out -> good failed
+good:
+  set tag 0
+  jump done
+failed:
+  set tag 1
+done:
+  set changed n
+  return ok
+end

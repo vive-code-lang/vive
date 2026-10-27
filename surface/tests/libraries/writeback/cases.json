@@ -1,0 +1,513 @@
+{
+  "schema_version": 1,
+  "provenance": "Postimplementation holdouts; literal observations fixed before this replay harness, not before the existing value-copy implementation.",
+  "dimensions": {
+    "exits": [
+      2,
+      3
+    ],
+    "repeated": [
+      1,
+      3
+    ],
+    "nested": [
+      2,
+      3
+    ]
+  },
+  "cases": [
+    {
+      "id": "exits-01",
+      "entry": "exits",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "exits-02",
+      "entry": "exits",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "exits-03",
+      "entry": "exits",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "id": "exits-04",
+      "entry": "exits",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "id": "exits-05",
+      "entry": "exits",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "id": "exits-06",
+      "entry": "exits",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          7
+        ]
+      }
+    },
+    {
+      "id": "exits-07",
+      "entry": "exits",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          15
+        ]
+      }
+    },
+    {
+      "id": "exits-08",
+      "entry": "exits",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          7,
+          15
+        ]
+      }
+    },
+    {
+      "id": "exits-09",
+      "entry": "exits",
+      "inputs": [
+        3,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "exits-10",
+      "entry": "exits",
+      "inputs": [
+        8,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "exits-11",
+      "entry": "exits",
+      "inputs": [
+        1,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "exits-12",
+      "entry": "exits",
+      "inputs": [
+        18446744073709551615,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "repeated-01",
+      "entry": "repeated",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "repeated-02",
+      "entry": "repeated",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          4
+        ]
+      }
+    },
+    {
+      "id": "repeated-03",
+      "entry": "repeated",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          7
+        ]
+      }
+    },
+    {
+      "id": "repeated-04",
+      "entry": "repeated",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          10
+        ]
+      }
+    },
+    {
+      "id": "repeated-05",
+      "entry": "repeated",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          22
+        ]
+      }
+    },
+    {
+      "id": "repeated-06",
+      "entry": "repeated",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "repeated-07",
+      "entry": "repeated",
+      "inputs": [
+        4294967296
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "repeated-08",
+      "entry": "repeated",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "nested-01",
+      "entry": "nested",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "nested-02",
+      "entry": "nested",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "nested-03",
+      "entry": "nested",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          5
+        ]
+      }
+    },
+    {
+      "id": "nested-04",
+      "entry": "nested",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          5
+        ]
+      }
+    },
+    {
+      "id": "nested-05",
+      "entry": "nested",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          9
+        ]
+      }
+    },
+    {
+      "id": "nested-06",
+      "entry": "nested",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          9
+        ]
+      }
+    },
+    {
+      "id": "nested-07",
+      "entry": "nested",
+      "inputs": [
+        6,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6,
+          15
+        ]
+      }
+    },
+    {
+      "id": "nested-08",
+      "entry": "nested",
+      "inputs": [
+        6,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          6,
+          15
+        ]
+      }
+    },
+    {
+      "id": "nested-09",
+      "entry": "nested",
+      "inputs": [
+        7,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "nested-10",
+      "entry": "nested",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "nested-11",
+      "entry": "nested",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "id": "nested-12",
+      "entry": "nested",
+      "inputs": [
+        8,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    }
+  ],
+  "core_writeback_witness": [
+    {
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "inputs": [
+        7,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          14,
+          32
+        ]
+      }
+    }
+  ]
+}

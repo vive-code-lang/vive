@@ -60,3 +60,8 @@ collides with a generated Surface helper, Bool value/error zero, a Core Fault
 that must bypass Result error handling, and foreign execution refused without
 a host grant. It also checks that native symbols expose only the selected
 `vive_outcome` wrapper. Those holdouts are explicitly postimplementation evidence.
+
+The [later writeback isolation corpus](writeback/README.md) adds ordinary-refusal,
+repeated-actual, nested-helper and trap cases, plus a direct Core writeback witness.
+It preserves the original oracle and distinguishes Surface value copies from
+Core's intentionally writable input slots.
