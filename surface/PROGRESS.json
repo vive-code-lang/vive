@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "owner-transitions-verified",
+  "phase": "retained-input-transition-qualification",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -284,28 +284,26 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/transitions/outcomes/",
-      "paired specs and Surface checkpoint"
+      "surface/tests/transitions/retained/",
+      "surface/tests/transitions/outcomes/replay.py",
+      "Surface checkpoint"
     ],
-    "step": "Owner transitions fully qualified on merged Core; publish checkpoint and continue the retained-input contract",
-    "source_freeze_commit": "72789ec",
-    "implementation_commit": "82158d6",
-    "core_tools_previous_build": "f3ca1a5",
-    "core_merge": "4290d59",
+    "step": "Retained-input transfer committed and qualified; merge new Core main and extend returned-payload guard holdouts",
+    "source_freeze_commit": "163cf63",
+    "core_tools_built_from": "4290d59",
     "verified_this_checkpoint": [
-      "Clang and GCC: 40 reference/120 native observations per compiler, eight source refusals, four grant refusals and cause-discard control",
-      "Later reversed and scalar-first variants: each 14 reference/42 native observations with Clang",
-      "118 unit groups; 50 older emissions/maps unchanged",
-      "Both full Clang/GCC transition suites pass after the Core merge and rebuild; earlier 50 emissions/maps remain unchanged",
-      "Paired specifications and 16 Chromium reader scenarios pass; 198 atlas pages and 34066 local links checked"
+      "Both Clang/GCC pass 48 reference/144 native observations, seven source refusals, four grant refusals and cause-discard control",
+      "121 unit groups; earlier 50 emissions/maps and both same-output-owner transition emissions unchanged",
+      "Complete source count is 912/917 tokens versus896/898; no compression claim"
     ],
     "remaining": [
-      "Publish focused checkpoint and verify board receipt; hand paired files back",
-      "Freeze retained-input refusal semantics and literal cases before extending source admission"
+      "Merge Core4a694b4 and rebuild/replay affected path",
+      "Qualify retained-owner returned-payload guards and preserve later status",
+      "Update paired S-OWNER status preserving D21/C20 and167 reviewed sources, then publish and notify"
     ],
-    "optional_review": "Read-only Opus implementation review failed at its output limit without findings; no review approval claimed",
+    "paired_files": "Released by Jeff after4a694b4 for retained-input status update",
     "continue_after_checkpoint": true,
-    "core_tools_built_from": "4290d59"
+    "implementation_commit": "5fa23cf"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -694,5 +692,13 @@
       "cancellation"
     ],
     "post_merge_tools": "4290d59"
+  },
+  "retained_owner": {
+    "status": "experimental-implemented",
+    "freeze": "163cf63",
+    "implementation": "5fa23cf",
+    "evidence": "docs/spec/results/surface-retained-owner.json",
+    "source_cost": "docs/spec/results/surface-retained-source.json",
+    "scope": "One owner selected per exit: new output on success, retained input on refusal; no loans/cancellation or ownerless success"
   }
 }

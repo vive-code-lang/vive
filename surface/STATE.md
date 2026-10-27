@@ -84,8 +84,8 @@ there; both complete Clang/GCC transition suites pass again. The new replay is
 retained separately without relabeling the original results. The shared spec files are handed to this Surface update: retain
 D21/C20, reviewed `0d595090`/161-path inventory and all 58 Core fixture rows.
 Both paired specs, 16 Chromium reader scenarios and 198 atlas pages/34,066
-local links pass. Publish the focused checkpoint, notify the board and return
-paired-file ownership. Do not leave the next task waiting for a user
+local links pass. Published at `b0511e8` with verified board receipt; paired files
+are released to Jeff for his StoredWord review. Do not leave the next task waiting for a user
 prompt after publication.
 
 The optional read-only Opus implementation consultation ended at its output
@@ -116,3 +116,24 @@ Missing required tools fail a gate; skipped native stages are never passes.
 Do not rerun unrelated expensive database baselines for this frontend slice.
 Rebuild spec HTML from Markdown; check the reader in a real browser and avoid
 rebuilding the atlas during browser checks.
+
+
+## Active retained-input follow-up
+
+`163cf63` freezes the direct open/refusal source, the unchanged prior twenty-case
+oracle, four additional retained-transaction cases and seven source refusals.
+Core's director reviewed the mapping: end the old source binding on both paths;
+success binds the new cursor slot, refusal binds the retained transaction slot.
+No integer error, copy or implicit retry is invented. Implementation `5fa23cf` passes both Clang/GCC: 48 reference/144 native
+observations each, seven source refusals, four grant refusals and the cause edit.
+121 units pass; both older transition emissions and the earlier fifty
+emissions/maps remain unchanged. Evidence is retained separately with tools
+built from `4290d59`.
+
+The complete source cost is 912/917 tokens versus 896/898 under cl100k/o200k,
+including the remaining wrapper. This is a small increase, not a token win.
+Jeff published `4a694b4` and released the paired files; merge that Core work,
+rebuild and replay before the next S-OWNER status update. Preserve its 167-path
+inventory. Add later returned-payload guard controls without relabeling them as
+preimplementation evidence. Current S-OWNER-002 text still excludes this new
+profile until its separate rule is written.
