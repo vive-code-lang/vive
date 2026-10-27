@@ -330,3 +330,20 @@ The independent corpus predates implementation; current finite reference/native
 evidence and tool race tests are retained in [the module guide](tests/modules/README.md).
 The cached-leaf depth regression has a specific refusal witness. This capability
 adds no Core primitive and no measured token-efficiency claim.
+
+## Reusable named outcomes in pure modules
+
+The named-outcome extension reuses existing sums, contextual tags and the
+max-payload word transport. Canonical declared module/type names preserve nominal
+identity through aliases and diamonds. Public sums expose ordered alternatives
+and public scalar payload contracts; private/unused imported types stay outside
+root API responses. Private outcome input inference remains monomorphic; public
+outcome inputs and nested/resource/generic imports remain excluded.
+
+The [independent module corpus](tests/modules/outcomes/README.md) covers both
+root variants, ordinary tags/payloads, traps, visibility, equal-layout distinct
+nominals and lexical helpers sharing tag names. The later scalar-binding holdout
+repairs an existing inference gap only where a known scalar result already
+settles call meaning; unknown constructor arguments remain conservative. Initial
+and follow-up execution retain different source pins. This introduces no Core
+operation or runtime sum object, and establishes no token or native-proof win.

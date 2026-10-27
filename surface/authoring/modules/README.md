@@ -11,9 +11,10 @@ why moving declarations alone cannot be reported as a cold-source win.
 Begin with reusable numeric domains and pure scalar/Result helper procedures.
 Domain-only imports would exercise names but miss executable composition; full
 resource modules would add terminal-policy authority before the namespace and
-visibility boundary is independently qualified. Named sums, records, resources,
-Core prototypes, re-exports and generic imports can follow separate admission
-slices. The existing single-file resource client remains available unchanged.
+visibility boundary is independently qualified. The [named-outcome extension](../../tests/modules/outcomes/README.md) now has
+finite Core/reference/native evidence for shared pure result contracts. Records,
+resources, Core prototypes, re-exports and generic imports remain separate
+admission slices. The existing single-file resource client remains available unchanged.
 
 A module must retain one canonical nominal identity regardless of how callers
 alias it or how a diamond dependency reaches it. Equal ranges in two modules
@@ -89,4 +90,6 @@ counted. Its strongest Surface/Core source ratios are 0.667/0.667/0.720, not mee
 minimum source gate; shared helpers help both languages. Structured retrieval
 also loses to complete source on these tiny modules. Keep all controls and
 negative findings. Evaluate a checked-source fallback before adding more metadata
-or syntax; named-outcome/resource module boundaries remain separate contracts.
+or syntax; resource module boundaries remain a separate contract. The named-outcome
+extension preserves nominal errors and public payload closure; its authoring
+cost and broader reuse still need independent measurements.

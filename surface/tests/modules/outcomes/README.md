@@ -1,9 +1,9 @@
 # Named outcomes across pure modules
 
-Status: the preimplementation contract and literal behavior freeze now pass
-Surface checking and both Core emitters. Real Core/reference/native qualification
-is next. No public paired rule or reviewed Core source pin changes until that
-evidence and the companion references are ready.
+Status: Surface-to-Core qualification passed. The original eighty cases and the
+eight later binding holdouts retain separate freezes and execution records. The
+paired S-MODULE-002 reference is being composed; the Core source review stays
+separate from the actual tool build used here.
 
 Reuse the existing named `sum` syntax and contextual constructors. A sum's nominal
 identity is its declared module path plus its name; aliases, directory movement
@@ -55,3 +55,16 @@ the helper admitted the same program. The eight [binding holdouts](binding-holdo
 are frozen before that repair. Unknown argument contexts must remain conservative;
 a definitively scalar binding must use its known function-result contract.
 The original corpus and its execution pin remain separate.
+
+## Recorded execution
+
+The [initial cohort](../../../../docs/spec/results/surface-module-outcomes-initial.json)
+ran at `a83ac44d`: 320 Reference /960 native observations per compiler. The
+[complete follow-up](../../../../docs/spec/results/surface-module-outcomes.json)
+ran at `19810400`, with Core tools built from `a83ac44d`: 352 Reference /1,056 native
+observations per compiler. Both use Clang/GCC, both roots and lowering strategies,
+O0/O2/ASan+UBSan, thirteen located refusals and an admitted swapped-payload control.
+All 352 follow-up sanitizer execution stderr files per compiler are empty;
+compiler/export streams are separate. Full records and strict corruption checks
+are retained. These finite observations are not a general compiler/native proof,
+resource-module claim, performance result or source-token saving.
