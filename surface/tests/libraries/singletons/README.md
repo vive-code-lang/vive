@@ -11,3 +11,16 @@ two values and is not an implicit Unit. A present output remains guarded even
 for a singleton contract; its value is never silently replaced by the constant.
 Unknown or unused formals still reject. This introduces no new source type,
 foreign authority, cleanup behavior, public ABI elision or measured size win.
+
+Run the actual bridge replay from the repository root:
+
+```sh
+python3 surface/tests/libraries/replay.py --suite singletons \
+  --lake /path/to/lake --cc clang \
+  --artifacts /tmp/vive-singletons --report /tmp/vive-singletons.json
+```
+
+Both call strategies must pass reference and O0/O2/sanitizer execution. The
+runner separately tests five later present-word cases under both strategies
+and an admitted wrong-constant mutation. It records missing tools or unfinished
+work as failure, never a skipped pass.
