@@ -1,0 +1,5 @@
+module asymmetric;
+import asymmetric_contracts as c;
+pub order(left:c.N,right:c.N)->c.N{return c.encode(left,0,right);}
+pub reverse(middle:c.N)->c.N{return c.encode(1,middle,0);}
+pub constant()->c.N{return c.encode(0,1,1);}

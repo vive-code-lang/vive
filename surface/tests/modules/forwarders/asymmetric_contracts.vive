@@ -1,0 +1,3 @@
+module asymmetric_contracts;
+pub domain N = 0..7;
+pub encode(left:N,middle:N,right:N)->N{return left*4+middle*2+right;}

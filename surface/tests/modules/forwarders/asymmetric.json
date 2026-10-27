@@ -1,0 +1,29 @@
+{
+  "status": "post-implementation-peer-holdout-before-replay",
+  "reason": "The original commutative sum cannot distinguish swapped same-domain arguments; preserve its oracle and add position-sensitive behavior independently.",
+  "source": "asymmetric.vive",
+  "explicit_control": "asymmetric_explicit.vive",
+  "api_contracts": {
+    "order": {"parameters": [["left","asymmetric_contracts.N"],["right","asymmetric_contracts.N"]], "result":"asymmetric_contracts.N"},
+    "reverse": {"parameters": [["middle","asymmetric_contracts.N"]], "result":"asymmetric_contracts.N"},
+    "constant": {"parameters": [], "result":"asymmetric_contracts.N"}
+  },
+  "dimensions": {"order":[2,1],"reverse":[1,1],"constant":[0,1]},
+  "cases": [
+    {"id":"order-right","entry":"order","inputs":[0,1],"expected":{"status":"returned","words":[1]}},
+    {"id":"order-left","entry":"order","inputs":[1,0],"expected":{"status":"returned","words":[4]}},
+    {"id":"order-boundary","entry":"order","inputs":[1,3],"expected":{"status":"returned","words":[7]}},
+    {"id":"order-sum-trap","entry":"order","inputs":[1,4],"expected":{"status":"trap","words":[]}},
+    {"id":"order-product-trap","entry":"order","inputs":[2,0],"expected":{"status":"trap","words":[]}},
+    {"id":"order-input-trap","entry":"order","inputs":[0,8],"expected":{"status":"trap","words":[]}},
+    {"id":"reverse-zero","entry":"reverse","inputs":[0],"expected":{"status":"returned","words":[4]}},
+    {"id":"reverse-one","entry":"reverse","inputs":[1],"expected":{"status":"returned","words":[6]}},
+    {"id":"reverse-sum-trap","entry":"reverse","inputs":[2],"expected":{"status":"trap","words":[]}},
+    {"id":"reverse-input-trap","entry":"reverse","inputs":[8],"expected":{"status":"trap","words":[]}},
+    {"id":"constant-order","entry":"constant","inputs":[],"expected":{"status":"returned","words":[3]}}
+  ],
+  "mutation_controls": [
+    {"id":"swapped-bound-positions","entry":"reverse","replace":["pub reverse = c.encode(right:0,left:1);","pub reverse = c.encode(right:1,left:0);"],"case":"reverse-zero","mutant_words":[1]},
+    {"id":"swapped-unbound-positions","entry":"order","replace":["pub order = c.encode(middle:0);","pub order(left:c.N,right:c.N)->c.N{return c.encode(right,0,left);}"],"case":"order-left","mutant_words":[1]}
+  ]
+}
