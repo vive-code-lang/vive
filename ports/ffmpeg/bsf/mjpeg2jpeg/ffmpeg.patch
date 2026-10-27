@@ -28,3 +28,10 @@
 +
  static const enum AVCodecID codec_ids[] = {
      AV_CODEC_ID_MJPEG, AV_CODEC_ID_NONE,
+@@ -138,3 +144,6 @@
+     .p.codec_ids    = codec_ids,
++#if CONFIG_LIBVIVE_MJPEG2JPEG && HAVE_THREADS
++    .init           = mjpeg2jpeg_init,
++#endif
+     .filter         = mjpeg2jpeg_filter,
+ };
