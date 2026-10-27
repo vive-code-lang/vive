@@ -1,0 +1,73 @@
+import storage
+
+# Hand-authored checked provider/client control, not generated Surface.
+# The provider is a finite model. It does not execute files or foreign calls.
+resource CleanupResource read_failed:word read_data:word close_failed:word close_data:word
+
+proc read_resource in resource:CleanupResource data?:word trace:word ok resource data trace err resource data trace
+  locals rf:word rd:word cf:word cd:word
+  unpack resource rf rd cf cd
+  set data rd
+  eq rf 0 -> read_success read_error
+read_success:
+  pack resource rf rd cf cd
+  mul trace trace 10
+  add trace trace 2
+  return ok
+read_error:
+  pack resource rf rd cf cd
+  mul trace trace 10
+  add trace trace 3
+  return err
+end
+
+proc finish_resource in resource:CleanupResource error?:word trace:word closes:word ok trace closes err error trace closes
+  locals rf:word rd:word cf:word cd:word
+  unpack resource rf rd cf cd
+  add closes closes 1
+  mul trace trace 10
+  eq cf 0 -> close_success close_error
+close_success:
+  add trace trace 4
+  return ok
+close_error:
+  set error cd
+  add trace trace 5
+  return err
+end
+
+proc policy in read_failed:word read_data:word close_failed:word close_data:word tag?:word primary?:word secondary?:word trace?:word closes?:word ok read_failed read_data close_failed close_data tag primary secondary trace closes err read_failed read_data close_failed close_data
+  locals resource:CleanupResource rf:word rd:word cf:word cd:word read_result:word close_result:word
+  set rf read_failed
+  set rd read_data
+  set cf close_failed
+  set cd close_data
+  pack resource rf rd cf cd
+  set trace 1
+  set closes 0
+  call read_resource resource read_result trace -> read_ok read_error
+read_ok:
+  call finish_resource resource close_result trace closes -> success close_failure
+read_error:
+  call finish_resource resource close_result trace closes -> read_failure both_failures
+success:
+  set tag 0
+  set primary read_result
+  set secondary 0
+  return ok
+read_failure:
+  set tag 1
+  set primary read_result
+  set secondary 0
+  return ok
+close_failure:
+  set tag 2
+  set primary close_result
+  set secondary 0
+  return ok
+both_failures:
+  set tag 3
+  set primary read_result
+  set secondary close_result
+  return ok
+end

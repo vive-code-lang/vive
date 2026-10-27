@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "result-forwarding-verified",
+  "phase": "cleanup-policy-control-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -272,30 +272,28 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "verified",
-    "base_commit": "214d826bd7bad8b95bdaa33e80336085f94b3846",
+    "base_commit": "c0846cf",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/results/",
-      "surface/tests/resources/cleanup-policy.json",
-      "paired specification documentation"
+      "surface/tests/resources/",
+      "surface/PROGRESS.json",
+      "resource evidence documentation"
     ],
-    "step": "Identical-contract Result forwarding verified through Core/reference/native",
+    "step": "Combined error policy checked through a hand-authored Core provider/client",
     "verified_this_checkpoint": [
-      "38 unit groups passed",
-      "167 frozen inputs x inline/shared x reference/O0/O2/ASan+UBSan passed for both Clang and GCC",
-      "Wrong-tag mutation and source-edit controls passed",
-      "131 constructor inputs replayed with Clang; 391 scalar standalone cases with GCC and 393 callable cases per strategy with Clang passed",
-      "Paired spec/link/grammar checks passed; 16 Chromium theme/viewport cases plus reader interactions passed",
-      "Generated atlas local-link check passed after including linked nested Surface JSON fixtures"
+      "Eight frozen cases: read-only, cleanup-only and combined errors including zero payloads",
+      "Clang and GCC each passed eight reference and 24 native observations at O0/O2/ASan+UBSan",
+      "Three custody rejection controls; four admitted policy mutations detected"
     ],
     "remaining": [
-      "Implement the separately frozen cleanup policy runner before resource lowering"
+      "Freeze independent Result consumption/matching cases before frontend implementation",
+      "Connect bounded Surface cleanup using the reviewed explicit error policy; keep both failures and every owner"
     ],
     "resume_commands": [
       "git status --short",
-      "python3 -m unittest discover -s surface/tests -p test_*.py",
-      "python3 surface/tests/results/replay.py --suite forwarded --lake /path/to/core-pinned/lake --artifacts /tmp/vive-forwarded-new --report /tmp/vive-forwarded-new.json"
+      "cat surface/tests/resources/README.md",
+      "cat surface/spec/grammar.ebnf",
+      "python3 surface/tests/resources/cleanup_replay.py --lake /path/to/core-pinned/lake --artifacts /tmp/vive-cleanup-new --report /tmp/vive-cleanup-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -500,11 +498,21 @@
     "resource_cleanup": "pending"
   },
   "cleanup_policy": {
-    "status": "frozen-expectations-only",
+    "status": "checked-core-model-and-native-control",
     "cases": "surface/tests/resources/cleanup-policy.json",
     "case_count": 8,
     "review": "Core director accepted Read, Cleanup and ReadAndCleanup; preserve both errors and finalize exactly once",
-    "generated_surface_cleanup": false
+    "generated_surface_cleanup": false,
+    "source_language": "Core",
+    "source": "surface/tests/resources/cleanup-policy.vive",
+    "evidence": "docs/spec/results/surface-cleanup-policy.json",
+    "oracle_freeze_commit": "214d826",
+    "reference_observations_per_compiler": 8,
+    "native_observations_per_compiler": 24,
+    "custody_rejections": 3,
+    "admitted_mutations_detected": 4,
+    "trace_scope": "Modeled operation outcomes and count; not external OS events",
+    "structural_resource_limit": "Raw unpacking can discharge custody without this finalizer; no general protocol guarantee"
   },
   "result_forwarding": {
     "status": "implemented-bounded-direct-return",

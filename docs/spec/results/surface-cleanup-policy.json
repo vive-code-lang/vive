@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "profile": "combined-operation-cleanup-control",
+  "generated_from_surface": false,
+  "provider": "checked finite resource model; no OS or foreign execution",
+  "oracle_freeze_commit": "214d826",
+  "source_state": "Working-tree Core control and replay, committed with this summary; Core implementation unchanged",
+  "source_paths": [
+    "surface/tests/resources/cleanup-policy.json",
+    "surface/tests/resources/cleanup-policy.vive",
+    "surface/tests/resources/cleanup-adapter.c",
+    "surface/tests/resources/cleanup_replay.py",
+    "surface/tests/results/Reference.lean"
+  ],
+  "independent_cases": 8,
+  "runs": [
+    {
+      "git_base": "c0846cf123f6eac5be2a5b8519f4009e244c3c77",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 8,
+      "native_observations": 24,
+      "profiles": [
+        "O0",
+        "O2",
+        "sanitized"
+      ],
+      "custody_rejection_count": 3,
+      "detected_mutation_count": 4
+    },
+    {
+      "git_base": "c0846cf123f6eac5be2a5b8519f4009e244c3c77",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 8,
+      "native_observations": 24,
+      "profiles": [
+        "O0",
+        "O2",
+        "sanitized"
+      ],
+      "custody_rejection_count": 3,
+      "detected_mutation_count": 4
+    }
+  ],
+  "limitations": [
+    "Hand-authored Core client/provider; no generated Surface cleanup or Result matching.",
+    "Trace records modeled outcome order and finalization count, not external OS events or every payload event.",
+    "Resource fields are structural: raw unpacking can discharge custody without invoking this finalizer.",
+    "No acquisition refusal, retained-owner retry, concurrency, native fault or arbitrary resource proof; prior fixtures remain separate.",
+    "Development tagged-word control only; no production error representation or universal cleanup policy.",
+    "C emission/compiler remain trusted; finite tests are not a refinement theorem."
+  ],
+  "custody_rejections": [
+    {
+      "id": "skip-after-read-error",
+      "diagnostic": "$ARTIFACTS/skip-after-read-error.vive:62: 'resource' must be vacant"
+    },
+    {
+      "id": "retry-after-success",
+      "diagnostic": "$ARTIFACTS/retry-after-success.vive:54: 'resource' is not definitely live (possibly moved, dropped, or uninitialized)"
+    },
+    {
+      "id": "retry-after-both_failures",
+      "diagnostic": "$ARTIFACTS/retry-after-both_failures.vive:69: 'resource' is not definitely live (possibly moved, dropped, or uninitialized)"
+    }
+  ],
+  "admitted_mutations": [
+    {
+      "id": "drop-cleanup-error",
+      "case": "both-errors",
+      "admitted": true,
+      "observed": [
+        3,
+        17,
+        0,
+        135,
+        1
+      ],
+      "expected": [
+        3,
+        17,
+        23,
+        135,
+        1
+      ],
+      "detected": true
+    },
+    {
+      "id": "swap-errors",
+      "case": "changed-payloads",
+      "admitted": true,
+      "observed": [
+        3,
+        53,
+        41,
+        135,
+        1
+      ],
+      "expected": [
+        3,
+        41,
+        53,
+        135,
+        1
+      ],
+      "detected": true
+    },
+    {
+      "id": "zero-as-success",
+      "case": "zero-read-error",
+      "admitted": true,
+      "observed": [
+        0,
+        0,
+        0,
+        124,
+        1
+      ],
+      "expected": [
+        1,
+        0,
+        0,
+        134,
+        1
+      ],
+      "detected": true
+    },
+    {
+      "id": "wrong-close-count",
+      "case": "success",
+      "admitted": true,
+      "observed": [
+        0,
+        11,
+        0,
+        124,
+        2
+      ],
+      "expected": [
+        0,
+        11,
+        0,
+        124,
+        1
+      ],
+      "detected": true
+    }
+  ]
+}
