@@ -301,6 +301,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
   | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
+  | .sfind dst i start limit =>
+    return success (r dst ++ " = vv_slots_find(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
@@ -451,7 +453,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-      if ["vv_clz64","vv_ctz64"].contains symbol ||
+      if ["vv_clz64","vv_ctz64","vv_slots_find"].contains symbol ||
           widths.any (fun width => signedName namePrefix width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"

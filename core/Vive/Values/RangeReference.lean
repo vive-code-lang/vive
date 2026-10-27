@@ -226,6 +226,11 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case sfind d arr start limit =>
+    obtain ⟨⟨_,_⟩,_,first⟩ := bind_ok raw
+    obtain ⟨_,_,second⟩ := bind_ok first
+    obtain ⟨_,_,done⟩ := bind_ok second
+    cases done; cases known; exact set_other d _
   case len d src =>
     obtain ⟨n,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_other d _
