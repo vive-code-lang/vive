@@ -1,4 +1,4 @@
-import Vive.Values.Reference.Machine
+import Vive.Values.Reference.Operations
 
 namespace Vive.Values.Reference
 

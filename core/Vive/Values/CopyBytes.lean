@@ -1,4 +1,4 @@
-import Vive.Values.Reference.Machine
+import Vive.Values.Reference.Operations
 
 /-! Byte identity and the committed prefix of a checked copy loop. -/
 namespace Vive.Values.CopyBytes
