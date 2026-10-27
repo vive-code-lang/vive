@@ -65,11 +65,13 @@ private def transfer (p : Procedure) (pc : Nat) (words : List String) : Result T
     return ⟨args, next, next⟩
   | _ => throw "expected '-> success failure' or 'else failure'"
 
-def bindings (tokens : List String) : Result (List (String × System.Kind)) := do
-  let fields ← tokens.mapM SourceSlots.parse
+private def bindFields (fields : List SourceSlots.Field) : Result (List (String × System.Kind)) := do
   let pairs := fields.map fun f => (f.name, f.kind)
   unless (pairs.map Prod.fst).Nodup do throw "a slot is declared twice"
   return pairs
+
+def bindings (tokens : List String) : Result (List (String × System.Kind)) := do
+  bindFields (← tokens.mapM SourceSlots.parse)
 
 def exitContext (locals tokens : List String) : Result System.Ctx := do
   let results ← bindings tokens
@@ -163,8 +165,15 @@ structure Signature (T : Type) where
   entry : T
   exits : T × T
 
+private def inputSlot (token : String) : Result SourceSlots.Field :=
+  (SourceSlots.parse token).mapError fun reason => Id.run do
+    let [name, ty] := token.splitOn ":" | return reason
+    if ty.isEmpty then return reason
+    let .ok (_, true) := SourceSlots.storageSlotName name | return reason
+    return s!"initially vacant slot '{token}' uses the typed storage profile. Add 'import storage'."
+
 def systemSignature (names : SignatureNames) : Result (Signature System.Ctx) := do
-  let inputs ← bindings names.entry
+  let inputs ← bindFields (← names.entry.mapM inputSlot)
   let locals := inputs.map Prod.fst
   return ⟨locals, inputs.map Prod.snd, (← exitContext locals names.success, ← exitContext locals names.failure)⟩
 
