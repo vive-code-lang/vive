@@ -1,4 +1,4 @@
-import Vive.Values.ByteMap
+import Vive.Values.ByteLayout
 
 namespace Vive.Values.Native
 

@@ -1,4 +1,4 @@
-import Vive.Values.ByteMap
+import Vive.Values.ByteLayout
 import Vive.Values.ByteRanges
 
 /-! An admitted contiguous run of writable result words covers exactly their
