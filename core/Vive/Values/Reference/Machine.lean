@@ -343,6 +343,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (_, cells) ← readIndexed slots arr
     let i := IndexedBuffer.findOccupied cells (← readArg slots start).toNat (← readArg slots limit).toNat
     return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
+  | .smask dst arr start => do
+    let (_, cells) ← readIndexed slots arr
+    let bits := IndexedBuffer.occupiedMask cells (← readArg slots start).toNat
+    return ⟨true, slots.set! dst (.some (.word bits)), mem⟩
   | .scap dst arr => do
     let (_, cells) ← readIndexed slots arr
     return ⟨true, slots.set! dst (.some (.word cells.size.toUInt64)), mem⟩

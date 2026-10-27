@@ -563,6 +563,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
+  | ["slots.mask", a, b, start] => return .smask (← dst a) (← readableSlots b).1 (← w start)
   | ["slots.find", a, b, start, limit] => return .sfind (← dst a) (← readableSlots b).1 (← w start) (← w limit)
   | ["slots.capacity", a, b] => return .scap (← dst a) (← readableSlots b).1
   | ["slots.has", a, b] => return .shas (← readableSlots a).1 (← w b)
@@ -755,6 +756,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
+  | .smask dst buf start => unchanged do
+    fresh dst; read buf; word start; pure (mark s dst true)
   | .sfind dst buf start limit => unchanged do
     fresh dst; read buf; word start; word limit; pure (mark s dst true)
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do

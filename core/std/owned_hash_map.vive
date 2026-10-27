@@ -492,37 +492,59 @@ exhausted:
 end
 
 # Retain the physical scan position and the exact number of live items.
-private record HashMapIter<K,V> anchored HashMap<K,V> next:word left:word
+private record HashMapIter<K,V> anchored HashMap<K,V> next_group:word ready:word left:word
 
 proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter err =
-  locals cells:ref<slots<HmBucket<K,V>>> next:word left:word
+  locals cells:ref<slots<HmBucket<K,V>>> next_group:word ready:word left:word
   ref.field cells map cells
   slots.len left cells
   drop cells
-  set next 0
-  pack iter next left
+  set next_group 0
+  set ready 0
+  pack iter next_group ready left
   return ok
 end
 
 proc map_iter_len<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map n?:word ok = n err =
-  locals next:word left:word
-  unpack iter next left
+  locals next_group:word ready:word left:word
+  unpack iter next_group ready left
   set n left
-  pack iter next left
+  pack iter next_group ready left
   return ok
 end
 
 proc map_iter_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals next:word left:word
-  unpack iter next left
-  eq left 0 -> empty scan
+  locals next_group:word ready:word left:word cap:word index:word lane:word lower:word cells:ref<slots<HmBucket<K,V>>> bucket:ref<HmBucket<K,V>>
+  unpack iter next_group ready left
+  eq left 0 -> empty open
+open:
+  ref.field cells map cells
 scan:
-  call map_scan_next<K,V> map next key value else empty
+  eq ready 0 -> refill select
+refill:
+  slots.capacity cap cells
+  lt next_group cap else exhausted
+  slots.mask ready cells next_group
+  add next_group next_group 64
+  jump scan
+select:
+  ctz lane ready
+  sub lower ready 1
+  and ready ready lower
+  sub index next_group 64
+  add index index lane
+  slots.borrow bucket cells index else scan
+  ref.field key bucket key
+  ref.field value bucket value
+  drop bucket
+  drop cells
   sub left left 1
-  pack iter next left
+  pack iter next_group ready left
   return ok
+exhausted:
+  drop cells
 empty:
-  pack iter next left
+  pack iter next_group ready left
   return err
 end
 
