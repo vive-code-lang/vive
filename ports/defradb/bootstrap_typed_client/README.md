@@ -142,3 +142,11 @@ Opcode 14 accepts `01 0e HANDLE` and retires one live row. Its collection keeps 
 Opcode 13 takes the same `START PROJECT LIMIT MODE [KEY TAG OPERAND]` arguments as query 5. It applies the same equality, null, ordering and limit rules across both live and retired rows. Each hit becomes `HANDLE DELETED WIDTH FIELD`, where `DELETED` is 0 for live and 1 for retired. An unoccupied handle emits no row. An absent projected field has width 0 and an explicit null has width 1 and tag 0. Two 64-byte UTF-8 values yield the largest response body of 139 bytes.
 
 Retirement is a write on the ordinary or explicitly selected collection and can join a single-collection or cross-collection write batch. The staged copies preserve both the deleted flag and the owned field values. A committed standalone retirement uses its own journal record. A successful batch still records one complete request. Inclusive queries are read-only. [Runnable example](retained-example.py) · [Collection storage](../bootstrap_typed_collection/collection.vive)
+
+## Reconcile a batch after a lost reply
+
+Give a cross-collection batch a journal-local key when its acknowledgement may be lost. Send opcode 15 as `01 0f KEY_U16BE BATCH`, where `BATCH` is the complete opcode 12 request, including its version. Choose an unused key from 0 through 4,095. Success returns a four-byte body containing zero reason and the same two key bytes. The accepted envelope occupies one journal record. A refused batch leaves the key available.
+
+Send `01 10 KEY_U16BE` after reopening the journal. Success returns zero reason and one byte, 0 if the batch was absent or 1 if it committed. Submitting the original bytes under the same key returns the original receipt and preserves later edits, even after a collection is dropped. Submitting different bytes under a committed key returns reason 18. An out-of-range key returns 17. Status and exact retries use no additional journal records, including when the journal is full. Both opcodes are top-level requests.
+
+The journal’s exclusive writer lock orders these observations. The key is local to that file, or to one process in transient mode. A reader that predates opcode 15 refuses a file containing an accepted named batch. [Runnable example](receipt-example.py)

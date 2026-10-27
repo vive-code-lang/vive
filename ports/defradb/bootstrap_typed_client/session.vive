@@ -1,5 +1,5 @@
 import storage
-import registry.vive
+import receipts.vive
 import stdio.vive
 
 private proc send_reply in out:bytes size:word ok = err =
@@ -44,7 +44,9 @@ maybe_drop:
 maybe_cross_batch:
   eq op 12 -> mutation maybe_retain
 maybe_retain:
-  eq op 14 -> mutation not_mutation
+  eq op 14 -> mutation maybe_receipt
+maybe_receipt:
+  eq op 15 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
@@ -66,9 +68,10 @@ end
 
 # The registry lives across journal replay and stdin records.
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals registry:TypedRegistry length:word at:word byte:word size:word count:word mode:word emit:word effective:word
+  locals registry:TypedRegistry receipts:slots<PackedBytes> length:word at:word byte:word size:word count:word mode:word emit:word effective:word
   set count 0
   call typed_registry_new registry else failed
+  slots.init receipts 0 else release_registry
 next:
   call record_source mode else release
   call next_octet length else release
@@ -85,7 +88,7 @@ store:
   add at at 1
   jump fill
 apply:
-  call apply_registry registry input[0,length] scratch out size effective else release
+  call apply_client registry receipts input[0,length] scratch out size effective else release
   call settle_record mode effective out emit else release
   drop effective
   eq emit 0 -> advance answer
@@ -105,9 +108,12 @@ truncated:
   add count count 1
 done:
   set replies count
+  drop receipts
   drop registry
   return ok
 release:
+  drop receipts
+release_registry:
   drop registry
 failed:
   return err
