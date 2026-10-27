@@ -36,9 +36,9 @@ post-join and returned-payload traps preserve exact cleanup and unpublished outp
 Read [the guide](tests/resources/nested/transitions/README.md) and
 [the complete evidence](../docs/spec/results/surface-nested-transitions.json).
 
-No compiler change was needed for these holdouts. Run the 161 unit groups and
-paired check, refresh the atlas for the new guide, then publish with a verified
-board receipt. Continue the independent direct-Core authoring control afterward;
+No compiler change was needed for these holdouts. All 161 unit groups and the
+paired check pass; the refreshed atlas has 210 pages /36,154 local links. Publish
+with a verified board receipt. Continue the independent direct-Core authoring control afterward;
 a checkpoint does not end autonomous development.
 
 The source screen counts 629/619 client tokens and 319/315 provider tokens. It

@@ -297,7 +297,7 @@
     "verified_this_checkpoint": [
       "Four original/reversed-arm Clang/GCC cohorts each: 28 Reference /84 native, fourteen source refusals, four trust refusals and admitted force-success mutation",
       "Source/compiler unchanged from the D29 implementation; Core tools rebuilt at ffa87a6; later pushes retain separate provenance",
-      "161 unit groups including exact-record corruption checks; D29 paired checks remain required",
+      "161 unit groups pass; unchanged D29/C28 paired check passes; refreshed atlas has 210 pages and 36154 local links",
       "Source partition: client 629/619 tokens, shared provider 319/315; no qualified Core baseline or whole-agent ratio yet"
     ],
     "remaining": [
@@ -312,7 +312,8 @@
       "f03bcca",
       "c21cbb8"
     ],
-    "qualified_surface_source": "04f7550"
+    "qualified_surface_source": "04f7550",
+    "later_upstream_review": "Preserved ef7dd1ee, including JPEG, opt-in System FIFO and unused division-result emission. This resource corpus imports none of those library examples and contains no divmod; exact native evidence stays on ffa87a6 tools."
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
