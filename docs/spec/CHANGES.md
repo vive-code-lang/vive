@@ -1,5 +1,24 @@
 # Specification changes
 
+## 0.1-draft.24 - contract revision 23
+
+Core System and typed storage now admit `or dst a b`, the bitwise OR of two
+unsigned 64-bit words. This adds a public Core operation under VC-001, so the
+paired edition and shared contract advance to D24/C23 under the maintenance
+policy for observable source admission. Existing valid Core programs retain
+their semantics and need no source migration. Surface syntax, checked arithmetic,
+lowering support and host ABI contracts are unchanged.
+
+A result-width bound for OR requires both operands to fit that width. The
+separate private low-word recurrence selection relies on unobserved upper bits,
+not a bound on the logical word. Formal parameters remain full width, and
+reference analysis does not establish general renderer/toolchain correctness.
+
+The source composition preserves incoming Surface context/editing work. All 215
+prior source-row objects and 65 fixture records remain in order; `Constants.lean`,
+the value-syntax README and `word_or.py` join the reviewed inventory for 218 sources. Existing proof, native and corpus evidence retains its recorded
+source scope.
+
 ## 0.1-draft.23 - contract revision 22
 
 Core adds opaque consuming B-tree map/set iterators through existing library
@@ -486,3 +505,5 @@ Interface review at `907f86fc31419987f1704a661ccfbb053027a45a`: Reviewed all 15 
 Interface review at `7b019a3e017e8723083cee1fbb08d8cb3eddb3e6`: Reviewed the exact three 5a791dfe checker-split postimages composed at 7b019a3e on public 248c8e5a. Check.Resolve exposes declaration, call-argument and instruction resolution helpers; complete withChecked custody, scalar-call, finite-instantiation, disposal and table admission remains separate. ByteCalls imports the resolver without the full checker. Ordinary source outcomes, Surface contracts and host ABI remain unchanged. Preserve D23/C22, all 199 previous source-row objects/order, all 65 fixture records and incoming Surface/strip/ordered/S-OWNER metadata; append only core/Vive/Values/Check/Resolve.lean for 200 sources. Prior source/API and qualification evidence remains separately scoped; this companion runs metadata refresh, generation and checks only.
 
 Interface review at `9c68a48e0eb02af838feba22b63a3938e200b21a`: Reviewed the 23 exact 09d940c source/doc/result postimages composed at 9c68a48e on public 114fa6d7. Consuming B-tree map/set iterators reuse original storage, transfer original entries from either end and require named ordinary disposal or transfer of entries with their settlement duties. Empty-only release depends on remaining iterator entries, not settlement of transferred values. Stack/rank lemmas retain degree-five occupancy, capacity and unique-resident-slot premises; no source/native refinement or new Surface connector is claimed. Preserve D23/C22, all 200 prior source-row objects/order, all 65 fixture records and incoming Surface/strip/checker/ordered state; retain the four existing library/client source paths in place with their new postimages and append only the 15 named iterator source/doc paths for 215 sources, excluding the three timing TSVs. Original native/timing qualification remains separately scoped. This companion runs metadata refresh, generation and checks only.
+
+Interface review at `c56c72a921101079db6c1da5c8daeb65ddab2f1c`: Reviewed the 15 OR source postimages in c56c72a9, preserving the qualified ee7857 Core tree and incoming public 872ea0c9 Surface state. System and typed storage add full-u64 bitwise OR; the parser arm remains in Check/Resolve, not the full ownership checker. D24/C23 records this additive VC-001 source admission; existing valid Core semantics, Surface syntax/lowering and host ABI contracts stay unchanged. WordNarrow requires both operands below 2^32, while private low-word OR selection depends on upper-bit-insensitive uses and leaves formals full width. Preserve all 215 prior source-row objects/order, all 65 fixture records and incoming Surface/owner metadata; append only Constants.lean, value-syntax README and word_or.py for 218 sources. Original and focused compiler/native qualification retain their source scopes. This companion runs metadata refresh, generation and checks only.

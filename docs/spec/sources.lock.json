@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9c68a48e0eb02af838feba22b63a3938e200b21a",
+  "reviewed_commit": "c56c72a921101079db6c1da5c8daeb65ddab2f1c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -647,7 +647,16 @@
     },
     {
       "path": "core/bench/btree-into/workload.vive"
+    },
+    {
+      "path": "core/Vive/Optimize/Constants.lean"
+    },
+    {
+      "path": "core/bench/value-syntax/README.md"
+    },
+    {
+      "path": "core/bench/value-syntax/word_or.py"
     }
   ],
-  "review_reason": "Reviewed the 23 exact 09d940c source/doc/result postimages composed at 9c68a48e on public 114fa6d7. Consuming B-tree map/set iterators reuse original storage, transfer original entries from either end and require named ordinary disposal or transfer of entries with their settlement duties. Empty-only release depends on remaining iterator entries, not settlement of transferred values. Stack/rank lemmas retain degree-five occupancy, capacity and unique-resident-slot premises; no source/native refinement or new Surface connector is claimed. Preserve D23/C22, all 200 prior source-row objects/order, all 65 fixture records and incoming Surface/strip/checker/ordered state; retain the four existing library/client source paths in place with their new postimages and append only the 15 named iterator source/doc paths for 215 sources, excluding the three timing TSVs. Original native/timing qualification remains separately scoped. This companion runs metadata refresh, generation and checks only."
+  "review_reason": "Reviewed the 15 OR source postimages in c56c72a9, preserving the qualified ee7857 Core tree and incoming public 872ea0c9 Surface state. System and typed storage add full-u64 bitwise OR; the parser arm remains in Check/Resolve, not the full ownership checker. D24/C23 records this additive VC-001 source admission; existing valid Core semantics, Surface syntax/lowering and host ABI contracts stay unchanged. WordNarrow requires both operands below 2^32, while private low-word OR selection depends on upper-bit-insensitive uses and leaves formals full width. Preserve all 215 prior source-row objects/order, all 65 fixture records and incoming Surface/owner metadata; append only Constants.lean, value-syntax README and word_or.py for 218 sources. Original and focused compiler/native qualification retain their source scopes. This companion runs metadata refresh, generation and checks only."
 }

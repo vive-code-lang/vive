@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.23 / contract 22.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9c68a48e0eb02af838feba22b63a3938e200b21a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.24 / contract 23.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c56c72a921101079db6c1da5c8daeb65ddab2f1c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -157,6 +157,8 @@ Ordinary bounded arithmetic checks intermediate results in the resolved domain. 
 Traps stop the computation under the host policy; they are distinct from recoverable outcomes and do not promise cleanup. Resource-sensitive code SHOULD use library operations returning checked outcomes when recovery is required. Explicit modular and saturating arithmetic are different operations, with named contracts. Optimizers MUST preserve intermediate failure observability.
 
 S0's required numeric family is declared bounded integers. Exact runtime integers, decimal families, floating precision families, units and automatic compact storage remain named extensions requiring their own arithmetic, codec, layout and deployment contracts. No implementation may substitute Core's wrapping word arithmetic for checked Surface arithmetic without establishing that the checks are unnecessary or emitting the required guards. Core's typed `sext` and `sar` provide explicit-width signed transport and shifts, but do not by themselves implement Surface division, overflow or conversion rules.
+
+Core's System and typed-storage profiles also admit `or dst a b` on unsigned 64-bit words. This adds no Surface operator or automatic lowering rule and does not change checked Surface arithmetic. Existing Surface programs retain their source contracts and admission obligations. [Core VC-001](../../core/spec/SPEC.md#vc-001)
 
 Core's typed-storage target now has explicit `f32`/`f64` values and `fp.*` operations with a separate native floating-environment boundary. This adds no Surface numeric syntax or precision inference: scalar-0 still lowers bounded integers and Bool through word-only Core exports. A future Surface floating extension must specify its arithmetic, representation and host-control obligations and justify its connector. See [Core VC-007](../../core/spec/SPEC.md#vc-007) and [VC-013](../../core/spec/SPEC.md#vc-013).
 
@@ -857,7 +859,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards | scalar-0-only |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
