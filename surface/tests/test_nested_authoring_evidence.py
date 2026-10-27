@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'surface/authoring/resources/nested'))
-from evidence import validate, validate_inferred
+from evidence import validate, validate_inferred, validate_compact
 
 
 class NestedAuthoringEvidence(unittest.TestCase):
@@ -36,6 +36,14 @@ class NestedAuthoringEvidence(unittest.TestCase):
         edited=copy.deepcopy(evidence)
         edited['runs']['clang']['native']['shared-O2'][0]['observed']['words'][0]=7
         with self.assertRaises(AssertionError):validate_inferred(edited)
+
+    def test_reviewed_core_denominator_retains_exact_events(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-nested-compact-core.json').read_text())
+        validate_compact(evidence)
+        edited=copy.deepcopy(evidence)
+        edited['runs']['gcc']['native']['O2'][0]['observed']['events'][-2:]=[
+            'close:outer:ok:0','close:inner:ok:0']
+        with self.assertRaises(AssertionError):validate_compact(edited)
 
 
 if __name__=='__main__':unittest.main()
