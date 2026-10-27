@@ -23,6 +23,9 @@ bool vive_mov_trun(const uint8_t *,size_t,MOV_U *,MOV_U *,MOV_U *,MOV_U *,MOV_U 
 bool vive_mov_fragment_sample(const uint8_t *,size_t,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
 bool vive_mov_data_offset(MOV_U,MOV_U,MOV_U *);
 bool vive_mov_fragment_step(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
+bool vive_mov_aac_edit_bounds(MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *);
+bool vive_mov_aac_edit_sample(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *,MOV_U *,MOV_U *,MOV_U *);
+bool vive_mov_seek_index(MOV_U,MOV_U,MOV_U,MOV_U *);
 bool vive_av_rescale_rnd(MOV_U,MOV_U,MOV_U,MOV_U,MOV_U *);
 bool vive_mov_adts(uint8_t *,size_t,MOV_U,MOV_U,MOV_U,MOV_U *);
 #undef MOV_U

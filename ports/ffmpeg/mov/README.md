@@ -35,3 +35,16 @@ done
 ```
 
 The combined standalone dispatcher can call `vive_mov_requested` and `vive_mov_command`. Link `movie.c`, `fragments.c`, `reader.c` and `command.c` and export the names in `build.py` with the shared `av_rescale_rnd` symbol. The callable reader delivers borrowed packet bytes only during its synchronous sink callback. Close it with `mov_clear`.
+
+## AAC edit windows and seeks
+
+A unit-rate AAC edit retains up to one second of decoder preroll and ends at the first compressed packet that reaches the edit boundary. The reader preserves skip-sample side data and the discard flags of wholly excluded preroll packets. It handles a cut inside an AAC frame, an empty leading edit and a zero-duration edit. The seek path uses each track's sample index, including FFmpeg’s ordering of equal timestamps and discarded entries. Vive owns the index search. Its single trusted read returns a packet timestamp and two flags from the native index.
+
+Eight edited AAC files matched 594 packet observations, 179,798 payload bytes, 112 public libavformat seeks, and 32 stream copies on normal and ASan/UBSan builds. An 86 ms edit emits six packets. Disabling only the checked end-of-edit decision emits all 143. One longer clip's edit starts at sample 70,003; both readers begin 44,403 samples early and mark 43 priming packets for decoder discard. The separate original AVC/AAC matrix still matches. Edits with several media intervals and general AVC edit trimming remain open. [AAC edit and seek comparisons](aac-edit-linux.json)
+
+```sh
+python3 ports/ffmpeg/mov/build.py --native-c "$CORE/.lake/build/bin/nativeC" \
+    --runtime "$CORE/runtime" --out "$WORK/edit-mutant" --mutate-aac-edit
+python3 ports/ffmpeg/mov/aac_edit_check.py --stock "$STOCK" --app "$WORK/normal/vive-mov" \
+    --mutant "$WORK/edit-mutant/vive-mov" --work "$WORK/edit-check" --report "$WORK/aac-edit.json"
+```

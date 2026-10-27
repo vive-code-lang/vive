@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Backward AVIndex search uses FFmpeg libavformat/seek.c, Copyright
+# 2000–2002 Fabrice Bellard. See ../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+private foreign trusted nounwind proc entry c mov_seek_entry in view:word i:word ts?:word flags?:word ok = ts flags err =
+
+# left stores one plus the native lower bound, so zero represents "before
+# the first entry." Packets are indexed in decode order within one track.
+proc mov_seek_index in view:word count:word timestamp:word selected?:word ok = selected err =
+  locals left:word right:word middle:word tail:word wanted:word ts?:word flags?:word norm:word bit:word sum:word
+  lt 0 count ?
+  xor wanted timestamp 0x8000000000000000
+  set left 0
+  set right count
+  sub tail count 1
+  call entry view tail ts flags ?
+  xor norm ts 0x8000000000000000
+  lt norm wanted -> tail_result bounds
+tail_result:
+  set middle tail
+  jump key
+bounds:
+  lt left right -> midpoint resolved
+midpoint:
+  add sum left right
+  sub sum sum 1
+  shr middle sum 1
+  drop ts
+  drop flags
+  call entry view middle ts flags ?
+candidate:
+  and bit flags 2
+  eq bit 0 -> compare can_advance
+can_advance:
+  lt middle right -> not_last compare
+not_last:
+  lt middle tail -> advance compare
+advance:
+  add middle middle 1
+  drop ts
+  drop flags
+  call entry view middle ts flags ?
+  eq middle right -> crossed candidate
+crossed:
+  xor norm ts 0x8000000000000000
+  lt norm wanted -> candidate rewind
+rewind:
+  sub middle right 1
+  drop ts
+  drop flags
+  call entry view middle ts flags ?
+compare:
+  xor norm ts 0x8000000000000000
+  lt norm wanted -> lower upper
+upper:
+  set right middle
+  eq norm wanted -> lower bounds
+lower:
+  add left middle 1
+  jump bounds
+resolved:
+  eq left 0 -> first_result previous
+first_result:
+  set selected 0
+  return ok
+previous:
+  sub middle left 1
+  drop ts
+  drop flags
+  call entry view middle ts flags ?
+key:
+  and bit flags 1
+  eq bit 1 -> done earlier
+earlier:
+  lt 0 middle ?
+  sub middle middle 1
+  drop ts
+  drop flags
+  call entry view middle ts flags ?
+  jump key
+done:
+  set selected middle
+  return ok
+end
