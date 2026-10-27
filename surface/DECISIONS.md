@@ -294,3 +294,19 @@ does not remove the separate zero-iteration exit's cleanup. Direct acquisition
 and owner transitions within loop bodies remain unsupported. The prior empty
 while-false refusal is deliberately promoted; its old record stays historical.
 This is a bounded ownership capability, not a termination or native proof.
+
+
+## Exact private outcome inference
+
+`48d14d7` extends existing private inference to copyable closed outcomes;
+`252d370` avoids a redundant discovery pass. Calls, typed local bindings and
+explicit return contracts must determine one exact nominal contract. Constructor
+spelling, match alternatives and replacement assignments do not select an entry
+contract. Public/Core inputs, owners and access modes remain explicit. This
+supersedes the inferred-input exclusion at the earlier `05ed358` checkpoint.
+
+Both native compilers pass the frozen inference corpus, with separate initial
+and optimized evidence, explicit-Core comparisons and admitted wrong-code
+controls. The complete program saves about 4% source tokens while requiring
+additional warm checking CPU. It adds no source keyword or runtime metadata;
+it does not meet the overall 2x target. See [the corpus and costs](tests/inference/outcomes/README.md).

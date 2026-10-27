@@ -2,6 +2,17 @@
 
 ## 0.1-draft.24 - contract revision 23
 
+Surface's bounded implementation now resolves exact private copyable-outcome input
+contracts under S-INFER-002. Calls, typed bindings and explicit returns can remove
+repeated annotations; public/Core/owner boundaries stay explicit. Historical
+refusals remain recorded, with the now-resolvable source separately promoted.
+Both references review this extension. D24/C23 is retained: the candidate grammar
+already permits omitted private contracts, and resolved Core admission, ABI,
+custody and shared VC contracts do not change. The Core source-review inventory
+and separately qualified OR/byte-library evidence remain attributed to their
+existing revisions. No Core/native proof follows from inference.
+
+
 Core System and typed storage now admit `or dst a b`, the bitwise OR of two
 unsigned 64-bit words. This adds a public Core operation under VC-001, so the
 paired edition and shared contract advance to D24/C23 under the maintenance

@@ -34,9 +34,9 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 The bounded Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with `return helper(args);` for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
 
-The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to two scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private explicitly typed copyable outcome parameters follow S-OUTCOME-005. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
+The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to two scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -186,6 +186,35 @@ Function declarations omit an introductory `fn` keyword in S0. Public parameters
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; all public parameters and every function result remain explicit. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
+<a id="s-infer-002"></a>
+**S-INFER-002 - Exact private outcome inputs.** A private Surface function with a
+body MAY omit a copyable Result or named-outcome input annotation when calls,
+explicitly typed local bindings or its explicit return contract determine the
+complete nominal input contract. Direct forwarding and local aliases can carry
+that fact. All uses and calls MUST agree on the same contract, even when an input
+is otherwise unused. This is monomorphic inference, not generic specialization,
+structural matching, widening or an implicit conversion.
+
+A constructor requires an already determined complete context; its name or
+payload alone MUST NOT choose an outcome type. Matching alternatives likewise
+does not select among nominal types. A replacement assignment does not determine
+a missing parameter's entry contract. Conflicts and unresolved inputs reject;
+add an annotation when exact facts are insufficient. Existing scalar conversion
+inference remains unchanged. Opaque owners, owning outcomes, access modes,
+public input contracts and Core prototype inputs are never inferred here.
+
+```vive
+pass(work) -> Result[Value,Error] { return work; }
+```
+
+The return contract determines `work` above, so a caller can supply a contextual
+constructor. Discovery reaches a fixed point under a hard 64-pass budget; the
+ordinary checker then validates every use, payload, return and custody obligation.
+It adds no runtime metadata and changes no tag/payload transport. The
+[independent inference corpus](../tests/inference/outcomes/README.md) retains the
+explicitly annotated control, source-order cases and historical refusal promotion.
+
+
 For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper `narrow(n) -> Tiny { return Tiny(n); }` can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.
 
 `view` grants read access without custody; `edit` grants exclusive mutation without an implicit ownership transfer; `take` transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.
@@ -203,7 +232,7 @@ This bodyless sketch denotes an interface requirement. `Refused` returns the ori
 
 **S-RESULT-001 - Returned scalar alternatives.** The implemented subset accepts `Result[A,B]` return contracts, with each of `A` and `B` either `Bool` or a declared numeric domain. A return MUST construct `Ok(payload)` or `Err(payload)` with exactly one payload matching its arm's nominal contract, forward a call under S-RESULT-002, or return a same-contract local under S-RESULT-004. A constructed payload is evaluated and checked before publishing either output; nonselected branches are not evaluated. A constant contract violation rejects the source; a dynamic violation traps. All ordinary paths MUST return. Constructor spelling is contextual when a complete Result contract is expected by a return, annotated binding, Result assignment or explicitly typed private outcome parameter; existing scalar functions named `Ok` or `Err` keep their ordinary call meaning elsewhere, including inside a payload. The API result is `{"Result":["A","B"]}` and selected API retrieval includes both arm contracts. Changing a body alone does not change that interface fingerprint.
 
-**S-RESULT-002 - Forwarding a scalar Result.** `return helper(args);` MUST call a known function with the identical `Result[A,B]` contract: both arm types match nominally, without widening, renaming or error conversion. Arguments follow ordinary arity and left-to-right evaluation rules. Private helpers may additionally receive explicitly typed copyable outcomes under S-OUTCOME-005; scalar inference is unchanged. The helper's ordinary tag and payload become the caller's return unchanged; an argument or helper trap publishes neither caller output. Forwarding is terminal and participates in the same acyclic call graph and compiler budgets as scalar calls. Public input guards run even when the helper's selected branch does not use that input. Inline and shared lowering have the same observable contract.
+**S-RESULT-002 - Forwarding a scalar Result.** `return helper(args);` MUST call a known function with the identical `Result[A,B]` contract: both arm types match nominally, without widening, renaming or error conversion. Arguments follow ordinary arity and left-to-right evaluation rules. Private helpers may additionally receive copyable outcomes under S-OUTCOME-005 and S-INFER-002; scalar inference is unchanged. The helper's ordinary tag and payload become the caller's return unchanged; an argument or helper trap publishes neither caller output. Forwarding is terminal and participates in the same acyclic call graph and compiler budgets as scalar calls. Public input guards run even when the helper's selected branch does not use that input. Inline and shared lowering have the same observable contract.
 
 ```vive
 module example;
@@ -249,7 +278,7 @@ Public and Core-library outcome-valued parameters, nested payloads and general p
 Postfix propagation binds more tightly than unary `!` and binary operators. Existing left-to-right evaluation and Boolean short circuiting apply; a skipped operand is not evaluated. Calls and typed Result locals provide complete operand contracts. A bare `Ok(...)` or `Err(...)` still needs an explicit matching contract and cannot infer its other payload from `?`. Named sums do not acquire Result behavior from similarly named alternatives. Scalar operands, another `?` on the unwrapped scalar and implicit error conversion reject. This bounded rule adds no resource scope or cleanup. The [independent corpus](../tests/propagation/README.md) and [reference/native evidence](../../docs/spec/results/surface-propagation.json) retain their actual freeze, fixture-correction and replay revisions.
 
 <a id="s-outcome-001"></a>
-**S-OUTCOME-001 - Closed nominal scalar outcomes.** The implemented subset admits a nonempty declaration such as `sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }`. Alternative names MUST be unique; each carries zero, one or two payloads, each either Bool or a declared numeric domain. `_` is reserved for discarding individual pattern payloads. Different sum names remain different contracts even when their alternatives and layouts coincide. Generic sums, records, nested outcomes and recursive layouts are outside this profile. Resource payloads have the separate S-OWNER-002/003 direct-match restrictions and are never copyable scalar outcomes. Only explicitly typed private copyable outcome parameters are implemented, under S-OUTCOME-005.
+**S-OUTCOME-001 - Closed nominal scalar outcomes.** The implemented subset admits a nonempty declaration such as `sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }`. Alternative names MUST be unique; each carries zero, one or two payloads, each either Bool or a declared numeric domain. `_` is reserved for discarding individual pattern payloads. Different sum names remain different contracts even when their alternatives and layouts coincide. Generic sums, records, nested outcomes and recursive layouts are outside this profile. Resource payloads have the separate S-OWNER-002/003 direct-match restrictions and are never copyable scalar outcomes. Private copyable outcome parameters are implemented under S-OUTCOME-005; S-INFER-002 allows exact missing input contracts to be inferred.
 
 A helper MUST NOT have the same name as an alternative of its own outcome return type. Such a declaration rejects with `S_DUPLICATE`; the helper must be renamed. This rule also applies to `Ok`/`Err` helpers returning Result and corrects previously accepted source whose meaning could change after adding a binding annotation. Ordinary scalar helpers and domain conversions retain their contextual call meaning.
 
@@ -268,10 +297,10 @@ This is a development callable contract, not a production layout freeze. Named s
 **S-OUTCOME-005 - Private copyable outcome parameters.** A private Surface
 function with a body MAY declare an input such as `work:Result[Value,Error]` or
 `report:Report`, where the named outcome has only the scalar payloads admitted
-by S-OUTCOME-001. The annotation MUST identify the complete exact nominal
-contract. Outcome parameters are copy values and accept no `view`, `edit` or
-`take` mode. Public inputs, bodyless Core-library prototypes, inferred outcome
-parameters and nested or resource payloads remain outside this profile.
+by S-OUTCOME-001. Its complete exact nominal contract MUST be supplied by an
+annotation or determined under S-INFER-002. Outcome parameters are copy values
+and accept no `view`, `edit` or `take` mode. Public inputs, bodyless Core-library
+outcome prototypes and nested or resource payloads remain outside this profile.
 
 A call evaluates its arguments once, left to right. Before evaluating the next
 argument, it snapshots the complete current tag and payload words of each
@@ -488,7 +517,7 @@ relay(edit h:ExitResource) -> Result[Value,Code] {
 }
 ```
 
-Scalar and explicitly typed copyable-outcome parameters retain left-to-right
+Scalar and copyable-outcome parameters retain left-to-right
 evaluation and independent snapshots. The owner actual MUST name an available
 owner binding; it is not copied into a word slot. Its position may differ from
 the scalar and outcome parameters. Existing acyclic-call and compiler budgets
