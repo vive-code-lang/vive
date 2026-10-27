@@ -1171,6 +1171,8 @@
     "result_local_evidence": "docs/spec/results/surface-locals.json",
     "structured_outcome_corpus": "surface/tests/structured/outcomes.vive",
     "structured_outcome_evidence": "docs/spec/results/surface-structured.json",
-    "outcome_helper_name_rule": "A helper cannot share an alternative name of its own outcome return type, including Ok/Err Result helpers; rename that helper. Scalar helper/domain spellings remain contextual."
+    "outcome_helper_name_rule": "A helper cannot share an alternative name of its own outcome return type, including Ok/Err Result helpers; rename that helper. Scalar helper/domain spellings remain contextual.",
+    "core_query_evidence": "docs/spec/results/surface-query.json",
+    "core_query_scope": "Query-only tooling; no new automatic source/resource lowering or host execution grant"
   }
 }

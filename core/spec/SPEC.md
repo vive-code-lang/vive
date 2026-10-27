@@ -439,6 +439,8 @@ Each procedure reports its source name, type parameters and key/order bounds, an
 
 Exit occupancy is conditional on taking that ordinary exit. It supplies no mask for a trapping path and selects no cleanup or protocol-completion policy. The nominal `resource` flag describes a declaration: an ordinary record with `resource: false` may still contain a resource and require cleanup. Inferred generic disposal requirements and fault effects are not part of this query. A frontend must choose the library's finalizer explicitly and check its complete lowered client with Core. Querying a foreign declaration grants no authority to execute it; the declaring-module host grant remains required. The Lean/JSON projection supplies no native layout or C/Rust refinement theorem.
 
+Surface exposes this existing projection through its query-only `core-api` tool; see [VC-012](../../surface/spec/SPEC.md#vc-012) and its [independent adapter evidence](../../docs/spec/results/surface-query.json). The wrapper adds no Core instruction, custody rule, native operation or immutable-source guarantee. Complete lowered clients and foreign execution grants remain separate admission steps.
+
 ## Host leaves and callable exports
 
 <a id="vc-013"></a>

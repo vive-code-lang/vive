@@ -2,6 +2,8 @@
 
 ## 0.1-draft.17 - contract revision 16
 
+Editorial tooling update: Surface `core-api` now consumes the existing checked public/lexical projection. Both VC-012 references link its independent query evidence. Existing shared contracts, source grammar, connector status and the `feaf33a6` Core review pin are unchanged; this is query-only tooling, not generated resource lowering. The original `bfe19d5` cross-module order expectation is retained in history and corrected separately in `f9273eb` to the established entry-first order. All formal/occupancy/loan facts remained unchanged.
+
 Core exposes the checked typed-storage declaration interface through Lean and JSON. Public and entry-file lexical views use the same whole-program check and name scope as compilation. VC-012 records original source names, resolved formal types, generic bounds, declared parameter order, returned-loan roots and entry/ordinary-exit occupancy. Module order is entry first, then depth-first first visits; shared/cyclic imports appear once. Source failure anywhere in the linked program prevents an interface result. Nominal identity and permitted readable fields remain distinct from representation access and host execution authority.
 
 Ordinary-exit masks do not select a finalizer or describe trapping paths. The nominal resource flag is not recursive disposability; inferred generic disposal requirements and fault effects remain outside the projection. Complete lowered clients still require Core admission. Surface receives these as available Core facts for its next adapter gate, with no new imports, resource lowering, automatic cleanup or cancellation/protocol policy.
