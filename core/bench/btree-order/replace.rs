@@ -25,12 +25,17 @@ fn main() {
         let [n, q, rounds, reverse]: [u64; 4] = args.try_into().unwrap();
         let mut set = BTreeSet::new();
         for i in 0..n {
-            let rank = if reverse == 0 { i } else { n - 1 - i };
+            let rank = if reverse & 1 == 0 { i } else { n - 1 - i };
             assert!(set.insert(Job { rank, payload: Box::new(rank + 100) }));
         }
         let mut h = 7;
         for i in 0..rounds {
-            match set.replace(Job { rank: q, payload: Box::new(9000 + i) }) {
+            let displaced = set.replace(Job { rank: q, payload: Box::new(9000 + i) });
+            if reverse >= 2 && displaced.is_some() {
+                let member = set.pop_first().unwrap();
+                assert!(set.insert(member));
+            }
+            match displaced {
                 None => mix(&mut h, 0),
                 Some(old) => { mix(&mut h, 1); finish(&mut h, old); }
             }

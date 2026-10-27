@@ -33,6 +33,21 @@ def history(n, query, rounds, reverse, refused=False):
     return h, tags
 
 
+def rejected_results(tmp):
+    module = os.path.relpath(CORE/'std/btree_set.vive', tmp)
+    prefix = f'import {module}\nresource Job order rank:word data:owner\n'
+    cases = (
+        ('drop-returned','proc wrong in item:BTreeSetReturned<Job> ok - err -\n  drop item\n  return ok\nend', 'has no implicit disposer'),
+        ('forge-returned','proc wrong in flag:word key:Job out?:BTreeSetReturned<Job> ok out err flag key\n  pack out flag key\n  return ok\nend', 'private'),
+        ('borrowed-set', 'proc wrong in set:BTreeSet<Job> key:Job returned?:BTreeSetReturned<Job> ok set err set returned\n  locals view:ref<BTreeSet<Job>>\n  ref.local view set\n  call btree_set_replace<Job> set key returned -> added retained\nadded:\n  drop view\n  return ok\nretained:\n  drop view\n  return err\nend', 'has a live read span or reference'),
+    )
+    for name, body, diagnostic in cases:
+        path=tmp/f'{name}.vive';path.write_text(prefix+body+'\n')
+        result=sp.run([BIN/'vive','check',path],text=True,capture_output=True)
+        assert result.returncode and diagnostic in result.stderr, (name,result.stderr)
+    return len(cases)
+
+
 def check(tmp, sanitize):
     cc = os.getenv('CC', 'cc')
     flags = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if sanitize else []
@@ -42,7 +57,7 @@ def check(tmp, sanitize):
                 HERE/'recover_host.c', '-o', tmp/label], check=True)
     sp.run([os.getenv('RUSTC', 'rustc'), '--edition=2021', '-O', HERE/'replace.rs', '-o', tmp/'rust'], check=True)
     cases = [(n,q,r,d) for n in (0,1,3,4,5,8,9,10,16,17,33,65,257)
-             for q,r,d in product(sorted({0,n//2,max(0,n-1),n,n+1,MASK}), (0,1,2,4), (0,1))]
+             for q,r,d in product(sorted({0,n//2,max(0,n-1),n,n+1,MASK}), (0,1,2,4), range(4))]
     rows = native(tmp/'ordinary', [(*case,-1) for case in cases])
     raw = ''.join(' '.join(map(str,c))+'\n' for c in cases)
     rust = sp.check_output([tmp/'rust'], input=raw, text=True).splitlines()
@@ -56,7 +71,7 @@ def check(tmp, sanitize):
             references += 1
     trials = rescues = 0
     for n in (0,1,4,5,8,9,16):
-        for q, rounds, reverse in product(sorted({n//2,n,n+1}), (1,2,4), (0,1)):
+        for q, rounds, reverse in product(sorted({n//2,n,n+1}), (1,2,4), range(4)):
             case = (n,q,rounds,reverse)
             base = native(tmp/'traced',[(*case,-1)])[0].split()
             num = int(base[2]); normal, expected = history(*case)
@@ -78,7 +93,8 @@ def check(tmp, sanitize):
                     assert h == '0' and i < num
                 trials += 1
     assert rescues
-    print(f'{len(cases)} stock Rust replace histories, {references} Reference, {trials} allocation histories, {rescues} exact-candidate retries')
+    rejected = rejected_results(tmp)
+    print(f'{len(cases)} stock Rust replace histories, {references} Reference, {trials} allocation histories, {rescues} candidate retries, {rejected} checker refusals')
 
 
 if __name__ == '__main__':

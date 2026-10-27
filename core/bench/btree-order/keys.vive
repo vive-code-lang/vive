@@ -342,7 +342,8 @@ end
 # Replacing an equal priority returns the old resource. A refused vacant insert
 # returns the same incoming resource, which is retried without another allocation.
 proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok = result err =
-  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:BTreeSetReturned<Scheduled> i:word rank:word tag:word h:word cap:word success:word
+  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:BTreeSetReturned<Scheduled> held:Scheduled direction:word i:word rank:word tag:word h:word cap:word success:word
+  and direction reverse 1
   set h 7
   set success 0
   set cap 4
@@ -350,7 +351,7 @@ proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok
   set i 0
 build:
   lt i n else start
-  eq reverse 0 -> asc desc
+  eq direction 0 -> asc desc
 asc:
   set rank i
   jump make
@@ -372,6 +373,12 @@ round:
 replace:
   call btree_set_replace<Scheduled> set key returned -> inserted classify
 classify:
+  lt reverse 2 -> returned_key move_member
+move_member:
+  call btree_set_pop_first<Scheduled> set held -> restore_member returned_key
+restore_member:
+  call btree_set_try_insert<Scheduled> set held -> returned_key restore_member
+returned_key:
   call btree_set_replace_result<Scheduled> returned key -> displaced refused
 displaced:
   mul h h 33
