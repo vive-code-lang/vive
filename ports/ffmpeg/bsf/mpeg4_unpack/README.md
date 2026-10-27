@@ -16,6 +16,8 @@ The three selected builds of `b7a0d5cd` and `8ff4a43a` all called the checked ar
 
 ## Time on the original recordings
 
+The later `28177385` version moves the extradata marker decision into the checked initializer. A source edit that suppresses only this edit leaves all 15 public packet payloads unchanged but changes byte 45 of the original stream configuration. It also changes byte 257 of the complete remuxed AVI. Both Clang linkage modes and GCC ASan/UBSan matched the original media, ENOMEM paths and FATE. The time measurements below were taken on the earlier revisions. [Checked initialization results](policy-linux.json)
+
 The first four-arm comparison used CPU 6 with sibling 7 parked. Every cell admitted 48 groups, two per permutation, and required at least 90% sibling idle. Each direct iteration replays the original extradata and ordered packet buffers through `av_bsf_send_packet` and `av_bsf_receive_packet`. Whole-command rows remux to a real seekable output. Every arm produced identical public filter and AVI bytes before timing. The table records the compiled archive paths at the two earlier revisions.
 
 | Input and scope | Stock median | First Vive median | Wide-search archive median | Paired wide-search/stock median (IQR) |

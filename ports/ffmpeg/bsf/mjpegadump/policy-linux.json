@@ -1,0 +1,319 @@
+{
+  "production": "28177385e3138a11c83db25a1a501222199d0a57",
+  "previous": "6ef41fbc12db8c05d3b106702adc38b04012df73",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "profiles": {
+    "ordinary-local": {
+      "compiler": "Clang 18",
+      "unresolved_checked": [],
+      "api": {
+        "contexts": 93,
+        "input_packets": 186,
+        "output_packets": 164,
+        "held": 164,
+        "bytes": 1114404,
+        "physical_refusals": 6,
+        "original_packet_counts": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "media_summary": [
+        40,
+        179,
+        3528201,
+        3550558,
+        24321430
+      ],
+      "upstream": [
+        "mjpeg-ticket3229:0::"
+      ],
+      "controls": {
+        "quant": {
+          "source": [
+            "add quant at 46",
+            "add quant at 50"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 29,
+          "movie_first_change": 29
+        },
+        "field-size": {
+          "source": [
+            "add size n 44",
+            "add size n 45"
+          ],
+          "public_sizes": [
+            78,
+            79
+          ],
+          "movie_sizes": [
+            715123,
+            715126
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 17
+        },
+        "scan-length": {
+          "source": [
+            "add data scan size",
+            "add data scan 1"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 45,
+          "movie_first_change": 45
+        },
+        "existing": {
+          "source": [
+            "eq tag 0x6d6a7067",
+            "eq tag 0x6d6a7068"
+          ],
+          "public_sizes": [
+            78,
+            122
+          ],
+          "movie_sizes": [
+            715123,
+            715255
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 16
+        },
+        "abandoned_output": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'output' at join"
+        }
+      }
+    },
+    "ordinary-external": {
+      "compiler": "Clang 18",
+      "unresolved_checked": [
+        "vive_mjpega_filter",
+        "vive_mjpega_plan",
+        "vive_mjpega_write"
+      ],
+      "api": {
+        "contexts": 93,
+        "input_packets": 186,
+        "output_packets": 164,
+        "held": 164,
+        "bytes": 1114404,
+        "physical_refusals": 6,
+        "original_packet_counts": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "media_summary": [
+        40,
+        179,
+        3528201,
+        3550558,
+        24321430
+      ],
+      "upstream": [
+        "mjpeg-ticket3229:0::"
+      ],
+      "controls": {
+        "quant": {
+          "source": [
+            "add quant at 46",
+            "add quant at 50"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 29,
+          "movie_first_change": 29
+        },
+        "field-size": {
+          "source": [
+            "add size n 44",
+            "add size n 45"
+          ],
+          "public_sizes": [
+            78,
+            79
+          ],
+          "movie_sizes": [
+            715123,
+            715126
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 17
+        },
+        "scan-length": {
+          "source": [
+            "add data scan size",
+            "add data scan 1"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 45,
+          "movie_first_change": 45
+        },
+        "existing": {
+          "source": [
+            "eq tag 0x6d6a7067",
+            "eq tag 0x6d6a7068"
+          ],
+          "public_sizes": [
+            78,
+            122
+          ],
+          "movie_sizes": [
+            715123,
+            715255
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 16
+        },
+        "abandoned_output": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'output' at join"
+        }
+      }
+    },
+    "sanitized-local": {
+      "compiler": "GCC 13 with ASan/UBSan",
+      "unresolved_checked": [],
+      "api": {
+        "contexts": 93,
+        "input_packets": 186,
+        "output_packets": 164,
+        "held": 164,
+        "bytes": 1114404,
+        "physical_refusals": 6,
+        "original_packet_counts": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "media_summary": [
+        40,
+        179,
+        3528201,
+        3550558,
+        24321430
+      ],
+      "upstream": [
+        "mjpeg-ticket3229:0::"
+      ],
+      "controls": {
+        "quant": {
+          "source": [
+            "add quant at 46",
+            "add quant at 50"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 29,
+          "movie_first_change": 29
+        },
+        "field-size": {
+          "source": [
+            "add size n 44",
+            "add size n 45"
+          ],
+          "public_sizes": [
+            78,
+            79
+          ],
+          "movie_sizes": [
+            715123,
+            715126
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 17
+        },
+        "scan-length": {
+          "source": [
+            "add data scan size",
+            "add data scan 1"
+          ],
+          "public_sizes": [
+            78,
+            78
+          ],
+          "movie_sizes": [
+            715123,
+            715123
+          ],
+          "public_first_change": 45,
+          "movie_first_change": 45
+        },
+        "existing": {
+          "source": [
+            "eq tag 0x6d6a7067",
+            "eq tag 0x6d6a7068"
+          ],
+          "public_sizes": [
+            78,
+            122
+          ],
+          "movie_sizes": [
+            715123,
+            715255
+          ],
+          "public_first_change": 17,
+          "movie_first_change": 16
+        },
+        "abandoned_output": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'output' at join"
+        }
+      }
+    }
+  },
+  "media_summary_order": [
+    "forms",
+    "packets",
+    "elementary_bytes",
+    "mov_bytes",
+    "decoded_bytes"
+  ],
+  "timing": "This source received a new functional grade. Older timing rows in this directory measure the exact earlier sources named in the README."
+}
