@@ -37,21 +37,27 @@ its negative twelve-task results: one-request helpers improve the median from
 1.59 to 1.24, while tiny files remain cheaper to read directly. See
 [EDITING.md](EDITING.md) and [the context costs](authoring/context-cost.md).
 
-Paired checks, sixteen Chromium reader cases and 205 atlas pages /35,295 local
-links pass. Publish and explicitly release shared files to
-Jeff for the queued D25/C24 record-footprint companion. Current paired edits keep
-D24/C23 and 228 reviewed sources/65 fixtures; never replace those incoming facts
-with an old checkpoint. Latest published Surface checkpoint is `872ea0c`.
+The inference checkpoint was published at `c9fa666`. Shared files were released
+and Jeff's D25/C24 companion is integrated at `6a76d4d` (240 reviewed sources,
+65 fixtures), preserving S-INFER-002 and all earlier replay provenance.
 
-Next freeze independent scalar writeback success/refusal and aliasing holdouts,
-following the Core team's actual codec bug. Surface already snapshots scalar
-arguments; broader borrowed view/edit admission remains unimplemented. Preserve
-Core writeback semantics. Then continue independent resource-obligation
-composition. Preserve all operation
-and finalization causes before relaxing owner-count limits; retain original
-single-owner oracles and no inferred retry/rollback/cancellation policy. Measure
-complete declarations and helpers, not just shortened snippets. No next syntax
-or resource guarantee is frozen by this direction.
+Later scalar writeback holdouts are frozen at `32516c0`, replayed by `11f4c74`
+and retained at `58cd3c5`. Clang and GCC each pass 64 Surface reference /192 native
+observations, plus three direct Core reference /nine native observations. The
+admitted snapshot-bypass mutation changes success/refusal results; aliased writing
+formals reject specifically for writeback. All 146 unit groups pass. Actual Core
+tools were built at `c9fa666`; incoming source review is separate from execution.
+Read [the corpus and commands](tests/libraries/writeback/README.md).
+
+D25/C24 reader checks pass (sixteen cases), with 206 atlas pages /35,466 local
+links. Publish; Jeff owns the next D26/C25 paired update, so preserve his version
+and review pins on reconciliation. Then continue independent resource-
+obligation composition. The current trap-cleanup chain assumes its enclosing
+owner stays live; removing the one-owner rejection alone would be unsafe when
+finalization order differs. Preserve all operation and finalization causes before
+expanding this profile. Broader borrowed view/edit admission remains pending.
+Keep original single-owner oracles, explicit policies and complete-source costs;
+no next syntax or resource guarantee is frozen by this direction.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
