@@ -1,6 +1,22 @@
-use std::collections::BTreeMap;
 use std::io::{self, BufRead};
 use std::ops::Bound::{Excluded, Included, Unbounded};
+
+#[cfg(not(set_range))]
+mod collection {
+    pub type Tree = std::collections::BTreeMap<u64,Box<[u64;2]>>;
+    pub fn insert(tree: &mut Tree, k: u64) { tree.insert(k,Box::new([k,k^90])); }
+    pub fn fold(mut h: u64, (k,v): (&u64,&Box<[u64;2]>)) -> u64 {
+        for w in [*k,v[0],v[1]] { h=h.wrapping_mul(33).wrapping_add(w); }
+        h
+    }
+}
+#[cfg(set_range)]
+mod collection {
+    pub type Tree = std::collections::BTreeSet<u64>;
+    pub fn insert(tree: &mut Tree, k: u64) { tree.insert(k); }
+    pub fn fold(h: u64, k: &u64) -> u64 { h.wrapping_mul(33).wrapping_add(*k) }
+}
+use collection::{Tree,insert,fold};
 
 // Exercise the standard range directly, including its panic behavior on bad bounds.
 fn main() {
@@ -9,14 +25,14 @@ fn main() {
         let x: Vec<u64> = line.unwrap().split_whitespace().take(9).map(|s|s.parse().unwrap()).collect();
         let (n,mode,prune,lo,hi,flags,mask,limit,crash)=(x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8]);
         let key=|i:u64| if i+1==n {u64::MAX} else {3*i};
-        let mut tree=BTreeMap::new();
+        let mut tree=Tree::new();
         for i in 0..n {
             let rank=if mode==0 {i} else if i%2==0 {i/2} else {n-i/2-1};
-            let k=key(rank);tree.insert(k,Box::new([k,k^90]));
+            insert(&mut tree,key(rank));
         }
         if prune!=0 {
             for i in (1..n).step_by(3) {tree.remove(&key(i));}
-            for i in (1..n).step_by(6) {let k=3*i+1;tree.insert(k,Box::new([k,k^90]));}
+            for i in (1..n).step_by(6) {insert(&mut tree,3*i+1);}
         }
         let bound=|v,bit| if flags&bit==0 {Included(v)} else {Excluded(v)};
         let a=if flags&1!=0 {bound(lo,4)} else {Unbounded};
@@ -31,10 +47,10 @@ fn main() {
                     assert!(range.next().is_none() && range.next_back().is_none());break
                 };
                 if kept.is_none() {kept=Some(pair);if crash==1 {return None;}}
-                for v in [*pair.0,pair.1[0],pair.1[1]] {h=h.wrapping_mul(33).wrapping_add(v);}
+                h=fold(h,pair);
             }
             drop(range);
-            if let Some((k,v))=kept {for w in [*k,v[0],v[1]] {h=h.wrapping_mul(33).wrapping_add(w);}}
+            if let Some(item)=kept {h=fold(h,item);}
             Some(h)
         });
         match folded {Ok(Some(h))=>println!("ok {h}"),Ok(None)=>println!("fault"),Err(_)=>println!("invalid")}
