@@ -90,6 +90,23 @@ def suite(kind, tmp, flags):
     return len(cases), denials
 
 
+def refusals(tmp):
+    base = f'import {os.path.relpath(SOURCE,tmp)}\n'
+    entry = ('proc bad in tree:BTreeMap<Scheduled,word> candidate:Scheduled occupied?:BTreeOccupied<Scheduled,word> '
+             'value?:word vacant?:BTreeVacant<Scheduled,word> ok occupied value err vacant\n'
+             '  call btree_entry<Scheduled,word> tree candidate occupied value vacant -> hit miss\n'
+             'hit:\n  return ok\nmiss:\n  return err\nend\n')
+    for name,body,reason in [
+        ('dispose','proc bad in value:Scheduled ok - err -\n  drop value\n  return ok\nend\n','no implicit disposer'),
+        ('occupied-entry',entry,'implicit disposer'),
+        ('hash','proc bad in value:ref<Scheduled> h?:word ok = h err =\n  ref.hash h value\n  return ok\nend\n','key bound'),
+    ]:
+        file=tmp/(name+'.vive')
+        file.write_text(base+body)
+        p=sp.run([CORE/'.lake/build/bin/vive','check',file],capture_output=True,text=True)
+        assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sanitize',action='store_true')
@@ -101,15 +118,7 @@ def main():
         for kind in ('map','set'):
             trials, denials = suite(kind,tmp,flags)
             print(f'{kind}: {trials} native/stock/sorted histories, {denials} allocation-denial and control histories')
-        base = f'import {os.path.relpath(SOURCE,tmp)}\n'
-        for name,body,reason in [
-            ('dispose','proc bad in value:Scheduled ok - err -\n  drop value\n  return ok\nend\n','no implicit disposer'),
-            ('hash','proc bad in value:ref<Scheduled> h?:word ok = h err =\n  ref.hash h value\n  return ok\nend\n','key bound'),
-        ]:
-            file=tmp/(name+'.vive')
-            file.write_text(base+body)
-            p=sp.run([CORE/'.lake/build/bin/vive','check',file],capture_output=True,text=True)
-            assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
+        refusals(tmp)
 
 
 if __name__ == '__main__':

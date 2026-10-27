@@ -1,6 +1,6 @@
 # Ordered maps and sets
 
-Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. Search requires `K:ord`. A word, a word owner, or a structurally ordered record can serve as a key. A record or resource can also mark just its priority fields with `order`. Equal priorities identify the same entry even when the keys own different payloads. The existing entry survives a duplicate insertion, and its caller receives the incoming key back. Map values have no comparison bound. [Projected keys and custody checks](../bench/btree-order/README.md)
+Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. Search requires `K:ord`. A word, a word owner, or a structurally ordered record can serve as a key. A record or resource can also mark just its priority fields with `order`. Equal priorities identify the same entry even when the keys own different payloads. On a duplicate, `btree_try_insert` and `btree_set_try_insert` preserve the resident and return the incoming key. An occupied `btree_entry` disposes of the incoming candidate, so that operation also requires a key with an implicit disposer. Map values have no comparison bound. [Projected keys and custody checks](../bench/btree-order/README.md)
 
 | Map operation | Result |
 | --- | --- |
