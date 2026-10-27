@@ -57,7 +57,7 @@ def main():
             return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
         clean = subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], cwd=ROOT).returncode
         assert clean == 0, 'requires committed tracked source'
-        return dict(commit=git('rev-parse', 'HEAD'), tree=git('rev-parse', 'HEAD^{tree}'))
+        return dict(commit=git('rev-parse', 'HEAD'), tree=git('rev-parse', 'HEAD^{tree}'), tracked_clean=True)
 
     def model_client(directory, case, mutate=False):
         directory.mkdir()
