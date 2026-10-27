@@ -15,7 +15,8 @@ outcome inputs. Four copy fields remain outside this bounded development slice.
 Both call strategies need actual Core admission/reference/native replay. The
 original two-field corpus stays unchanged; its previous three-field declaration
 refusal will be recorded as a specific promotion. An admitted swap of fields two
-and three must fail the literal behavior oracle. Implementation/replay pending.
+and three must fail the literal behavior oracle. The checker/emitter extension and unit checks pass; Core/native qualification
+is in progress.
 
 Read [the obligation plan](../../../authoring/resources/obligations.md) for why
 value representation and cleanup liveness are separate work.
