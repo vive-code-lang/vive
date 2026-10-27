@@ -33,7 +33,7 @@
     "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
     "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
     "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
-    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; pure graphs only"
+    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -210,8 +210,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.34",
-    "contract_revision": 33,
+    "edition": "0.1-draft.35",
+    "contract_revision": 34,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,7 +297,7 @@
       "core/spec",
       "docs/spec"
     ],
-    "step": "Publish qualified private-resource forwarding and continue complete-cost research",
+    "step": "Publish D35/C34, then screen repeated outcome and binding declarations",
     "published_checkpoint": "49c1c53aa90672aa1b148b9ae0d5938695395a6e",
     "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
     "execution_source": "e7eda420c4c68db2bda1164750994a4169f318b5",
@@ -308,14 +308,17 @@
       "Seven source refusals, absent provider, 40 host grant refusals and four admitted mutations per compiler",
       "1216 empty sanitizer execution logs; actual CLI APIs equal explicit wrappers",
       "Ten alias/explicit Core/C pairs identical per compiler",
-      "243 unit groups before retained-evidence tests; two failed pre-build attempts remain distinct"
+      "243 unit groups before retained-evidence tests; two failed pre-build attempts remain distinct",
+      "Strict retained-evidence validation and corruption controls pass; all 246 unit groups pass",
+      "D35/C34 paired checks, 16 Chromium scenarios/reader flows and 234 atlas pages/40228 links pass",
+      "Qualified client/bridge source 117/182; provider-inclusive ratios 0.9634/0.9629 versus explicit Surface, no Core or whole-agent win"
     ],
     "remaining": [
-      "Validate retained evidence and update both specifications",
-      "Count complete sources and provider costs after committing the counter",
-      "Publish focused commits, then continue broader syntax and whole-task research"
+      "Reconcile current upstream main and publish the tested checkpoint",
+      "Retain the 24-site exploratory survey and freeze a bounded next syntax/binding screen",
+      "Count whole-task teaching and repairs; continue beyond the visible 2.15x source result"
     ],
-    "paired_files": "Core Organization handed off D34/C33 for qualified S-MODULE-004 update; preserve review 2e107e4b and 278 paths/70 fixtures",
+    "paired_files": "D35/C34 validated; release shared spec paths after publication",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -1076,6 +1079,11 @@
     "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
     "evidence": "docs/spec/results/surface-resource-forwarding.json",
     "scope": "Public scalar/Bool inputs and copyable value outputs across private resource modules with one explicit checked provider; existing custody, finalizer and acquisition restrictions remain",
-    "whole_agent_efficiency": "unmeasured"
+    "whole_agent_efficiency": "unmeasured",
+    "counts": "docs/spec/results/surface-resource-forwarding-counts.json",
+    "alias_to_explicit_including_provider": {
+      "cl100k_base": 0.9633802816901409,
+      "o200k_base": 0.9628783552255854
+    }
   }
 }

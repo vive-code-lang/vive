@@ -212,6 +212,8 @@ def check():
     from surface.tests.modules.resources.evidence import validate as check_resource_module_evidence, validate_emissions
     check_resource_module_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_module_evidence']))
     validate_emissions(read_json(ROOT / manifest['surface_development_profile']['resource_module_emissions']))
+    from surface.tests.resource_forwarding_evidence import validate as check_resource_forwarding_evidence
+    check_resource_forwarding_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_forwarding_evidence']))
     from surface.tests.modules.forwarders.evidence import validate as check_static_forwarding_evidence
     check_static_forwarding_evidence(read_json(ROOT / manifest['surface_development_profile']['static_forwarding_evidence']))
     from surface.tests.inference.contexts.evidence import validate as check_inference_context_evidence

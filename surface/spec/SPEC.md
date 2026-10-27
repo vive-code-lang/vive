@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.34 / contract 33.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.35 / contract 34.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -876,8 +876,9 @@ names and single-file behavior. Adding the first import selects the stricter
 module profile: expose domains used in public contracts with `pub`, and expect
 module-qualified nominal IDs in API metadata. S-MODULE-002 adds named outcomes.
 S-MODULE-003 adds private resources and bodyless Core bindings with an explicit
-checked provider. S-MODULE-004 adds literal-bound function forwarding in pure
-graphs. Records, generic imports, general re-exports and cyclic imports remain
+checked provider. S-MODULE-004 adds literal-bound forwarding of public value
+contracts, including those private resource implementations. Records, generic
+imports, general re-exports and cyclic imports remain
 unsupported. Import-free owner/library sources retain their existing profile.
 The [independent module corpus](../tests/modules/README.md) records actual Core,
 reference and native observations; it establishes neither general native
@@ -940,7 +941,7 @@ cases and an admitted payload-order mutation. This is finite evidence for pure
 module composition, not a general native-correctness proof or resource connector.
 
 <a id="s-module-004"></a>
-**S-MODULE-004 - Static imported forwarding.** A pure module may declare a
+**S-MODULE-004 - Static imported forwarding.** A module may declare a
 private or public forwarding function by selecting one directly imported public
 function and binding zero or more named scalar formals to literals:
 
@@ -954,8 +955,13 @@ The target MUST have closed scalar or Bool inputs and a supported scalar,
 Result or copyable named-outcome result. It may itself be an imported forwarding
 declaration. Target lookup preserves qualified visibility and canonical nominal
 identity; private, missing, unqualified and non-function targets reject. This
-profile excludes any graph containing resources, Core prototypes or a supplied
-Core provider, even when those declarations are unused.
+profile also admits private resource implementations under S-MODULE-003 when
+one explicit checked Core provider is supplied. Public inputs and results remain
+values; private provider prototypes and finalizers cannot be forwarding targets.
+Every loaded binding/body remains checked, including unused declarations. Calls
+through forwarding declarations retain transitive acquisition restrictions: an
+acquiring target cannot run while its caller holds an owner. No new owner, loan,
+cleanup policy or host authority follows from the shorter declaration.
 
 Each binding names exactly one existing target formal. Duplicate or unknown
 names reject. Values MUST be integer or Bool literals, optionally parenthesized;
@@ -995,6 +1001,13 @@ The unchanged 192-case policy workload exercises both import spellings. At
 each, both call strategies, located refusals and admitted literal/position
 mutations. This is finite execution evidence; source-size counts and whole-agent
 cost remain separate. No existing explicit wrapper requires migration.
+
+The [private-resource extension](../tests/modules/resource-forwarders/README.md)
+retains the original 42 physical-owner cases and a literal-binding holdout. At
+`e7eda420`, Clang/GCC each pass 608 Reference and 1,824 native observations, seven
+located refusals, absent-provider rejection, 40 host-grant refusals and four
+admitted mutations. Actual public APIs and emitted Core/C equal the explicit
+controls. This adds no new Core operation or native-refinement theorem.
 
 <a id="s-module-003"></a>
 **S-MODULE-003 - Encapsulated resource modules.** A bounded module graph may

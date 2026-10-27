@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.34 / contract 33<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5">2e107e4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.35 / contract 34<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5">2e107e4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -675,8 +675,9 @@ names and single-file behavior. Adding the first import selects the stricter
 module profile: expose domains used in public contracts with <code>pub</code>, and expect
 module-qualified nominal IDs in API metadata. S-MODULE-002 adds named outcomes.
 S-MODULE-003 adds private resources and bodyless Core bindings with an explicit
-checked provider. S-MODULE-004 adds literal-bound function forwarding in pure
-graphs. Records, generic imports, general re-exports and cyclic imports remain
+checked provider. S-MODULE-004 adds literal-bound forwarding of public value
+contracts, including those private resource implementations. Records, generic
+imports, general re-exports and cyclic imports remain
 unsupported. Import-free owner/library sources retain their existing profile.
 The <a href="../tests/modules/README.md">independent module corpus</a> records actual Core,
 reference and native observations; it establishes neither general native
@@ -729,7 +730,7 @@ both lowering strategies, Reference and native output, refused visibility/type
 cases and an admitted payload-order mutation. This is finite evidence for pure
 module composition, not a general native-correctness proof or resource connector.</p>
 <p><a id="s-module-004"></a>
-<strong>S-MODULE-004 - Static imported forwarding.</strong> A pure module may declare a
+<strong>S-MODULE-004 - Static imported forwarding.</strong> A module may declare a
 private or public forwarding function by selecting one directly imported public
 function and binding zero or more named scalar formals to literals:</p>
 <pre><code class="language-vive">module client;
@@ -740,8 +741,13 @@ pub run = policy.combine(success:0);
 Result or copyable named-outcome result. It may itself be an imported forwarding
 declaration. Target lookup preserves qualified visibility and canonical nominal
 identity; private, missing, unqualified and non-function targets reject. This
-profile excludes any graph containing resources, Core prototypes or a supplied
-Core provider, even when those declarations are unused.</p>
+profile also admits private resource implementations under S-MODULE-003 when
+one explicit checked Core provider is supplied. Public inputs and results remain
+values; private provider prototypes and finalizers cannot be forwarding targets.
+Every loaded binding/body remains checked, including unused declarations. Calls
+through forwarding declarations retain transitive acquisition restrictions: an
+acquiring target cannot run while its caller holds an owner. No new owner, loan,
+cleanup policy or host authority follows from the shorter declaration.</p>
 <p>Each binding names exactly one existing target formal. Duplicate or unknown
 names reject. Values MUST be integer or Bool literals, optionally parenthesized;
 arithmetic expressions, names, calls and captures reject. The literal MUST match
@@ -776,6 +782,12 @@ The unchanged 192-case policy workload exercises both import spellings. At
 each, both call strategies, located refusals and admitted literal/position
 mutations. This is finite execution evidence; source-size counts and whole-agent
 cost remain separate. No existing explicit wrapper requires migration.</p>
+<p>The <a href="../tests/modules/resource-forwarders/README.md">private-resource extension</a>
+retains the original 42 physical-owner cases and a literal-binding holdout. At
+<code>e7eda420</code>, Clang/GCC each pass 608 Reference and 1,824 native observations, seven
+located refusals, absent-provider rejection, 40 host-grant refusals and four
+admitted mutations. Actual public APIs and emitted Core/C equal the explicit
+controls. This adds no new Core operation or native-refinement theorem.</p>
 <p><a id="s-module-003"></a>
 <strong>S-MODULE-003 - Encapsulated resource modules.</strong> A bounded module graph may
 contain private resource declarations and private scalar, acquisition, edit and

@@ -33,11 +33,14 @@ alias/explicit pairs emit identical Core/C in each compiler run. Read the
 Core tools were rebuilt together at `b424ee44`; the earlier declaration-only
 refresh/build race is a failed attempt, not a qualified run. Surface now locks
 cooperating declaration refresh/read operations. Keep direct Lake builds
-coordinated. D34/C33 paired files are handed to this workstream for the next
-qualified edition; the reviewed Core inventory remains `2e107e4b` / 278 paths.
+coordinated. D35/C34 passes paired checks and sixteen Chromium reader scenarios; the
+reviewed Core inventory remains `2e107e4b` / 278 paths and 70 fixtures. All 246
+unit groups and the 234-page atlas pass.
 
-Next finish paired documentation and complete-source accounting, publish and
-continue. The packet study rejected a new delta cache for its workload; warm
+Complete-source accounting at `dbac8976` gives 117/182 client-and-bridge
+tokens, but only 3.66%/3.71% savings including both private modules and the
+provider. This compares Surface forms, not handwritten Core. Publish the
+qualified checkpoint and continue. The packet study rejected a new delta cache for its workload; warm
 batching does not make isolated cold sessions efficient. A private 24-site
 structural survey identifies return-only outcome branches for a later measured
 syntax screen, not a new language decision. Whole-agent and minimum 2x gates

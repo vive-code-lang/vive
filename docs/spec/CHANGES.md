@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.35 - contract revision 34
+
+S-MODULE-004 now forwards public value contracts across the private resource
+modules admitted by S-MODULE-003. An explicit checked provider remains required.
+Private prototypes/finalizers, public custody, borrowing and multiple providers
+are not new forwarding targets. Alias calls preserve the existing transitive
+acquisition restriction and ordinary owner/finalizer checks. Existing explicit
+wrappers need no migration; the grammar and literal-only binding rules are unchanged.
+
+The independently frozen contract is `96e6bbd1`. At `e7eda420`, using coherent
+Core tools from `b424ee44`, Clang/GCC each pass 608 Reference and 1,824 native
+observations, seven source refusals, absent-provider rejection, 40 grant refusals
+and four admitted mutations. All 1,216 sanitizer execution logs are empty. Public
+CLI APIs and ten alias/explicit Core/C pairs per compiler agree. Earlier build
+failures remain failed attempts. [Evidence](results/surface-resource-forwarding.json)
+
+VC-012's closed public value boundary composes with VC-004's existing private
+custody rules. Core remains compatible through ordinary checked calls; there is
+no new ABI, instruction, provider permission or proof claim. Preserve reviewed
+Core revision `2e107e4b`, all 278 reviewed paths and all 70 existing fixtures.
+This Surface connector was executed; unrelated Core suites are not relabeled as
+fresh runs. Complete source counts and the whole-agent gate remain separate.
+
 ## 0.1-draft.34 - contract revision 33
 
 Core storage procedures may declare `val name:word` to modify a private word
