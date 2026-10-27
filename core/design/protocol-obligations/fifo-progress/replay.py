@@ -176,6 +176,9 @@ for module in ("Group", "GroupEmit"):
 if args.group:
     from group_cases import suite
     record("unfair-control", [args.lean, "-R", here, here / "GroupControls.lean"])
+    record("round-proof", [args.lean, "-R", here, "-o", out / "Rounds.olean", here / "Rounds.lean"])
+    stdout, _ = record("round-policies", [args.lean, "--run", here / "RoundControls.lean"])
+    (out / "round-policies.tsv").write_text(stdout)
     suite(core, here, out, args.lean, record)
     raise SystemExit(0)
 prior = core / "design/protocol-obligations/fifo-wait"
