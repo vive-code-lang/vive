@@ -1,0 +1,230 @@
+import ../../std/deque_into_iter.vive
+
+resource Pending id:word payload:owner
+
+private proc create in id:word item?:Pending ok id item err id
+  locals data:owner guard:word tag:word
+  xor guard id 90
+  owner.from data id guard else refused
+  set tag id
+  pack item tag data
+  return ok
+refused:
+  return err
+end
+
+private proc settle in item:Pending h:word ok h err h
+  locals id:word data:owner first:word second:word
+  unpack item id data
+  owner.load first data 0 else release
+  owner.load second data 1 else release
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h first
+  mul h h 33
+  add h h second
+release:
+  drop data
+  return ok
+end
+
+private proc drain_back in q:Deque<Pending> h:word ok h err h
+  locals item:Pending
+next:
+  call deque_pop_back<Pending> q item else empty
+  call settle item h -> next next
+empty:
+  call deque_release_empty<Pending> q else next
+  return ok
+end
+
+# Start from a sparse, tight or initially undersized ring and turn its head
+# before one more insertion. Any refused allocation still has an owner.
+private proc position in n:word turns:word mode:word q?:Deque<Pending> ok n turns mode q err n turns mode
+  locals cap:word item:Pending i:word h:word
+  lt mode 2 -> spare options
+spare:
+  add cap n 3
+  jump init
+options:
+  lt mode 4 -> tight small
+tight:
+  set cap n
+  jump init
+small:
+  set cap 2
+init:
+  call deque_init<Pending> q cap else refused
+  set i 0
+fill:
+  lt i n else rotate
+  call create i item else bad
+  call deque_push_back<Pending> q item else held
+  add i i 1
+  jump fill
+rotate:
+  eq turns 0 -> extra turn
+turn:
+  call deque_pop_front<Pending> q item else extra
+  call deque_push_back<Pending> q item else held
+  sub turns turns 1
+  jump rotate
+extra:
+  call create n item else bad
+  call deque_push_back<Pending> q item else held
+  return ok
+held:
+  set h 0
+  call settle item h -> bad bad
+bad:
+  set h 0
+  call drain_back q h -> refused refused
+refused:
+  return err
+end
+
+proc deque_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
+  locals q:Deque<Pending> iter:DequeIntoIter<Pending> item:Pending h:word left:word steps:word side:word view:ref<Deque<Pending>> cap:word
+  call position n turns mode q else refused
+  call deque_into_iter<Pending> q iter else bad_q
+  set h 7
+  and steps plan 31
+  shr plan plan 5
+step:
+  call deque_into_len<Pending> iter left else bad_iter
+  mul h h 33
+  add h h left
+  eq steps 0 -> stop choose
+choose:
+  drop left
+  sub steps steps 1
+  and side plan 1
+  shr plan plan 1
+  eq side 0 -> front back
+front:
+  call deque_into_next<Pending> iter item -> one missing
+back:
+  call deque_into_next_back<Pending> iter item -> one missing
+one:
+  call settle item h -> step step
+missing:
+  mul h h 33
+  add h h 255
+  jump step
+stop:
+  and side mode 1
+  eq side 0 -> recover release
+recover:
+  call deque_into_remaining<Pending> iter q -> recovered recovered
+recovered:
+  ref.local view q
+  call deque_capacity_ref<Pending> view cap else bad_view
+  drop view
+  mul h h 33
+  add h h cap
+  call drain_back q h -> done done
+release:
+  eq left 0 -> fused probe
+probe:
+  call deque_into_release_empty<Pending> iter -> refused rest
+rest:
+  call deque_into_next<Pending> iter item -> take_rest fused
+take_rest:
+  call settle item h -> rest rest
+fused:
+  call deque_into_next_back<Pending> iter item -> bad_item fused_front
+fused_front:
+  call deque_into_next<Pending> iter item -> bad_item empty
+empty:
+  call deque_into_release_empty<Pending> iter else bad_iter
+done:
+  set result h
+  return ok
+bad_item:
+  call settle item h -> bad_iter bad_iter
+bad_iter:
+  call deque_into_remaining<Pending> iter q -> bad_q bad_q
+bad_view:
+  drop view
+bad_q:
+  set h 0
+  call drain_back q h -> refused refused
+refused:
+  return err
+end
+
+# Dropping a disposable iterator releases the physical residents that were
+# never yielded. Recovering then dropping the deque has the same ownership.
+proc dispose_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
+  locals cap:word q:Deque<owner> iter:DequeIntoIter<owner> item:owner i:word guard:word h:word steps:word side:word left:word
+  add cap n 3
+  call deque_init<owner> q cap else refused
+  set i 0
+fill:
+  lt i n else rotate
+  xor guard i 90
+  owner.from item i guard else bad_q
+  call deque_push_back<owner> q item else held
+  add i i 1
+  jump fill
+rotate:
+  eq turns 0 -> begin turn
+turn:
+  call deque_pop_front<owner> q item else begin
+  call deque_push_back<owner> q item else held
+  sub turns turns 1
+  jump rotate
+begin:
+  call deque_into_iter<owner> q iter else bad_q
+  set h 13
+  and steps plan 31
+  shr plan plan 5
+step:
+  eq steps 0 -> stop choose
+choose:
+  sub steps steps 1
+  and side plan 1
+  shr plan plan 1
+  eq side 0 -> front back
+front:
+  call deque_into_next<owner> iter item -> one missing
+back:
+  call deque_into_next_back<owner> iter item -> one missing
+one:
+  owner.load i item 0 else bad_item
+  drop item
+  mul h h 33
+  add h h i
+  jump step
+missing:
+  mul h h 33
+  add h h 255
+  jump step
+stop:
+  call deque_into_len<owner> iter left else bad_iter
+  mul h h 33
+  add h h left
+  eq mode 0 -> dispose recover
+dispose:
+  drop iter
+  jump done
+recover:
+  call deque_into_remaining<owner> iter q -> drop_q drop_q
+drop_q:
+  drop q
+done:
+  set result h
+  return ok
+bad_item:
+  drop item
+bad_iter:
+  drop iter
+  return err
+held:
+  drop item
+bad_q:
+  drop q
+refused:
+  return err
+end

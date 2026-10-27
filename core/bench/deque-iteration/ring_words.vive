@@ -1,0 +1,24 @@
+import workload.vive
+
+proc ring_words_run in n:word mode:word result?:word ok = result err =
+  locals q:Deque<word> item:word i:word rank:word
+  call deque_init<word> q n else refused
+  set i 0
+fill:
+  lt i n else iterate
+  mul rank i 2654435761
+  add rank rank 109
+  set item rank
+  call deque_push_back<word> q item else held
+  add i i 1
+  jump fill
+iterate:
+  call consume_deque<word> q n mode result else refused
+  return ok
+held:
+  drop item
+bad_q:
+  drop q
+refused:
+  return err
+end

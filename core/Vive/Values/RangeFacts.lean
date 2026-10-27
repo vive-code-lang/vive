@@ -79,7 +79,7 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
 /-- Slots that can change on this edge. An unknown operation clears every
     observation. A call can replace each of its arguments on either return. -/
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
-  | .set d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+  | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
   | .scalar d _ | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
   | .divmod q r .. => some (if ok then [q,r] else [])

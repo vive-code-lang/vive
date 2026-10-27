@@ -1,0 +1,25 @@
+import workload.vive
+
+proc ring_owners_run in n:word mode:word result?:word ok = result err =
+  locals q:Deque<owner> item:owner i:word rank:word guard:word
+  call deque_init<owner> q n else refused
+  set i 0
+fill:
+  lt i n else iterate
+  mul rank i 2654435761
+  add rank rank 109
+  xor guard rank 90
+  owner.from item rank guard else bad_q
+  call deque_push_back<owner> q item else held
+  add i i 1
+  jump fill
+iterate:
+  call consume_deque<owner> q n mode result else refused
+  return ok
+held:
+  drop item
+bad_q:
+  drop q
+refused:
+  return err
+end

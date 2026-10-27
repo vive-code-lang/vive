@@ -1,4 +1,5 @@
 import Vive.IEEE
+import Vive.BitCount
 
 /-! Typed value procedures specialize at compile time. Native buffers store
     one concrete element layout and own exactly their initialized prefix. -/
@@ -342,6 +343,7 @@ def ScalarInstr.arithmetic : ScalarInstr → Bool
 inductive Op where
   | scalar (dst : Nat) (instr : ScalarInstr)
   | set (dst : Nat) (a : Arg)
+  | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
   /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
   | divmod (quotient remainder : Nat) (dividend divisor : Arg)
