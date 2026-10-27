@@ -29,7 +29,7 @@
     {
       "id": "unresolved-private-outcome",
       "source": "module invalid; domain N=0..3; helper(value)->N{return 0;} pub run()->N{value:Result[N,N]:=Ok(0);return helper(value);}",
-      "diagnostic": "S_INFERENCE"
+      "diagnostic": "S_TYPE"
     },
     {
       "id": "nested-outcome-parameter",
@@ -46,5 +46,6 @@
       "source": "module invalid; domain N=0..3; helper(a:Result[N,N],b:Result[N,N])->N{return 0;} pub run()->N{return helper(Ok(0));}",
       "diagnostic": "S_ARITY"
     }
-  ]
+  ],
+  "diagnostic_correction": "Preserve the existing S_TYPE refusal for passing an outcome to an unannotated private input, covered before this feature by test_result_locals.py. The new freeze originally guessed S_INFERENCE. Acceptance and value expectations are unchanged."
 }
