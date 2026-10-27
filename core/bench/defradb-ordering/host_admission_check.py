@@ -33,6 +33,9 @@ end
             result=subprocess.run([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),proc],cwd=CORE,capture_output=True,text=True)
             assert result.returncode!=0, label
             assert diagnostic in result.stdout+result.stderr,(label,result.stdout,result.stderr)
+            if label == 'large index':
+                line = next(i for i, text in enumerate(body.splitlines(), 1) if '18446744073709551616' in text)
+                assert f'line {line}:' in result.stderr, (label, result.stderr)
         records=[('type',['field']),('Host-Record',['some-field']),('A',['value','b_value']),
                  ('a',['value']),('A_b',['value']),('_',['self']),
                  ('ViveEsc_116_121_112_101',['field']),('Self',['type'])]

@@ -83,7 +83,8 @@ private def primitive (names ts : List String) : Result Op := do
 private def resolver : Resolver Ctx Op Unit :=
   ⟨signature,primitive,fun _ _ => throw "host leaves cannot call or fork",fun _ => (),fun _ => 0⟩
 private def parse (src : String) : Result (Schema × Document) := do
-  let mut schema : Schema := []; let mut body : List String := []
+  let mut schema : Schema := []
+  let mut body : Array String := #[]
   for line in src.splitOn "\n" do
     let code := (line.splitOn "#").head!
     match (code.split Char.isWhitespace).filter (· != "") with
@@ -93,8 +94,9 @@ private def parse (src : String) : Result (Schema × Document) := do
       let fs ← fs.mapM binding
       unless (fs.map Prod.fst).Nodup do throw "duplicate field"
       schema := schema ++ [(name,fs)]
-    | _ => body := body ++ [line]
-  return (schema,← Frontend.parse (String.intercalate "\n" body))
+      body := body.push ""
+    | _ => body := body.push line
+  return (schema,← Frontend.parse (String.intercalate "\n" body.toList))
 private def word : System.Arg → String
   | .lit n => s!"{n}u64" | .reg i => s!"v{i}"
 private def borrowed : Ty → Bool
