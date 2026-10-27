@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "result-forwarding-in-progress",
+  "phase": "result-forwarding-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -14,7 +14,8 @@
     "source diagnostics/maps and public contract fingerprints",
     "callable scalar word exports through Core admission with runtime inputs",
     "monomorphic private parameter inference and selective closed API retrieval",
-    "optional shared scalar procedures with unchanged callable ABI"
+    "optional shared scalar procedures with unchanged callable ABI",
+    "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -198,7 +199,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 and direct scalar Result returns implemented; broader S0/resource/host-view/traversal connectors pending",
+    "status": "scalar-0 and scalar Result returns/forwarding implemented; broader S0/resource/host-view/traversal connectors pending",
     "reviewed_core_revision": "09780e9c6eed3e48d77e61c908e5b72869180153",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -270,8 +271,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
-    "base_commit": "7b3bfe3",
+    "status": "verified",
+    "base_commit": "214d826bd7bad8b95bdaa33e80336085f94b3846",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
@@ -279,21 +280,22 @@
       "surface/tests/resources/cleanup-policy.json",
       "paired specification documentation"
     ],
-    "step": "Freeze independent Result-forwarding and combined cleanup expectations before implementation",
+    "step": "Identical-contract Result forwarding verified through Core/reference/native",
     "verified_this_checkpoint": [
-      "167 independently specified forwarding inputs; two oracle anchor groups passed"
+      "38 unit groups passed",
+      "167 frozen inputs x inline/shared x reference/O0/O2/ASan+UBSan passed for both Clang and GCC",
+      "Wrong-tag mutation and source-edit controls passed",
+      "131 constructor inputs replayed with Clang; 391 scalar standalone cases with GCC and 393 callable cases per strategy with Clang passed",
+      "Paired spec/link/grammar checks passed; 16 Chromium theme/viewport cases plus reader interactions passed",
+      "Generated atlas local-link check passed after including linked nested Surface JSON fixtures"
     ],
     "remaining": [
-      "Implement direct return of a helper with the identical scalar Result contract",
-      "Run public Core admission/reference/native integration for inline/shared calls",
-      "Preserve existing returned-result and scalar controls",
-      "Publish verified implementation and paired references",
       "Implement the separately frozen cleanup policy runner before resource lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/results/forwarded.vive",
-      "python3 -m unittest discover -s surface/tests -p test_*.py"
+      "python3 -m unittest discover -s surface/tests -p test_*.py",
+      "python3 surface/tests/results/replay.py --suite forwarded --lake /path/to/core-pinned/lake --artifacts /tmp/vive-forwarded-new --report /tmp/vive-forwarded-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -479,7 +481,7 @@
       "Err": 1
     },
     "failure": "private Core err publishes neither output; actual machine/native faults untested",
-    "surface_Result_implemented": "bounded direct scalar-payload returns; see returned_results",
+    "surface_Result_implemented": "bounded scalar-payload returns and identical-contract forwarding; see returned_results and result_forwarding",
     "evidence": "docs/spec/results/surface-outcomes.json",
     "implementation_commit": "56e91f7"
   },
@@ -503,5 +505,19 @@
     "case_count": 8,
     "review": "Core director accepted Read, Cleanup and ReadAndCleanup; preserve both errors and finalize exactly once",
     "generated_surface_cleanup": false
+  },
+  "result_forwarding": {
+    "status": "implemented-bounded-direct-return",
+    "evidence": "docs/spec/results/surface-forwarding.json",
+    "oracle_freeze_commit": "214d826",
+    "inputs": 167,
+    "strategies": [
+      "inline",
+      "shared"
+    ],
+    "reference_observations_per_compiler": 334,
+    "native_observations_per_compiler": 1002,
+    "result_locals_parameters_matching_propagation": "pending",
+    "resource_cleanup": "pending"
   }
 }
