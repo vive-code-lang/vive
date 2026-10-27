@@ -95,7 +95,8 @@ def infer_outcome_inputs(checked):
             if fn.body is not None:
                 scope = {token.text:kind for (token, _), kind in zip(fn.params, fn.parameter_types)}
                 block(fn.body, [scope], fn.result, nested=False)
-        if before == tuple(kind.root().name for kind in parameters):
+        after = tuple(kind.root().name for kind in parameters)
+        if before == after or all(kind is not None for kind in after):
             return
     fail('S_LIMIT', 'private outcome inference exceeds 64 passes; add annotations',
          next(iter(checked.functions.values())).token)
