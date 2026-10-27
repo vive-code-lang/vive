@@ -13,19 +13,27 @@ refused:
   return err
 end
 
-private proc vector_room<T> in vec:Vector<T> ok = err =
-  locals len:word cap:word next:word
+# Reserve room for additional elements without changing the live prefix.
+# A small request grows geometrically. Exact reserve requests only the total.
+proc vector_reserve<T> in vec:Vector<T> additional:word ok = err =
+  locals len:word cap:word required:word next:word
   buffer.len len vec
+  add required len additional
+  le len required else refused
   buffer.capacity cap vec
-  lt len cap -> done full
-full:
+  le required cap -> done grow
+grow:
   eq cap 0 -> first double
 first:
   set next 4
-  jump reserve
+  jump choose
 double:
-  le cap 9223372036854775807 else refused
+  le cap 9223372036854775807 else exact
   add next cap cap
+choose:
+  le required next -> reserve exact
+exact:
+  set next required
 reserve:
   buffer.reserve vec next else refused
 done:
@@ -34,8 +42,19 @@ refused:
   return err
 end
 
+proc vector_reserve_exact<T> in vec:Vector<T> additional:word ok = err =
+  locals len:word required:word
+  buffer.len len vec
+  add required len additional
+  le len required else refused
+  buffer.reserve vec required else refused
+  return ok
+refused:
+  return err
+end
+
 proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
-  call vector_room<T> vec else refused
+  call vector_reserve<T> vec 1 else refused
   buffer.put vec item else refused
   return ok
 refused:
@@ -67,7 +86,7 @@ proc vector_insert<T> in vec:Vector<T> index:word item:T ok vec index err =
   locals len:word
   buffer.len len vec
   le index len else refused
-  call vector_room<T> vec else refused
+  call vector_reserve<T> vec 1 else refused
   call vector_insert_reserved<T> vec index item else refused
   return ok
 refused:
