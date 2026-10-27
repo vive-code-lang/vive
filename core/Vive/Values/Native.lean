@@ -729,6 +729,25 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
         | _ => false
   return (widths.toList, fixedReads, fpEnvironment)
 
+private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) : Result (List String) := do
+  let direct := CallBounds.directCalls workers
+  let emitters := workers.map fun w =>
+    let arity := Reference.incomingArity p w.proc
+    let low := LowWord.select w.proc
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
+       direct := direct.getD w.proc.decl.name [],
+       narrowWords := if arity then WordNarrow.select p w.proc else [],
+       lowWords := low, strips := StripLoop.select w.proc low,
+       cursors := if arity then CursorBounds.select w.proc else [],
+       vacancies := CursorVacancy.select w.proc } : Emitter)
+  let declarations := emitters.flatMap fun e =>
+    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+  let definitions ← emitters.mapM (·.emit p)
+  return String.intercalate "\n" declarations :: definitions
+
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/
 def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) : Result String := do
@@ -740,23 +759,10 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
     throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   let workers := CallBounds.plan p
   discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
-  let direct := CallBounds.directCalls workers
-  let emitters := workers.map fun w =>
-    let low := LowWord.select w.proc
-    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
-       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
-       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
-       narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
-       lowWords := low, strips := StripLoop.select w.proc low,
-       direct := direct.getD w.proc.decl.name [],
-       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
-       vacancies := CursorVacancy.select w.proc } : Emitter)
-  let declarations := emitters.flatMap fun e =>
-    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
-  let definitions ← emitters.mapM (·.emit p)
+  let sections ← emitWorkers p layout names [] fpEnvironment workers
   return String.intercalate "\n\n"
     (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map (signedHelper layout.namePrefix) ++
-     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper])
+     sections ++ [wrapper])
 
 end Native
 
@@ -787,29 +793,15 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let layout := { layout with namePrefix }
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
     (faulty.contains proc) fixedReads fpEnvironment
-  let direct := CallBounds.directCalls workers
-  let emitters := workers.map fun w =>
-    let arity := Reference.incomingArity p w.proc
-    let low := LowWord.select w.proc
-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
-       signedProducts := SignedProduct.analyze w.proc,
-       ranges := w.ranges, stores := w.stores,
-       direct := direct.getD w.proc.decl.name [],
-       narrowWords := if arity then WordNarrow.select p w.proc else [],
-       lowWords := low, strips := StripLoop.select w.proc low,
-       cursors := if arity then CursorBounds.select w.proc else [],
-       vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p
-  let declarations := emitters.flatMap fun e =>
-    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
-  let definitions ← emitters.mapM (·.emit p)
+  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
   let wrapper := (if embedded then "static inline " else "") ++ wrapper
   let code := String.intercalate "\n\n"
     (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
-     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
+     sections ++ [wrapper]) ++ "\n"
   return { symbol, code, providers, fpEnvironment }
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
