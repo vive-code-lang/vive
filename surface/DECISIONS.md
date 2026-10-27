@@ -133,7 +133,7 @@ shape, including acquisition, operation, cleanup and combined failures. Automati
 ordinary-return `using` policies remain a later compositional step. This does not
 complete lexical resource management or the 24 resource profiles.
 
-The proposed source declaration `resource H finally close;` selects the modeled
+The proposed source declaration `resource H using close;` selects the modeled
 trap finalizer explicitly for this local binding profile. Acquisition Results
 may initially occur only as direct match scrutinees; the successful arm receives
 a noncopy owner. Retained exclusive calls use `edit`; consuming calls use `take`.
@@ -155,3 +155,10 @@ live without inspecting the emitter: shared Surface traps already return on an
 explicit caller error edge. Whether that edge can safely select a local cleanup
 continuation must be established by the resource replay. The consultation's
 example spellings (`fn`, `type`, argument mode placement) are not Vive syntax.
+
+The first source freeze uses `using` in that declaration, reusing an existing
+reserved word instead of reserving `finally`. `tests/resources/owned/` preserves
+the original thirteen literal exit-policy expectations; ordinary finalization
+is explicit there. A tiny checked Core forwarding adapter retains provider
+provenance and uses exact nonreserved input names. Its source/glue cost must
+remain visible in later efficiency measurements.
