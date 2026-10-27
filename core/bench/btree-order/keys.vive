@@ -338,3 +338,70 @@ failed:
 refused:
   return err
 end
+
+# Replacing an equal priority returns the old resource. A refused vacant insert
+# returns the same incoming resource, which is retried without another allocation.
+proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok = result err =
+  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:BTreeSetReturned<Scheduled> i:word rank:word tag:word h:word cap:word success:word
+  set h 7
+  set success 0
+  set cap 4
+  call btree_set_init<Scheduled> set cap ?
+  set i 0
+build:
+  lt i n else start
+  eq reverse 0 -> asc desc
+asc:
+  set rank i
+  jump make
+desc:
+  sub rank n i
+  sub rank rank 1
+make:
+  add tag rank 100
+  call task rank tag key else cleanup
+  call btree_set_try_insert<Scheduled> set key else bad_key
+  add i i 1
+  jump build
+start:
+  set i 0
+round:
+  lt i rounds else complete
+  add tag i 9000
+  call task q tag key else cleanup
+replace:
+  call btree_set_replace<Scheduled> set key returned -> inserted classify
+classify:
+  call btree_set_replace_result<Scheduled> returned key -> displaced refused
+displaced:
+  mul h h 33
+  add h h 1
+  call finish key h else cleanup
+  jump next
+refused:
+  mul h h 33
+  add h h 2
+  jump replace
+inserted:
+  mul h h 33
+next:
+  add i i 1
+  jump round
+complete:
+  set success 1
+  jump cleanup
+bad_key:
+  call finish key h -> cleanup cleanup
+cleanup:
+  call btree_set_into_iter<Scheduled> set iter else cleanup
+next_item:
+  call btree_set_into_next<Scheduled> iter key else close
+  call finish key h -> next_item next_item
+close:
+  call btree_set_into_release_empty<Scheduled> iter else next_item
+  eq success 1 else failed
+  set result h
+  return ok
+failed:
+  return err
+end
