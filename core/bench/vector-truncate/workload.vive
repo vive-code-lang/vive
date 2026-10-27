@@ -47,14 +47,16 @@ done:
 end
 
 proc cut_word in n:word kind:word result?:word ok = result err =
-  locals vec:Vector<word> item:word h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word
+  locals vec:Vector<word> item:word size:word h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word
   call cut_plan n kind rounds limit refill else refused
-  buffer.init vec n else refused
+  call vector_init<word> vec n else refused
   set target n
   set epoch 0
   set h 7
 begin:
-  buffer.len i vec
+  call vector_len<word> vec size else bad_vec
+  set i size
+  drop size
 fill:
   lt i target else snapshot
   mul tag epoch 65537
@@ -62,35 +64,37 @@ fill:
   mul tag tag 2654435761
   add tag tag 97
   set item tag
-  buffer.put vec item else held
+  call vector_push<word> vec item else held
   add i i 1
   jump fill
 snapshot:
   mul h h 33
   add h h i
-  buffer.take vec item else round
+  call vector_pop<word> vec item else round
   set tag item
   mul h h 33
   add h h tag
-  buffer.put vec item else held
+  call vector_push<word> vec item else held
 round:
   lt epoch rounds else drain
   call cut<word> vec kind limit else bad_vec
-  buffer.len i vec
+  call vector_len<word> vec size else bad_vec
+  set i size
+  drop size
   mul h h 33
   add h h i
   add epoch epoch 1
   set target refill
   jump begin
 drain:
-  buffer.take vec item else empty
+  call vector_pop<word> vec item else empty
   set tag item
   mul h h 33
   add h h tag
   drop item
   jump drain
 empty:
-  buffer.release_empty vec else bad_vec
+  call vector_release_empty<word> vec else bad_vec
   set result h
   return ok
 held:
@@ -102,14 +106,16 @@ refused:
 end
 
 proc cut_owner in n:word kind:word result?:word ok = result err =
-  locals vec:Vector<owner> item:owner h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word tail:word
+  locals vec:Vector<owner> item:owner size:word h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word tail:word
   call cut_plan n kind rounds limit refill else refused
-  buffer.init vec n else refused
+  call vector_init<owner> vec n else refused
   set target n
   set epoch 0
   set h 7
 begin:
-  buffer.len i vec
+  call vector_len<owner> vec size else bad_vec
+  set i size
+  drop size
 fill:
   lt i target else snapshot
   mul tag epoch 65537
@@ -118,35 +124,37 @@ fill:
   add tag tag 97
   xor tail tag 90
   owner.from item tag tail else bad_vec
-  buffer.put vec item else held
+  call vector_push<owner> vec item else held
   add i i 1
   jump fill
 snapshot:
   mul h h 33
   add h h i
-  buffer.take vec item else round
+  call vector_pop<owner> vec item else round
   owner.load tag item 0 else held
   mul h h 33
   add h h tag
-  buffer.put vec item else held
+  call vector_push<owner> vec item else held
 round:
   lt epoch rounds else drain
   call cut<owner> vec kind limit else bad_vec
-  buffer.len i vec
+  call vector_len<owner> vec size else bad_vec
+  set i size
+  drop size
   mul h h 33
   add h h i
   add epoch epoch 1
   set target refill
   jump begin
 drain:
-  buffer.take vec item else empty
+  call vector_pop<owner> vec item else empty
   owner.load tag item 0 else held
   mul h h 33
   add h h tag
   drop item
   jump drain
 empty:
-  buffer.release_empty vec else bad_vec
+  call vector_release_empty<owner> vec else bad_vec
   set result h
   return ok
 held:

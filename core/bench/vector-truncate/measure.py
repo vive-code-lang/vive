@@ -1,11 +1,13 @@
 """Compare complete word and owned Vec truncation lifecycles with Rust 1.88."""
 import argparse
+from collections import defaultdict
 import csv
 from functools import cache
 import json
 from itertools import product
 import os
 from pathlib import Path
+from statistics import median, quantiles
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -97,6 +99,25 @@ def check(out):
     print(f"{native} native/stock lifecycles, {refs} Reference, {allocations} allocation histories", flush=True)
 
 
+def write_ratios(out):
+    samples = {r["pid"]: r for r in map(json.loads, (out / "suffix-samples.jsonl").read_text().splitlines())}
+    cells = defaultdict(list)
+    for group in map(json.loads, (out / "suffix-groups.jsonl").read_text().splitlines()):
+        if group["accepted"]:
+            pair = [samples[pid] for pid in group["pids"]]
+            times = {r["arm"]: r["elapsed_ns"] / r["repeats"] for r in pair}
+            cells[tuple(group["case"])].append((times["vive"], times["rust"]))
+    with (out / "suffix-ratios.tsv").open("w") as f:
+        table = csv.writer(f, delimiter="\t", lineterminator="\n")
+        table.writerow(("kind", "n", "mode", "layout", "pairs", "vive_ns", "rust_ns", "q25", "median", "q75"))
+        for key, values in sorted(cells.items()):
+            ratios = [a / b for a, b in values]
+            quartiles = quantiles(ratios, n=4, method="inclusive")
+            vive, rust = zip(*values)
+            table.writerow((*key, len(values), round(median(vive)), round(median(rust)),
+                            *(f"{q:.5f}" for q in quartiles)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
@@ -112,6 +133,7 @@ def main():
         measure(out, args.cpu, list(product(KINDS, SIZES, MODES, LAYOUTS)),
                 lambda kind, n, mode: model(n, mode)[0], args.target_ms,
                 modes=ARMS, seed=189039, name="suffix")
+        write_ratios(out)
 
 
 if __name__ == "__main__":
