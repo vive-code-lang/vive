@@ -1,4 +1,4 @@
-import Vive.Values.Run
+import Vive.Values.Reference.Machine
 
 /-! One length test can cover a sequence of literal-index word loads. The normal
     instructions remain available to a short input or a jump into the middle. -/
