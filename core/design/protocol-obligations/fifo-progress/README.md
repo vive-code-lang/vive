@@ -49,7 +49,7 @@ The checker follows ordinary calls, tail calls and nested forks and joins. It en
 | Source | Result |
 | --- | --- |
 | [Split sender and receiver](../../../bench/native/channel-stream.vive) | Admitted at 14 changes. A budget of 13 is inconclusive. |
-| [Nested fork inside an ordinary call](nested-stream.vive) | Admitted at 22 changes. The two words arrive in order. |
+| [Ordinary call inside a nested fork](nested-stream.vive) | Admitted at 22 changes. The two words arrive in order. |
 | [Stranded join](stranded-join.vive) | A five-turn prefix parks the worker on receive while its parent waits to join. Four turns are inconclusive. |
 
 An independent two-worker FIFO model agreed with the checker on all 91 source programs, including 77 admitted and 14 stranded. Both admitted examples emit byte-identical C through the ordinary and proof-required paths. Twelve complete native returns matched the interpreter under Clang 18 and GCC 13 with ASan/UBSan. The stranded example parked two native threads in both ordinary and instrumented binaries under both compilers. In the instrumented runs the main thread was inside `pthread_join` and the worker was inside `pthread_cond_wait`. These observations exercise the runtime on Linux. The progress theorem applies to the reference machine. [Independent scheduler and native replay](group_cases.py) · [Emission rule](GroupEmit.lean)
