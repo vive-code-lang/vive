@@ -39,7 +39,7 @@ private def arg (narrow : List Nat) : Arg → Bool
 
 private def bin (narrow : List Nat) (op : Bin) (a b : Arg) : Bool := match op with
   | .band => arg narrow a || arg narrow b
-  | .xor => arg narrow a && arg narrow b
+  | .xor | .bor => arg narrow a && arg narrow b
   | .shr => arg narrow a || highCount b
   | .order => true
   | _ => false
@@ -79,6 +79,10 @@ private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
     change (x ^^^ y).toNat < 2^32
     rw [UInt64.toNat_xor]
     exact Nat.xor_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
+  case bor =>
+    change (x ||| y).toNat < 2^32
+    rw [UInt64.toNat_or]
+    exact Nat.or_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
   case shr =>
     rcases known with left|right
     · change (x >>> (y % 64)).toNat < 2^32

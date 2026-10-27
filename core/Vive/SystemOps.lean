@@ -15,7 +15,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
 inductive Arg where | lit (v : Word) | reg (i : Nat)
   deriving Repr
 
-inductive Bin where | add | sub | mul | band | bxor | shr | shl
+inductive Bin where | add | sub | mul | band | bor | bxor | shr | shl
   deriving Repr
 inductive Cmp where | eq | lt | le
   deriving Repr
@@ -25,6 +25,7 @@ def Bin.eval : Bin → Word → Word → Word
   | .sub => (· - ·)
   | .mul => (· * ·)
   | .band => (· &&& ·)
+  | .bor => (· ||| ·)
   | .bxor => (· ^^^ ·)
   | .shr => fun a b => a >>> (b % 64)
   | .shl => fun a b => a <<< (b % 64)

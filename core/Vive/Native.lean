@@ -31,6 +31,7 @@ private def binExpr (a b : String) : Bin → String
   | .sub => s!"{a} - {b}"
   | .mul => s!"{a} * {b}"
   | .band => s!"{a} & {b}"
+  | .bor => s!"{a} | {b}"
   | .bxor => s!"{a} ^ {b}"
   | .shl => s!"{a} << ({b} & 63)"
   | .shr => s!"{a} >> ({b} & 63)"

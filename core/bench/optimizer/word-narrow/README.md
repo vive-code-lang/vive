@@ -39,7 +39,7 @@ The analysis follows word copies and literals, intersects the known operands at 
 
 ## Low-word accumulators
 
-A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. The source can sum, subtract, multiply, mask or xor full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.
+A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. This covers sums, differences, products and bitwise AND, OR and XOR on full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.
 
 The reference proof checks each admitted machine step, including a refused byte read, with the same memory and control-flow edge. Local representations compose independently. The original and transformed state agree on every formal argument. The executable examples include a two-byte loop with early refusal, overflowing sums and products, and a control-flow exit that observes the otherwise discarded high word. [Selection](../../../Vive/Values/LowWordPlan.lean) · [Reference proof](../../../Vive/Values/LowWordBounds.lean) · [Examples](accumulators.vive)
 
