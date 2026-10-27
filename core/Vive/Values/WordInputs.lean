@@ -1,12 +1,8 @@
 import Vive.Values.RangeReference
-import Vive.Values.ScalarInputs
+import Vive.Values.WordInputs.Select
 
 namespace Vive.Values.WordInputs
 open Reference ScalarInputs
-
-def select (proc : CheckedProc) : List Nat :=
-  proc.decl.args.zipIdx.filterMap fun (s,i) =>
-    if s.live && s.ty == .word && proc.code.all (keeps i) then some i else none
 
 private theorem selected_keeps {proc : CheckedProc} {i : Nat} (selected : i ∈ select proc) :
     proc.code.all (keeps i) = true := by
