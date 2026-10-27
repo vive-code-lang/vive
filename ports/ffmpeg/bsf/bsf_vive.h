@@ -15,6 +15,8 @@ struct AVPacket;
 bool vive_bsf_filter_chomp(uint64_t, uint64_t *);
 bool vive_bsf_filter_dump(uint64_t, uint64_t *);
 bool vive_bsf_filter_transform(uint64_t, uint64_t *);
+bool vive_bsf_dts_core(const uint8_t *, size_t, uint64_t *, uint64_t *);
+bool vive_bsf_eac3_core(const uint8_t *, size_t, uint64_t *, uint64_t *);
 bool vive_bsf_adts_plan(const uint8_t *, size_t, uint64_t, uint64_t, uint8_t *, size_t,
                         uint64_t *, uint64_t *, uint64_t *);
 bool vive_bsf_filter_mov2text(uint64_t, uint64_t *);

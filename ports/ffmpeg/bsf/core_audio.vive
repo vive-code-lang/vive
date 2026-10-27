@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/bit_reader.vive
+
+# The big-endian DTS core header stores a fourteen-bit size minus one.
+# FFmpeg's bounded byte reader returns zero for an incomplete size field.
+proc bsf_dts_core in packet:bytes skip?:word used?:word ok = skip used err =
+  locals size:word sync:word field:word core:word
+  bytes.len size packet
+  bytes.read sync packet 0 u32be else entire
+  eq sync 0x7ffe8001 else entire
+  bytes.read field packet 5 u24be else short_size
+  shr field field 4
+  and field field 0x3fff
+  add core field 1
+  le core size -> trimmed entire
+short_size: set core 1
+trimmed: set used core
+  jump done
+entire: set used size
+done: set skip 0
+  return ok
+end
+
+# A/52 nominal AC-3 bitrates in kbit/s. At 44.1 kHz adjacent size codes
+# alternate between floor(rate * 320 / 147) words and one extra word.
+private table ac3_rates u16
+  32 40 48 56 64 80 96 112 128 160 192 224 256 320 384 448 512 576 640
+end
+
+# The AVPacket bit-reader supplies zero padding after its logical end. Read
+# only the available portion and extend its field in registers.
+private proc core_bits in packet:bytes pos:word width:word value?:word ok = value err =
+  locals limit:word available:word real:word gap:word raw:word cur:word
+  bytes.len limit packet
+  shl limit limit 3
+  lt pos limit -> available_bits zero
+available_bits:
+  sub available limit pos
+  select.lt real available width available width
+  set cur pos
+  call bits_read packet cur real raw ?
+  sub gap width real
+  shl value raw gap
+  jump advance
+zero: set value 0
+advance: add pos pos width
+  return ok
+end
+
+private proc core_octet in packet:bytes pos:word value?:word ok = value err =
+  bytes.load value packet pos else missing
+  return ok
+missing: set value 0
+  return ok
+end
+
+private proc ac3_size in code:word sr:word total?:word ok = total err =
+  locals rate:word words:word rest:word scale:word odd:word
+  le code 37 ?
+  lt sr 3 ?
+  shr rate code 1
+  call ac3_rates rate ?
+  eq sr 0 -> hz48 other
+hz48: shl words rate 1
+  jump done
+other: eq sr 2 -> hz32 hz44
+hz32: mul words rate 3
+  jump done
+hz44: mul words rate 320
+  set scale 147
+  divmod words rest words scale ?
+  and odd code 1
+  add words words odd
+done: shl total words 1
+  return ok
+end
+
+private proc bit_count in bits:word count?:word ok = count err =
+  locals n:word minus:word
+  set n 0
+next: eq bits 0 -> done one
+one: sub minus bits 1
+  and bits bits minus
+  add n n 1
+  jump next
+done: set count n
+  return ok
+end
+
+# Only the dependent channel map can invalidate the remaining metadata.
+# Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
+private proc eac3_map in packet:bytes mode:word ok = err =
+  locals pos:word channels:word width:word flag:word map:word pairs:word singles:word count:word
+  set pos 45
+  select.eq channels mode 0 2 1
+next:
+  add pos pos 5
+  set width 1
+  call core_bits packet pos width flag ?
+  eq flag 0 -> volume compression
+compression: add pos pos 8
+volume: drop flag
+  sub channels channels 1
+  eq channels 0 -> map_flag next
+map_flag: call core_bits packet pos width flag ?
+  eq flag 0 -> done layout
+layout:
+  set width 16
+  call core_bits packet pos width map ?
+  and pairs map 0x674
+  call bit_count pairs count ?
+  call bit_count map singles ?
+  add count count singles
+  le count 16 ?
+done: return ok
+end
+
+# Read just the header decisions used by eac3_core. Normal AC-3 frames are
+# convertible independent frames. E-AC-3's substream id must be zero.
+private proc ac3_header in packet:bytes kind?:word span?:word ok = kind span err =
+  locals sync:word id:word ratecode:word sr:word code:word at:word field:word mode:word type:word size:word length:word
+  # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
+  bytes.len length packet
+  lt length 268435392 ?
+  bytes.read sync packet 0 u16be ?
+  eq sync 0x0b77 ?
+  set at 5
+  call core_octet packet at id ?
+  shr id id 3
+  le id 16 ?
+  set at 4
+  call core_octet packet at ratecode ?
+  shr sr ratecode 6
+  le id 10 -> ac3 enhanced
+ac3:
+  and code ratecode 63
+  call ac3_size code sr size ?
+  set type 2
+  jump done
+enhanced:
+  bytes.read field packet 2 u16be ?
+  shr type field 14
+  lt type 3 ?
+  shr code field 11
+  and code code 7
+  eq code 0 ?
+  and size field 0x7ff
+  add size size 1
+  shl size size 1
+  le 7 size ?
+  eq sr 3 -> half_rate stream
+half_rate:
+  shr code ratecode 4
+  and code code 3
+  lt code 3 ?
+stream:
+  eq type 1 -> map done
+map: shr mode ratecode 1
+  and mode mode 7
+  call eac3_map packet mode ?
+done: set kind type
+  set span size
+  return ok
+end
+
+proc bsf_eac3_core in packet:bytes skip?:word used?:word ok = skip used err =
+  locals size:word span:word kind:word tail:word next:word next_size:word at:word kept:word
+  bytes.len size packet
+  call ac3_header packet kind span ?
+  set at 0
+  eq kind 1 -> dependent core
+core: select.lt kept size span size span
+  jump done
+dependent:
+  lt span size -> second empty
+second:
+  sub tail size span
+  call ac3_header packet[span,tail] next next_size ?
+  eq next 1 -> empty following
+following: set at span
+  set kept tail
+  jump done
+empty: set kept 0
+done: set skip at
+  set used kept
+  return ok
+end

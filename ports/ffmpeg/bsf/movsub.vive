@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/byte_io.vive
+
+private map bsf_copy_text u8 u8 word_identity
+
+# A timed-text sample can have trailing style boxes. The declared text may also be truncated.
+proc bsf_movtext_slice in packet:bytes skip?:word used?:word ok = skip used err =
+  locals zero:word size:word count:word room:word
+  set zero 0
+  bytes.read count packet zero u16be ?
+  bytes.len size packet
+  sub room size 2
+  set skip 2
+  le count room -> declared truncated
+declared: set used count
+  return ok
+truncated: set used room
+  return ok
+end
+
+proc bsf_textmov_size in size:word total?:word ok = total err =
+  le size 0xffff ?
+  add total size 2
+  return ok
+end
+
+proc bsf_textmov_write in packet:bytes dst:mutbytes written?:word ok = written err =
+  locals size:word cap:word total:word zero:word copied:word
+  bytes.len size packet
+  call bsf_textmov_size size total ?
+  bytes.len cap dst
+  le total cap ?
+  set zero 0
+  call bsf_copy_text packet dst[2,size] copied ?
+  bytes.write dst zero u16be size ?
+  set written total
+  return ok
+end
