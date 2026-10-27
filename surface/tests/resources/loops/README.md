@@ -8,7 +8,7 @@ Every condition, back edge, break and continue must preserve the same set of
 available owner bindings. A private `edit` helper also retains its input on every
 ordinary return. An owning caller may return after consuming its owner; that
 terminal path must not change the cleanup responsibility on the loop's separate
-zero-iteration exit. Acquisition inside a loop, replacing an owner and abandoning
+zero-iteration exit. Direct acquisition or owner transitions in the loop body, replacing an owner and abandoning
 custody remain refused. Native faults, cancellation and general loans remain out
 of scope.
 
@@ -48,3 +48,12 @@ includes a value that should have been skipped; it preserves event order and
 exactly one close, so the behavior oracle must check the result as well.
 The older owner-helper replay still passes 26 reference/78 native observations
 per compiler and records both Core admissions of the promoted empty loop.
+
+
+Run with `--require-clean-source` for a committed-source replay. The report records
+Git commit/tree and tracked-clean status before and after execution, and this mode
+rejects a changed or dirty tracked source state. It is a cooperative provenance
+check, not an attestation of tools, ignored artifacts or filesystem changes that
+were made and undone between checks. Earlier precommit runs keep their actual
+base revision; their later `implementation_commit` link identifies the retained
+implementation, not a cryptographic receipt for the prior effective worktree.

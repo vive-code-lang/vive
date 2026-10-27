@@ -264,7 +264,7 @@ def check_owner_loop_evidence(evidence, cases, refusals, owner_cases):
         expected[case['id']] = dict(inputs=case['inputs'],
             ok=result['status'] == 'returned', words=words, fault=None)
     assert set(evidence['runs']) == set(evidence['older_helper_replay']) == {'clang','gcc'}
-    for cc, run in evidence['runs'].items():
+    def check_run(run):
         assert run['status'] == 'passed' and run['passed']
         assert run['case_count'] == len(cases)
         rows = indexed(run['reference'], lambda r: (r['strategy'],r['id']),
@@ -290,7 +290,23 @@ def check_owner_loop_evidence(evidence, cases, refusals, owner_cases):
         assert control['admitted'] and control['detected'] and observed != original
         assert observed['value'] == 5 and observed['events'] == original['events']
         assert observed['finalizations'] == 1 and observed['live'] == 0
-        prior = evidence['older_helper_replay'][cc]
+    for run in evidence['runs'].values(): check_run(run)
+    for prior in evidence['older_helper_replay'].values():
         check_owned_run(prior,owner_cases)
         assert prior['promoted_sources'] == [dict(id='owner-loop',previous='S_RESOURCE',
             current='Core-admitted',strategies=['inline','shared'],behavior_corpus='surface/tests/resources/loops/')]
+    replay = evidence['committed_source_replay']
+    assert set(replay['runs']) == {'clang', 'gcc'}
+    for run in replay['runs'].values():
+        check_run(run)
+        start, end = run['source_state_start'], run['source_state_end']
+        assert run['require_clean_source'] is True
+        assert start == end and start['tracked_clean'] is True
+        assert start['commit'] == run['git_base'] == replay['source_commit']
+        assert start['tree'] == replay['source_tree']
+    dirty = replay['dirty_source_control']
+    assert dirty['status'] == 'failed' and dirty['passed'] is False
+    assert dirty['require_clean_source'] is True
+    assert dirty['source_state_start']['tracked_clean'] is False
+    assert dirty['error'] == 'committed replay requires clean tracked source'
+    assert dirty['reference'] == [] and dirty['native'] == {}

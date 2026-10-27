@@ -235,3 +235,26 @@ his current 190-source/65-fixture review. Static spec checks and 16 Chromium rea
 release those files. Then continue the next authoring/resource slice. Acquisition/owner
 transitions within loops, loans, cancellation, general termination and native
 refinement remain open. Never mark finite evidence as those wider guarantees.
+
+
+## Committed-source replay and authoring continuation
+
+S-OWNER-005 was published at `e7a12cc` and its board notification confirmed.
+Jeff's ordered-library update through `6d542ea` is incorporated, preserving
+D23/C22, the source5408 review and 190 sources/65 fixtures. Paired files are released.
+
+Replay tooling at `ccc5d8b` records the tracked Git state before and after execution.
+Both Clang/GCC committed-source runs pass 40 reference/120 native observations,
+all refusals and the wrong-break control with the same clean commit/tree at both
+boundaries. A dirty-source control refuses before execution. The aggregate keeps
+these separately from original precommit results and records the actual Core-tool
+build at `f84bb6c`. These checks do not attest tools, ignored files or changes made
+and undone between observations. Evidence corruption checks cover changed source
+state and behavior, not just the aggregate pass flag.
+
+Continue complete-source and agent-authoring work. The optional latest Claude
+consultation returned only a truncated recommendation, with mixed model metadata;
+it is not a complete review or an approval. Evaluate any expression-valued matching,
+private outcome inference or context-selection candidate against independent
+behavior and complete costs before adoption. Lowering to existing IR does not by
+itself preserve correctness. Keep the minimum 2x gate open.

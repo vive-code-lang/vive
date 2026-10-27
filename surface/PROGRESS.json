@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "retained-owner-loop-qualification",
+  "phase": "authoring-cost-experiments",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -286,13 +286,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/ownership.py",
-      "surface/compiler/frontend.py",
-      "surface/tests/resources/loops/",
-      "Surface checkpoint"
+      "surface/tools/",
+      "surface/tests/",
+      "Surface authoring research and checkpoint"
     ],
-    "step": "Loop implementation, paired status and browser checks pass; publish and release paired files",
-    "published_checkpoint": "7ec3652",
+    "step": "Publish committed-source loop replay, then screen the next complete-source/authoring improvement",
+    "published_checkpoint": "e7a12cc",
     "core_tools_built_from": "f84bb6c",
     "verified_this_checkpoint": [
       "20 literal loop cases: 40 Reference and 120 native observations per Clang/GCC",
@@ -300,13 +299,14 @@
       "Earlier helper corpus: 26 Reference and 78 native per compiler; historical empty-loop source admitted by both Core strategies",
       "125 unit groups and 50 earlier emissions/maps unchanged",
       "Paired static checks and 16 Chromium theme/viewport/reader cases pass",
-      "Atlas: 203 pages and 34,946 local links pass"
+      "Atlas: 203 pages and 34,946 local links pass",
+      "Committed-source replay at ccc5d8b: unchanged clean commit/tree, 40 Reference and 120 native per compiler; dirty-source control refused before execution"
     ],
     "remaining": [
-      "Publish focused checkpoint, notify team and release paired files",
-      "Continue authoring/resource work with measured complete-source costs"
+      "Publish committed-source replay and notify the team",
+      "Select a bounded authoring experiment from complete-source measurements; freeze behavior controls before implementation"
     ],
-    "paired_files": "Handed over by Jeff for S-OWNER-005; preserve D23/C22 and 190 sources/65 fixtures",
+    "paired_files": "Released after S-OWNER-005; Jeff source5408 review at 6d542ea preserves D23/C22, 190 sources and 65 fixtures",
     "continue_after_checkpoint": true,
     "source_freeze_commit": "bc8d751",
     "implementation_commit": "6b974bb"
@@ -734,6 +734,7 @@
     "evidence": "docs/spec/results/surface-owner-loops.json",
     "core_tools_built_from": "f84bb6c",
     "historical_promotion": "owner-loop in surface/tests/resources/owned/rejections.json",
-    "scope": "One retained owner on continuing loop edges; function return obligations remain independent; no acquisition/transition in body, loans or cancellation"
+    "scope": "One retained owner on continuing loop edges; function return obligations remain independent; no direct acquisition/transition in body, loans or cancellation",
+    "committed_replay_source": "ccc5d8bc42cc28b14accdda4a584c8d6165723d0"
   }
 }
