@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2b98052010ceaf22573f4709eefd0fded2b18b48",
+  "reviewed_commit": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -22,6 +22,12 @@
       "path": "core/Vive/Frontend.lean"
     },
     {
+      "path": "core/Vive/Frontend/Parser.lean"
+    },
+    {
+      "path": "core/Vive/Frontend/Frames.lean"
+    },
+    {
       "path": "core/Vive/SourceSlots.lean"
     },
     {
@@ -35,6 +41,9 @@
     },
     {
       "path": "core/Vive/SystemOps.lean"
+    },
+    {
+      "path": "core/Vive/SystemBank.lean"
     },
     {
       "path": "core/Vive/Language.lean"
@@ -307,5 +316,5 @@
       "path": "core/std/vector_into_iter.vive"
     }
   ],
-  "review_reason": "Reviewed the merged emitter manifest, System and layout imports, shared word parsing and successor edges, Rust-host line diagnostics, and structural-hash pipeline. Surface grammar, custody contracts and host ABI remain unchanged; the pair keeps draft.11 / contract 10. Existing owner checks remain finite evidence, with no new native-refinement or application-performance claim."
+  "review_reason": "Reviewed concrete procedure traversal and the parser/frame split at the actual merged source. The parser, frame and SystemBank definitions retain source behavior and diagnostics; all 101 prior interface paths remain, with three added dependencies. See [Parser](../../core/Vive/Frontend/Parser.lean), [Frames](../../core/Vive/Frontend/Frames.lean) and [SystemBank](../../core/Vive/SystemBank.lean). Surface S-RESULT-003, payload-wildcard grammar and matching metadata remain intact at draft.11 / contract 10. Matching replay remains recorded at its actual 2b980520 source; this interface review adds no native-refinement or application-performance claim."
 }
