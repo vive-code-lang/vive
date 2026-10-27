@@ -1,0 +1,425 @@
+{
+  "status": "unimplemented-source-screen",
+  "implementation": "not-written",
+  "counting_provenance": {
+    "commit": "cef50d787d3146035ef9fbf58ed3ff78cb7cd7ee",
+    "tracked_inputs_clean": true,
+    "inputs": [
+      "docs/spec/results/surface-outcome-reuse-selected-counts.json",
+      "surface/authoring/modules/forwarders/PROTOCOL.md",
+      "surface/authoring/modules/forwarders/direct-name/client1.txt",
+      "surface/authoring/modules/forwarders/direct-name/client2.txt",
+      "surface/authoring/modules/forwarders/direct-name/client3.txt",
+      "surface/authoring/modules/forwarders/direct-name/client4.txt",
+      "surface/authoring/modules/forwarders/direct-name/client5.txt",
+      "surface/authoring/modules/forwarders/direct-name/client6.txt",
+      "surface/authoring/modules/forwarders/direct-name/client7.txt",
+      "surface/authoring/modules/forwarders/direct-name/client8.txt",
+      "surface/authoring/modules/forwarders/explicit-direct/client1.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client2.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client3.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client4.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client5.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client6.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client7.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/client8.vive",
+      "surface/authoring/modules/forwarders/explicit-direct/policy.vive",
+      "surface/authoring/modules/forwarders/qualified-name/client1.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client2.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client3.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client4.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client5.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client6.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client7.txt",
+      "surface/authoring/modules/forwarders/qualified-name/client8.txt",
+      "surface/authoring/modules/forwarders/screen.py",
+      "surface/authoring/modules/outcome-reuse/core-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/library.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-selected-modular/library.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/policy.vive",
+      "surface/compiler/__init__.py",
+      "surface/compiler/bindings.py",
+      "surface/compiler/cli.py",
+      "surface/compiler/core_calls.py",
+      "surface/compiler/core_interface.py",
+      "surface/compiler/frontend.py",
+      "surface/compiler/inference.py",
+      "surface/compiler/modules.py",
+      "surface/compiler/ownership.py",
+      "surface/compiler/shared.py"
+    ]
+  },
+  "tokenizer": "tiktoken 0.12.0",
+  "qualifications": {
+    "surface-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "surface-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse.json",
+      "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-selected-modular": {
+      "evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
+      "execution_source": "63e68f70bf746c783696ef39fda1e07adb9f8b2f",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    },
+    "core-selected-flat": {
+      "evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
+      "execution_source": "63e68f70bf746c783696ef39fda1e07adb9f8b2f",
+      "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29"
+    }
+  },
+  "existing_wrapper_comparisons": [
+    {
+      "client": 1,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 1,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 2,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 2,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 3,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 3,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 4,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 4,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 5,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 5,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 6,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 6,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 7,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 7,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 8,
+      "strategy": "inline",
+      "api_equal": true,
+      "emitted_core_equal": true
+    },
+    {
+      "client": 8,
+      "strategy": "shared",
+      "api_equal": true,
+      "emitted_core_equal": true
+    }
+  ],
+  "counts": {
+    "cl100k_base": {
+      "per_client_tokens": {
+        "qualified-name": [
+          18,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18
+        ],
+        "direct-name": [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "explicit-direct": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40
+        ]
+      },
+      "prefixes": [
+        {
+          "clients": 1,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 104,
+          "strongest_explicit_surface": 109,
+          "source_tokens": {
+            "qualified-name": 133,
+            "direct-name": 131,
+            "explicit-direct": 155
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 1.2788461538461537,
+            "direct-name": 1.2596153846153846
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 1.2201834862385321,
+            "direct-name": 1.201834862385321
+          }
+        },
+        {
+          "clients": 2,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 208,
+          "strongest_explicit_surface": 193,
+          "source_tokens": {
+            "qualified-name": 151,
+            "direct-name": 147,
+            "explicit-direct": 195
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 0.7259615384615384,
+            "direct-name": 0.7067307692307693
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 0.7823834196891192,
+            "direct-name": 0.7616580310880829
+          }
+        },
+        {
+          "clients": 8,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 522,
+          "strongest_explicit_surface": 427,
+          "source_tokens": {
+            "qualified-name": 259,
+            "direct-name": 243,
+            "explicit-direct": 435
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 0.49616858237547895,
+            "direct-name": 0.46551724137931033
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 0.6065573770491803,
+            "direct-name": 0.5690866510538641
+          }
+        }
+      ]
+    },
+    "o200k_base": {
+      "per_client_tokens": {
+        "qualified-name": [
+          18,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18,
+          18
+        ],
+        "direct-name": [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "explicit-direct": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40
+        ]
+      },
+      "prefixes": [
+        {
+          "clients": 1,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 104,
+          "strongest_explicit_surface": 109,
+          "source_tokens": {
+            "qualified-name": 133,
+            "direct-name": 131,
+            "explicit-direct": 155
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 1.2788461538461537,
+            "direct-name": 1.2596153846153846
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 1.2201834862385321,
+            "direct-name": 1.201834862385321
+          }
+        },
+        {
+          "clients": 2,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 208,
+          "strongest_explicit_surface": 193,
+          "source_tokens": {
+            "qualified-name": 151,
+            "direct-name": 147,
+            "explicit-direct": 195
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 0.7259615384615384,
+            "direct-name": 0.7067307692307693
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 0.7823834196891192,
+            "direct-name": 0.7616580310880829
+          }
+        },
+        {
+          "clients": 8,
+          "shared_policy_tokens": 115,
+          "strongest_qualified_core": 522,
+          "strongest_explicit_surface": 427,
+          "source_tokens": {
+            "qualified-name": 259,
+            "direct-name": 243,
+            "explicit-direct": 435
+          },
+          "candidate_core_ratios": {
+            "qualified-name": 0.49616858237547895,
+            "direct-name": 0.46551724137931033
+          },
+          "candidate_explicit_ratios": {
+            "qualified-name": 0.6065573770491803,
+            "direct-name": 0.5690866510538641
+          }
+        }
+      ]
+    }
+  },
+  "minimum_gate_established": false,
+  "limitations": [
+    "Proposed forwarding declarations have not been parsed, checked or executed.",
+    "Existing direct-import wrappers alone have equal APIs/emitted Core; not fresh native runs.",
+    "All source and shared policy count; teaching, schemas, context, edits and repairs remain unmeasured.",
+    "Visible diagnostic workload, not held-out behavior, whole-agent efficiency or language-wide success."
+  ]
+}
