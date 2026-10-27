@@ -122,8 +122,8 @@ remains unchanged.
 
 The revised Core client costs **740/745** tokens. Against this stronger control,
 inferred Surface's 506/497 tokens give ratios **0.684/0.667**, or **0.779/0.766**
-including the provider. These are the current qualified comparison, not the
-more favorable ratios against the earlier denominator. The minimum 2x target
+including the provider. These supersede the more favorable ratios against the
+earlier denominator; the later helper control below is stronger still. The minimum 2x target
 and whole-agent gate remain unmet. Further Core improvements must be qualified
 and retained separately rather than excluded to protect a Surface result.
 
@@ -141,3 +141,29 @@ read that base field as certification of the helper working tree.
 records committed counting code, all clean tracked inputs and the selected
 comparison arms. It reproduces the figures without relabeling any execution or
 claiming a missing historical receipt was recovered.
+
+## Checked-close helper control
+
+Jeff's Technical Director supplied a further ordinary Core implementation,
+frozen separately as `core-helper.vive` at `0ee5f611`. Its private checked-close
+helper consumes the owner on both exits, preserves ordinary refusal zero and
+validates returned codes before combining causes. It uses existing Core calls;
+there is no new primitive or hidden provider behavior.
+
+At source `4f458f95` / Core tools `9afe4767`, Clang and GCC each pass all 42
+reference / 126 native observations, both grant refusals and the admitted
+wrong-owner control. [Complete evidence](../../../../docs/spec/results/surface-nested-helper-core.json)
+retains exact values, event order, finalizations, live owners and trap outputs.
+
+[Locally reproduced counts](../../../../docs/spec/results/surface-nested-helper-counts.json)
+give **638/638 Core tokens**, versus inferred Surface's **506/497**. The current
+strongest qualified comparison is therefore **0.793/0.779**, or **0.862/0.852**
+including the shared provider once. These figures still miss the minimum 0.50
+gate; whole-agent costs and unseen authoring tasks remain unmeasured. All earlier
+sources and observations are retained as distinct controls.
+
+Run `qualify.py --helper` for this source and
+`count.py --inferred --compact-core --helper-core --output /tmp/vive-counts.json`
+to count all qualified arms. Counting code and every listed input must be
+committed and unchanged; the record binds that counting revision separately
+from the execution revisions.

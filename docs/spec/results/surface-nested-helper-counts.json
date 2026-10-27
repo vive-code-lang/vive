@@ -1,0 +1,206 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "git_base": "7ab091b48ea83e379f94c3c7646e2ff60ce114cb",
+  "study": "two-owner-source-diagnostic",
+  "source_paths": {
+    "original_surface": "surface/tests/resources/nested/program.vive",
+    "minimal_surface": "surface/authoring/resources/nested/minimal.vive",
+    "handwritten_core": "surface/authoring/resources/nested/core.vive",
+    "shared_provider": "surface/tests/resources/nested/library.vive",
+    "inferred_surface": "surface/authoring/resources/nested/inferred.vive",
+    "reviewed_core": "surface/authoring/resources/nested/core-compact.vive",
+    "helper_core": "surface/authoring/resources/nested/core-helper.vive"
+  },
+  "tiktoken": "0.12.0",
+  "evidence": [
+    "docs/spec/results/surface-nested-authoring.json",
+    "docs/spec/results/surface-nested-owners.json",
+    "docs/spec/results/surface-nested-compact-core.json",
+    "docs/spec/results/surface-nested-inferred.json",
+    "docs/spec/results/surface-nested-helper-core.json"
+  ],
+  "counts": {
+    "cl100k_base": {
+      "tokens": {
+        "original_surface": 629,
+        "minimal_surface": 524,
+        "handwritten_core": 770,
+        "shared_provider": 319,
+        "inferred_surface": 506,
+        "reviewed_core": 740,
+        "helper_core": 638
+      },
+      "surface_core_ratio": {
+        "original_surface": 0.8168831168831169,
+        "minimal_surface": 0.6805194805194805,
+        "inferred_surface": 0.6571428571428571
+      },
+      "provider_inclusive_ratio": {
+        "original_surface": 0.8705234159779615,
+        "minimal_surface": 0.7741046831955923,
+        "inferred_surface": 0.7575757575757576
+      },
+      "provider_inclusive_tokens": {
+        "original_surface": 948,
+        "minimal_surface": 843,
+        "handwritten_core": 1089,
+        "inferred_surface": 825,
+        "reviewed_core": 1059,
+        "helper_core": 957
+      },
+      "surface_reviewed_core_ratio": {
+        "original_surface": 0.85,
+        "minimal_surface": 0.7081081081081081,
+        "inferred_surface": 0.6837837837837838
+      },
+      "reviewed_provider_inclusive_ratio": {
+        "original_surface": 0.8951841359773371,
+        "minimal_surface": 0.7960339943342776,
+        "inferred_surface": 0.7790368271954674
+      },
+      "surface_helper_core_ratio": {
+        "original_surface": 0.9858934169278997,
+        "minimal_surface": 0.8213166144200627,
+        "inferred_surface": 0.7931034482758621
+      },
+      "helper_provider_inclusive_ratio": {
+        "original_surface": 0.9905956112852664,
+        "minimal_surface": 0.8808777429467085,
+        "inferred_surface": 0.8620689655172413
+      }
+    },
+    "o200k_base": {
+      "tokens": {
+        "original_surface": 619,
+        "minimal_surface": 515,
+        "handwritten_core": 776,
+        "shared_provider": 315,
+        "inferred_surface": 497,
+        "reviewed_core": 745,
+        "helper_core": 638
+      },
+      "surface_core_ratio": {
+        "original_surface": 0.7976804123711341,
+        "minimal_surface": 0.663659793814433,
+        "inferred_surface": 0.6404639175257731
+      },
+      "provider_inclusive_ratio": {
+        "original_surface": 0.8560953253895509,
+        "minimal_surface": 0.7607699358386801,
+        "inferred_surface": 0.7442713107241063
+      },
+      "provider_inclusive_tokens": {
+        "original_surface": 934,
+        "minimal_surface": 830,
+        "handwritten_core": 1091,
+        "inferred_surface": 812,
+        "reviewed_core": 1060,
+        "helper_core": 953
+      },
+      "surface_reviewed_core_ratio": {
+        "original_surface": 0.8308724832214766,
+        "minimal_surface": 0.6912751677852349,
+        "inferred_surface": 0.6671140939597315
+      },
+      "reviewed_provider_inclusive_ratio": {
+        "original_surface": 0.8811320754716981,
+        "minimal_surface": 0.7830188679245284,
+        "inferred_surface": 0.7660377358490567
+      },
+      "surface_helper_core_ratio": {
+        "original_surface": 0.9702194357366771,
+        "minimal_surface": 0.8072100313479624,
+        "inferred_surface": 0.7789968652037618
+      },
+      "helper_provider_inclusive_ratio": {
+        "original_surface": 0.9800629590766002,
+        "minimal_surface": 0.8709338929695698,
+        "inferred_surface": 0.8520461699895068
+      }
+    }
+  },
+  "case_ids": [
+    "ordinary-0-distinct",
+    "ordinary-0-zero",
+    "ordinary-1-distinct",
+    "ordinary-1-zero",
+    "ordinary-2-distinct",
+    "ordinary-2-zero",
+    "ordinary-3-distinct",
+    "ordinary-3-zero",
+    "ordinary-4-distinct",
+    "ordinary-4-zero",
+    "ordinary-5-distinct",
+    "ordinary-5-zero",
+    "ordinary-6-distinct",
+    "ordinary-6-zero",
+    "ordinary-7-distinct",
+    "ordinary-7-zero",
+    "valid-flow-1",
+    "valid-flow-2",
+    "valid-flow-3",
+    "valid-flow-4",
+    "flow-guard",
+    "value-guard",
+    "transport-upper",
+    "outer-open-error-0",
+    "outer-open-error-9",
+    "inner-open-error",
+    "inner-open-and-close-9",
+    "inner-open-and-close-0",
+    "invalid-outer-open-payload",
+    "invalid-inner-open-payload",
+    "trap-flow-1",
+    "trap-flow-2",
+    "trap-flow-3",
+    "trap-flow-4",
+    "trap-both-finalizers-refuse",
+    "trap-finalizer-payloads-are-not-reguarded",
+    "invalid-inner-close-err",
+    "invalid-inner-close-ok",
+    "invalid-outer-close-err",
+    "invalid-outer-close-ok",
+    "invalid-read-success",
+    "invalid-read-refusal"
+  ],
+  "minimum_gate_established": false,
+  "held_out": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "One visible development task with 42 literal histories; no universal equivalence or S3 acceptance.",
+    "Complete source, comments, contracts and combiner bodies are counted; no generated Core denominator.",
+    "Both simplified clients merge equivalent branches and omit the original statically false loop/helper.",
+    "Shared provider setup is included once per treatment; no uncounted prelude or unlimited amortization.",
+    "Historical original Surface and current treatments retain distinct execution/tool revisions.",
+    "Teaching, queries, diagnostics, repairs, runtime performance and complete binary size are unmeasured."
+  ],
+  "counting_provenance": {
+    "commit": "7ab091b48ea83e379f94c3c7646e2ff60ce114cb",
+    "tracked_inputs_clean": true,
+    "inputs": [
+      "docs/spec/results/surface-nested-authoring.json",
+      "docs/spec/results/surface-nested-compact-core.json",
+      "docs/spec/results/surface-nested-helper-core.json",
+      "docs/spec/results/surface-nested-inferred.json",
+      "docs/spec/results/surface-nested-owners.json",
+      "scripts/spec_evidence.py",
+      "surface/authoring/resources/nested/core-compact.vive",
+      "surface/authoring/resources/nested/core-helper.vive",
+      "surface/authoring/resources/nested/core.vive",
+      "surface/authoring/resources/nested/count.py",
+      "surface/authoring/resources/nested/evidence.py",
+      "surface/authoring/resources/nested/inferred.vive",
+      "surface/authoring/resources/nested/minimal.vive",
+      "surface/tests/resources/nested/cases.json",
+      "surface/tests/resources/nested/library.vive",
+      "surface/tests/resources/nested/program.vive",
+      "surface/tests/resources/nested/rejections.json"
+    ],
+    "selection": {
+      "inferred": true,
+      "compact_core": true,
+      "helper_core": true
+    },
+    "scope": "Counting tools and listed inputs only; execution revisions remain in their original records."
+  }
+}
