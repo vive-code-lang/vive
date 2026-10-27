@@ -160,3 +160,22 @@ Lost custody must reject admission; swallowing a trap must admit but fail the
 behavior oracle even though finalization count and event order still agree.
 Retained evidence joins IDs, inputs, outputs and traces, including later and
 post-merge runs. Original evidence is never relabeled as a newer Core build.
+
+## Submission uncertainty and local ticket custody
+
+The [commit-ticket corpus](tests/resources/commit-ticket/README.md) composes
+S-OWNER-002/004 without extending source semantics. Its twenty cases were frozen
+at `893aebb` before the provider and harness. Run its `replay.py` with the pinned
+Lake, each C compiler and fresh artifact/report paths. Each compiler must pass
+40 reference and 120 native observations, five source refusals and four authority
+refusals. Preserve the two admitted edit controls and exact external state.
+
+Submission attempt, external commitment and acknowledgement are separate events.
+Local release must preserve the effect even when the source returns `Unknown(0)`
+or traps after submission. Before submission a trap aborts the transaction; after
+submission it releases the new tracking ticket. Two identical Unknown outcomes
+have different external completion states. A provider reset can preserve every
+source result and local cleanup count, so the independent native observer must
+check that state too. This is a deterministic protocol, not a database recovery
+or network/crash proof. [Evidence](../docs/spec/results/surface-commit-ticket.json)
+keeps original and post-merge tool bases separate; unit checks reject corrupt rows.

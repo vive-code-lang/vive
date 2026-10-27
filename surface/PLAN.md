@@ -325,3 +325,21 @@ may leave an operation unresolved even when the same owner returns. Model any
 library-specific completion uncertainty explicitly; a retained owner does not
 imply rollback, safe automatic retry or unchanged remote state. Preserve this
 boundary in the next independent policy corpus.
+
+### Explicit uncertainty composes with owner helpers
+
+The [ticket corpus](tests/resources/commit-ticket/README.md) now exercises an
+independent second policy using existing transitions and private `edit` helpers.
+A transaction is consumed into a local tracking ticket on submission; external
+commitment and acknowledgement remain distinct. Optional resolution is explicit,
+known success does not poll again, and release never implies rollback. Twenty
+frozen cases pass both emitters and compilers, with separate source/provider edits
+that settle custody but lose uncertainty or external state. No new language rule
+was necessary; this is bounded protocol evidence, not distributed recovery.
+
+Next evaluate the authoring cost of the full policy and binding surface before
+adding shorthand. Keep honest negative measurements: the prior one-task nested
+helper source is 415 tokens versus 329 direct. General reusable contracts must
+remove repetition across actual tasks rather than merely moving it to hidden
+helpers. Consuming private bodies, multiple owners, loans and cancellation still
+need separately frozen obligations and tests.

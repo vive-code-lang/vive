@@ -192,3 +192,14 @@ replay both emission strategies/compilers without changing expected observations
 No actual database, asynchronous or distributed recovery guarantee is claimed.
 Core tools remain built at `67f4b3b`; reconcile Jeff's separate 186-path inventory
 update when publishing, preserving S-OWNER-004 and his source review.
+
+The ticket provider/harness is committed at `b22e97f`, original evidence at
+`8947ca1`. Both original `a0afab0` tools and rebuilt `f84bb6c` tools through the
+named-slot checker release `3865a52` pass 40 reference/120 native observations
+per compiler, all five source/four grant refusals and two admitted edit controls.
+The original final-control filename collision was a harness defect; separate
+paths fixed it and every frozen expectation remains unchanged. 123 unit groups
+pass, including ticket evidence corruption checks. No compiler source change was
+required. Publish and give DefraLens the exact source-only `893aebb` link, then
+continue the next authoring/resource slice. Paired specs preserve D22/C21 and
+Jeff's current 186-source/63-fixture review.

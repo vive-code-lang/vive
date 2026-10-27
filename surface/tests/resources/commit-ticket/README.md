@@ -67,3 +67,6 @@ emitted C in the final control. Separate filenames fixed that harness error; ful
 replays then passed without changing source or literal expectations. Actual Git
 and tool-build provenance belongs in the retained reports. These checks add no
 new language semantics or general native proof.
+
+[Retained observations](../../../../docs/spec/results/surface-commit-ticket.json)
+are joined to every literal case, profile and refusal in the unit evidence check.
