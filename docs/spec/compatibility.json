@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.17",
+  "edition": "0.1-draft.18",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 16,
-  "core_reviewed_commit": "546bcb0b6e7fb2acaf9f367ee403e7b966256b72",
+  "contract_revision": 17,
+  "core_reviewed_commit": "2b0de086525f0bc47712ed31982eecf8e249d5ee",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -99,7 +99,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -165,7 +165,7 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "scalar-0-subset",
-      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked body graph",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -180,7 +180,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",

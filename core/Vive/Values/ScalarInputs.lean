@@ -12,10 +12,48 @@ def keeps (i : Nat) : Instr → Bool
   | .step op .. => untouched i op
   | _ => true
 
-def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
+def eligible (callee : CheckedProc) (i : Nat) : Bool :=
   callee.decl.foreignSymbol.isNone &&
-    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar) &&
-    callee.code.all (keeps i)
+    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
+
+def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
+  eligible callee i && callee.code.all (keeps i)
+
+abbrev Formal := String × Nat
+
+def permits (formals : List Formal) (i : Nat) : Instr → Bool
+  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
+      a != i || (formals.contains (name,j) && !windows.any (·.position == j))
+  | instr => keeps i instr
+
+def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
+  (p.procs.find? (·.decl.name == key.1)).any fun proc =>
+    eligible proc key.2 && proc.code.all (permits formals key.2)
+
+/-- Only visit parameters reached by forwarding this actual. Every queued
+    parameter is distinct. The program's formal count bounds the search
+    even for mutually recursive procedures. -/
+private def collect (p : Checked) : Nat → List Formal → List Formal → List Formal
+  | 0, _, seen | _ + 1, [], seen => seen
+  | fuel + 1, key :: todo, seen =>
+    let seen := key :: seen
+    let pending := (p.procs.find? (·.decl.name == key.1)).elim todo fun proc =>
+      proc.code.foldl (init := todo) fun todo instr => match instr with
+        | .step (.call name _ args _) .. =>
+          args.zipIdx.foldl (init := todo) fun todo (a,j) =>
+            if a == key.2 && !seen.contains (name,j) && !todo.contains (name,j)
+            then (name,j) :: todo else todo
+        | _ => todo
+    collect p fuel pending seen
+
+def forwardingPlan (p : Checked) (key : Formal) :=
+  collect p (p.procs.foldl (fun n proc => n + proc.decl.args.length) 0) [key] []
+
+def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+  readOnly callee i || Id.run do
+    let key := (callee.decl.name,i)
+    let formals := forwardingPlan p key
+    return formals.contains key && formals.all (validates p formals)
 
 private def literalSlot (value : UInt64) := s!"(call word {value})"
 
@@ -54,8 +92,8 @@ def expandLiterals (d : Proc) : Result Proc := do
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
-private def requireReadOnly (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
-  if readOnly target position then .ok ()
+private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
+  if preserves p target position then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
 
 /-- Repeated positions and literals have no separate caller places available
@@ -71,6 +109,6 @@ def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) :
     let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
     for (slot, position) in selected do
       let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
-      problemAt caller.decl.body[pc]!.location (requireReadOnly target position what)
+      problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
 
 end Vive.Values.ScalarInputs

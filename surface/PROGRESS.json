@@ -27,7 +27,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "546bcb0b6e7fb2acaf9f367ee403e7b966256b72",
+  "reviewed_core_revision": "2b0de086525f0bc47712ed31982eecf8e249d5ee",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Core also has a separate experimental nominal owning-host path with synchronous shared bytes; its Surface connector, richer typed-storage values, Rust-host views and traversal connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -197,15 +197,15 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.17",
-    "contract_revision": 16,
+    "edition": "0.1-draft.18",
+    "contract_revision": 17,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 with bounded scalar Result and nominal named-outcome construction, forwarding, local copies and exhaustive matching; broader S0/resource/host-view/traversal connectors pending",
-    "reviewed_core_revision": "546bcb0b6e7fb2acaf9f367ee403e7b966256b72",
+    "reviewed_core_revision": "2b0de086525f0bc47712ed31982eecf8e249d5ee",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
