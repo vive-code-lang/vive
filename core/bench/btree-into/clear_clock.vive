@@ -1,0 +1,153 @@
+import ../btree-bounds/bounds.vive
+
+# Modes 0–5 build only, clear once, refill once, refill four times, refill a
+# fragmented tree twice, or clear four times with a small refill. Adding 8
+# selects ordered disposal plus fresh init. Adding 16 selects capacity reuse.
+private proc clear_plan in n:word mode:word fresh?:word rounds?:word prune?:word refill?:word ok = fresh rounds prune refill err =
+  locals kind:word
+  divmod fresh kind mode 8 else bad
+  set refill n
+  set rounds 1
+  select.eq prune kind 4 1 0
+  eq kind 0 -> baseline clear_once
+baseline:
+  set rounds 0
+  return ok
+clear_once:
+  eq kind 1 -> no_refill repeated
+no_refill:
+  set refill 0
+  return ok
+repeated:
+  eq kind 3 -> four fragmented
+fragmented:
+  eq kind 4 -> two small
+two:
+  set rounds 2
+  return ok
+small:
+  eq kind 5 -> partial done
+partial:
+  shr refill n 4
+four:
+  set rounds 4
+done:
+  return ok
+bad:
+  return err
+end
+
+private proc map_dispose in tree:BTreeMap<word,owner> ok - err -
+  locals iter:BTreeIntoIter<word,owner>
+  call btree_into_iter<word,owner> tree iter else bad
+  call btree_into_drop<word,owner> iter ?
+  return ok
+bad:
+  drop tree
+  return err
+end
+
+proc map_clear_run in n:word mode:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> fresh:word rounds:word prune:word refill:word order:word cap:word i:word r:word key:word size:word h:word data:owner
+  call clear_plan n mode fresh rounds prune refill ?
+  set order 1
+  call bounds_map_fixture n order prune tree ?
+  set h 7
+  set r 0
+round:
+  call btree_len<word,owner> tree size else bad_tree
+  mul h h 33
+  add h h size
+  drop size
+  lt r rounds else finish
+  eq fresh 0 -> clear policy
+policy:
+  eq fresh 1 -> reinit reuse
+clear:
+  call btree_clear<word,owner> tree -> refill_start bad_tree
+reuse:
+  call btree_clear_reuse<word,owner> tree -> refill_start bad_tree
+reinit:
+  call map_dispose tree ?
+  set cap 4
+  call btree_init<word,owner> tree cap ?
+refill_start:
+  set i 0
+fill:
+  lt i refill else next
+  mul key r 65537
+  add key key refill
+  sub key key i
+  call borrow_pair key data else bad_tree
+  call btree_try_insert<word,owner> tree key data else bad_data
+  add i i 1
+  jump fill
+next:
+  add r r 1
+  jump round
+finish:
+  call map_dispose tree ?
+  set result h
+  return ok
+bad_data:
+  drop data
+bad_tree:
+  drop tree
+  return err
+end
+
+private proc set_dispose in tree:BTreeSet<word> ok - err -
+  locals iter:BTreeSetIntoIter<word>
+  call btree_set_into_iter<word> tree iter else bad
+  call btree_set_into_drop<word> iter ?
+  return ok
+bad:
+  drop tree
+  return err
+end
+
+proc set_clear_run in n:word mode:word result?:word ok = result err =
+  locals tree:BTreeSet<word> fresh:word rounds:word prune:word refill:word order:word cap:word i:word r:word key:word size:word h:word
+  call clear_plan n mode fresh rounds prune refill ?
+  set order 1
+  call bounds_set_fixture n order prune tree ?
+  set h 7
+  set r 0
+round:
+  call btree_set_len<word> tree size else bad_tree
+  mul h h 33
+  add h h size
+  drop size
+  lt r rounds else finish
+  eq fresh 0 -> clear policy
+policy:
+  eq fresh 1 -> reinit reuse
+clear:
+  call btree_set_clear<word> tree -> refill_start bad_tree
+reuse:
+  call btree_set_clear_reuse<word> tree -> refill_start bad_tree
+reinit:
+  call set_dispose tree ?
+  set cap 4
+  call btree_set_init<word> tree cap ?
+refill_start:
+  set i 0
+fill:
+  lt i refill else next
+  mul key r 65537
+  add key key refill
+  sub key key i
+  call btree_set_try_insert<word> tree key else bad_tree
+  add i i 1
+  jump fill
+next:
+  add r r 1
+  jump round
+finish:
+  call set_dispose tree ?
+  set result h
+  return ok
+bad_tree:
+  drop tree
+  return err
+end
