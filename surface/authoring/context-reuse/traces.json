@@ -1,0 +1,32 @@
+{
+  "status": "frozen-before-packet-counter",
+  "source_study": "docs/spec/results/surface-static-forwarding-counts.json",
+  "arms": ["direct-name", "surface-flat", "core-selected-modular", "core-selected-flat"],
+  "traces": [
+    {"id":"cold-single","segments":[{"reset":true,"version":0,"clients":[1]}]},
+    {"id":"warm-eight","segments":[{"reset":true,"version":0,"clients":[1,2,3,4,5,6,7,8]}]},
+    {"id":"eight-cold-sessions","segments":[
+      {"reset":true,"version":0,"clients":[1]},
+      {"reset":true,"version":0,"clients":[2]},
+      {"reset":true,"version":0,"clients":[3]},
+      {"reset":true,"version":0,"clients":[4]},
+      {"reset":true,"version":0,"clients":[5]},
+      {"reset":true,"version":0,"clients":[6]},
+      {"reset":true,"version":0,"clients":[7]},
+      {"reset":true,"version":0,"clients":[8]}
+    ]},
+    {"id":"shared-body-edit","segments":[
+      {"reset":true,"version":0,"clients":[1,2,3,4]},
+      {"reset":false,"version":1,"clients":[5,6,7,8]}
+    ]},
+    {"id":"context-loss","segments":[
+      {"reset":true,"version":0,"clients":[1,2,3,4]},
+      {"reset":true,"version":0,"clients":[5,6,7,8]}
+    ]}
+  ],
+  "edits": {
+    "surface": ["return Both(primary,cleanup);", "return Both(cleanup,primary);"],
+    "core": ["  select.eq second flags 3 cleanup 0", "  select.eq first flags 3 cleanup first\n  select.eq second flags 3 primary 0"]
+  },
+  "negative_controls": ["wrong-base", "omitted-changed-dependency", "missing-required-file"]
+}

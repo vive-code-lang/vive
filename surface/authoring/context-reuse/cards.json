@@ -1,0 +1,17 @@
+{
+  "snapshot": {
+    "instruction": "Read-only source snapshots. Request entries by filename. The response gives revision and files. Revision is the Git blob ID of the exact sorted file map. No compiler, provider, behavior summary or working-tree edit is certified. Forget prior views when context is lost.",
+    "request": {"read": ["ENTRY_FILENAME"]},
+    "response": {"revision": "GIT_BLOB_ID", "files": {"RELATIVE_PATH": "UTF8_SOURCE"}}
+  },
+  "delta": {
+    "instruction": "Read-only source views. Request an entry and the revision of your acknowledged previous view, or null when unknown. A null base gets every file. Otherwise files contains added or changed files and removed lists paths leaving the view. Apply only to the in-memory view, never the working tree. Reject a mismatched base. The reconstructed map must match the response Git blob revision. A producer cache does not prove that you remember a body. Reset to null after context loss. No compiler, provider or behavior summary is certified.",
+    "request": {"read": ["ENTRY_FILENAME"], "since": "GIT_BLOB_ID_OR_NULL"},
+    "response": {"base": "GIT_BLOB_ID_OR_NULL", "revision": "GIT_BLOB_ID", "files": {"RELATIVE_PATH": "UTF8_SOURCE"}, "removed": ["RELATIVE_PATH"]}
+  },
+  "patch": {
+    "instruction": "Read-only source views. Request an entry and the revision of your acknowledged previous view, or null. A null base gets a full files map. Otherwise apply the Git patch only to a temporary copy of that view using git apply -p2, never to the working tree. Reject mismatched bases and verify the reconstructed Git blob revision. Lost context requires null and a full resend. No compiler, provider or behavior summary is certified.",
+    "request": {"read": ["ENTRY_FILENAME"], "since": "GIT_BLOB_ID_OR_NULL"},
+    "response": {"base": "GIT_BLOB_ID_OR_NULL", "revision": "GIT_BLOB_ID", "patch": "GIT_DIFF_OR_NULL", "files": "FULL_MAP_ON_NULL_BASE"}
+  }
+}
