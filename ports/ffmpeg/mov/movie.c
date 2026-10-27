@@ -161,6 +161,39 @@ static bool edits(struct MovFile *m,struct MovTrack *t)
     return true;
 }
 
+static bool audio_edit(struct MovFile *m, struct MovTrack *t, size_t begin)
+{
+    uint64_t preroll, limit, skip = 0;
+    if (!vive_mov_aac_edit_bounds(t->media_start, t->edit_duration, t->scale, &preroll, &limit)) return false;
+    size_t used = begin;
+    bool presented = false;
+    t->audio_seek_offset = -1-t->empty_ticks;
+    for (size_t i = begin; i < m->packets; ++i) {
+        struct MovPacket p = m->packet[i];
+        bool final = i+1 == m->packets;
+        uint64_t duration = final ? t->edit_duration : (uint64_t)(m->packet[i+1].dts-p.dts);
+        uint64_t keep, discard, leading, last;
+        if (!vive_mov_aac_edit_sample((uint64_t)p.pts, duration, t->media_start, limit, preroll, final,
+                                      &keep, &discard, &leading, &last)) return false;
+        if (!keep) continue;
+        p.discard = discard;
+        if (!discard && p.pts >= t->media_start && t->audio_seek_offset < 0)
+            t->audio_seek_offset = p.pts-t->media_start;
+        if (!presented) {
+            skip += leading;
+            presented = !discard;
+        }
+        m->packet[used++] = p;
+        if (last) break;
+    }
+    m->packets = used;
+    if (used != begin) m->packet[begin].skip_start = skip;
+    if (!presented)
+        for (size_t i = begin; i < used; ++i)
+            m->packet[i].dts = m->packet[i].pts = t->media_start;
+    return true;
+}
+
 static bool classic(struct MovFile *m,size_t st)
 {
     struct MovTrack *t=&m->track[st];
@@ -203,6 +236,7 @@ static bool classic(struct MovFile *m,size_t st)
         }
     }
     if (sample!=count || map+1!=maps || times.left || times.i!=times.count || comp.left || comp.i!=comp.count || sync_index!=syncs) return false;
+    if (t->codec == MOV_AAC && t->edit_count && !audio_edit(m, t, begin)) return false;
     int64_t start=t->empty_ticks-t->media_start;
     for (size_t i=begin;i<m->packets;++i) {
         struct MovPacket *p=&m->packet[i];
@@ -211,11 +245,6 @@ static bool classic(struct MovFile *m,size_t st)
         p->dts+=start;p->pts+=start;
         if (p->dts<INT64_MIN+t->shift) return false;
         p->dts-=t->shift;
-        if (t->codec==MOV_AAC && t->edit_count && p->pts<t->empty_ticks) {
-            uint64_t skip=(uint64_t)t->empty_ticks-(uint64_t)p->pts;
-            if (i==begin) p->skip_start=skip;
-            p->discard=skip>=p->duration;
-        }
     }
     t->fragment_clock=dts;
     return true;
