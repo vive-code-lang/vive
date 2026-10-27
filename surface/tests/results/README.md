@@ -28,3 +28,7 @@ python3 surface/tests/results/replay.py --suite forwarded --cc clang --lake /pat
 ```
 
 The [forwarding run summary](../../../docs/spec/results/surface-forwarding.json) records Clang and GCC runs, each with 334 reference and 1,002 native observations, plus mutation/edit controls. Source-contract tests reject mismatched nominal payloads, arity/type errors, recursion, excess depth, incomplete returns and Result calls in unsupported positions. The combined operation/cleanup policy cases in the [resource corpus](../resources/README.md) remain a separate future connector.
+
+## Matching corpus, frozen before implementation
+
+`matched.vive` and `matching_oracle.py` define 225 callable inputs and 16 standalone scalar cases for exhaustive `match helper(args) { Ok(value) => { ... } Err(error) => { ... } }`. They cover recovery and remapping, selected-arm traps, fallthrough assignment, nesting, loops, Boolean payloads, discarded scalar payloads and a scalar-returning client. Expectations import no compiler and read no generated source. This is a planned bounded extension; the frozen cases alone do not claim compiler support.

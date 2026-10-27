@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "cleanup-policy-control-verified",
+  "phase": "result-matching-in-progress",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -271,29 +271,29 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified",
-    "base_commit": "c0846cf",
+    "status": "in-progress",
+    "base_commit": "80400ba",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/resources/",
-      "surface/PROGRESS.json",
-      "resource evidence documentation"
+      "surface/compiler/",
+      "surface/tests/results/",
+      "surface/tests/test_matching*",
+      "paired specifications"
     ],
-    "step": "Combined error policy checked through a hand-authored Core provider/client",
+    "step": "Freeze 225 callable and 16 standalone match expectations before implementation",
     "verified_this_checkpoint": [
-      "Eight frozen cases: read-only, cleanup-only and combined errors including zero payloads",
-      "Clang and GCC each passed eight reference and 24 native observations at O0/O2/ASan+UBSan",
-      "Three custody rejection controls; four admitted policy mutations detected"
+      "Two independent oracle anchor/corpus groups passed"
     ],
     "remaining": [
-      "Freeze independent Result consumption/matching cases before frontend implementation",
-      "Connect bounded Surface cleanup using the reviewed explicit error policy; keep both failures and every owner"
+      "Implement exhaustive direct-call Result matching with arm-local scalar bindings",
+      "Replay inline/shared callable and standalone Core/reference/native paths",
+      "Preserve earlier constructor, forwarding and scalar controls",
+      "Update paired specs and publish the verified implementation"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/resources/README.md",
-      "cat surface/spec/grammar.ebnf",
-      "python3 surface/tests/resources/cleanup_replay.py --lake /path/to/core-pinned/lake --artifacts /tmp/vive-cleanup-new --report /tmp/vive-cleanup-new.json"
+      "cat surface/tests/results/matched.vive",
+      "python3 -m unittest discover -s surface/tests -p test_matching_oracle.py"
     ],
     "continue_after_checkpoint": true
   },

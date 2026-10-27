@@ -1,0 +1,120 @@
+module matched;
+domain N = 0..10;
+domain Error = 20..21;
+domain Small = 0..3;
+
+choose(n:N) -> Result[N,Error] {
+    if n == 0 { return Err(20); }
+    return Ok(n);
+}
+flag_choice(flag:Bool) -> Result[Bool,Bool] {
+    if flag { return Ok(false); }
+    return Err(false);
+}
+zero() -> Result[N,Error] { return Err(20); }
+trapping(n:N) -> Result[N,Error] { return Ok(n + 1); }
+
+pub arg_trap(n:N) -> Result[N,Error] {
+    match choose(n + 1) {
+        Ok(v) => { return Ok(v); }
+        Err(_) => { return Ok(0); }
+    }
+}
+pub callee_trap(n:N) -> Result[N,Error] {
+    match trapping(n) {
+        Ok(v) => { return Ok(v); }
+        Err(_) => { return Ok(0); }
+    }
+}
+
+pub route(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => { return Ok(v); }
+        Err(e) => { return Err(e); }
+    }
+}
+pub recover(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Err(e) => { return Ok(3); }
+        Ok(v) => { return Ok(v); }
+    }
+}
+pub remap(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => { return Ok(v); }
+        Err(e) => { return Err(21); }
+    }
+}
+pub increment(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => { return Ok(v + 1); }
+        Err(e) => { return Err(e); }
+    }
+}
+pub else_trap(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => { return Ok(v); }
+        Err(e) => { x := Small(e); return Ok(N(x)); }
+    }
+}
+pub ok_trap(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => { return Ok(v + 10); }
+        Err(e) => { return Err(e); }
+    }
+}
+pub fallthrough(n:N) -> Result[N,Error] {
+    out:N := 0;
+    match choose(n) {
+        Ok(v) => { out = v; }
+        Err(e) => { out = 7; }
+    }
+    return Ok(out + 1);
+}
+pub nested(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(v) => {
+            match choose(v - 1) {
+                Ok(w) => { return Ok(w); }
+                Err(e) => { return Err(21); }
+            }
+        }
+        Err(e) => { return Err(e); }
+    }
+}
+pub looped(n:N) -> Result[N,Error] {
+    i:N := 0;
+    while i < n {
+        i = i + 1;
+        match choose(i) {
+            Ok(v) => { if v == 3 { break; } continue; }
+            Err(e) => { return Err(e); }
+        }
+    }
+    return Ok(i);
+}
+pub bool_match(flag:Bool) -> Result[N,Error] {
+    match flag_choice(flag) {
+        Ok(v) => { if v { return Ok(1); } return Ok(2); }
+        Err(e) => { if e { return Err(21); } return Err(20); }
+    }
+}
+pub discard(n:N) -> Result[N,Error] {
+    match choose(n) {
+        Ok(_) => { return Ok(5); }
+        Err(_) => { return Ok(7); }
+    }
+}
+pub scalar(n:N) -> N {
+    match choose(n) {
+        Ok(v) => { return v; }
+        Err(_) => { return 3; }
+    }
+}
+pub scalarwrap(n:N) -> Result[N,Error] { return Ok(scalar(n)); }
+pub constant() -> Result[N,Error] {
+    match zero() {
+        Ok(v) => { return Ok(v); }
+        Err(e) => { return Err(e); }
+    }
+}
