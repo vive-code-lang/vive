@@ -53,17 +53,17 @@ private proc packed_field in src:bytes field?:Field ok = field err =
   bytes.len size src
   call packed_from src zero size text else refused
   slots.init texts 1 else release
-  slots.put texts 0 text else broken
+  slots.put texts 0 text else release_slots
   set tag 3
   set number 0
   pack field tag number texts
   return ok
+release_slots:
+  drop texts
 release:
   drop text
 refused:
   return err
-broken:
-  fault
 end
 
 proc field_text in src:bytes limit:word field?:Field ok = field err =
