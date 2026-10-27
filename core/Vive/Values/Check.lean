@@ -1,4 +1,5 @@
 import Vive.Values.Syntax
+import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
 import Vive.Values.Loans
@@ -213,9 +214,9 @@ def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
   | .mutbytes => (actual matches .mutbytes)
   | _ => actual == formal
 
-/-- Only read-only byte formals may repeat a slot within one call. -/
+/-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool
-  | .bytes => false
+  | .bytes | .word | .fp _ => false
   | _ => true
 
 private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
@@ -227,7 +228,7 @@ def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Resul
   else checkCallType d i formal
 
 /-- The concrete invocation checker grants only the formal's permission, and
-    only a read-only byte formal may share a repeated actual. -/
+    an owning or exclusive whole-view formal cannot share a repeated actual. -/
 theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
     (ok : checkCallArg d indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
@@ -282,10 +283,10 @@ structure WindowActual where
   formal : Ty
   window : Option CallWindow
 
-/-- Distinct arguments of the same slot may coexist only as shared reads or
-    as byte views whose literal half-open intervals cannot overlap. -/
+/-- Repeated byte views must share read access or have disjoint literal bounds.
+    The body check separately certifies repeated scalar inputs. -/
 def WindowActual.compatible (a b : WindowActual) : Bool :=
-  a.slot != b.slot || (a.formal.isByteView && b.formal.isByteView &&
+  a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
     ((a.formal == .bytes && b.formal == .bytes) || literalWindowsApart a.window b.window))
 
 def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
@@ -298,13 +299,15 @@ theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
   · exact h
   · simp [checkWindowArgs, h, bind, Except.bind] at ok
 
-/-- Narrowing byte arguments never permits a repeated scalar, owner or nominal slot. -/
+/-- An owning or reference actual stays unique even in a windowed call. -/
 theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
-    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false) : a.slot ≠ b.slot := by
+    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
+    (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
   intro same
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
-  rcases other with h | h <;> simp [WindowActual.compatible, same, h] at allowed
+  rcases other with h | h <;> rcases nonScalar with n | n <;>
+    simp [WindowActual.compatible, same, h, n] at allowed
 
 /-- A projected actual still occupies its original slot for call compatibility;
     its scalar bounds are read before any actual is transferred. -/
@@ -783,6 +786,7 @@ def check (p : Program) : Result Checked := do
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome then
       return { decl := d, code := #[], unwind := #[] : CheckedProc }
+    let d ← ScalarInputs.expandLiterals d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := expandRefusals d
     let mut code := #[]
@@ -791,6 +795,8 @@ def check (p : Program) : Result Checked := do
     let unwind ← checkFlow p d code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
+  for (caller, source) in procs.zip p.procs do
+    ScalarInputs.checkCalls checked caller source.slots.length
   finiteNativeInstantiations checked
   checkDisposal checked
   checkTables checked

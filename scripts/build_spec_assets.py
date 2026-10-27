@@ -3,15 +3,17 @@
 from pathlib import Path
 import html
 from io import BytesIO
+from build_theme import THEME
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets/spec'
 
 
 def svg(title, description, body, height=300):
+    t = THEME['light']
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 {height}" role="img" aria-labelledby="title desc">
 <title id="title">{html.escape(title)}</title><desc id="desc">{html.escape(description)}</desc>
-<style>text{{font-family:sans-serif}}.canvas{{fill:#fffbee}}.panel{{fill:#e9eddf;stroke:#cbd4bd}}.ink{{fill:#193733}}.muted{{fill:#47665b}}.accent{{fill:#f6ad39}}.edge{{stroke:#47665b;fill:none;stroke-width:2}}</style>
+<style>text{{font-family:sans-serif}}.canvas{{fill:{t['surface']}}}.panel{{fill:{t['wash']};stroke:{t['line']}}}.ink{{fill:{t['text']}}}.muted{{fill:{t['muted']}}}.accent{{fill:{t['primary']}}}.edge{{stroke:{t['muted']};fill:none;stroke-width:2}}</style>
 <rect class="canvas" width="1000" height="{height}" rx="12"/>{body}</svg>\n'''
 
 
@@ -52,7 +54,7 @@ def build():
     face.save(font_data)
     font = ImageFont.truetype(BytesIO(font_data.getvalue()), 26)
     small = ImageFont.truetype(BytesIO(font_data.getvalue()), 18)
-    palettes = {'light':('#fffbee','#193733','#47665b','#e9eddf','#cbd4bd'), 'dark':('#1b3c34','#fff5dd','#b4cfbe','#22463b','#3f6557')}
+    palettes = {mode:tuple(THEME[mode][role] for role in ('surface','text','muted','wash','line')) for mode in ('light','dark')}
     for theme,(canvas,ink,muted,panel,border) in palettes.items():
         frames=[]
         labels=['Surface','Elaborate','Core','Admit','Execute']
@@ -66,7 +68,7 @@ def build():
                 if i<4:draw.line((x+159,105,x+192,105),fill=muted,width=2)
             phase=frame/47
             x=45+phase*880
-            draw.ellipse((x-6,159,x+6,171),fill='#f6ad39')
+            draw.ellipse((x-6,159,x+6,171),fill=THEME[theme]['primary'])
             draw.text((30,204),'Conceptual pipeline. Not a recording of an implemented Surface compiler.',font=small,fill=muted)
             frames.append(image)
         poster=frames[0]

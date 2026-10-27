@@ -1,9 +1,7 @@
+@import url("../theme.css");
 @font-face{font-family:SpecDisplay;src:url('../fonts/bricolage.woff2') format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:SpecBody;src:url('../fonts/source-sans.woff2') format('woff2');font-weight:200 900;font-display:swap}
 @font-face{font-family:SpecCode;src:url('../fonts/source-code.woff2') format('woff2');font-weight:200 900;font-display:swap}
-:root{color-scheme:light;--canvas:#fff5dd;--paper:#fffbee;--ink:#193733;--muted:#47665b;--link:#216452;--line:#cbd4bd;--wash:#e9eddf;--code:#e8eddf;--gold:#f6ad39;--focus:#216452;--header:rgba(255,245,221,.97);--ease:cubic-bezier(.22,1,.36,1)}
-:root[data-theme=dark]{color-scheme:dark;--canvas:#142b26;--paper:#1b3c34;--ink:#fff5dd;--muted:#b4cfbe;--link:#f4be59;--line:#3f6557;--wash:#22463b;--code:#0e211c;--gold:#f4be59;--focus:#f4be59;--header:rgba(20,43,38,.97)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--canvas:#142b26;--paper:#1b3c34;--ink:#fff5dd;--muted:#b4cfbe;--link:#f4be59;--line:#3f6557;--wash:#22463b;--code:#0e211c;--gold:#f4be59;--focus:#f4be59;--header:rgba(20,43,38,.97)}}
 *{box-sizing:border-box}
 html{scroll-padding-top:6rem}
 body{margin:0;background:var(--canvas);color:var(--ink);font:18px/1.68 SpecBody,sans-serif;font-kerning:normal}

@@ -10,6 +10,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from vive_brand import COLORS as C,mark,svg,MOTION
+from build_theme import THEME
 
 ROOT=Path(__file__).resolve().parents[1]
 ASSETS=ROOT/'assets'
@@ -55,7 +56,8 @@ def save(relative,width,height,body,title,exports=None,description=None):
 
 
 def colors(theme):
-    return (C['paper'],C['ink'],C['red'],C['slate'],C['rule']) if theme=='light' else (C['night'],C['white'],C['coral'],'#b4cfbe','#426054')
+    roles=THEME[theme]
+    return tuple(roles[key] for key in ('canvas','text','accent','muted','line'))
 
 
 def logo(kind,ink,accent):
@@ -112,7 +114,7 @@ def main():
             base_w,base_h=(64,64) if kind=='mark' else (w,h)
             outputs=[(f'brand/logo/{kind}-{variant}@{scale}x.png',base_w*scale,base_h*scale) for scale in [1,2,3]]
             save(f'logo/{kind}-{variant}.svg',w,h,body,f'Vive {kind}, {variant}',outputs)
-    adaptive='<style>:root{--vive-ink:#193733;--vive-accent:#f6ad39}@media(prefers-color-scheme:dark){:root{--vive-ink:#fff5dd;--vive-accent:#f6ad39}}</style>'
+    adaptive=f'<style>:root{{--vive-ink:{C["ink"]};--vive-accent:{C["gold"]}}}@media(prefers-color-scheme:dark){{:root{{--vive-ink:{C["white"]};--vive-accent:{THEME["dark"]["primary"]}}}}}</style>'
     save('logo/vive.svg',96,96,adaptive+mark(12,12,72,'var(--vive-ink)','var(--vive-accent)'), 'Vive adaptive mark')
     save('icons/favicon.svg',64,64,adaptive+mark(5,5,54,'var(--vive-ink)','var(--vive-accent)',micro=True),'Vive favicon')
     for size in [16,32,48]:
@@ -125,9 +127,8 @@ def main():
     for theme in ['light','dark']:
         bg,ink,accent,_,_=colors(theme)
         save(f'animations/vive-mark-{theme}.svg',256,256,MOTION+f'<rect width="256" height="256" fill="{bg}"/>'+mark(32,32,192,ink,accent),f'Vive animated mark, {theme}')
-        save(f'readme/vive-readme-{theme}.svg',1600,600,poster(1600,600,theme),f'Vive README, {theme}',[(f'brand/readme/vive-readme-{theme}.png',1600,600)])
         save(f'share/og-{theme}.svg',1200,630,poster(1200,630,theme),f'Vive social preview, {theme}',[(f'brand/share/og-{theme}.png',1200,630)])
-    platforms={'github':1000,'x':400,'facebook':1080,'linkedin':300,'discord':512,'youtube':800,'instagram':1080}
+    platforms={'x':400,'facebook':1080,'linkedin':300,'discord':512,'youtube':800,'instagram':1080}
     for platform,size in platforms.items():
         for theme in ['light','dark']:
             bg,ink,accent,_,_=colors(theme)
@@ -135,22 +136,13 @@ def main():
                 backdrop=f'<rect width="{size}" height="{size}" fill="{bg}"/>' if shape=='square' else f'<circle cx="{size/2}" cy="{size/2}" r="{size/2}" fill="{bg}"/>'
                 body=backdrop+mark(size*.20,size*.20,size*.60,ink,accent)
                 save(f'social/{platform}/avatar-{shape}-{theme}.svg',size,size,body,f'Vive {platform} {shape} avatar',[(f'brand/social/{platform}/avatar-{shape}-{theme}.png',size,size)])
-    banners=[('github','repository-preview',1280,640,None),('x','header',1500,500,None),('facebook','cover',1640,856,(820,312)),('linkedin','company-cover',1128,191,None),('linkedin','personal-cover',1584,396,None),('discord','invite-banner',960,540,None),('youtube','channel-banner',2048,1152,(1235,338))]
+    banners=[('x','header',1500,500,None),('facebook','cover',1640,856,(820,312)),('linkedin','company-cover',1128,191,None),('linkedin','personal-cover',1584,396,None),('discord','invite-banner',960,540,None),('youtube','channel-banner',2048,1152,(1235,338))]
     for platform,name,w,h,safe in banners:
         for theme in ['light','dark']:
             save(f'social/{platform}/{name}-{theme}.svg',w,h,poster(w,h,theme,safe),f'Vive {platform} {name}',[(f'brand/social/{platform}/{name}-{theme}.png',w,h)])
-    pattern=f'<defs><pattern id="weave" width="160" height="160" patternUnits="userSpaceOnUse">{mark(32,32,96,C["ink"],C["red"])}</pattern></defs><rect width="1600" height="600" fill="{C["paper"]}"/><rect width="1600" height="600" fill="url(#weave)" opacity=".055"/>'
-    save('patterns/source-weave.svg',1600,600,pattern,'Vive source weave')
-    body=f'<rect width="1200" height="320" fill="{C["paper"]}"/>'
-    for x,label in [(64,'Source'),(475,'Checked'),(920,'Artifact')]:
-        body+=text(label,x,275,24,C['slate'],family='body',weight=550)
-    for i,width in enumerate([230,190,150,110]):body+=f'<path d="M64 {70+i*35}h{width}" stroke="{C["ink"]}" stroke-width="8"/>'
-    body+=f'<path d="M340 140h100m-18-18 18 18-18 18M680 140h170m-18-18 18 18-18 18" fill="none" stroke="{C["slate"]}" stroke-width="2"/>'
-    body+=mark(487,55,170,C['ink'],C['red'])+f'<rect x="925" y="90" width="130" height="100" rx="4" fill="none" stroke="{C["ink"]}" stroke-width="2"/>'+text('vive',990,157,40,C['ink'],tracking=-1.8,anchor='middle')
-    save('illustrations/compiler-path.svg',1200,320,body,'Vive source, checked subset, artifact', [('brand/illustrations/compiler-path.png',1200,320)])
     missing=f'<path d="M60 150h130m65 0h130" stroke="{C["rule"]}" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['ink'],C['red'])
     save('illustrations/missing-route.svg',520,300,missing,'Vive missing route')
-    missing_dark=f'<path d="M60 150h130m65 0h130" stroke="#b4cfbe" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['white'],C['coral'])
+    missing_dark=f'<path d="M60 150h130m65 0h130" stroke="{THEME['dark']['muted']}" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['white'],C['coral'])
     save('illustrations/missing-route-dark.svg',520,300,missing_dark,'Vive missing route, dark')
     # The identity board is an actual overview of the same vector masters.
     board=f'<rect width="1600" height="1100" fill="{C["night"]}"/><rect x="32" y="32" width="1536" height="1036" fill="{C["paper"]}"/>'
@@ -160,7 +152,7 @@ def main():
     board+=mark(205,330,300,C['ink'],C['red'])
     board+=f'<rect x="835" y="315" width="680" height="350" fill="{C["night"]}"/>'+mark(870,365,220,C['white'],C['coral'])
     board+=text('vive',1130,505,130,C['white'],tracking=-5)+text(VOICE['headline'],1134,557,23,C['white'],family='body',weight=450)+text('Made for agents.',1134,591,23,C['coral'],family='body',weight=550)
-    for i,(name,color) in enumerate([('Cream',C['paper']),('Forest',C['ink']),('Citrus',C['gold']),('Jade',C['jade']),('Night',C['night'])]):
+    for i,(name,color) in enumerate([('Butter',C['paper']),('Text ink',C['ink']),('Yuzu gold',C['gold']),('Stone',C['slate']),('Night ink',C['night'])]):
         x=76+i*294
         board+=f'<rect x="{x}" y="760" width="254" height="83" fill="{color}" stroke="{C["rule"]}"/>'+text(name,x,882,22,C['ink'],family='body',weight=550)+text(color.upper(),x,912,17,C['slate'],family='body',weight=450)
     board+=text('LINKED YUZUS / MADE TO JIVE',77,1008,18,C['slate'],family='body',weight=550)+text('Vive language research',1517,1008,18,C['slate'],family='body',weight=450,anchor='end')

@@ -12,7 +12,7 @@
     root.dataset.theme = value;
     theme.textContent = value === 'dark' ? 'Light' : 'Dark';
     theme.setAttribute('aria-label', `Switch to ${value === 'dark' ? 'light' : 'dark'} theme`);
-    document.querySelector('meta[name="theme-color"]').content = value === 'dark' ? '#142B26' : '#FFF5DD';
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--canvas').trim();
   }
   setTheme(['light', 'dark'].includes(stored) ? stored : colorMedia.matches ? 'dark' : 'light');
   theme.addEventListener('click', () => {

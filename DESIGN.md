@@ -4,7 +4,7 @@ DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
 
 ## 1. Purpose and direction
 
-Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Yuzu as the current theme and linked dancing Yuzus as the mascot family. The owner finalized Golden Swing as the primary illustration and approved Jive Club and Soft Shuffle as supporting art. The language specification remains provisional.
+Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Butter light with Citrus Ink dark and linked dancing Yuzus as the mascot family. The owner finalized Golden Swing as the primary illustration and approved Jive Club and Soft Shuffle as supporting art. The language specification remains provisional.
 
 ## 2. Voice and brand
 
@@ -12,17 +12,30 @@ Agent-first, precise, warm and playfully irreverent. Lead with "Keep the vision.
 
 ## 3. Color
 
-- Warm Cream #FFF5DD: light canvas; #FFFBEE: light surface.
-- Forest #193733: light text; #47665B: light secondary text.
-- Leaf #216452: accessible light links and controls.
-- Citrus Gold #F6AD39 and Jade #79BA9E: mascot and supporting color.
-- Orchard Night #142B26: dark canvas; #1B3C34: dark surface.
-- Warm Cream #FFF5DD: dark text; #B4CFBE: dark secondary text.
-- Soft Gold #F4BE59: dark links and controls.
+The owner selected **Butter & Ink**: Butter & Carbon's light canvas paired with Citrus Ink's neutral dark canvas. This replaces every previous forest UI role. Golden Swing remains the mascot identity. Natural leaves stay green within the approved illustrations; green is not a page, code, panel or control color.
 
-The complete semantic configurations live in assets/brand/theme.json. Gold is decorative on cream; use forest/leaf for readable text. The studio shows both modes side by side.
+| Role | Butter light | Ink dark |
+|---|---|---|
+| Canvas | Butter #FFF9DD | Ink #171719 |
+| Raised surface | Soft butter #FFFCED | Warm charcoal #232222 |
+| Text | Brown ink #27231F | Pale cream #F9F4EA |
+| Secondary text | Stone #6D695D | Warm gray #ACA9A3 |
+| Links / focus | Ochre #806000 | Citrus gold #F8CE46 |
+| Primary action | Yuzu gold #F6C84A | Citrus gold #F8CE46 |
+| Action text | Dark ink #181819 | Dark ink #181819 |
+| Divider | Pale stone #CFCAB3 | Charcoal rule #494847 |
+| Wash | Butter paper #F3EDD3 | Quiet charcoal #232324 |
+| Code | Butter code #F5EFD4 | Code ink #212122 |
 
-Use CSS variables with explicit light/dark roles and perceptual color mixing. No pure black/white, neon glow, gradients or decorative glass panels. Distinguish evidence states with text as well as color.
+`assets/brand/theme.json` is the canonical semantic palette; `scripts/build_theme.py` generates `assets/theme.css`. Python and browser asset exporters read the same JSON. Muted light text is slightly deeper than the preview to stay readable on code/wash surfaces. Use perceptual `color-mix` for restrained states; keep exact selected base colors. Gold on butter is decoration or a button background, never small reading text. Success uses an explicit check/label with the accent; failures use a muted red plus a message, not a new page theme. Data series use gold, stone, ink, and labels/patterns.
+
+Perceptual equivalents for interpolation (the JSON hex values remain the exact export colors):
+- Light canvas: `oklch(97.950% 0.03704 97.07)`.
+- Light primary: `oklch(85.137% 0.14810 88.34)`.
+- Dark canvas: `oklch(20.548% 0.00392 286.05)`.
+- Dark primary: `oklch(86.477% 0.15420 91.21)`.
+
+No independently hardcoded panel palettes, inverse forest sections, neon glow, gradients or decorative glass. GitHub's surrounding page chrome belongs to GitHub; our embedded artwork follows this palette. Print uses neutral paper. Demo tiles may explicitly show the opposite approved mode and must be labeled.
 
 ## 4. Typography
 
@@ -32,15 +45,17 @@ Bricolage Grotesque display, Source Sans 3 body, Source Code Pro code. Self-host
 
 Asymmetric hero, clean reading column, fixed-width navigation rail, optional article contents. Generous 64-120px section rhythm with tighter 16-24px content groups. Flat rules and type establish hierarchy. At 900px the nav becomes an accessible disclosure; long data remains available. At 600px reduce display scale and stack the workbench. No nested card systems. Minimum interactive target 44px.
 
-The overview is an evidence-led research journal. Lead with an actual artifact comparison, followed by a flat experiment ledger, an interactive code-growth figure, the searchable 100-dossier collection, design decisions, the Defra acceptance path and the live kernel. Put the evidence before the executable demo so a reader can understand what was achieved before trying it. The hero summary fits a small laptop; deeper content stays accessible below. Charts use recorded file bytes, visible controls, text values, raw-data links and an expandable table. Keep approximate visual readings separate from exact byte labels. The Defra section uses a deliberate ink panel; its future gates never appear as completed progress.
+The overview is an evidence-led research journal. Lead with an actual artifact comparison, followed by a flat experiment ledger, an interactive code-growth figure, the searchable 100-dossier collection, design decisions, the Defra acceptance path and the live kernel. Put the evidence before the executable demo so a reader can understand what was achieved before trying it. The hero summary fits a small laptop; deeper content stays accessible below. Charts use recorded file bytes, visible controls, text values, raw-data links and an expandable table. Keep approximate visual readings separate from exact byte labels. The Defra section uses the current theme's raised neutral surface; its future gates never appear as completed progress.
 
 ## 6. Motion
+
+A sparse authored citrus trail drifts slowly at the page margins; the small spec mascot steps gently. A footer control pauses background motion and persists the choice. Reduced-motion preferences disable it. Keep movement outside reading text, animate only transform/opacity, and retain complete content without JavaScript.
 
 The Yuzu studio starts paused and offers an explicit two-second step/sway. These are whole-composition transforms around generated dance poses, not articulated limb animation. SVG respects reduced motion; GIF/WebM are opt-in downloads and static posters are available. Use 180ms feedback, 450-720ms entrances and cubic-bezier(0.22,1,0.36,1). Only transform and opacity animate. The live workbench runs a real precompiled Wasm kernel. The terminal GIF captures real command output and labels its edited playback timing.
 
 ## 7. Components and interaction
 
-Search searches full local article text and returns navigable results with clear empty state. Theme choice persists when storage is available and otherwise follows OS. Mobile menu uses aria-expanded. Focus rings are visible. The kernel input validates bounds before execution, reports loading/failure/output and labels its arithmetic-only scope. Copy actions show success or failure. Navigation uses ordinary links and works without JavaScript. Print hides navigation and preserves content.
+Search searches full local article text and returns navigable results with clear empty state. Theme choice persists when storage is available and otherwise follows OS. Mobile menu uses aria-expanded. Focus rings are visible. The kernel input validates bounds before execution, reports loading/failure/output and labels its arithmetic-only scope. Copy actions show success or failure. Navigation uses ordinary links, restrained rounded active areas, gold underlines and 44px targets; it works without JavaScript. Scrollbars use a narrow stone/gold thumb over the current canvas in Chromium and Firefox, with a forced-colors fallback. Print hides navigation and preserves content.
 
 ## 8. Assets and verification
 
@@ -53,6 +68,7 @@ The README is intentionally concise: a Golden Swing dance GIF, quick start, curr
 - Advertise full compiler, SSH, parallel type-checker or Defra parity from a small prototype.
 - Hide unrun experiments or weak source evidence behind confident status badges.
 - Add a required remote service, analytics, CDN font or heavyweight web framework.
+- Restore old forest/leaf UI colors or bake independent palette values into generated assets.
 - Use generic equal-size feature cards, decorative metrics, gradient text or a centered marketing template.
 - Make motion or color the only carrier of meaning.
 - Remove source content or functionality on narrow screens.
@@ -60,4 +76,4 @@ The README is intentionally concise: a Golden Swing dance GIF, quick start, curr
 
 ## Approved direction
 
-Golden Swing and Yuzu are the final primary identity. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF uses eight generated cane-dance poses across three editorial beats: vision, credit and dance. Each line holds for five seconds with short text crossfades; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
+Golden Swing is the final primary identity; Butter & Ink is the approved interface palette. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF uses eight generated cane-dance poses across three editorial beats: vision, credit and dance. Each line holds for five seconds with short text crossfades; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.

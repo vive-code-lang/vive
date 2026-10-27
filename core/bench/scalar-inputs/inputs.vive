@@ -1,0 +1,71 @@
+import storage
+
+# A scalar read, a refusal edge, and two observed output values.
+private proc quotient in divisor:word numerator:word out?:word ok = out err =
+  locals remainder:word
+  divmod out remainder numerator divisor ?
+  return ok
+end
+
+proc repeated in value:word out?:word ok = out err =
+  call quotient value value out ?
+  return ok
+end
+
+proc integer in value:word out?:word ok = out err =
+  call quotient 0xffffffffffffffff value out ?
+  return ok
+end
+
+# Revisiting the first authored label must keep the hoisted literal initialized.
+proc looped in value:word out?:word ok = out err =
+  locals part?:word
+again: call quotient 2 value part ?
+  lt value 2 -> done next
+next: set value part
+  drop part
+  jump again
+done: set out part
+  return ok
+end
+
+private proc twice in first:f32 second:f32 out?:word ok = out err =
+  locals total:f32
+  fp.add total first second
+  fp.bits out total
+  return ok
+end
+
+proc float_bits in bits:word out?:word ok = out err =
+  locals value:f32
+  fp.from_bits value bits ?
+  call twice value value out ?
+  return ok
+end
+
+# Copy the two binary64 representations, including signaling NaN payloads.
+private proc read_bits in first:f64 second:f64 a?:word b?:word ok = a b err =
+  fp.bits a first
+  fp.bits b second
+  return ok
+end
+
+proc double_bits in bits:word a?:word b?:word ok = a b err =
+  locals value:f64
+  fp.from_bits value bits
+  call read_bits value value a b ?
+  return ok
+end
+
+private proc measure in span:bytes a:word b:word out?:word ok = out err =
+  locals count:word
+  bytes.len count span
+  add out a b
+  add out out count
+  return ok
+end
+
+proc windowed in span:bytes count:word out?:word ok = out err =
+  call measure span[0,count] count count out ?
+  return ok
+end

@@ -6,9 +6,14 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COLORS = {'ink':'#193733','paper':'#fff5dd','night':'#142b26','white':'#fff5dd',
-          'slate':'#47665b','rule':'#d2dcc5','red':'#216452','coral':'#f4be59',
-          'gold':'#f6ad39','jade':'#79ba9e'}
+from build_theme import THEME
+LIGHT, DARK = THEME['light'], THEME['dark']
+# Compatibility names for the existing illustration generators; values have one source.
+COLORS = {'ink': LIGHT['text'], 'paper': LIGHT['canvas'], 'night': DARK['canvas'],
+          'white': DARK['text'], 'slate': LIGHT['muted'], 'rule': LIGHT['line'],
+          'red': LIGHT['accent'], 'coral': DARK['accent'], 'gold': LIGHT['primary'],
+          'jade': LIGHT['secondary']}
+
 
 
 @lru_cache(maxsize=1)

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "approved_on": "2026-10-25",
   "approved_by": "Project owner",
   "primary": "golden-swing",
@@ -7,15 +7,16 @@
     "jive-club",
     "soft-shuffle"
   ],
-  "palette": "Yuzu",
+  "palette": "Butter & Ink",
   "source_hashes": {
     "golden-swing": "7b2d18fc8d3489ca089280693be0dbcfbde882e4e2048ab5500326b820e8a1e7",
     "jive-club": "ea310e0d1653ff3449180de92a59dd01097d83709cca31d0f24aa340616b4126",
     "soft-shuffle": "4190e98fa43e064ca2ff69466cbf5a1d76f3c1084735f5bb9b67672e25140078"
   },
   "scope": "Golden Swing leads logos, README and official GitHub assets; all three styles are retained for supporting art",
-  "theme_sha256": "9d63a3951e38db44a9ca1d7569200167a9523e68bb5444a0250eb048b1a5c3d3",
-  "updated_on": "2026-10-26",
-  "update_authority": "Owner requested white mobility canes and agent-first voice; Golden Swing remains primary",
-  "voice_choice": "Owner selected Keep the vision. Skip the syntax. with the exact supporting line in voice.json; requested alternating GIF copy and a playful human-warning placard."
+  "theme_sha256": "28e54817b89df5660dcec9b5d3e454e675d9050604661e3358ab302685fbc40a",
+  "updated_on": "2026-10-27",
+  "update_authority": "Owner selected butter light and neutral ink dark; preserve all three approved Yuzu styles and natural leaf colors. Warning copy is welcoming.",
+  "voice_choice": "Owner selected Keep the vision. Skip the syntax. with the exact supporting line in voice.json; requested alternating GIF copy and a playful human-warning placard.",
+  "theme_selection": "Butter & Carbon light + Citrus Ink dark"
 }

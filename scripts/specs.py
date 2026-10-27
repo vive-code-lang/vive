@@ -140,6 +140,7 @@ def render(layer, *, atlas=False):
 <meta name="color-scheme" content="light dark"><title>Vive {label} specification</title>
 <link rel="icon" href="../../assets/brand/icons/favicon.svg"><link rel="stylesheet" href="../../assets/spec/spec.css">
 <script>try{{const t=localStorage.getItem('vive-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<link rel="stylesheet" href="../../assets/interface.css"><script src="../../assets/interface.js" defer></script>
 <script src="../../assets/spec/spec.js" defer></script></head><body>
 <a class="skip" href="#content">Skip to specification</a>
 <header class="masthead"><div class="masthead-inner"><a class="brand" href="../../surface/spec/SPEC.html" aria-label="Vive language reference"><img src="../../assets/brand/logo/mark-light@2x.png" width="40" height="40" alt="">vive</a>

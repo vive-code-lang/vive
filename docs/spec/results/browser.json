@@ -17,8 +17,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -36,8 +36,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -55,8 +55,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -74,8 +74,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -93,8 +93,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -112,8 +112,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -131,8 +131,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -150,8 +150,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(25, 55, 51)",
-        "canvas": "rgb(255, 245, 221)"
+        "bodyColor": "rgb(39, 35, 31)",
+        "canvas": "rgb(255, 249, 221)"
       }
     },
     {
@@ -169,8 +169,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -188,8 +188,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -207,8 +207,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -226,8 +226,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -245,8 +245,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -264,8 +264,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -283,8 +283,8 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     },
     {
@@ -302,17 +302,17 @@
         "paused": true,
         "duplicateIds": [],
         "controls": true,
-        "bodyColor": "rgb(255, 245, 221)",
-        "canvas": "rgb(20, 43, 38)"
+        "bodyColor": "rgb(249, 244, 234)",
+        "canvas": "rgb(23, 23, 25)"
       }
     }
   ],
   "errors": [],
   "requestOrigins": [
-    "http://127.0.0.1:8789"
+    "http://127.0.0.1:8787"
   ],
-  "git_base": "2b98052010ceaf22573f4709eefd0fded2b18b48",
-  "reviewed_core_revision": "09780e9c6eed3e48d77e61c908e5b72869180153",
+  "git_base": "4201a71208b9b6fe93415e98a42e97780fb140cc",
+  "reviewed_core_revision": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
     "Both specs in both themes at four viewport widths",

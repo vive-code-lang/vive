@@ -343,6 +343,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
       else if (← e.typeAt i).reborrowsAs formal.ty then
         actuals := actuals.push ("&(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
+      else if formal.ty.isScalar && args.count i > 1 then
+        -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
+        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
       else actuals := actuals.push ("&" ++ parent)
     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")

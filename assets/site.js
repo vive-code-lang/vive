@@ -12,7 +12,7 @@
   const media = matchMedia('(prefers-color-scheme: dark)');
   function setTheme(value) {
     root.dataset.theme = value;
-    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => { meta.content=value==='dark'?'#142b26':'#fff5dd'; });
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => { meta.content=getComputedStyle(root).getPropertyValue('--canvas').trim(); });
     if (themeButton) {
       themeButton.textContent = value === 'dark' ? 'Light' : 'Dark';
       themeButton.setAttribute('aria-label', `Switch to ${value === 'dark' ? 'light' : 'dark'} theme`);

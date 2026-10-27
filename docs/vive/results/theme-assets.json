@@ -1,0 +1,218 @@
+{
+  "theme": "Butter & Ink / Golden Swing",
+  "ui_sources_checked": 94,
+  "art_backgrounds": [
+    {
+      "path": "assets/brand/social/x/header-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/x/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/instagram/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/linkedin/personal-cover-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/linkedin/company-cover-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/linkedin/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/github/repository-preview-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/github/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/facebook/cover-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/facebook/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/discord/invite-banner-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/discord/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/youtube/channel-banner-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/youtube/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/supporting/jive-club/repository-preview-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/supporting/jive-club/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/supporting/soft-shuffle/repository-preview-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/supporting/soft-shuffle/avatar-square-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/share/og-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/readme/vive-readme-light.png",
+      "frames": 1,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/readme/vive-readme-light.gif",
+      "frames": 58,
+      "canvas": "#FFF9DD"
+    },
+    {
+      "path": "assets/brand/social/x/header-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/x/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/instagram/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/linkedin/company-cover-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/linkedin/personal-cover-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/linkedin/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/github/repository-preview-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/github/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/facebook/cover-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/facebook/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/discord/invite-banner-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/discord/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/youtube/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/social/youtube/channel-banner-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/supporting/jive-club/repository-preview-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/supporting/jive-club/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/supporting/soft-shuffle/repository-preview-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/supporting/soft-shuffle/avatar-square-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/share/og-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/readme/vive-readme-dark.png",
+      "frames": 1,
+      "canvas": "#171719"
+    },
+    {
+      "path": "assets/brand/readme/vive-readme-dark.gif",
+      "frames": 58,
+      "canvas": "#171719"
+    }
+  ],
+  "manifest_files": 236,
+  "scope": "Known retired UI hex values absent; exported canvas pixels checked on each GIF frame; production manifest hashes match. Approved mascot natural colors are retained. Not a full perceptual or accessibility audit."
+}

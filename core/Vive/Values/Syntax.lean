@@ -29,7 +29,7 @@ private def tokens (s : String) : List String := Id.run do
 def usesStorage (source : String) : Bool :=
   (source.splitOn "\n").any (fun line => tokens line == ["import", "storage"])
 
-private def problemAt (loc : String) (r : Result α) : Result α :=
+def problemAt (loc : String) (r : Result α) : Result α :=
   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
