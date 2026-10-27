@@ -661,7 +661,8 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   checkForeignSymbols p names widths symbol workers fpEnvironment
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
-    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, ranges := w.ranges, stores := w.stores,
+    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
+       ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
