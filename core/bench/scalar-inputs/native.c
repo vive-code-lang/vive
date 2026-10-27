@@ -13,6 +13,7 @@ bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t 
 bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
 bool vive_borrowed(uint64_t value, uint64_t *out);
 bool vive_foreign_inputs(uint64_t value, uint64_t *out);
+bool vive_forwarded_inputs(uint64_t value, uint64_t *out);
 
 static unsigned provider_calls;
 
@@ -33,8 +34,11 @@ int main(void) {
         assert(vive_integer(n, &out) && out == (n == UINT64_MAX));
         assert(vive_looped(n, &out) && out == 0);
         assert(vive_foreign_inputs(n, &out) && out == ((n & 1) ? n : 3 * n + 43));
+        out = sentinel;
+        assert(vive_forwarded_inputs(n, &out) == ((n & 1) == 0));
+        assert(out == ((n & 1) ? sentinel : 2 * n + 43));
     }
-    assert(provider_calls == sizeof words / sizeof *words);
+    assert(provider_calls == 2 * (sizeof words / sizeof *words));
 
     const uint64_t keys[] = {0, 4, 5, 6, UINT64_MAX};
     for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i) {
@@ -77,5 +81,5 @@ int main(void) {
     out = sentinel;
     assert(!vive_byte_alias(pixels, 1, 1, &out));
     assert(out == sentinel && pixels[0] == 38 && pixels[1] == 1);
-    puts("24 integer, 5 f32, 7 f64, 90 windowed, 2 byte-alias and 8 foreign calls passed");
+    puts("24 integer, 5 f32, 7 f64, 90 windowed, 2 byte-alias and 16 foreign calls passed");
 }
