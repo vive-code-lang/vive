@@ -39,7 +39,7 @@ def library(here, out, core, native, cc, cflags, local, groups, header, macro):
 
 
 def check_registered_exports(target, unit, groups, local):
-    obj = target / "libavcodec/bsf" / (unit + ".o")
+    obj = target / "libavcodec" / (unit + ".o")
     symbols = subprocess.check_output(["nm", "-u", obj], text=True).splitlines()
     imports = {s.split()[-1].lstrip("_") for s in symbols if s.split()}
     exported = {"vive_" + name for names in groups.values() for name in names}

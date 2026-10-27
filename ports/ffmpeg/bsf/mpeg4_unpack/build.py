@@ -20,4 +20,4 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 if __name__ == "__main__":
     annexb_build.registered(annexb_build.options(HERE, __doc__), HERE, FLAGS, library,
-                            unit="mpeg4_unpack_bframes", groups=GROUPS)
+                            unit="bsf/mpeg4_unpack_bframes", groups=GROUPS)
