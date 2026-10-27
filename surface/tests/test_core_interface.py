@@ -24,6 +24,23 @@ class CheckedQueryBoundary(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'rejected the program'):
             self.invoke('{"procedures":[],"nominals":[]}', 1, 'ticket must be vacant')
 
+    def test_lean_stdout_diagnostic_survives_query_failure(self):
+        message = "error: object file 'Vive/Values/Declarations.olean' does not exist"
+        with self.assertRaises(RuntimeError) as caught:
+            self.invoke(message, 1, 'toolchain detail')
+        self.assertIn('stdout:\n' + message, str(caught.exception))
+        self.assertIn('stderr:\ntoolchain detail', str(caught.exception))
+
+    def test_failure_output_is_bounded_without_losing_either_tail(self):
+        with self.assertRaises(RuntimeError) as caught:
+            self.invoke('x' * 5000 + 'stdout end', 2, 'y' * 5000 + 'stderr end')
+        diagnostic = str(caught.exception)
+        self.assertLess(len(diagnostic), 6100)
+        self.assertIn('stdout end', diagnostic)
+        self.assertIn('stderr end', diagnostic)
+        with self.assertRaisesRegex(RuntimeError, 'status 2'):
+            self.invoke('', 2)
+
     def test_toolchain_shim_keeps_its_executable_name(self):
         with tempfile.TemporaryDirectory() as directory:
             shim = Path(directory) / 'lake'

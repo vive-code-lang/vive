@@ -32,7 +32,11 @@ def query(source, *, within=False, lake=None):
                             capture_output=True, text=True, timeout=120)
     if result.returncode:
         # A failed check must never publish a partial declaration summary.
-        raise RuntimeError(f'Core declaration query rejected the program:\n{result.stderr[-3000:]}')
+        # Lean also reports missing modules and source errors on stdout.
+        diagnostic = '\n'.join(f'{name}:\n{text[-3000:]}' for name, text in
+                               (('stdout', result.stdout.strip()), ('stderr', result.stderr.strip())) if text)
+        diagnostic = diagnostic or f'process exited with status {result.returncode}'
+        raise RuntimeError(f'Core declaration query rejected the program:\n{diagnostic}')
     try:
         interface = json.loads(result.stdout)
     except (ValueError, RecursionError) as error:
