@@ -6,6 +6,7 @@ import Vive.Values.Loans
 import Vive.Values.CursorReference
 import Vive.Values.WindowReference
 import Vive.Values.RangeReference
+import Vive.Values.RemainingBounds
 import Vive.Values.WordInputs
 import Vive.Values.WordNarrow
 
