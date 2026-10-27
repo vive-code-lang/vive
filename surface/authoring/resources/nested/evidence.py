@@ -66,13 +66,22 @@ def validate_inferred(evidence):
         assert run['core_tools_built_from'] == evidence['core_tools_built_from']
 
 
-def validate_compact(evidence):
+def validate_reviewed_core(evidence, variant):
     assert evidence['status'] == 'passed' and set(evidence['runs']) == {'clang','gcc'}
     cases = json.loads((ROOT / 'surface/tests/resources/nested/cases.json').read_text())['cases']
     for run in evidence['runs'].values():
-        assert run['source_variant'] == 'reviewed-compact-core'
+        assert run['source_variant'] == variant
         assert run['source_state_start'] == run['source_state_end']
         assert run['source_state_start']['tracked_clean'] is True
         assert run['source_state_start']['commit'] == run['git_base'] == evidence['execution_source']
         assert run['core_tools_built_from'] == evidence['core_tools_built_from']
         check_core_run(run, cases, evidence['freeze_commit'])
+
+
+def validate_compact(evidence):
+    validate_reviewed_core(evidence, 'reviewed-compact-core')
+
+
+def validate_helper(evidence):
+    assert evidence['freeze_commit'] == '0ee5f611f1f66b1d0aeda1d2958694592a43e282'
+    validate_reviewed_core(evidence, 'reviewed-helper-core')

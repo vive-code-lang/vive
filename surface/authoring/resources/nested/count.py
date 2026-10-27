@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 import tiktoken
-from evidence import validate, validate_inferred, validate_compact
+from evidence import validate, validate_inferred, validate_compact, validate_helper
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--inferred', action='store_true', help='include the qualified private-inference follow-up')
     parser.add_argument('--compact-core', action='store_true', help='include the later reviewed Core denominator')
+    parser.add_argument('--helper-core', action='store_true', help='include the qualified checked-close Core helper')
     args = parser.parse_args()
     assert tiktoken.__version__ == '0.12.0'
     def read(path):
@@ -49,10 +50,16 @@ def main():
         compact = read('docs/spec/results/surface-nested-compact-core.json')
         validate_compact(compact)
         paths['reviewed_core'] = 'surface/authoring/resources/nested/core-compact.vive'
+    helper = None
+    if args.helper_core:
+        helper = read('docs/spec/results/surface-nested-helper-core.json')
+        validate_helper(helper)
+        paths['helper_core'] = 'surface/authoring/resources/nested/core-helper.vive'
     treatments = [name for name in paths if name.endswith('_surface')]
     # Qualification belongs to the exact counted source, not merely a prior pass label.
     for name,path in paths.items():
-        bases = [(compact if name=='reviewed_core' else inferred if name=='inferred_surface' else evidence)['execution_source']]
+        qualification = {'reviewed_core':compact, 'helper_core':helper, 'inferred_surface':inferred}.get(name, evidence)
+        bases = [qualification['execution_source']]
         if name in ('original_surface','shared_provider'):
             bases += [r['git_base'] for r in original['runs']['base'].values()]
         for base in bases:
@@ -72,6 +79,9 @@ def main():
         if compact:
             counts[name].update(surface_reviewed_core_ratio={k:tokens[k]/tokens['reviewed_core'] for k in treatments},
                 reviewed_provider_inclusive_ratio={k:(tokens[k]+provider)/(tokens['reviewed_core']+provider) for k in treatments})
+        if helper:
+            counts[name].update(surface_helper_core_ratio={k:tokens[k]/tokens['helper_core'] for k in treatments},
+                helper_provider_inclusive_ratio={k:(tokens[k]+provider)/(tokens['helper_core']+provider) for k in treatments})
     report = dict(status='counted-after-finite-behavior-checks', git_base=git('rev-parse','HEAD'),
         study='two-owner-source-diagnostic', source_paths=paths, tiktoken=tiktoken.__version__,
         evidence=[evidence_path,'docs/spec/results/surface-nested-owners.json'],counts=counts,
@@ -87,6 +97,8 @@ def main():
         report['evidence'].append('docs/spec/results/surface-nested-compact-core.json')
     if inferred:
         report['evidence'].append('docs/spec/results/surface-nested-inferred.json')
+    if helper:
+        report['evidence'].append('docs/spec/results/surface-nested-helper-core.json')
     inputs = sorted(set([*paths.values(), *report['evidence'],
         'surface/authoring/resources/nested/count.py',
         'surface/authoring/resources/nested/evidence.py', 'scripts/spec_evidence.py',
@@ -97,7 +109,7 @@ def main():
         'commit counting tools and inputs before recording reproducible counts'
     report['counting_provenance'] = dict(commit=git('rev-parse','HEAD'),
         tracked_inputs_clean=True, inputs=inputs,
-        selection=dict(inferred=args.inferred, compact_core=args.compact_core),
+        selection=dict(inferred=args.inferred, compact_core=args.compact_core, helper_core=args.helper_core),
         scope='Counting tools and listed inputs only; execution revisions remain in their original records.')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')

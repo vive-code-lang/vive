@@ -1,0 +1,7492 @@
+{
+  "status": "passed",
+  "execution_source": "4f458f9538baff265db68c5363156a65a8f783a5",
+  "core_tools_built_from": "9afe4767364f1e738f478eea809efb135d72d11f",
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "generated_from_surface": false,
+      "freeze_commit": "0ee5f611f1f66b1d0aeda1d2958694592a43e282",
+      "core_tools_built_from": "9afe4767364f1e738f478eea809efb135d72d11f",
+      "reference": [
+        {
+          "id": "ordinary-0-distinct",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-0-zero",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-1-distinct",
+          "observed": {
+            "words": [
+              3,
+              13,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-1-zero",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-2-distinct",
+          "observed": {
+            "words": [
+              2,
+              11,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-2-zero",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-3-distinct",
+          "observed": {
+            "words": [
+              6,
+              11,
+              13,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-3-zero",
+          "observed": {
+            "words": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-4-distinct",
+          "observed": {
+            "words": [
+              1,
+              7,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-4-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-5-distinct",
+          "observed": {
+            "words": [
+              5,
+              7,
+              13,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-5-zero",
+          "observed": {
+            "words": [
+              5,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-6-distinct",
+          "observed": {
+            "words": [
+              4,
+              7,
+              11,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-6-zero",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-7-distinct",
+          "observed": {
+            "words": [
+              7,
+              7,
+              11,
+              13
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-7-zero",
+          "observed": {
+            "words": [
+              7,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-1",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-2",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              2,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-3",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              3,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-4",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "flow-guard",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              5,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "value-guard",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              64
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "transport-upper",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "outer-open-error-0",
+          "observed": {
+            "words": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "outer-open-error-9",
+          "observed": {
+            "words": [
+              8,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-error",
+          "observed": {
+            "words": [
+              9,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-and-close-9",
+          "observed": {
+            "words": [
+              10,
+              9,
+              11,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-and-close-0",
+          "observed": {
+            "words": [
+              10,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-open-payload",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-open-payload",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-1",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-2",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-3",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-4",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-both-finalizers-refuse",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-finalizer-payloads-are-not-reguarded",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-close-err",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-close-ok",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-close-err",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-close-ok",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-read-success",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-read-refusal",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "O0": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ],
+        "O2": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ],
+        "sanitized": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ]
+      },
+      "grants": [
+        {
+          "id": "ungranted",
+          "stdout_empty": true
+        },
+        {
+          "id": "wrong-grant",
+          "stdout_empty": true
+        }
+      ],
+      "controls": [
+        {
+          "id": "read-other-live-owner",
+          "admitted": true,
+          "detected": true,
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              9,
+              0,
+              0
+            ],
+            "events": [
+              "open:outer:ok",
+              "open:inner:ok",
+              "read:inner:ok:9",
+              "close:inner:ok:0",
+              "close:outer:ok:0"
+            ],
+            "finalizations": [
+              1,
+              1
+            ],
+            "live": [
+              false,
+              false
+            ]
+          },
+          "reference": {
+            "words": [
+              0,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "source_variant": "reviewed-helper-core",
+      "source_state_start": {
+        "commit": "4f458f9538baff265db68c5363156a65a8f783a5",
+        "tree": "57e285968b7e5fbef9ccc75b1cd38ddae8c2ec00",
+        "tracked_clean": true
+      },
+      "git_base": "4f458f9538baff265db68c5363156a65a8f783a5",
+      "compiler": "clang version 18.1.8",
+      "source_state_end": {
+        "commit": "4f458f9538baff265db68c5363156a65a8f783a5",
+        "tree": "57e285968b7e5fbef9ccc75b1cd38ddae8c2ec00",
+        "tracked_clean": true
+      },
+      "case_count": 42,
+      "limitations": [
+        "Finite visible development cases; not held-out authoring or universal equivalence.",
+        "Modeled traps only; no arbitrary Core/native/provider fault or cancellation guarantee.",
+        "Close refusal is injected after successful fclose; actual OS failure aborts the observer.",
+        "The handwritten client merges equivalent branches and omits a statically false loop.",
+        "No token ratio, whole-agent cost, native refinement or deployment-size claim."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "generated_from_surface": false,
+      "freeze_commit": "0ee5f611f1f66b1d0aeda1d2958694592a43e282",
+      "core_tools_built_from": "9afe4767364f1e738f478eea809efb135d72d11f",
+      "reference": [
+        {
+          "id": "ordinary-0-distinct",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-0-zero",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-1-distinct",
+          "observed": {
+            "words": [
+              3,
+              13,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-1-zero",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-2-distinct",
+          "observed": {
+            "words": [
+              2,
+              11,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-2-zero",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-3-distinct",
+          "observed": {
+            "words": [
+              6,
+              11,
+              13,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-3-zero",
+          "observed": {
+            "words": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-4-distinct",
+          "observed": {
+            "words": [
+              1,
+              7,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-4-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-5-distinct",
+          "observed": {
+            "words": [
+              5,
+              7,
+              13,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-5-zero",
+          "observed": {
+            "words": [
+              5,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-6-distinct",
+          "observed": {
+            "words": [
+              4,
+              7,
+              11,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-6-zero",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-7-distinct",
+          "observed": {
+            "words": [
+              7,
+              7,
+              11,
+              13
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "ordinary-7-zero",
+          "observed": {
+            "words": [
+              7,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-1",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-2",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              2,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-3",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              3,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "valid-flow-4",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "flow-guard",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              5,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "value-guard",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              64
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "transport-upper",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "outer-open-error-0",
+          "observed": {
+            "words": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "outer-open-error-9",
+          "observed": {
+            "words": [
+              8,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-error",
+          "observed": {
+            "words": [
+              9,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-and-close-9",
+          "observed": {
+            "words": [
+              10,
+              9,
+              11,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "inner-open-and-close-0",
+          "observed": {
+            "words": [
+              10,
+              0,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-open-payload",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-open-payload",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-1",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-2",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-3",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-flow-4",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-both-finalizers-refuse",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "trap-finalizer-payloads-are-not-reguarded",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-close-err",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-inner-close-ok",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-close-err",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-outer-close-ok",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-read-success",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "invalid-read-refusal",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "O0": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ],
+        "O2": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ],
+        "sanitized": [
+          {
+            "id": "ordinary-0-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-0-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                13,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-1-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                3,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                11,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-2-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                11,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-3-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                7,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-4-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                7,
+                13,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-5-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                7,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:ok:0",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-6-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:ok:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-distinct",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                7,
+                11,
+                13
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:7",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "ordinary-7-zero",
+            "observed": {
+              "status": "returned",
+              "words": [
+                7,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:0",
+                "close:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-2",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-3",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "valid-flow-4",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                5,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "flow-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "value-guard",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "transport-upper",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:0"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "outer-open-error-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                8,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:err:9"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-error",
+            "observed": {
+              "status": "returned",
+              "words": [
+                9,
+                9,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-9",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                9,
+                11,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:9",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "inner-open-and-close-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                10,
+                0,
+                0,
+                0
+              ],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:0",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:err:64"
+              ],
+              "finalizations": [
+                0,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-open-payload",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:err:64",
+                "close:outer:err:0"
+              ],
+              "finalizations": [
+                1,
+                0
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-1",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-2",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-3",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-flow-4",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-both-finalizers-refuse",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:13",
+                "close:outer:err:11"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "trap-finalizer-payloads-are-not-reguarded",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "close:inner:err:64",
+                "close:outer:err:65"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:err:64",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-inner-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:1",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-err",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:err:64"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-outer-close-ok",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:5",
+                "close:inner:ok:0",
+                "close:outer:ok:1"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-success",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:ok:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          },
+          {
+            "id": "invalid-read-refusal",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                "open:outer:ok",
+                "open:inner:ok",
+                "read:outer:err:64",
+                "close:inner:ok:0",
+                "close:outer:ok:0"
+              ],
+              "finalizations": [
+                1,
+                1
+              ],
+              "live": [
+                false,
+                false
+              ]
+            }
+          }
+        ]
+      },
+      "grants": [
+        {
+          "id": "ungranted",
+          "stdout_empty": true
+        },
+        {
+          "id": "wrong-grant",
+          "stdout_empty": true
+        }
+      ],
+      "controls": [
+        {
+          "id": "read-other-live-owner",
+          "admitted": true,
+          "detected": true,
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              9,
+              0,
+              0
+            ],
+            "events": [
+              "open:outer:ok",
+              "open:inner:ok",
+              "read:inner:ok:9",
+              "close:inner:ok:0",
+              "close:outer:ok:0"
+            ],
+            "finalizations": [
+              1,
+              1
+            ],
+            "live": [
+              false,
+              false
+            ]
+          },
+          "reference": {
+            "words": [
+              0,
+              9,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              2
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "source_variant": "reviewed-helper-core",
+      "source_state_start": {
+        "commit": "4f458f9538baff265db68c5363156a65a8f783a5",
+        "tree": "57e285968b7e5fbef9ccc75b1cd38ddae8c2ec00",
+        "tracked_clean": true
+      },
+      "git_base": "4f458f9538baff265db68c5363156a65a8f783a5",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "source_state_end": {
+        "commit": "4f458f9538baff265db68c5363156a65a8f783a5",
+        "tree": "57e285968b7e5fbef9ccc75b1cd38ddae8c2ec00",
+        "tracked_clean": true
+      },
+      "case_count": 42,
+      "limitations": [
+        "Finite visible development cases; not held-out authoring or universal equivalence.",
+        "Modeled traps only; no arbitrary Core/native/provider fault or cancellation guarantee.",
+        "Close refusal is injected after successful fclose; actual OS failure aborts the observer.",
+        "The handwritten client merges equivalent branches and omits a statically false loop.",
+        "No token ratio, whole-agent cost, native refinement or deployment-size claim."
+      ]
+    }
+  },
+  "freeze_commit": "0ee5f611f1f66b1d0aeda1d2958694592a43e282",
+  "limitations": [
+    "Later independently supplied Core control; original source treatments retain separate evidence.",
+    "Finite visible42case task; no whole-agent or universal-equivalence claim."
+  ]
+}

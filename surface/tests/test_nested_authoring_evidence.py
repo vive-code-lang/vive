@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'surface/authoring/resources/nested'))
-from evidence import validate, validate_inferred, validate_compact
+from evidence import validate, validate_inferred, validate_compact, validate_helper
 
 
 class NestedAuthoringEvidence(unittest.TestCase):
@@ -44,6 +44,24 @@ class NestedAuthoringEvidence(unittest.TestCase):
         edited['runs']['gcc']['native']['O2'][0]['observed']['events'][-2:]=[
             'close:outer:ok:0','close:inner:ok:0']
         with self.assertRaises(AssertionError):validate_compact(edited)
+
+    def test_checked_close_control_preserves_ordinary_zero_and_invalid_codes(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-nested-helper-core.json').read_text())
+        validate_helper(evidence)
+        for change in ('refusal','trap','cleanup','grant','control','source'):
+            with self.subTest(change=change):
+                edited=copy.deepcopy(evidence);run=edited['runs']['gcc']
+                if change=='refusal':
+                    row=next(r for r in run['native']['O2'] if r['observed']['words'][0]==1)
+                    row['observed']['words'][0]=0
+                elif change=='trap':
+                    row=next(r for r in run['native']['sanitized'] if r['observed']['status']=='trap')
+                    row['observed']['words']=[0,0,0,0]
+                elif change=='cleanup':run['native']['O0'][0]['observed']['finalizations']=[0,0]
+                elif change=='grant':run['grants'].pop()
+                elif change=='control':run['controls'][0]['admitted']=False
+                else:run['source_state_start']['tracked_clean']=False
+                with self.assertRaises(AssertionError):validate_helper(edited)
 
 
 if __name__=='__main__':unittest.main()
