@@ -66,17 +66,12 @@ private def signature (s : SignatureNames) : Result (Signature Ctx) := do
   return ⟨names,xs.map Prod.snd,(← exit s.success,← exit s.failure)⟩
 private def primitive (names ts : List String) : Result Op := do
   let slot := fun n => nameIndex "slot" n names
-  let arg := fun n => match n.toNat? with
-    | some k => do
-      unless k < 2^64 do throw s!"literal '{n}' exceeds a word"
-      pure (System.Arg.lit k.toUInt64)
-    | none => return System.Arg.reg (← slot n)
   match ts with
   | ["field",d,s,f] =>
     let [r,m] := f.splitOn "." | throw "field needs Type.member"
     return .field (← slot d) (← slot s) r m
   | ["len",d,s] => return .length (← slot d) (← slot s)
-  | ["get",d,s,i] => return .get (← slot d) (← slot s) (← arg i)
+  | ["get",d,s,i] => return .get (← slot d) (← slot s) (← wordArg names i)
   | ["str-eq",a,b] => return .textEq (← slot a) (← slot b)
   | ["bool-eq",a,b] => return .boolEq (← slot a) (← slot b)
   | ["bool-xor",d,a,b] => return .boolXor (← slot d) (← slot a) (← slot b)
