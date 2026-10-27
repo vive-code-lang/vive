@@ -1791,6 +1791,45 @@ occupied:
   return err
 end
 
+# Recover the empty map using its three original allocations. An occupied
+# iterator retains its position on refusal. Allocating a node initializes
+# its count and first child before any stale words are read.
+proc btree_into_reuse_empty<K,V> in iter:BTreeIntoIter<K,V> tree?:BTreeMap<K,V> ok tree err iter
+  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word count:word top_node:word free_node:word top:word free:word
+  unpack iter nodes entries path root split front back
+  slots.len count entries
+  eq count 0 else retained
+  owner.store nodes 20 0 else retained
+  owner.store nodes 30 0 else retained
+  set root 20
+  set top_node 40
+  set free_node 0
+  set top 0
+  set free 0
+  pack tree nodes entries path root top_node free_node top free
+  return ok
+retained:
+  pack iter nodes entries path root split front back
+  return err
+end
+
+proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
+  locals iter:BTreeIntoIter<K,V> pair:KeyValue<K,V> key:K value:V
+  call btree_into_iter<K,V> tree iter else retained
+drain:
+  call btree_into_next<K,V> iter pair else reuse
+  unpack pair key value
+  drop key
+  drop value
+  jump drain
+reuse:
+  call btree_into_reuse_empty<K,V> iter tree -> done drain
+done:
+  return ok
+retained:
+  return err
+end
+
 # Disposal follows the same ascending order as repeated next. The resource
 # declaration requires clients to choose this operation or empty-only release.
 proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -

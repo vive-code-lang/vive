@@ -1,0 +1,142 @@
+import ../btree-bounds/bounds.vive
+
+# With a nonzero pattern, ask for the tree before every step. Each refusal
+# leaves the iterator usable. Offset one encodes an all-forward drain.
+private proc clear_map_round in tree:BTreeMap<word,owner> pattern:word h:word ok tree pattern h err pattern h
+  locals iter:BTreeIntoIter<word,owner> pair:KeyValue<word,owner> key:word data:owner i:word bits:word side:word
+  eq pattern 0 -> direct open
+direct:
+  call btree_clear<word,owner> tree -> done bad_tree
+open:
+  call btree_into_iter<word,owner> tree iter else bad_tree
+  sub bits pattern 1
+  set i 0
+next:
+  call btree_into_reuse_empty<word,owner> iter tree -> done held
+held:
+  and side i 63
+  shr side bits side
+  and side side 1
+  eq side 0 -> first last
+first:
+  call btree_into_next<word,owner> iter pair -> visit bad_iter
+last:
+  call btree_into_next_back<word,owner> iter pair else bad_iter
+visit:
+  unpack pair key data
+  mul h h 33
+  add h h key
+  drop data
+  add i i 1
+  jump next
+done:
+  return ok
+bad_iter:
+  call btree_into_drop<word,owner> iter -> failed failed
+bad_tree:
+  drop tree
+failed:
+  return err
+end
+
+private proc clear_set_round in set:BTreeSet<word> pattern:word h:word ok set pattern h err pattern h
+  locals iter:BTreeSetIntoIter<word> key:word i:word bits:word side:word
+  eq pattern 0 -> direct open
+direct:
+  call btree_set_clear<word> set -> done bad_set
+open:
+  call btree_set_into_iter<word> set iter else bad_set
+  sub bits pattern 1
+  set i 0
+next:
+  call btree_set_into_reuse_empty<word> iter set -> done held
+held:
+  and side i 63
+  shr side bits side
+  and side side 1
+  eq side 0 -> first last
+first:
+  call btree_set_into_next<word> iter key -> visit bad_iter
+last:
+  call btree_set_into_next_back<word> iter key else bad_iter
+visit:
+  mul h h 33
+  add h h key
+  drop key
+  add i i 1
+  jump next
+done:
+  return ok
+bad_iter:
+  call btree_set_into_drop<word> iter -> failed failed
+bad_set:
+  drop set
+failed:
+  return err
+end
+
+# Both containers start fragmented. Each later fill inserts descending keys
+# into the recovered storage and can split the tree beyond its original size.
+proc clear_history in n:word order:word prune:word pattern:word refill:word rounds:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> set:BTreeSet<word> count:word size:word i:word r:word h:word s:word key:word data:owner front:word
+  call bounds_map_fixture n order prune tree ?
+  call bounds_set_fixture n order prune set else bad_tree
+  set h 7
+  set s 7
+  set r 0
+round:
+  call btree_len<word,owner> tree count else bad
+  call btree_set_len<word> set size else bad
+  eq size count else bad
+  mul h h 33
+  add h h count
+  mul s s 33
+  add s s size
+  drop count
+  drop size
+  lt r rounds else finish
+  call clear_map_round tree pattern h else bad_set
+  call clear_set_round set pattern s else bad_tree
+  call btree_len<word,owner> tree count else bad
+  call btree_set_len<word> set size else bad
+  eq count 0 else bad
+  eq size 0 else bad
+  drop size
+  drop count
+  set i 0
+fill:
+  lt i refill else again
+  mul key r 65537
+  add key key refill
+  sub key key i
+  call borrow_pair key data else bad
+  call btree_try_insert<word,owner> tree key data else bad_data
+  mul key r 65537
+  add key key refill
+  sub key key i
+  call btree_set_try_insert<word> set key else bad
+  add i i 1
+  jump fill
+again:
+  add r r 1
+  jump round
+finish:
+  set front 1
+  call clear_map_round tree front h else bad_set
+  call clear_set_round set front s else bad_tree
+  eq h s else bad
+  drop set
+  drop tree
+  set result h
+  return ok
+bad_data:
+  drop data
+bad:
+  drop tree
+bad_set:
+  drop set
+  return err
+bad_tree:
+  drop tree
+  return err
+end
