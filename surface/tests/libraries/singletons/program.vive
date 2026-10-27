@@ -1,0 +1,17 @@
+module singleton_calls;
+domain N=0..7;
+domain Done=5..5;
+domain Zero=0..0;
+domain Code=2..3;
+
+empty(n:N)->Result[Done,Zero];
+final(n:N)->Result[Done,Code];
+only_ok(n:N)->Result[N,Zero];
+
+pub none(n:N)->Result[Done,Zero] { return empty(n); }
+pub finish(n:N)->Result[Done,Code] { return final(n); }
+pub success_only(n:N)->Result[N,Zero] { return only_ok(n); }
+pub repeat(n:N)->Result[Done,Zero] {
+    first := empty(n)?;
+    return empty(n);
+}

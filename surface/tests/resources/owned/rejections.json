@@ -1,0 +1,65 @@
+{
+  "status": "frozen-before-implementation",
+  "cases": [
+    {
+      "id": "abandon-return",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-owner",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{copy := h; return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "double-close",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{first := close_owner(h); second := close_owner(h); return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "use-after-close",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{first := close_owner(h); second := read_owner(h); return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "propagate-while-live",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{value := read_owner(h)?; return Ok(value);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "branch-disagreement",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{if true { result := close_owner(h); } return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "second-owner",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{match open_owner(){Ok(other)=>{return Ok(0);} Err(e)=>{return Err(e);}}}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "owner-loop",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{while false {} result := close_owner(h); return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "discard-acquisition",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->Result[N,N]{match open_owner(){Err(e)=>{return Err(e);} Ok(_)=>{result := close_owner(h); return Ok(0);}}}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "store-acquisition",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->N{value := open_owner(); return 0;}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "owner-public-parameter",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run(owner:ExitResource)->N{return 0;}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "owner-return",
+      "source": "module invalid; domain N=0..63; domain Done=0..0; resource ExitResource using close_owner; open_owner()->Result[ExitResource,N]; read_owner(edit owner:ExitResource)->Result[N,N]; close_owner(take owner:ExitResource)->Result[Done,N]; pub run()->ExitResource{return 0;}",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}

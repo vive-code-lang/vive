@@ -58,6 +58,20 @@ class LibraryCalls(unittest.TestCase):
         self.assertEqual(bound.inputs, ('n',))
         self.assertEqual((bound.success, bound.error), ('out', 'out'))
 
+    def test_zero_singleton_is_not_missing_information(self):
+        data = interface(); data['procedures'][0]['formals'].pop(0)
+        library = CoreLibrary(LIBRARY, data)
+        for constants in ((None, 0), (5, None)):
+            with self.subTest(constants=constants), self.assertRaises(ValueError):
+                library.bind('read', ['n'], constants)
+        bound = library.bind('read', ['n'], (5, 0))
+        self.assertEqual((bound.success, bound.error, bound.constants), (None, None, (5, 0)))
+
+    def test_present_singleton_words_are_not_replaced(self):
+        bound = CoreLibrary(LIBRARY, interface()).bind('read', ['n'], (5, 0))
+        self.assertEqual(bound.constants, (None, None))
+        self.assertEqual((bound.success, bound.error), ('out', 'out'))
+
     def test_standalone_mode_rejects_the_unimplemented_connector(self):
         checked = Checked(SOURCE, CoreLibrary(LIBRARY, interface()))
         with self.assertRaises(Diagnostic) as caught:
