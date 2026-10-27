@@ -656,5 +656,12 @@
     "ordinary_finalization": "explicit",
     "generated_cleanup": "modeled Surface traps only",
     "scope": "one opaque synchronous owner; no Core Fault/native fault/cancellation cleanup"
+  },
+  "outcome_parameters": {
+    "status": "experimental-verified",
+    "implementation_commit": "05ed358",
+    "source_freeze_commit": "3d04356",
+    "evidence": "docs/spec/results/surface-parameters.json",
+    "scope": "private explicit scalar-payload Results and named outcomes; public input ABI unchanged"
   }
 }
