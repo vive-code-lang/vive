@@ -216,11 +216,16 @@ def emit_slots(manifest):
             elif i == receiver:
                 pointers.append('self.0.__vive_storage.as_mut_ptr().cast()' if method['mode'] == 'mut' else 'self.0.__vive_storage.as_ptr().cast()')
             elif caller == 'word_input':
-                params.append(f'arg{i}: u64'); setup.append(f'let mut local{i} = arg{i};'); pointers.append(f'&mut local{i}')
+                params.append(f'arg{i}: u64')
+                setup.append(f'let mut local{i} = arg{i};')
+                pointers.append(f'&mut local{i}')
             elif caller == 'word_output':
-                setup.append(f'let mut local{i} = ::std::mem::MaybeUninit::<u64>::uninit();'); pointers.append(f'local{i}.as_mut_ptr()')
+                setup.append(f'let mut local{i} = ::std::mem::MaybeUninit::<u64>::uninit();')
+                pointers.append(f'local{i}.as_mut_ptr()')
             elif caller == 'shared_bytes':
-                params.append(f'arg{i}: &[u8]'); setup.append(f'let local{i} = super::__ViveBytes {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};'); pointers.append(f'(&local{i} as *const super::__ViveBytes).cast()')
+                params.append(f'arg{i}: &[u8]')
+                setup.append(f'let local{i} = super::__ViveBytes {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};')
+                pointers.append(f'(&local{i} as *const super::__ViveBytes).cast()')
             elif caller in ('shared_host', 'shared_control'):
                 params.append(f"arg{i}: &super::{s['type']}")
                 pointers.append(f"(arg{i} as *const super::{s['type']}).cast()" if caller == 'shared_host' else f'arg{i}.__vive_storage.as_ptr().cast()')
