@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1270a56400ef3e03dba6d2a4e765830994253e7a",
+  "reviewed_commit": "0d59509095580b7537b4aa3f92d2051fffbc61e7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -458,7 +458,34 @@
     },
     {
       "path": "core/bench/linked-list/list_iterate.vive"
+    },
+    {
+      "path": "core/Vive/Values/Reference/Machine.lean"
+    },
+    {
+      "path": "core/Vive/Values/ForeignWords.lean"
+    },
+    {
+      "path": "core/design/typed-receivers/README.md"
+    },
+    {
+      "path": "core/design/typed-receivers/WindowAccess.lean"
+    },
+    {
+      "path": "core/bench/scalar-inputs/README.md"
+    },
+    {
+      "path": "core/bench/scalar-inputs/foreign.vive"
+    },
+    {
+      "path": "core/bench/host-results/README.md"
+    },
+    {
+      "path": "core/bench/host-results/Reference.lean"
+    },
+    {
+      "path": "core/bench/host-results/results.vive"
     }
   ],
-  "review_reason": "Reviewed exact1270 source: Std.Model extraction, token slicing, bounded slots.find with exact provider reservation, C11 destructor symbols, fixed-byte extent certificates, ordinary population count and shared/consuming LinkedList iteration; preserved139 prior paths,54 fixtures and38e Surface owner/singleton scope."
+  "review_reason": "Reviewed composed0d595090: non-spec Core equals qualifiedaac0; all Surface9b compiler and later8e documentation/data/fixture postimages preserved. Direct trusted C retained-word admission, selected foreign return projection and caller restoration, status-only host results/void prototypes, whole-graph hidden receiver qualification and conditional access model are distinct boundaries. Verbatim machine extraction verified against original Run; host driver retained. Preserve152 prior source objects and57 fixtures; add9 inspected paths and1 direct-foreign admission row. D21/C20 preserves outcome-input/S-OWNER/singleton rules and original evidence/profile provenance. Shared composed qualification reused; focused bridge and reader checks only, no broad native/Audit/timing claim."
 }
