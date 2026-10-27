@@ -16,6 +16,8 @@ Packed byte-string keys store eight bytes per word. Their structural order match
 
 `bits_count_ones` returns the number of set bits in a 64-bit word. [Bit count](bit_count.vive)
 
+`ascii_uint` consumes a decimal field, clamps its value to the caller's limit and reports overflow. `ascii_uint_exact` refuses at the first overflowing digit. Both leave their outputs vacant if no digit was read. [ASCII scanners](ascii.vive)
+
 ## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).
