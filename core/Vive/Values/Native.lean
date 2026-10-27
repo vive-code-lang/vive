@@ -336,7 +336,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       if let some w := windows.find? (·.position == pos) then
         let start := a w.start
         let count := a w.count
-        guards := guards.push s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+        if w.needsBounds args windows then
+          let test := if w.start == .lit 0 then s!"{count} > {parent}.len" else
+            s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+          guards := guards.push test
         -- Empty windows keep the parent's pointer, including null or an extent
         -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
         let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
