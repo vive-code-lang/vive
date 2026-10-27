@@ -3,6 +3,7 @@ import ../bootstrap_typed_collection/collection.vive
 import ../bootstrap_typed_input/frame.vive
 import response.vive
 import query.vive
+import schema.vive
 
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
@@ -18,7 +19,7 @@ refused:
 end
 
 # Build the entire replacement before publishing it to the collection.
-private proc read_document in body:bytes doc?:TypedDocument reason?:word ok = doc err = reason
+private proc read_document in schema:word body:bytes doc?:TypedDocument reason?:word ok = doc err = reason
   locals size:word i:word slot:word width:word available:word code:word cap:word
   bytes.len size body
   set i 3
@@ -34,11 +35,15 @@ next:
   le width available else malformed
   call put_entry doc slot body[i,width] code else malformed
   eq code 0 else refused
+  call schema_accepts schema slot body[i,width] else wrong_kind
   drop code
   add i i width
   jump next
 done:
   return ok
+wrong_kind:
+  set code 14
+  jump refused
 malformed:
   set code 1
 refused:
@@ -50,9 +55,9 @@ unavailable:
   return err
 end
 
-private proc write_document in collection:TypedCollection op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
+private proc write_document in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
   locals doc:TypedDocument source:ref<TypedDocument> view:ref<TypedCollection> previous:ref<TypedDocument> reason:word
-  call read_document body doc reason -> check invalid
+  call read_document schema body doc reason -> check invalid
 invalid:
   set code reason
   return ok
@@ -101,7 +106,7 @@ inherit_failed:
 end
 
 # A batch member uses the same write checks and reason codes as a single write.
-private proc mutate in collection:TypedCollection op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
+private proc mutate in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
   locals n:word
   lt row 2 else missing
   eq op 1 -> write check_update
@@ -117,7 +122,7 @@ check_delete:
   set code 0
   return ok
 write:
-  call write_document collection op row body scratch code ?
+  call write_document collection schema op row body scratch code ?
   return ok
 malformed:
   set code 1
@@ -130,15 +135,20 @@ missing:
   return ok
 end
 
-private proc batch_member in staged:TypedCollection body:bytes scratch:mutbytes code?:word ok = code err =
+private proc batch_member in staged:TypedCollection schema:word body:bytes scratch:mutbytes code?:word ok = code err =
   locals n:word version:word op:word row:word
   bytes.len n body
   le 3 n else malformed
   bytes.load version body 0 else malformed
   eq version 1 else bad_version
   bytes.load op body 1 else malformed
+  eq op 8 -> not_member check_row
+check_row:
   bytes.load row body 2 else malformed
-  call mutate staged op row body scratch code ?
+  call mutate staged schema op row body scratch code ?
+  return ok
+not_member:
+  set code 6
   return ok
 malformed:
   set code 1
@@ -171,7 +181,7 @@ failed:
   return err
 end
 
-private proc apply_batch in collection:TypedCollection body:bytes count:word scratch:mutbytes code?:word ok = code err =
+private proc apply_batch in collection:TypedCollection schema:word body:bytes count:word scratch:mutbytes code?:word ok = code err =
   locals staged:TypedCollection view:ref<TypedCollection> at:word size:word width:word remaining:word
   lt 0 count else malformed
   ref.local view collection
@@ -191,7 +201,7 @@ member:
   add at at 1
   sub remaining size at
   le width remaining else bad_frame
-  call batch_member staged body[at,width] scratch code else failed
+  call batch_member staged schema body[at,width] scratch code else failed
   eq code 0 else reject
   drop code
   add at at width
@@ -242,29 +252,45 @@ end
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-proc apply_command in collection:TypedCollection body:bytes scratch:mutbytes out:mutbytes size?:word ok = size err =
+proc apply_command in collection:TypedCollection schema:word body:bytes scratch:mutbytes out:mutbytes size?:word next_schema?:word ok = size next_schema err =
   locals version:word op:word selector:word slot:word n:word code:word view:ref<TypedCollection>
+  set next_schema schema
   bytes.len n body
   le 3 n else malformed
   bytes.load version body 0 else malformed
   eq version 1 else version_error
   bytes.load op body 1 else malformed
   bytes.load selector body 2 else malformed
+  eq op 8 -> declare check_query
+check_query:
   eq op 5 -> query check_batch
 check_batch:
   eq op 6 -> batch check_get
 check_get:
   eq op 2 -> get write
-batch:
-  call apply_batch collection body selector scratch code else failed
+declare:
+  drop next_schema
+  call declare_schema schema body selector next_schema code -> declared declined
+declared:
+  set code 0
   jump status_only
+declined:
+  set next_schema schema
+  jump status_only
+batch:
+  call apply_batch collection schema body selector scratch code else failed
+  jump mutation
 query:
   ref.local view collection
   call apply_query view body selector out code size else drop_view
   drop view
   jump reply
 write:
-  call mutate collection op selector body scratch code else failed
+  call mutate collection schema op selector body scratch code else failed
+mutation:
+  eq code 0 else status_only
+  eq schema 0 else status_only
+  set next_schema 256
   jump status_only
 get:
   lt selector 2 else missing_row
@@ -297,5 +323,6 @@ reply:
 release_size:
   drop size
 failed:
+  drop next_schema
   return err
 end

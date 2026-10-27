@@ -35,7 +35,9 @@ maybe_delete:
 maybe_batch:
   eq op 6 -> mutation maybe_patch
 maybe_patch:
-  eq op 7 -> mutation not_mutation
+  eq op 7 -> mutation maybe_schema
+maybe_schema:
+  eq op 8 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
@@ -58,8 +60,9 @@ end
 # One collection lives across journal replay and stdin records. EOF between records closes the
 # session; EOF in a record reports malformed input before closing.
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals collection:TypedCollection length:word at:word byte:word size:word count:word mode:word emit:word
+  locals collection:TypedCollection length:word at:word byte:word size:word count:word mode:word emit:word schema:word next_schema:word
   set count 0
+  set schema 0
   call typed_collection_new collection else failed
 next:
   call record_source mode else release
@@ -77,7 +80,9 @@ store:
   add at at 1
   jump fill
 apply:
-  call apply_command collection input[0,length] scratch out size else release
+  call apply_command collection schema input[0,length] scratch out size next_schema else release
+  set schema next_schema
+  drop next_schema
   call settle_record mode input[0,length] out emit else release
   eq emit 0 -> advance answer
 answer:

@@ -4,7 +4,7 @@ This native program holds a two-row typed collection while it reads standard inp
 
 ## Version 1
 
-Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1 and an opcode. The next byte selects a local row handle (0 or 1), a query start handle or a batch member count. The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
+Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1 and an opcode. The next byte selects a local row handle (0 or 1), a query start handle, a batch member count or a schema field count. The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
 
 | Opcode | Remaining bytes after the third byte | Effect |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Each request starts with an unsigned one-byte body length (0–255). Its body st
 | 5 | Query specification below | Read matching local handles and one projected field |
 | 6 | Length-prefixed write bodies | Apply the counted writes atomically |
 | 7 | Zero or more entries | Patch supplied fields on an existing row |
+| 8 | Four slot/kind pairs | Declare the scalar schema before any accepted write |
 
 An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
 
@@ -27,15 +28,28 @@ The reply body begins with a two-byte big-endian reason. Successful writes and d
 | 3 | Required allocation or document copy refused |
 | 4 | Duplicate or out-of-range write field slot |
 | 5 | Unsupported command version |
-| 6 | Unknown operation on an in-range row |
+| 6 | Unknown operation on an in-range row or schema declaration inside a batch |
 | 7 | Missing row or out-of-range row handle |
 | 8 | Insert handle occupied |
 | 9 | Missing or out-of-range field on get, or out-of-range query slot |
 | 10 | Unsupported query predicate mode |
 | 11 | Wrong query operand type or incompatible non-null stored field |
+| 12 | Invalid schema declaration |
+| 13 | The collection has already accepted a declaration or a data mutation |
+| 14 | A non-null write field has a different kind from its declared slot |
 | 256 + tag | Unsupported field kind, including float 260, list 261, time 262 and blob 263 |
 
 The client consumes the complete length-delimited body before executing it. A malformed record earns one response and the next record can proceed. EOF partway through a record emits reason 1 and closes the session without applying that record. Each no-argument process starts empty.
+
+## Declare nullable scalar fields
+
+A new collection accepts `01 08 04 SLOT KIND SLOT KIND SLOT KIND SLOT KIND`. Each slot 0–3 must occur once, in any order. Kinds are 1 (signed integer), 2 (Boolean) and 3 (UTF-8 text). For example, `01 08 04 00 01 01 02 02 03 03 03` declares an integer, a Boolean and two text fields. Each slot may be omitted or explicitly set to null. Insert and replace leave omitted fields absent. Patch retains them.
+
+A declaration is optional. Without one, the existing collection continues accepting fields of any supported kind. A successful declaration or data mutation closes the opportunity to declare, even if all rows are subsequently deleted. Reads and refused writes leave it open. The declaration cannot appear inside a batch. This local protocol supports one declaration and applies it to both row handles.
+
+With `--journal`, an accepted declaration is a complete record, data-synced before acknowledgement. Reopening applies that declaration before later writes. A newly declared collection can reopen while still empty. A reader that lacks opcode 8 refuses such a journal. A schema-less journal can still be reopened by either version.
+
+The [schema example](schema-example.py) declares the four slots, rejects an invalid second batch member and retrieves the first row’s unchanged value after reopening.
 
 ## Patch a document
 
@@ -65,7 +79,7 @@ The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é�
 
 ## Reopen the collection
 
-Pass `--journal PATH` to reopen accepted inserts, replacements, deletes, patches and batches across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
+Pass `--journal PATH` to reopen a schema declaration and accepted inserts, replacements, deletes, patches and batches across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
 
 ```sh
 dir=$(mktemp -d)

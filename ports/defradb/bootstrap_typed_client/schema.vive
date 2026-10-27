@@ -1,0 +1,59 @@
+import storage
+
+# Zero permits a declaration. After a schema-less write, 256 retains the
+# dynamic mode permanently. A declared schema uses two kind bits per slot.
+proc declare_schema in current:word body:bytes count:word schema?:word reason?:word ok = schema err = reason
+  locals n:word at:word slot:word kind:word shift:word previous:word
+  eq current 0 else too_late
+  bytes.len n body
+  eq count 4 else invalid
+  eq n 11 else invalid
+  set at 3
+  set schema 0
+next:
+  lt at n else done
+  bytes.load slot body at else discard
+  lt slot 4 else discard
+  add at at 1
+  bytes.load kind body at else discard
+  lt 0 kind else discard
+  le kind 3 else discard
+  shl shift slot 1
+  shr previous schema shift
+  and previous previous 3
+  eq previous 0 else discard
+  shl kind kind shift
+  or schema schema kind
+  add at at 1
+  jump next
+done:
+  return ok
+discard:
+  drop schema
+invalid:
+  set reason 12
+  return err
+too_late:
+  set reason 13
+  return err
+end
+
+# put_frame has already accepted this slot and its complete field encoding.
+proc schema_accepts in schema:word slot:word frame:bytes ok = err =
+  locals tag:word shift:word declared:word
+  eq schema 0 -> accepted after_open
+after_open:
+  eq schema 256 -> accepted inspect
+inspect:
+  bytes.load tag frame 0 else refused
+  eq tag 0 -> accepted compare
+compare:
+  shl shift slot 1
+  shr declared schema shift
+  and declared declared 3
+  eq declared tag else refused
+accepted:
+  return ok
+refused:
+  return err
+end
