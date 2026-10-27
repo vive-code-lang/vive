@@ -1,0 +1,88 @@
+import ../../../tests/resources/nested/library.vive
+
+# Independent explicit client. Result tags follow the frozen Report declaration.
+# No provider behavior or expected result is encoded here.
+private proc checked_close in owner:Lease code?:word refused?:word ok code refused err -
+  call finish owner code -> done refusal
+done: eq code 0 else invalid
+  set refused 0
+  return ok
+refusal: le code 63 else invalid
+  set refused 1
+  return ok
+invalid: drop code
+  return err
+end
+
+proc run in flow:word value:word tag?:word x?:word y?:word z?:word ok = tag x y z err =
+  locals kind:word outer:Lease inner:Lease opened:word second:word work:word inner_code:word outer_code:word inner_failed:word outer_failed:word
+  le flow 4 else failed
+  le value 63 else failed
+  call open_outer outer opened else no_outer
+  call open_inner inner second else no_inner
+  eq flow 0 -> operate precheck
+precheck:
+  eq flow 2 -> operate small
+small:
+  le value 3 else trap_both
+operate:
+  set kind 1
+  call read outer work else checked_work
+  set kind 0
+checked_work:
+  le work 63 else trap_both
+  call checked_close inner inner_code inner_failed else trap_outer
+  eq flow 2 else close_outer
+  le value 3 else trap_outer
+close_outer:
+  call checked_close outer outer_code outer_failed else failed
+  set x work
+  set y 0
+  set z 0
+  eq outer_failed 0 -> add_inner add_outer
+add_outer:
+  select.eq x kind 0 outer_code work
+  select.eq y kind 0 0 outer_code
+  select.eq kind kind 0 2 4
+add_inner:
+  eq inner_failed 0 -> complete inner_cause
+inner_cause:
+  eq kind 0 -> only_inner prior_work
+only_inner:
+  set kind 3
+  set x inner_code
+  jump complete
+prior_work:
+  eq kind 4 -> all_causes second_cause
+second_cause:
+  add kind kind 4
+  set y inner_code
+  jump complete
+all_causes:
+  set kind 7
+  set z inner_code
+complete:
+  set tag kind
+  return ok
+no_outer:
+  le opened 63 else failed
+  set kind 8
+  set x opened
+  set y 0
+  set z 0
+  jump complete
+no_inner:
+  le second 63 else trap_outer
+  call checked_close outer outer_code outer_failed else failed
+  add kind outer_failed 9
+  set y outer_code
+  set x second
+  set z 0
+  jump complete
+trap_both:
+  call finish inner inner_code -> trap_outer trap_outer
+trap_outer:
+  call finish outer outer_code -> failed failed
+failed:
+  return err
+end
