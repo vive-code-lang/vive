@@ -4,6 +4,10 @@ from pathlib import Path
 import json
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from mjpeg.mjpeg_tables.products import worker_logs
 
 
 def run(binary, args, data=None):
@@ -46,6 +50,10 @@ def decoder_rows(products, fate, charls, exe, sample_interleave=False):
         sample = info and info["mode"] == 2 and info["channels"] == 3 and info["bits"] <= 8
         if sample_interleave and sample:
             assert selected[:2] == (0,picture), path
+        elif not info and stock[0] and not stock[1]:
+            # Original FFmpeg can interleave decoder, filter and encoder teardown.
+            assert stock[:2] == selected[:2], path
+            assert worker_logs(stock[2]) == worker_logs(selected[2]), path
         else:
             assert stock == selected, path
         raw = selected[1]
@@ -55,6 +63,8 @@ def decoder_rows(products, fate, charls, exe, sample_interleave=False):
                          native_diagnostics=stock[2].decode(errors="replace"),
                          stock_output_differs=stock[:2] != selected[:2],
                          different_reference_bytes=different if info else None))
+        if stock[2] != selected[2]:
+            rows[-1]["selected_diagnostics"] = selected[2].decode(errors="replace")
     return rows
 
 
