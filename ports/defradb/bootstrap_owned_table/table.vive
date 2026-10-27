@@ -12,30 +12,72 @@ refused:
   return err
 end
 
-proc table_insert in table:Table handle:word input:owner ok = err =
-  locals rows:slots<Document> doc:Document fields:owner size:word i:word value:word
+private proc copy_document in input:owner doc?:Document ok = doc err =
+  locals fields:owner size:word i:word value:word
   owner.len size input
   owner.new fields size else refused
   set i 0
 copy:
-  lt i size else insert
-  owner.load value input i else discard_copy
-  owner.store fields i value else discard_copy
+  lt i size else copied
+  owner.load value input i else discard
+  owner.store fields i value else discard
   add i i 1
   jump copy
-insert:
+copied:
   pack doc fields
-  unpack table rows
-  slots.put rows handle doc else refused_doc
-  pack table rows
   return ok
-refused_doc:
-  pack table rows
-  drop doc
-  return err
-discard_copy:
+discard:
   drop fields
 refused:
+  return err
+end
+
+proc table_insert in table:Table handle:word input:owner ok = err =
+  locals rows:slots<Document> doc:Document
+  call copy_document input doc else refused
+  unpack table rows
+  slots.put rows handle doc else discard
+  pack table rows
+  return ok
+discard:
+  pack table rows
+  drop doc
+refused:
+  return err
+end
+
+proc table_update in table:Table handle:word input:owner ok = err =
+  locals rows:slots<Document> old:Document replacement:Document
+  unpack table rows
+  slots.has rows handle -> occupied refused
+occupied:
+  call copy_document input replacement else refused
+  slots.take rows handle old else discard
+  slots.put rows handle replacement else restore
+  drop old
+  pack table rows
+  return ok
+restore:
+  slots.put rows handle old else discard_old
+  jump discard
+discard_old:
+  drop old
+discard:
+  drop replacement
+refused:
+  pack table rows
+  return err
+end
+
+proc table_delete in table:Table handle:word ok = err =
+  locals rows:slots<Document> doc:Document
+  unpack table rows
+  slots.take rows handle doc else refused
+  drop doc
+  pack table rows
+  return ok
+refused:
+  pack table rows
   return err
 end
 

@@ -22,3 +22,20 @@ For a distinct observable value, run `.lake/build/bin/nativeC reference "$src" o
 The formal plan's compiler at `0009ef0cde2ac11d1a592d683b34b492edc88784` also admits the fixed-width variant. Its checked word-frame `copy` transfers two words from each input into a separate region of a four-word backing allocation. With that compiler, run `nativeC reference /path/to/plan-frame.vive` and read the final word in the reported frame. [Plan-frame witness](plan-frame.vive)
 
 This scope covers one in-process collection, two assigned handles and word-valued fields. The formal bootstrap value grammar, full create/update/delete/list interface and database acceptance tests are separate milestones.
+
+## Point update, delete and reuse
+
+`table_update` checks that the handle is occupied, copies the replacement input into a new document, and only then takes the resident document. A refused copy leaves the resident untouched. A successful replacement occupies the same slot, and the sibling document remains readable. `table_delete` takes and drops one resident. Updating or deleting an absent handle returns the ordinary error exit. A later insert may reuse the freed handle. [Point operations](table.vive)
+
+The point witness performs one complete history on one table. Its default inputs use handles 0 and 1. It captures the updated row's first field, deletes the row, checks four refused operations on vacant or out-of-range handles, inserts a replacement in the vacant slot, and reads the sibling and the reused slot before returning the captured value 71. The `point` entry can also read one selected handle and field at each stage. These are local handles and unsigned word values. [Point witness](point.vive)
+
+```sh
+cd core
+src=../ports/defradb/bootstrap_owned_table/point.vive
+.lake/build/bin/nativeC reference "$src"
+.lake/build/bin/nativeC reference "$src" point 0 0 1 1 11 29 71 73 89
+out=$(mktemp -d)
+.lake/build/bin/nativeC "$src" > "$out/point.c"
+cc -std=c11 -O2 -Iruntime "$out/point.c" -o "$out/point"
+"$out/point"
+```
