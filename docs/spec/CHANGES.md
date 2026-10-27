@@ -1,5 +1,27 @@
 # Specification changes
 
+## 0.1-draft.25 - contract revision 24
+
+Core's scalar-input certificate now admits unchanged inputs across disjoint
+record packing/unpacking. The B-tree libraries also admit projected ordered keys
+under `K:ord`, preserving payload duties. Duplicate `try_insert` returns the
+incoming key; occupied `btree_entry` still requires a disposer. These are additive
+Core admission changes under VC-007/012, so the paired edition and shared
+contract advance. Existing programs need no migration. Surface snapshots,
+parameter modes, syntax, lowering and host ABI remain unchanged.
+
+The guarded directional byte-scan lowering preserves the final loaded byte and
+cursor/count results, with scalar propagation and partial-refusal fallback when
+guards fail. Its local memory proofs remain separate from native/toolchain
+correctness. The internal Reference/Operations split reduces Lean dependencies
+without changing the existing machine transition body. Build measurements and
+program runtime measurements remain separately attributed.
+
+The source review retains Shahzad's S-INFER-002 checkpoint and all prior 228
+source-row objects, then adds 12 selected paths for 240. All 65 fixture records
+and 64 fixture source paths remain unchanged. The returned-loan multiple-origin
+extension and separate model follow-up are outside this edition.
+
 ## 0.1-draft.24 - contract revision 23
 
 Surface's bounded implementation now resolves exact private copyable-outcome input
@@ -520,3 +542,5 @@ Interface review at `9c68a48e0eb02af838feba22b63a3938e200b21a`: Reviewed the 23 
 Interface review at `c56c72a921101079db6c1da5c8daeb65ddab2f1c`: Reviewed the 15 OR source postimages in c56c72a9, preserving the qualified ee7857 Core tree and incoming public 872ea0c9 Surface state. System and typed storage add full-u64 bitwise OR; the parser arm remains in Check/Resolve, not the full ownership checker. D24/C23 records this additive VC-001 source admission; existing valid Core semantics, Surface syntax/lowering and host ABI contracts stay unchanged. WordNarrow requires both operands below 2^32, while private low-word OR selection depends on upper-bit-insensitive uses and leaves formals full width. Preserve all 215 prior source-row objects/order, all 65 fixture records and incoming Surface/owner metadata; append only Constants.lean, value-syntax README and word_or.py for 218 sources. Original and focused compiler/native qualification retain their source scopes. This companion runs metadata refresh, generation and checks only.
 
 Interface review at `7d38b275c97830ac31c45098d4916dced78fe826`: Reviewed all ten byte-range, LSB-first bit-reader and reflected CRC32 source/doc/check postimages in 7d38b275, preserving distinct byte-range and LSB/CRC donor ancestry on public da3702e5. Include the published four-path B-tree child-split median routing change: duplicate refusal and left/right descent retain their contracts. byte_move validates both complete ranges before writing and supports overlap; byte_fill validates its value and slice; bounded LSB reads preserve cursor/output on refusal and CRC32 accepts incremental reflected state. These are ordinary library procedures using existing Core operations, including already-published OR; they add no language admission rule or Surface syntax/lowering. Preserve D24/C23, all 218 prior source-row objects/order, all 65 fixture records and incoming Surface/owner/OR metadata; append only the ten named incoming paths for 228 sources. Historical source-specific qualification stays separate, including the reported byte-move overlap regression of 68-73x; no new performance or compiler-refinement claim. This companion runs metadata refresh, generation and checks only.
+
+Interface review at `5a8f4540742ced8549b15369ad6bbe88ee6f5fb7`: Reviewed exact frozen 5a8f4540 over public384e67bd: all six record1ba8 and eight final projected-keyd406 source postimages match their reviewed donors; every other public path is preserved. Retain the published directional byte-scan and Reference/Operations split, plus Shahzad c9fa S-INFER-002 and all incoming Surface metadata. The scalar certificate covers only inputs outside the complete pack/unpack footprint. B-tree K:ord admission preserves payload duties; try_insert returns duplicate inputs and occupied entry still requires a disposer. Directional guards retain scalar propagation/partial-refusal fallback and local memory proof limits. Advance D25/C24 for additive Core admission; no new Surface syntax, lowering or ABI. Preserve all228 prior source-row objects/order and65 fixture records/64 fixture sources; append only12 named paths for240. Source-specific owner qualification remains separate from this metadata-only refresh/write/check; e013 returned-loan and af48 model changes are excluded.
