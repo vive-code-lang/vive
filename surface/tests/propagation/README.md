@@ -21,3 +21,9 @@ Additional negative source fixtures freeze admission restrictions separately.
 The bounded cleanup connector will build on this ordinary error operation. This
 corpus does not itself establish resource cleanup, cancellation or native fault
 recovery. Token savings and whole-agent task cost require separate measurements.
+
+Fixture correction after freeze `ec887f4`: the original `N(31) + 1` was a
+compile-time constant error, not an executable trap. Both ordering cases now
+call a helper that overflows a bounded local during execution. The oracle and
+all expected outcomes are unchanged; this correction is recorded separately
+from the implementation.

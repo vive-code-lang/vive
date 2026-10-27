@@ -12,6 +12,7 @@ flag(ok:Bool, n:N, e:Code) -> Result[Bool,Code] {
     return Err(e);
 }
 take_two(a:N, b:N) -> N { return a + b; }
+overflow(n:N) -> N { edge:N := 31; return edge + 1; }
 inner(ok:Bool, n:N, e:Code) -> Result[N,Code] {
     x := choose(ok, n, e)?;
     return Ok(x + 1);
@@ -54,10 +55,10 @@ pub looped(ok:Bool, n:N, e:Code) -> Result[N,Code] {
     return Ok(total);
 }
 pub error_first(ok:Bool, n:N, e:Code) -> Result[N,Code] {
-    return Ok(take_two(choose(false, n, e)?, N(31) + 1));
+    return Ok(take_two(choose(false, n, e)?, overflow(n)));
 }
 pub trap_first(ok:Bool, n:N, e:Code) -> Result[N,Code] {
-    return Ok(take_two(N(31) + 1, choose(false, n, e)?));
+    return Ok(take_two(overflow(n), choose(false, n, e)?));
 }
 pub two_errors(ok:Bool, n:N, e:Code) -> Result[N,Code] {
     return Ok(choose(false, n, e)? + choose(false, n, 7)?);
