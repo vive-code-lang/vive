@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0bb230f5de71559f6539c6977e6b7a4137ca9a71",
+  "reviewed_commit": "9856058ebc36d1fa5ef9694052aebae891a1a1f8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -574,5 +574,5 @@
       "path": "core/spec/examples/scalar-borrowed-write-refusal.vive"
     }
   ],
-  "review_reason": "Reviewed the exact six7add scalar postimages and maintained refusal-edge fixture on public3865, committed as0bb230f5. D23/C22 records admission across shared field/word reads and borrowed comparisons under the complete checked both-exit forwarding closure. Slot-history preservation and local comparison initialization/restoration remain separate from full key-lowering, native rendering and provider correctness. Original joined0fe qualification retains its own source; ordered-library changes are excluded. Preserved all186 prior source-row objects and63 fixtures; four inspected paths and two admission rows extend the totals to190/65. S-OWNER004, cursor/Check content and profile/evidence metadata remain intact; bounded composed-source execution is recorded separately."
+  "review_reason": "Reviewed the one-file a51e B-tree range runner on public ae60, composed at9856058e. Batching retains the complete allocation-denial domain, geometry/shape and retry cases, and expected-result equations. Shared process rows reset allocation attempts/events and require zero live allocations before reuse. Original a905 compiler,32ee source and a51e runner qualification remain separately attributed; this composition adds no runtime or timing claim. Preserve D23/C22, all190 source-row objects and65fixtures, all authored S-OWNER004/scalar/cursor/Check text, and all profile/evidence metadata. Only the existing range_check.py postimage and reviewed-source pins change; no new compiler build, proof, Audit, native, broad suite or timing execution."
 }
