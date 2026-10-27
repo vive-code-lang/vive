@@ -1,0 +1,3 @@
+program	default_text_bytes	root_text_bytes	default_file_bytes	root_file_bytes
+ffmpeg	2346784	2346656	3214760	3214760
+ffprobe	2208864	2208736	3005696	3005696
