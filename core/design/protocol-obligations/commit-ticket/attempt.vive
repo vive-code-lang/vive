@@ -1,0 +1,111 @@
+import storage
+
+resource Transaction site:word serial:word
+resource Prepared tx:Transaction
+resource CommitTicket tx:Transaction
+private record Receipt site:word serial:word applied:word
+
+private foreign trusted nounwind proc raw_begin c ct_begin in site:word serial:word ok = err =
+private foreign trusted nounwind proc raw_prepare c ct_prepare in site:word serial:word ok = err =
+private foreign trusted nounwind proc raw_write c ct_write in site:word serial:word ok = err =
+private foreign trusted nounwind proc raw_observe c ct_observe in site:word serial:word applied?:word ok site serial applied err site serial
+private foreign trusted nounwind proc raw_abort c ct_abort in site:word serial:word ok - err -
+private foreign trusted nounwind proc raw_delegate c ct_delegate in site:word serial:word ok - err -
+
+proc begin in site:word serial:word tx?:Transaction ok site serial tx err site serial
+  locals s:word n:word
+  call raw_begin site serial ?
+  set s site
+  set n serial
+  pack tx s n
+  return ok
+end
+
+# This call has no submission effect. Only this refusal returns a Transaction.
+proc prepare in tx:Transaction ready?:Prepared ok ready err tx
+  locals s:word n:word
+  unpack tx s n
+  call raw_prepare s n else refused
+  pack tx s n
+  pack ready tx
+  return ok
+refused:
+  pack tx s n
+  return err
+end
+
+proc abort_fresh in tx:Transaction ok - err -
+  locals s:word n:word
+  unpack tx s n
+  call raw_abort s n ?
+  return ok
+end
+
+private proc key in view:ref<CommitTicket> site?:word serial?:word ok view site serial err view site serial
+  locals tx:ref<Transaction> field:ref<word>
+  ref.field tx view tx
+  ref.field field tx site
+  ref.word site field
+  drop field
+  ref.field field tx serial
+  ref.word serial field
+  drop field
+  drop tx
+  return ok
+end
+
+private proc receipt in ticket:CommitTicket applied:word result?:Receipt ok applied result err applied result
+  locals tx:Transaction s:word n:word a:word
+  unpack ticket tx
+  unpack tx s n
+  set a applied
+  pack result s n a
+  return ok
+end
+
+proc receipt_words in result:Receipt site?:word serial?:word applied?:word ok site serial applied err site serial applied
+  unpack result site serial applied
+  return ok
+end
+
+# Occupy the ticket before the first operation that might change the world.
+proc submit in ready:Prepared ticket?:CommitTicket result?:Receipt ok result err ticket
+  locals tx:Transaction view:ref<CommitTicket> s:word n:word applied:word
+  unpack ready tx
+  pack ticket tx
+  ref.local view ticket
+  call key view s n -> write write
+write:
+  drop view
+  call raw_write s n else uncertain
+  set applied 1
+  call receipt ticket applied result -> done done
+done:
+  return ok
+uncertain:
+  return err
+end
+
+# A failed observation returns the same ticket. Observation never calls write.
+proc resolve in ticket:CommitTicket result?:Receipt ok result err ticket
+  locals view:ref<CommitTicket> s:word n:word applied:word
+  ref.local view ticket
+  call key view s n -> observe observe
+observe:
+  drop view
+  call raw_observe s n applied else waiting
+  call receipt ticket applied result -> done done
+done:
+  return ok
+waiting:
+  return err
+end
+
+# The provider takes custody. This exit says nothing about the write outcome.
+proc delegate in ticket:CommitTicket ok - err -
+  locals tx:Transaction s:word n:word
+  unpack ticket tx
+  unpack tx s n
+  call raw_delegate s n ?
+  return ok
+end

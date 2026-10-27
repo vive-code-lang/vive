@@ -1,0 +1,26 @@
+import attempt.vive
+
+# policy 1 delegates an uncertain ticket; policy 2 retries definite refusal.
+proc drive in site:word serial:word policy:word out_site?:word out_serial?:word applied?:word ok site serial policy out_site out_serial applied err site serial policy
+  locals tx:Transaction ready:Prepared ticket:CommitTicket result:Receipt
+  call begin site serial tx ?
+prepare_again:
+  call prepare tx ready else refused
+  call submit ready ticket result -> finish unknown
+refused:
+  eq policy 2 -> prepare_again abort
+abort:
+  call abort_fresh tx -> failed failed
+unknown:
+  eq policy 1 -> delegate_unknown observe
+delegate_unknown:
+  call delegate ticket -> failed failed
+observe:
+  call resolve ticket result -> finish observe
+finish:
+  call receipt_words result out_site out_serial applied -> done done
+done:
+  return ok
+failed:
+  return err
+end
