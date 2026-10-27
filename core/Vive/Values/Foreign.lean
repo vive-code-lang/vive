@@ -4,6 +4,20 @@ namespace Vive.Values
 
 namespace Foreign
 
+/-- Foreign procedures and host destructors are named directly in generated C11. -/
+def isCSymbol (name : String) : Bool :=
+  let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
+    "long", "register", "restrict", "return", "short", "signed", "sizeof", "static",
+    "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
+    "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
+    "_Noreturn", "_Static_assert", "_Thread_local"]
+  match name.toList with
+  | first :: rest =>
+    (first.isAlpha || first == '_') && rest.all (fun c => c.isAlphanum || c == '_') &&
+      !keywords.contains name
+  | [] => false
+
 /-- The C wrapper stages every vacant word and copies only words promised on
     the exit the provider actually takes. -/
 def exitWrites (d : Proc) (staged : List (Slot × Nat)) (ok : Bool) :=
