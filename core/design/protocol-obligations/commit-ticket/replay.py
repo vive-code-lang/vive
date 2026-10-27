@@ -111,7 +111,7 @@ for profile, cc, flags in [("ordinary", "clang-18", ["-O3"]),
     path.with_name(path.name + ".7.claim").touch()
     for arm, binary, expected in [("exclusive",exe,"ok=0 issues=0 output=53 fresh=0 trace=b"),
                                    ("permissive",bad,"ok=1 issues=1 output=1 fresh=124 trace=BPW")]:
-        line = run(profile + "-" + arm + "-claim", [binary,"observe-claim",path,1,7,"control"])
+        line = run(profile + "-" + arm + "-claim", [binary,"observe-claim",path.name,1,7,"control"], cwd=out)
         assert line.strip() == "claim-probe " + expected
         print(arm, line.strip())
     for name, source, reversed_key in [("original",product,0), ("transposed",swapped,1)]:
