@@ -280,10 +280,10 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/propagation/",
+      "surface/tests/libraries/",
       "Surface checkpoint"
     ],
-    "step": "Propagation verified; connect explicit checked Core library calls before generated cleanup",
+    "step": "Freeze checked Core word-call bridge before implementation",
     "verified_this_checkpoint": [
       "337 callable cases x2 strategies per compiler;674 reference/2022 native observations with Clang and GCC",
       "24 standalone reference/O0/O2 clients per compiler",
@@ -291,9 +291,10 @@
       "Wrong-tag mutation and source-edit controls detected"
     ],
     "remaining": [
-      "Coordinate paired propagation status after Core export-local publication",
-      "Freeze checked Core word-call boundary and Surface source syntax",
-      "Generate synchronous cleanup against the independent 13-case control"
+      "Implement explicit bodyless Result prototypes and checked Core word-call lowering",
+      "Replay 176 independent inputs and negative dependency/visibility/domain controls",
+      "Integrate paired propagation status after owner handoff",
+      "Continue first generated cleanup policy"
     ],
     "resume_commands": [
       "git status --short",

@@ -1,0 +1,34 @@
+module libraries;
+domain Input = 0..7;
+domain Value = 2..5;
+domain Error = 0..3;
+
+probe(n:Input) -> Result[Value,Error];
+shared(n:Input) -> Result[Input,Error];
+difference(left:Input, right:Input) -> Result[Input,Error];
+mutate(n:Input) -> Result[Value,Error];
+
+pub direct(n:Input) -> Result[Value,Error] { return probe(n); }
+pub propagate(n:Input) -> Result[Value,Error] {
+    return Ok(probe(n)?);
+}
+pub reused(n:Input) -> Result[Input,Error] {
+    a := shared(n)?;
+    b := shared(n)?;
+    return Ok(a - b);
+}
+pub ordered(left:Input, right:Input) -> Result[Input,Error] {
+    return difference(left, right);
+}
+pub unchanged(n:Input) -> Result[Input,Error] {
+    result := mutate(n)?;
+    return Ok(n);
+}
+pub looped(n:Input) -> Result[Input,Error] {
+    i:Input := 0;
+    while i < n {
+        value := shared(i + 1)?;
+        i = value;
+    }
+    return Ok(i);
+}

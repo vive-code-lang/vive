@@ -1,0 +1,68 @@
+import storage
+
+proc probe in value?:word n:word error?:word ok n value err n error
+  lt n 2 -> low not_low
+low:
+  mul error n 3
+  return err
+not_low:
+  eq n 2 -> bad_error good
+bad_error:
+  set error 4
+  return err
+good:
+  eq n 3 -> zero other
+zero:
+  set value 0
+  return ok
+other:
+  eq n 4 -> two upper
+two:
+  set value 2
+  return ok
+upper:
+  eq n 7 -> huge normal
+huge:
+  set value 18446744073709551615
+  return ok
+normal:
+  set value n
+  return ok
+end
+
+proc shared in n:word payload?:word ok n payload err n payload
+  eq n 0 -> failed done
+failed:
+  set payload 0
+  return err
+done:
+  set payload n
+  return ok
+end
+
+proc difference in out?:word right:word left:word error?:word ok left right out err left right error
+  le right left -> done refused
+done:
+  sub out left right
+  return ok
+refused:
+  set error 0
+  return err
+end
+
+proc mutate in n:word out?:word ok n out err n out
+  set n 7
+  set out 2
+  return ok
+end
+
+private proc hidden in n:word out?:word ok n out err n out
+  set out n
+  return ok
+end
+
+proc ambiguous in n:word a?:word b?:word ok n a b err n a b
+  set a n
+  set b 0
+  return ok
+end

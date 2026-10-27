@@ -1,0 +1,51 @@
+{
+  "provenance": "Frozen before compiler integration; missing-library has no library argument, all others use library.vive.",
+  "prefix": "module rejected; domain Input=0..7; domain Value=2..5; domain Error=0..3; ",
+  "cases": [
+    {
+      "name": "missing-library",
+      "source": "probe(n:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "missing-name",
+      "source": "absent(n:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "private-name",
+      "source": "hidden(n:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "ambiguous-outputs",
+      "source": "ambiguous(n:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "wrong-input-name",
+      "source": "probe(other:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "missing-input",
+      "source": "probe()->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "inferred-input",
+      "source": "probe(n)->Result[Value,Error];",
+      "code": "S_SIGNATURE"
+    },
+    {
+      "name": "public-prototype",
+      "source": "pub probe(n:Input)->Result[Value,Error];",
+      "code": "S_LIBRARY"
+    },
+    {
+      "name": "scalar-return",
+      "source": "probe(n:Input)->Value;",
+      "code": "S_LIBRARY"
+    }
+  ]
+}
