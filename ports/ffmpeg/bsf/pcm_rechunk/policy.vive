@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/bsf/pcm_rechunk.c, Copyright (c) 2020 Marton Balint.
+import ../../avutil/time/time.vive
+
+# Validate the minimum chunk before allocating either packet shell.
+proc rechunk_setup in channels:word rate:word bits:word fixed:word num:word den:word width?:word ok = width err =
+  locals sample:word minimum:word product:word limit:word rest:word frame:word one:word round:word
+  lt 0 channels ?
+  le channels 0x7fffffff ?
+  lt 0 rate ?
+  le rate 0x7fffffff ?
+  mul product channels bits
+  le product 0x7fffffff ?
+  shr sample product 3
+  lt 0 sample ?
+  eq num 0 -> fixed_size by_time
+fixed_size: set minimum fixed
+  jump validate
+by_time: set frame 1
+  set one 1
+  set round 2
+  call av_rescale_q_rnd frame rate one num den round minimum ?
+validate: lt 0 minimum ?
+  divmod limit rest 0x7fffffff sample ?
+  lt minimum limit ?
+  set width sample
+  return ok
+end
+
+# Variable-duration chunks use two independently rounded endpoints.
+proc rechunk_clock in n:word rate:word fixed:word num:word den:word samples?:word ok = samples err =
+  locals next:word a?:word b?:word scale:word near:word
+  eq num 0 -> fixed_size by_time
+fixed_size: set samples fixed
+  return ok
+by_time: add next n 1
+  set scale 1
+  set near 5
+  call av_rescale_q_rnd next rate scale num den near a ?
+  call av_rescale_q_rnd n rate scale num den near b ?
+  sub samples a b
+  return ok
+end
+
+# Actions are fetch, allocate-and-append, append, split a reference, move whole.
+proc rechunk_plan in incoming:word staged:word target:word action?:word bytes?:word ok = action bytes err =
+  locals space:word
+  eq incoming 0 -> fetch has_input
+has_input: eq staged 0 -> first append
+first: lt incoming target -> allocate at_least
+at_least: eq incoming target -> whole split
+allocate: set action 1
+  set bytes incoming
+  return ok
+append: sub space target staged
+  select.lt bytes incoming space incoming space
+  set action 2
+  return ok
+split: set action 3
+  set bytes target
+  return ok
+whole: set action 4
+  set bytes incoming
+  return ok
+fetch: set action 0
+  set bytes 0
+  return ok
+end
+
+# Adjust known timestamps, including negative values represented in a word.
+proc rechunk_advance in pts:word dts:word count:word next_pts?:word next_dts?:word ok = next_pts next_dts err =
+  set next_pts pts
+  set next_dts dts
+  eq pts 0x8000000000000000 -> check_dts step_pts
+step_pts: add next_pts pts count
+check_dts: eq dts 0x8000000000000000 -> done step_dts
+step_dts: add next_dts dts count
+done: return ok
+end
+
+# Map the libavcodec format class to its silence byte: linear, A-law, mu-law/VIDC or unsigned 8-bit.
+proc rechunk_silence in kind:word value?:word ok = value err =
+  eq kind 1 -> alaw companded
+companded: eq kind 2 -> mulaw linear
+linear: eq kind 3 -> unsigned zero
+alaw: set value 0xd5
+  return ok
+mulaw: set value 0xff
+  return ok
+unsigned: set value 0x80
+  return ok
+zero: set value 0
+  return ok
+end
