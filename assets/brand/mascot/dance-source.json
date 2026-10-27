@@ -5,114 +5,117 @@
   "height": 887,
   "poses": 8,
   "frames_per_second": 8,
-  "prompt": "Edit the reference Golden Swing duo into an EIGHT-POSE animation sprite sheet. Exact grid FOUR columns by TWO rows, invisible grid, true transparent background. CRITICAL: every cell has a generous EMPTY 15% margin on all four sides. Each complete duo occupies only 65-70% of its cell; no hand, foot or leaf may touch any cell boundary or the outer canvas edges. Make the eight duos SMALLER than feels necessary. They must NOT crowd each other. Keep all poses equal scale, align to a shared imaginary baseline per row.\nPreserve the exact approved two-Yuzu identity from the reference: one bigger left citrus and smaller right citrus, round opaque dark forest glasses, jade arms and stems, one jade leaf, warm gold orange cel shading, golden feet, tiny happy mouths. Inner hands clasped and stems linked in every pose.\nEight consecutive cute jive poses, read left to right then next row: 1 left outward kick, 2 knees together and hands lowered, 3 right outward kick, 4 feet together and outer hands waving, 5 left outward kick with slight tilt, 6 knees tuck and arms lower, 7 right outward kick with little wave, 8 feet together returning toward pose1. Actual limbs move between poses. The same characters and identical faces and body proportions throughout. No text, numbers, gridlines, backgrounds, platform, cast shadows, props or watermark. TRUE transparent image. Plenty of visible transparent padding around ALL eight complete duos.",
+  "prompt": "Use case: identity-preserve. Turn the supplied Golden Swing duo WITH TWO WHITE MOBILITY CANES into an eight-pose animation sprite sheet. Exact 4 columns by 2 rows on a wide 2:1 transparent canvas. Invisible grid, EIGHT complete duos, no text. EACH CELL has 15% clear transparent padding, including both cane tips; do not crop any cane, leaf or foot. Use equal scale and a shared baseline in each row. Keep exact approved identity: larger left and smaller right golden citrus, linked jade stems, one leaf, clasped inner hands, opaque forest dark glasses and tiny happy smiles. Each outer hand HOLDS ONE WHITE MOBILITY CANE in every frame: straight dark grip, white shaft, short coral-red lower segment, rounded white tip. Exactly two canes per duo, connected naturally to existing hands; no extra limbs. Preserve clean polished cel shading and forest outlines, gold/jade/cream palette. Eight consecutive jive poses: 1 left kick with both cane tips planted outside feet; 2 feet together and knees dipped; 3 right kick; 4 heel-toe shuffle; 5 left kick with slight body lean; 6 knees dipped; 7 right kick with cheeky confident lean; 8 feet together transitioning to pose1. The hands shift cane angles modestly in rhythm while tips stay near the shared ground baseline. Actual feet and legs change pose, not merely moving the whole composition. Canes remain usable mobility canes, no tossing or slapstick. Charming skilled dancers. TRUE transparent alpha; no scene, background, checkerboard, platforms, shadows, grid lines or typography. Plenty of transparent separation between complete duos.",
   "reference": "assets/brand/mascot/golden-swing.png",
-  "sha256": "e14c2fadde32c073ce24ff1dc649c96a73fb2cf4b50c28dcf822385771b9c2cb",
+  "sha256": "33590a5fc0a1a30d6d293a23ef99aa6f62c0843bd77da4ac1dcdf762911b80a5",
   "cells": [
     {
-      "x": 46.0,
-      "y": 53.5,
-      "width": 418,
-      "height": 418,
+      "x": 11,
+      "y": 45,
+      "width": 419,
+      "height": 348,
       "art_bounds": {
-        "x": 58,
-        "y": 106,
-        "width": 394,
-        "height": 314,
-        "pixels": 61638
+        "x": 13,
+        "y": 47,
+        "width": 415,
+        "height": 344,
+        "pixels": 69950
       }
     },
     {
-      "x": 477.5,
-      "y": 53.5,
-      "width": 418,
-      "height": 418,
+      "x": 452,
+      "y": 51,
+      "width": 410,
+      "height": 336,
       "art_bounds": {
-        "x": 518,
-        "y": 106,
-        "width": 337,
-        "height": 315,
-        "pixels": 57620
+        "x": 454,
+        "y": 53,
+        "width": 406,
+        "height": 332,
+        "pixels": 67144
       }
     },
     {
-      "x": 899.0,
-      "y": 53.5,
-      "width": 418,
-      "height": 418,
+      "x": 888,
+      "y": 41,
+      "width": 415,
+      "height": 354,
       "art_bounds": {
-        "x": 921,
-        "y": 104,
-        "width": 374,
-        "height": 316,
-        "pixels": 60356
+        "x": 890,
+        "y": 43,
+        "width": 411,
+        "height": 350,
+        "pixels": 70075
       }
     },
     {
-      "x": 1321.5,
-      "y": 53.5,
-      "width": 418,
-      "height": 418,
+      "x": 1327,
+      "y": 50,
+      "width": 426,
+      "height": 339,
       "art_bounds": {
-        "x": 1347,
-        "y": 104,
-        "width": 367,
-        "height": 316,
-        "pixels": 57424
+        "x": 1329,
+        "y": 52,
+        "width": 422,
+        "height": 335,
+        "pixels": 70827
       }
     },
     {
-      "x": 49.0,
-      "y": 432.0,
-      "width": 418,
-      "height": 418,
+      "x": 21,
+      "y": 500,
+      "width": 431,
+      "height": 334,
       "art_bounds": {
-        "x": 64,
-        "y": 481,
-        "width": 388,
-        "height": 315,
-        "pixels": 61555
-      }
-    },
-    {
-      "x": 479.0,
-      "y": 432.0,
-      "width": 418,
-      "height": 418,
-      "art_bounds": {
-        "x": 519,
+        "x": 23,
         "y": 502,
-        "width": 338,
-        "height": 292,
-        "pixels": 53756
+        "width": 427,
+        "height": 330,
+        "pixels": 68729
       }
     },
     {
-      "x": 900.0,
-      "y": 432.0,
-      "width": 418,
-      "height": 418,
+      "x": 467,
+      "y": 509,
+      "width": 395,
+      "height": 320,
       "art_bounds": {
-        "x": 920,
-        "y": 495,
-        "width": 378,
-        "height": 304,
-        "pixels": 61137
+        "x": 469,
+        "y": 511,
+        "width": 391,
+        "height": 316,
+        "pixels": 66297
       }
     },
     {
-      "x": 1327.5,
-      "y": 432.0,
-      "width": 418,
-      "height": 418,
+      "x": 883,
+      "y": 498,
+      "width": 447,
+      "height": 343,
       "art_bounds": {
-        "x": 1354,
-        "y": 490,
-        "width": 365,
-        "height": 311,
-        "pixels": 57686
+        "x": 885,
+        "y": 500,
+        "width": 443,
+        "height": 339,
+        "pixels": 72067
+      }
+    },
+    {
+      "x": 1350,
+      "y": 509,
+      "width": 403,
+      "height": 321,
+      "art_bounds": {
+        "x": 1352,
+        "y": 511,
+        "width": 399,
+        "height": 317,
+        "pixels": 67190
       }
     }
   ],
-  "cell_detection": "Eight largest opaque connected silhouettes; shared scale and per-row baseline, with export padding"
+  "cell_detection": "Eight alpha-connected silhouettes; individual viewports exclude neighbors, equal scale and aligned foot baseline",
+  "generator": "built-in image_gen",
+  "base_revision": "29203fb",
+  "cell_size": 471
 }

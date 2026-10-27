@@ -1,0 +1,9 @@
+{
+  "audience": "A programming language for agents.",
+  "headline": "Built for agents.",
+  "tagline": "Humans welcome. Tokens aren't free.",
+  "signature": "Less boilerplate. More boogie.",
+  "dance_captions": ["Compiling the choreography.", "Shipping the shuffle."],
+  "tone": "Confident, concise and playful. Joke about compilers, tokens and dancing; the characters' blindness is not the punchline.",
+  "claims": "Describe implemented capabilities accurately. Efficiency and deployment targets are research goals, not measured product guarantees. Keep internal benchmark names out of the README and promotional artwork."
+}

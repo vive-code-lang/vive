@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "approved_on": "2026-10-25",
   "approved_by": "Project owner",
   "primary": "golden-swing",
@@ -9,10 +9,12 @@
   ],
   "palette": "Yuzu",
   "source_hashes": {
-    "golden-swing": "4e49f7726ebabb18646c2fa874fa82469df0cfb2b1f749cf76e3660079e51c6d",
-    "jive-club": "99ebc9e7517e40ac83c0da7f057af96b12e5ec70912a9e156e588a2c79599af7",
-    "soft-shuffle": "1dbe1d2f5247448231293454f190d680be6056705b3cdc4cd4b0a1a8a4fd4c50"
+    "golden-swing": "7b2d18fc8d3489ca089280693be0dbcfbde882e4e2048ab5500326b820e8a1e7",
+    "jive-club": "ea310e0d1653ff3449180de92a59dd01097d83709cca31d0f24aa340616b4126",
+    "soft-shuffle": "4190e98fa43e064ca2ff69466cbf5a1d76f3c1084735f5bb9b67672e25140078"
   },
   "scope": "Golden Swing leads logos, README and official GitHub assets; all three styles are retained for supporting art",
-  "theme_sha256": "9d63a3951e38db44a9ca1d7569200167a9523e68bb5444a0250eb048b1a5c3d3"
+  "theme_sha256": "9d63a3951e38db44a9ca1d7569200167a9523e68bb5444a0250eb048b1a5c3d3",
+  "updated_on": "2026-10-26",
+  "update_authority": "Owner requested white mobility canes and agent-first voice; Golden Swing remains primary"
 }

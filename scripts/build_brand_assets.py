@@ -15,6 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 ASSETS=ROOT/'assets'
 BRAND=ASSETS/'brand'
 PLAN=[]
+VOICE=json.loads((BRAND/'voice.json').read_text())
 
 
 @lru_cache(maxsize=12)
@@ -72,21 +73,21 @@ def poster(width,height,theme='light',safe=None):
         sw,sh=safe;sx=(width-sw)/2;cy=height/2
         body+=mark(sx+10,cy-sh*.23,sh*.46,ink,accent)
         body+=text('vive',sx+sh*.57,cy+sh*.13,sh*.5,ink,tracking=-sh*.019)
-        body+=text('Think deeply.',sx+sw*.61,cy-sh*.07,sh*.145,ink,max_width=sw*.37)
-        body+=text('Ship smaller.',sx+sw*.61,cy+sh*.12,sh*.145,accent,max_width=sw*.37)
-        body+=text('Language research',sx+sw*.61,cy+sh*.30,sh*.052,muted,family='body',weight=450)
+        body+=text(VOICE['headline'],sx+sw*.61,cy-sh*.07,sh*.145,ink,max_width=sw*.37)
+        body+=text('Humans welcome.',sx+sw*.61,cy+sh*.12,sh*.145,accent,max_width=sw*.37)
+        body+=text(VOICE['signature'],sx+sw*.61,cy+sh*.30,sh*.052,muted,family='body',weight=450)
         return body
     if width/height>4:
         body+=mark(30,(height-95)/2,95,ink,accent)+text('vive',150,height*.66,95,ink,tracking=-4)
-        body+=text('Think deeply. Ship smaller.',width*.41,height*.49,height*.21,ink,max_width=width*.54)
-        body+=text('A language for agent-assisted systems.',width*.413,height*.69,height*.09,muted,family='body',weight=450)
+        body+=text(VOICE['headline'],width*.41,height*.49,height*.21,ink,max_width=width*.54)
+        body+=text(VOICE['tagline'],width*.413,height*.69,height*.09,muted,family='body',weight=450)
         return body
     margin=width*.055
     body+=f'<path d="M{margin} {height*.12}H{width-margin}M{margin} {height*.875}H{width-margin}" stroke="{rule}"/>'
     body+=text('vive',margin,height*.255,height*.20,ink,tracking=-height*.008)
-    body+=text('Think deeply.',margin,height*.475,height*.145,ink,tracking=-height*.006,max_width=width*.63)
-    body+=text('Ship smaller.',margin,height*.655,height*.145,accent,tracking=-height*.006,max_width=width*.63)
-    body+=text('A language for agent-assisted systems.',margin+2,height*.765,height*.043,muted,family='body',weight=450,max_width=width*.62)
+    body+=text('Built for',margin,height*.475,height*.145,ink,tracking=-height*.006,max_width=width*.63)
+    body+=text('agents.',margin,height*.655,height*.145,accent,tracking=-height*.006,max_width=width*.63)
+    body+=text(VOICE['tagline'],margin+2,height*.765,height*.043,muted,family='body',weight=450,max_width=width*.62)
     body+=text('vive-code-lang/vive',margin,height*.938,height*.026,muted,family='body',weight=550,max_width=width*.86)
     body+=mark(width*.59,height*.13,height*.74,ink,accent)
     return body
@@ -148,7 +149,7 @@ def main():
     board+=f'<path d="M76 275h1448M76 710h1448M795 310v360" stroke="{C["rule"]}"/>'
     board+=mark(205,330,300,C['ink'],C['red'])
     board+=f'<rect x="835" y="315" width="680" height="350" fill="{C["night"]}"/>'+mark(870,365,220,C['white'],C['coral'])
-    board+=text('vive',1130,505,130,C['white'],tracking=-5)+text('Think deeply.',1134,557,23,C['white'],family='body',weight=450)+text('Ship smaller.',1134,591,23,C['coral'],family='body',weight=550)
+    board+=text('vive',1130,505,130,C['white'],tracking=-5)+text(VOICE['headline'],1134,557,23,C['white'],family='body',weight=450)+text('Humans welcome.',1134,591,23,C['coral'],family='body',weight=550)
     for i,(name,color) in enumerate([('Cream',C['paper']),('Forest',C['ink']),('Citrus',C['gold']),('Jade',C['jade']),('Night',C['night'])]):
         x=76+i*294
         board+=f'<rect x="{x}" y="760" width="254" height="83" fill="{color}" stroke="{C["rule"]}"/>'+text(name,x,882,22,C['ink'],family='body',weight=550)+text(color.upper(),x,912,17,C['slate'],family='body',weight=450)

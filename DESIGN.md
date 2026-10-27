@@ -8,7 +8,7 @@ Design Read: Vive is a language research atlas and compiler workbench for people
 
 ## 2. Voice and brand
 
-Precise, curious, warm and playful. Evidence before marketing. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses and a jade leaf. Golden Swing is the primary identity; Jive Club and Soft Shuffle are supporting art. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The logo/export matrix is generated from the approved source art. The mascot is raster; portable SVG lockups embed it alongside outlined lettering. The small linked-fruit favicon is authored vector.
+Agent-first, precise, warm and playfully irreverent. Lead with "A programming language for agents." and "Humans welcome. Tokens aren't free." Keep compiler and choreography jokes concise; blindness is part of the mascot identity, not the punchline. Evidence before performance claims. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses, white mobility canes and a jade leaf. Golden Swing is the primary identity; Jive Club and Soft Shuffle are supporting art. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The logo/export matrix is generated from the approved source art. The mascot is raster; portable SVG lockups embed it alongside outlined lettering. The small linked-fruit favicon is authored vector.
 
 ## 3. Color
 
@@ -60,4 +60,4 @@ The README is intentionally concise: a Golden Swing dance GIF, quick start, curr
 
 ## Approved direction
 
-Golden Swing and Yuzu are the final primary identity. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF plays generated dance poses; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
+Golden Swing and Yuzu are the final primary identity. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF plays eight generated cane-dance poses in a four-second loop with two playful captions; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
