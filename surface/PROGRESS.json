@@ -286,18 +286,17 @@
       "surface/tests/transitions/outcomes/",
       "Surface checkpoint"
     ],
-    "step": "Freeze direct-match single-owner outcomes before implementing the reviewed Core bridge",
-    "source_freeze_commit": "3d04356",
+    "step": "Immediately matched owner transitions implemented; qualify GCC/later holdouts and await D21 spec handoff",
+    "source_freeze_commit": "72789ec",
     "core_tools_built_from": "f3ca1a5",
     "verified_this_checkpoint": [
-      "Published held-cursor boundary evidence and record-validation hardening at d67e6e3; verified board receipt",
-      "110 unit groups and paired static checks pass",
-      "New ordinary Core wrapper admits 15 typed procedures; new Surface transition syntax is not implemented"
+      "New source checks and both generated Core strategies admit",
+      "Clang:40 reference/120 native outcomes, eight source refusals, four authority refusals and a source-edit control",
+      "115 unit groups pass; previous-emission comparison retained privately"
     ],
     "remaining": [
-      "Implement the frozen one-owner-per-arm private result binding and direct-match lowering",
-      "Preserve all old copyable/owner refusals and run the 20 independent full-flow cases",
-      "Coordinate paired implementation-status after current D21 handoff",
+      "Finish GCC full-flow replay and later payload/arm-order controls",
+      "Commit implementation/evidence and update paired status after Core D21 handoff",
       "Process optional owner-review findings if available"
     ],
     "continue_after_checkpoint": true

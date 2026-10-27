@@ -22,6 +22,12 @@ class OwnerCall(WordCall):
     mode: str
 
 
+@dataclass(frozen=True)
+class TransitionCall(OwnerCall):
+    output_owner: str
+    output_nominal: str
+
+
 class CoreLibrary:
     def __init__(self, path, interface, output_directory=None):
         self.path = Path(path).resolve(strict=True)
@@ -92,3 +98,39 @@ class CoreLibrary:
                          words.success, words.error,
                          tuple((f['entry'], f['ok'], f['err']) for f in proc['formals']),
                          words.constants, owner['name'], nominal, mode)
+
+    def bind_transition(self, name, parameters, nominal, mode, owner_input,
+                        output_nominal, scalar_kinds, singletons):
+        """Consume one owner and return one new owner slot on both exits."""
+        if mode != 'take':
+            raise ValueError(f'{name}: owner transitions require a consuming input')
+        for kind in (nominal, output_nominal):
+            declaration = next((n for n in self.interface['nominals'] if n['name'] == kind), None)
+            if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
+                    declaration['params'] or declaration.get('anchor') is not None):
+                raise ValueError(f'{kind}: requires an opaque nongeneric ordinary Core nominal')
+        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
+        if proc is None:
+            raise ValueError(f'{name}: no public Core procedure with this name')
+        owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
+        live = [f for f in owners if f['entry']]
+        vacant = [f for f in owners if not f['entry']]
+        ty = lambda kind: {'kind': 'nominal', 'name': kind, 'arguments': []}
+        if (len(live) != 1 or len(vacant) != 1 or live[0]['ty'] != ty(nominal) or
+                vacant[0]['ty'] != ty(output_nominal) or any(f['loanFrom'] is not None for f in owners)):
+            raise ValueError(f'{name}: requires one input owner and one exact returned owner slot')
+        owner, returned = live[0], vacant[0]
+        if owner['ok'] or owner['err'] or not returned['ok'] or not returned['err']:
+            raise ValueError(f'{name}: requires input consumption and the returned owner on both exits')
+        if parameters.count(owner_input) != 1:
+            raise ValueError(f'{name}: declare the owner input exactly once')
+        scalar = {**proc, 'formals': [f for f in proc['formals'] if f not in owners]}
+        view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
+        words = view.bind(name, [p for p in parameters if p != owner_input], singletons)
+        if any(kind is None and field is not None for kind, field in
+               zip(scalar_kinds, (words.success, words.error))):
+            raise ValueError(f'{name}: returned scalar words require explicit outcome payloads')
+        return TransitionCall(name, tuple(owner['name'] if p == owner_input else p for p in parameters),
+            tuple(f['name'] for f in proc['formals']), words.success, words.error,
+            tuple((f['entry'], f['ok'], f['err']) for f in proc['formals']), words.constants,
+            owner['name'], nominal, 'transition', returned['name'], output_nominal)

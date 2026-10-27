@@ -1,6 +1,6 @@
 # Immediately matched owner transitions
 
-This is the next **unimplemented** Surface slice. It reuses existing named-sum
+This is an **experimental implemented** Surface slice. It reuses existing named-sum
 syntax for an ephemeral private Core-call result:
 
 ```vive
@@ -46,3 +46,17 @@ It needs no new Core instruction. The selected terminal handler must itself
 admit with exactly the returned owner, on both handler outcomes. Preserve all
 current copyable-outcome and single-owner rejection controls while adding this
 new direct-match case.
+
+Both Clang and GCC pass the frozen 20 cases under inline/shared emission:
+40 reference and 120 native observations per compiler, O0/O2/sanitizers, eight
+source refusals and four host-grant refusals. A later source edit discards the
+zero close cause while preserving cleanup; the independent oracle detects it.
+115 unit groups pass, including incompatible metadata and both exit masks.
+
+```sh
+python3 surface/tests/transitions/outcomes/replay.py --lake /path/to/lake \
+  --cc clang --artifacts /tmp/vive-owner-outcomes --report /tmp/vive-owner-outcomes.json
+```
+
+Qualification retains the actual Core build and compiler revisions. A later
+Core merge must be rebuilt and replayed before receiving a new result claim.
