@@ -51,8 +51,9 @@ This recipe uses a new example Value type containing String and Vec. Its provide
 owns allocation/drop, while all container algorithms remain the ordinary Vive
 source. Commands below target the current x86_64 Linux little-endian ELF profile;
 they are not a cross-target geometry or ABI guarantee. Use one Rust/C target
-and provider artifact for the entire build. The maintained placement and this
-new standalone example require their own build qualification before adoption.
+and provider artifact for the entire build. The maintained recipe passes ordinary
+and generated-C ASan/UBSan builds on that target; Rust hosts and providers were
+compiled without sanitizer instrumentation.
 
 ```sh
 out=$(mktemp -d)
