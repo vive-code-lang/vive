@@ -1,0 +1,32 @@
+import ../library.vive
+
+resource Held inner:Lease
+
+proc promote in before:Lease mode:word after?:Held data?:word ok mode after err before mode data
+  eq mode 0 -> moved refused
+moved:
+  pack after before
+  return ok
+refused:
+  set data 0
+  eq mode 1 -> done seven
+seven:
+  set data 7
+  eq mode 2 -> done upper
+upper:
+  set data 63
+  eq mode 3 -> done invalid
+invalid:
+  set data 64
+done:
+  return err
+end
+
+proc settle in owner:Held data?:word ok data err data
+  locals inner:Lease
+  unpack owner inner
+  call finish inner data else refused
+  return ok
+refused:
+  return err
+end
