@@ -11,3 +11,6 @@ helper's move at line 9 because the handwritten operands select the vacant resul
 as the source. Retain this failed draft in history; correct the operand order and
 repeat admission before any execution or counting claim. This is a development
 repair, not first-attempt agent accuracy evidence.
+
+The operand repair uses `move total value`; all 32 authored clients now pass
+source admission. Reference/native behavior and counting remain pending.

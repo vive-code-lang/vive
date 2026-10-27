@@ -6,7 +6,7 @@ proc advance in n:word k:word tag?:word value?:word ok = tag value err =
   le k 8 else failed
   add total n k
   le total 7 else refused
-  move value total
+  move total value
   set tag 0
   return ok
 refused:
