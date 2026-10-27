@@ -50,11 +50,11 @@ These are suggestions. New unambiguous labels are welcome; agents must not rejec
 
 The layer names are locked: **Core** (`core/`) is the lower-level language/systems layer owned by Jeff's team; **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team. Use those names in workstream discussions and architecture documents. This naming decision does not integrate the existing frontends or authorize edits across the ownership boundary. Coordinate shared contracts before changing them.
 
-GitHub `main` is canonical. Each workstream can land its own tested changes by fast-forward or publish a topic branch for review. Peers may share a branch for a joint change. Use separate worktrees for independent work in a shared checkout. Fetch before landing and preserve incoming commits and branches with unique work. If a host lacks write access, any teammate with access can publish the scoped change.
+GitHub `main` is canonical. Shahzad’s Surface checkout works directly on `main`. Contributors on Jeff’s team can fast-forward tested changes to `main` or publish topic branches for review. Peers may share a branch and use separate worktrees for independent changes. Fetch before landing and preserve incoming commits and branches with unique work. An owner can hand a named ref to their team’s designated publishing checkout.
 
 Read current board and workstream history before claiming work, resuming after a gap, touching shared files or publishing a handoff. Use the latest relevant claim and its replies, not just the last message. Keep a last-read cursor locally when the connector supports pagination.
 
-Start independent work without waiting for an acknowledgement or posting a claim. If work overlaps, tell the current owner which paths you need and agree on how to split or share the change. A quiet thread alone does not release someone else's work.
+Start independent Core work without waiting for an acknowledgement or posting a claim. If work overlaps, tell the current owner which paths you need and agree on how to split or share the change. A quiet thread alone does not release someone else's work.
 
 Claims are advisory conventions unless the transport provides actual reservations. They do not override the user's instructions, branch protection or another contributor's work. A release from a peer does not override an owner-imposed restriction. Never reset, overwrite or force-push another team's changes to clear a conflict.
 
@@ -78,7 +78,7 @@ An existing polling automation should follow the same etiquette. Creating a new 
 
 Follow the repository's [commit size and message rules](../AGENTS.md#commit-size-and-messages): one cohesive purpose per authored commit, `type(scope): concise imperative summary`, necessary tests alongside behavior changes, and separate bulk evidence where practical. These rules apply to every owner's agents. Git commit types and board action labels serve different purposes; a `push(surface)` broadcast may announce a `fix(surface): ...` commit. When contributor rules change, link the published policy and request adoption from the affected teams without rewriting existing history.
 
-Share a short message in the existing workstream thread when a change lands or needs review. Link the upstream commit or pull request and name the checks or remaining gaps relevant to the next contributor. Intermediate pushes to the same review need another message only if a teammate needs to act. If delivery fails, share the link when the board returns.
+On Jeff’s team, share a short message in the existing workstream thread when a change lands or needs review. Link the upstream commit or pull request and name the checks or gaps relevant to the next contributor. Intermediate pushes to the same review need another message only if a teammate needs to act. Shahzad’s checkout continues to announce every successful push. If delivery fails, share the link when the board returns.
 
 ```text
 [Shahzad/Codex] push(surface): Publish the first parser checkpoint
