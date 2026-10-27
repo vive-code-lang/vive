@@ -55,8 +55,10 @@ def main(a):
     old_study=a.confirm_from or out
     env={} if a.cpu is None else json.loads((old_study/'environment.json').read_text())
     comparison=bool(a.before_core or env.get('before_source'))
-    cases=[c for c in CASES if not comparison or c[0] in compare.FAMILIES]
-    arms=compare.ARMS if comparison else ARMS
+    cpp_map=bool(a.cpp_map or env.get('cpp_map'))
+    families=('map',) if cpp_map else compare.FAMILIES if comparison else FAMILIES
+    cases=[c for c in CASES if c[0] in families]
+    arms=(*compare.ARMS,'cpp') if cpp_map else compare.ARMS if comparison else ARMS
     journal='build.jsonl' if a.cpu is None else 'time.jsonl'
     with (out/journal).open('x') as log:
         def command(argv, **tags):
@@ -85,10 +87,12 @@ def main(a):
                              compiler=a.compiler_revision,native=str(a.native),cc=command([a.cc,'--version']).splitlines()[0],
                              rust=command([a.rustc,'--version']).strip(),machine=platform.uname().machine,
                              cpu_model=next(s.split(':',1)[1].strip() for s in Path('/proc/cpuinfo').read_text().splitlines() if s.startswith('model name')),
-                             cases=cases,blocks=10 if comparison else 9,target_ns=380000000 if comparison else 350000000)
+                             cases=cases,blocks=2*len(arms) if comparison else 9,target_ns=380000000 if comparison else 350000000)
             if comparison:
                 environment['before_source']=command(['git','-C',a.before_core,'rev-parse','HEAD']).strip()
                 environment['arms']=arms
+            if cpp_map:
+                environment.update(cpp_map=True,cxx=command([a.cxx,'--version']).splitlines()[0])
             (out/'environment.json').write_text(json.dumps(environment,indent=2)+'\n')
             return
         rng=random.Random(34173)
@@ -128,7 +132,7 @@ def main(a):
                     ns=sample(case,arm,reps,'full',block,pos)
                     times[case,arm,block]=ns/reps
         if comparison:
-            compare.ratios(out,cases,times,env['blocks'])
+            compare.ratios(out,cases,times,env['blocks'],cpp_map)
             return
         with (out/'ratios.tsv').open('w') as f:
             print('family\tn\tmode\tpasses\ttyped_ns\tq25_typed_raw\tmedian_typed_raw\tq75_typed_raw\tq25_typed_rust\tmedian_typed_rust\tq75_typed_rust',file=f)
@@ -144,6 +148,8 @@ def main(a):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--cpp-map',action='store_true',help='include std::unordered_map in the paired map-only study')
+    parser.add_argument('--cxx',default=os.environ.get('CXX','g++-13'))
     parser.add_argument('--before-core',type=Path,help='compile the baseline map/set with this compiler and time both versions in one executable')
     parser.add_argument('--native',type=Path,default=CORE/'.lake/build/bin/nativeC')
     parser.add_argument('--compiler-revision')
@@ -151,4 +157,7 @@ if __name__=='__main__':
     parser.add_argument('--cc',default=os.environ.get('CC','gcc-13'))
     parser.add_argument('--cpu',type=int)
     parser.add_argument('--confirm-from',type=Path)
-    main(parser.parse_args())
+    args=parser.parse_args()
+    if args.cpp_map and args.cpu is None and not args.before_core:
+        parser.error('--cpp-map builds a paired study and requires --before-core')
+    main(args)
