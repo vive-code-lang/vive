@@ -345,3 +345,75 @@ proc deque_rotate_right<T> in deq:Deque<T> count:word ok = err =
 refused:
   return err
 end
+
+# The physical front and remaining count describe a half-open logical interval
+# in the ring. The fixed view prevents growth or rotation during the scan.
+private record DequeIter<T> anchored Deque<T> front:word mask:word left:word
+
+proc deque_iter<T> in deq:ref<Deque<T>> iter?:DequeIter<T>@deq ok = iter err =
+  locals cells:ref<slots<T>> head:ref<word> front:word mask:word left:word
+  ref.field cells deq cells
+  slots.len left cells
+  slots.capacity mask cells
+  drop cells
+  sub mask mask 1
+  ref.field head deq head
+  ref.word front head
+  drop head
+  pack iter front mask left
+  return ok
+end
+
+proc deque_iter_len<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq n?:word ok = n err =
+  locals front:word mask:word left:word
+  unpack iter front mask left
+  set n left
+  pack iter front mask left
+  return ok
+end
+
+private proc deque_iter_step<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq reverse:word item?:ref<T>@deq ok = item err =
+  locals cells:ref<slots<T>> front:word mask:word left:word index:word
+  unpack iter front mask left
+  eq left 0 -> empty choose
+choose:
+  eq reverse 0 -> first last
+first:
+  set index front
+  jump borrow
+last:
+  sub index left 1
+  add index front index
+  and index index mask
+borrow:
+  ref.field cells deq cells
+  slots.borrow item cells index else bad
+  drop cells
+  sub left left 1
+  eq reverse 0 -> advance done
+advance:
+  add front front 1
+  and front front mask
+done:
+  pack iter front mask left
+  return ok
+bad:
+  drop cells
+empty:
+  pack iter front mask left
+  return err
+end
+
+proc deque_iter_next<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:ref<T>@deq ok = item err =
+  locals reverse:word
+  set reverse 0
+  call deque_iter_step<T> deq iter reverse item ?
+  return ok
+end
+
+proc deque_iter_next_back<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:ref<T>@deq ok = item err =
+  locals reverse:word
+  set reverse 1
+  call deque_iter_step<T> deq iter reverse item ?
+  return ok
+end
