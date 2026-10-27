@@ -90,3 +90,26 @@ proc byte_alias in data:mutbytes value:word out?:word ok = out err =
   call put_byte data value value out ?
   return ok
 end
+
+resource SampleOwner value:word
+
+private proc record_mode in sample:SampleOwner mode:word ok sample mode err sample mode
+  locals payload:word
+  unpack sample payload
+  pack sample payload
+  eq mode 1 -> yes no
+yes: return ok
+no: return err
+end
+
+proc record_literal in input:word out?:word ok = out err =
+  locals sample:SampleOwner payload:word
+  set payload input
+  pack sample payload
+  call record_mode sample 1 -> yes no
+yes: unpack sample payload
+  set out payload
+  return ok
+no: unpack sample payload
+  return err
+end

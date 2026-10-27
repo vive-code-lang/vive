@@ -39,9 +39,9 @@ private theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside
     rw [ih _ outside.2]
     simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
 
-private theorem restored_other (slots returned : Slots) (pairs : List (Nat × Nat))
+private theorem assigned_other (slots : Slots) (pairs : List (Nat × α)) (value : α → Option Value)
     (outside : ∀ p ∈ pairs, p.1 ≠ j) :
-    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!) slots)[j]? = slots[j]? := by
+    (pairs.foldl (fun (s : Slots) (i,k) => s.set! i (value k)) slots)[j]? = slots[j]? := by
   induction pairs generalizing slots with
   | nil => rfl
   | cons p rest ih =>
@@ -50,13 +50,13 @@ private theorem restored_other (slots returned : Slots) (pairs : List (Nat × Na
     obtain ⟨i,k⟩ := p
     have ne := outside (i,k) (by simp)
     simpa [Array.set!_eq_setIfInBounds] using
-      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := returned[k]!) ne)
+      (Array.getElem?_setIfInBounds_ne (xs := slots) (a := value k) ne)
 
 /-- Actual values returned by a callee are arbitrary. Only its passed slots can
     change caller observations after a successful or a refused call. -/
 theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
     (restoreArgs (moveArgs slots args) args returned)[j]? = slots[j]? := by
-  rw [restoreArgs, restored_other, moved_other _ _ _ outside]
+  rw [restoreArgs, assigned_other, moved_other _ _ _ outside]
   intro p h eq
   apply outside
   rw [← eq]
@@ -209,6 +209,24 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case move src dst =>
     obtain ⟨v,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_pair_other src dst _ _
+  case pack dst fields =>
+    obtain ⟨values,_,done⟩ := bind_ok raw
+    cases done; cases known
+    intro i outside
+    simp only [List.mem_cons,not_or] at outside
+    rw [set_other dst _ i (by simpa using outside.1)]
+    exact moved_other s fields i outside.2
+  case unpack src fields =>
+    obtain ⟨value,_,done⟩ := bind_ok raw
+    cases value <;> try contradiction
+    case record vs =>
+      cases done; cases known
+      intro i outside
+      simp only [List.mem_cons,not_or] at outside
+      rw [assigned_other, set_other src none i (by simpa using outside.1)]
+      intro pair member equal
+      obtain ⟨field,v⟩ := pair
+      exact outside.2 (equal ▸ (List.of_mem_zip member).1)
   case drop d =>
     obtain ⟨v,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_other d _

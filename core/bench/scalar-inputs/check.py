@@ -20,7 +20,7 @@ def invoke(*args):
 observations = [
     ("repeated", 0, None), ("repeated", 17, 1), ("integer", 1, 0),
     ("integer", 2**64-1, 1), ("looped", 35, 0), ("float_bits", 0x40000000, 0x40800000),
-    ("float_bits", 2**32, None),
+    ("float_bits", 2**32, None), ("record_literal", 73, 73),
 ]
 for name, input_word, expected in observations:
     result = invoke("reference", SOURCE, name, str(input_word))
@@ -38,7 +38,7 @@ for value in (0, 4, 5, 6, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias"):
+    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -89,6 +89,37 @@ proc entry in x:word out?:word ok = out err =
                 assert result.returncode == (0 if allowed else 1), result.stderr
                 if not allowed:
                     assert f"'choose.{written}' may write back" in result.stderr, result.stderr
+
+    # The unpacked scalar may really change while the owned record stays live.
+    swap = """import storage
+resource Sample value:word
+private proc exchange in sample:Sample mode:word ok sample mode err sample mode
+  locals old:word other:Sample
+  unpack sample old
+  pack sample mode
+  pack other old
+  unpack other mode
+  return ok
+end
+proc demo in input:word out?:word ok = out err =
+  locals sample:Sample payload:word mode:word
+  set payload input
+  pack sample payload
+  set mode 1
+  call exchange sample mode -> yes no
+yes: unpack sample payload
+  set out mode
+  return ok
+no: unpack sample payload
+  return err
+end
+"""
+    path.write_text(swap)
+    result = invoke("reference", path, "demo", "73")
+    assert result.returncode == 0 and json.loads(result.stdout)["result"] == 73
+    path.write_text(swap.replace("call exchange sample mode", "call exchange sample 1"))
+    result = invoke("export", path, "demo", "vive_demo")
+    assert result.returncode == 1 and "'exchange.mode' may write back" in result.stderr
 
     reader = """private proc read in a:word b:word out?:word ok = out err =
   add out a b
