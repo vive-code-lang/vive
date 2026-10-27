@@ -32,3 +32,15 @@ for cc in clang-18 gcc-13; do
   done
 done
 ```
+
+## Include several checked exports in a C caller
+
+`nativeC export-local` writes one C include file. Its wrappers have internal linkage. Each file group shares one read and check among its listed procedures, which specialize in parallel. Give each group its own foreign module grants.
+
+```sh
+nativeC export-local pool.vive pool_get vive_pool_get \
+  --trust-foreign-module pool.vive \
+  --from bytes.vive buffer_copy vive_buffer_copy > checked.inc
+```
+
+Include `checked.inc` before the host's function declarations. This lets the C compiler inline across the caller and checked functions. Put all roots that will share this translation unit in the same invocation so Core can check duplicate wrapper names, provider prototypes and grant boundaries together. Run `python3 bench/foreign/local_exports.py` from `core/` for a two-module example that exercises ordinary success and refusal.
