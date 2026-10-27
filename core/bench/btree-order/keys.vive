@@ -405,3 +405,118 @@ close:
 failed:
   return err
 end
+
+private proc replace_query in n:word i:word scenario:word q?:word ok = q err =
+  locals r:word whole:word side:word
+  eq scenario 2 -> hot missing
+hot:
+  shr q n 1
+  return ok
+missing:
+  eq scenario 3 -> new mixed
+new:
+  add q n i
+  return ok
+mixed:
+  eq scenario 4 -> parity existing
+parity:
+  and side i 1
+  eq side 0 -> existing new
+existing:
+  mul r i 2654435761
+  add r r 97
+  divmod whole q r n else bad
+  return ok
+bad:
+  return err
+end
+
+private proc replace_one in set:BTreeSet<Scheduled> key:Scheduled composed:word h:word ok set composed h err set composed h
+  locals returned:BTreeSetReturned<Scheduled> old:Scheduled
+  eq composed 0 -> direct take
+direct:
+  call btree_set_replace<Scheduled> set key returned -> added classify
+classify:
+  call btree_set_replace_result<Scheduled> returned key -> replaced settle
+replaced:
+  mul h h 33
+  add h h 1
+  call finish key h -> done failed
+take:
+  call btree_set_take<Scheduled> set key old else insert
+  mul h h 33
+  add h h 1
+  call finish old h else settle
+  call btree_set_try_insert<Scheduled> set key -> done settle
+insert:
+  call btree_set_try_insert<Scheduled> set key else settle
+added:
+  mul h h 33
+done:
+  return ok
+settle:
+  call finish key h -> failed failed
+failed:
+  return err
+end
+
+# The clock includes alternating-end construction, the replacements and final
+# ordered disposal. Add eight to time take followed by insertion.
+proc replace_clock in n:word mode:word result?:word ok = result err =
+  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled cap:word scenario:word composed:word i:word rank:word tag:word odd:word h:word success:word half:word
+  divmod composed scenario mode 8 else failed
+  set cap 4
+  set h 7
+  set success 0
+  call btree_set_init<Scheduled> set cap ?
+  set i 0
+build:
+  lt i n else start
+  shr half i 1
+  and odd i 1
+  eq odd 0 -> low high
+low:
+  set rank half
+  jump make
+high:
+  sub rank n half
+  sub rank rank 1
+make:
+  add tag rank 100
+  call task rank tag key else cleanup
+  drop rank
+  call btree_set_try_insert<Scheduled> set key else bad_key
+  add i i 1
+  jump build
+start:
+  eq scenario 0 -> complete begin
+begin:
+  set i 0
+round:
+  lt i n else complete
+  call replace_query n i scenario rank else cleanup
+  add tag i 90000
+  call task rank tag key else cleanup
+  drop rank
+  call replace_one set key composed h else cleanup
+  add i i 1
+  jump round
+complete:
+  set success 1
+  jump cleanup
+bad_key:
+  call finish key h -> cleanup cleanup
+cleanup:
+  call btree_set_into_iter<Scheduled> set iter else cleanup
+next:
+  call btree_set_into_next<Scheduled> iter key else close
+  call finish key h -> next next
+close:
+  call btree_set_into_release_empty<Scheduled> iter else next
+  eq success 0 -> failed ready
+ready:
+  set result h
+  return ok
+failed:
+  return err
+end
