@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc main in - ok - err -
+spin:
+  jump spin
+end

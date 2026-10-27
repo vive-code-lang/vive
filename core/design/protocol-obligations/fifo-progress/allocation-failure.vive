@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import channel
+
+proc main in value buffer @tx @rx ok value:word err value:word
+  set value 11
+  alloc buffer 1 else denied
+  release buffer
+  jump done
+denied:
+  channel.recv value else failed
+done:
+  channel.close-tx
+  channel.close-rx
+  return ok
+failed:
+  channel.close-tx
+  channel.close-rx
+  return err
+end

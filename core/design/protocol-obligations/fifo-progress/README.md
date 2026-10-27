@@ -1,0 +1,37 @@
+# Progress for a closed sequential FIFO client
+
+Ownership checking accepts a procedure that holds both ends of a channel, receives before sending and closes both ends on either exit. Its one thread can sleep forever. A caller that needs a bounded return can apply `FifoProgress.check` to its already checked Core executable before launching it. The check runs at admission time and adds no instructions to the native program. [Original FIFO witness](../fifo-wait/README.md)
+
+The caller supplies a bound in machine turns. The result has three cases.
+
+| Result | Meaning |
+| --- | --- |
+| `bounded` | Every schedule at least that long returns on an ordinary success or error exit, for every branch, allocation and I/O choice. |
+| `wait` | The reported finite prefix reaches the stated procedure and instruction. With reliable I/O thereafter, every later turn leaves the worker and its store exactly there. |
+| `inconclusive` | The exploration reached its bound or an operation outside the supported profile without establishing either result. |
+
+Each reachable instruction selects a host input. A branch observes the branch bit. Allocation, growth and memory views can observe allocation success. FIFO send and receive observe I/O success. Other supported instructions ignore the turn. Lean proves that every real turn has an enumerated representative with exactly the same result from `Language.dispatch`. The checker executes that dispatch on the actual slots, queue, allocation history and program counter. The source-facing theorems apply to every host identity because the profile excludes transaction grants. [Checker and proofs](Progress.lean)
+
+The profile covers one active task in the System interpreter, capacity-one FIFO operations, scalar and buffer operations, branches, jumps and tail calls. A reached ordinary call, fork, publication or transaction operation lacks a certificate here. The search can revisit states, and its turn budget does not bound the size of a requested allocation. Use it on small closed clients. A selective mailbox with competing receivers has a different scheduling obligation. [Closed worker groups](../closed-jobs/README.md)
+
+## Source cases
+
+| Program | Result |
+| --- | --- |
+| [Branch after send](branch-full.vive) | Taking the second arm attempts a second blocking send into the full FIFO at instruction 3. Taking the first arm drains it. |
+| [Allocation refusal](allocation-failure.vive) | Only the refusal path tries a blocking receive from the empty FIFO at instruction 4. The success path releases the allocation and returns. |
+| [Counted loop](counted.vive) | The program returns on turn 8. A budget of 7 is inconclusive. |
+| [Busy loop](busy.vive) | The checker reports inconclusive. It has no reachable blocking FIFO instruction. |
+| [Nonblocking and peer-closed operations](../../../bench/native/channel-discard.vive) | All success and refusal paths return within 12 turns. |
+| [Split sender and receiver](../../../bench/native/channel-stream.vive) | The reachable fork puts this example outside the sequential profile. |
+
+A small independent occupancy model predicts the outcome of all 341 sequences of zero through four send, receive, try-send and try-receive operations with immediate cleanup on failure. The checker agrees on 186 bounded programs and the exact first waiting instruction in the other 155. Another 99 checks exercise source examples across 11 bounds. The two new waiting paths parked the only native thread in a futex under both Clang 18 at `-O3` and GCC 13 with ASan/UBSan. Their eight normal and injected-error outcomes matched the reference machine, including its store and channel observations. These physical runs test the generated implementations. The Lean theorems describe the reference machine. [Replay](replay.py)
+
+Run on Linux from `core` with the pinned toolchain and readable child wait channels.
+
+```sh
+lake build nativeC Vive.LowLevelRun Vive.SourceFiles Vive.Values.Syntax
+python3 design/protocol-obligations/fifo-progress/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-progress
+LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean 16 design/protocol-obligations/fifo-progress/branch-full.vive
+```
+
