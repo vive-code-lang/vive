@@ -399,3 +399,92 @@ def check_three_cause_evidence(evidence, corpus):
                 dict(inputs=[1,2,4],observed=dict(status='trap'))]
     for run in evidence['post_merge_replay']['records'].values():
         assert run['core_tools_built_from']==evidence['post_merge_replay']['core_tools_built_from']
+
+
+def check_nested_run(run, cases, refusals, freeze):
+    assert run['status'] == 'passed' and run['passed'] is True
+    assert run['freeze_commit'] == freeze and run['case_count'] == len(cases)
+    assert run['generated_from_surface'] is True
+    assert run['require_clean_source'] is True
+    start, end = run['source_state_start'], run['source_state_end']
+    assert start == end and start['tracked_clean'] is True
+    assert start['commit'] == run['git_base']
+    for key in ('commit', 'tree'):
+        assert len(start[key]) == 40 and int(start[key], 16) > 0
+    assert len(run['core_tools_built_from']) == 40
+    expected = []
+    for strategy in ('inline', 'shared'):
+        for case in cases:
+            value = case['expected']
+            expected.append(dict(strategy=strategy, id=case['id'], observed=dict(
+                inputs=case['inputs'], ok=value['status'] == 'returned',
+                words=value['words'], fault=None)))
+    assert run['reference'] == expected
+    assert set(run['native']) == {s+'-'+p for s in ('inline','shared')
+                                 for p in ('O0','O2','sanitized')}
+    expected = [dict(id=c['id'], observed=c['expected']) for c in cases]
+    assert all(rows == expected for rows in run['native'].values())
+    assert len(run['rejections']) == len(refusals)
+    assert [r['id'] for r in run['rejections']] == [r['id'] for r in refusals]
+    for row, case in zip(run['rejections'], refusals):
+        assert row['diagnostic']['code'] == case['diagnostic']
+    assert 'innermost' in run['rejections'][0]['diagnostic']['message']
+    assert run['grants'] == [dict(id=s+g, stdout_empty=True)
+        for s in ('inline','shared') for g in ('-ungranted','-wrong-grant')]
+    assert len(run['controls']) == 1
+    control = run['controls'][0]
+    assert control['id'] == 'read-other-live-owner'
+    assert control['admitted'] is True and control['detected'] is True
+    assert control['reference'] == dict(inputs=[0,2], ok=True, words=[0,9,0,0], fault=None)
+    assert control['native'] == dict(status='returned', words=[0,9,0,0],
+        events=['open:outer:ok','open:inner:ok','read:inner:ok:9',
+                'close:inner:ok:0','close:outer:ok:0'],
+        finalizations=[1,1], live=[False,False])
+
+
+def check_nested_evidence(evidence, base_cases, join_cases, refusals, older_cases):
+    assert evidence['status'] == 'passed'
+    assert set(evidence['runs']) == {'base', 'joins'}
+    for name, cases, freeze in [('base',base_cases,'c546abb'),
+                                ('joins',join_cases,'e085eac')]:
+        assert set(evidence['runs'][name]) == {'clang','gcc'}
+        for run in evidence['runs'][name].values():
+            check_nested_run(run, cases, refusals, freeze)
+            assert run['core_tools_built_from'] == evidence['core_tools_built_from']
+            if name == 'joins': assert run['source_variant'] == 'later-branch-join-holdouts'
+    # A harness failure after successful observations remains an incomplete run.
+    assert len(evidence['initial_incomplete_runs']) == 2
+    for run in evidence['initial_incomplete_runs'].values():
+        assert run['status'] == 'failed' and run['passed'] is False
+        assert len(run['reference']) == 84
+        assert sum(map(len, run['native'].values())) == 252
+        assert 'wrong-owner-model-check' in run['error'] and 'cannot load' in run['error']
+        assert run['controls'] == []
+    carry = evidence['older_corpus_replay']
+    assert set(carry) == {'helpers', 'loops', 'ticket'}
+    check_owned_run(carry['helpers'], older_cases['helpers'])
+    for name, tags in [('loops', {'Ok':0,'Read':1,'Cleanup':2,'Both':3,'Open':4}),
+                       ('ticket', {'Confirmed':0,'Unknown':1,'Cleanup':2,'Both':3,'Open':4})]:
+        run = carry[name]; cases = older_cases[name]
+        assert run['status'] == 'passed' and run['passed'] is True
+        assert run['case_count'] == len(cases)
+        rows = indexed(run['reference'], lambda r:(r['strategy'],r['id']),
+                       {(s,c['id']) for s in STRATEGIES for c in cases})
+        for case in cases:
+            result = case['expected']; words = []
+            if result['status'] == 'returned':
+                tag = tags[result['variant']]
+                words = [tag, result['primary'] if tag == 3 else result['error'] if tag else result['value'],
+                         result['secondary'] if tag == 3 else 0]
+            for strategy in STRATEGIES:
+                assert rows[strategy,case['id']]['observed'] == dict(
+                    inputs=case['inputs'],ok=result['status']=='returned',words=words,fault=None)
+        entries = {c['entry'] for c in cases} if name == 'loops' else {None}
+        assert set(run['native']) == {s+('-'+e if e else '')+'-'+p
+            for s in STRATEGIES for e in entries for p in PROFILES}
+        for strategy in STRATEGIES:
+            for entry in entries:
+                expected = [dict(id=c['id'],observed=c['expected']) for c in cases
+                            if entry is None or c['entry'] == entry]
+                for profile in PROFILES:
+                    assert run['native'][strategy+('-'+entry if entry else '')+'-'+profile] == expected

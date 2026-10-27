@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from spec_evidence import (check_parameter_evidence, check_transition_evidence,
                            check_retained_evidence, check_owner_helper_evidence,
-                           check_ticket_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence)
+                           check_ticket_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence, check_nested_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -263,6 +263,38 @@ class ThreeCauseEvidence(unittest.TestCase):
                     elif change=='guard-control':run['controls'][1]['native'][0]['ok']=False
                     else:run['standalone'][-1]['observed']={'status':'ok','value':4}
                     with self.assertRaises(AssertionError):check_three_cause_evidence(edited,corpus)
+
+
+class NestedOwnerEvidence(unittest.TestCase):
+    def test_identity_order_causes_and_provenance_are_not_just_totals(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-nested-owners.json').read_text())
+        base=ROOT/'surface/tests/resources'
+        load=lambda p:json.loads((base/p).read_text())['cases']
+        args=[load('nested/cases.json'),load('nested/join-cases.json'),load('nested/rejections.json'),
+              dict(helpers=load('exit-policy.json'),loops=load('loops/cases.json'),ticket=load('commit-ticket/cases.json'))]
+        check_nested_evidence(evidence,*args)
+        for cohort in ('base','joins'):
+            for mode in ('wrong-identity','wrong-order','missing-close','leak','duplicate',
+                         'missing-profile','dirty-source','changed-tree','fake-control','lost-refusal',
+                         'lost-trust','promoted-failure','old-loop','old-ticket'):
+                with self.subTest(cohort=cohort,mode=mode):
+                    changed=copy.deepcopy(evidence);run=changed['runs'][cohort]['gcc']
+                    row=run['native']['shared-O2'][0]['observed']
+                    if mode=='wrong-identity': row['events'][2]='read:inner:ok:5'
+                    elif mode=='wrong-order': row['events'][-2:]=list(reversed(row['events'][-2:]))
+                    elif mode=='missing-close':row['finalizations'][0]=0
+                    elif mode=='leak':row['live'][0]=True
+                    elif mode=='duplicate':run['reference'][-1]=copy.deepcopy(run['reference'][0])
+                    elif mode=='missing-profile':run['native'].pop('inline-sanitized')
+                    elif mode=='dirty-source':run['source_state_start']['tracked_clean']=False
+                    elif mode=='changed-tree':run['source_state_end']['tree']='0'*40
+                    elif mode=='fake-control':run['controls'][0]['native']['words'][1]=5
+                    elif mode=='lost-refusal':run['rejections'].pop()
+                    elif mode=='lost-trust':run['grants'].pop()
+                    elif mode=='promoted-failure':changed['initial_incomplete_runs']['gcc']['status']='passed'
+                    elif mode=='old-loop':changed['older_corpus_replay']['loops']['native']['shared-run-O2'][0]['observed']['finalizations']=0
+                    else:changed['older_corpus_replay']['ticket']['native']['shared-O2'][0]['observed']['committed']=False
+                    with self.assertRaises(AssertionError):check_nested_evidence(changed,*args)
 
 
 if __name__ == '__main__': unittest.main()
