@@ -1,4 +1,5 @@
 import Vive.Values.Aliases
+import Vive.Values.ByteMap
 import Vive.Values.LayoutFamilies
 import Vive.Values.LiteralTable
 

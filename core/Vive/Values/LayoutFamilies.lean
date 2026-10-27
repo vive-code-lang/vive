@@ -1,4 +1,4 @@
-import Vive.Values.ByteMap
+import Vive.Values.ByteLayout
 import Vive.SourceSlots
 
 /-! Finite, named byte-layout parameters for ordinary map declarations. -/

@@ -1,4 +1,4 @@
-import Vive.Values.ByteMap
+import Vive.Values.ByteLayout
 import Vive.Values.Span
 import Vive.Values.Compaction
 import Vive.Values.IndexedBuffer
