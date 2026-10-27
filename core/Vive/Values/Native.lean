@@ -13,6 +13,7 @@ import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
 import Vive.Values.SignedProductPlan
 import Vive.Values.LowWordPlan
+import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
@@ -40,6 +41,7 @@ private structure Emitter where
   valueWords : List Nat := []
   narrowWords : List Nat := []
   lowWords : List Nat := []
+  strips : List (StripLoop.Loop proc) := []
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   storedWords : StoredWord.Plan proc := []
@@ -116,6 +118,9 @@ private def signedHalf (x : String) :=
 
 private def clangX86Speed :=
   "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
+private def gccX86Speed :=
+  "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
@@ -408,7 +413,8 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+  let qualifier := if outlined then "static __attribute__((noinline)) " else if e.strips.isEmpty then "static inline "
+    else "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
 
@@ -508,13 +514,36 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
   return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
 
+private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
+  | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
+  | .bin f d a b => e.place d ++ " = " ++ binExpr e.layout.namePrefix f (e.arg a) (e.arg b) ++ ";"
+  | .read d v layout => String.intercalate "\n" (["{"] ++
+      readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
+
+private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback : String) : String :=
+  let index := e.place loop.counter
+  let stride := e.arg (.lit loop.stride)
+  let guards := ["first <= last", "last <= UINT64_MAX - " ++ stride] ++ loop.views.map fun v =>
+    let len := e.place v ++ ".len"
+    len ++ " >= " ++ stride ++ " && last <= " ++ len ++ " - " ++ stride
+  let operations := String.intercalate "\n" (loop.body.map (e.stripStatement index))
+  String.intercalate "\n" ["", "#if " ++ gccX86Speed, "{",
+    "const uint64_t first = " ++ index ++ ", last = " ++ e.place loop.limit ++ ";",
+    "if (" ++ String.intercalate " && " guards ++ ") {",
+    "const uint64_t trips = (last - first) / " ++ stride ++ " + 1, full = trips - trips % 8;",
+    "uint64_t j = 0;", "for (; j < full; j += 8) {", "#pragma GCC unroll 1", "for (unsigned lane = 0; lane < 8; ++lane) {",
+    index ++ " = first + (j + lane) * " ++ stride ++ ";", operations, "}", "}", "for (; j < trips; ++j) {",
+    index ++ " = first + j * " ++ stride ++ ";", operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
+    go loop.finish, "}", "}", "#endif", label loop.header ++ "_scalar: " ++ fallback]
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     let i := e.proc.decl.args.length + j
-    let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
-    "  " ++ ty ++ " " ++ e.place i ++ ";"
+    let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
+    if e.lowWords.contains i then "#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif"
+    else ordinary
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -529,8 +558,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
-      | .jump pc => pure (go pc)
+      | .jump pc => pure <| if e.strips.any (fun l => l.finish-1 == i) then "goto " ++ label pc ++ "_scalar;" else go pc
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+    let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match identity with
       | some map => Id.run do
         let b := map.body
@@ -724,11 +754,12 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
+    let low := LowWord.select w.proc
     ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
-       lowWords := LowWord.select w.proc,
+       lowWords := low, strips := StripLoop.select w.proc low,
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
@@ -771,12 +802,13 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
+    let low := LowWord.select w.proc
     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
        signedProducts := SignedProduct.analyze w.proc,
        ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
-       lowWords := LowWord.select w.proc,
+       lowWords := low, strips := StripLoop.select w.proc low,
        cursors := if arity then CursorBounds.select w.proc else [],
        vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p

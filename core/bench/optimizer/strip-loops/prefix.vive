@@ -1,0 +1,39 @@
+import storage
+
+# Both exits expose the exact completed prefix. A failed read of the second
+# view leaves the first view's read from that iteration observable in last.
+private proc prefix in a:bytes b:bytes first:word cap:word seed:word result?:word next?:word last?:word ok = result next last err = result next last
+  locals i:word sum:word x:word y:word
+  set i first
+  set sum seed
+  set x 0
+loop:
+  le i cap -> read done
+read:
+  bytes.read x a i u16le else short
+  bytes.read y b i u16be else short
+  mul y x y
+  add sum sum y
+  add i i 2
+  jump loop
+done:
+  sar result sum 0 32
+  set next i
+  set last x
+  return ok
+short:
+  sar result sum 0 32
+  set next i
+  set last x
+  return err
+end
+
+proc observe in a:bytes b:bytes first:word cap:word seed:word status?:word result?:word next?:word last?:word ok = status result next last err =
+  call prefix a b first cap seed result next last -> completed refused
+completed:
+  set status 1
+  return ok
+refused:
+  set status 0
+  return ok
+end
