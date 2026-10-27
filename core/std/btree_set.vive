@@ -53,6 +53,44 @@ retained:
   return err
 end
 
+# A returned key is either the old equal resident or the incoming candidate
+# after allocation refusal. A successful new insertion returns no key.
+private record BTreeSetReturned<K> replaced:word key:K
+
+proc btree_set_replace<K:ord> in set:BTreeSet<K> key:K returned?:BTreeSetReturned<K> ok set err set returned
+  locals map:BTreeMap<K,word> vacant:BTreeVacant<K,word> old:K unit:word replaced:word
+  unpack set map
+  call btree_replace_or_vacant<K,word> map key old vacant else insert
+  set replaced 1
+  pack returned replaced old
+  jump returned_key
+insert:
+  set unit 0
+  call btree_vacant_insert<K,word> vacant unit map else refused
+  pack set map
+  return ok
+refused:
+  call btree_vacant_close<K,word> vacant map key -> incoming refused
+incoming:
+  set replaced 0
+  pack returned replaced key
+returned_key:
+  pack set map
+  return err
+end
+
+# The ordinary exit transfers a displaced resident. The refusal exit returns
+# the same candidate the caller supplied. Either exit transfers exactly one K.
+proc btree_set_replace_result<K> in returned:BTreeSetReturned<K> key?:K ok key err key
+  locals replaced:word
+  unpack returned replaced key
+  eq replaced 0 -> refused displaced
+displaced:
+  return ok
+refused:
+  return err
+end
+
 proc btree_set_contains<K:ord> in set:BTreeSet<K> query:K found?:word ok set query found err set query
   locals map:BTreeMap<K,word>
   unpack set map
