@@ -148,8 +148,15 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
       throw "foreign symbol must be an ASCII C identifier, not a C keyword"
   else if d.body.isEmpty then throw "empty procedure"
 
+private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
+  search d.slots 0
+where
+  search : List Slot → Nat → Result α
+    | [], _ => throw s!"unknown slot '{name}'"
+    | slot :: rest, i => if slot.name == name then found i slot else search rest (i + 1)
+
 private def slotIndex (d : Proc) (name : String) : Result Nat :=
-  (d.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
+  withNamedSlot d name fun i _ => pure i
 
 private def slotAt (d : Proc) (i : Nat) : Slot := d.slots[i]!
 
@@ -167,14 +174,13 @@ private def typeMismatch (slot : Slot) (ty : Ty) : String :=
   let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
   s!"'{slot.name}': expected {showTy ty}, found {showTy slot.ty}"
 
-private def expectTy (d : Proc) (i : Nat) (ty : Ty) : Result Unit := do
-  let slot := slotAt d i
+private def expectTy (slot : Slot) (ty : Ty) : Result Unit := do
   unless slot.ty == ty do throw (typeMismatch slot ty)
 
-private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
-  let i ← slotIndex d name
-  expectTy d i ty
-  return i
+private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat :=
+  withNamedSlot d name fun i slot => do
+    expectTy slot ty
+    return i
 
 private def wordArg (d : Proc) (s : String) : Result Arg := do
   if let some value ← wordLiteral? s then return .lit value
@@ -215,7 +221,7 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
   unique "slot in record transfer" (record :: fields)
-  for (i, f) in fields.zip (r.fieldsAt args) do expectTy d i f.ty
+  for (i, f) in fields.zip (r.fieldsAt args) do expectTy (slotAt d i) f.ty
   return fields
 
 /-- An exclusive byte view can be lent to a read-only formal for a call. -/
@@ -400,10 +406,10 @@ private def wordBin : String → Option Bin
 private def wordCmp : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
 
-private def floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) := do
-  let i ← slotIndex d name
-  let .fp prec := (slotAt d i).ty | throw s!"'{name}' must have type f32 or f64"
-  return (i,prec)
+private def floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) :=
+  withNamedSlot d name fun i slot => do
+    let .fp prec := slot.ty | throw s!"'{name}' must have type f32 or f64"
+    return (i,prec)
 
 /-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
 private def resolveScalar (d : Proc) (name dst : String) (args : List String) : Result Op := do
@@ -465,7 +471,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
     if (slotAt d src).ty.isBorrowed then throw "borrowed values cannot be moved"
-    expectTy d target (slotAt d src).ty
+    expectTy (slotAt d target) (slotAt d src).ty
     return .move src target
   | ["drop", name] =>
     let src ← i name
@@ -576,7 +582,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
   | ["slots.move", source, srcIndex, target, dstIndex] =>
     let src ← indexed source; let dst ← indexed target
-    expectTy d dst (slotAt d src).ty
+    expectTy (slotAt d dst) (slotAt d src).ty
     return .smove src (← w srcIndex) dst (← w dstIndex)
   | ["ref.hash", a, b] =>
     let src ← i b; requireKey p d (← refElem d src)
