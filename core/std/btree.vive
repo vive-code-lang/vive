@@ -1460,16 +1460,26 @@ refused:
   return err
 end
 
+# Handles address original resident pairs without transferring either field.
+private proc tree_handle<K,V> in tree:ref<BTreeMap<K,V>> handle:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals entries:ref<slots<KeyValue<K,V>>> slot:word
+  sub slot handle 1
+  ref.field entries tree entries
+  slots.borrow pair entries slot else absent
+  drop entries
+  return ok
+absent:
+  drop entries
+  return err
+end
+
 private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals front:TreeSide back:TreeSide first:word last:word slot:word entries:ref<slots<KeyValue<K,V>>> nodes:ref<owner>
+  locals front:TreeSide back:TreeSide first:word last:word handle:word nodes:ref<owner>
   unpack range front back first last
   eq first 0 -> absent select
 select:
-  select.eq slot reverse 0 first last
-  sub slot slot 1
-  ref.field entries tree entries
-  slots.borrow pair entries slot else bad_entries
-  drop entries
+  select.eq handle reverse 0 first last
+  call tree_handle<K,V> tree handle pair else absent
   eq first last -> exhausted advance
 advance:
   ref.field nodes tree nodes
@@ -1490,9 +1500,6 @@ done:
 bad_side:
   drop nodes
   drop pair
-  jump absent
-bad_entries:
-  drop entries
 absent:
   pack range front back first last
   return err
@@ -1510,4 +1517,42 @@ proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>
   set reverse 1
   call tree_range_step<K,V> tree range reverse pair ?
   return ok
+end
+
+# A directional reader reserves one stack and visits only the requested end.
+private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:word reverse:word
+
+proc btree_read_start<K,V> in tree:ref<BTreeMap<K,V>> reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+  locals side:TreeSide handle:word direction:word
+  call tree_side_end<K,V> tree reverse side handle ?
+  set direction reverse
+  pack cursor side handle direction
+  return ok
+end
+
+proc btree_read_from<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+  locals side:TreeSide handle:word direction:word
+  call tree_side_bound<K,V> tree query strict reverse side handle ?
+  set direction reverse
+  pack cursor side handle direction
+  return ok
+end
+
+proc btree_read_next<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals side:TreeSide handle:word reverse:word nodes:ref<owner>
+  unpack cursor side handle reverse
+  eq handle 0 -> absent resident
+resident:
+  call tree_handle<K,V> tree handle pair else absent
+  ref.field nodes tree nodes
+  call tree_side_next nodes side reverse handle else bad
+  drop nodes
+  pack cursor side handle reverse
+  return ok
+bad:
+  drop nodes
+  drop pair
+absent:
+  pack cursor side handle reverse
+  return err
 end
