@@ -1,4 +1,4 @@
-"""Compare the Core machine and exported native shifts with unbounded Python integers."""
+"""Compare the Core machine and exported native word operations with unbounded Python integers."""
 import argparse
 import ctypes as C
 import os
@@ -13,6 +13,8 @@ PROGRAM = HERE / "words.vive"
 MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
 NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32")
+
+PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
@@ -60,13 +62,37 @@ def cases():
                     yield name, data, seed, mode, result(name, data, seed, mode)
 
 
+def product_cases():
+    def signed(x, width):
+        sign = 1 << (width-1)
+        return ((x & (2*sign-1)) ^ sign) - sign
+    halves = (0, 1, 0x7f, 0x80, 0x7fff, 0x8000, 0xffff)
+    seeds = (0, 1, 15, 16, 64, 0x100000001, 0x8000_0000_0000_8000, WORD)
+    for x in halves:
+        for y in halves:
+            data = b"x" + x.to_bytes(2,"little") + y.to_bytes(2,"big")
+            for seed in seeds:
+                for mode in (0, 1, 15, 16, WORD):
+                    width = 16 if mode % 2 == 0 else 8
+                    a = signed(x,width) >> (seed % width)
+                    b = signed(y,16) >> (mode % 16)
+                    outputs = (a*b, (signed(x,16) if mode == 0 else seed)*signed(y,16),
+                               (0x100000001 if mode == 0 else 0x8000_0000_0000_0001)*signed(mode,16),
+                               -signed(seed,16))
+                    for name,value in zip(PRODUCTS,outputs):
+                        yield name,data,seed,mode,value & WORD
+    for n in range(5):
+        for name in PRODUCTS[:2]:
+            yield name,bytes(n),WORD,0,None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     ap.add_argument("--cc", default=os.environ.get("CC", "cc"))
     ap.add_argument("--lake", default="lake")
     args = ap.parse_args()
-    rows = list(cases())
+    rows = [*cases(), *product_cases()]
     with tempfile.TemporaryDirectory(prefix="vive-word-shifts-") as temp:
         out = Path(temp)
         casefile = out / "cases.txt"
@@ -77,7 +103,7 @@ def main():
         subprocess.run([args.lake, "env", "lean", "--run", HERE / "Reference.lean", PROGRAM, casefile],
                        cwd=CORE, check=True)
         sources = []
-        for name in NAMES:
+        for name in NAMES + PRODUCTS:
             path = out / f"{name}.c"
             with path.open("wb") as stream:
                 subprocess.run([args.native_c.resolve(), "export", PROGRAM, name, "vive_" + name],
@@ -87,7 +113,7 @@ def main():
         subprocess.run([args.cc, "-std=c11", "-O3", "-shared", "-fPIC", "-I", CORE/"runtime",
                         *sources, "-o", libfile], check=True)
         lib = C.CDLL(str(libfile))
-        funcs = {name: getattr(lib, "vive_" + name) for name in NAMES}
+        funcs = {name: getattr(lib, "vive_" + name) for name in NAMES + PRODUCTS}
         for f in funcs.values():
             f.restype = C.c_bool
             f.argtypes = [C.c_void_p, C.c_size_t, C.c_uint64, C.c_uint64, C.POINTER(C.c_uint64)]

@@ -18,6 +18,7 @@ roots = [
   "Vive.Values.RemainingBounds",
   "Vive.Values.FixedByteBounds",
   "Vive.Values.StoredWordBounds",
+  "Vive.Values.SignedProductBounds",
   "Vive.Values.CursorClose",
   "Vive.Values.CursorVacancy",
   "Vive.Values.ResultRanges",

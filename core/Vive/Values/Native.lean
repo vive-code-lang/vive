@@ -10,6 +10,7 @@ import Vive.Values.WordInputs
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
+import Vive.Values.SignedProductPlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
@@ -39,6 +40,7 @@ private structure Emitter where
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   storedWords : StoredWord.Plan proc := []
+  signedProducts : SignedProduct.Plan proc := none
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -105,6 +107,9 @@ private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
     "  return (((uint64_t)bits ^ sign) >> k) - (sign >> k);",
     "#endif",
     "}"]
+
+private def signedHalf (x : String) :=
+  "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
@@ -183,6 +188,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    if let .mul := f then
+      if e.signedProducts.admits pc x y then
+        return success (r i ++ " = (uint64_t)(int64_t)(" ++ signedHalf (a x) ++ " * " ++ signedHalf (a y) ++ ");")
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -703,7 +711,8 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
-       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc, ranges := w.ranges, stores := w.stores,
+       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
@@ -748,6 +757,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
+       signedProducts := SignedProduct.analyze w.proc,
        ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
