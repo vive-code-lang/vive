@@ -6,23 +6,23 @@ import Vive.Values.IR
     once on the source call graph, before native code enumerates instances. -/
 namespace Vive.Values
 
-private partial def visitPC (code : Array Instr) (seen : List Nat) (pc : Nat) :
-    Result (List Nat) := do
-  if seen.contains pc then return seen
-  let some ins := code[pc]? | throw s!"invalid value branch target {pc}"
-  let seen := pc :: seen
-  match ins with
-  | .ret _ | .fault => return seen
-  | .jump target => visitPC code seen target
-  | .step op yes no =>
-    let seen ← visitPC code seen yes
-    if op.canTakeFailure then visitPC code seen no else pure seen
-
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
   -- A trusted nounwind leaf has no Core body or modeled fault edges.
   if p.decl.foreignSymbol.isSome then return []
-  let live ← visitPC p.code [] 0
-  return p.code.toList.zipIdx.filter fun (_,i) => live.contains i
+  let mut live := Array.replicate p.code.size false
+  let mut pending := [0]
+  while true do
+    let pc :: rest := pending | break
+    pending := rest
+    let some ins := p.code[pc]? | throw s!"invalid value branch target {pc}"
+    unless live[pc]! do
+      live := live.set! pc true
+      match ins with
+      | .ret _ | .fault => pure ()
+      | .jump target => pending := target :: pending
+      | .step op yes no =>
+        pending := if op.canTakeFailure then yes :: no :: pending else yes :: pending
+  return p.code.toList.zipIdx.filter fun (_,i) => live[i]!
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
 structure ProcInstance where
