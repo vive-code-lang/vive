@@ -162,7 +162,8 @@ private theorem jobs_at (jobs : Jobs n) (ok : checkJobs jobs = true) (a : Nat) :
       | none => simp [get, Concurrent.accepts]
       | some p => simpa [get] using List.all_eq_true.mp restOK p (List.mem_of_getElem? get)
 
-private theorem workers_valid {ids : List Nat} {jobs : Jobs n} (len : ids.length = n)
+/-- Checking the formal jobs once suffices for any distinct runtime identities. -/
+theorem workers_valid {ids : List Nat} {jobs : Jobs n} (len : ids.length = n)
     (unique : ids.Nodup) (typed : checkJobs jobs = true) :
     Concurrent.Valid (fun r => decide (r ∈ ids)) (workers ids jobs) := by
   refine ⟨⟨fun r => if r ∈ ids then some (.task 0) else none, ?_, ?_⟩, ?_, by simp [workers]⟩

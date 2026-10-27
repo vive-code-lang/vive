@@ -1,0 +1,28 @@
+import ../../../examples/resource/transaction.vive
+
+private foreign trusted nounwind proc announce c da_announce in id:word request:word ok = err =
+private foreign trusted nounwind proc receive c da_receive in id:word request:word seen?:word reply?:word ok id request seen reply err id request
+private foreign trusted nounwind proc redirect c da_redirect in id:word request:word seen:word reply:word ok id request err id request
+
+# Each invocation owns its pending transaction while the transport supplies
+# replies. A mismatched reply leaves the original owner in this worker.
+proc drive in id:word request:word issued?:word completed?:word ok id request issued completed err id request
+  locals tx:Open wait:Pending receipt:Receipt seen:word reply:word yes:word
+  call acquire id tx else failed
+  call submit tx request wait -> admitted admitted
+admitted:
+  set yes 1
+  call announce id request -> poll poll
+poll:
+  call receive id request seen reply else poll
+  call reconcile wait seen reply yes receipt else missed
+  call project receipt yes issued completed else unavailable
+  drop receipt
+  return ok
+missed:
+  call redirect id request seen reply -> poll poll
+unavailable:
+  drop receipt
+failed:
+  return err
+end
