@@ -19,7 +19,8 @@
     "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients",
     "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching",
     "closed nominal named outcomes with zero to two scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching",
-    "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior"
+    "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior",
+    "experimental callable Core word-library bindings with named argument mapping and guarded scalar Result outputs"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -283,23 +284,25 @@
       "surface/tests/libraries/",
       "Surface checkpoint"
     ],
-    "step": "Freeze checked Core word-call bridge before implementation",
+    "step": "Library bridge and paired references verified; freeze first generated cleanup policy",
     "verified_this_checkpoint": [
-      "337 callable cases x2 strategies per compiler;674 reference/2022 native observations with Clang and GCC",
-      "24 standalone reference/O0/O2 clients per compiler",
-      "77 unit groups; eight frozen source rejections; named-sum refusal holdouts",
-      "Wrong-tag mutation and source-edit controls detected"
+      "176 inputs x2 strategies per compiler:352 reference and1056 native outcomes",
+      "9 frozen prototype refusals and3 provider/order controls",
+      "14 later reference and28 native privacy/Bool/Fault holdouts; ungranted foreign calls reject",
+      "Post-merge Clang matrix/holdouts passed on rebuilt d356e23 Core",
+      "83 unit groups;26 earlier propagation programs emit identical Core",
+      "Paired static checks;16 Chromium reader cases;192-page atlas"
     ],
     "remaining": [
-      "Implement explicit bodyless Result prototypes and checked Core word-call lowering",
-      "Replay 176 independent inputs and negative dependency/visibility/domain controls",
-      "Integrate paired propagation status after owner handoff",
-      "Continue first generated cleanup policy"
+      "Publish current small commits and paired status with a verified push broadcast",
+      "Freeze a composable explicit finalizer/error policy for one-owner synchronous scopes",
+      "Implement and replay generated cleanup against the independent control"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/propagation/README.md",
-      "cat surface/tests/bindings/README.md"
+      "cat surface/tests/libraries/README.md",
+      "cat surface/tests/resources/exit-policy.json",
+      "cat surface/RESOURCES.md"
     ],
     "continue_after_checkpoint": true
   },
@@ -632,5 +635,17 @@
     "standalone_clients_per_compiler": 24,
     "evidence": "docs/spec/results/surface-propagation.json",
     "generated_cleanup": false
+  },
+  "core_library": {
+    "status": "passed",
+    "implementation_commit": "b815aa1",
+    "oracle_freeze_commit": "0ec84e6",
+    "case_count": 176,
+    "reference_observations_per_compiler": 352,
+    "native_observations_per_compiler": 1056,
+    "evidence": "docs/spec/results/surface-libraries.json",
+    "generated_cleanup": false,
+    "immutable_dependency_snapshot": false,
+    "post_merge_replay_base": "28e7919"
   }
 }
