@@ -1596,6 +1596,31 @@ end
 # A directional reader reserves one stack and visits only the requested end.
 private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:word reverse:word
 
+# An already-exhausted reader holds its view without allocating a traversal path.
+proc btree_read_empty<K,V> in tree:ref<BTreeMap<K,V>> cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+  locals side:TreeSide path:owner depth:word handle:word reverse:word
+  owner.new path 0 ?
+  set depth 0
+  pack side path depth
+  set handle 0
+  set reverse 0
+  pack cursor side handle reverse
+  return ok
+end
+
+proc btree_read_peek<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals side:TreeSide handle:word reverse:word
+  unpack cursor side handle reverse
+  eq handle 0 -> empty read
+read:
+  call tree_handle<K,V> tree handle pair else empty
+  pack cursor side handle reverse
+  return ok
+empty:
+  pack cursor side handle reverse
+  return err
+end
+
 proc btree_read_start<K,V> in tree:ref<BTreeMap<K,V>> reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
   locals side:TreeSide handle:word direction:word
   call tree_side_end<K,V> tree reverse side handle ?

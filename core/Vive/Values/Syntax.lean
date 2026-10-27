@@ -35,12 +35,15 @@ def problemAt (loc : String) (r : Result α) : Result α :=
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
   let (name, vacant) ← SourceSlots.storageSlotName name
-  let (spelling, origins) ← match spelling.splitOn "@" with
-    | [ty] => pure (ty, [])
-    | [ty, roots] => do pure (ty, ← (roots.splitOn "|").mapM identifier)
+  let (spelling, origins, secondView) ← match spelling.splitOn "@" with
+    | [ty] => pure (ty, [], none)
+    | [ty, roots] => match roots.splitOn "&" with
+      | [names] => do pure (ty, ← (names.splitOn "|").mapM identifier, none)
+      | [a,b] => do pure (ty, [← identifier a], some (← identifier b))
+      | _ => throw "a paired position requires two view names"
     | _ => throw s!"expected one borrow-source annotation in '{token}'"
   return { name, ty := ← resolve params spelling, live := !vacant, loanFrom := origins.head?,
-           otherOrigins := origins.tail, location := some location }
+           otherOrigins := origins.tail, secondView, location := some location }
 
 private def distinct (kind : String) (names : List String) : Result Unit := do
   unless names.Nodup do throw s!"duplicate {kind}"
@@ -106,11 +109,13 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
-  let (anchor, anchorField, tokens) ← match r.fields with
+  let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
     | "anchored" :: root :: "via" :: field :: fields =>
-      pure (some (← resolve r.params root), some (← identifier field), fields)
-    | "anchored" :: root :: fields => pure (some (← resolve r.params root), none, fields)
-    | tokens => pure (none, none, tokens)
+      pure (some (← resolve r.params root), some (← identifier field), none, fields)
+    | "anchored" :: root :: fields => pure (some (← resolve r.params root), none, none, fields)
+    | "paired" :: first :: second :: fields =>
+      pure (none, none, some (← identifier first, ← identifier second), fields)
+    | tokens => pure (none, none, none, tokens)
   let mut fields := #[]
   let mut readable := #[]
   let mut markers : List String := []
@@ -129,7 +134,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
-           readableFields := readable.toList, anchor, anchorField }
+           readableFields := readable.toList, anchor, anchorField, pairedFields }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then

@@ -121,6 +121,8 @@ structure Record where
   anchor : Option Ty := none
   /-- A scoped wrapper owns the position for this specific field of its root. -/
   anchorField : Option String := none
+  /-- Fields that carry two independently scoped positions, in root order. -/
+  pairedFields : Option (String × String) := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
@@ -171,6 +173,8 @@ structure Slot extends Field where
   loanFrom : Option String := none
   /-- Further possible origins of a returned shared loan. Each stays live. -/
   otherOrigins : List String := []
+  /-- The exact second view of a paired scoped position. -/
+  secondView : Option String := none
   deriving Repr, Inhabited
 
 /-- Width of a scalar operation or of a table element. -/

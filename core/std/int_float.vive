@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Interpret all 64 bits as a two's-complement integer and round to binary64,
+# nearest with ties to even. Integer zero produces positive zero.
+proc i64_to_f64 in value:word result?:f64 ok = result err =
+  locals magnitude:word positive:f64
+  lt value 0x8000000000000000 -> nonnegative negative
+nonnegative:
+  fp.of_word result value
+  return ok
+negative:
+  sub magnitude 0 value
+  fp.of_word positive magnitude
+  fp.neg result positive
+  return ok
+end

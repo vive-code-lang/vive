@@ -32,6 +32,12 @@ The wrapper holds the map's two traversal stacks. Its private declaration fixes 
 
 `btree_set_is_subset`, `btree_set_is_superset`, and `btree_set_is_disjoint` return a word boolean on success. The smallest and largest keys can settle the comparison before either reader opens, including when disjoint ranges meet at an equal key. For comparable sizes that still need a scan, two ordered readers merge the streams in linear time. When the smaller input is at most one sixteenth the size of the larger one, one reader visits the smaller input and probes the other tree. Allocation refusal returns both views intact so the caller can retry. [Rust comparison, refusals and timings](../bench/btree-relations/README.md)
 
+## Lazy set algebra
+
+Open `btree_set_union`, `btree_set_intersection`, `btree_set_difference` or `btree_set_symmetric_difference` with two shared views. Advance the returned position with `btree_set_algebra_next` and the same two views in the same order. Each successful step lends one resident key in ascending order. Closing the position releases its paths. A retained key still borrows the two original views, and exhaustion stays fused.
+
+Union selects the left resident on equal keys. Intersection selects the left resident when merging, the smaller set's resident when searching a much larger set, and the left endpoint when the ranges only touch. Difference returns only left residents. Opening may refuse allocation, with both owners and their contents preserved. Subsequent steps allocate no storage. [Tagged residents and allocation checks](../bench/btree-set-algebra/README.md)
+
 ## Consuming iteration
 
 `btree_into_iter` and `btree_set_into_iter` consume their tree and reuse its backing storage. The first step from each end descends a spine. Further steps advance through the same topology. Conversion, advancement, and disposal allocate nothing. `*_into_len` reads the exact number of unvisited entries. `*_into_next` and `*_into_next_back` transfer each original map entry or set key once, in ascending or descending order. The two ends can alternate. Both stay empty after meeting.

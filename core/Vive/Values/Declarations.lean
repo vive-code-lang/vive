@@ -33,6 +33,7 @@ structure Formal where
   err : Bool
   loanFrom : Option String
   loanFromAny? : Option (List String) := none
+  pairedFrom? : Option (String × String) := none
   deriving Repr, ToJson
 
 structure Procedure where
@@ -57,6 +58,8 @@ structure Nominal where
   anchor : Option Ty
   /-- Visible only inside the module that can pack or unpack the nested position. -/
   anchorField? : Option String := none
+  pairedRoots? : Option (Ty × Ty) := none
+  pairedFields? : Option (String × String) := none
   /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
   constructible : Bool
   fields : List ReadableField
@@ -71,14 +74,17 @@ private def procedure (name : String) (d : Proc) : Procedure :=
   { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
     formals := d.args.map fun a =>
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
+      let pair := do return (← a.loanFrom, ← a.secondView)
       ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a,
-       if choices.isSome then none else a.loanFrom, choices⟩ }
+       if choices.isSome || pair.isSome then none else a.loanFrom, choices, pair⟩ }
 
-private def nominal (origin : Option String) (r : Record) : Nominal :=
+private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
   let fields := r.fields.filterMap fun f =>
     if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
     anchor := r.anchor, anchorField? := if r.canOpenFrom origin then r.anchorField else none,
+    pairedRoots? := r.pairRoots? records (r.params.map Ty.var),
+    pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
     constructible := r.canOpenFrom origin, fields }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
@@ -93,7 +99,7 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
       return procedure source.name checkedProc.decl
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
-    ⟨procedures, p.records.map (nominal callerOrigin)⟩
+    ⟨procedures, p.records.map (nominal p.records callerOrigin)⟩
 
 /-- The public interface of a library and its imports, as seen from outside. -/
 def fromFile (path : System.FilePath) : IO Interface := do

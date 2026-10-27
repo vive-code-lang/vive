@@ -40,18 +40,38 @@ def checkJobs (jobs : Jobs n) : Bool :=
   | [] => args.isEmpty
   | first :: others => Concurrent.accepts args first && others.all (Concurrent.accepts [])
 
-/-- A task ID is its position in the job list. -/
-private def rename (f : α → β) : Concurrent.Op α → Concurrent.Op β
-  | .send q x => .send q (f x)
-  | .receive q x => .receive q (f x)
-  | .release x => .release (f x)
-
 private def resolve (ids : List Nat) (i : Fin n) : Nat := ids[i.val]?.getD 0
 
 def workers (ids : List Nat) (jobs : Jobs n) : World Nat where
   bags p := if p = .task 0 then ids else []
-  program a := jobs[a]?.map (List.map (rename (resolve ids)))
+  program a := jobs[a]?.map (List.map (Concurrent.Op.relabel (resolve ids)))
   mailboxOpen _ := true
+
+/-- Resolve formal arguments before or after renaming the concrete resource IDs. -/
+theorem workers_relabel (ids : List Nat) (jobs : Jobs n) (len : ids.length = n) (f : Nat → Nat) :
+    (workers ids jobs).relabel f = workers (ids.map f) jobs := by
+  have atName (i : Fin n) : resolve (ids.map f) i = f (resolve ids i) := by
+    have hi : i.val < ids.length := len ▸ i.isLt
+    simp [resolve, hi]
+  have onOp (o : Concurrent.Op (Fin n)) :
+      (o.relabel (resolve ids)).relabel f = o.relabel (resolve (ids.map f)) := by
+    cases o <;> simp [Concurrent.Op.relabel, atName]
+  unfold workers Concurrent.World.relabel
+  congr 1
+  · funext p
+    by_cases h : p = .task 0 <;> simp [h]
+  · funext a
+    change (jobs[a]?.map (List.map (Concurrent.Op.relabel (resolve ids)))).map
+        (List.map (Concurrent.Op.relabel f)) =
+      jobs[a]?.map (List.map (Concurrent.Op.relabel (resolve (ids.map f))))
+    cases found : jobs[a]? with
+    | none => simp [found]
+    | some ops =>
+      change some ((ops.map (Concurrent.Op.relabel (resolve ids))).map (Concurrent.Op.relabel f)) =
+        some (ops.map (Concurrent.Op.relabel (resolve (ids.map f))))
+      apply congrArg some
+      rw [List.map_map]
+      exact List.map_congr_left (fun o _ => onOp o)
 
 structure Group where
   parent : Machine
@@ -101,30 +121,18 @@ private theorem count_nodup [DecidableEq α] {xs : List α} (h : xs.Nodup) (v : 
     · subst a; simp [List.count_cons, absent, ih nodup]
     · simp [List.count_cons, eq, Ne.symm eq, ih nodup]
 
-private theorem erase_names [DecidableEq α] [DecidableEq β] (f : α → β)
-    (inj : ∀ {x y}, f x = f y → x = y) (xs : List α) (v : α) :
-    (xs.map f).erase (f v) = (xs.erase v).map f := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    by_cases eq : x = v
-    · subst x; simp
-    · have neq : f x ≠ f v := fun h => eq (inj h)
-      simp [List.erase_cons, eq, neq, ih]
-
 private theorem checked_rename [DecidableEq α] [DecidableEq β] (f : α → β)
     (inj : ∀ {x y}, f x = f y → x = y) (own : List α) (ops : List (Concurrent.Op α)) :
-    Concurrent.accepts (own.map f) (ops.map (rename f)) = Concurrent.accepts own ops := by
-  have mem (x : α) (ys : List α) : f x ∈ ys.map f ↔ x ∈ ys :=
-    ⟨fun h => by obtain ⟨y, hy, he⟩ := List.mem_map.mp h; exact inj he ▸ hy,
-      fun h => List.mem_map.mpr ⟨x, h, rfl⟩⟩
+    Concurrent.accepts (own.map f) (ops.map (Concurrent.Op.relabel f)) = Concurrent.accepts own ops := by
   induction ops generalizing own with
   | nil => cases own <;> rfl
   | cons op ops ih =>
     cases op with
-    | send _ x | release x => simp [Concurrent.accepts, rename, mem, erase_names f inj, ih]
+    | send _ x | release x =>
+      simp [Concurrent.accepts, Concurrent.Op.relabel, Concurrent.relabel_mem f inj,
+        Concurrent.relabel_erase f inj, ih]
     | receive q x =>
-      simp only [List.map_cons, rename, Concurrent.accepts, mem]
+      simp only [List.map_cons, Concurrent.Op.relabel, Concurrent.accepts, Concurrent.relabel_mem f inj]
       rw [← List.map_cons, ih]
 
 private theorem names_injective {ids : List Nat} (len : ids.length = n) (unique : ids.Nodup) :
