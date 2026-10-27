@@ -36,9 +36,11 @@ Paired D32/C31 S-MODULE-003 passes generated-document and browser checks. Core r
 `71482339` /266 paths and all 69 existing fixtures stay unchanged; actual Core
 tools are from `a83ac44d`. Public owners, imported owner transitions, borrowing
 and multiple providers remain excluded. Sixteen Chromium theme/viewport cases
-and the 222-page atlas pass. Publish this documentation checkpoint with verified
-board notification, then continue
-reusable resource-policy experiments. Preserve the independent physical oracle
+and the 222-page atlas pass. Publication `211ca476` and its verified board
+notification are complete; paired files are released. Continue the source-only
+[outcome composition screen](authoring/outcome-products/PROTOCOL.md): the protocol
+and 33 value /6 evaluation-trace cases precede candidate source. No new syntax
+or product ABI is implemented. Preserve the independent physical oracle
 and compare against strong handwritten Core; no token win is claimed.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:

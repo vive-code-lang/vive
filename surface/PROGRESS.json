@@ -290,12 +290,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler",
-      "surface/tests/modules/resources",
-      "paired specs after qualification"
+      "surface/authoring/outcome-products",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
-    "step": "Publish qualified resource modules and paired D32/C31; continue independent composition work",
-    "published_checkpoint": "67259f27",
+    "step": "Freeze and screen linear outcome composition before implementing candidate syntax",
+    "published_checkpoint": "211ca476e3cc542521d92ee43d4c6344b5360ca2",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "222 Surface unit groups pass",
@@ -305,10 +305,11 @@
       "D32/C31 paired checks,16 Chromium scenarios and222 atlas pages/38224 links pass"
     ],
     "remaining": [
-      "Fetch/reconcile main, publish focused commits and verify Discord push announcement",
-      "Continue reusable resource-policy work with frozen independent behavior and strongest Core controls; minimum token gate remains unmet"
+      "Commit independent product/legacy accounting and candidate behavior before writing spellings",
+      "Compare complete legacy adapters and separate product transport against equally factored Core",
+      "Only qualify a surviving mechanism; minimum source and whole-agent gates remain unmet"
     ],
-    "paired_files": "D32/C31 generated and checked; release after publication",
+    "paired_files": "D32/C31 published and released",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -999,5 +1000,15 @@
     "emission_compatibility": "docs/spec/results/surface-resource-module-emissions.json",
     "reference_per_compiler": 336,
     "native_per_compiler": 1008
+  },
+  "outcome_product_screen": {
+    "status": "protocol-and-corpus-before-candidate-source",
+    "protocol": "surface/authoring/outcome-products/PROTOCOL.md",
+    "research": "surface/authoring/outcome-products/RESEARCH.md",
+    "corpus": "surface/authoring/outcome-products/corpus.json",
+    "value_cases": 33,
+    "evaluation_traces": 6,
+    "implementation": "unimplemented",
+    "minimum_gate_established": false
   }
 }
