@@ -11,6 +11,7 @@ import Vive.Values.WordInputs
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
+import Vive.Values.LowWordPlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
@@ -37,6 +38,7 @@ private structure Emitter where
   proc : CheckedProc
   valueWords : List Nat := []
   narrowWords : List Nat := []
+  lowWords : List Nat := []
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   storedWords : StoredWord.Plan proc := []
@@ -63,7 +65,7 @@ private def Emitter.place (e : Emitter) (i : Nat) : String :=
 
 private def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
-  | .reg i => e.place i
+  | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
 
 private def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
   if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
@@ -495,7 +497,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
-    "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+    let i := e.proc.decl.args.length + j
+    let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
+    "  " ++ ty ++ " " ++ e.place i ++ ";"
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -708,6 +712,7 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
     ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc, ranges := w.ranges, stores := w.stores,
        narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
+       lowWords := LowWord.select w.proc,
        direct := direct.getD w.proc.decl.name [],
        cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
@@ -754,6 +759,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
        ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
+       lowWords := LowWord.select w.proc,
        cursors := if arity then CursorBounds.select w.proc else [],
        vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p

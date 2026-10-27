@@ -30,3 +30,9 @@ After integration with the Values floating-point compiler at `afed355`, 2,505 co
 The stock FFmpeg 8.1.1 PNG comparison passed 143 generated images, 64 malformed cases, four file refusals, one unsupported format and 39 FATE images with the instrumented decoder.
 
 From the Core directory, run `lake build`, then `python3 bench/optimizer/word-narrow/check.py --cc clang-18` or substitute `gcc-13`. To reproduce the unary benchmark, run `python3 bench/optimizer/word-narrow/unary/measure.py` with the existing timing driver's parent/candidate Core paths, revision labels, output directory, compiler commands and CPU. Pass the standard-library directory as `--ports`, use `--calls 1048576 --cycles 2`, and choose `--controls scalar` or `--controls wordwise`. [Workloads](words.vive) · [Numerical oracle](check.py) · [Core replay](Reference.lean) · [Unary timing driver](unary/measure.py)
+## Low-word accumulators
+
+A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. The source can sum, subtract, multiply, mask or xor full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.
+
+The reference proof checks each admitted machine step, including a refused byte read, with the same memory and control-flow edge. Local representations compose independently. The original and transformed state agree on every formal argument. The executable examples include a two-byte loop with early refusal, overflowing sums and products, and a control-flow exit that observes the otherwise discarded high word. [Selection](../../../Vive/Values/LowWordPlan.lean) · [Reference proof](../../../Vive/Values/LowWordBounds.lean) · [Examples](accumulators.vive)
+
