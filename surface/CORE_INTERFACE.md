@@ -128,3 +128,20 @@ A typed private record or resource may prefix a field with `read` to permit a sc
 Core may select a private merge/weave worker with proved access checks removed only after proving the caller's clamped endpoints, required owner extents and selected output stores along actual interpreter prefixes. Byte-window calls clear capacity facts; other call sites retain ordinary checks. Public signatures and source-order effects stay unchanged. Frame-size and prefix lemmas retain their arity premises, and do not establish general C-renderer refinement.
 
 Separate-output packed-byte maps accept `reverse` before the input layout. They visit source elements from last to first and write forward, preserving each layout's element byte order and the original captured word for each mapper call. Whole-range preflight occurs before mapper calls or writes; subsequent refusal or fault retains the completed destination prefix. Reverse in-place maps and repeated mutable actuals are rejected, and host-entry overlap checks remain unchanged. The mirrored-index arithmetic theorem and reference/native replays are separate evidence. This adds no Surface map syntax or connector.
+
+## Checked resource declaration query
+
+**Status: agreed boundary; query consumption and generated Surface resource cleanup are pending.** The Core team owns the query over its checked program. Surface will use a thin adapter, not reconstruct visibility, resource representation or custody from raw text. The [frozen cursor facts](tests/resources/interface-facts.json) state independent expectations, not a proposed serialization schema.
+
+The adapter must preserve:
+
+- Visible procedure/type identity in the caller's import context, including the nominal identity of a private resource in a public signature. Private fields and procedures stay inaccessible.
+- Formal declaration order, resolved type and entry occupancy, plus each ordinary exit's occupancy. A finalizer may consume on error; a refusal may retain the owner. These have different obligations.
+- A returned loan's declared source and type. An unsupported loan or generic shape must reject explicitly; reducing it to a word would erase the contract.
+- The relationship to the checked declarations actually used by lowering. A cached summary is not admission evidence. Query/emission consistency must be checked before a source-import connector is called complete; this guide does not claim an immutable source snapshot already exists.
+
+Core remains the final admission authority for every generated procedure. The query does not grant host execution permission, attest a foreign implementation, prove a terminal external action, or specify trap/cancellation handling. A separate library/Surface policy selects cleanup, error pairing and transfer behavior. No runtime metadata registry is required by this interface.
+
+The first planned adapter is query-only. Test it on the existing cursor library and a separate module-private resource, including hidden leaves, consuming error exits, retained refusals and declared loans. Require an invalid Core program to fail before any usable contract is returned. The following source-import/cleanup slice needs its own full-flow tests; a passing query test is not a working `using` implementation.
+
+The [synchronous exit control](tests/resources/README.md#early-returns-and-modeled-traps) already separates early returns, ordinary errors and modeled domain traps. It uses a provider-owned representation and observes native close events independently of the result. The first cleanup policy admits one owner and a consuming finalizer. A modeled trap finalizes once and stays a trap with caller outputs untouched, even if closing reports an error; the provider trace records that error. Actual machine faults, suspension/cancellation, nested dependency ordering and arbitrary resource families remain separate work.
