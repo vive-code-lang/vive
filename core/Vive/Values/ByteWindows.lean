@@ -90,7 +90,7 @@ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActu
   have policy : (x = .read ∧ y = .read) ∨
       (an = 0 ∨ bn = 0 ∨ ai.toNat + an.toNat ≤ bi.toNat ∨ bi.toNat + bn.toNat ≤ ai.toNat) := by
     cases x <;> cases y <;>
-      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView,
+      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView, Ty.isScalar,
         atA, atB, literalWindowsApart] at allowed ⊢ <;> assumption
   rcases policy with read | apart
   · exact Or.inr read

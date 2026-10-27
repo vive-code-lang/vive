@@ -1,0 +1,54 @@
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+bool vive_repeated(uint64_t input, uint64_t *out);
+bool vive_integer(uint64_t input, uint64_t *out);
+bool vive_looped(uint64_t input, uint64_t *out);
+bool vive_float_bits(uint64_t input, uint64_t *out);
+bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
+bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
+
+int main(void) {
+    const uint64_t words[] = {0, 1, 2, 3, 7, 8, 1024, UINT64_MAX};
+    const uint64_t sentinel = 19;
+    for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
+        uint64_t n = words[i], out = sentinel;
+        assert(vive_repeated(n, &out) == (n != 0));
+        assert(out == (n ? 1 : sentinel));
+        assert(vive_integer(n, &out) && out == (n == UINT64_MAX));
+        assert(vive_looped(n, &out) && out == 0);
+    }
+
+    const uint64_t sums[][2] = {
+        {0, 0}, {0x80000000, 0x80000000}, {0x40000000, 0x40800000}, {0x7f800000, 0x7f800000}
+    };
+    uint64_t out = sentinel;
+    for (size_t i = 0; i < sizeof sums / sizeof *sums; i++) {
+        assert(vive_float_bits(sums[i][0], &out) && out == sums[i][1]);
+    }
+    out = sentinel;
+    assert(!vive_float_bits(UINT64_MAX, &out) && out == sentinel);
+
+    const uint64_t encodings[] = {
+        0, UINT64_C(0x8000000000000000), 1, UINT64_C(0x7ff0000000000000),
+        UINT64_C(0x7ff0000000000042), UINT64_C(0x7ff8000000000123), UINT64_MAX
+    };
+    for (size_t i = 0; i < sizeof encodings / sizeof *encodings; i++) {
+        uint64_t a = sentinel, b = sentinel;
+        assert(vive_double_bits(encodings[i], &a, &b));
+        assert(a == encodings[i] && b == encodings[i]);
+    }
+
+    const uint8_t bytes[8] = {0};
+    for (size_t length = 0; length <= sizeof bytes; length++) {
+        for (uint64_t count = 0; count <= sizeof bytes + 1; count++) {
+            out = sentinel;
+            assert(vive_windowed(bytes, length, count, &out) == (count <= length));
+            assert(out == (count <= length ? 3 * count : sentinel));
+        }
+    }
+    puts("24 integer, 5 f32, 7 f64 and 90 windowed native calls passed");
+}
