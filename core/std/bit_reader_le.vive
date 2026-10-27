@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Read the least significant bit of each octet first. Refusals preserve pos.
+proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =
+  locals n:word limit:word end:word at:word skip:word room:word window:word mask:word take:word acc:word used:word left:word byte:word
+  le width 64 ?
+  bytes.len n src
+  le n 0x1fffffffffffffff ?
+  shl limit n 3
+  le pos limit ?
+  sub room limit pos
+  le width room ?
+  add end pos width
+  eq width 0 -> empty check
+empty:
+  set value 0
+  return ok
+check:
+  shr at pos 3
+  and skip pos 7
+  sub room n at
+  le 8 room -> wide scan
+wide:
+  sub room 64 skip
+  le width room else scan
+  bytes.read window src at u64le ?
+  shr acc window skip
+  eq width 64 -> done field
+field:
+  shl mask 1 width
+  sub mask mask 1
+  and acc acc mask
+  jump done
+scan:
+  set acc 0
+  set used 0
+  set left width
+octet:
+  bytes.load byte src at ?
+  shr byte byte skip
+  sub take 8 skip
+  select.lt take left take left take
+  shl mask 1 take
+  sub mask mask 1
+  and byte byte mask
+  shl byte byte used
+  or acc acc byte
+  sub left left take
+  eq left 0 -> done next
+next:
+  add used used take
+  add at at 1
+  set skip 0
+  jump octet
+done:
+  set pos end
+  set value acc
+  return ok
+end
+
+# Consume a run of one bits and its terminating zero. A missing terminator
+# or a run longer than maximum preserves both the cursor and the output.
+proc bits_ones_le in src:bytes pos:word maximum:word value?:word ok = value err =
+  locals n:word at:word skip:word cur:word room:word bits:word width:word count:word delta:word
+  bytes.len n src
+  le n 0x1fffffffffffffff ?
+  shr at pos 3
+  and skip pos 7
+  set cur pos
+scan:
+  lt at n ?
+  sub room n at
+  le 8 room -> wide byte
+wide:
+  bytes.read bits src at u64le ?
+  set width 64
+  jump count_run
+byte:
+  bytes.load bits src at ?
+  set width 8
+count_run:
+  shr bits bits skip
+  xor bits bits 0xffffffffffffffff
+  ctz count bits
+  sub width width skip
+  lt count width -> found next
+next:
+  add cur cur width
+  sub delta cur pos
+  le delta maximum ?
+  shr at cur 3
+  set skip 0
+  jump scan
+found:
+  add cur cur count
+  sub delta cur pos
+  le delta maximum ?
+  add pos cur 1
+  set value delta
+  return ok
+end
