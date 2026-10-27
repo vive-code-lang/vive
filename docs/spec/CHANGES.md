@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.13 - contract revision 12
+
+Surface scalar-0 adds copyable `Result[Scalar,Scalar]` locals: infer a closed contract from a call or copied local, annotate constructors, assign under identical nominal contracts, return locals and match them repeatedly. S-RESULT-004 defines independent value copies and arm-payload snapshots. Missing constructor context rejects instead of inventing the other alternative. Existing scalar functions named `Ok`/`Err` keep their ordinary call behavior outside constructor context. The source change is additive; no existing accepted source migration is required.
+
+VC-002/VC-003 gain this bounded Surface composition. Core source, word export ABI, custody and trap rules are unchanged; the reviewed Core source pin stays at `99f2b530`. Generated locals use ordinary slots without a heap object. The independently frozen `8bcdd07` corpus precedes implementation; new replay evidence must retain its actual compiler/Core base. Result parameters, nested/structured payloads, general sums, propagation and generated resource cleanup remain pending. Earlier reports and proof boundaries are unchanged.
+
 ## 0.1-draft.12 - contract revision 11
 
 Core typed calls admit a word literal at a certified read-only `word` parameter and repeated live `word`, `f32` or `f64` inputs at certified read-only positions. A possible write on either edge, an unknown write set, a forwarded parameter or a foreign callee prevents certification. VC-007 records admission and VC-016 describes preservation on the reference machine and copying at internal C pointer boundaries. Existing Core programs need no migration. The Surface grammar, current argument-slot lowering and callable ABI stay the same. This revision records the widened Core admission under VC-007 and its modeled proof boundary under VC-016. Surface S-RESULT-003, payload-wildcard grammar and matching evidence remain intact; their recorded native replay is not relabeled.

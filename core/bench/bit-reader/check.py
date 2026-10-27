@@ -121,6 +121,17 @@ def main():
         assert call('observe', b'\x80', 0, 0, 1) == (2, 0, 1)
         assert call('observe', b'', 0, 0, 0) == (0, 0, 0)
         assert call('observe', b'', 2**64-1, 4, 0) == (0, 2**64-1, 0)
+        # A set bit straddles the first masked byte, whole-word groups and
+        # their tail. Refusal must roll back the initial count as well as pos.
+        for n in (7, 8, 9, 15, 16, 17):
+            data = bytes(n) + b'\x20'
+            for pos in (1, 7, 8):
+                seed = 5
+                bit = 8*n + 2
+                bound = seed + bit - pos
+                assert call('observe', data, pos, bound, seed) == (1, bit+1, bound)
+                assert call('observe', data, pos, bound-1, seed) == (2, pos, seed)
+                assert call('observe', data[:-1], pos, bound, seed) == (0, 8*n, seed+8*n-pos)
         data = bytes.fromhex('d33a085aed17091f47')
         bits = ''.join(f'{b:08b}' for b in data)
         # Cross byte boundaries, the logical limit inside a byte, full words,

@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "profile": "scalar-0-result-locals",
+  "oracle_freeze_commit": "8bcdd07",
+  "source_state": "Implementation committed at 4b213f5 after the recorded replay; Core tools rebuilt at recorded Git base before replay. Earlier reports retain their original provenance.",
+  "source_paths": [
+    "surface/compiler/frontend.py",
+    "surface/compiler/shared.py",
+    "surface/tests/results/locals.vive",
+    "surface/tests/results/local_oracle.py",
+    "surface/tests/results/replay.py",
+    "surface/tests/test_result_locals.py"
+  ],
+  "independent_callable_inputs": 225,
+  "independent_standalone_inputs": 16,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "native_profiles": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "runs": [
+    {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "standalone_reference_observations": 16,
+      "standalone_native_observations": 32,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      },
+      "local_mutations": [
+        {
+          "name": "lost-copy",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "lost-arm-snapshot",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "zero-as-success",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "standalone_reference_observations": 16,
+      "standalone_native_observations": 32,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      },
+      "local_mutations": [
+        {
+          "name": "lost-copy",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "lost-arm-snapshot",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              7
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "zero-as-success",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              0
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ]
+    }
+  ],
+  "postimplementation_holdouts": [
+    {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 18,
+      "native_observations": 54,
+      "standalone_reference_observations": 0,
+      "standalone_native_observations": 0,
+      "provenance": "Literal holdouts authored after Result-local implementation and before their native replay, prompted by the read-only Opus 5.5 design review. Separate from the preimplementation 8bcdd07 corpus.",
+      "source": "surface/tests/results/local_holdouts.vive",
+      "literal_oracle": "surface/tests/results/local_holdouts.json",
+      "inputs": 9
+    },
+    {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 18,
+      "native_observations": 54,
+      "standalone_reference_observations": 0,
+      "standalone_native_observations": 0,
+      "provenance": "Literal holdouts authored after Result-local implementation and before their native replay, prompted by the read-only Opus 5.5 design review. Separate from the preimplementation 8bcdd07 corpus.",
+      "source": "surface/tests/results/local_holdouts.vive",
+      "literal_oracle": "surface/tests/results/local_holdouts.json",
+      "inputs": 9
+    }
+  ],
+  "regressions": {
+    "returned": {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 262,
+      "native_observations": 786,
+      "standalone_reference_observations": 0,
+      "standalone_native_observations": 0,
+      "inputs": 131,
+      "mutation_and_edit_controls": "passed"
+    },
+    "forwarded": {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 334,
+      "native_observations": 1002,
+      "standalone_reference_observations": 0,
+      "standalone_native_observations": 0,
+      "inputs": 167,
+      "mutation_and_edit_controls": "passed"
+    },
+    "matched": {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "standalone_reference_observations": 16,
+      "standalone_native_observations": 32,
+      "inputs": 225,
+      "mutation_and_edit_controls": "passed"
+    },
+    "standalone_scalar": {
+      "git_base": "6362facd5d502fccea0700bf2de93a02360cdef8",
+      "status": "passed",
+      "inputs": 391,
+      "profiles": [
+        "reference",
+        "O0",
+        "O2"
+      ],
+      "controls": {
+        "source_edit_changes_behavior": true,
+        "cosmetic_edit_preserves_behavior": true,
+        "public_cli_run_build_rejection_trap": "passed",
+        "mutation_controls": [
+          "comparison < changed to <= detected in reference and both native profiles",
+          "missing domain guards detected in reference and both native profiles"
+        ]
+      }
+    }
+  },
+  "limitations": [
+    "Scalar-payload value semantics only; no Result parameters, nested/structured outcomes, resource payloads, propagation or generated cleanup.",
+    "Output pointer contract remains distinct valid aligned writable storage; traps publish neither word.",
+    "Postimplementation holdouts are additional literal checks, not part of the preimplementation freeze.",
+    "Initial runs with caller-relative Lake failed before replay; tool paths are now resolved before changing to Core cwd. Failed runs remain in ignored local evidence.",
+    "Native C/compiler and OS boundaries remain trusted; no Surface refinement theorem, token-ratio improvement, deployment-size or application-parity claim."
+  ],
+  "implementation_commit": "4b213f5"
+}

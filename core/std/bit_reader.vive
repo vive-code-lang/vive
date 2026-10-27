@@ -79,50 +79,73 @@ end
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
 proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
-  locals cur:word count:word n:word at:word used:word span:word mask:word octet:word bit:word room:word
+  locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
   le zeros maximum else failed
-  set cur pos
-  set count zeros
   bytes.len n src
-next:
-  shr at cur 3
-  lt at n -> byte short
-byte:
+  shr at pos 3
+  lt at n else short
+  lt pos 0xffffffffffffffff else failed
+
+  # last is the final bit where a one can be consumed without wrapping.
+  sub room maximum zeros
+  sub limit 0xfffffffffffffffe pos
+  le room limit -> quota position
+quota:
+  add last pos room
+  jump physical
+position:
+  set last 0xfffffffffffffffe
+physical:
+  shr stop last 3
+  add stop stop 1
+  le stop n -> head clipped
+clipped:
+  set stop n
+head:
   bytes.load octet src at else failed
-  and used cur 7
+  and used pos 7
   shr mask 255 used
   and octet octet mask
-  eq octet 0 -> zero_byte search
-zero_byte:
-  sub span 8 used
-  sub room maximum count
-  le span room else failed
-  sub room 0xffffffffffffffff cur
-  le span room else failed
-  add count count span
-  add cur cur span
-  jump next
-search:
-  shr mask 128 used
-bit_test:
-  and bit octet mask
-  eq bit 0 -> zero found
-zero:
-  lt count maximum else failed
-  lt cur 0xffffffffffffffff else failed
-  add count count 1
-  add cur cur 1
-  shr mask mask 1
-  jump bit_test
+  eq octet 0 -> next_byte in_octet
+next_byte:
+  add at at 1
+scan:
+  sub delta stop at
+  le 8 delta -> block tail
+block:
+  bytes.read word src at u64be else failed
+  eq word 0 -> next_block in_word
+next_block:
+  add at at 8
+  jump scan
+tail:
+  eq at stop -> exhausted tail_byte
+tail_byte:
+  bytes.load octet src at else failed
+  eq octet 0 -> next_byte in_octet
+in_octet:
+  clz leading octet
+  sub leading leading 56
+  jump found
+in_word:
+  clz leading word
 found:
-  lt cur 0xffffffffffffffff else failed
-  add pos cur 1
-  set zeros count
+  shl bit at 3
+  add bit bit leading
+  le bit last else failed
+  sub delta bit pos
+  add zeros zeros delta
+  add pos bit 1
   set ready 1
   return ok
+exhausted:
+  le n 0x1fffffffffffffff else failed
+  shl bit n 3
+  sub delta bit pos
+  le delta room else failed
+  set pos bit
+  add zeros zeros delta
 short:
-  set pos cur
-  set zeros count
   set ready 0
   return ok
 failed:

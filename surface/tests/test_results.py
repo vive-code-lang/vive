@@ -34,7 +34,6 @@ class ResultSourceContracts(unittest.TestCase):
             ('pub f()->Result[N,Result[N,E]] { return Ok(0); }', 'S_UNSUPPORTED'),
             ('pub f()->Other[N,E] { return Ok(0); }', 'S_UNSUPPORTED'),
             ('g()->Result[N,E] { return Ok(0); } pub f()->N { return g(); }', 'S_UNSUPPORTED'),
-            ('g()->Result[N,E] { return Ok(0); } pub f()->N { x := g(); return 0; }', 'S_UNSUPPORTED'),
             ('pub f()->Result[N,E] { return Ok(Err(20)); }', 'S_NAME'),
         ]
         for body, code in cases:

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import sys
 import oracle
 import forwarding_oracle
 import matching_oracle
+import local_oracle
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -29,9 +31,10 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--cc', default=os.environ.get('CC', shutil.which('cc')))
     parser.add_argument('--lake', default=os.environ.get('LAKE', shutil.which('lake')))
-    parser.add_argument('--suite', choices=('returned', 'forwarded', 'matched'), default='returned')
+    parser.add_argument('--suite', choices=('returned', 'forwarded', 'matched', 'locals'), default='returned')
+    parser.add_argument('--holdouts-only', action='store_true', help='Run the separate postimplementation local holdouts')
     args = parser.parse_args()
-    suite = {'returned': oracle, 'forwarded': forwarding_oracle, 'matched': matching_oracle}[args.suite]
+    suite = {'returned': oracle, 'forwarded': forwarding_oracle, 'matched': matching_oracle, 'locals': local_oracle}[args.suite]
     source_path = HERE / (args.suite + '.vive')
     report = {'status': 'running', 'passed': False, 'suite': args.suite,
               'generated_from_surface': True, 'runs': []}
@@ -74,19 +77,32 @@ def main():
         lake = shutil.which(args.lake) if args.lake else None
         if not cc or not lake:
             raise RuntimeError('Pinned Lake and a C compiler are required; missing stages fail')
+        # Commands run from Core, so resolve caller-relative tool paths first.
+        cc, lake = str(Path(cc).resolve()), str(Path(lake).resolve())
         env = {**os.environ, 'PATH': str(Path(lake).parent) + os.pathsep + os.environ.get('PATH', '')}
         report.update(git_base=run('git', ['git', 'rev-parse', 'HEAD']).strip(),
                       compiler=run('compiler', [cc, '--version']).splitlines()[0],
                       lake=run('lake-version', [lake, '--version']).strip(),
-                      oracle_freeze_commit={'returned': '5358380', 'forwarded': '214d826', 'matched': 'ac5355c'}[args.suite], source_paths=[
+                      oracle_freeze_commit={'returned': '5358380', 'forwarded': '214d826', 'matched': 'ac5355c', 'locals': '8bcdd07'}[args.suite], source_paths=[
                           'surface/compiler/', 'surface/tests/results/',
                           'core/Vive/Values/Run.lean', 'core/Vive/Values/Native.lean'])
-        cases = suite.corpus(); report['cases'] = cases
+        if args.holdouts_only:
+            if args.suite != 'locals':
+                raise RuntimeError('--holdouts-only requires --suite locals')
+            holdouts = json.loads((HERE / 'local_holdouts.json').read_text())
+            cases = holdouts['cases']
+            report['oracle_provenance'] = holdouts['provenance']
+            report['oracle_freeze_commit'] = None
+            source_path = HERE / 'local_holdouts.vive'
+            entries = sorted({c['entry'] for c in cases})
+        else:
+            cases = suite.corpus(); entries = suite.ENTRIES
+        report['cases'] = cases
         profiles = {'O0': ['-O0'], 'O2': ['-O2'],
                     'sanitized': ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']}
         report['profiles'] = profiles
         for strategy in ('inline', 'shared'):
-            for entry in suite.ENTRIES:
+            for entry in entries:
                 label = strategy + '-' + entry
                 selected = [case for case in cases if case['entry'] == entry]
                 inputs = [','.join(str(n) for n in case['inputs']) or '-' for case in selected]
@@ -103,10 +119,18 @@ def main():
                     assert observed == wanted, (label, profile, observed, wanted)
                     record['native'][profile] = observed
                 report['runs'].append(record); save()
+        if args.holdouts_only:
+            report.update(status='passed', passed=True, limitations=[
+                'Postimplementation literal holdouts, separate from the frozen main corpus.',
+                'No resource payloads, generated cleanup or production ABI claim.'])
+            save()
+            print(f'PASS: {len(cases)} holdouts x 2 strategies; reference and all native profiles')
+            return
         # Deliberately wrong generated tag: payload and ordinary return survive.
         source = (out / 'inline-route.vive').read_text()
         assert 'set v0 0' in source
-        mutant = out / 'wrong-tag.vive'; mutant.write_text(source.replace('set v0 0', 'set v0 1'))
+        mutant = out / 'wrong-tag.vive'
+        mutant.write_text(re.sub(r'\bset v0 \S+', 'set v0 1', source))
         run('mutant-admission', [CORE / '.lake/build/bin/vive', 'check', mutant])
         binary = native('mutant', mutant, 1, ['-O2'])
         observed = json.loads(run('mutant-run', [binary, '1']))
@@ -121,7 +145,31 @@ def main():
         observed = json.loads(run('edit-run', [binary, '1']))
         assert observed == {'inputs': [1], 'ok': True, 'words': [0, 2], 'fault': None}
         report['source_edit'] = {'observed': observed, 'changed_payload_detected': True}
-        if args.suite == 'matched':
+        if args.suite == 'locals':
+            # Independent expectations must detect lost copy/snapshot semantics
+            # and zero-as-success bugs in otherwise admitted source programs.
+            mutants = [
+                ('lost-copy', 'copied', 'original = Err(2);\n    return saved;',
+                 'original = Err(2);\n    return original;', 7),
+                ('lost-arm-snapshot', 'arm_snapshot', 'r = Ok(0); return Ok(value);',
+                 'r = Ok(0); return r;', 7),
+                ('zero-as-success', 'route', 'if n == 0 { return Err(0); }',
+                 'if n == 0 { return Ok(0); }', 0),
+            ]
+            report['local_mutations'] = []
+            for label, entry, old, new, n in mutants:
+                original = source_path.read_text()
+                assert original.count(old) == 1
+                changed = out / (label + '-source.vive')
+                changed.write_text(original.replace(old, new))
+                generated = emit(label, changed, entry, 'inline')
+                binary = native(label, generated, 1, ['-O2'])
+                observed = json.loads(run(label + '-run', [binary, str(n)]))
+                wanted = observation(next(c for c in cases if c['entry'] == entry and c['inputs'] == [n]))
+                assert observed['ok'] and observed != wanted, (label, observed, wanted)
+                report['local_mutations'].append({'name': label, 'admitted': True,
+                                                 'detected': True, 'observed': observed})
+        if args.suite in ('matched', 'locals'):
             # Exercise the separate standalone System route, using its existing
             # independent output decoder and native compilation harness.
             sys.path.insert(0, str(HERE.parent))
@@ -137,7 +185,7 @@ def main():
                 assert all(value == case['expected'] for value in outputs.values()), (case, outputs)
                 report['standalone'].append({**case, 'observed': outputs}); save()
         report.update(status='passed', passed=True, limitations=[
-            'Finite scalar Results, direct forwarding and exhaustive direct-call matching only; no general sums, Result locals/parameters, propagation or resources.',
+            'Finite scalar-payload Results, local composition, direct forwarding and exhaustive matching only; no general sums, Result parameters, propagation or resources.',
             'Core private err transports a Surface trap; actual machine/native faults are not injected.',
             'Caller supplies distinct aligned writable output pointers; neither is modified on trap.',
             'C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.',

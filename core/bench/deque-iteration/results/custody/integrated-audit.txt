@@ -1,0 +1,1 @@
+5627 public theorem declarations checked; axioms: [propext, Quot.sound, Classical.choice]

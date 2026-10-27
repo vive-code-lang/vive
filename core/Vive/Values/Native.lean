@@ -7,6 +7,7 @@ import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.WordNarrow
+import Vive.Values.ShiftRuns
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorBounds
@@ -164,6 +165,11 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
   | .set i x => return success (r i ++ " = " ++ a x ++ ";")
+  | .countZeros side i x =>
+    let expr := match x with
+      | .lit v => a (.lit (side.count v))
+      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
+    return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
@@ -424,7 +430,8 @@ private def checkForeignSymbols (p : Checked) (names : List String) (widths : Li
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-      if widths.any (fun width => signedName width == symbol) ||
+      if ["vv_clz64","vv_ctz64"].contains symbol ||
+          widths.any (fun width => signedName width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape := proc.decl.args.map (·.live)
@@ -473,6 +480,21 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
     let (text, after) ← match ins with
+      | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
+        match ShiftRuns.find? e.proc i with
+        | none => pure (stmt, next)
+        | some loop =>
+          let word := e.place loop.word
+          let acc := e.place loop.accumulator
+          let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
+          let step := e.arg (.lit loop.increment)
+          let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
+            word ++ " = 0; } " ++ go loop.finish
+          -- GCC's x86 backend already recognizes the scalar recurrence. Keeping
+          -- its input also preserves its branch layout for the enclosing code.
+          let select := "\n#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)\n" ++ stmt ++
+            "\n#else\n" ++ counted ++ "\n#endif"
+          pure (select, next)
       | .step (.load _ source (.lit _)) _ failure =>
         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
         | some group => pure (← e.fastLoads group stmt, i + group.reads.length)

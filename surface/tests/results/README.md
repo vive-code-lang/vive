@@ -2,9 +2,9 @@
 
 This corpus was frozen at `5358380` before the Surface implementation. `returned.vive` specifies eleven small functions; the independent Python oracle imports no compiler and does not read generated code. Its 131 inputs distinguish ordinary `Ok`/`Err` values from traps, both payload domains, boolean payloads, invalid caller inputs, early loop returns, helper traps, and zero-argument entries.
 
-The implemented bounded slice admits `Result[Scalar, Scalar]` return contracts, direct `return Ok(value)` / `return Err(value)`, identical-contract forwarding and exhaustive direct-call matching. Both alternatives are normal returns. The callable experiment transports a tag (`0` for `Ok`, `1` for `Err`) and one word payload through existing Core named outputs. A trap publishes neither output. Existing single-scalar exports retain their ABI.
+The implemented bounded slice admits `Result[Scalar, Scalar]` return contracts, direct `return Ok(value)` / `return Err(value)`, identical-contract forwarding, copyable scalar-payload Result locals and exhaustive matching. Both alternatives are normal returns. The callable experiment transports a tag (`0` for `Ok`, `1` for `Err`) and one word payload through existing Core named outputs. A trap publishes neither output. Existing single-scalar exports retain their ABI.
 
-This does not yet implement general sums, Result parameters/locals, calls outside a complete return or direct match, general pattern matching, propagation, nested/resource payloads or automatic cleanup. It does not choose a production representation. The existing hand-authored [Core control](../outcomes/README.md) remains separate prerequisite evidence.
+This does not yet implement general sums, Result parameters, Result expressions outside complete bindings/assignments/returns/matches, general pattern matching, propagation, nested/resource payloads or automatic cleanup. It does not choose a production representation. The existing hand-authored [Core control](../outcomes/README.md) remains separate prerequisite evidence.
 
 ```sh
 ./surface/vive check surface/tests/results/returned.vive
@@ -39,12 +39,19 @@ The [forwarding run summary](../../../docs/spec/results/surface-forwarding.json)
 python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/to/pinned/lake --artifacts /tmp/matched --report /tmp/matched.json
 ```
 
-Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. General Result locals and resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone System Core/reference/native output, using the existing independent decoder.
+Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. The later local-composition extension supports matching stored Results; resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone System Core/reference/native output, using the existing independent decoder.
 
 The [matching run summary](../../../docs/spec/results/surface-matching.json) records the compiler runs and their exact source bases; it does not relabel the earlier constructor, forwarding or resource evidence.
 
 ## Local composition corpus
 
-`locals.vive` and `local_oracle.py` freeze 225 callable inputs and 16 standalone cases before implementation. They specify Result bindings inferred from a helper call or copied Result, explicitly annotated constructors, same-contract assignment and self-assignment, returning and repeatedly matching locals, lexical shadowing, loop updates and independent arm-payload snapshots. Both alternatives can contain zero. Scalar payload Results are copyable values; copying must not alias the source binding. The deferred fixture retains one pure outcome while evaluating another; it does not acquire a resource or establish generated cleanup.
+`locals.vive` and `local_oracle.py`, frozen at `8bcdd07`, specify 225 callable inputs and 16 standalone cases before implementation. They specify Result bindings inferred from a helper call or copied Result, explicitly annotated constructors, same-contract assignment and self-assignment, returning and repeatedly matching locals, lexical shadowing, loop updates and independent arm-payload snapshots. Both alternatives can contain zero. Scalar payload Results are copyable values; copying must not alias the source binding. The deferred fixture retains one pure outcome while evaluating another; it does not acquire a resource or establish generated cleanup.
 
-The current compiler does not yet accept this corpus. Implementation must preserve the existing tag/payload export boundary, reject mismatched nominal payloads and unsupported Result parameters/nesting, and pass both call strategies through Core reference and native O0/O2/sanitizers before support is claimed. Unannotated constructors without a declared Result context must not invent the missing alternative's type. General structured errors and resource cleanup remain subsequent steps.
+The compiler accepts this bounded corpus, preserving the existing tag/payload export boundary and rejecting mismatched nominal payloads and unsupported Result parameters/nesting. The full-flow replay requires both call strategies through Core reference and native O0/O2/sanitizers. It also detects admitted wrong-tag, lost-copy, lost-arm-snapshot and zero-as-success mutations. Unannotated constructors without a declared Result context must not invent the missing alternative's type. General structured errors and resource cleanup remain subsequent steps.
+
+```sh
+./surface/vive check surface/tests/results/locals.vive
+python3 surface/tests/results/replay.py --suite locals --cc clang --lake /path/to/pinned/lake --artifacts /tmp/locals --report /tmp/locals.json
+```
+
+The [local-composition summary](../../../docs/spec/results/surface-locals.json) records Clang and GCC checks of the frozen cases and earlier scalar/Result regressions. `local_holdouts.vive` / `local_holdouts.json` add nine literal cases after implementation review, checking cross-variant arm mutation and disjoint success/error domains. These later cases are explicitly separate from the preimplementation freeze; replay them with `--suite locals --holdouts-only`.

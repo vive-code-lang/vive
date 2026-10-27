@@ -1,0 +1,17 @@
+role	original_path	archive_member	bytes
+timed	/tmp/xatu-deque-iter/timing/ring_words-vive	timing/ring_words-vive	16504
+timed	/tmp/xatu-deque-iter/timing/ring_words-rust	timing/ring_words-rust	4562696
+timed	/tmp/xatu-deque-iter/timing/ring_words-cpp	timing/ring_words-cpp	21936
+timed	/tmp/xatu-deque-iter/timing/ring_owners-vive	timing/ring_owners-vive	20600
+timed	/tmp/xatu-deque-iter/timing/ring_owners-rust	timing/ring_owners-rust	4562696
+timed	/tmp/xatu-deque-iter/timing/ring_owners-cpp	timing/ring_owners-cpp	21936
+audit	/tmp/xatu-deque-iter/timing/ring_words-vive-audit	timing/ring_words-vive-audit	17136
+audit	/tmp/xatu-deque-iter/timing/ring_words-rust-audit	timing/ring_words-rust-audit	4563312
+audit	/tmp/xatu-deque-iter/timing/ring_words-cpp-audit	timing/ring_words-cpp-audit	22720
+audit	/tmp/xatu-deque-iter/timing/ring_owners-vive-audit	timing/ring_owners-vive-audit	21232
+audit	/tmp/xatu-deque-iter/timing/ring_owners-rust-audit	timing/ring_owners-rust-audit	4563312
+audit	/tmp/xatu-deque-iter/timing/ring_owners-cpp-audit	timing/ring_owners-cpp-audit	22720
+compiler	/tmp/xatu-deque-iter/core/.lake/build/bin/nativeC	core/.lake/build/bin/nativeC	33880464
+compiler	/tmp/xatu-deque-iter/core/.lake/build/bin/vive	core/.lake/build/bin/vive	32626136
+final dispose_trace sanitizer	/tmp/xatu-deque-iter/source-clang/tmp9qfar_2_/run	source-clang/tmp9qfar_2_/run	1664168
+final dispose_trace sanitizer	/tmp/xatu-deque-iter/source-gcc/tmp5f51ye_q/run	source-gcc/tmp5f51ye_q/run	96384
