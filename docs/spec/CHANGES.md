@@ -2,6 +2,19 @@
 
 ## 0.1-draft.19 - contract revision 18
 
+
+Surface implementation-status follow-up: S-OWNER-001 adds the experimental
+`resource H using finish;` binding clause, direct acquisition matching and
+private edit/take prototypes. Ordinary finalization remains explicit; generated
+cleanup covers modeled Surface traps only. The clause is additive to candidate
+S0 and reuses the existing reserved word. Existing admitted programs and Core
+contracts/ABI are unchanged, so this bounded status update retains draft19,
+contract18 and the reviewed `0f3a1722`/139-path inventory and 54 Core fixture rows.
+VC-004 now records only the single-owner synchronous connector. Anchored values
+and broader resource/loan/concurrency profiles remain pending. The independent
+thirteen-case oracle, later holdouts and replay source bases remain distinct.
+
+
 Core adds private `anchored Root` records whose direct argument/local slots name one exact live shared view. Construction, movement, calls and both ordinary exits preserve that association; equal root types do not permit substituting another view. Nested storage, generic erasure and freestanding owning-host export remain refused, including a disposable word-only position. VC-005/007/012/013 in both references record the source rules, nullable nominal `anchor`, scoped-formal `loanFrom` and the host boundary. The anchor occupies no runtime field. Existing unanchored programs and host ABIs remain valid; query consumers must preserve the new dependency facts. No source migration or automatic Surface collection/resource/cleanup connector is introduced.
 
 Ordinary libraries supply borrowed vector/deque/hash iterators, B-tree bounds, double-ended ranges and directional readers, and packed-byte writing. Their resident loans, endpoint behavior, acquired scratch and refusal effects remain explicit. Valid balanced-tree and lawful stable-order premises do not establish corrupt-tree diagnosis or repair. The bounds/range models are distinct from source/native refinement, and empty readers may retain scratch until dropped. Surface retains its pending collection/traversal connectors. D18 scalar-forwarding commitments, current word-library snapshots and both-exit domain guards are preserved.

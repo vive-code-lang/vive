@@ -204,7 +204,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 with bounded scalar Result and nominal named-outcome construction, forwarding, local copies and exhaustive matching; broader S0/resource/host-view/traversal connectors pending",
+    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending",
     "reviewed_core_revision": "0f3a1722a27fe80e9c5897ac20e5e9ea4289b377",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -281,7 +281,7 @@
       "surface/compiler/",
       "surface/tests/resources/owned/"
     ],
-    "step": "Opaque-owner implementation and independent replay qualified; paired documentation handoff pending",
+    "step": "Opaque-owner implementation qualified; final merged-Core replay and reader checks before publication",
     "source_freeze_commit": "e8a06d8",
     "core_tools_built_from": "5210dd2",
     "verified_this_checkpoint": [
@@ -290,9 +290,9 @@
       "98 unit groups;48 previous Core emissions unchanged"
     ],
     "remaining": [
-      "Preserve incoming Core main and qualify affected paths",
-      "Complete paired resource syntax/status handoff",
-      "Publish small commits and continue Surface development"
+      "Finish current Core replay and implementation review",
+      "Publish paired resource status and qualification",
+      "Measure explicit resource source against hand-written Core; reduce repeated contracts/finalization next"
     ],
     "continue_after_checkpoint": true
   },

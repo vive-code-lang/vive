@@ -6,7 +6,7 @@
   "contract_revision": 18,
   "core_reviewed_commit": "0f3a1722a27fe80e9c5897ac20e5e9ea4289b377",
   "surface_implementation": "scalar-0-development",
-  "automatic_surface_lowering": "implemented-scalar-0-only",
+  "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
     {
       "id": "VC-001",
@@ -57,16 +57,17 @@
     {
       "id": "VC-004",
       "title": "Custody survives every path",
-      "surface_status": "specified-candidate",
+      "surface_status": "single-owner-synchronous-subset",
       "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants",
-      "connector_status": "pending",
+      "connector_status": "single-owner-synchronous-only",
       "profiles": [
         "system",
         "storage",
         "owning-rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-004",
-      "core": "core/spec/SPEC.md#vc-004"
+      "core": "core/spec/SPEC.md#vc-004",
+      "evidence": "docs/spec/results/surface-owners.json"
     },
     {
       "id": "VC-005",
@@ -1187,8 +1188,8 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to two scalar payloads per alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards",
-    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; outcome-valued parameters, nested/resource payloads, general pattern matching and outcome-valued standalone entries",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to two scalar payloads per alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup",
+    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; outcome-valued parameters, nested/general resource payloads, general pattern matching and outcome-valued standalone entries",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
@@ -1207,6 +1208,9 @@
     "core_library_evidence": "docs/spec/results/surface-libraries.json",
     "core_library_scope": "Experimental callable word-only bridge; relative dependencies, no immutable snapshot, foreign grant or generated cleanup; omitted scalar payloads require explicit singleton domains",
     "core_library_singleton_corpus": "surface/tests/libraries/singletons/program.vive",
-    "core_library_singleton_evidence": "docs/spec/results/surface-singletons.json"
+    "core_library_singleton_evidence": "docs/spec/results/surface-singletons.json",
+    "owner_corpus": "surface/tests/resources/owned/program.vive",
+    "owner_evidence": "docs/spec/results/surface-owners.json",
+    "owner_scope": "One opaque unanchored ordinary owner; explicit ordinary finalization, modeled Surface-trap cleanup only; no Core/native faults or cancellation"
   }
 }

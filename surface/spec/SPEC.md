@@ -36,7 +36,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to two scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and parameters remain unsupported. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -86,7 +86,7 @@ domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
-resource-decl = "resource", IDENT, [ parameters ], ";" ;
+resource-decl = "resource", IDENT, [ parameters ], [ "using", IDENT ], ";" ;
 field = [ "pub" ], IDENT, ":", type, ";" ;
 sum-decl = "sum", IDENT, [ parameters ], "{", variant, { ",", variant }, [ "," ], "}" ;
 variant = IDENT, [ "(", type, { ",", type }, ")" ] ;
@@ -275,6 +275,62 @@ Each live non-copy obligation has one accountable owner. A move changes that own
 
 Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper.
 
+
+<a id="s-owner-001"></a>
+**S-OWNER-001 - Experimental opaque synchronous owners.** The callable
+`--core-library` profile admits a private declaration
+`resource Handle using finish;`. `Handle` MUST resolve to an opaque nongeneric
+ordinary Core nominal with no shared-view anchor. Host-owned types, generic
+families, exposed representations and borrowed owners reject. The declaration
+selects `finish` explicitly; neither the nominal resource flag nor matching exit
+masks select a finalizer automatically.
+
+A private bodyless acquisition declaration returns `Result[Handle,Error]` and
+binds one vacant Core owner that is live only on success. Acquisition is allowed
+only as the direct scrutinee of an exhaustive match. `Ok(handle)` MUST bind its
+owner; discarding, storing, copying, propagating or returning that acquisition
+Result rejects. The error payload retains its ordinary scalar domain guard.
+An acquisition refusal creates no owner. An unused scalar success word from an
+acquisition carries no owner and is not an application payload.
+
+Private Core prototypes use `edit handle:Handle` to retain that exact owner on
+both ordinary exits, or `take handle:Handle` to consume it on both. Each call
+admits exactly one owner, preserves exact nominal identity and maps scalar
+inputs by the existing named-formal contract. `edit` is exclusive retained
+custody, not a promise of read-only behavior. Scalar inputs are still value
+snapshots, and scalar Result payloads retain both-exit guards and explicit
+singleton reconstruction. The selected trap finalizer MUST take only this owner
+and consume it on both exits; retained-custody refusal is not total cleanup.
+
+Ordinary finalization and error combination remain explicit Surface calls and
+matches. All continuing branches MUST agree on owner custody; terminal branches
+may consume and return while another branch retains its own live path. A live
+owner cannot leave its acquisition arm, be assigned, be passed to a Surface
+function, or survive an ordinary return or `?` propagation. A consuming call may
+precede such a return. Short-circuit paths cannot disagree about consumption.
+The initial profile rejects loops with live owners, direct acquisition inside a loop,
+second simultaneous owners and helper calls hiding a second acquisition. A new
+owner may be acquired after the preceding owner has been consumed.
+
+While an owner is live, modeled Surface arithmetic/domain traps and the error
+continuation of a checked shared Surface helper invoke its selected finalizer
+exactly once. Both ordinary finalizer outcomes then continue the trap without
+publishing caller outputs. Discarded cleanup payloads are not domain-guarded
+again. Argument evaluation precedes the consuming call, so an argument trap
+still finalizes the live owner. Once the consuming call returns, even a failing
+returned-payload guard MUST NOT finalize it again. Core Fault, native faults,
+process death, asynchronous cancellation and remote protocol completion are
+outside this guarantee. Ordinary exit metadata does not certify fault freedom.
+
+Both emitters use existing typed Core calls and nominal local slots. Complete
+linked source MUST still pass Core checking; the generated client retains its
+imports and requires any foreign grant for the original declaring module. No
+owner crosses the public word-only export ABI. This is not general `using`
+binding expansion, a universal cleanup-error wrapper or completion of all
+resource profiles. The [source and replay guide](../tests/resources/owned/README.md)
+and [independent evidence](../../docs/spec/results/surface-owners.json) distinguish
+the unchanged thirteen-case oracle from later boundary and mutation holdouts.
+
 ## Access, dependencies and validity
 
 <a id="vc-005"></a>
@@ -443,7 +499,7 @@ The compiler queries the public checked Core interface afresh. Core formals MUST
 
 Scalar arguments are copied left to right into distinct snapshots, preserving Surface value semantics even if Core mutates an input word. Transport is the unsigned numeric value; Bool is guarded to 0 or 1. Core's ordinary success becomes `Ok` and ordinary refusal becomes `Err`. The selected output is guarded against its own Surface payload domain on each exit; a violation traps rather than becoming another error. Core Fault retains its whole-program unwinding path and never becomes an ordinary Result error. Native false leaves the caller's outputs untouched and does not expose the reference interpreter's fault message.
 
-Only callable typed-storage emission is supported initially. `emit-core-export` requires `--output` to anchor a relative `.vive` import; paths must fit Core's single-token import syntax. Standalone System emission rejects this binding. Both call strategies preserve Core module privacy and avoid shadowing public imports with generated helper names. Final linked Core still requires admission and native export; no foreign grant is added. Query facts are not an immutable source snapshot: generated files depend on their imports and must be regenerated and rechecked after dependency changes. Public API fingerprints describe Surface contracts, not dependency contents or behavior. See the [frozen bridge contract and replay](../tests/libraries/README.md) and [bounded evidence](../../docs/spec/results/surface-libraries.json). The [singleton corpus](../tests/libraries/singletons/README.md) and [its separate evidence](../../docs/spec/results/surface-singletons.json) cover omitted payloads without a new Unit type or public ABI elision. Resource arguments, borrowed values, multi-payload library results and automatic finalization remain separate work.
+Only callable typed-storage emission is supported initially. `emit-core-export` requires `--output` to anchor a relative `.vive` import; paths must fit Core's single-token import syntax. Standalone System emission rejects this binding. Both call strategies preserve Core module privacy and avoid shadowing public imports with generated helper names. Final linked Core still requires admission and native export; no foreign grant is added. Query facts are not an immutable source snapshot: generated files depend on their imports and must be regenerated and rechecked after dependency changes. Public API fingerprints describe Surface contracts, not dependency contents or behavior. See the [frozen bridge contract and replay](../tests/libraries/README.md) and [bounded evidence](../../docs/spec/results/surface-libraries.json). The [singleton corpus](../tests/libraries/singletons/README.md) and [its separate evidence](../../docs/spec/results/surface-singletons.json) cover omitted payloads without a new Unit type or public ABI elision. S-OWNER-001 separately admits opaque owner arguments and modeled-trap cleanup. Borrowed values, multi-payload library results and automatic ordinary finalization remain separate work.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
@@ -563,7 +619,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
-| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | pending |
+| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants | pending |

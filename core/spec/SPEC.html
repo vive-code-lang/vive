@@ -458,6 +458,18 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p>Surface exposes this existing projection through its query-only <code>core-api</code> tool; see <a href="../../surface/spec/SPEC.html#vc-012">VC-012</a> and its <a href="../../docs/spec/results/surface-query.json">independent adapter evidence</a>. The wrapper adds no Core instruction, custody rule, native operation or immutable-source guarantee. Complete lowered clients and foreign execution grants remain separate admission steps.</p>
 </section><section class="chapter"><h2 id="host-leaves-and-callable-exports">Host leaves and callable exports</h2>
 <p>Surface's experimental <a href="../../surface/spec/SPEC.html#s-library-001">S-LIBRARY-001</a> separately binds private bodyless scalar Result declarations to public Core word procedures. It matches input formal names, preserves declared call order, passes value snapshots and guards both ordinary output payload domains. A Core refusal becomes an ordinary Surface <code>Err</code>; Core Fault keeps its separate unwinding behavior. The generated client uses a relative import and existing Core admission/export, preserving module privacy and host-grant obligations. It does not select a finalizer, grant foreign authority or freeze dependency bytes. An absent output may reconstruct an explicitly singleton Surface domain; a present word is still guarded, and the ordinary exit tag remains significant. This changes no Core occupancy or export contract. Existing Core rules and the reviewed source pin remain compatible; <a href="../../docs/spec/results/surface-libraries.json">bridge evidence</a> records the actual tested revisions.</p>
+<p>Surface's experimental <a href="../../surface/spec/SPEC.html#s-owner-001">S-OWNER-001</a>
+additionally binds one opaque unanchored ordinary nominal through explicit
+acquire/edit/take declarations. Ordinary finalization and error policy remain
+Surface source; generated cleanup handles modeled Surface trap continuations
+only. The owner remains a typed Core local, and all generated joins, calls and
+exits require the existing custody checker. Acquisition refusal creates no
+owner; consumption precedes returned-word guards. No Core instruction, exit
+mask, public word ABI, implicit disposer or foreign grant changes. Anchored
+positions, generic/host-owned values, Core Fault, native failure and cancellation
+remain outside this connector. This bounded <a href="../../docs/spec/results/surface-owners.json">Surface replay</a>
+is separate from Core's model theorems and does not establish general native
+refinement or external protocol completion.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
 <p><code>lake exe nativeRust export FILE PROCEDURE</code> invokes <code>Vive.RustHost.compile</code>. This public route supersedes the benchmark-only <code>HostLeaf</code> entry. Source can declare <code>host Record field:Type ...</code> schema lines; the remaining procedure text uses the shared parser/elaborator with custom host rules.</p>
@@ -599,9 +611,9 @@ end
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-004">VC-004</a> - Custody survives every path</td>
-<td>specified-candidate</td>
+<td>single-owner-synchronous-subset</td>
 <td>System receipts, typed-storage ownership checks and explicit nominal host disposal grants</td>
-<td>pending</td>
+<td>single-owner-synchronous-only</td>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-005">VC-005</a> - Loans refer to actual backing</td>
