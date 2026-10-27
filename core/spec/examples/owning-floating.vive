@@ -1,0 +1,25 @@
+import storage
+
+proc holder_identity in value:owner ok value err value
+  return ok
+end
+
+proc floating_sum in left:word right:word result?:word ok left right result err left right
+  locals a:f64 b:f64 sum:f64
+  fp.from_bits a left
+  fp.from_bits b right
+  fp.add sum a b
+  fp.bits result sum
+  drop a
+  drop b
+  drop sum
+  return ok
+end
+
+proc bit_transport in value:word result?:word ok value result err value
+  locals bits:f64
+  fp.from_bits bits value
+  fp.bits result bits
+  drop bits
+  return ok
+end
