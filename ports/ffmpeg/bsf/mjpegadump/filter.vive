@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+
+resource JpegInput handle:word
+resource JpegOutput handle:word
+
+private foreign trusted nounwind proc receive c ff_vive_mja_receive in job:word raw?:word status?:word ok = raw err = status
+private foreign trusted nounwind proc allocate c ff_vive_mja_allocate in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc properties c ff_vive_mja_properties in job:word ok = err =
+private foreign trusted nounwind proc plan c ff_vive_mja_plan in job:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word ok = action quant huff frame scan data err =
+private foreign trusted nounwind proc render c ff_vive_mja_render in job:word quant:word huff:word frame:word scan:word data:word ok = err =
+private foreign trusted nounwind proc free_input c ff_vive_mja_free_input in raw:word ok = err =
+private foreign trusted nounwind proc unref_output c ff_vive_mja_unref_output in raw:word ok = err =
+private foreign trusted nounwind proc move_input c ff_vive_mja_move_input in raw:word ok = err =
+private foreign trusted nounwind proc notice c ff_vive_mja_notice in raw:word existing:word ok = err =
+
+private proc release_input in item:JpegInput ok - err -
+  locals raw:word
+  unpack item raw
+  call free_input raw ?
+  return ok
+end
+
+private proc release_output in item:JpegOutput ok - err -
+  locals raw:word
+  unpack item raw
+  call unref_output raw ?
+  return ok
+end
+
+proc mjpega_filter in job:word status?:word ok = status err =
+  locals input:JpegInput output:JpegOutput raw?:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word
+  call receive job raw status -> received reported
+received: pack input raw
+  call allocate job raw -> reserved input_only
+reserved: pack output raw
+  call properties job -> inspect discard
+inspect: call plan job action quant huff frame scan data -> select discard
+select: eq action 1 -> write passthrough
+write: call render job quant huff frame scan data -> publish discard
+publish: unpack output raw
+  drop raw
+  call release_input input -> success success
+passthrough: eq action 2 -> existing missing
+existing: call notice job action -> forward forward
+forward: call release_output output -> take take
+take: unpack input raw
+  call move_input raw -> success success
+missing: call notice job action -> discard discard
+discard: call release_output output -> input_only input_only
+input_only: call release_input input -> invalid invalid
+invalid: sub status 0 1094995529
+  return ok
+success: set status 0
+reported: return ok
+end

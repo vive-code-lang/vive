@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The JFIF header and the four baseline Huffman segments follow FFmpeg's
+# mjpeg2jpeg.c (Adrian Daerr and Nicolas George). Table contents are shared
+# with the original JPEG codec through read-only byte views.
+import ../../../../core/std/byte_copy.vive
+
+proc jfif_shape in src:bytes skip?:word size?:word reason?:word ok = skip size reason err =
+  locals n:word marker:word begin:word length:word
+  bytes.len n src
+  lt n 12 -> truncated header
+header: bytes.read marker src 0 u16be ?
+  eq marker 0xffd8 -> app wrong
+app: bytes.read marker src 2 u16be ?
+  eq marker 0xffe0 -> segment soi
+segment: bytes.read length src 4 u16be ?
+  add begin length 4
+  lt n begin -> truncated ready
+soi: set begin 2
+ready: set skip begin
+  sub length n begin
+  add size length 440
+  set reason 0
+  return ok
+wrong: set reason 2
+  jump invalid
+truncated: set reason 1
+invalid: set skip 0
+  set size 0
+  return ok
+end
+
+private proc jpeg_huffman in dst:mutbytes counts:bytes codes:bytes id:word ok = err =
+  locals written?:word n:word
+  bytes.len n codes
+  bytes.store dst 0 id ?
+  call byte_copy counts dst[1,16] written ?
+  drop written
+  call byte_copy codes dst[17,n] written ?
+  return ok
+end
+
+proc jfif_write in src:bytes dst:mutbytes dc_y:bytes dc_c:bytes dc_codes:bytes ac_y:bytes ac_y_codes:bytes ac_c:bytes ac_c_codes:bytes skip:word ok = err =
+  locals n:word tail:word written?:word
+  bytes.len n src
+  bytes.write dst 0 u64be 0xffd8ffe000104a46 ?
+  bytes.write dst 8 u64be 0x4946000101000000 ?
+  bytes.write dst 16 u32be 0 ?
+  bytes.write dst 20 u32be 0xffc401a2 ?
+  call jpeg_huffman dst[24,29] dc_y dc_codes 0 ?
+  call jpeg_huffman dst[53,29] dc_c dc_codes 1 ?
+  call jpeg_huffman dst[82,179] ac_y ac_y_codes 16 ?
+  call jpeg_huffman dst[261,179] ac_c ac_c_codes 17 ?
+  sub tail n skip
+  call byte_copy src[skip,tail] dst[440,tail] written ?
+  return ok
+end

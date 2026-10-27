@@ -9,6 +9,23 @@
 #include "libavutil/buffer.h"
 #include "libavutil/mem.h"
 
+#ifndef FILTER_NAME
+#if defined(ANNEXB_TEST_VVC)
+#define FILTER_NAME "vvc_mp4toannexb"
+#define INPUT_CODEC AV_CODEC_ID_VVC
+#elif defined(ANNEXB_TEST_HEVC)
+#define FILTER_NAME "hevc_mp4toannexb"
+#define INPUT_CODEC AV_CODEC_ID_HEVC
+#else
+#define FILTER_NAME "h264_mp4toannexb"
+#define INPUT_CODEC AV_CODEC_ID_H264
+#endif
+#endif
+
+#ifndef INPUT_BUFFER_FLAGS
+#define INPUT_BUFFER_FLAGS 0
+#endif
+
 static char fault;
 static int remaining, hits;
 
@@ -26,10 +43,29 @@ int __wrap_av_new_packet(AVPacket *p, int size)
 {
     return fail('a') ? AVERROR(ENOMEM) : __real_av_new_packet(p, size);
 }
+#if defined(ANNEXB_TEST_HEVC) || defined(ANNEXB_TEST_VVC)
+int __real_av_grow_packet(AVPacket *, int);
+int __wrap_av_grow_packet(AVPacket *p, int n)
+{
+    if (!fail('g'))
+        return __real_av_grow_packet(p, n);
+    av_max_alloc(1);
+    int rc = __real_av_grow_packet(p, n);
+    av_max_alloc(INT_MAX);
+    return rc;
+}
+#endif
 int __real_av_packet_copy_props(AVPacket *, const AVPacket *);
 int __wrap_av_packet_copy_props(AVPacket *p, const AVPacket *src)
 {
-    return fail('p') ? AVERROR(ENOMEM) : __real_av_packet_copy_props(p, src);
+    if (fail('p'))
+        return AVERROR(ENOMEM);
+    if (!fail('o'))
+        return __real_av_packet_copy_props(p, src);
+    av_max_alloc(1);
+    int rc = __real_av_packet_copy_props(p, src);
+    av_max_alloc(INT_MAX);
+    return rc;
 }
 void *__real_av_fast_realloc(void *, unsigned *, size_t);
 void *__wrap_av_fast_realloc(void *ptr, unsigned *cap, size_t size)
@@ -99,7 +135,7 @@ static AVPacket *packet(const char *bytes, const char *side)
     o->data = decode(bytes, &size);
     p->size = size;
     p->data = o->data;
-    p->buf = av_buffer_create(o->data, size + AV_INPUT_BUFFER_PADDING_SIZE, release, &o->data_done, 0);
+    p->buf = av_buffer_create(o->data, size + AV_INPUT_BUFFER_PADDING_SIZE, release, &o->data_done, INPUT_BUFFER_FLAGS);
     uint8_t *meta = av_malloc(1);
     *meta = id;
     p->opaque_ref = av_buffer_create(meta, 1, release, &o->meta_done, 0);
@@ -127,7 +163,7 @@ static void show(char op, AVPacket *p)
     printf("%c\t%d\t%d\t%"PRId64"\t%"PRId64"\t%"PRId64"\t%d\t%d\t%"PRId64"\t%d/%d\t%d\t%d\t",
            op, id, p->opaque_ref ? p->opaque_ref->data[0] : 0, p->pts, p->dts,
            p->duration, p->flags, p->stream_index, p->pos, p->time_base.num, p->time_base.den,
-           o && !o->data_done && p->data == o->data, av_buffer_get_ref_count(p->buf));
+           o && !o->data_done && p->data == o->data, p->buf ? av_buffer_get_ref_count(p->buf) : 0);
     for (int i = 0; i < p->side_data_elems; ++i) {
         printf("%d=", p->side_data[i].type);
         hex(p->side_data[i].data, p->side_data[i].size);
@@ -149,12 +185,14 @@ int main(int argc, char **argv)
 {
     if (argc < 2)
         return 2;
+    if (getenv("ANNEX_DEBUG"))
+        av_log_set_level(AV_LOG_DEBUG);
     AVBSFContext *ctx = NULL;
-    const AVBitStreamFilter *filter = av_bsf_get_by_name("h264_mp4toannexb");
+    const AVBitStreamFilter *filter = av_bsf_get_by_name(FILTER_NAME);
     if (!filter || av_bsf_alloc(filter, &ctx) < 0)
         return 2;
     ctx->par_in->codec_type = AVMEDIA_TYPE_VIDEO;
-    ctx->par_in->codec_id = AV_CODEC_ID_H264;
+    ctx->par_in->codec_id = INPUT_CODEC;
     ctx->time_base_in = (AVRational){1,90000};
     if (*argv[1])
         ctx->par_in->extradata = decode(argv[1], &ctx->par_in->extradata_size);

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Keep one owned AVBuffer reference across calls to FFmpeg's registered filter.
+import wire.vive
+
+resource SavedVop handle:word
+
+private foreign trusted nounwind proc take c ff_vive_unpack_take in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc store c ff_vive_unpack_store in job:word raw:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_unpack_release in raw:word ok = err =
+private foreign trusted nounwind proc tail c ff_vive_unpack_tail in job:word at:word raw?:word error?:word ok = raw err = error
+private foreign trusted nounwind proc exchange c ff_vive_unpack_exchange in job:word raw:word next?:word size?:word ok = next size err =
+private foreign trusted nounwind proc truncate_packet c ff_vive_unpack_truncate in job:word at:word ok = err =
+private foreign trusted nounwind proc writable c ff_vive_unpack_writable in job:word at:word error?:word ok = err = error
+private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word event:word count:word ok = err =
+
+private proc pull in job:word item?:SavedVop ok job item err job
+  locals raw?:word
+  call take job raw ?
+  pack item raw
+  return ok
+end
+
+private proc save in job:word item:SavedVop ok job err job
+  locals raw:word
+  unpack item raw
+  call store job raw ?
+  return ok
+end
+
+private proc discard in item:SavedVop ok - err -
+  locals raw:word
+  unpack item raw
+  call release raw ?
+  return ok
+end
+
+proc unpack_flush in job:word ok = err =
+  locals item:SavedVop
+  call pull job item -> stored empty
+stored: call discard item -> empty empty
+empty: return ok
+end
+
+proc unpack_packet in job:word size:word marker:word count:word second:word status?:word ok = status err =
+  locals item:SavedVop raw?:word incoming?:word length?:word event:word
+  lt second size -> packed single
+packed: call pull job item -> replace new_tail
+replace: set event 0
+  call notice job event count -> drop_old drop_old
+drop_old: call discard item -> new_tail new_tail
+new_tail: call tail job second raw status -> acquired failed
+acquired: pack item raw
+  call save job item ?
+  lt 2 count -> multiple split
+multiple: set event 1
+  call notice job event count -> split split
+split: call truncate_packet job second ?
+  jump done
+
+single: eq count 1 -> pending marker_check
+pending: call pull job item -> handoff marker_check
+handoff: unpack item raw
+  call exchange job raw incoming length ?
+  pack item incoming
+  le length 19 -> skip retain
+skip: set event 2
+  call notice job event count -> drop_nvop drop_nvop
+drop_nvop: call discard item -> done done
+retain: call save job item ?
+  jump done
+
+marker_check: lt marker size -> edit done
+edit: call writable job marker status -> done failed
+done: set status 0
+failed: return ok
+end

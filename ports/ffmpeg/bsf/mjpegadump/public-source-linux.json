@@ -1,0 +1,171 @@
+{
+  "compiler_base": "e79d148796d6a1c1c0509ce9f6bfcde8bf58c9bd",
+  "stdlib_parent": "fdd4efb5d4e8df22087fa70402e901e4a88cb806",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "qualified": {
+    "mjpeg2jpeg ordinary-local": {
+      "api": {
+        "contexts": 43,
+        "inputs": 87,
+        "packets": 64,
+        "held": 64,
+        "output_bytes": 1131937,
+        "invalid": 19,
+        "physical_enomem": 4,
+        "original_packets": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "forms": 40,
+      "packets": 179,
+      "decoded": 24321430,
+      "controls": 4,
+      "checked_imports": 0,
+      "fate": [
+        "mjpeg-ticket3229:0::"
+      ]
+    },
+    "mjpeg2jpeg sanitized-local": {
+      "api": {
+        "contexts": 43,
+        "inputs": 87,
+        "packets": 64,
+        "held": 64,
+        "output_bytes": 1131937,
+        "invalid": 19,
+        "physical_enomem": 4,
+        "original_packets": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "forms": 40,
+      "packets": 179,
+      "decoded": 24321430,
+      "controls": 4,
+      "checked_imports": 0,
+      "fate": [
+        "mjpeg-ticket3229:0::"
+      ]
+    },
+    "mjpegadump ordinary-local": {
+      "api": {
+        "contexts": 93,
+        "input_packets": 186,
+        "output_packets": 164,
+        "held": 164,
+        "bytes": 1114404,
+        "physical_refusals": 6,
+        "original_packet_counts": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "forms": 40,
+      "packets": 179,
+      "decoded": 24321430,
+      "controls": 4,
+      "checked_imports": 0,
+      "fate": [
+        "mjpeg-ticket3229:0::"
+      ]
+    },
+    "mjpegadump sanitized-local": {
+      "api": {
+        "contexts": 93,
+        "input_packets": 186,
+        "output_packets": 164,
+        "held": 164,
+        "bytes": 1114404,
+        "physical_refusals": 6,
+        "original_packet_counts": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "12bpp.jpg": 1
+        }
+      },
+      "forms": 40,
+      "packets": 179,
+      "decoded": 24321430,
+      "controls": 4,
+      "checked_imports": 0,
+      "fate": [
+        "mjpeg-ticket3229:0::"
+      ]
+    },
+    "mpeg4_unpack ordinary-local": {
+      "api": {
+        "contexts": 56,
+        "packets": 121,
+        "packet_bytes": 114412,
+        "held": 121,
+        "callbacks": 124,
+        "physical_enomem": 3,
+        "original_packets": 15,
+        "original_config_bytes": 58
+      },
+      "forms": 18,
+      "packets": 1404,
+      "decoded": 444159360,
+      "controls": 5,
+      "checked_imports": 0,
+      "fate": [
+        "mpeg4-bsf-unpack-bframes:0::",
+        "mpeg4-packed:0::"
+      ]
+    },
+    "mpeg4_unpack sanitized-local": {
+      "api": {
+        "contexts": 56,
+        "packets": 121,
+        "packet_bytes": 114412,
+        "held": 121,
+        "callbacks": 124,
+        "physical_enomem": 3,
+        "original_packets": 15,
+        "original_config_bytes": 58
+      },
+      "forms": 18,
+      "packets": 1404,
+      "decoded": 444159360,
+      "controls": 5,
+      "checked_imports": 0,
+      "fate": [
+        "mpeg4-bsf-unpack-bframes:0::",
+        "mpeg4-packed:0::"
+      ]
+    }
+  },
+  "shared_avc_client": {
+    "contexts": 296,
+    "sends": 583,
+    "receives": 816,
+    "packets": 514,
+    "payload": 15712,
+    "held": 469,
+    "held_bytes": 14339,
+    "owners": 583
+  },
+  "byte_copy": {
+    "reference": 265,
+    "clang_asan_ubsan": 4694,
+    "gcc_asan_ubsan": 4694
+  },
+  "timing_scope": "Timings in subdirectories were measured in the original Linux producer checkout. This independent public-source build repeated functional checks only."
+}

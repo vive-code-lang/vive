@@ -1,0 +1,31 @@
+import storage
+
+# Source control from a2a263a.
+proc word_copy in src:bytes dst:mutbytes count?:word ok = count err =
+  locals size:word room:word pos:word left:word value:word
+  bytes.len size src
+  bytes.len room dst
+  le size room else refused
+  set pos 0
+  set left size
+wide:
+  le 8 left else tail
+  bytes.read value src pos u64le ?
+  bytes.write dst pos u64le value ?
+  add pos pos 8
+  sub left left 8
+  jump wide
+tail:
+  eq left 0 -> done byte
+byte:
+  bytes.load value src pos ?
+  bytes.store dst pos value ?
+  add pos pos 1
+  sub left left 1
+  jump tail
+done:
+  set count pos
+  return ok
+refused:
+  return err
+end
