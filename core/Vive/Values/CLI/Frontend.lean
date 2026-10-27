@@ -1,0 +1,64 @@
+import Vive.Values.Check
+import Vive.Values.Run
+
+namespace Vive.Values.CLI
+
+def usesFile (path : String) : IO Bool := usesStorageFile path
+
+private def splitRunArgs (args : List String) : Result (List String × List (String × Nat)) :=
+  let rec split (positionals : List String) (limits : List (String × Nat)) :
+      List String → Result (List String × List (String × Nat))
+    | [] => pure (positionals.reverse, limits)
+    | arg :: rest => do
+      if !arg.startsWith "--" then return ← split (arg :: positionals) limits rest
+      unless ["--max-elements", "--fuel", "--deny-allocation"].contains arg do
+        throw s!"unknown value run option '{arg}'"
+      if (limits.lookup arg).isSome then throw s!"repeated value run option '{arg}'"
+      let value :: rest := rest | throw s!"{arg}: expected a nonnegative decimal integer"
+      let some n := value.toNat? | throw s!"{arg}: expected a nonnegative decimal integer, got '{value}'"
+      split positionals ((arg,n) :: limits) rest
+  split [] [] args
+
+private def runEntry (p : Checked) (flags : List String) : Result String := do
+  let (positionals, limits) ← splitRunArgs flags
+  let (name, words) := match positionals with
+    | [] => ("main", [])
+    | proc :: inputs => (proc, inputs)
+  let inputs ← words.mapM fun word => do
+    let some n := word.toNat? | throw s!"expected an unsigned decimal word, got '{word}'"
+    unless n < 2 ^ 64 do throw s!"word out of range: '{word}'"
+    return n.toUInt64
+  let policy : RunPolicy := {
+    maxElements := (limits.lookup "--max-elements").getD ({} : RunPolicy).maxElements,
+    denyAttempt := limits.lookup "--deny-allocation" }
+  let report ← match limits.lookup "--fuel" with
+    | some fuel => runWordsObserved p name inputs fuel policy
+    | none => runWordsObserved p name inputs (policy := policy)
+  let (ok, word) ← report.returned
+  if ok then
+    let some n := word | throw "successful word entry returned no result"
+    return "{\"status\":\"ok\",\"result\":" ++ toString n ++ "}"
+  return "{\"status\":\"err\",\"result\":null}"
+
+def checkMain (p : Checked) : Result Unit := do
+  let some entry := p.procs.find? (·.decl.name == "main") | throw "expected a main procedure"
+  if entry.decl.args.any (·.live) then throw "executable main must take no input"
+  discard <| entry.decl.wordEntryResult
+
+/-- Read and check the typed program before running a CLI command. -/
+def withCheckedProgram (path : String) (action : Checked → Result String) : IO UInt32 := do
+  try
+    let source ← readProgram path
+    match check source >>= action with
+    | .error err => IO.eprintln err; return (1 : UInt32)
+    | .ok result => IO.println result; return (0 : UInt32)
+  catch e => IO.eprintln (toString e); return (1 : UInt32)
+
+def front (cmd path : String) (flags : List String) : IO UInt32 :=
+  withCheckedProgram path fun p => do
+    match cmd with
+    | "check" => return s!"checked {p.procs.length} typed procedures"
+    | "check-exe" => checkMain p; return "checked executable entry and exits"
+    | _ => runEntry p flags
+
+end Vive.Values.CLI

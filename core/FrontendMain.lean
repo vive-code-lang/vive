@@ -1,6 +1,6 @@
 import Vive.SourceFiles
 import Vive.LowLevelRun
-import Vive.Values.CLI
+import Vive.Values.CLI.Frontend
 
 open Vive
 
