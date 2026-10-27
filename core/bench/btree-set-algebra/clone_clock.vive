@@ -1,0 +1,43 @@
+import algebra.vive
+
+proc clone_clock in n:word mode:word result?:word ok = result err =
+  locals scenario:word op:word m:word zero:word b:word step:word sb:word flags:word limit:word
+  shr scenario mode 2
+  and op mode 3
+  set m n
+  set zero 0
+  set b 1
+  set step 2
+  set sb 2
+  set flags 1
+  set limit 0
+  eq scenario 0 -> ready equal_test
+equal_test:
+  eq scenario 1 -> equal skew_test
+equal:
+  set b 0
+  shr limit n 1
+  jump ready
+skew_test:
+  eq scenario 2 -> skew empty_test
+skew:
+  add m n 31
+  shr m m 5
+  set b 2
+  set sb 64
+  jump ready
+empty_test:
+  eq scenario 3 -> exhausted forks
+exhausted:
+  add limit n n
+  jump ready
+forks:
+  add op op 4
+  set b 0
+  eq scenario 4 -> ready width
+width:
+  select.eq limit scenario 5 1 8
+ready:
+  call algebra_clone n m zero b step sb op flags limit result ?
+  return ok
+end
