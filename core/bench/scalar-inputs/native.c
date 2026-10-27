@@ -15,6 +15,11 @@ bool vive_record_words(uint64_t input, uint64_t *out);
 bool vive_borrowed(uint64_t value, uint64_t *out);
 bool vive_foreign_inputs(uint64_t value, uint64_t *out);
 bool vive_forwarded_inputs(uint64_t value, uint64_t *out);
+bool vive_advance(uint64_t mirror, uint64_t pos, uint64_t flag, uint64_t *staged);
+bool vive_value_mixed(uint64_t seed, uint64_t *out);
+bool vive_value_alias(uint64_t seed, uint64_t *out);
+bool vive_value_loop(uint64_t seed, uint64_t *out);
+bool vive_value_generic(uint64_t seed, uint64_t *out);
 
 static unsigned provider_calls;
 
@@ -41,6 +46,13 @@ int main(void) {
         out = sentinel;
         assert(vive_forwarded_inputs(n, &out) == ((n & 1) == 0));
         assert(out == ((n & 1) ? sentinel : 2 * n + 43));
+        assert(vive_value_mixed(n, &out) && out == 256 * n + 11 + ((n & 1) ? 0 : n + 7));
+        assert(vive_value_alias(n, &out) && out == 18 * n + 87);
+        assert(vive_value_loop(n, &out) && out == (n & 7) + 5);
+        assert(vive_value_generic(n, &out) && out == 2 * n + 11);
+        out = sentinel;
+        assert(vive_advance(n, 10, n & 1, &out) == ((n & 1) == 0));
+        assert(out == ((n & 1) ? sentinel : n + 7));
     }
     assert(provider_calls == 2 * (sizeof words / sizeof *words));
 

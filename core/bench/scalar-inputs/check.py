@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 TOOL = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parents[1] / ".lake/build/bin/nativeC"
 SOURCE = HERE / "inputs.vive"
 BORROWED = HERE / "borrowed.vive"
+VALUES = HERE / "value-bindings.vive"
 
 
 def invoke(*args):
@@ -36,6 +37,16 @@ for value in (0, 4, 5, 6, 2**64 - 1):
     assert observed == (dict(status="err", result=None) if value == 2**64 - 1
                         else dict(status="ok", result=expected))
 
+for seed in (0, 1, 6, 7, 2**64 - 1):
+    for root, expected in (
+        ("value_mixed", 256 * seed + 11 + (0 if seed & 1 else seed + 7)),
+        ("value_alias", 18 * seed + 87),
+        ("value_loop", (seed & 7) + 5),
+        ("value_generic", 2 * seed + 11),
+    ):
+        result = invoke("reference", VALUES, root, str(seed))
+        assert json.loads(result.stdout) == dict(status="ok", result=expected % 2**64), result.stderr
+
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
@@ -48,6 +59,11 @@ with tempfile.TemporaryDirectory() as scratch:
     with unit.open("w") as output:
         subprocess.run([TOOL, "export", BORROWED, "borrowed", "vive_borrowed"], stdout=output, check=True)
     units.append(unit)
+    for name in ("advance", "value_mixed", "value_alias", "value_loop", "value_generic"):
+        unit = temp / (name + ".c")
+        with unit.open("w") as output:
+            subprocess.run([TOOL, "export", VALUES, name, "vive_" + name], stdout=output, check=True)
+        units.append(unit)
     foreign_source = HERE / "foreign.vive"
     for name in ("foreign_inputs", "forwarded_inputs"):
         unit = temp / (name + ".c")
@@ -66,6 +82,20 @@ with tempfile.TemporaryDirectory() as scratch:
     path.write_text(BORROWED.read_text().replace("call read_capacity data value", "call read_capacity data 7"))
     rejected = invoke("export", path, "capacity_write", "vive_test")
     assert rejected.returncode == 1 and "'read_capacity.value' may write back" in rejected.stderr, rejected.stderr
+
+    values = VALUES.read_text()
+    writable = values.replace("val right:word", "right:word").replace("ok result err -", "ok = result err =")
+    for source, reason in (
+        (values.replace("drop mirror", "drop mirror\n  add pos pos mirror"), "'mirror' is not definitely live"),
+        (values.replace("val mirror:word", "val mirror?:word"), "value parameter 'mirror' must be a live word"),
+        (values.replace("val mirror:word", "val mirror:bytes"), "value parameter 'mirror' must be a live word"),
+        (writable, "repeated 'seed' requires a verified read-only scalar parameter. 'pair.right' may write back"),
+        (writable.replace("call pair seed seed a ?", "set a seed"),
+         "a word literal requires a verified read-only scalar parameter. 'pair.right' may write back"),
+    ):
+        path.write_text(source)
+        result = invoke("export", path, "value_alias", "vive_test")
+        assert result.returncode == 1 and reason in result.stderr, result.stderr
     path.write_text(SOURCE.read_text().replace("unpack pair a b", "unpack pair width b\n  set a width"))
     result = invoke("export", path, "record_words", "vive_test")
     assert result.returncode == 1 and "'unpack_pair.width' may write back" in result.stderr, result.stderr
@@ -195,4 +225,4 @@ end
         path.write_text(recursive.replace("base: set out value\n  return ok", f"base: set value 7\n  {finish}"))
         result = invoke("export", path, "entry", "vive_test")
         assert result.returncode == 1 and "'relay.value' may write back" in result.stderr, result.stderr
-print("Scalar inputs passed reference, native, foreign, and recursive writeback controls")
+print("Scalar inputs passed reference, native, value bindings, foreign, and recursive writeback controls")

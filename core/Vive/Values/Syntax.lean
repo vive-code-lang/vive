@@ -76,12 +76,25 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← clause "ok" sig
   let (yes, no) ← clause "err" rest
-  let args ← (← listOrDash entry).mapM (slot resolve params loc)
+  let mut formals := #[]
+  let mut valueInputs := #[]
+  let mut value := false
+  for token in ← listOrDash entry do
+    if token == "val" then
+      if value then throw "expected a word parameter after 'val'"
+      value := true
+    else
+      let arg ← slot resolve params loc token
+      formals := formals.push arg
+      if value then valueInputs := valueInputs.push arg.name
+      value := false
+  if value then throw "expected a word parameter after 'val'"
+  let args := formals.toList
   distinct "argument name" (args.map (·.name))
   let yes ← exitNames args yes
   let no ← exitNames args no
   return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate, keyParams, orderParams }
+           origin, isPrivate, keyParams, orderParams, valueInputs := valueInputs.toList }
 
 private structure RecordSource where
   location : String
