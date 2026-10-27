@@ -1,0 +1,99 @@
+{
+  "source": "85c322de98c1c8e9b696a6ac5b0530c3a7468c9b",
+  "earlier": "5ba13641fb0f92b27900ecdba273dd62c1dbc1cc",
+  "private_core": "499b83af58be886e1549300a268813d8946f7f5e",
+  "public_core_donor": "aa624f1f9bcfe66e03c44994f268a241fd8eb608",
+  "prior_zero_width": {
+    "comparisons": 21,
+    "placements": 2,
+    "signals_per_placement": 21
+  },
+  "zero_width_stock_and_prior_CLI": [
+    {
+      "strict": false,
+      "status": 69,
+      "output": 0
+    },
+    {
+      "strict": true,
+      "status": 183,
+      "output": 0
+    },
+    {
+      "strict": false,
+      "status": 69,
+      "output": 0
+    },
+    {
+      "strict": true,
+      "status": 183,
+      "output": 0
+    }
+  ],
+  "profiles": {
+    "external": {
+      "rows": 252,
+      "placements": 2,
+      "success": 84,
+      "refusals": 168,
+      "signals": 0,
+      "empty_row_refusals": 21,
+      "upstream_fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "original_streams": 31,
+      "corrected_sample_originals": 4,
+      "independent_encodes": 32,
+      "decoded_independent_bytes": 1211028,
+      "truncated_cli_cases": 56
+    },
+    "local": {
+      "rows": 252,
+      "placements": 2,
+      "success": 84,
+      "refusals": 168,
+      "signals": 0,
+      "empty_row_refusals": 21,
+      "upstream_fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "original_streams": 31,
+      "corrected_sample_originals": 4,
+      "independent_encodes": 32,
+      "decoded_independent_bytes": 1211028,
+      "truncated_cli_cases": 56
+    },
+    "sanitized-local": {
+      "rows": 252,
+      "placements": 2,
+      "success": 84,
+      "refusals": 168,
+      "signals": 0,
+      "empty_row_refusals": 21,
+      "upstream_fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "original_streams": 31,
+      "corrected_sample_originals": 4,
+      "independent_encodes": 32,
+      "decoded_independent_bytes": 1211028,
+      "truncated_cli_cases": 56
+    }
+  },
+  "method": "Append the fixture to a private copy of the physically registered jpeglsdec.c, using its original compile and link commands. Both the previous row and destination have inaccessible preceding/following pages. Entropy input has FFmpeg padding. Each case compares status, decoded height, true bit cursor and every pixel byte at both placements. The first fixture inherited NDEBUG from the original translation unit, disabling its protective system calls. All of those results were excluded; the reported original and corrected runs explicitly enable fixture assertions."
+}

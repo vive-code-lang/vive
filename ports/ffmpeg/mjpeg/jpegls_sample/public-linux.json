@@ -1,0 +1,283 @@
+{
+  "public_core": "7ac5df1021e293d72f78cc14f03738abe1ec3a1e",
+  "state_source": "4205aa4f53d422561ca2b543b3b26a280ad7a502",
+  "sample_source": "f53383a700c7cd2062d02f1cea6d0b7043d0bb75",
+  "functional_test_source": "02b51c13ca1502f18101372aab55173a00a4d98e",
+  "upstream": "FFmpeg n8.1.1",
+  "independent": "CharLS 2.4.2",
+  "profiles": {
+    "ordinary-external": {
+      "programs": {
+        "ffmpeg": {
+          "elf_bytes": 3222952,
+          "build_id": "7de3123bd23f76c9e66e64c36c936f7da30d23b3"
+        },
+        "ffprobe": {
+          "elf_bytes": 3017984,
+          "build_id": "1bf2e43026714ad2099bf8dd5394179738d058f8"
+        }
+      },
+      "original_imports": {
+        "jpegls": [
+          "vive_jls_contexts",
+          "vive_jls_parameters",
+          "vive_jls_reset"
+        ],
+        "jpeglsdec": [
+          "vive_jls_sample_layout",
+          "vive_jls_sample_line"
+        ]
+      },
+      "fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "states": [
+        86400,
+        5924,
+        1023667200
+      ],
+      "originals": 31,
+      "four_independent_images": [
+        {
+          "file": "t8c2e0.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "t8c2e3.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_300.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_7.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        }
+      ],
+      "other_stock_matches": 27,
+      "independent_encodes": 32,
+      "independent_decoded_bytes": 1211028,
+      "strict_default_truncations": 56,
+      "native_encodes": 12,
+      "native_compressed_bytes": 813751,
+      "independent_decoded_native_bytes": 1769472,
+      "protected_row_cases": 252,
+      "page_placements": 504,
+      "signals": 0,
+      "interventions": {
+        "jpegls_state": [
+          "seed",
+          "near-threshold"
+        ],
+        "jpegls_sample": [
+          "gradient",
+          "run-interruption"
+        ]
+      }
+    },
+    "ordinary-local": {
+      "programs": {
+        "ffmpeg": {
+          "elf_bytes": 3218856,
+          "build_id": "60796964dd7648edb613d0c0edeae529d8047c03"
+        },
+        "ffprobe": {
+          "elf_bytes": 3009792,
+          "build_id": "dcc47f9a54c44e83b3149beec9ca48fc579de09e"
+        }
+      },
+      "original_imports": {
+        "jpegls": [],
+        "jpeglsdec": []
+      },
+      "fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "states": [
+        86400,
+        5924,
+        1023667200
+      ],
+      "originals": 31,
+      "four_independent_images": [
+        {
+          "file": "t8c2e0.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "t8c2e3.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_300.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_7.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        }
+      ],
+      "other_stock_matches": 27,
+      "independent_encodes": 32,
+      "independent_decoded_bytes": 1211028,
+      "strict_default_truncations": 56,
+      "native_encodes": 12,
+      "native_compressed_bytes": 813751,
+      "independent_decoded_native_bytes": 1769472,
+      "protected_row_cases": 252,
+      "page_placements": 504,
+      "signals": 0,
+      "interventions": {
+        "jpegls_state": [
+          "seed",
+          "near-threshold"
+        ],
+        "jpegls_sample": [
+          "gradient",
+          "run-interruption"
+        ]
+      }
+    },
+    "ordinary-stock": {
+      "programs": {
+        "ffmpeg": {
+          "elf_bytes": 3214760,
+          "build_id": "15c90359bcef525613d22698b14b6ddf2886f33a"
+        },
+        "ffprobe": {
+          "elf_bytes": 3005696,
+          "build_id": "f0082da7f3f85805378b6855d9669a9fe4c1b2a0"
+        }
+      },
+      "original_imports": {
+        "jpegls": [],
+        "jpeglsdec": []
+      },
+      "fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ]
+    },
+    "sanitized-local": {
+      "programs": {
+        "ffmpeg": {
+          "elf_bytes": 36099984,
+          "build_id": "66b4305a8465c3d347d5cc2ff0176db48bfda7b3"
+        },
+        "ffprobe": {
+          "elf_bytes": 33949552,
+          "build_id": "57aaeeecaeb0f7813b04557c73ecb2074ae68471"
+        }
+      },
+      "original_imports": {
+        "jpegls": [],
+        "jpeglsdec": []
+      },
+      "fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ],
+      "states": [
+        86400,
+        5924,
+        1023667200
+      ],
+      "originals": 31,
+      "four_independent_images": [
+        {
+          "file": "t8c2e0.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "t8c2e3.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_300.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        },
+        {
+          "file": "test8_ilv_sample_rm_7.jls",
+          "bytes": 196608,
+          "different_charls_bytes": 0
+        }
+      ],
+      "other_stock_matches": 27,
+      "independent_encodes": 32,
+      "independent_decoded_bytes": 1211028,
+      "strict_default_truncations": 56,
+      "native_encodes": 12,
+      "native_compressed_bytes": 813751,
+      "independent_decoded_native_bytes": 1769472,
+      "protected_row_cases": 252,
+      "page_placements": 504,
+      "signals": 0,
+      "interventions": {
+        "jpegls_state": [
+          "seed",
+          "near-threshold"
+        ],
+        "jpegls_sample": [
+          "gradient",
+          "run-interruption"
+        ]
+      }
+    },
+    "sanitized-stock": {
+      "programs": {
+        "ffmpeg": {
+          "elf_bytes": 35997328,
+          "build_id": "3ede540838b7ac57f54f2050a2c104b000f7bc87"
+        },
+        "ffprobe": {
+          "elf_bytes": 33846896,
+          "build_id": "fca40bc2068603fd44648e108e7ccec9668bd3bf"
+        }
+      },
+      "original_imports": {
+        "jpegls": [],
+        "jpeglsdec": []
+      },
+      "fate": [
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst"
+      ]
+    }
+  },
+  "timing": "The timing files in each package measure the separately named private source and compiler. These five fresh public functional products were graded without timing.",
+  "first_control_invocation": "A local runner initially passed --reference to the state-only controls, whose parser excludes it. The separate final run used the declared arguments and executed all four actual source interventions on each registered product."
+}

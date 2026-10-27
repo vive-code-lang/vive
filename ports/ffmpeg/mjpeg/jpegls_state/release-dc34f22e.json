@@ -1,0 +1,1369 @@
+{
+  "production": "dc34f22e5278e64f589c323b391d869d4b45a1f1",
+  "installer": "dedae937148b6f6c22e763f2af76cd7a2748f0b3",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ready_utc": "2026-10-27T16:01:06.745696+00:00",
+  "state_source": "8d48709eaf2e6ef2cb0b27e2c25b52b4d419e331",
+  "marker_source": "0c0ad525de848ea0bb51a662a88ef750af5cb3de",
+  "profiles": {
+    "builtin": {
+      "physical_undefined": {
+        "stock_mjpegdec": [],
+        "stock_jpegls": [],
+        "vive_mjpegdec": [
+          "vive_jpeg_find_marker",
+          "vive_jpeg_huff_header",
+          "vive_jpeg_huff_save",
+          "vive_jpeg_marker_length",
+          "vive_jpeg_quant_header",
+          "vive_jpeg_quant_values",
+          "vive_jpeg_restart",
+          "vive_jpeg_unescape",
+          "vive_jpeg_unescape_ls"
+        ],
+        "vive_jpegls": [
+          "vive_jls_contexts",
+          "vive_jls_parameters",
+          "vive_jls_reset"
+        ]
+      },
+      "successful_commands": [
+        "tables",
+        "short",
+        "restart",
+        "scan",
+        "marker-media",
+        "states",
+        "jls-media",
+        "table-controls",
+        "scan-controls",
+        "ls-controls",
+        "state-controls"
+      ],
+      "tables": {
+        "groups": 296,
+        "markers": 811,
+        "quant": 299,
+        "huffman": 512,
+        "refused": 423,
+        "trace_bytes": 4888828,
+        "bounded_short_markers": 60,
+        "original_packets": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "Landscape_5.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "george-insect-rgb-xyb.jpg": 1,
+          "12bpp.jpg": 1,
+          "20242.jpg": 1,
+          "jpg-8930-1.jpg": 1,
+          "jpg-8930-2.jpg": 1,
+          "jpg-8930-3.jpg": 1,
+          "jpg-8930-4.jpg": 1,
+          "jpg-8930-5.jpg": 1
+        }
+      },
+      "scan": {
+        "cases": 8924,
+        "marker_hits": 1972,
+        "scan_bytes_consumed": 1765918,
+        "bitstream_bytes": 4267661,
+        "physical_alloc_failures": 4,
+        "trace_bytes": 4481805
+      },
+      "guarded_native_DRI_SOS_faults": 19,
+      "native_short_table_faults": 4,
+      "marker_file_pipe_seek": 69,
+      "marker_frame_records": 363,
+      "marker_decoded_bytes": 97631732,
+      "pipe_inputs": [
+        {
+          "file": "4.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        }
+      ],
+      "state_comparisons": 86400,
+      "state_extent": 5924,
+      "state_compared_bytes": 1023667200,
+      "jls_decoder_inputs": 31,
+      "encoded_bytes": 813751,
+      "encodes": [
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 0,
+          "encoded_bytes": 33557,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 1,
+          "encoded_bytes": 25965,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 2,
+          "encoded_bytes": 22495,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 0,
+          "encoded_bytes": 87535,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 1,
+          "encoded_bytes": 77286,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 2,
+          "encoded_bytes": 72433,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 2
+        }
+      ],
+      "sample_interleaved_stock_boundary": [
+        "t8c2e0.jls",
+        "t8c2e3.jls",
+        "test8_ilv_sample_rm_300.jls",
+        "test8_ilv_sample_rm_7.jls"
+      ],
+      "per_control": {
+        "quant_pixels": {
+          "bytes": [
+            8256,
+            8256
+          ],
+          "different_bytes": 8194,
+          "first_change": 0
+        },
+        "huffman_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "padding_raw": {
+          "bytes": [
+            1660928,
+            1660928
+          ],
+          "different_bytes": 123702,
+          "first_change": 16386
+        },
+        "bad_length_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "scan_stuffing": {
+          "mjpeg_field_order.avi": 32,
+          "george-insect-rgb-baseline.jpg": 8,
+          "m1.mxg": 120
+        },
+        "ls_stuffing": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        },
+        "state": {
+          "seed": {
+            "edit": [
+              "add n range 32",
+              "add n range 160"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 193753,
+                  "first": 3
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192452,
+                  "first": 0
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100506
+                ],
+                "changed": 100072,
+                "first": 39
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68357
+                ],
+                "changed": 68032,
+                "first": 36
+              }
+            }
+          },
+          "near-threshold": {
+            "edit": [
+              "a large factor 2 3 3 near",
+              "a large factor 2 3 5 near"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 0,
+                  "first": null
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192192,
+                  "first": 769
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100615
+                ],
+                "changed": 0,
+                "first": null
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68198
+                ],
+                "changed": 67759,
+                "first": 296
+              }
+            }
+          }
+        }
+      }
+    },
+    "checked": {
+      "physical_undefined": {
+        "stock_mjpegdec": [],
+        "stock_jpegls": [],
+        "vive_mjpegdec": [
+          "vive_jpeg_find_marker",
+          "vive_jpeg_huff_header",
+          "vive_jpeg_huff_save",
+          "vive_jpeg_marker_length",
+          "vive_jpeg_quant_header",
+          "vive_jpeg_quant_values",
+          "vive_jpeg_restart",
+          "vive_jpeg_unescape",
+          "vive_jpeg_unescape_ls"
+        ],
+        "vive_jpegls": [
+          "vive_jls_contexts",
+          "vive_jls_parameters",
+          "vive_jls_reset"
+        ]
+      },
+      "successful_commands": [
+        "tables",
+        "short",
+        "restart",
+        "scan",
+        "marker-media",
+        "states",
+        "jls-media",
+        "table-controls",
+        "scan-controls",
+        "ls-controls",
+        "state-controls"
+      ],
+      "tables": {
+        "groups": 296,
+        "markers": 811,
+        "quant": 299,
+        "huffman": 512,
+        "refused": 423,
+        "trace_bytes": 4888828,
+        "bounded_short_markers": 60,
+        "original_packets": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "Landscape_5.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "george-insect-rgb-xyb.jpg": 1,
+          "12bpp.jpg": 1,
+          "20242.jpg": 1,
+          "jpg-8930-1.jpg": 1,
+          "jpg-8930-2.jpg": 1,
+          "jpg-8930-3.jpg": 1,
+          "jpg-8930-4.jpg": 1,
+          "jpg-8930-5.jpg": 1
+        }
+      },
+      "scan": {
+        "cases": 8924,
+        "marker_hits": 1972,
+        "scan_bytes_consumed": 1765918,
+        "bitstream_bytes": 4267661,
+        "physical_alloc_failures": 4,
+        "trace_bytes": 4481805
+      },
+      "guarded_native_DRI_SOS_faults": 19,
+      "native_short_table_faults": 4,
+      "marker_file_pipe_seek": 69,
+      "marker_frame_records": 361,
+      "marker_decoded_bytes": 96746996,
+      "pipe_inputs": [
+        {
+          "file": "4.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        }
+      ],
+      "state_comparisons": 86400,
+      "state_extent": 5924,
+      "state_compared_bytes": 1023667200,
+      "jls_decoder_inputs": 31,
+      "encoded_bytes": 813751,
+      "encodes": [
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 0,
+          "encoded_bytes": 33557,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 1,
+          "encoded_bytes": 25965,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 2,
+          "encoded_bytes": 22495,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 0,
+          "encoded_bytes": 87535,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 1,
+          "encoded_bytes": 77286,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 2,
+          "encoded_bytes": 72433,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 2
+        }
+      ],
+      "sample_interleaved_stock_boundary": [
+        "t8c2e0.jls",
+        "t8c2e3.jls",
+        "test8_ilv_sample_rm_300.jls",
+        "test8_ilv_sample_rm_7.jls"
+      ],
+      "per_control": {
+        "quant_pixels": {
+          "bytes": [
+            8256,
+            8256
+          ],
+          "different_bytes": 8194,
+          "first_change": 0
+        },
+        "huffman_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "padding_raw": {
+          "bytes": [
+            1660928,
+            1660928
+          ],
+          "different_bytes": 123702,
+          "first_change": 16386
+        },
+        "bad_length_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "scan_stuffing": {
+          "mjpeg_field_order.avi": 32,
+          "george-insect-rgb-baseline.jpg": 8,
+          "m1.mxg": 120
+        },
+        "ls_stuffing": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        },
+        "state": {
+          "seed": {
+            "edit": [
+              "add n range 32",
+              "add n range 160"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 193753,
+                  "first": 3
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192452,
+                  "first": 0
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100506
+                ],
+                "changed": 100072,
+                "first": 39
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68357
+                ],
+                "changed": 68032,
+                "first": 36
+              }
+            }
+          },
+          "near-threshold": {
+            "edit": [
+              "a large factor 2 3 3 near",
+              "a large factor 2 3 5 near"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 0,
+                  "first": null
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192192,
+                  "first": 769
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100615
+                ],
+                "changed": 0,
+                "first": null
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68198
+                ],
+                "changed": 67759,
+                "first": 296
+              }
+            }
+          }
+        }
+      }
+    },
+    "external": {
+      "physical_undefined": {
+        "stock_mjpegdec": [],
+        "stock_jpegls": [],
+        "vive_mjpegdec": [
+          "vive_jpeg_find_marker",
+          "vive_jpeg_huff_header",
+          "vive_jpeg_huff_save",
+          "vive_jpeg_marker_length",
+          "vive_jpeg_quant_header",
+          "vive_jpeg_quant_values",
+          "vive_jpeg_restart",
+          "vive_jpeg_unescape",
+          "vive_jpeg_unescape_ls"
+        ],
+        "vive_jpegls": [
+          "vive_jls_contexts",
+          "vive_jls_parameters",
+          "vive_jls_reset"
+        ]
+      },
+      "successful_commands": [
+        "tables",
+        "short",
+        "restart",
+        "scan",
+        "marker-media",
+        "states",
+        "jls-media",
+        "table-controls",
+        "scan-controls",
+        "ls-controls",
+        "state-controls"
+      ],
+      "tables": {
+        "groups": 296,
+        "markers": 811,
+        "quant": 299,
+        "huffman": 512,
+        "refused": 423,
+        "trace_bytes": 4888828,
+        "bounded_short_markers": 60,
+        "original_packets": {
+          "mjpeg_field_order.avi": 3,
+          "scenwin.mjpg": 4,
+          "image_small.jpg": 1,
+          "Landscape_5.jpg": 1,
+          "george-insect-rgb-baseline.jpg": 1,
+          "george-insect-rgb-progressive.jpg": 1,
+          "george-insect-rgb-xyb.jpg": 1,
+          "12bpp.jpg": 1,
+          "20242.jpg": 1,
+          "jpg-8930-1.jpg": 1,
+          "jpg-8930-2.jpg": 1,
+          "jpg-8930-3.jpg": 1,
+          "jpg-8930-4.jpg": 1,
+          "jpg-8930-5.jpg": 1
+        }
+      },
+      "scan": {
+        "cases": 8924,
+        "marker_hits": 1972,
+        "scan_bytes_consumed": 1765918,
+        "bitstream_bytes": 4267661,
+        "physical_alloc_failures": 4,
+        "trace_bytes": 4481805
+      },
+      "guarded_native_DRI_SOS_faults": 19,
+      "native_short_table_faults": 4,
+      "marker_file_pipe_seek": 69,
+      "marker_frame_records": 361,
+      "marker_decoded_bytes": 96746996,
+      "pipe_inputs": [
+        {
+          "file": "4.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "4.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "8.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "32.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "auto-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "128.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 505521
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv0_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "file",
+          "status": 0,
+          "bytes": 11264
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "auto-pipe",
+          "status": 183,
+          "bytes": 0
+        },
+        {
+          "file": "ilv1_rst.jls",
+          "mode": "explicit-pipe",
+          "status": 0,
+          "bytes": 11264
+        }
+      ],
+      "state_comparisons": 86400,
+      "state_extent": 5924,
+      "state_compared_bytes": 1023667200,
+      "jls_decoder_inputs": 31,
+      "encoded_bytes": 813751,
+      "encodes": [
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "rgb24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 0,
+          "encoded_bytes": 100615,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 1,
+          "encoded_bytes": 78214,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8.ppm",
+          "layout": "bgr24",
+          "near": 2,
+          "encoded_bytes": 68411,
+          "independently_decoded_bytes": 196608,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 0,
+          "encoded_bytes": 33557,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 1,
+          "encoded_bytes": 25965,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test8r.pgm",
+          "layout": "gray",
+          "near": 2,
+          "encoded_bytes": 22495,
+          "independently_decoded_bytes": 65536,
+          "max_sample_error": 2
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 0,
+          "encoded_bytes": 87535,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 0
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 1,
+          "encoded_bytes": 77286,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 1
+        },
+        {
+          "file": "test16.pgm",
+          "layout": "gray16le",
+          "near": 2,
+          "encoded_bytes": 72433,
+          "independently_decoded_bytes": 131072,
+          "max_sample_error": 2
+        }
+      ],
+      "sample_interleaved_stock_boundary": [
+        "t8c2e0.jls",
+        "t8c2e3.jls",
+        "test8_ilv_sample_rm_300.jls",
+        "test8_ilv_sample_rm_7.jls"
+      ],
+      "per_control": {
+        "quant_pixels": {
+          "bytes": [
+            8256,
+            8256
+          ],
+          "different_bytes": 8194,
+          "first_change": 0
+        },
+        "huffman_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "padding_raw": {
+          "bytes": [
+            1660928,
+            1660928
+          ],
+          "different_bytes": 123702,
+          "first_change": 16386
+        },
+        "bad_length_pixels": {
+          "bytes": [
+            8256,
+            0
+          ],
+          "different_bytes": 8256,
+          "first_change": 0
+        },
+        "scan_stuffing": {
+          "mjpeg_field_order.avi": 32,
+          "george-insect-rgb-baseline.jpg": 8,
+          "m1.mxg": 120
+        },
+        "ls_stuffing": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        },
+        "state": {
+          "seed": {
+            "edit": [
+              "add n range 32",
+              "add n range 160"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 193753,
+                  "first": 3
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192452,
+                  "first": 0
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100506
+                ],
+                "changed": 100072,
+                "first": 39
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68357
+                ],
+                "changed": 68032,
+                "first": 36
+              }
+            }
+          },
+          "near-threshold": {
+            "edit": [
+              "a large factor 2 3 3 near",
+              "a large factor 2 3 5 near"
+            ],
+            "cases": {
+              "t8c1e0.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 0,
+                  "first": null
+                }
+              },
+              "t8c1e3.jls": {
+                "status": [
+                  0,
+                  0
+                ],
+                "pixels": {
+                  "bytes": [
+                    196608,
+                    196608
+                  ],
+                  "changed": 192192,
+                  "first": 769
+                }
+              },
+              "encoder-near-0": {
+                "bytes": [
+                  100615,
+                  100615
+                ],
+                "changed": 0,
+                "first": null
+              },
+              "encoder-near-2": {
+                "bytes": [
+                  68411,
+                  68198
+                ],
+                "changed": 67759,
+                "first": 296
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

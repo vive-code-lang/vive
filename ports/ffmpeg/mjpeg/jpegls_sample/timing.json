@@ -1,0 +1,320 @@
+{
+  "source": "85c322de98c1c8e9b696a6ac5b0530c3a7468c9b",
+  "reference": "CharLS 2.4.2, Clang++ 18.1.3 CMake Release -O3, measured in its original libcharls",
+  "ffmpeg": "FFmpeg 8.1.1, Clang 18.1.3. Both selected products rebuilt directly from 85c322de; external and caller-local linkage of the same Vive procedures.",
+  "methods": "Resident CPU includes four new contexts decoding an identical 196,608-byte RGB frame per repetition in memory. Warming and input file reading are outside the resident CPU clock. Full-command CPU includes process start, reading the file, decode and writing RGB. Full FFmpeg performs demux, scheduling and rawvideo output; the CharLS command reads a JPEG-LS file and writes RGB directly. All three emitted the same whole RGB image before timing. Rotation used all six orders six times. Admit groups only when CPU17 is at least 90% idle across a nonzero interval. No stock speed is quoted because the unmodified FFmpeg decoder returned black frames.",
+  "cells": [
+    {
+      "file": "t8c2e0.jls",
+      "scope": "resident",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 65,
+      "scores": {
+        "charls": {
+          "cpu_ns": 15379700.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 18710800.0,
+          "paired_ratio": 1.2173345098324635,
+          "quartiles": [
+            1.2125501494358883,
+            1.2173345098324635,
+            1.2230650601484339
+          ]
+        },
+        "local": {
+          "cpu_ns": 17535600.0,
+          "paired_ratio": 1.1434812558110126,
+          "quartiles": [
+            1.1352813603562282,
+            1.1434812558110126,
+            1.1480720402062707
+          ]
+        }
+      }
+    },
+    {
+      "file": "t8c2e0.jls",
+      "scope": "command",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 45,
+      "scores": {
+        "charls": {
+          "cpu_ns": 5548000.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 11241500.0,
+          "paired_ratio": 2.026904087057397,
+          "quartiles": [
+            1.8208384430317368,
+            2.026904087057397,
+            2.0497933021112575
+          ]
+        },
+        "local": {
+          "cpu_ns": 10639000.0,
+          "paired_ratio": 1.9137336072626425,
+          "quartiles": [
+            1.7251213169753716,
+            1.9137336072626425,
+            1.9379484625341434
+          ]
+        }
+      }
+    },
+    {
+      "file": "t8c2e3.jls",
+      "scope": "resident",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 36,
+      "scores": {
+        "charls": {
+          "cpu_ns": 13147200.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 16957600.0,
+          "paired_ratio": 1.2887120395525598,
+          "quartiles": [
+            1.2848127148713346,
+            1.2887120395525598,
+            1.290983702205053
+          ]
+        },
+        "local": {
+          "cpu_ns": 15719100.0,
+          "paired_ratio": 1.1960320009116208,
+          "quartiles": [
+            1.1920631142773122,
+            1.1960320009116208,
+            1.1976582092075312
+          ]
+        }
+      }
+    },
+    {
+      "file": "t8c2e3.jls",
+      "scope": "command",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 36,
+      "scores": {
+        "charls": {
+          "cpu_ns": 4940000.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 10316000.0,
+          "paired_ratio": 2.0859961541718195,
+          "quartiles": [
+            2.027324433248244,
+            2.0859961541718195,
+            2.095694925478758
+          ]
+        },
+        "local": {
+          "cpu_ns": 9677000.0,
+          "paired_ratio": 1.9570161368153705,
+          "quartiles": [
+            1.8923325535122415,
+            1.9570161368153705,
+            1.9706982071793535
+          ]
+        }
+      }
+    },
+    {
+      "file": "test8_ilv_sample_rm_7.jls",
+      "scope": "resident",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 37,
+      "scores": {
+        "charls": {
+          "cpu_ns": 17171950.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 20277050.0,
+          "paired_ratio": 1.1838355369370606,
+          "quartiles": [
+            1.1748838131160015,
+            1.1838355369370606,
+            1.1954253017751846
+          ]
+        },
+        "local": {
+          "cpu_ns": 19231300.0,
+          "paired_ratio": 1.12191814520214,
+          "quartiles": [
+            1.1152568989320624,
+            1.12191814520214,
+            1.1336859155757986
+          ]
+        }
+      }
+    },
+    {
+      "file": "test8_ilv_sample_rm_7.jls",
+      "scope": "command",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 37,
+      "scores": {
+        "charls": {
+          "cpu_ns": 5994000.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 12185000.0,
+          "paired_ratio": 2.0152203976258605,
+          "quartiles": [
+            1.9764464225851428,
+            2.0152203976258605,
+            2.0525902847923767
+          ]
+        },
+        "local": {
+          "cpu_ns": 11652000.0,
+          "paired_ratio": 1.9375160103648896,
+          "quartiles": [
+            1.8863294097468288,
+            1.9375160103648896,
+            1.9581669063949854
+          ]
+        }
+      }
+    },
+    {
+      "file": "test8_ilv_sample_rm_300.jls",
+      "scope": "resident",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 39,
+      "scores": {
+        "charls": {
+          "cpu_ns": 15550300.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 18921500.0,
+          "paired_ratio": 1.218330846285458,
+          "quartiles": [
+            1.208688223524171,
+            1.218330846285458,
+            1.2285174613726744
+          ]
+        },
+        "local": {
+          "cpu_ns": 17817650.0,
+          "paired_ratio": 1.1397468764497638,
+          "quartiles": [
+            1.1349749081237956,
+            1.1397468764497638,
+            1.153841191116237
+          ]
+        }
+      }
+    },
+    {
+      "file": "test8_ilv_sample_rm_300.jls",
+      "scope": "command",
+      "repeats": 4,
+      "cpu": 16,
+      "sibling": 17,
+      "rgb_bytes": 196608,
+      "accepted": 36,
+      "attempts": 36,
+      "scores": {
+        "charls": {
+          "cpu_ns": 5697000.0,
+          "paired_ratio": 1.0,
+          "quartiles": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "external": {
+          "cpu_ns": 11386000.0,
+          "paired_ratio": 2.0228477901832544,
+          "quartiles": [
+            1.9043391562829282,
+            2.0228477901832544,
+            2.0373610263483966
+          ]
+        },
+        "local": {
+          "cpu_ns": 10779500.0,
+          "paired_ratio": 1.901972838198663,
+          "quartiles": [
+            1.7981052430178133,
+            1.901972838198663,
+            1.9262513801987486
+          ]
+        }
+      }
+    }
+  ]
+}
