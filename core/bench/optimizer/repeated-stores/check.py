@@ -17,7 +17,7 @@ def cases(width, order, changing):
     for n, first, count, value in itertools.product(
         (0, width - 1, width, width + 1, 3 * width, 7 * width + 1),
         (0, 1, width, MAX), (0, 1, 2, 5, MAX),
-        (0, min(0x123456789ABCDEF, limit), limit, min(limit + 1, MAX)),
+        (0, 0x123456789ABCDEF & limit, limit, min(limit + 1, MAX)),
     ):
         before = bytes((17 + 31 * i) & 255 for i in range(n))
         after = bytearray(before)
