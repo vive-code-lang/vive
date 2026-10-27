@@ -48,3 +48,5 @@ The additional corpus used separately rebuilt eager `c4d4c8d3` and first-yield `
 | Interior half, close without yielding | 1.093 / 1.090 | 0.848 / 0.833 |
 
 The original eight workloads were timed at eager `5d0edce3`, deferred `e5a1f323` and first-yield `5cc7537f`. The expanded workloads have their own sources and binaries. Run `python3 bench/vector-drain/check.py --sanitize` and `lake env lean bench/vector-drain/Range.lean` from `core/` after `lake build vive nativeC Vive.Values.Compaction`. For release controls, run `CC=clang-18 python3 bench/vector-drain/measure.py --out /tmp/vive-drain`. Add `--cpu <free-cpu>` for timings.
+
+The [source lineage](source-lineage.json) maps the original experiment revisions to source-identical published commits after message cleanup. Each mapping preserves the full Git tree; recorded timings retain their original revision labels.
