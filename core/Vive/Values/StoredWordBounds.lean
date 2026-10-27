@@ -34,6 +34,14 @@ private theorem literal_right (cmp : Cmp) (k v : UInt64) :
   cases edge : cmp.eval v k <;> cases cmp <;>
     simp_all [Cmp.eval,upper,top,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
 
+private theorem read_upper (read : readArg s a = .ok v) : v.toNat ≤ argUpper a := by
+  cases a with
+  | reg _ => exact Nat.le_of_lt (UInt64.toNat_lt v)
+  | lit k =>
+    change Except.ok k = Except.ok v at read
+    cases read
+    exact Nat.le_refl _
+
 private theorem operation (h : Valid slot cap s) (raw : runOp policy s m op = .ok out) :
     Valid slot (transfer slot op out.ok cap) out.slots := by
   have keep := preserve_sound h (Range.run_permits (⟨slot,slot,slot⟩ : Range.Rule) raw)
@@ -66,6 +74,23 @@ private theorem operation (h : Valid slot cap s) (raw : runOp policy s m op = .o
         rw [same,Range.seen left,edge,← hk]
         exact literal_right cmp k x
       · exact keep
+  | bin fn d a b =>
+    cases fn <;> first | exact keep | skip
+    obtain ⟨x,left,more⟩ := bind_ok raw
+    obtain ⟨y,right,done⟩ := bind_ok more
+    cases done
+    simp only [transfer]
+    split
+    · rename_i equal
+      have same := beq_iff_eq.mp equal
+      subst d
+      apply Nat.le_min.mpr ⟨keep,?_⟩
+      apply Nat.le_trans (Range.set_word_le _ _)
+      change (x &&& y).toNat ≤ _
+      rw [UInt64.toNat_and]
+      exact Nat.le_min.mpr ⟨Nat.le_trans Nat.and_le_left (read_upper left),
+        Nat.le_trans Nat.and_le_right (read_upper right)⟩
+    · exact keep
   | _ => exact keep
 
 private theorem call_preserves (h : Valid slot cap s) (other : ∀ i, i ∉ args → t[i]? = s[i]?) :
