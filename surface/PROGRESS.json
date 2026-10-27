@@ -286,17 +286,17 @@
       "surface/tests/transitions/",
       "Surface checkpoint"
     ],
-    "step": "Published private outcome helpers at 9b32882; measure cold policy cost and freeze held-cursor transitions",
+    "step": "Held-cursor boundary replay passed; harden parameter evidence and freeze single-owner outcome transfers",
     "source_freeze_commit": "3d04356",
     "core_tools_built_from": "f3ca1a5",
     "verified_this_checkpoint": [
-      "Private outcome helpers and paired specs published at 9b32882; verified board receipt",
-      "Complete policy client 368 tokens versus direct 329; 11.9% more cold source",
-      "Existing 13-case oracle remains unchanged; minimum 2x/whole-agent gate still unmet"
+      "Published negative helper-token result and frozen held-cursor boundary at8e1189c",
+      "Clang/GCC: six query contracts, five source refusals,18 reference/54 native transaction cases and five mutations",
+      "Separate conditional HeldCursor theorem checks; its three axioms are recorded separately from Turing proofs"
     ],
     "remaining": [
-      "Freeze independent closed/held/released query and custody cases",
-      "Run checked metadata/native control without claiming Surface transition lowering",
+      "Harden parameter record joins after scripts/specs.py handoff",
+      "Freeze single-owner transition source/cases after Core contract feedback",
       "Process optional owner-review findings if available"
     ],
     "continue_after_checkpoint": true
@@ -667,5 +667,11 @@
     "evidence": "docs/spec/results/surface-parameters.json",
     "scope": "private explicit scalar-payload Results and named outcomes; public input ABI unchanged",
     "post_merge_replay_base": "385bc55"
+  },
+  "held_cursor_boundary": {
+    "status": "verified-current-profile-control",
+    "freeze_commit": "8e1189c",
+    "evidence": "docs/spec/results/surface-held-cursor-boundary.json",
+    "generated_cursor_transitions": false
   }
 }
