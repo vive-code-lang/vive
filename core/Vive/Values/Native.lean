@@ -16,6 +16,7 @@ import Vive.Values.LowWordPlan
 import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
+import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorBounds
@@ -536,6 +537,28 @@ private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback
     index ++ " = first + j * " ++ stride ++ ";", operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
     go loop.finish, "}", "}", label loop.header ++ "_scalar:", "#endif", fallback]
 
+/-- A certified sequential scan can use a snapshot move only in the matching
+    direction and only when every source and destination access will succeed.
+    Other cases execute the original CFG, including its partial refusal state. -/
+private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : String) : String := Id.run do
+  let view := e.place scan.data
+  let src := e.place scan.src
+  let dst := e.place scan.dst
+  let left := e.place scan.left
+  let value := e.place scan.value
+  let (guards, firstSrc, firstDst, lastRead, change) := match scan.direction with
+    | .forward =>
+      ([s!"{dst} <= {src}", s!"{src} <= {view}.len", s!"{left} <= {view}.len - {src}"],
+        src, dst, s!"{src} + {left} - 1", "+=")
+    | .backward =>
+      ([s!"{src} <= {dst}", s!"{dst} <= {view}.len", s!"{left} <= {src}"],
+        s!"({src} - {left})", s!"({dst} - {left})", s!"{src} - {left}", "-=")
+  let checks := String.intercalate " && " (s!"{left} != 0" :: guards)
+  let work := [s!"{value} = {view}.data[{lastRead}];",
+    s!"memmove({view}.data + {firstDst}, {view}.data + {firstSrc}, (size_t){left});",
+    s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
+  return "if (" ++ checks ++ ") { " ++ String.intercalate " " work ++ " } " ++ scalar
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -585,7 +608,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     let (text, after) ← match ins with
       | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
         match ShiftRuns.find? e.proc i with
-        | none => pure (stmt, next)
+        | none =>
+          match ByteMoveRuns.find? e.proc i with
+          | some scan => pure (e.byteMove scan stmt, next)
+          | none => pure (stmt, next)
         | some loop =>
           let word := e.place loop.word
           let acc := e.place loop.accumulator
