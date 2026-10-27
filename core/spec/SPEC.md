@@ -513,6 +513,17 @@ changes. This first Surface bridge excludes retained-input refusal, differing
 returned slots, loans and cancellation; [finite integration evidence](../../docs/spec/results/surface-owner-outcomes.json)
 is distinct from Core's modeled theorems and native correctness.
 
+Surface's [S-OWNER-003](../../surface/spec/SPEC.md#s-owner-003) additionally maps
+an input retained on Core refusal into a fresh arm binding, while success binds
+one newly produced owner. The old Surface input name ends on both paths; the
+retained physical slot is neither copied nor discarded. The selected owner and
+terminal handler precede scalar guards. Ordinary source explicitly decides how
+to settle a refusal; no retry, abort, unchanged-content promise or error integer
+is inferred. The [retained-input replay](../../docs/spec/results/surface-retained-owner.json)
+checks finite modeled/native behavior separately from query occupancy and Core
+proofs. This source extension adds no Core instruction, exit rule, foreign grant
+or public ownership ABI and still excludes loans, cancellation and ownerless success.
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 

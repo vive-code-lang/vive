@@ -2,6 +2,17 @@
 
 ## 0.1-draft.21 - contract revision 20
 
+Surface implementation-status follow-up: S-OWNER-003 supports a retained input
+on refusal while success produces a new owner. Both source edges end the old
+binding; the selected arm binds exactly the owner live on that Core exit and
+installs its terminal handler before scalar guards. Ordinary refusal policy is
+explicit; no retry or scalar error is inferred. The twenty original observations
+and four new cases, later guard holdouts and rebuilt-Core results retain separate
+provenance. The existing candidate spelling and Core contracts are unchanged.
+Preserve D21/C20, the StoredWord/ByteLayout review pin, all 167 reviewed sources
+and 59 Core fixture rows. Complete-source accounting is slightly larger than the
+preceding client, so no token-efficiency gain or acceptance gate is claimed.
+
 Core optimization follow-up at `b899412ceeaf7010d9c3094db86c63e9364e9502`: a closed compared-word upper bound can discharge a packed store's value-width test. Address/extent checks remain independently justified; bypasses, changed words and passed call arguments retain the needed value check. The reachable-reference value/store results keep readable-operand premises, ordinary refusal and prior-write behavior. Source, admission and host ABI contracts are unchanged, so D21/C20 remains current and existing programs need no migration.
 
 Six byte-layout/extent definitions also move verbatim from `ByteMap` to `ByteLayout`; parser, checker and the six consumer bodies retain their semantics. All161 prior inventory objects and58 fixture objects remain in order. Five inspected StoredWord/history/harness/fixture paths and the layout leaf bring the inventory to167; one admission-only row brings fixtures to59. Separate exact `ae38400a` and `3af029ab` owner qualifications retain their recorded tools and profiles; the19-path composition and incoming31-path Surface correspondence are source checks, without a new whole-b899 runtime, Audit or timing claim. The S-OWNER-002 status, corpus, evidence, strengthened checks and unrelated progress fields remain intact. This companion adds generation checks and focused text/source-link rendering; earlier broad reader/native evidence keeps its original pin.
