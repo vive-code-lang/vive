@@ -8,7 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from spec_evidence import (check_parameter_evidence, check_transition_evidence,
-                           check_retained_evidence, check_owner_helper_evidence)
+                           check_retained_evidence, check_owner_helper_evidence,
+                           check_ticket_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -163,6 +164,31 @@ class OwnerHelperEvidence(unittest.TestCase):
                     changed['post_merge_replay']['runs']['later-gcc']['source_variant'] = 'base'
                 with self.assertRaises(AssertionError):
                     check_owner_helper_evidence(changed, cases, refusals)
+
+
+class TicketEvidence(unittest.TestCase):
+    def test_external_state_is_not_replaced_by_custody_or_success_flags(self):
+        evidence = json.loads((ROOT/'docs/spec/results/surface-commit-ticket.json').read_text())
+        base = ROOT/'surface/tests/resources/commit-ticket'
+        cases = json.loads((base/'cases.json').read_text())['cases']
+        refusals = json.loads((base/'rejections.json').read_text())['cases']
+        check_ticket_evidence(evidence, cases, refusals)
+        for mode in ('lost-external-effect', 'wrong-cleanup', 'duplicate-row',
+                     'missing-uncertainty', 'fake-control', 'wrong-input'):
+            with self.subTest(mode=mode):
+                changed = copy.deepcopy(evidence)
+                run = changed['runs']['gcc']
+                row = next(r for r in run['native']['shared-O2']
+                           if r['id'] == 'unknown-already-committed')
+                if mode == 'lost-external-effect': row['observed']['committed'] = False
+                elif mode == 'wrong-cleanup': row['observed']['aborts'] = 1
+                elif mode == 'duplicate-row':
+                    run['reference'][-1] = copy.deepcopy(run['reference'][0])
+                elif mode == 'missing-uncertainty': row['observed']['variant'] = 'Confirmed'
+                elif mode == 'fake-control': run['controls'][-1]['observed']['committed'] = True
+                else: run['reference'][0]['observed']['inputs'][0] = 1
+                with self.assertRaises(AssertionError):
+                    check_ticket_evidence(changed, cases, refusals)
 
 
 if __name__ == '__main__': unittest.main()

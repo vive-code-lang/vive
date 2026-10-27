@@ -187,3 +187,62 @@ def check_owner_helper_evidence(evidence, cases, rejections):
         assert set(evidence['post_merge_controls']) == {'clang', 'gcc'}
         for control in evidence['post_merge_controls'].values():
             check_control(control)
+
+
+def check_ticket_evidence(evidence, cases, refusals):
+    """Custody does not substitute for the independently observed external state."""
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    assert evidence['case_count'] == len(cases)
+    tags = {'Confirmed': 0, 'Unknown': 1, 'Cleanup': 2, 'Both': 3, 'Open': 4}
+    expected = {}
+    for case in cases:
+        outcome = case['expected']
+        words = []
+        if outcome['status'] == 'returned':
+            tag = tags[outcome['variant']]
+            words = [tag, outcome['primary'] if tag == 3 else
+                     outcome['error'] if tag else outcome['value'],
+                     outcome['secondary'] if tag == 3 else 0]
+        expected[case['id']] = dict(inputs=case['inputs'],
+            ok=outcome['status'] == 'returned', words=words, fault=None)
+    def check_run(run):
+        assert run['status'] == 'passed' and run['passed']
+        assert run['case_count'] == len(cases)
+        rows = indexed(run['reference'], lambda r: (r['strategy'], r['id']),
+                       {(s, c['id']) for s in STRATEGIES for c in cases})
+        for (_, name), row in rows.items():
+            assert row['observed'] == expected[name]
+        assert set(run['native']) == {s+'-'+p for s in STRATEGIES for p in PROFILES}
+        for profile in run['native'].values():
+            rows = indexed(profile, lambda r: r['id'], expected)
+            for case in cases:
+                assert rows[case['id']]['observed'] == case['expected']
+        denied = indexed(run['rejections'], lambda r: r['id'],
+                         {c['id'] for c in refusals} |
+                         {s+'-'+grant for s in STRATEGIES for grant in ('ungranted','wrong-grant')})
+        for case in refusals:
+            assert denied[case['id']]['diagnostic']['code'] == case['diagnostic']
+        for s in STRATEGIES:
+            for grant in ('ungranted','wrong-grant'):
+                assert denied[s+'-'+grant]['stdout_empty']
+        controls = indexed(run['controls'], lambda r: r['id'],
+                           {'discard-unknown-zero','release-resets-external-state'})
+        original = next(c['expected'] for c in cases if c['id'] == 'unknown-already-committed')
+        for name, control in controls.items():
+            assert control['admitted'] and control['detected']
+            observed = control['observed']
+            assert observed != original
+            assert observed['events'] == original['events']
+            assert observed['releases'] == 1 and observed['live'] == 0
+            if name == 'discard-unknown-zero':
+                assert observed['variant'] == 'Confirmed' and observed['committed']
+            else:
+                assert not observed['committed']
+                assert {k:v for k,v in observed.items() if k != 'committed'} == {
+                    k:v for k,v in original.items() if k != 'committed'}
+    assert set(evidence['runs']) == {'clang', 'gcc'}
+    for run in evidence['runs'].values(): check_run(run)
+    if 'post_merge_replay' in evidence:
+        runs = evidence['post_merge_replay']['runs']
+        assert set(runs) == {'clang', 'gcc'}
+        for run in runs.values(): check_run(run)
