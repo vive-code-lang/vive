@@ -1,7 +1,7 @@
 # Encapsulated resource modules
 
-Source checking and both emitters implement this frozen contract; full-flow
-native qualification is still pending. It
+Source checking and both emitters are qualified at `8be685ad`, using Core tools
+built from `a83ac44d`. The [complete evidence](../../../../docs/spec/results/surface-resource-modules.json)
 reuses the unchanged [42-case nested-owner oracle](../../resources/nested/cases.json)
 and its independent physical-file observer. No expected output comes from the
 Surface compiler. Both root variants and both public entries must preserve every
@@ -24,8 +24,10 @@ query remains the authority: Surface visibility grants no private Core access.
 The [refusal freeze](rejections.json) covers private access, public owners and
 prototypes, nominally different reports, invalid unused bodies, missing provider
 declarations and outer-first consumption. An omitted Core library must reject.
-Keep the existing owner modes, two-live-owner LIFO bound and prohibition on
-acquiring helpers while a caller owner is live. Do not widen them by linking.
+Keep the existing owner modes: at most two directly acquired live owners with
+LIFO consumption, at most one retained owner parameter in a private helper, and
+no transitive acquiring helper while any caller owner is live. Linking does not
+widen these limits.
 Imported owner-transition sums, public custody, borrowing, generic providers and
 multiple Core libraries remain outside this first module boundary.
 
@@ -48,3 +50,17 @@ This boundary enables checked reuse; it is not a token-saving claim. A later
 comparison must include all wrappers, declarations, provider source and the
 strongest qualified handwritten Core control. Preserve the original single-file
 resources and their source-pinned evidence, including the broader SSH catalogue.
+
+Each compiler completed **336 Reference and 1,008 native observations** across
+two roots, two entries and both call strategies. All 336 sanitizer execution
+logs per compiler were empty. Ten located source refusals, a missing-provider
+refusal, 16 absent/wrong host grants and the admitted wrong-owner mutation passed.
+The evidence retains every literal observation and exact refusal transform:
+`finish` is replaced at all seven sites; outer-first consumption is inserted at
+both inner-consumption sites. The live-caller/acquiring-wrapper holdout is a
+separate source unit, not an eleventh frozen runtime refusal.
+
+The [six import-free emission comparisons](../../../../docs/spec/results/surface-resource-module-emissions.json)
+remain byte-identical to `18994e03`; this is compatibility inspection, not another
+native run. Public custody, imported transitions and arbitrary foreign faults
+remain unsupported.

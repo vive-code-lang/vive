@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "prior_source": "18994e037b7e014f6545f32a9a989bbd790a79eb",
+  "current_source": "8be685ad29e6a9e9b5db11341a31abeaea5baa94",
+  "comparisons": [
+    {
+      "source": "surface/tests/resources/nested/program.vive",
+      "provider": "surface/tests/resources/nested/library.vive",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "surface/tests/resources/nested/program.vive",
+      "provider": "surface/tests/resources/nested/library.vive",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "surface/tests/resources/owned/direct.vive",
+      "provider": "surface/tests/resources/exit-policy-foreign.vive",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "surface/tests/resources/owned/direct.vive",
+      "provider": "surface/tests/resources/exit-policy-foreign.vive",
+      "strategy": "shared",
+      "identical": true
+    },
+    {
+      "source": "surface/tests/resources/nested/transitions/program.vive",
+      "provider": "surface/tests/resources/nested/transitions/library.vive",
+      "strategy": "inline",
+      "identical": true
+    },
+    {
+      "source": "surface/tests/resources/nested/transitions/program.vive",
+      "provider": "surface/tests/resources/nested/transitions/library.vive",
+      "strategy": "shared",
+      "identical": true
+    }
+  ],
+  "scope": "Read-only byte comparison using the same checked provider interfaces; not new native execution."
+}
