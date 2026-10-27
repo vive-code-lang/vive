@@ -419,16 +419,28 @@ class Checked:
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
+            if self.owns(kind):
+                owners = [[p for p in fields if p in self.resources] for _, fields in kind.variants()]
+                if ({tag for tag, _ in kind.variants()} != {'Ok', 'Err'} or
+                        any(len(group) != 1 for group in owners) or owners[0] != owners[1]):
+                    fail('S_RESOURCE', 'owner outcomes require the same single owner type on Ok and Err', parser.sum_tokens[kind.name])
             for tag, payloads in kind.variants():
                 self.constructor_names.add(tag)
                 for payload in payloads:
-                    self.scalar_type(payload, parser.sum_tokens[kind.name])
+                    if payload not in self.resources:
+                        self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
             owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
+            owner_sum = self.sums.get(fn.result) if isinstance(fn.result, str) else None
+            transition = owner_sum is not None and self.owns(owner_sum)
             if owner_result:
                 if fn.body is not None or fn.public:
                     fail('S_RESOURCE', 'owner results require a private acquisition prototype', fn.token)
                 self.scalar_type(fn.result.err, fn.token)
+            elif transition:
+                if fn.body is not None or fn.public:
+                    fail('S_RESOURCE', 'owner outcomes require a private Core transition prototype', fn.token)
+                fn.result = owner_sum
             else:
                 fn.result = self.named_type(fn.result, fn.token).name
             if isinstance(fn.result, OutcomeType) and fn.result.payloads(fn.name) is not None:
@@ -453,12 +465,25 @@ class Checked:
             if fn.body is None:
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
-                if library is None or fn.public or not isinstance(fn.result, ResultType):
+                if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition):
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
                 try:
+                    parameters = [token.text for token, _ in fn.params]
+                    if transition:
+                        if len(owners) != 1:
+                            fail('S_RESOURCE', 'a transition requires exactly one input owner', fn.token)
+                        scalar_kinds = tuple(next((p for p in fn.result.payloads(tag) if p not in self.resources), None)
+                                             for tag in ('Ok', 'Err'))
+                        singletons = tuple(0 if kind is None else self.domains[kind][0]
+                            if kind in self.domains and self.domains[kind][0] == self.domains[kind][1] else None
+                            for kind in scalar_kinds)
+                        owner, nominal, mode = owners[0]
+                        output = next(p for p in fn.result.payloads('Ok') if p in self.resources)
+                        self.externals[fn.name] = library.bind_transition(fn.name, parameters, nominal, mode,
+                            owner, output, scalar_kinds, singletons)
+                        continue
                     ranges = [self.domains.get(kind, (0, 1)) for kind in (fn.result.ok, fn.result.err)]
                     singletons = tuple(low if low == high else None for low, high in ranges)
-                    parameters = [token.text for token, _ in fn.params]
                     if owner_result or owners:
                         if len(owners) > 1 or (owner_result and owners):
                             fail('S_RESOURCE', 'one owner per Core call; transfers are not admitted', fn.token)
@@ -524,7 +549,13 @@ class Checked:
             from .ownership import check_ownership
             check_ownership(self)
 
+    def owns(self, kind):
+        return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
+
     def named_type(self, name, token):
+        resolved = self.sums.get(name, name) if isinstance(name, str) else name
+        if self.owns(resolved):
+            fail('S_RESOURCE', 'owner outcomes require a direct match of a private Core transition', token)
         if isinstance(name, ResultType):
             self.scalar_type(name.ok, token); self.scalar_type(name.err, token)
             return Type(name)
@@ -652,7 +683,7 @@ class Checked:
                 fail('S_NAME', f'unknown function {node.value}', node.token)
             kind = fn.result
             if isinstance(kind, OutcomeType):
-                if isinstance(kind, ResultType) and kind.ok in self.resources and not allow_owner:
+                if self.owns(kind) and not allow_owner:
                     fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
                 self.call_arguments(node, fn, scopes)
         else:
@@ -995,23 +1026,74 @@ class Emitter:
                     self.emit(f'set {env[arm.binding[0]]} {value}', arm.token)
             if self.statements(arm.children, env, result, returned, loop):
                 self.emit(f'jump {done}'); falls = True
-        # The trap continuation discards both ordinary cleanup payloads. It is
-        # deliberately not an ordinary Result call with another domain guard.
+        self.owner_cleanup(owner, plan.nominal, cleanup, outer, node.token)
+        if falls: self.mark(done)
+        return falls
+
+    def owner_cleanup(self, owner, nominal, cleanup, outer, token):
+        # Modeled traps discard ordinary cleanup payloads without another guard.
         self.mark(cleanup); self.trap = outer
-        finalizer = self.checked.resources[plan.nominal].text
+        finalizer = self.checked.resources[nominal].text
         finish = self.checked.externals[finalizer]
         args = {finish.owner: owner}
         for name in finish.formals:
             if name != finish.owner:
-                args[name] = self.slot(); self.emit(f'drop {args[name]}', node.token)
+                args[name] = self.slot(); self.emit(f'drop {args[name]}', token)
         yes, no = self.label(), self.label()
-        self.emit(f'call {finalizer} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', node.token)
+        self.emit(f'call {finalizer} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
         for index, label in ((1, yes), (2, no)):
             self.mark(label)
             for name, occupancy in zip(finish.formals, finish.occupancy):
                 if name != finish.owner and not occupancy[index]:
-                    self.emit(f'set {args[name]} 0', node.token)
-            self.emit(f'jump {outer}', node.token)
+                    self.emit(f'set {args[name]} 0', token)
+            self.emit(f'jump {outer}', token)
+
+    def transition_match(self, node, env, result, returned, loop):
+        call = node.children[0]
+        fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
+        actuals = {}
+        for name, child in zip(plan.inputs, call.children):
+            if name == plan.owner:
+                actuals[name] = env[child.binding]
+            else:
+                value = self.expression(child, env); snapshot = self.slot()
+                self.emit(f'set {snapshot} {value}', child.token)
+                self.guard(snapshot, child.type.root().name, child.token)
+                actuals[name] = snapshot
+        outer = self.owner_traps[actuals[plan.owner]][1]
+        bindings = {arm.token.text: next(b for b in arm.binding if b is not None and
+                    b.type.root().name in self.checked.resources) for arm in node.value}
+        owner = env[bindings['Ok']]
+        actuals[plan.output_owner] = owner
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0] and name != plan.output_owner:
+                actuals[name] = self.slot(); self.emit(f'drop {actuals[name]}', node.token)
+        labels = {'Ok': self.label(), 'Err': self.label()}
+        cleanup, done = self.label(), self.label()
+        self.owner_traps[owner] = (cleanup, outer)
+        self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
+        falls = False
+        for arm in node.value:
+            tag = 0 if arm.token.text == 'Ok' else 1
+            self.mark(labels[arm.token.text])
+            # Core has consumed the old input and returned this owner already.
+            # Its finalizer must protect even a failed returned-payload guard.
+            self.trap = cleanup
+            branch_env = {**env, bindings[arm.token.text]: owner}
+            for name, occupancy in zip(plan.formals, plan.occupancy):
+                if name not in (plan.owner, plan.output_owner) and not occupancy[tag + 1]:
+                    self.emit(f'set {actuals[name]} 0', node.token)
+            field = plan.success if tag == 0 else plan.error
+            for binding, kind in zip(arm.binding, fn.result.payloads(arm.token.text)):
+                if kind in self.checked.resources:
+                    continue
+                value = actuals[field] if field is not None else str(plan.constants[tag])
+                self.guard(value, kind, arm.token)
+                if binding is not None:
+                    self.emit(f'set {branch_env[binding]} {value}', arm.token)
+            if self.statements(arm.children, branch_env, result, returned, loop):
+                self.emit(f'jump {done}'); falls = True
+        self.owner_cleanup(owner, plan.output_nominal, cleanup, outer, node.token)
         if falls: self.mark(done)
         return falls
 
@@ -1084,6 +1166,9 @@ class Emitter:
                 else: return False
             elif node.kind == 'owner_match':
                 if not self.owner_match(node, env, result, returned, loop):
+                    return False
+            elif node.kind == 'transition_match':
+                if not self.transition_match(node, env, result, returned, loop):
                     return False
             elif node.kind == 'match':
                 values = self.result_value(node.children[0], env)

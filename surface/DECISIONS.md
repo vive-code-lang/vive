@@ -217,3 +217,43 @@ cost. Repeated-use benefits and whole-agent cost remain unmeasured. Do not hide
 helpers in a prelude or add them only to one treatment. The next authoring
 experiment must remove repeated obligations through a checked reusable contract
 or simpler source form, then count cold setup and declared reuse independently.
+
+### Candidate: immediately matched single-owner transitions
+
+Core's published closed-holder contract motivates an additive private bridge:
+`sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }` with a consuming Core
+prototype and immediate match. The first fixture returns the same holder slot
+on both ordinary exits, with a scalar cause only on error. The actual Core exit
+selects the arm even for error zero. End the old source binding on either edge;
+bind the returned owner and install its explicit terminal handler before any
+scalar guard or user code. No metadata query proves physical instance identity
+or fault/disposal effects, so preserve complete Core admission and separate
+checked-library/native evidence.
+
+Do not expand the copyable outcome rules: owning results cannot be stored,
+passed, copied, returned from Surface bodies or publicly exported in this
+slice. One owner per arm, no borrowed/anchored/multiple owners or cancellation.
+A release returning Transaction is not terminal; the fixture's ordinary counted
+Core wrapper releases, then aborts on both outcomes. Post-close traps must show
+one release before one abort, including Err(holder,0), with untouched caller
+outputs. Differing returned slots and retained-input transitions require later
+cases before admission. Source, 20 literal observations and eight refusals are
+frozen in `tests/transitions/outcomes/` before implementation.
+
+## Immediately matched owning outcomes
+
+Implementation `82158d6` follows freeze `72789ec`. Reuse a private named sum with
+exactly `Ok` and `Err`, each carrying the same single opaque owner type and at
+most one scalar. The whole outcome is ephemeral: only an immediate exhaustive
+match may consume it. Source order never substitutes for Core's ordinary exit;
+error zero remains an error. One consumed input and one previously vacant output
+live on both exits is the only newly admitted occupancy shape.
+
+This avoids inventing a copyable resource container or a universal cleanup-error
+wrapper. Each arm gets a new owner binding and its explicit terminal handler
+before scalar guards; the old binding is dead. Ordinary cleanup/error policy
+remains source. Core metadata, complete generated admission, reference behavior
+and native identity/event observations remain distinct evidence. The terminal
+wrapper releases a held cursor and then aborts its returned transaction on both
+release outcomes. This establishes neither cancellation handling nor general
+remote protocol completion. See S-OWNER-002 and the transition evidence.

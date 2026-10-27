@@ -1,0 +1,820 @@
+{
+  "status": "frozen-before-owning-outcome-lowering",
+  "case_count": 20,
+  "cases": [
+    {
+      "id": "ordinary-success",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "close-error-zero",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "close-error-upper-bound",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 63,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          63,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:63",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "release-refusal",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "abort-refusal",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "both-cleanup-refusals",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zero-close-and-release-errors",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          1
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "all-three-causes",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 7,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          7,
+          3
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:7",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "begin-refusal",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": true,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          1,
+          0
+        ],
+        "events": [
+          [
+            "begin:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "open-refusal",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          2,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "open-and-abort-refusal",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          3,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "trap-after-close-success",
+      "inputs": [
+        1,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "trap-after-zero-close-error",
+      "inputs": [
+        1,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "returned-cause-guard-needs-held-finalizer",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 64,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:64",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "trap-before-close",
+      "inputs": [
+        2,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "trap-before-close-with-all-handler-refusals",
+      "inputs": [
+        2,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": true,
+        "release_refused": true,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "trap-after-close-with-handler-refusals",
+      "inputs": [
+        1,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "invalid-flow-no-acquisition",
+      "inputs": [
+        3,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "id": "invalid-key-no-acquisition",
+      "inputs": [
+        0,
+        16,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": []
+      }
+    },
+    {
+      "id": "zero-identity",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            0
+          ],
+          [
+            "open",
+            0
+          ],
+          [
+            "close:ok",
+            0
+          ],
+          [
+            "release:ok",
+            0
+          ],
+          [
+            "abort:ok",
+            0
+          ]
+        ]
+      }
+    }
+  ]
+}

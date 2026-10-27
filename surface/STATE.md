@@ -34,7 +34,7 @@ exact-error `?`, and now explicit private copyable outcome parameters.
 
 The checked Core library bridge supports scalar words and explicit singleton
 reconstruction. The experimental opaque-owner bridge supports one unanchored
-synchronous owner: direct acquisition matching, edit/take calls, explicit
+synchronous owner: direct acquisition matching, immediate owner transitions, edit/take calls, explicit
 ordinary finalization, and selected cleanup on modeled Surface trap edges.
 Unique nominal/mode mapping eliminates the old forwarding adapter. Core/native
 faults, cancellation, general loans, nested obligations and resource-valued
@@ -48,53 +48,71 @@ cost remains unmeasured. Direct owner source costs 329 tokens versus the prior
 
 ## Latest work and evidence
 
-Private outcome parameters were frozen at `3d04356`; `738ffa6` preserves the
-existing unannotated-parameter diagnostic. Implementation `05ed358` and retained
-evidence `d9c2f42` provide:
+Private copyable outcome parameters are published at `9b32882`: the 176-case
+oracle, later width/alias/propagation holdouts and the original thirteen-case
+owner integration retain separate source/tool provenance in
+[the parameter evidence](../docs/spec/results/surface-parameters.json).
+Cold policy composition costs 368 tokens versus direct 329 (11.9% more), recorded
+at `0fde782`; do not call helper extraction a single-task token win.
 
-- 176 frozen cases: 352 reference/1,056 native observations per Clang/GCC,
-  both call strategies, O0/O2/sanitizers, nine refusals and two admitted mutations.
-- The unchanged thirteen-case owner oracle through ordinary policy helpers:
-  26 reference/78 native observations per compiler, including one cleanup when
-  an outcome-accepting helper traps while its caller owns the resource.
-- Later mixed-width, duplicate-argument and helper-local propagation cases:
-  24 reference/72 native observations and six standalone System clients per compiler.
-- 106 unit groups; 50 earlier word-library/singleton/propagation/owner emissions
-  and source maps unchanged from `03a453b`.
+The held-cursor boundary control at `41a9cde` checks six query contracts and
+actual Surface begin/abort execution only. Its historical transition exclusions
+remain accurate for that control. The newer **S-OWNER-002** slice is separate:
 
-Read [the parameter guide](tests/parameters/README.md) and
-[recorded evidence](../docs/spec/results/surface-parameters.json). Historical
-reports keep their actual execution bases; they are not relabeled after a merge.
-The compiler, C renderer/toolchain and foreign adapters retain their trust limits.
+- `72789ec` freezes twenty owner-transition cases and eight source refusals.
+- `82158d6` implements private immediate matching with one consumed input and
+  the same returned opaque owner slot on both ordinary exits.
+- Original Clang/GCC runs each pass 40 reference/120 native observations,
+  eight source refusals, four foreign-grant refusals and a cause-discard control.
+- Later reversed-arm and scalar-first variants each pass 14 reference/42 native
+  observations with Clang. They are postimplementation source holdouts.
+- `6e6ddde` retains those original results with tools built at `f3ca1a5`.
+  `83020d9` joins records to literal cases, strategies, profiles and cleanup traces.
+  118 unit groups pass; fifty older emissions and source maps remain unchanged.
 
-Core `47aeb673`, including D20/C19 and the held-cursor protocol example, is merged
-at `f3ca1a5`. Both Core tools were rebuilt, and the full Clang parameter/owner suites plus
-GCC later holdouts passed. Paired update `385bc55` adds S-OUTCOME-005;
-static checks and 16 Chromium reader cases pass. Published at `9b32882` with verified board receipt; paired files are released. Preserve
-the reviewed `1270a564`/152-path inventory and 57 Core fixture rows. Hand back the
-paired files after publication so Jeff's next inventory update can proceed.
+Read [the transition guide](tests/transitions/outcomes/README.md) and
+[its evidence](../docs/spec/results/surface-owner-outcomes.json). The returned
+holder's terminal handler must be active before payload guards. Both ordinary
+close outcomes, including error zero, retain that holder. The fixture releases
+it and then aborts the returned transaction once on either release outcome.
+Ordinary error combination remains explicit source. There is no copied/stored
+owning result, retained-input refusal, differing returned slot, loan or
+cancellation connector in this slice.
 
-Private run/review logs are under `.local/surface-scope/`. An optional read-only
-Opus owner review was launched earlier; process actual findings if it completes,
-but it is not an implementation dependency. Broader next work is the measured
-policy-composition cost and an independently frozen transition/retained-obligation
-contract, informed by Core's closed-but-held cursor. Do not equate close with release.
+Core through `b5b940a` is merged at `4290d59`. Both Core executables were rebuilt
+there; both complete Clang/GCC transition suites pass again. The new replay is
+retained separately without relabeling the original results. The shared spec files are handed to this Surface update: retain
+D21/C20, reviewed `0d595090`/161-path inventory and all 58 Core fixture rows.
+Both paired specs, 16 Chromium reader scenarios and 198 atlas pages/34,066
+local links pass. Publish the focused checkpoint, notify the board and return
+paired-file ownership. Do not leave the next task waiting for a user
+prompt after publication.
+
+The optional read-only Opus implementation consultation ended at its output
+limit without review findings. It is not a pending dependency or an approval.
+Private review/run logs remain under `.local/surface-scope/` and are never published.
+
+## Next implementation direction
+
+Keep the explicit transition client as the semantic control. Measure complete
+source, including wrapper and terminal-policy bodies, before claiming token
+compression. Freeze independent cases for retained-input refusal or different
+returned owners before extending admission; coordinate the Core metadata
+boundary. Async pending-close work is a separate research input and does not
+justify inferred retries or cancellation cleanup. Preserve SSH and all other
+resource profiles, and continue toward the unachieved minimum 2x gate.
 
 ## Verification entrypoints
 
 ```sh
 python3 -m unittest discover -s surface/tests -p 'test_*.py'
-python3 surface/tests/parameters/replay.py --lake /path/to/pinned/lake --cc clang \
-  --artifacts /tmp/vive-parameters --report /tmp/vive-parameters.json
+python3 surface/tests/transitions/outcomes/replay.py --lake /path/to/pinned/lake \
+  --cc clang --artifacts /tmp/vive-owner-transitions --report /tmp/vive-owner-transitions.json
 .venv/bin/python scripts/specs.py --check
 ```
 
-The [test plan](TESTING.md) and individual corpus guides contain the complete
-commands for each profile. Missing required tools fail a gate; skipped native
-stages are never passes. Do not rerun unrelated expensive database baselines for
-this frontend slice. Rebuild generated spec HTML from Markdown, check the reader
-in a browser, and avoid rebuilding the atlas during browser checks.
-
-Cold policy-helper measurement: 368 tokens versus direct 329 (11.9% more), recorded at `0fde782`. Continue the independent held-cursor transition contract under `surface/tests/transitions/`; no transition source lowering is claimed.
-
-Held-cursor boundary replay now passes both compilers: six query contracts, five source refusals, 18 reference/54 native cases and five mutation controls. See `docs/spec/results/surface-held-cursor-boundary.json`. This is generated begin/abort only; full cursor transitions remain pending. Next harden parameter evidence joins (coordinate the active shared checker), then freeze single-owner transfer cases before implementing resource-valued outcomes.
+The [test plan](TESTING.md) and corpus guides contain each profile's commands.
+Missing required tools fail a gate; skipped native stages are never passes.
+Do not rerun unrelated expensive database baselines for this frontend slice.
+Rebuild spec HTML from Markdown; check the reader in a real browser and avoid
+rebuilding the atlas during browser checks.

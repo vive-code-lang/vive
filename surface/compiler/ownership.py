@@ -26,11 +26,11 @@ def check_ownership(checked):
             if mode == 'acquire':
                 if live:
                     error('a second simultaneous owner is outside this profile', node)
-            elif mode in ('edit', 'take'):
+            elif mode in ('edit', 'take', 'transition'):
                 arg = node.children[plan.inputs.index(plan.owner)]
                 if arg.binding not in live:
                     error('owner is unavailable or already consumed', arg)
-                if mode == 'take':
+                if mode in ('take', 'transition'):
                     live = live - {arg.binding}
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)
@@ -64,14 +64,16 @@ def check_ownership(checked):
                 live = expression(value, live)
                 kind = value.type.root().name
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
-                if acquire:
+                transition = getattr(checked.externals.get(value.value), 'mode', None) == 'transition'
+                if acquire or transition:
                     if in_loop:
                         error('acquisition inside a loop requires a separate profile', node)
-                    node.kind = 'owner_match'
+                    node.kind = 'transition_match' if transition else 'owner_match'
                 states = []
                 for arm in node.value:
                     arm_live = live
-                    owner = arm.binding[0] if acquire and arm.token.text == 'Ok' else None
+                    owner = next((binding for binding in arm.binding if binding is not None and
+                                  binding.type.root().name in checked.resources), None) if acquire or transition else None
                     if owner:
                         arm_live = live | {owner}
                     state = statements(arm.children, arm_live, in_loop)

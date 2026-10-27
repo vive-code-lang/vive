@@ -1,0 +1,62 @@
+{
+  "status": "frozen-before-owning-outcome-lowering",
+  "base": "program.vive",
+  "cases": [
+    {
+      "id": "store-owning-outcome",
+      "replace": "match close_cursor(live,outcome) {",
+      "with_text": "closed := close_cursor(live,outcome);\n      match closed {",
+      "diagnostic": "S_RESOURCE",
+      "reason": "Owning call results must be matched directly, not stored as copy values."
+    },
+    {
+      "id": "abandon-error-owner",
+      "replace": "return combine(Err(e),finish_held(held));",
+      "with_text": "return Close(e);",
+      "diagnostic": "S_RESOURCE",
+      "reason": "An error arm still owns HeldCursor and must consume it."
+    },
+    {
+      "id": "use-old-live-on-error",
+      "replace": "return combine(Err(e),finish_held(held));",
+      "with_text": "old := finish_live(live); return combine(Err(e),finish_held(held));",
+      "diagnostic": "S_RESOURCE",
+      "reason": "A consuming transition ends the original source binding on both exits."
+    },
+    {
+      "id": "copy-error-owner",
+      "replace": "return combine(Err(e),finish_held(held));",
+      "with_text": "copy := held; return combine(Err(e),finish_held(held));",
+      "diagnostic": "S_RESOURCE",
+      "reason": "The returned holder cannot be copied."
+    },
+    {
+      "id": "ordinary-helper-owning-parameter",
+      "replace": "pub run(flow:Flow,key:Key,outcome:Mode) -> Report {",
+      "with_text": "consume(value:Closed)->Done{return 0;}\npub run(flow:Flow,key:Key,outcome:Mode) -> Report {",
+      "diagnostic": "S_RESOURCE",
+      "reason": "Existing private outcome parameters admit only copyable payloads."
+    },
+    {
+      "id": "public-owning-result",
+      "replace": "pub run(flow:Flow,key:Key,outcome:Mode) -> Report {",
+      "with_text": "pub expose()->Closed{return expose();}\npub run(flow:Flow,key:Key,outcome:Mode) -> Report {",
+      "diagnostic": "S_RESOURCE",
+      "reason": "A resource-valued public outcome has no admitted export ABI."
+    },
+    {
+      "id": "two-owners-in-one-arm",
+      "replace": "sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }",
+      "with_text": "sum Closed { Ok(HeldCursor), Err(HeldCursor,HeldCursor) }",
+      "diagnostic": "S_RESOURCE",
+      "reason": "At most one owner is allowed per ordinary exit in this slice."
+    },
+    {
+      "id": "nonconsuming-transition",
+      "replace": "close_cursor(take live:LiveCursor,outcome:Mode) -> Closed;",
+      "with_text": "close_cursor(edit live:LiveCursor,outcome:Mode) -> Closed;",
+      "diagnostic": "S_LIBRARY",
+      "reason": "A transition cannot retain an independent old owner binding while returning a new one."
+    }
+  ]
+}

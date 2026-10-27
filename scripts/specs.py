@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 import markdown
 from spec_grammar import Grammar
-from spec_evidence import check_parameter_evidence
+from spec_evidence import check_parameter_evidence, check_transition_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
@@ -254,13 +254,17 @@ def check():
     parameter_cases = read_json(ROOT / 'surface/tests/parameters/cases.json')['cases']
     assert len(parameter_cases) == 176
     check_parameter_evidence(parameters, parameter_cases, owner_cases)
+    transitions = read_json(ROOT / manifest['surface_development_profile']['owner_transition_evidence'])
+    transition_cases = read_json(ROOT / 'surface/tests/transitions/outcomes/cases.json')['cases']
+    transition_refusals = read_json(ROOT / 'surface/tests/transitions/outcomes/rejections.json')['cases']
+    check_transition_evidence(transitions, transition_cases, transition_refusals)
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):

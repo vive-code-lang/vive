@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-outcome-parameters-verified",
+  "phase": "owner-transitions-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -24,7 +24,8 @@
     "explicit singleton reconstruction for omitted Core word results",
     "one opaque synchronous owner with explicit ordinary finalization and generated modeled Surface-trap cleanup",
     "unique owner nominal/mode argument mapping without a forwarding adapter",
-    "explicit private copyable Result and named-outcome parameters with isolated value snapshots"
+    "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
+    "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -282,24 +283,29 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/authoring/resources/",
-      "surface/tests/transitions/",
-      "Surface checkpoint"
+      "surface/compiler/",
+      "surface/tests/transitions/outcomes/",
+      "paired specs and Surface checkpoint"
     ],
-    "step": "Held-cursor boundary replay passed; harden parameter evidence and freeze single-owner outcome transfers",
-    "source_freeze_commit": "3d04356",
-    "core_tools_built_from": "f3ca1a5",
+    "step": "Owner transitions fully qualified on merged Core; publish checkpoint and continue the retained-input contract",
+    "source_freeze_commit": "72789ec",
+    "implementation_commit": "82158d6",
+    "core_tools_previous_build": "f3ca1a5",
+    "core_merge": "4290d59",
     "verified_this_checkpoint": [
-      "Published negative helper-token result and frozen held-cursor boundary at8e1189c",
-      "Clang/GCC: six query contracts, five source refusals,18 reference/54 native transaction cases and five mutations",
-      "Separate conditional HeldCursor theorem checks; its three axioms are recorded separately from Turing proofs"
+      "Clang and GCC: 40 reference/120 native observations per compiler, eight source refusals, four grant refusals and cause-discard control",
+      "Later reversed and scalar-first variants: each 14 reference/42 native observations with Clang",
+      "118 unit groups; 50 older emissions/maps unchanged",
+      "Both full Clang/GCC transition suites pass after the Core merge and rebuild; earlier 50 emissions/maps remain unchanged",
+      "Paired specifications and 16 Chromium reader scenarios pass; 198 atlas pages and 34066 local links checked"
     ],
     "remaining": [
-      "Harden parameter record joins after scripts/specs.py handoff",
-      "Freeze single-owner transition source/cases after Core contract feedback",
-      "Process optional owner-review findings if available"
+      "Publish focused checkpoint and verify board receipt; hand paired files back",
+      "Freeze retained-input refusal semantics and literal cases before extending source admission"
     ],
-    "continue_after_checkpoint": true
+    "optional_review": "Read-only Opus implementation review failed at its output limit without findings; no review approval claimed",
+    "continue_after_checkpoint": true,
+    "core_tools_built_from": "4290d59"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -673,5 +679,20 @@
     "freeze_commit": "8e1189c",
     "evidence": "docs/spec/results/surface-held-cursor-boundary.json",
     "generated_cursor_transitions": false
+  },
+  "owner_transitions": {
+    "status": "experimental-implemented",
+    "freeze": "72789ec",
+    "implementation": "82158d6",
+    "evidence": "docs/spec/results/surface-owner-outcomes.json",
+    "scope": "One consumed ordinary opaque unanchored owner; same returned owner slot on both exits; immediate private match only",
+    "unsupported": [
+      "copied/stored/public owning outcomes",
+      "retained-input refusal",
+      "different returned owner slots",
+      "loans",
+      "cancellation"
+    ],
+    "post_merge_tools": "4290d59"
   }
 }

@@ -185,3 +185,21 @@ The [replay guide](tests/resources/owned/README.md) preserves the thirteen-case
 hand-Core oracle and labels later invalid-payload/helper/argument holdouts
 separately. [Evidence](../docs/spec/results/surface-owners.json) records source and
 actual tool-build bases; passing finite cases does not prove general refinement.
+
+## Immediately matched owner transitions
+
+[S-OWNER-002](spec/SPEC.md#s-owner-002) binds a private Core procedure with one
+consumed input and one returned opaque owner slot live on both exits. The two
+nominal types may differ. `Ok` and `Err` each bind the same output type, optionally
+with one scalar payload. This is an ephemeral call result, never a copyable
+outcome or public ownership ABI.
+
+Bind the returned owner and its terminal handler before any returned-word guard.
+A trap after close must release the held cursor, then settle its transaction;
+it cannot reuse the consumed live-cursor handler. A trap during argument
+evaluation still belongs to the original input. Core's ordinary exit chooses
+the arm even for error zero. Foreign authority remains attached to the original
+declaring module. Query occupancy does not prove a provider's physical identity
+or external effects. Retained-input refusal, differing returned slots, multiple
+owners, loans and cancellation need separate profiles and independent tests.
+See the [transition guide](tests/transitions/outcomes/README.md).
