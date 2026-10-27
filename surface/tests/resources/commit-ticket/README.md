@@ -70,3 +70,8 @@ new language semantics or general native proof.
 
 [Retained observations](../../../../docs/spec/results/surface-commit-ticket.json)
 are joined to every literal case, profile and refusal in the unit evidence check.
+
+The begin operation accepts an ordinary reusable scalar key. Local custody does
+not establish global at-most-once submission or prevent a different transaction
+from reusing that key. Any deduplication or issuance guarantee requires its own
+provider protocol and independent tests.
