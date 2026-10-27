@@ -58,4 +58,4 @@ def main : List String → IO UInt32
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2

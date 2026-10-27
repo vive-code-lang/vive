@@ -386,10 +386,15 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
 def exportHeader (ieee : Bool) : String :=
   "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
 
-def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
+private def foreignParams (byValue : List Bool) : String :=
   let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
-  "extern bool " ++ symbol ++ "(" ++
-    (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
+  if args.isEmpty then "void" else String.intercalate ", " args
+
+def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
+  s!"extern bool {symbol}({foreignParams byValue});"
+
+def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
+  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 /-- Definition locals cannot capture the external function being called. -/
 private def foreignLocalPrefix (symbol : String) : String := Id.run do

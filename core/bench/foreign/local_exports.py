@@ -59,9 +59,28 @@ int main(void) {
 }
 """)
         exe = work / 'check'
-        subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-Werror=redundant-decls', '-I', CORE / 'runtime', host, '-o', exe], check=True)
+        cc = [os.getenv('CC', 'cc'), '-std=c11', '-O2', '-Werror=redundant-decls', '-I', CORE / 'runtime']
+        subprocess.run([*cc, host, '-o', exe], check=True)
         subprocess.run([exe], check=True)
-        refused(generate(*first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
+
+        supplied = generate('--host-prototypes', *first, '--from', *second)
+        assert supplied.returncode == 0, supplied.stderr
+        (work / 'generated.h').write_bytes(supplied.stdout)
+        providers = work / 'providers.h'
+        includes = '#include <stdint.h>\n#include <stdbool.h>\n'
+        providers.write_text(includes + 'bool host_adjust(uint64_t, uint64_t *);\n')
+        host.write_text('#include "providers.h"\n' + host.read_text())
+        subprocess.run([*cc, '-Werror=missing-prototypes', host, '-o', exe], check=True)
+        subprocess.run([exe], check=True)
+        probe = work / 'probe.c'
+        probe.write_text('#include "providers.h"\n#include "generated.h"\n')
+        wrong = 'bool host_adjust(int64_t, uint64_t *);'
+        for prototype, diagnostic in [('', 'host_adjust'), (wrong, 'incompatible Vive provider host_adjust')]:
+            providers.write_text(includes + prototype + '\n')
+            result = subprocess.run([*cc, '-c', probe, '-o', work / 'probe.o'], capture_output=True)
+            assert result.returncode and diagnostic.encode() in result.stderr, result.stderr
+        for options in ([], ['--host-prototypes']):
+            refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
         right.write_text("""import storage
 private foreign trusted nounwind proc take c host_adjust in out?:word ok out err -

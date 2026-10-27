@@ -29,11 +29,12 @@ private def localGroup : List String → IO (List (Task (Result RenderedExport))
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
-private def joinLocal (units : List RenderedExport) : Result String := do
+private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Result String := do
   let symbols := units.map (·.symbol)
   unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.fpEnvironment)
+  let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
   let mut providers : Std.HashMap String (List Bool) := {}
   let mut declarations := #[]
   for unit in units do
@@ -46,14 +47,17 @@ private def joinLocal (units : List RenderedExport) : Result String := do
         unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
       else
         providers := providers.insert name byValue
-        declarations := declarations.push (Native.foreignPrototype name byValue)
+        declarations := declarations.push (declaration name byValue)
   return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations.toList ++ units.map (·.code))
 
 def exportLocal (args : List String) : IO UInt32 := do
   try
+    let (hostPrototypes, args) := match args with
+      | "--host-prototypes" :: rest => (true, rest)
+      | _ => (false, args)
     let jobs := (← (sourceGroups args).mapM localGroup).flatten
     let units ← jobs.mapM fun job => IO.ofExcept job.get
-    IO.print (← IO.ofExcept (joinLocal units))
+    IO.print (← IO.ofExcept (joinLocal units hostPrototypes))
     return 0
   catch e => IO.eprintln (toString e); return 1
 
