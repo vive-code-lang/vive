@@ -1,0 +1,45 @@
+# Consuming ordered iterators
+
+The map transfers its original key/value record. The set transfers its original key. The consuming representation owns an arena of entries and an immutable tree topology. Each end walks a separate stack in the original free-slot buffer. The live slot count determines when they meet. This avoids a second tree, a traversal allocation, and deletion rebalancing. [Map](../../std/btree.vive) · [Set](../../std/btree_set.vive)
+
+Both iterator types are opaque resources. Use the named `btree_into_drop` or `btree_set_into_drop` to dispose of a partially consumed iterator. They release remaining entries in ascending order. For maps, the key is released before its value. A plain `drop iter` is rejected. If an element requires explicit settlement, the named disposer is also rejected. Move out and settle each item, then use `*_into_release_empty`. This makes the choice explicit at the call site.
+
+The functional runner compares actual Rust `BTreeMap::into_iter` and `BTreeSet::into_iter` with a sorted deque and generated C. Cases vary insertion order, holes, tree height, forward/backward patterns, abandonment, and refused close followed by a complete drain. The allocator moves every successful resize and can deny each individual allocation. The tests compare the original allocation identity, size, first payload word and release chronology, and verify that the iterator makes no allocation beyond construction. The resource client explicitly settles each transferred value and a separate program is rejected for abandoning a resource iterator. [Vive clients](into.vive) · [Rust control](oracle.rs) · [Mandatory resources](pending.vive) · [Runner](check.py)
+
+A separate Rust client records each actual `Drop` on an owned key and an owned map value. The native allocator sees the same owner identities and order when a client stops at any tested prefix. Capacities include odd reserves up to 265, underreservation with growth and alternating ends. The checker also rejects opening the private representation or faulting while an iterator is still live. [Tagged Vive client](tagged.vive) · [Rust Drop client](drop_order.rs)
+
+The Lean model proves both traversal stacks fit under the degree-five minimum occupancy and arena-capacity assumptions. With unique resident slots, an endpoint transfer removes precisely its original logical rank. The tree's balancing implementation and native renderer are tested separately. [Model](Shape.lean)
+
+```sh
+CC=gcc-13 RUSTC=rustc python3 bench/btree-into/check.py --sanitize
+lake env lean bench/btree-into/Shape.lean
+```
+
+## Complete-lifecycle benchmark
+
+The six modes build the same tree in alternating low/high insertion order, then either drop the tree directly, consume forward, consume backward, alternate ends, consume one quarter and dispose of the rest in order, or alternate ends after erasing and reinserting keys. The map payload is a separately allocated two-word owner in all three languages. Each taken entry contributes its original key and payload to the result. Each step observes the exact remaining length. The set uses the same keys.
+
+Rust uses the standard owning, double-ended iterator for each collection. C++ uses `std::map::extract` or `std::set::extract` with the first or last iterator and extracts the remaining nodes in ascending order on partial disposal. Allocation accounting runs separately from the uninstrumented clock. [Vive map](map_into.vive) · [Vive set](set_into.vive) · [Rust](controls.rs) · [C++](controls.cpp) · [Independent digest](measure.py)
+
+```sh
+CC=gcc-13 CXX=g++-13 RUSTC=rustc python3 bench/btree-into/measure.py \
+  --out /tmp/vive-btree-into --source-revision "$(git rev-parse HEAD)" \
+  --cpu "$BENCH_CPU" --target-ms 360
+```
+
+## Native results
+
+At 65,536 original keys, these median milliseconds include construction, any edits, traversal and disposal. The ratios are medians of within-block Vive/Rust times. Mode 0 includes just construction and disposal. Subtracting independent medians would not isolate traversal.
+
+| Lifecycle | Map Vive | Map Rust | Map C++ | Map V/R | Set Vive | Set Rust | Set C++ | Set V/R |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Build and drop | 10.097 | 7.953 | 11.785 | 1.265 | 9.494 | 4.804 | 7.036 | 1.978 |
+| Forward | 11.178 | 8.056 | 11.306 | 1.394 | 9.929 | 4.814 | 7.390 | 2.066 |
+| Backward | 11.352 | 8.015 | 11.464 | 1.417 | 9.973 | 4.784 | 7.337 | 2.080 |
+| Alternating | 11.252 | 6.528 | 9.582 | 1.722 | 9.928 | 4.847 | 6.123 | 2.051 |
+| Quarter then dispose | 10.570 | 7.953 | 11.245 | 1.322 | 10.029 | 4.798 | 7.235 | 2.097 |
+| Erase/reinsert, alternate | 13.178 | 11.291 | 16.090 | 1.167 | 14.029 | 7.514 | 10.863 | 1.861 |
+
+These runs used GCC 13.3, Rust 1.88 and x86-64-v3 on one F89 CPU. The primary comparison ran 12 blocks for each of 24 size/family/mode combinations, with every arm order twice. Another job used that CPU during startup and some early trials. We kept the original records, replaced all 59 early three-arm blocks with the same counts and order, and computed the 864-sample comparison from the corrected groups. The separate confirmation at 65,536 required all six orders for each of the 12 family/mode combinations. All three processes in an accepted block had to record zero busy ticks on the sibling and at least 98% CPU time relative to wall. Of 120 attempted blocks, 72 qualified. [Corrected comparisons](results/selected.tsv) · [Confirmation and quartiles](results/quiet.tsv)
+
+At 65,536, the unpruned map created 65,536 two-word payloads in each language. Vive made three additional backing allocations and 42 resizes. The set used those same three allocations and 42 resizes. The matching build-only and full alternating rows have the same allocation counts. [Separate allocation audit](results/allocations.tsv)

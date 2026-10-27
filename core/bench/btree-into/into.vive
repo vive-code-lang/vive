@@ -1,0 +1,148 @@
+import ../btree-bounds/bounds.vive
+
+private proc into_fold in pair:KeyValue<word,owner> h:word ok h err -
+  locals key:word data:owner first:word second:word
+  unpack pair key data
+  owner.load first data 0 else bad
+  owner.load second data 1 else bad
+  mul h h 33
+  add h h key
+  mul h h 33
+  add h h first
+  mul h h 33
+  add h h second
+  drop data
+  return ok
+bad:
+  drop data
+  drop h
+  return err
+end
+
+# mode chooses the insertion order, prune removes/reinserts into recycled slots.
+# At limit, empty-only close must refuse a nonempty iterator; retry then drains it.
+proc map_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> iter:BTreeIntoIter<word,owner> view:ref<BTreeIntoIter<word,owner>> left:word i:word direction:word shift:word h:word pair:KeyValue<word,owner>
+  call bounds_map_fixture n mode prune tree ?
+  call btree_into_iter<word,owner> tree iter else bad_tree
+  set h 7
+  set i 0
+next:
+  ref.local view iter
+  call btree_into_len<word,owner> view left else bad_view
+  drop view
+  mul h h 33
+  add h h left
+  eq left 0 -> check_empty limit_check
+limit_check:
+  eq i limit -> close choose
+close:
+  call btree_into_release_empty<word,owner> iter -> wrong retained
+retained:
+  mul h h 33
+  add h h 17
+  eq retry 0 -> partial choose
+partial:
+  call btree_into_drop<word,owner> iter else wrong
+  set result h
+  return ok
+choose:
+  and shift i 63
+  shr direction pattern shift
+  and direction direction 1
+  eq direction 0 -> front back
+front:
+  call btree_into_next<word,owner> iter pair else bad_iter
+  jump fold
+back:
+  call btree_into_next_back<word,owner> iter pair else bad_iter
+fold:
+  call into_fold pair h else bad_iter
+  add i i 1
+  drop left
+  jump next
+check_empty:
+  call btree_into_next<word,owner> iter pair -> unexpected check_back
+check_back:
+  call btree_into_next_back<word,owner> iter pair -> unexpected release
+release:
+  call btree_into_release_empty<word,owner> iter else bad_iter
+  set result h
+  return ok
+unexpected:
+  drop pair
+bad_iter:
+  call btree_into_drop<word,owner> iter -> wrong wrong
+wrong:
+  return err
+bad_view:
+  drop view
+  jump bad_iter
+bad_tree:
+  drop tree
+  return err
+end
+
+proc set_into_history in n:word mode:word prune:word pattern:word limit:word retry:word result?:word ok = result err =
+  locals tree:BTreeSet<word> iter:BTreeSetIntoIter<word> view:ref<BTreeSetIntoIter<word>> left:word i:word direction:word shift:word h:word key:word
+  call bounds_set_fixture n mode prune tree ?
+  call btree_set_into_iter<word> tree iter else bad_tree
+  set h 7
+  set i 0
+next:
+  ref.local view iter
+  call btree_set_into_len<word> view left else bad_view
+  drop view
+  mul h h 33
+  add h h left
+  eq left 0 -> check_empty limit_check
+limit_check:
+  eq i limit -> close choose
+close:
+  call btree_set_into_release_empty<word> iter -> wrong retained
+retained:
+  mul h h 33
+  add h h 17
+  eq retry 0 -> partial choose
+partial:
+  call btree_set_into_drop<word> iter else wrong
+  set result h
+  return ok
+choose:
+  and shift i 63
+  shr direction pattern shift
+  and direction direction 1
+  eq direction 0 -> front back
+front:
+  call btree_set_into_next<word> iter key else bad_iter
+  jump fold
+back:
+  call btree_set_into_next_back<word> iter key else bad_iter
+fold:
+  mul h h 33
+  add h h key
+  drop key
+  add i i 1
+  drop left
+  jump next
+check_empty:
+  call btree_set_into_next<word> iter key -> unexpected check_back
+check_back:
+  call btree_set_into_next_back<word> iter key -> unexpected release
+release:
+  call btree_set_into_release_empty<word> iter else bad_iter
+  set result h
+  return ok
+unexpected:
+  drop key
+bad_iter:
+  call btree_set_into_drop<word> iter -> wrong wrong
+wrong:
+  return err
+bad_view:
+  drop view
+  jump bad_iter
+bad_tree:
+  drop tree
+  return err
+end

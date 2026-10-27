@@ -32,6 +32,12 @@ The wrapper holds the map's two traversal stacks. Its private declaration fixes 
 
 `btree_set_is_subset`, `btree_set_is_superset`, and `btree_set_is_disjoint` return a word boolean on success. The smallest and largest keys can settle the comparison before either reader opens, including when disjoint ranges meet at an equal key. For comparable sizes that still need a scan, two ordered readers merge the streams in linear time. When the smaller input is at most one sixteenth the size of the larger one, one reader visits the smaller input and probes the other tree. Allocation refusal returns both views intact so the caller can retry. [Rust comparison, refusals and timings](../bench/btree-relations/README.md)
 
+## Consuming iteration
+
+`btree_into_iter` and `btree_set_into_iter` consume their tree and reuse its backing storage. The first step from each end descends a spine. Further steps advance through the same topology. Conversion, advancement, and disposal allocate nothing. `*_into_len` reads the exact number of unvisited entries. `*_into_next` and `*_into_next_back` transfer each original map entry or set key once, in ascending or descending order. The two ends can alternate. Both stay empty after meeting.
+
+The iterators are opaque resources. Use `*_into_drop` to dispose of the remainder in ascending order. If the keys or values require explicit settlement, transfer them all and call `*_into_release_empty`. A premature empty-only release returns the same iterator for retry. The checker rejects silently abandoning the iterator. [Ownership and Rust comparison](../bench/btree-into/README.md)
+
 ## Occupied and vacant entries
 
 `btree_entry` moves the map into a ticket. On a hit, the caller receives a `BTreeOccupied<K,V>` and the resident value. The ticket keeps the original resident key and the equal incoming key is dropped. Return the edited or replacement value through `btree_occupied_close` to recover the map. A value that requires explicit settlement can leave the map this way.

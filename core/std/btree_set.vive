@@ -553,3 +553,68 @@ proc btree_set_is_disjoint<K:key> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>>
   call set_relation<K> set other want yes ?
   return ok
 end
+
+resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
+
+proc btree_set_into_iter<K> in set:BTreeSet<K> iter?:BTreeSetIntoIter<K> ok iter err set
+  locals tree:BTreeMap<K,word> inner:BTreeIntoIter<K,word>
+  unpack set tree
+  call btree_into_iter<K,word> tree inner else retained
+  pack iter inner
+  return ok
+retained:
+  pack set tree
+  return err
+end
+
+proc btree_set_into_len<K> in iter:ref<BTreeSetIntoIter<K>> n?:word ok = n err =
+  locals inner:ref<BTreeIntoIter<K,word>>
+  ref.field inner iter inner
+  call btree_into_len<K,word> inner n else bad
+  drop inner
+  return ok
+bad:
+  drop inner
+  return err
+end
+
+proc btree_set_into_next<K> in iter:BTreeSetIntoIter<K> key?:K ok = key err =
+  locals inner:BTreeIntoIter<K,word> pair:KeyValue<K,word> unit:word
+  unpack iter inner
+  call btree_into_next<K,word> inner pair else empty
+  unpack pair key unit
+  pack iter inner
+  return ok
+empty:
+  pack iter inner
+  return err
+end
+
+proc btree_set_into_next_back<K> in iter:BTreeSetIntoIter<K> key?:K ok = key err =
+  locals inner:BTreeIntoIter<K,word> pair:KeyValue<K,word> unit:word
+  unpack iter inner
+  call btree_into_next_back<K,word> inner pair else empty
+  unpack pair key unit
+  pack iter inner
+  return ok
+empty:
+  pack iter inner
+  return err
+end
+
+proc btree_set_into_release_empty<K> in iter:BTreeSetIntoIter<K> ok - err iter
+  locals inner:BTreeIntoIter<K,word>
+  unpack iter inner
+  call btree_into_release_empty<K,word> inner else occupied
+  return ok
+occupied:
+  pack iter inner
+  return err
+end
+
+proc btree_set_into_drop<K> in iter:BTreeSetIntoIter<K> ok - err -
+  locals inner:BTreeIntoIter<K,word>
+  unpack iter inner
+  call btree_into_drop<K,word> inner ?
+  return ok
+end

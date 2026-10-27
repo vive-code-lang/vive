@@ -31,7 +31,7 @@ done:
   return ok
 end
 
-private proc fill_map in n:word mode:word prune:word tree?:BTreeMap<word,owner> ok = tree err =
+proc bounds_map_fixture in n:word mode:word prune:word tree?:BTreeMap<word,owner> ok = tree err =
   locals i:word rank:word key:word data:owner pair:KeyValue<word,owner> cap:word
   set cap 4
   call btree_init<word,owner> tree cap ?
@@ -130,7 +130,7 @@ end
 
 proc bounded_read in n:word mode:word prune:word query:word flags:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>>
-  call fill_map n mode prune tree ?
+  call bounds_map_fixture n mode prune tree ?
   ref.local view tree
   set result 7
   call neighbors view query flags result else broken
@@ -181,7 +181,7 @@ end
 
 proc build_only in n:word mode:word prune:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner>
-  call fill_map n mode prune tree ?
+  call bounds_map_fixture n mode prune tree ?
   drop tree
   set result 0
   return ok
@@ -245,7 +245,7 @@ proc bound_sweep in n:word mixed:word passes:word owned:word result?:word ok = r
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> mode:word prune:word pass:word i:word mask:word offset:word query:word flags:word lane:word
   set mode 1
   set prune 1
-  call fill_map n mode prune tree ?
+  call bounds_map_fixture n mode prune tree ?
   set result 7
   sub mask n 1
   set pass 0
@@ -341,7 +341,7 @@ end
 # range. A second call at either end of an exhausted iterator must stay empty.
 proc range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
-  call fill_map n mode prune tree ?
+  call bounds_map_fixture n mode prune tree ?
   ref.local view tree
   call open_read_range view lo hi flags range -> opened refused_range
 refused_range:
@@ -432,7 +432,7 @@ end
 
 proc directional_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> cursor:BTreeReadCursor<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
-  call fill_map n mode prune tree ?
+  call bounds_map_fixture n mode prune tree ?
   ref.local view tree
   call open_direction view lo hi flags mask cursor -> opened refused
 refused:
@@ -482,7 +482,7 @@ not_fused:
   fault
 end
 
-private proc fill_set in n:word mode:word prune:word tree?:BTreeSet<word> ok = tree err =
+proc bounds_set_fixture in n:word mode:word prune:word tree?:BTreeSet<word> ok = tree err =
   locals i:word rank:word key:word stored:word cap:word
   set cap 4
   call btree_set_init<word> tree cap ?
@@ -527,7 +527,7 @@ end
 
 proc set_build_only in n:word mode:word prune:word result?:word ok = result err =
   locals tree:BTreeSet<word>
-  call fill_set n mode prune tree ?
+  call bounds_set_fixture n mode prune tree ?
   drop tree
   set result 0
   return ok
@@ -588,7 +588,7 @@ end
 
 proc set_range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeSet<word> view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view held:ref<word> pair:ref<word> i:word
-  call fill_set n mode prune tree ?
+  call bounds_set_fixture n mode prune tree ?
   ref.local view tree
   call open_set_range view lo hi flags range -> opened refused_range
 refused_range:
