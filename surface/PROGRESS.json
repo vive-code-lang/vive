@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "module-corpus-frozen",
+  "phase": "bounded-pure-modules-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -29,7 +29,9 @@
     "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
     "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization",
     "loops with ordered retained-owner custody, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
-    "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit"
+    "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit",
+    "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
+    "complete-module-source revisions for root body edits and actual dependency-aware context retrieval"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -206,8 +208,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.29",
-    "contract_revision": 28,
+    "edition": "0.1-draft.30",
+    "contract_revision": 29,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -287,33 +289,25 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/modules/",
-      "surface/tools/",
-      "Surface recovery checkpoint"
+      "surface/",
+      "paired specs and manifest",
+      "module evidence"
     ],
-    "step": "Implement bounded pure modules against frozen independent cases",
-    "published_checkpoint": "265c35f80271a254032b919c6938fc6677d4a5f7",
-    "core_tools_built_from": "511f8eab4e4b58b0429716375f4b8ccdecdf3e84",
+    "step": "Publish qualified module contracts, then execute bounded reuse/context-cost study",
+    "published_checkpoint": "9ed714e6e56269fae1b755afdc2bdd92642a182c",
+    "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
-      "Reviewed Core control:42Reference/126native per compiler, O0/O2/sanitizers, two trust refusals and admitted wrong-owner control",
-      "Stronger Core740/745tokens; inferredSurface506/497 gives0.684/0.667, provider-inclusive0.779/0.766; prior controls preserved",
-      "164 unit groups and paired checks pass; fresh counts pin committed tools and all clean tracked inputs at b7c35322"
+      "180 unit groups; paired static checks preserve 20 VC, 42 SF, 24 RP and 266 reviewed source entries",
+      "Current module corpus: 72 reference / 216 native per compiler; edited corpus: 12 / 36, both lowering strategies and O0/O2/sanitizers",
+      "Exact observations, refused stale dependencies and admitted changed-body controls retained separately",
+      "Qualified checked-close Core 638/638 tokens; inferred Surface ratios 0.793/0.779, provider-inclusive 0.862/0.852; minimum gate unmet"
     ],
     "remaining": [
-      "Publish revised baseline checkpoint with verified board receipt",
-      "Implement module loading/resolution; add independent filesystem, source-map and stale-dependency edit cases",
-      "Run full Surface/Core/Reference/native module flow and update paired specs/manifest before claiming the profile"
+      "Run paired reader/atlas checks, publish focused commits and verify the board receipt",
+      "Freeze one/two/eight-client complete-source and dependency-context cost comparisons before the next module slice"
     ],
-    "paired_files": "D29/C28 files released; this checkpoint supplements existing semantics without changing either spec or manifest.",
-    "continue_after_checkpoint": true,
-    "source_freeze_commit": "b5cb22cf (module corpus); 9f602031 (compact Core control)",
-    "implementation_commits": [
-      "f03bcca",
-      "c21cbb8"
-    ],
-    "qualified_surface_source": "5486dd65375c965806dc0968ed89a83ddffc5fe7",
-    "later_upstream_review": "Preserved Core return-checker traversal change 2a405410; rebuilt native and reference tools at cd6136a1 before all current qualification."
+    "paired_files": "D30/C29 composition claimed after CoreOrg handoff; release after publication",
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -814,14 +808,23 @@
     "whole_agent_cost": "unmeasured"
   },
   "module_experiment": {
-    "status": "corpus-frozen-implementation-pending",
+    "status": "qualified-bounded-pure-profile",
     "plan": "surface/authoring/modules/README.md",
     "first_scope": "domains and pure scalar/Result helpers",
     "resource_exports": "deferred pending nominal and authority mapping",
     "freeze_commit": "b5cb22cf",
     "corpus": "surface/tests/modules/",
     "literal_cases": 36,
-    "source_refusals": 11
+    "source_refusals": 11,
+    "implementation_commit": "a7778c26",
+    "tool_implementation_commit": "5152ee45",
+    "depth_fix_commit": "b3d5bb17",
+    "evidence": "docs/spec/results/surface-modules.json",
+    "current_evidence": "docs/spec/results/surface-modules-current.json",
+    "edit_evidence": "docs/spec/results/surface-module-edits.json",
+    "source_tools_revision": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+    "spec_rule": "S-MODULE-001",
+    "next": "Predeclare complete source and retrieval costs for 1/2/8 clients with fair controls; no token saving established"
   },
   "nested_compact_core": {
     "status": "qualified-finite-development-task",
@@ -843,5 +846,25 @@
     ],
     "minimum_gate_established": false,
     "reproducible_counts": "docs/spec/results/surface-nested-reproducible-counts.json"
+  },
+  "nested_helper_core": {
+    "status": "qualified-finite-development-task",
+    "execution_source": "4f458f9538baff265db68c5363156a65a8f783a5",
+    "core_tools_built_from": "9afe4767364f1e738f478eea809efb135d72d11f",
+    "evidence": "docs/spec/results/surface-nested-helper-core.json",
+    "counts": "docs/spec/results/surface-nested-helper-counts.json",
+    "core_tokens": [
+      638,
+      638
+    ],
+    "inferred_client_ratios": [
+      0.7931034482758621,
+      0.7789968652037618
+    ],
+    "provider_inclusive_ratios": [
+      0.8620689655172413,
+      0.8520461699895068
+    ],
+    "minimum_gate_established": false
   }
 }

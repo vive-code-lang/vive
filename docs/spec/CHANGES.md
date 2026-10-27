@@ -1,5 +1,34 @@
 # Specification changes
 
+## 0.1-draft.30 - contract revision 29
+
+Surface S-MODULE-001 admits bounded pure domain/scalar/Result module graphs.
+Imports resolve below the entry directory, public members remain qualified,
+nominal identity follows declared module paths, and private bodies are checked
+without becoming public. Aliases and diamond imports preserve identity; equal
+ranges do not erase it. Loading rejects cycles, path escapes and aggregate work
+beyond its bounds. A later cached-leaf holdout exposed an import-order-dependent
+depth check; complete graph depth is now checked before admission.
+
+Import-free source keeps its previous behavior. Adding the first import selects
+closed public domain signatures and module-qualified API domain IDs; expose
+required domains with `pub` and update consumers of that metadata. Named-sum,
+resource, Core-library and generic imports remain unsupported. Existing owner
+semantics and the SSH example remain intact.
+
+The independent 36-case corpus and eleven refusals precede implementation. Both
+call strategies pass Core admission, Reference and native O0/O2/sanitizers under
+Clang and GCC, with exact trap-output preservation and an admitted dependency
+mutation. Source tools bind all dependency bodies separately from the API
+fingerprint and reject stale root edits. Root replacement is atomic; it is not
+a multi-file transaction or native-correctness proof.
+
+Core's existing scalar/Result calls, guards and word exports are compatible;
+no Core implementation, loader, foreign grant or public ABI is changed. The
+companion and manifest record that boundary. Preserve the separately reviewed
+71482339 / 266-source inventory and all 69 Core fixtures. This Surface edition
+does not claim a newer source review, whole-agent saving or production freeze.
+
 ## 0.1-draft.29 - contract revision 28
 
 Surface S-OWNER-006 admits two live opaque synchronous owners with strict LIFO

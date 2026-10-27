@@ -180,11 +180,15 @@ def check():
     assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-with-experimental-owner', 'unreviewed connector claim'
     profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
-        scalar_rules = {'VC-001', 'VC-002', 'VC-012', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
+        scalar_rules = {'VC-001', 'VC-002', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
         if rule['id'] in scalar_rules:
             assert rule['connector_status'] == 'scalar-0-only' and rule['surface_status'] == 'scalar-0-subset'
             evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
+        elif rule['id'] == 'VC-012':
+            assert rule['surface_status'] == 'bounded-pure-modules-and-checked-query'
+            assert rule['connector_status'] == 'pure-module-scalar-result-only'
+            assert rule['evidence'] == manifest['surface_development_profile']['module_evidence']
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
@@ -197,6 +201,10 @@ def check():
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
         for layer in LAYERS:
             assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
+    sys.path.insert(0, str(ROOT))
+    from surface.tests.modules.evidence import validate as check_module_evidence
+    check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_evidence']))
+    check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_edit_evidence']), edited=True)
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
     assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'

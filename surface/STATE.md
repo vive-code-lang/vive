@@ -22,55 +22,41 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The D29/C28 two-owner implementation and later transition holdouts are published
-through `308c5385`. The next checkpoint qualifies an independent handwritten Core
-control and a simpler equivalent Surface client; compiler semantics, paired specs
-and the shared manifest remain unchanged.
+Bounded pure-module loading and dependency-aware source tools are implemented.
+The paired D30/C29 references document S-MODULE-001 without changing Core
+implementation or its ABI. The reviewed Core inventory remains 71482339 / 266
+paths; the new execution tool pin is distinct from that deliberate source review.
+Jeff's work through 572f084c is preserved, including the System slot-kind split.
 
-At source `67dceb80`, tools rebuilt at `cd6136a1` include Jeff's `2a405410`
-return-checker change. Core passes 42 reference /126 native observations per
-compiler; Surface passes 84 /252 across inline/shared calls. Clang/GCC exercise
-O0/O2/sanitizers, exact file events and cleanup, trust refusals and an admitted
-wrong-owner mutation. The original twelve Surface source refusals remain checked.
-Two initial Core runs failed only at the mutation harness's absolute import and
-remain incomplete records, alongside the later complete successes.
-All 162 unit groups, unchanged D29/C28 paired checks and 211 atlas pages /36,324
-local links pass. No reader assets changed; the prior D29 browser run remains
-separate evidence.
+The original module corpus has 36 literal cases and eleven source refusals,
+frozen at b5cb22cf. Initial execution used Surface 4f458f95 /Core tools 9afe4767;
+the later replay uses source/tools 9a2dd5ea after the cached-leaf depth fix.
+Clang/GCC each pass 72 reference /216 native observations across both strategies,
+O0/O2/sanitizers and an admitted changed-dependency control. Six frozen tool cases
+cover actual imported context, root-only edits and stale dependencies. The
+separate edited-output replay passes 12 reference /36 native observations per
+compiler plus a stale retry after a private dependency change. All 180 unit
+groups and paired static checks pass. Browser/atlas results remain separately
+recorded; do not infer a fresh reader pass from language tests.
 
-Read [the qualified authoring comparison](authoring/resources/nested/README.md).
-Simplified Surface uses 524/515 tokens versus handwritten Core 770/776: ratios
-0.681/0.664, or 0.774/0.761 with shared provider setup. This visible finite task
-still misses the minimum 2x gate; whole-agent costs remain unmeasured. The
-original dead-loop/helper fixture is retained at 629/619 tokens and keeps its
-older execution provenance. Do not use generated Core as an authoring baseline.
+Read [the module guide](tests/modules/README.md) and its source-pinned evidence.
+Pure imports exclude named sums, resources, Core prototypes and generics.
+The existing bounded two-owner path remains available in its single-file profile;
+no new borrowing, cancellation or native-correctness proof is claimed.
 
-The authoring checkpoint is published at `010295b8`. Its later inferred private
-combiner treatment at `5486dd65` passes 84 reference /252 native observations per
-compiler on the same tools and oracle. It uses 506/497 client tokens, ratios
-0.657/0.640 against Core or 0.758/0.744 with provider setup. No compiler change
-or whole-agent saving is claimed. A six-token flat-match notation screen remains
-unimplemented. Next freeze the [bounded module cases](authoring/modules/README.md)
-for canonical identities, private/public lookup and dependency freshness before
-extending language admission. The optional Opus review exceeded its output limit
-without findings and is not a pending dependency. This follow-up passes 163 unit
-groups, unchanged paired checks and 212 atlas pages /36,498 local links.
+The strongest qualified handwritten Core resource control is now the Technical
+Director's checked-close helper: 638/638 tokens versus inferred Surface 506/497.
+Ratios are 0.793/0.779, or 0.862/0.852 including the provider. The minimum 0.50
+and whole-agent gates remain unmet. Count provenance is pinned separately from
+execution; all earlier baselines remain distinct records in the
+[authoring comparison](authoring/resources/nested/README.md).
 
-A later reviewed Core control at source/tools `511f8eab` also passes the complete
-42-case reference/native/grant/mutation replay. Its 740/745-token denominator
-makes the current inferred Surface ratios **0.684/0.667**, or **0.779/0.766** with
-provider setup. Preserve the earlier baseline and its ratios as historical
-comparisons. The next module corpus is frozen at `b5cb22cf`: 36 literal behavior
-cases and eleven source refusals. Imports are still unimplemented; start the
-loader/resolver against those cases and add filesystem/edit witnesses before
-claiming an admitted module profile.
-
-Continue checked contract reuse and factored copyable-outcome studies. Count
-cold setup and declared reuse independently. Preserve the existing public report
-or count its adapter; a product representation is not the same API by default.
-Retain the earlier scope-syntax negative result. Wider owning call shapes and the
-one-task FIFO progress hook retain separate limits in PLAN.md. Publish focused
-changes with a verified board receipt, then resume the next authorized slice.
+Next publish this cohesive checkpoint after spec/browser/atlas checks and a
+verified board receipt, then continue the [module reuse study](authoring/modules/README.md).
+Freeze one/two/eight-client complete-source and context retrieval expectations,
+retain flat Surface and idiomatic handwritten Core controls, and count all shared
+bodies. Use results to choose the next qualified named-outcome/resource module
+boundary. Do not stop at publication or wait for a new user prompt.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
