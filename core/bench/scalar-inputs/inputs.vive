@@ -69,3 +69,14 @@ proc windowed in span:bytes count:word out?:word ok = out err =
   call measure span[0,count] count count out ?
   return ok
 end
+
+private proc put_byte in data:mutbytes at:word value:word out?:word ok = out err =
+  bytes.store data at value ?
+  bytes.load out data at ?
+  return ok
+end
+
+proc byte_alias in data:mutbytes value:word out?:word ok = out err =
+  call put_byte data value value out ?
+  return ok
+end
