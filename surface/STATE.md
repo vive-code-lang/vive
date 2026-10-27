@@ -56,14 +56,20 @@ at `1c023dfd`. The original 33-case freeze remains intact; eleven later asymmetr
 peer holdouts at `39b56f0e` distinguish actual argument placement. Failed harness
 transport attempts and the interrupted main integration remain separately recorded.
 
-The paired D33/C32 references, all 236 unit groups and sixteen Chromium reader
-scenarios and the 227-page atlas pass. Publish and hand off the shared spec
-paths, then recount exact executed source and actual context exchanges against
-the strongest Core controls. Choose a
-further improvement from the remaining costs. The owner explicitly requires
-continuing beyond the visible 2.15x source result; whole-agent costs and broader
-language efficiency remain open. Product ABI remains unimplemented. Preserve
-all independent physical-owner oracles and previous evidence.
+Paired D33/C32 is published at `1a1f16bb`: all 236 unit groups, sixteen Chromium
+reader scenarios and the 227-page atlas pass. Shared spec paths are released to
+Core Organization for its later `val` edition. Accounting at `a495e95f` reproduces
+243/522 unique project tokens, but repeated cold retrieval loses at 1,048/832.
+Checked source/context replies cost 1.413/1.428x plain source reads across eight
+clients. Exact exchanges and all losses are retained in
+`docs/spec/results/surface-static-forwarding-counts.json`.
+
+Next screen repeated dependency retrieval and protocol overhead, giving Core and
+plain reads the same batching/reuse. Count any schema or teaching rather than
+hiding it. Choose the next bounded language improvement from these costs and
+independent behavior requirements. The owner requires continuing beyond the
+visible 2.15x source result; whole-agent efficiency and broader language work
+remain open. Product ABI remains unimplemented. Preserve every earlier oracle.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
 65 isolated one-entry cases pass 130 Reference /390 native observations per
