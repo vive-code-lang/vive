@@ -665,6 +665,21 @@ empty:
   return err
 end
 
+private proc set_side_try_clone<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set copy?:SetAlgebraSide<K>@set ok = copy err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map other:BTreeReadCursor<K,word>@map
+  ref.field map set map
+  unpack side inner
+  call btree_read_try_clone<K,word> map inner other else refused
+  pack copy other
+  pack side inner
+  drop map
+  return ok
+refused:
+  pack side inner
+  drop map
+  return err
+end
+
 # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
 # 7 is exhausted, 8/9 emit a single left endpoint, and 10 drains just the left.
@@ -782,6 +797,30 @@ proc btree_set_symmetric_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<
   set request 3
   call set_algebra_open<K> a b request cursor ?
   return ok
+end
+
+proc btree_set_algebra_try_clone<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b copy?:BTreeSetAlgebra<K>@a&b ok = copy err =
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b l:SetAlgebraSide<K>@a r:SetAlgebraSide<K>@b mode:word kind:word inactive:word
+  unpack cursor left right mode
+  eq mode 7 -> exhausted active
+exhausted:
+  set inactive 0
+  call set_side_open<K> a inactive l else refused
+  call set_side_open<K> b inactive r else bad_left
+  jump copied
+active:
+  call set_side_try_clone<K> a left l else refused
+  call set_side_try_clone<K> b right r else bad_left
+copied:
+  set kind mode
+  pack copy l r kind
+  pack cursor left right mode
+  return ok
+bad_left:
+  drop l
+refused:
+  pack cursor left right mode
+  return err
 end
 
 # Compare the pending residents without consuming either. 0/1/2 are the
