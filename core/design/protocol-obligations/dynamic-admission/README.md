@@ -6,6 +6,8 @@ The existing job checker takes formal resource positions. This experiment checks
 
 Two controls expose the need for freshness. Reusing a live resource ID puts the same ID in two workers, although both job templates pass local checking. Reusing live task slots overwrites their programs and the raw scheduler reaches its `leakedAtExit` fault. In the accepted two-grant example, two receivers use the same mailbox, one is cancelled, and each resource reaches cleanup and completion once. A separate example cancels the older sender after the younger one starts and leaves the younger sender’s resource intact.
 
+Local checking also admits a single worker that sends to mailbox 5, then waits on mailbox 6. Running that worker any number of times leaves its resource in mailbox 5 and produces no receipt. The accounting theorem holds throughout. A closed protocol needs an additional check that its sends and receives can meet. [Checked stranded program](Admission.lean)
+
 ## Native mailbox experiment
 
 Two calls to an ordinary Values driver run on pthreads. The first has already acquired a backing allocation and submitted a transaction when the second starts. They have distinct instance IDs, share request number 19 and use the stock one-word FIFO. The checked transaction library compares both fields before releasing the pending owner and making a receipt. The C adapter controls which worker reads next. Each worker records the actual word dequeued, the exported result and the allocation it releases. [Checked driver](route.vive) · [Transaction library](../../../examples/resource/transaction.vive) · [FIFO and allocator fixture](native.c)

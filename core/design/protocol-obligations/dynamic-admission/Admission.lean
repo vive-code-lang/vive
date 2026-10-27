@@ -212,6 +212,22 @@ theorem reused_task_fault :
     let reused := admit {admit empty handoff with nextTask := 0} handoff
     Concurrent.run reused.world [.run 0,.run 0] = .error .leakedAtExit := rfl
 
+private def unmatched : Transfer.Jobs 1 := [[.send 5 0,.receive 6 0,.release 0]]
+private def waiting := ((Concurrent.tick (admit empty unmatched).world (.run 0)).toOption.getD empty.world)
+private theorem waiting_tick : Concurrent.tick waiting (.run 0) = .ok waiting := rfl
+
+/-- Local checking admits a send to one mailbox followed by a receive from
+    another. Running the only worker repeatedly leaves the resource held. -/
+theorem checked_stranded (turns : Nat) :
+    Transfer.checkJobs unmatched = true ∧
+    Concurrent.tick (admit empty unmatched).world (.run 0) = .ok waiting ∧
+    waiting.bags (.mailbox 5) = [0] ∧ waiting.bags .finished = [] ∧
+    Concurrent.run waiting (List.replicate turns (.run 0)) = .ok waiting := by
+  refine ⟨rfl,rfl,rfl,rfl,?_⟩
+  induction turns with
+  | zero => rfl
+  | succ n ih => simp only [List.replicate_succ, Concurrent.run, waiting_tick, Except.bind, ih]
+
 end DynamicAdmission
 
 #print axioms DynamicAdmission.admit_valid
@@ -222,3 +238,4 @@ end DynamicAdmission
 #print axioms DynamicAdmission.old_cancel
 #print axioms DynamicAdmission.reused_id_invalid
 #print axioms DynamicAdmission.reused_task_fault
+#print axioms DynamicAdmission.checked_stranded
