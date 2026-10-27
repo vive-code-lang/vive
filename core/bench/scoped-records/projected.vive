@@ -1,0 +1,74 @@
+import storage
+
+private record Leaf data:word
+private record Boxes left:Leaf right:Leaf
+private record Position anchored Leaf value:word
+private record LeftPosition anchored Boxes via left inner:Position
+
+proc boxes_new in boxes?:Boxes ok boxes err -
+  locals left:Leaf right:Leaf a:word b:word
+  set a 10
+  set b 20
+  pack left a
+  pack right b
+  pack boxes left right
+  return ok
+end
+
+proc open_left in view:ref<Boxes> pos?:LeftPosition@view ok = pos err =
+  locals child:ref<Leaf> at:ref<word> value:word inner:Position@child
+  ref.field child view left
+  ref.field at child data
+  ref.word value at
+  drop at
+  pack inner value
+  pack pos inner
+  drop child
+  return ok
+end
+
+proc read_left in view:ref<Boxes> pos:LeftPosition@view value?:word ok view value err =
+  locals child:ref<Leaf> inner:Position@child
+  ref.field child view left
+  unpack pos inner
+  unpack inner value
+  drop child
+  return ok
+end
+
+# Ordinary reads can merge two different fields of the same view.
+private proc choose in view:ref<Boxes> side:word value?:word ok = value err =
+  locals child:ref<Leaf> at:ref<word>
+  eq side 0 -> left right
+left:
+  ref.field child view left
+  jump joined
+right:
+  ref.field child view right
+joined:
+  ref.field at child data
+  ref.word value at
+  drop at
+  drop child
+  return ok
+end
+
+proc projected_read in side:word out?:word ok = out err =
+  locals boxes:Boxes view:ref<Boxes> pos:LeftPosition@view left:word chosen:word
+  call boxes_new boxes ?
+  ref.local view boxes
+  call open_left view pos else bad
+  call choose view side chosen else bad_pos
+  call read_left view pos left else bad_pos
+  mul out left 100
+  add out out chosen
+  drop view
+  drop boxes
+  return ok
+bad_pos:
+  drop pos
+bad:
+  drop view
+  drop boxes
+  return err
+end

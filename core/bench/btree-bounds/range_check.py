@@ -12,11 +12,12 @@ import tempfile
 from check import CORE, HERE, NATIVE, MASK, build, keys
 
 
-def fold(h, key):
-    return (((h * 33 + key) * 33 + key) * 33 + (key ^ 90)) & MASK
+def fold(h, key, set_range):
+    h = (h * 33 + key) & MASK
+    return h if set_range else ((h * 33 + key) * 33 + (key ^ 90)) & MASK
 
 
-def oracle(c):
+def oracle(c, set_range=False):
     n, _, prune, lo, hi, flags, mask, limit, crash = c
     both = flags & 3 == 3
     if both and keys(n,prune) and (lo > hi or (lo == hi and flags & 12 == 12)):
@@ -32,8 +33,10 @@ def oracle(c):
             if crash == 1:
                 return 'fault', 0
             first = k
-        h = fold(h,k)
-    return 'ok', (fold(h,first) if first is not None else h)
+        h = fold(h,k,set_range)
+    if first is not None:
+        h = fold(h,first,set_range)
+    return 'ok', h
 
 
 def corpus():
@@ -65,9 +68,9 @@ def outputs(exe, inputs):
     return subprocess.check_output([exe],text=True,input=''.join(' '.join(map(str,c))+'\n' for c in inputs)).splitlines()
 
 
-def trace_histories(tmp,sanitize,directional,entry):
+def trace_histories(tmp,sanitize,directional,entry,set_range):
     exe = compile_range(tmp,sanitize,True,entry)
-    baseline = build(tmp,'build_only',sanitize,True)
+    baseline = build(tmp,'set_build_only' if set_range else 'build_only',sanitize,True)
     histories = 0
     for n,mode,prune in itertools.product((0,1,9,23,35),range(2),range(2)):
         count_line = outputs(baseline,[(n,mode,prune,0,0,-1)])[0].split()
@@ -76,7 +79,7 @@ def trace_histories(tmp,sanitize,directional,entry):
         for shape in range(3 if directional else 4):
             mask = (MASK if shape==2 else 0) if directional else 0xa35
             c = (n,mode,prune,0,MASK,shape,mask,4,0)
-            expected = oracle(c)[1]
+            expected = oracle(c,set_range)[1]
             denials = [-1,*range(builds+4)]
             base = outputs(baseline,[(n,mode,prune,0,0,d) for d in denials])
             normal = outputs(exe,[(*c,d) for d in denials])
@@ -98,16 +101,17 @@ def trace_histories(tmp,sanitize,directional,entry):
     return histories
 
 
-def check(sanitize,directional):
+def check(sanitize,directional,set_range):
     with tempfile.TemporaryDirectory() as dest:
         tmp=Path(dest);cs=corpus();rs=tmp/'rust'
-        entry='directional_history' if directional else 'range_history'
+        entry='set_range_history' if set_range else 'directional_history' if directional else 'range_history'
         if directional:
             cs=[(*c[:6],mask,*c[7:]) for c in cs if c[5]&3!=3
                 for mask in ((0,MASK) if c[5]&3==0 else ((0,) if c[5]&3==1 else (MASK,)))]
             cs=list(dict.fromkeys(cs))
-        subprocess.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'range_oracle.rs','-o',rs],check=True)
-        wants = list(map(oracle,cs))
+        cfg = ['--cfg','set_range'] if set_range else []
+        subprocess.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',*cfg,HERE/'range_oracle.rs','-o',rs],check=True)
+        wants = [oracle(c,set_range) for c in cs]
         native = outputs(compile_range(tmp,sanitize,False,entry),[(*c,-1) for c in cs])
         rust = outputs(rs,cs)
         empty_invalid = 0;ref_count = 0
@@ -121,13 +125,16 @@ def check(sanitize,directional):
                 if kind=='fault':assert ref.returncode and 'fault in value procedure' in ref.stderr
                 else:assert ref.returncode==0 and json.loads(ref.stdout)==dict(status='ok' if kind=='ok' else 'err',result=h if kind=='ok' else None),(c,ref.stdout,ref.stderr)
                 ref_count+=1
-        traces=trace_histories(tmp,sanitize,directional,entry)
-        print(f'{len(cs)} complete range histories matched sorted bindings and Rust BTreeMap, including {empty_invalid} '
+        traces=trace_histories(tmp,sanitize,directional,entry,set_range)
+        kind='BTreeSet' if set_range else 'BTreeMap'
+        print(f'{len(cs)} complete range histories matched sorted keys and Rust {kind}, including {empty_invalid} '
               f'otherwise-invalid bounds on empty trees; {ref_count} Reference; {traces} resource, refusal and retry traces')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--sanitize',action='store_true')
-    p.add_argument('--directional',action='store_true')
-    args=p.parse_args();check(args.sanitize,args.directional)
+    family=p.add_mutually_exclusive_group()
+    family.add_argument('--directional',action='store_true')
+    family.add_argument('--set',action='store_true')
+    args=p.parse_args();check(args.sanitize,args.directional,args.set)

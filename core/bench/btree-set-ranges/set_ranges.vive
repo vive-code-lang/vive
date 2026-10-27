@@ -1,0 +1,123 @@
+import ../../std/btree_set.vive
+
+# Consume exactly the interval, alternating ends only when requested.
+private proc walk in set:ref<BTreeSet<word>> range:BTreeSetRange<word>@set mixed:word h:word ok = err =
+  locals key:ref<word> value:word back:word
+  set back 0
+next:
+  eq back 0 -> front reverse
+front:
+  call btree_set_range_next<word> set range key -> read done
+reverse:
+  call btree_set_range_next_back<word> set range key -> read done
+read:
+  ref.word value key
+  drop key
+  mul h h 33
+  add h h value
+  xor back back mixed
+  jump next
+done:
+  return ok
+end
+
+private proc window in view:ref<BTreeSet<word>> lo:word hi:word mixed:word h:word ok = err =
+  locals lower:ref<word> upper:ref<word> ls:word us:word range:BTreeSetRange<word>@view
+  ref.local lower lo
+  ref.local upper hi
+  set ls 0
+  set us 1
+  call btree_set_range<word> view lower ls upper us range else refused
+  drop upper
+  drop lower
+  call walk view range mixed h else broken
+  drop range
+  return ok
+refused:
+  drop upper
+  drop lower
+  return err
+broken:
+  fault
+end
+
+proc set_ranges_run in n:word mode:word h?:word ok = h err =
+  locals set:BTreeSet<word> view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view i:word key:word cap:word size:word half:word odd:word mask:word lo:word hi:word width:word mixed:word passes:word
+  set cap 0
+  call btree_set_init<word> set cap ?
+  set i 0
+insert:
+  lt i n else built
+  shr half i 1
+  and odd i 1
+  eq odd 0 -> low high
+low:
+  set key half
+  jump put
+high:
+  sub key n half
+  sub key key 1
+put:
+  call btree_set_try_insert<word> set key else bad_set
+  add i i 1
+  jump insert
+built:
+  call btree_set_len<word> set size else bad_set
+  add h size 7
+  ref.local view set
+  eq mode 0 -> done select
+select:
+  lt mode 4 -> bounded full
+bounded:
+  eq mode 1 -> single wide
+single:
+  set width 1
+  jump schedule
+wide:
+  set width 16
+schedule:
+  eq mode 3 -> alternate forward
+alternate:
+  set mixed 1
+  jump windows
+forward:
+  set mixed 0
+windows:
+  sub mask n 1
+  set i 0
+query:
+  lt i n else done
+  mul lo i 4093
+  add lo lo 17
+  and lo lo mask
+  add hi lo width
+  call window view lo hi mixed h else bad_view
+  add i i 16
+  jump query
+full:
+  set mixed 1
+  eq mode 4 -> once many
+once:
+  set passes 1
+  jump all
+many:
+  set passes 16
+all:
+  call btree_set_range_all<word> view range else bad_view
+  call walk view range mixed h else broken
+  drop range
+  sub passes passes 1
+  eq passes 0 -> done all
+done:
+  drop view
+  drop set
+  return ok
+bad_view:
+  drop view
+  drop h
+bad_set:
+  drop set
+  return err
+broken:
+  fault
+end

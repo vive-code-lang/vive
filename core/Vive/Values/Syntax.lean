@@ -105,9 +105,11 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
-  let (anchor, tokens) ← match r.fields with
-    | "anchored" :: root :: fields => do pure (some (← resolve r.params root), fields)
-    | tokens => pure (none, tokens)
+  let (anchor, anchorField, tokens) ← match r.fields with
+    | "anchored" :: root :: "via" :: field :: fields =>
+      pure (some (← resolve r.params root), some (← identifier field), fields)
+    | "anchored" :: root :: fields => pure (some (← resolve r.params root), none, fields)
+    | tokens => pure (none, none, tokens)
   let mut fields := #[]
   let mut readable := #[]
   let mut markers : List String := []
@@ -126,7 +128,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
-           readableFields := readable.toList, anchor }
+           readableFields := readable.toList, anchor, anchorField }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then

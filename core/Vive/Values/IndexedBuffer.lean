@@ -61,6 +61,17 @@ theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
     obtain ⟨lo,hi,used,gap⟩ := scan_some found
     exact ⟨Or.inr ⟨lo,by omega,used⟩, fun j left right => gap j left (by omega)⟩
 
+/-- A word of occupancy bits, padded with zeros beyond the end of the storage. -/
+def occupiedMask (cells : Array (Option α)) (start : Nat) : UInt64 :=
+  let flags := List.ofFn (fun i : Fin 64 => cells[start + i.val]?.join.isSome)
+  UInt64.ofBitVec ((BitVec.ofBoolListLE flags).cast (by simp [flags]))
+
+theorem occupiedMask_bit (cells : Array (Option α)) (start : Nat) (i : Fin 64) :
+    (occupiedMask cells start).toBitVec.getLsbD i.val = cells[start + i.val]?.join.isSome := by
+  simp only [occupiedMask, UInt64.toBitVec_ofBitVec, BitVec.getLsbD_cast,
+    BitVec.getLsb_ofBoolListLE, List.getD_eq_getElem?_getD, List.getElem?_ofFn, dif_pos i.isLt,
+    Option.getD_some]
+
 /-- Grow the logical capacity with empty cells; the initialized prefix of a
     word owner and occupied sparse slots keep their original contents. -/
 def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=

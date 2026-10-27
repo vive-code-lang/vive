@@ -481,3 +481,167 @@ bad_closed:
 not_fused:
   fault
 end
+
+private proc fill_set in n:word mode:word prune:word tree?:BTreeSet<word> ok = tree err =
+  locals i:word rank:word key:word stored:word cap:word
+  set cap 4
+  call btree_set_init<word> tree cap ?
+  set i 0
+  set rank 0
+  set key 0
+insert:
+  lt i n else edit
+  call rank_at n mode i rank else bad
+  call bound_key n rank key else bad
+  call btree_set_try_insert<word> tree key else bad
+  set key 0
+  add i i 1
+  jump insert
+edit:
+  eq prune 0 -> done start
+start:
+  set i 1
+erase:
+  lt i n else refill
+  call bound_key n i key else bad
+  call btree_set_take<word> tree key stored else bad
+  drop stored
+  add i i 3
+  jump erase
+refill:
+  set i 1
+replace:
+  lt i n else done
+  mul key i 3
+  add key key 1
+  call btree_set_try_insert<word> tree key else bad
+  set key 0
+  add i i 6
+  jump replace
+done:
+  return ok
+bad:
+  drop tree
+  return err
+end
+
+proc set_build_only in n:word mode:word prune:word result?:word ok = result err =
+  locals tree:BTreeSet<word>
+  call fill_set n mode prune tree ?
+  drop tree
+  set result 0
+  return ok
+end
+
+private proc fold_set_key in key:ref<word> h:word ok = err =
+  locals k:word
+  ref.word k key
+  mul h h 33
+  add h h k
+  return ok
+end
+
+private proc open_set_range in view:ref<BTreeSet<word>> lo:word hi:word flags:word range?:BTreeSetRange<word>@view ok = range err =
+  locals a:ref<word> b:ref<word> kind:word ls:word us:word
+  ref.local a lo
+  ref.local b hi
+  and kind flags 3
+  shr ls flags 2
+  and ls ls 1
+  shr us flags 3
+  and us us 1
+  eq kind 0 -> all lower
+all:
+  call btree_set_range_all<word> view range -> ready bad
+lower:
+  eq kind 1 -> from upper
+from:
+  call btree_set_range_from<word> view a ls range -> ready bad
+upper:
+  eq kind 2 -> to between
+to:
+  call btree_set_range_to<word> view b us range -> ready bad
+between:
+  call btree_set_range<word> view a ls b us range -> ready bad
+ready:
+  drop b
+  drop a
+  return ok
+bad:
+  drop b
+  drop a
+  return err
+end
+
+private proc read_set_end in view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view i:word mask:word pair?:ref<word>@view ok = pair err =
+  locals bit:word
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> front back
+front:
+  call btree_set_range_next<word> view range pair ?
+  return ok
+back:
+  call btree_set_range_next_back<word> view range pair ?
+  return ok
+end
+
+proc set_range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+  locals tree:BTreeSet<word> view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view held:ref<word> pair:ref<word> i:word
+  call fill_set n mode prune tree ?
+  ref.local view tree
+  call open_set_range view lo hi flags range -> opened refused_range
+refused_range:
+  eq crash 2 else bad
+  call open_set_range view lo hi flags range -> opened bad
+opened:
+  set result 7
+  set i 0
+  eq limit 0 -> early first
+first:
+  call read_set_end view range i mask held -> got no_first
+got:
+  call fold_set_key held result else broken_first
+  eq crash 1 -> crash_held next
+crash_held:
+  fault
+next:
+  add i i 1
+  lt i limit else close
+  call read_set_end view range i mask pair -> read exhausted
+read:
+  call fold_set_key pair result else broken_pair
+  drop pair
+  jump next
+exhausted:
+  call btree_set_range_next_back<word> view range pair -> bad_back front_fused
+front_fused:
+  call btree_set_range_next<word> view range pair -> bad_back close
+close:
+  drop range
+  call fold_set_key held result else broken_closed
+  drop held
+  jump done
+no_first:
+  call btree_set_range_next_back<word> view range pair -> bad_first early
+early:
+  drop range
+done:
+  drop view
+  drop tree
+  return ok
+bad:
+  drop view
+  drop tree
+  return err
+broken_first:
+  fault
+broken_pair:
+  fault
+broken_closed:
+  fault
+bad_back:
+  fault
+bad_first:
+  fault
+end

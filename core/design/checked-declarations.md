@@ -16,6 +16,8 @@ The file query lists the entry module first and visits its imports depth first i
 
 A nominal's optional `anchor` gives the referent type of the shared view it requires. For example, `HostPosition` declares `HostRoot` as its anchor. On `host_position`, the output formal's `loanFrom` names `view`, the specific input that must remain live. Generic anchors retain their type parameters. The declaring module controls which fields callers may read. [Position declaration](../bench/scoped-records/host-boundary.vive)
 
+A private anchored record can wrap a position tied to a specific field of its shared view. For example, `private record LeftPosition anchored Boxes via left inner:Position` requires `inner` to be scoped to the type of `Boxes.left`. To pack or unpack it, the module must project that same field directly from the exact view. A different field of the same type cannot substitute. The external query exposes the outer anchor. A query from inside the declaring module also reports `anchorField` as `left`. [Two-field example](../bench/scoped-records/projected.vive)
+
 For the imported cursor library the resulting cursor formal has these values.
 
 | Procedure | Entry | Ok | Err |
