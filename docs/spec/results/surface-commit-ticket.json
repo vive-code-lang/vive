@@ -5848,5 +5848,5844 @@
     "No new language semantics; this composes existing S-OWNER-002/004.",
     "Custody, externally visible commitment and acknowledgement remain distinct.",
     "No token-efficiency, runtime-performance or general native-proof claim."
-  ]
+  ],
+  "post_merge_replay": {
+    "core_tools_built_from": "f84bb6c0f3ed44f0a781454aed18ba9e49b664ee",
+    "upstream_core_through": "3865a52f13944812582d75bc3cec7963529764d2",
+    "note": "Fresh Core build after the named-slot resolver merge; repeat all original cases, refusals and edits without changing expectations. Earlier evidence retains its original tool base.",
+    "runs": {
+      "clang": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "893aebb",
+        "generated_from_surface": true,
+        "reference": [
+          {
+            "strategy": "inline",
+            "id": "confirmed-release",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "confirmed-release-error-zero",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-not-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-already-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "explicit-resolution-confirms",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "resolution-unknown-and-release-error",
+            "observed": {
+              "words": [
+                3,
+                0,
+                9
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "known-success-never-polls",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "acquisition-error-zero",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-before-submit-aborts",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "abort-refusal-does-not-publish-trap",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-confirmation-releases",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-resolution-never-rolls-back",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-release-error-zero",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-submit-error-still-releases-ticket",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-poll-payload-retains-caller-custody",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "upper-confirmed-payload",
+            "observed": {
+              "words": [
+                0,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-acquisition-error-has-no-owner",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-upper-cause-not-a-value",
+            "observed": {
+              "words": [
+                1,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "checked-upper-value",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-public-bool-no-effects",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "confirmed-release",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "confirmed-release-error-zero",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-not-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-already-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "explicit-resolution-confirms",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "resolution-unknown-and-release-error",
+            "observed": {
+              "words": [
+                3,
+                0,
+                9
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "known-success-never-polls",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "acquisition-error-zero",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-before-submit-aborts",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "abort-refusal-does-not-publish-trap",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-confirmation-releases",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-resolution-never-rolls-back",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-release-error-zero",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-submit-error-still-releases-ticket",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-poll-payload-retains-caller-custody",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "upper-confirmed-payload",
+            "observed": {
+              "words": [
+                0,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-acquisition-error-has-no-owner",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-upper-cause-not-a-value",
+            "observed": {
+              "words": [
+                1,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "checked-upper-value",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-public-bool-no-effects",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          }
+        ],
+        "native": {
+          "inline-O0": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "inline-O2": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "inline-sanitized": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O0": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O2": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-sanitized": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ]
+        },
+        "rejections": [
+          {
+            "id": "consume-helper-ticket",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 21,
+              "column": 35
+            }
+          },
+          {
+            "id": "copy-helper-ticket",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner use requires an edit/take argument",
+              "line": 19,
+              "column": 11
+            }
+          },
+          {
+            "id": "abort-old-transaction-after-submit",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 39,
+              "column": 39
+            }
+          },
+          {
+            "id": "poll-after-ticket-release",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "helper owner is unavailable or already consumed",
+              "line": 40,
+              "column": 29
+            }
+          },
+          {
+            "id": "copy-owning-submission",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "acquisition requires a direct match with an owner binding",
+              "line": 37,
+              "column": 16
+            }
+          },
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "discard-unknown-zero",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Confirmed",
+              "value": 0,
+              "events": [
+                "begin:ok",
+                "submit:attempt",
+                "external:committed",
+                "submit:unknown:0",
+                "release:ok"
+              ],
+              "committed": true,
+              "aborts": 0,
+              "releases": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "release-resets-external-state",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Unknown",
+              "error": 0,
+              "events": [
+                "begin:ok",
+                "submit:attempt",
+                "external:committed",
+                "submit:unknown:0",
+                "release:ok"
+              ],
+              "committed": false,
+              "aborts": 0,
+              "releases": 1,
+              "live": 0
+            }
+          }
+        ],
+        "git_base": "f84bb6c0f3ed44f0a781454aed18ba9e49b664ee",
+        "compiler": "clang version 18.1.8",
+        "case_count": 20,
+        "limitations": [
+          "Controlled synchronous protocol provider; no real database/network recovery or crash durability.",
+          "Core occupancy and Surface custody do not prove external completion or provider identity.",
+          "Modeled Surface traps only; runtime faults, cancellation and general native correctness remain outside this check.",
+          "Existing S-OWNER-002/004 composition; no new parser/Core capability or token-efficiency acceptance."
+        ]
+      },
+      "gcc": {
+        "status": "passed",
+        "passed": true,
+        "freeze_commit": "893aebb",
+        "generated_from_surface": true,
+        "reference": [
+          {
+            "strategy": "inline",
+            "id": "confirmed-release",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "confirmed-release-error-zero",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-not-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-already-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "explicit-resolution-confirms",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "resolution-unknown-and-release-error",
+            "observed": {
+              "words": [
+                3,
+                0,
+                9
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "known-success-never-polls",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "acquisition-error-zero",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-before-submit-aborts",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "abort-refusal-does-not-publish-trap",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-confirmation-releases",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-resolution-never-rolls-back",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-release-error-zero",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-submit-error-still-releases-ticket",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-poll-payload-retains-caller-custody",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "upper-confirmed-payload",
+            "observed": {
+              "words": [
+                0,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-acquisition-error-has-no-owner",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "unknown-upper-cause-not-a-value",
+            "observed": {
+              "words": [
+                1,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "checked-upper-value",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "invalid-public-bool-no-effects",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "confirmed-release",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "confirmed-release-error-zero",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-not-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-already-committed",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "explicit-resolution-confirms",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "resolution-unknown-and-release-error",
+            "observed": {
+              "words": [
+                3,
+                0,
+                9
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "known-success-never-polls",
+            "observed": {
+              "words": [
+                0,
+                2,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "acquisition-error-zero",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-before-submit-aborts",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "abort-refusal-does-not-publish-trap",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                1,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-confirmation-releases",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-resolution-never-rolls-back",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-release-error-zero",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-submit-error-still-releases-ticket",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-poll-payload-retains-caller-custody",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                1,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "upper-confirmed-payload",
+            "observed": {
+              "words": [
+                0,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-acquisition-error-has-no-owner",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "unknown-upper-cause-not-a-value",
+            "observed": {
+              "words": [
+                1,
+                63,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "checked-upper-value",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                2,
+                1
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "invalid-public-bool-no-effects",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                0,
+                1
+              ],
+              "fault": null
+            }
+          }
+        ],
+        "native": {
+          "inline-O0": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "inline-O2": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "inline-sanitized": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O0": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O2": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ],
+          "shared-sanitized": [
+            {
+              "id": "confirmed-release",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "confirmed-release-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-not-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-already-committed",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 0,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "explicit-resolution-confirms",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:17",
+                  "external:committed",
+                  "poll:confirmed:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "resolution-unknown-and-release-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 9,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:0",
+                  "poll:unknown:0",
+                  "release:err:9"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "known-success-never-polls",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 2,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:2",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "begin:err:0"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-submit-aborts",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:ok"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "abort-refusal-does-not-publish-trap",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "abort:err:0"
+                ],
+                "committed": false,
+                "aborts": 1,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-confirmation-releases",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-resolution-never-rolls-back",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:7",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-release-error-zero",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:7",
+                  "release:err:0"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-submit-error-still-releases-ticket",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-poll-payload-retains-caller-custody",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "submit:unknown:0",
+                  "external:committed",
+                  "poll:confirmed:64",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "upper-confirmed-payload",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-acquisition-error-has-no-owner",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "begin:err:64"
+                ],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "unknown-upper-cause-not-a-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Unknown",
+                "error": 63,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:unknown:63",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "checked-upper-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Confirmed",
+                "value": 3,
+                "events": [
+                  "begin:ok",
+                  "submit:attempt",
+                  "external:committed",
+                  "submit:ack:3",
+                  "release:ok"
+                ],
+                "committed": true,
+                "aborts": 0,
+                "releases": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "invalid-public-bool-no-effects",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "committed": false,
+                "aborts": 0,
+                "releases": 0,
+                "live": 0
+              }
+            }
+          ]
+        },
+        "rejections": [
+          {
+            "id": "consume-helper-ticket",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 21,
+              "column": 35
+            }
+          },
+          {
+            "id": "copy-helper-ticket",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner use requires an edit/take argument",
+              "line": 19,
+              "column": 11
+            }
+          },
+          {
+            "id": "abort-old-transaction-after-submit",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 39,
+              "column": 39
+            }
+          },
+          {
+            "id": "poll-after-ticket-release",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "helper owner is unavailable or already consumed",
+              "line": 40,
+              "column": 29
+            }
+          },
+          {
+            "id": "copy-owning-submission",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "acquisition requires a direct match with an owner binding",
+              "line": 37,
+              "column": 16
+            }
+          },
+          {
+            "id": "inline-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "inline-wrong-grant",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-ungranted",
+            "stdout_empty": true
+          },
+          {
+            "id": "shared-wrong-grant",
+            "stdout_empty": true
+          }
+        ],
+        "controls": [
+          {
+            "id": "discard-unknown-zero",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Confirmed",
+              "value": 0,
+              "events": [
+                "begin:ok",
+                "submit:attempt",
+                "external:committed",
+                "submit:unknown:0",
+                "release:ok"
+              ],
+              "committed": true,
+              "aborts": 0,
+              "releases": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "release-resets-external-state",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Unknown",
+              "error": 0,
+              "events": [
+                "begin:ok",
+                "submit:attempt",
+                "external:committed",
+                "submit:unknown:0",
+                "release:ok"
+              ],
+              "committed": false,
+              "aborts": 0,
+              "releases": 1,
+              "live": 0
+            }
+          }
+        ],
+        "git_base": "f84bb6c0f3ed44f0a781454aed18ba9e49b664ee",
+        "compiler": "gcc (GCC) 14.2.1 20240910",
+        "case_count": 20,
+        "limitations": [
+          "Controlled synchronous protocol provider; no real database/network recovery or crash durability.",
+          "Core occupancy and Surface custody do not prove external completion or provider identity.",
+          "Modeled Surface traps only; runtime faults, cancellation and general native correctness remain outside this check.",
+          "Existing S-OWNER-002/004 composition; no new parser/Core capability or token-efficiency acceptance."
+        ]
+      }
+    }
+  }
 }
