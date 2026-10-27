@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,16 @@ bool vive_nested(uint64_t flow,uint64_t value,uint64_t*a,uint64_t*b,uint64_t*c,u
   (void)flow; return vive_bound(value,a,b,c,d);
 }
 '''
+
+
+def wrong_owner(source):
+    # Shared emission gives helpers their own slots. Mutate only the procedure
+    # that owns both acquisitions, never a same-spelled slot in another body.
+    bodies = [m for m in re.finditer(r'(?ms)^proc .*?^end$', source)
+              if re.search(r'\bcall open_inner ', m[0])]
+    assert len(bodies)==1, 'expected one acquiring procedure'
+    body = bodies[0]
+    return source[:body.start()]+control.wrong_owner(body[0])+source[body.end():]
 
 
 def main():
@@ -161,7 +172,7 @@ def main():
 
             label = 'wrong-owner-'+strategy
             original = out/f'alias-run-{strategy}.vive'; mutant = out/(label+'.vive')
-            mutant.write_text(control.wrong_owner(original.read_text()))
+            mutant.write_text(wrong_owner(original.read_text()))
             run(label+'-check',[CORE/'.lake/build/bin/vive','check',mutant])
             binary = native(label,mutant,'run',['-O2'])
             case = next(c for c in cases_for('run') if c['id']=='ordinary-0-distinct')
@@ -169,7 +180,7 @@ def main():
             assert observed['words']==[0,9,0,0] and observed['events'][2]=='read:inner:ok:9'
             assert observed['finalizations']==[1,1] and observed['live']==[False,False]
             original = out/f'alias-run-{strategy}-ordinary-0-distinct'/f'alias-run-{strategy}-ordinary-0-distinct.vive'
-            modeled = original.parent/(label+'.vive'); modeled.write_text(control.wrong_owner(original.read_text()))
+            modeled = original.parent/(label+'.vive'); modeled.write_text(wrong_owner(original.read_text()))
             run(label+'-model-check',[CORE/'.lake/build/bin/vive','check',modeled])
             ref = reference(label+'-reference',modeled,'run',case)
             assert ref==dict(inputs=case['inputs'],ok=True,words=[0,9,0,0],fault=None)
