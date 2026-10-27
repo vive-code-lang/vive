@@ -39,21 +39,54 @@ def cases():
             out = int.from_bytes(after[:8],"big" if name == "joined" else "little")
         yield name,original,mode,value,out,bytes(after)
 
-def check(core,cc,work):
-    rows = list(cases())
+def word_cases():
+    rng = random.Random(847)
+    for name,n,mode,value in itertools.product(("word_octet","word_field","word_bypass","word_call","word_24"),
+            (0,1,2,3,4,7,12),(0,1,2,3,MAX),(0,17,255,256,65535,65536,2**24-1,2**24,MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        out = value
+        if name == "word_24":
+            if value < 2**24:
+                if mode+3 > n:
+                    out = None
+                else:
+                    after[mode:mode+3] = value.to_bytes(3,"little")
+        elif not n:
+            out = None
+        else:
+            after[0] = 93
+            if name == "word_field" and value <= 65535:
+                if n < 3:
+                    out = None
+                else:
+                    after[1:3] = value.to_bytes(2,"big")
+            elif (name == "word_octet" and (value == 255 if mode == 0 else value <= 255) or
+                  name == "word_bypass" and (mode == 3 or value <= 255)):
+                if mode >= n or value > 255:
+                    out = None
+                else:
+                    after[mode] = value
+            elif name == "word_call":
+                out = None
+                if value <= 255 and mode == 1 and n >= 2:
+                    after[1] = out = 17
+        yield name,original,mode,value,out,bytes(after)
+
+def check(core,cc,work,source,rows):
     encode = lambda data: ",".join(map(str,data)) or "-"
     record = work/"cases"
     record.write_text("".join(f"{name} {encode(data)} {mode} {v} {out if out is not None else '-'} {encode(after)}\n"
                               for name,data,mode,v,out,after in rows))
-    subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",HERE/"fields.vive",record],cwd=core,check=True)
+    subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",source,record],cwd=core,check=True)
     calls = 0
     for name, group in itertools.groupby(rows,lambda row:row[0]):
-        source = work/(name+".c")
-        with source.open("w") as f:
-            subprocess.run([core/".lake/build/bin/nativeC","export",HERE/"fields.vive",name,"vive_probe"],
+        emitted = work/(name+".c")
+        with emitted.open("w") as f:
+            subprocess.run([core/".lake/build/bin/nativeC","export",source,name,"vive_probe"],
                            check=True,stdout=f)
         lib = work/(name+".so")
-        subprocess.run([cc,"-std=c11","-O2","-shared","-fPIC","-I",core/"runtime",source,"-o",lib],check=True)
+        subprocess.run([cc,"-std=c11","-O2","-shared","-fPIC","-I",core/"runtime",emitted,"-o",lib],check=True)
         fn = C.CDLL(str(lib)).vive_probe
         fn.argtypes = [C.c_void_p,C.c_size_t,C.c_uint64,C.c_uint64,C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
@@ -74,4 +107,5 @@ if __name__ == "__main__":
     ap.add_argument("--cc",default="cc")
     args=ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        check(args.core.resolve(),args.cc,Path(tmp))
+        for source,rows in (("fields.vive",cases()),("words.vive",word_cases())):
+            check(args.core.resolve(),args.cc,Path(tmp),HERE/source,list(rows))
