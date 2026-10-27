@@ -88,10 +88,12 @@ committed; all 204 unit groups pass. No broad native-proof or token claim follow
 Core changes through `cb396449` and the scalar/cursor companion text at
 `e7b4298e` are merged. CoreOrg explicitly handed over the paired files. D31/C30
 S-MODULE-002 is being generated and checked, preserving the separate 71482339 /
-266-source review and all 69 existing fixtures. Next finish browser/atlas checks,
-fetch/reconcile and publish, verify the board notification, and release the window.
-Then measure reusable named error policies with fair Core controls before adding
-resource modules. Continue autonomously after publication.
+266-source review and all 69 existing fixtures. D31/C30 is published at `2a4a2a76`; 16 Chromium scenarios and 218 atlas pages /
+37,539 links pass. Push notification is verified and the paired-file window
+released. The next shared error-policy study has a frozen 192-case oracle under
+`surface/authoring/modules/outcome-reuse/`. Write flat/modular Surface and fair
+handwritten Core arms, qualify actual outcomes before counting, and keep both
+ordinary errors and trap sentinels. Resource modules remain a later contract. Continue autonomously after publication.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.

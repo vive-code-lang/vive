@@ -293,8 +293,8 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Verify and publish paired D31/C30, then measure named-outcome reuse before resource-module design",
-    "published_checkpoint": "e6629e3654cff9951412509c55eda814fb9e8308",
+    "step": "Implement four independently qualified shared error-policy comparison arms",
+    "published_checkpoint": "2a4a2a761959a93347dd35eecb69ed5c909c89ca",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
       "204 Surface unit groups pass",
@@ -303,10 +303,11 @@
       "CoreOrg scalar/cursor documentation at e7b4298e preserved; review71482339 remains separate"
     ],
     "remaining": [
-      "Generate/check both specs and browser/atlas routes; publish focused commits and verify board receipt",
-      "Measure reuse of named error policies with equally capable flat/modular Core controls before widening resource composition"
+      "Freeze error-policy workload before source arms, preserve every ordinary cause and trap output",
+      "Qualify flat/modular Surface and handwritten Core; seek stronger Core controls before counting",
+      "Count all unique/shared source and exact context exchanges without claiming whole-agent success"
     ],
-    "paired_files": "Explicitly handed off by CoreOrg after public e7b4298e; release after D31 publication",
+    "paired_files": "Released after D31/C30 publication at2a4a2a76; coordinate before future paired edits",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -937,5 +938,12 @@
     "holdout_freeze": "53c5372d",
     "case_count_with_holdouts": 88,
     "spec_rule": "S-MODULE-002"
+  },
+  "named_outcome_reuse": {
+    "status": "protocol-and-literal-oracle-frozen-before-sources",
+    "protocol": "surface/authoring/modules/outcome-reuse/PROTOCOL.md",
+    "cases": "surface/authoring/modules/outcome-reuse/cases.json",
+    "case_count": 192,
+    "minimum_gate_established": false
   }
 }
