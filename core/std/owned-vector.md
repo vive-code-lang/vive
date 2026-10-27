@@ -20,11 +20,15 @@ proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
 | `vector_swap_remove<T> vec i item` | Moves the original resident out and fills its position with the last element. | An invalid index leaves the vector unchanged and the output vacant. |
 | `vector_exchange<T> vec i item` | Exchanges the caller's item with the resident at `i`. | Both remain in their original positions. |
 | `vector_swap<T> vec i j` | Exchanges two initialized elements. Equal indices leave the element in place. | An index outside the initialized prefix leaves the vector unchanged. |
+| `vector_truncate<T> vec length` | Keeps the first `length` elements and the original capacity. A length at or above the current size succeeds unchanged. | Every valid vector and length succeeds. |
+| `vector_clear<T> vec` | Disposes every element in forward order and keeps the allocation for refill. | Every valid vector succeeds. |
 | `vector_init<T> vec cap` | Creates an empty vector with the requested capacity. | `vec` stays vacant. |
 | `vector_push<T> vec item` | `vec` owns the item; the input slot is vacant. | The caller still owns the original item and the vector keeps its previous contents. |
 | `vector_pop<T> vec item` | Moves the last item into the vacant output slot. | The vector was empty; the output stays vacant. |
 | `vector_len<T> vec size` | Writes the length into a vacant word argument. | No failure for a live vector. |
 | `vector_drop<T> vec` | Destroys the remaining items, then releases the backing allocation. | No failure for a live vector. |
+
+Truncation and clear require elements that can be disposed of implicitly. For elements with outstanding obligations, a consuming iterator transfers each owner to the caller for explicit settlement. [Suffix ownership and timing checks](../bench/vector-truncate/README.md)
 
 A procedure declares live and vacant inputs (`item:T` and `item?:T`), and which arguments are live at each return. `pack` moves fields into a nominal record; `unpack` moves them back out. The checker checks generic bodies with `T` abstract, follows both edges of each fallible instruction, and rejects reusing a moved value, duplicating ownership through an aliased call, mismatched record types, or returning with an undisposed owned local. Two records with the same fields are still distinct types. An explicit `drop` destroys record fields in reverse declaration order and buffer elements from back to front.
 
