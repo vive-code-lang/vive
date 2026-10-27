@@ -23,6 +23,7 @@ roots = [
   "Vive.Values.SignedProductBounds",
   "Vive.Values.LowWordBounds",
   "Vive.Values.StripLoopBounds",
+  "Vive.Values.RepeatedStoreBounds",
   "Vive.Values.CursorClose",
   "Vive.Values.CursorVacancy",
   "Vive.Values.ResultRanges",

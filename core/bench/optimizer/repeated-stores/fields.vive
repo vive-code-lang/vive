@@ -1,0 +1,19 @@
+import storage
+
+# Expose the original partial-write state at the first refused field.
+proc fill in dst:mutbytes index:word count:word value:word status?:word cursor?:word left?:word ok = status cursor left err =
+repeat:
+  bytes.write dst index u16le value else short
+  add index index 2
+  sub count count 1
+  eq count 0 -> done repeat
+short:
+  set status 0
+  jump publish
+done:
+  set status 1
+publish:
+  set cursor index
+  set left count
+  return ok
+end
