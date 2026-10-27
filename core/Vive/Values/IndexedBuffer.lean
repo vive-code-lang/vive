@@ -2,6 +2,65 @@ import Std
 
 namespace Vive.Values.IndexedBuffer
 
+/-- Look only at the next `count` positions. -/
+private def scan (used : Nat → Bool) (start : Nat) : Nat → Option Nat
+  | 0 => none
+  | n+1 => if used start then some start else scan used (start+1) n
+
+private theorem scan_some {used : Nat → Bool} {start count found : Nat}
+    (h : scan used start count = some found) :
+    start ≤ found ∧ found < start+count ∧ used found = true ∧
+      ∀ j, start ≤ j → j < found → used j = false := by
+  induction count generalizing start with
+  | zero => simp [scan] at h
+  | succ count ih =>
+    cases first : used start with
+    | true =>
+      simp [scan, first] at h
+      subst found
+      exact ⟨by omega, by omega, first, fun j lo hi => by omega⟩
+    | false =>
+      simp [scan, first] at h
+      obtain ⟨lo, hi, yes, gap⟩ := ih h
+      refine ⟨by omega, by omega, yes, ?_⟩
+      intro j left right
+      by_cases atStart : j = start
+      · simpa [atStart] using first
+      · exact gap j (by omega) right
+
+private theorem scan_none {used : Nat → Bool} {start count : Nat}
+    (h : scan used start count = none) :
+    ∀ j, start ≤ j → j < start+count → used j = false := by
+  induction count generalizing start with
+  | zero => intros; omega
+  | succ count ih =>
+    cases first : used start with
+    | true => simp [scan, first] at h
+    | false =>
+      simp [scan, first] at h
+      intro j lo hi
+      by_cases atStart : j = start
+      · simpa [atStart] using first
+      · exact ih h j (by omega) (by omega)
+
+/-- Return the first occupied slot in [start, limit), or limit if none exists. -/
+def findOccupied (cells : Array (Option α)) (start limit : Nat) : Nat :=
+  (scan (fun i => cells[i]?.join.isSome) start (min limit cells.size - start)).getD limit
+
+theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
+    let i := findOccupied cells start limit
+    (i = limit ∨ (start ≤ i ∧ i < min limit cells.size ∧ cells[i]?.join.isSome)) ∧
+    ∀ j, start ≤ j → j < min i cells.size → cells[j]?.join.isSome = false := by
+  unfold findOccupied
+  cases found : scan (fun k => cells[k]?.join.isSome) start (min limit cells.size - start) with
+  | none =>
+    simp only [Option.getD_none]
+    exact ⟨Or.inl (by trivial), fun j lo hi => scan_none found j lo (by omega)⟩
+  | some i =>
+    simp only [Option.getD_some]
+    obtain ⟨lo,hi,used,gap⟩ := scan_some found
+    exact ⟨Or.inr ⟨lo,by omega,used⟩, fun j left right => gap j left (by omega)⟩
+
 /-- Grow the logical capacity with empty cells; the initialized prefix of a
     word owner and occupied sparse slots keep their original contents. -/
 def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=
