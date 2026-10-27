@@ -1,0 +1,64 @@
+--- a/crates/query/src/runner/mutation.rs
++++ b/crates/query/src/runner/mutation.rs
+@@ -369,8 +369,20 @@
+         // Build document mapping from requested fields
+         let mapping = self.build_mutation_mapping(mutation)?;
+ 
+-        // Resolve filter to doc_ids if filter is provided without doc_ids
+-        let resolved_doc_ids = self.resolve_filter_to_doc_ids(mutation, fetcher).await?;
++        // An unconstrained protected write still needs an explicit target set:
++        // the mutation plan may only visit documents authorized below.
++        let resolved_doc_ids = if collection.policy.is_some()
++            && mutation.doc_ids.is_none()
++            && mutation.filter.is_none()
++            && matches!(mutation.mutation_type, MutationType::Update | MutationType::Delete)
++        {
++            let docs = fetcher
++                .get_all_projected(&mutation.collection_name, &Default::default())
++                .await?;
++            Some(docs.iter().filter_map(|doc| doc.id().map(ToString::to_string)).collect())
++        } else {
++            self.resolve_filter_to_doc_ids(mutation, fetcher).await?
++        };
+ 
+         // Get doc_ids for permission checking (UPDATE/DELETE need this)
+         let doc_ids_for_check = resolved_doc_ids
+--- a/crates/db/tests/access/external_registration.rs
++++ b/crates/db/tests/access/external_registration.rs
+@@ -237,6 +237,36 @@
+ }
+ 
+ #[test]
++fn unfiltered_transaction_writes_only_change_the_callers_documents() {
++    workers::block_on(async {
++        let store = Arc::new(RegolithStore::in_memory().unwrap());
++        let acp = gate(&RemoteAcp::new(), store.clone());
++        let node = node(store, acp, true).await;
++        create_in_txn(&node.runner, alice(), "Alice's document").await;
++        create_in_txn(&node.runner, bob(), "Bob's document").await;
++
++        for (mutation, alices_documents) in [
++            (
++                r#"mutation { update_Users(input: {name: "updated"}) { name } }"#,
++                vec!["updated"],
++            ),
++            ("mutation { delete_Users { name } }", vec![]),
++        ] {
++            let handle = node.runner.begin_txn(false).await.unwrap();
++            let response = node.runner
++                .execute_in_txn(request(mutation, Some(alice())), &handle)
++                .await;
++            assert!(!response.has_errors(), "{:?}", response.errors);
++            node.runner.commit_txn(&handle).await.unwrap();
++
++            assert_eq!(readable(&node.runner, Some(alice())).await, alices_documents);
++            assert_eq!(readable(&node.runner, Some(bob())).await, ["Bob's document"]);
++        }
++    })
++    .unwrap()
++}
++
++#[test]
+ fn an_upsert_that_updates_a_public_document_never_registers_its_caller() {
+     workers::block_on(async {
+     let store = Arc::new(RegolithStore::in_memory().unwrap());
