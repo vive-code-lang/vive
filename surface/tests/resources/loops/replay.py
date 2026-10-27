@@ -49,6 +49,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake',required=True);parser.add_argument('--cc',default='clang')
     parser.add_argument('--artifacts',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
+    parser.add_argument('--require-clean-source',action='store_true')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
@@ -78,8 +79,18 @@ def main():
     def inputs(case):
         p=case['provider'];data=p['bytes']
         return [*case['inputs'],*(int(p[k]) for k in ('open_refused','open_code','read_error_at','read_code','close_refused','close_code')),len(data),*(data+[0]*(3-len(data)))]
+    def source_state():
+        def git(*args):
+            return subprocess.check_output(['git',*args],cwd=ROOT,text=True).strip()
+        clean=subprocess.run(['git','diff','--quiet','HEAD','--'],cwd=ROOT).returncode
+        assert clean in (0,1), 'cannot inspect tracked source state'
+        return dict(commit=git('rev-parse','HEAD'),tree=git('rev-parse','HEAD^{tree}'),tracked_clean=clean==0)
     save()
     try:
+        report['source_state_start']=source_state()
+        report['require_clean_source']=args.require_clean_source
+        if args.require_clean_source:
+            assert report['source_state_start']['tracked_clean'], 'committed replay requires clean tracked source'
         report.update(git_base=run('git',['git','rev-parse','HEAD']).stdout.strip(),
                       compiler=run('cc',[cc,'--version']).stdout.splitlines()[0])
         for case in refusals:
@@ -124,6 +135,9 @@ def main():
         assert observed!=case['expected'] and observed['value']==5
         assert observed['events']==case['expected']['events'] and observed['finalizations']==1 and observed['live']==0
         report['controls'].append(dict(id='include-value-after-break',admitted=True,detected=True,observed=observed))
+        report['source_state_end']=source_state()
+        if args.require_clean_source:
+            assert report['source_state_start']==report['source_state_end'], 'tracked source changed during replay'
         report.update(status='passed',passed=True,case_count=len(cases),limitations=[
             'One retained synchronous owner; no acquisitions within loops, owner replacement, loans or cancellation.',
             'Reference read-position model and native temporary-file observer are separate finite evidence.',
