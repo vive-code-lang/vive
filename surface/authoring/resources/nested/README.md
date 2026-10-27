@@ -80,3 +80,32 @@ python3 surface/tests/resources/nested/replay.py --minimal --require-clean-sourc
 Build Core's `vive`, `nativeC` and `Vive.Values.Declarations` at the recorded
 revision first. Keep tracked source and HEAD unchanged during each replay.
 Use fresh artifact paths; a missing stage or interrupted report never passes.
+
+
+## Existing inference follow-up
+
+`inferred.vive` removes the three private parameter annotations from `combine`.
+The already implemented exact monomorphic inference recovers them from calls;
+public domains, prototypes and return contracts remain explicit. Source
+`5486dd65`, with the same `cd6136a1` tools, passes 84 reference /252 native
+observations per compiler, both call strategies, all original refusals and the
+admitted wrong-owner control. No compiler implementation changed.
+
+Complete client source falls by 18 tokens to **506/497**. Against the same Core
+control, ratios are **0.657/0.640**, or **0.758/0.744** including the provider.
+The minimum 2x gate still fails. This is a later treatment of the visible task;
+it does not overwrite the explicit client's counts or evidence.
+
+[Behavior record](../../../../docs/spec/results/surface-nested-inferred.json),
+[source counts](../../../../docs/spec/results/surface-nested-inferred-source.json).
+Run the replay above with `--inferred` instead of `--minimal`; run `count.py`
+with `--inferred` to include this separately qualified treatment.
+
+A [flat multi-scrutinee sketch](flat-match.txt) would save only six more tokens
+in this example. It is **unimplemented and unexecuted**; its grammar,
+exhaustiveness, evaluation order and compiler cost have not been qualified.
+[The source screen](../../../../docs/spec/results/surface-flat-match-screen.json)
+is reproducible with `screen.py --output /tmp/vive-match-screen.json`. Keep the
+existing syntax while [reusable module contracts](../../modules/README.md) receive
+independent acceptance cases. This single screen does not rule out a larger
+benefit from multi-scrutinee matching on other workloads.

@@ -45,6 +45,17 @@ still misses the minimum 2x gate; whole-agent costs remain unmeasured. The
 original dead-loop/helper fixture is retained at 629/619 tokens and keeps its
 older execution provenance. Do not use generated Core as an authoring baseline.
 
+The authoring checkpoint is published at `010295b8`. Its later inferred private
+combiner treatment at `5486dd65` passes 84 reference /252 native observations per
+compiler on the same tools and oracle. It uses 506/497 client tokens, ratios
+0.657/0.640 against Core or 0.758/0.744 with provider setup. No compiler change
+or whole-agent saving is claimed. A six-token flat-match notation screen remains
+unimplemented. Next freeze the [bounded module cases](authoring/modules/README.md)
+for canonical identities, private/public lookup and dependency freshness before
+extending language admission. The optional Opus review exceeded its output limit
+without findings and is not a pending dependency. This follow-up passes 163 unit
+groups, unchanged paired checks and 212 atlas pages /36,498 local links.
+
 Continue checked contract reuse and factored copyable-outcome studies. Count
 cold setup and declared reuse independently. Preserve the existing public report
 or count its adapter; a product representation is not the same API by default.

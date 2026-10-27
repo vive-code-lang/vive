@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "nested-authoring-qualified",
+  "phase": "nested-inference-qualified-module-cases-next",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -288,32 +288,31 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/authoring/resources/nested/",
-      "surface/tests/resources/nested/replay.py",
+      "surface/authoring/modules/",
       "Surface recovery checkpoint"
     ],
-    "step": "Publish qualified authoring comparison; screen contract reuse and factored outcomes",
-    "published_checkpoint": "308c5385d16b9c8713e54db8535dfed7fb34c508",
+    "step": "Publish inferred authoring follow-up; freeze independent bounded module cases",
+    "published_checkpoint": "010295b8f5588198fa04d388cbb836fead22e539",
     "core_tools_built_from": "cd6136a1edb4cfc7ec5396dd2d34945a11c6181a",
     "verified_this_checkpoint": [
-      "Per compiler: hand-Core 42 Reference /126 native; minimal Surface 84 /252, both strategies, O0/O2/sanitizers",
-      "Exact frozen values, events, finalizations, liveness, trust refusals and admitted wrong-owner control; original twelve Surface source refusals",
-      "Two initial Core mutation-harness import failures remain incomplete records",
-      "Exact counted source is checked against qualified Git revisions; 524/515 versus Core 770/776, provider-inclusive ratios 0.774/0.761",
-      "162 unit groups, unchanged D29/C28 paired checks and atlas 211 pages /36324 local links pass"
+      "Per compiler: inferred Surface 84 Reference /252 native, both strategies, O0/O2/sanitizers, all twelve source refusals, four trust refusals and admitted wrong-owner control",
+      "Existing private inference removes 18 tokens: source506/497, provider-inclusive ratios0.758/0.744; no compiler semantics changed",
+      "Flat-match notation screen saves six tokens; unimplemented/unexecuted and not prioritized",
+      "163 unit groups, unchanged D29/C28 checks and atlas 212 pages /36498 links pass; initial .txt atlas link failure corrected"
     ],
     "remaining": [
-      "Publish focused evidence/guides with verified board receipt",
-      "Screen checked reusable contracts and factored copyable outcomes; preserve nominal identity, privacy, unchanged report or counted adapter",
-      "Freeze independent accepted/refused cases before extending language admission"
+      "Publish focused follow-up with verified board receipt",
+      "Freeze bounded domain/pure-helper module behavior, visibility, nominal identity and source-freshness tests before implementation",
+      "Preserve exact public contracts and count complete setup; broader resource modules and product reports remain separate"
     ],
     "paired_files": "D29/C28 files released; this checkpoint supplements existing semantics without changing either spec or manifest.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "ca4136fa (Core); 3a22887f (minimal Surface)",
+    "source_freeze_commit": "4618864b",
     "implementation_commits": [
       "f03bcca",
       "c21cbb8"
     ],
-    "qualified_surface_source": "67dceb80",
+    "qualified_surface_source": "5486dd65375c965806dc0968ed89a83ddffc5fe7",
     "later_upstream_review": "Preserved Core return-checker traversal change 2a405410; rebuilt native and reference tools at cd6136a1 before all current qualification."
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -796,5 +795,28 @@
     ],
     "minimum_gate_established": false,
     "whole_agent_cost": "unmeasured"
+  },
+  "nested_inferred": {
+    "status": "qualified-finite-development-task",
+    "source": "5486dd65375c965806dc0968ed89a83ddffc5fe7",
+    "core_tools_built_from": "cd6136a1edb4cfc7ec5396dd2d34945a11c6181a",
+    "evidence": "docs/spec/results/surface-nested-inferred.json",
+    "counts": "docs/spec/results/surface-nested-inferred-source.json",
+    "client_ratios": [
+      0.6571428571428571,
+      0.6404639175257731
+    ],
+    "provider_inclusive_ratios": [
+      0.7575757575757576,
+      0.7442713107241063
+    ],
+    "minimum_gate_established": false,
+    "whole_agent_cost": "unmeasured"
+  },
+  "module_experiment": {
+    "status": "planned-not-implemented",
+    "plan": "surface/authoring/modules/README.md",
+    "first_scope": "domains and pure scalar/Result helpers",
+    "resource_exports": "deferred pending nominal and authority mapping"
   }
 }

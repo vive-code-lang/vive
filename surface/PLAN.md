@@ -382,6 +382,12 @@ refused acquisition and modeled-trap behavior. Do not infer a 2x win from wider
 expressiveness or generated Core verbosity. General `using`, cancellation,
 borrowed graphs and broader RP profiles still need their own contracts and gates.
 
+The existing private-inference follow-up reduces the client to 506/497 tokens,
+with unchanged behavior; provider-inclusive ratios remain 0.758/0.744. A flat
+match sketch saves only six more tokens and remains unimplemented. Continue the
+[bounded reusable-module experiment](authoring/modules/README.md), beginning with
+independent domains and pure scalar/Result helpers before resource exports.
+
 Before adding imports, define canonical nominal identity, qualification/aliases,
 public/private visibility, dependency-sensitive summaries/edits, diagnostic source
 paths and a bounded loading/inference budget. Textual inclusion is not module
