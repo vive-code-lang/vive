@@ -3,7 +3,11 @@ import storage
 private record Pair left:word right:word
 
 private proc relation in view:ref<Pair> bias:word other:word out?:word ok = out err =
-  locals x:ref<word> y:ref<word> value:word order:word equal:word same:word
+  locals x:ref<word> y:ref<word> value:word order:word equal:word same:word saved:word address:ref<word> offset:word
+  set saved bias
+  ref.local address saved
+  ref.word offset address
+  drop address
   ref.field x view left
   ref.field y view right
   ref.word value x
@@ -18,7 +22,7 @@ result:
   add out out equal
   add out out same
   add out out value
-  add out out bias
+  add out out offset
   add out out other
   return ok
 refused:
@@ -41,4 +45,18 @@ bad:
   drop view
   drop pair
   return err
+end
+
+private proc read_capacity in data:buffer<word> value:word ok = err =
+  buffer.capacity value data
+  return ok
+end
+
+proc capacity_write in value:word out?:word ok = out err =
+  locals data:buffer<word>
+  buffer.init data 5 ?
+  call read_capacity data value -> done done
+done: drop data
+  set out value
+  return ok
 end
