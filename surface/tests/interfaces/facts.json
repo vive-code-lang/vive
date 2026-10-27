@@ -3,26 +3,48 @@
   "status": "independent-expectations-before-query-adapter",
   "source": "client.vive",
   "context": "importing client module",
-  "description": "Semantic expectations, not a proposed Core query wire schema. Slot tuples are name, resolved type, entry, ok, err, loan source. Procedure and slot order follow declarations. Opaque type identity remains visible without exposing its fields.",
+  "description": "Semantic expectations, not a proposed Core query wire schema. Slot tuples are name, resolved type, entry, ok, err, loan source. Procedure order follows Core loader order; slots retain formal declaration order. Opaque type identity remains visible without exposing its fields.",
   "types": [
-    {"name":"Secret", "kind":"record", "opaque":true, "fields_exposed":false},
-    {"name":"Ticket", "kind":"resource", "opaque":true, "fields_exposed":false}
+    {"name":"Secret","kind":"record","opaque":true,"fields_exposed":false},
+    {"name":"Ticket","kind":"resource","opaque":true,"fields_exposed":false}
   ],
   "procedures": [
-    {"name":"issue", "slots":[["value","word",true,true,true,null],["ticket","Ticket",false,true,false,null]]},
-    {"name":"consume", "slots":[["ticket","Ticket",true,false,false,null],["failed","word",true,true,true,null],["error","word",false,false,true,null]]},
-    {"name":"try_consume", "slots":[["ticket","Ticket",true,false,true,null],["refused","word",true,true,true,null]]},
-    {"name":"secret", "slots":[["value","word",true,true,true,null],["result","Secret",false,true,false,null]]},
-    {"name":"secret_field", "slots":[["data","ref<Secret>",true,true,true,null],["field","ref<word>",false,true,false,"data"]]},
-    {"name":"other_probe", "slots":[["value","word",true,true,true,null]]},
-    {"name":"client", "slots":[["value","word",true,true,true,null]]}
+    {"name":"client","slots":[["value","word",true,true,true,null]]},
+    {"name":"issue","slots":[["value","word",true,true,true,null],["ticket","Ticket",false,true,false,null]]},
+    {"name":"consume","slots":[["ticket","Ticket",true,false,false,null],["failed","word",true,true,true,null],["error","word",false,false,true,null]]},
+    {"name":"try_consume","slots":[["ticket","Ticket",true,false,true,null],["refused","word",true,true,true,null]]},
+    {"name":"secret","slots":[["value","word",true,true,true,null],["result","Secret",false,true,false,null]]},
+    {"name":"secret_field","slots":[["data","ref<Secret>",true,true,true,null],["field","ref<word>",false,true,false,"data"]]},
+    {"name":"other_probe","slots":[["value","word",true,true,true,null]]}
   ],
-  "hidden_procedures": ["provider.vive::helper", "other.vive::helper"],
-  "invalid_source": {"path":"invalid.vive", "required_failure":"ticket must be vacant", "usable_query_result":false},
+  "hidden_procedures": [
+    "provider.vive::helper",
+    "other.vive::helper"
+  ],
+  "invalid_source": {
+    "path": "invalid.vive",
+    "required_failure": "ticket must be vacant",
+    "usable_query_result": false
+  },
   "limits": [
     "Query normalization and query execution have not run for these expectations yet",
     "The observer context is the importing client; declaring modules retain their own access",
     "Ordinary exit occupancy and loan identity do not establish cancellation, protocol completion or native foreign behavior",
     "These fixtures do not implement Surface imports, loan values or resource cleanup"
-  ]
+  ],
+  "order_correction": {
+    "original_freeze_commit": "bfe19d53ce5cf5d8938a88480558fb4eb90ea5bc",
+    "original_procedure_order": [
+      "issue",
+      "consume",
+      "try_consume",
+      "secret",
+      "secret_field",
+      "other_probe",
+      "client"
+    ],
+    "corrected_policy": "Entry module first; depth-first first-visit imports in source order; textual declaration order within each module",
+    "basis": "Core director review of the existing loader order, published with feaf33a6 and paired draft.17/contract16",
+    "unchanged": "All formal tuples, nominal identity/opacity, hidden procedures and invalid-program expectation"
+  }
 }
