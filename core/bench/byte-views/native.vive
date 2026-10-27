@@ -53,3 +53,25 @@ discard:
 refused:
   return err
 end
+
+proc guarded_byte in src:bytes pos:word value?:word ok = value err =
+  locals n:word
+  bytes.len n src
+  lt pos n -> read absent
+read: bytes.load value src pos ?
+  return ok
+absent: set value 0
+  return ok
+end
+
+proc shared_refusal in src:bytes pos:word other:word value?:word ok = value err =
+  locals n:word first:word
+  bytes.len n src
+  lt pos n -> read absent
+read: bytes.load first src pos ?
+  bytes.load value src other ?
+  add value value first
+  return ok
+absent: set value 0
+  return ok
+end
