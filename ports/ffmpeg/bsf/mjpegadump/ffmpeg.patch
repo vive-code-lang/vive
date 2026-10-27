@@ -1,0 +1,30 @@
+--- a/configure
++++ b/configure
+@@ -333,1 +333,2 @@
++  --enable-libvive-mjpegadump write QuickTime MJPEG-A packet headers in checked Vive [no]
+   --enable-openal          enable OpenAL 1.1 capture support [no]
+@@ -2117,1 +2118,2 @@
++    libvive_mjpegadump
+     openal
+@@ -7464,1 +7466,3 @@
++enabled libvive_mjpegadump && { require libvive_mjpegadump mjpega_vive.h vive_mjpega_plan -lvive_mjpegadump;
++                               avcodec_extralibs="$avcodec_extralibs libvive_mjpegadump_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/bsf/mjpega_dump_header.c
++++ b/libavcodec/bsf/mjpega_dump_header.c
+@@ -32,4 +32,8 @@
+ 
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_MJPEGADUMP
++#include "mjpegadump_adapter.h"
++#else
+ static int mjpega_dump_header(AVBSFContext *ctx, AVPacket *out)
+ {
+@@ -98,4 +102,6 @@
+ }
+ 
++#endif
++
+ static const enum AVCodecID codec_ids[] = {
+     AV_CODEC_ID_MJPEG, AV_CODEC_ID_NONE,

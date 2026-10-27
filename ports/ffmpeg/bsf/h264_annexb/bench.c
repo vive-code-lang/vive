@@ -7,6 +7,19 @@
 #include "libavformat/avformat.h"
 #include "libavutil/mem.h"
 
+#ifndef FILTER_NAME
+#if defined(ANNEXB_TEST_VVC)
+#define FILTER_CODEC AV_CODEC_ID_VVC
+#define FILTER_NAME "vvc_mp4toannexb"
+#elif defined(ANNEXB_TEST_HEVC)
+#define FILTER_CODEC AV_CODEC_ID_HEVC
+#define FILTER_NAME "hevc_mp4toannexb"
+#else
+#define FILTER_CODEC AV_CODEC_ID_H264
+#define FILTER_NAME "h264_mp4toannexb"
+#endif
+#endif
+
 static uint64_t clock_ns(void)
 {
     struct timespec now;
@@ -25,7 +38,7 @@ int main(int argc, char **argv)
         return 2;
     int video = -1;
     for (unsigned i = 0; i < format->nb_streams; ++i) {
-        if (format->streams[i]->codecpar->codec_id == AV_CODEC_ID_H264) {
+        if (format->streams[i]->codecpar->codec_id == FILTER_CODEC) {
             video = i;
             break;
         }
@@ -33,7 +46,7 @@ int main(int argc, char **argv)
     if (video < 0)
         return 2;
     AVBSFContext *filter = NULL;
-    if (av_bsf_alloc(av_bsf_get_by_name("h264_mp4toannexb"), &filter) < 0)
+    if (av_bsf_alloc(av_bsf_get_by_name(FILTER_NAME), &filter) < 0)
         return 2;
     AVStream *st = format->streams[video];
     filter->time_base_in = st->time_base;

@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 22,
-  "core_reviewed_commit": "5408bbe7332372f7794ffa0bd8f4d7100d5866f7",
+  "core_reviewed_commit": "907f86fc31419987f1704a661ccfbb053027a45a",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -226,7 +226,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",

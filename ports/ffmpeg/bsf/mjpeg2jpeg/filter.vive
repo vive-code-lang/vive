@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+
+resource JfifInput handle:word
+resource JfifOutput handle:word
+
+private foreign trusted nounwind proc fetch c ff_vive_jfif_fetch in job:word raw?:word error?:word ok = raw err = error
+private foreign trusted nounwind proc shape c ff_vive_jfif_shape in job:word skip?:word size?:word reason?:word ok = skip size reason err =
+private foreign trusted nounwind proc reserve c ff_vive_jfif_reserve in job:word size:word raw?:word error?:word ok = raw err = error
+private foreign trusted nounwind proc write c ff_vive_jfif_write in job:word skip:word ok = err =
+private foreign trusted nounwind proc copy_props c ff_vive_jfif_props in job:word error?:word ok = err = error
+private foreign trusted nounwind proc free_input c ff_vive_jfif_free in raw:word ok = err =
+private foreign trusted nounwind proc unref_output c ff_vive_jfif_unref in raw:word ok = err =
+private foreign trusted nounwind proc log_invalid c ff_vive_jfif_log in job:word reason:word ok = err =
+
+private proc free in item:JfifInput ok - err -
+  locals raw:word
+  unpack item raw
+  call free_input raw ?
+  return ok
+end
+
+private proc discard in item:JfifOutput ok - err -
+  locals raw:word
+  unpack item raw
+  call unref_output raw ?
+  return ok
+end
+
+proc jfif_filter in job:word status?:word ok = status err =
+  locals input:JfifInput output:JfifOutput raw?:word skip?:word size?:word reason?:word
+  call fetch job raw status -> received done
+received: pack input raw
+  call shape job skip size reason -> valid invalid
+valid: eq reason 0 -> allocate log
+log: call log_invalid job reason -> invalid invalid
+invalid: sub status 0 1094995529
+  call unref_output job -> release release
+allocate: call reserve job size raw status -> reserved release
+reserved: pack output raw
+  call write job skip -> copy inconsistent
+copy: call copy_props job status -> publish failed
+inconsistent: sub status 0 1094995529
+failed: call discard output -> release release
+publish: unpack output raw
+  drop raw
+  set status 0
+release: call free input -> done done
+done: return ok
+end

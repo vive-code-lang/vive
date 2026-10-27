@@ -20,19 +20,21 @@ def ticks(cpu):
     return sum(values), values[3] + values[4]
 
 
-def cc(product, exe):
+def cc(product, exe, codec="h264", filter_name=None):
     flags = client_link(product)
     flags[flags.index("ffprobe_g")] = str(exe)
-    subprocess.run([flags[0], "-O3", "-I.", "-Isrc", HERE/"bench.c", *flags[1:]], cwd=product, check=True)
+    name = filter_name or codec + "_mp4toannexb"
+    define = ["-DFILTER_CODEC=AV_CODEC_ID_" + codec.upper(), '-DFILTER_NAME="' + name + '"']
+    subprocess.run([flags[0], "-O3", *define, "-I.", "-Isrc", HERE/"bench.c", *flags[1:]], cwd=product, check=True)
 
 
-def trial(mode, product, tool, film, count):
+def trial(mode, product, tool, film, count, codec="h264", filter_name=None):
     if mode == "api":
         r = subprocess.run([tool, film, str(count)], capture_output=True, check=True)
         ns, *witness = map(int, r.stdout.split())
         return ns, witness
     command = [product/"ffmpeg", "-v", "error", "-i", film, "-map", "0:v:0", "-c:v", "copy",
-               "-bsf:v", "h264_mp4toannexb", "-f", "h264", "pipe:1"]
+               "-bsf:v", filter_name or codec + "_mp4toannexb", "-f", codec, "pipe:1"]
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True)
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -52,7 +54,7 @@ def scores(pairs, arms):
     return result
 
 
-def measure(tools, products, films, work, cpu, minimum, count, seconds):
+def measure(tools, products, films, work, cpu, minimum, count, seconds, codec="h264", filter_name=None):
     os.sched_setaffinity(0, {cpu})
     sibling_list = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text()
     sibling = next(i for i in range(os.cpu_count()) if i != cpu and
@@ -61,9 +63,9 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds):
     arms = list(products)
     for film in films:
         for mode in ("api", "command"):
-            expected = trial(mode, products["stock"], tools["stock"], film, count)[1]
+            expected = trial(mode, products["stock"], tools["stock"], film, count, codec, filter_name)[1]
             for arm in arms[1:]:
-                assert trial(mode, products[arm], tools[arm], film, count)[1] == expected
+                assert trial(mode, products[arm], tools[arm], film, count, codec, filter_name)[1] == expected
             pairs = []
             quiet = []
             start = time.monotonic()
@@ -76,7 +78,7 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds):
                 row = {"order":order}
                 begin = ticks(sibling)
                 for arm in order:
-                    row[arm], witness = trial(mode, products[arm], tools[arm], film, count)
+                    row[arm], witness = trial(mode, products[arm], tools[arm], film, count, codec, filter_name)
                     assert witness == expected
                 end = ticks(sibling)
                 row["total"], row["idle"] = end[0]-begin[0], end[1]-begin[1]
@@ -85,7 +87,8 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds):
                     quiet.append(row)
                 if len(quiet) >= minimum and len(pairs) % (2 * len(arms)) == 0:
                     break
-            results.append(dict(file=film.name, mode=mode, cpu=cpu, sibling=sibling, witness=expected,
+            results.append(dict(file=film.name, mode=mode, filter=filter_name or codec + "_mp4toannexb",
+                                cpu=cpu, sibling=sibling, witness=expected,
                                 rounds=len(pairs), quiet_rounds=len(quiet), all=scores(pairs,arms),
                                 quiet=scores(quiet,arms), pairs=pairs))
             (work/"timing.json").write_text(json.dumps(results, indent=2)+"\n")
@@ -96,6 +99,8 @@ def measure(tools, products, films, work, cpu, minimum, count, seconds):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--codec", default="h264", help="FFmpeg codec and elementary muxer name")
+    p.add_argument("--filter", help="registered filter name (default: the codec's MP4-to-Annex-B filter)")
     p.add_argument("--build", type=Path, required=True, help="directory containing named stock and Vive builds")
     p.add_argument("--compare", action="append", default=[], metavar="NAME=PROGRAM_DIR")
     p.add_argument("--film", type=Path, action="append", required=True)
@@ -105,6 +110,8 @@ if __name__ == "__main__":
     p.add_argument("--seconds", type=float, default=120, help="maximum time per cell; all rounds are retained")
     p.add_argument("--bytes", type=int, default=64<<20)
     a = p.parse_args()
+    if a.filter is None and a.codec not in ("h264", "hevc", "vvc"):
+        p.error("--filter is required for this codec")
     w = a.work.resolve()
     w.mkdir(exist_ok=True, parents=True)
     products = {arm:a.build.resolve()/arm for arm in ("stock", "vive")}
@@ -113,5 +120,5 @@ if __name__ == "__main__":
         products[name] = Path(path).resolve()
     tools = {name:w/("benchmark-"+name) for name in products}
     for name in products:
-        cc(products[name], tools[name])
-    measure(tools, products, [f.resolve() for f in a.film], w, a.cpu, a.pairs, a.bytes, a.seconds)
+        cc(products[name], tools[name], a.codec, a.filter)
+    measure(tools, products, [f.resolve() for f in a.film], w, a.cpu, a.pairs, a.bytes, a.seconds, a.codec, a.filter)

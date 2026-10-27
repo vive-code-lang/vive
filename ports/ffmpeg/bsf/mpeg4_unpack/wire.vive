@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 userdata and VOP start codes from FFmpeg's mpeg4_unpack_bframes.c.
+import ../../../../core/std/byte_search.vive
+
+# The first p/NUL pair among the 255 positions following this user-data code wins.
+# A later user-data block may replace the previous marker.
+private proc unpack_marker in src:bytes cursor:word marker:word ok = err =
+  locals n:word limit:word position:word next:word value:word
+  bytes.len n src
+  add limit cursor 255
+  set position cursor
+loop: lt position limit -> room done
+room: add next position 1
+  lt next n -> read done
+read: bytes.load value src position ?
+  eq value 112 -> following skip
+following: bytes.load value src next ?
+  eq value 0 -> found skip
+skip: set position next
+  jump loop
+found: set marker position
+done: return ok
+end
+
+# Missing positions use the length, which is outside the packet.
+proc unpack_scan in src:bytes marker?:word count?:word second?:word ok = marker count second err = marker count second
+  locals n:word cursor:word room:word search:word at?:word start:word code:word byte:word
+  bytes.len n src
+  set marker n
+  set second n
+  set count 0
+  set cursor 0
+loop: sub room n cursor
+  lt room 4 -> done find
+find: add search cursor 2
+  call byte_find src search 1 at ?
+  set search at
+  drop at
+  lt search n -> following done
+following: add code search 1
+  lt code n -> prefix done
+prefix: sub start search 2
+  bytes.read byte src start u16le ?
+  eq byte 0 -> found next
+next: add cursor start 1
+  jump loop
+found: bytes.load byte src code ?
+  add cursor code 1
+  eq byte 182 -> vop other
+vop: add count count 1
+  eq count 2 -> remember loop
+remember: set second start
+  jump loop
+other: eq byte 178 -> userdata loop
+userdata: call unpack_marker src cursor marker ?
+  jump loop
+done: return ok
+end
+
+proc unpack_clear_marker in data:mutbytes position:word ok = err =
+  bytes.store data position 0 ?
+  return ok
+end

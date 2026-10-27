@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5408bbe7332372f7794ffa0bd8f4d7100d5866f7",
+  "reviewed_commit": "907f86fc31419987f1704a661ccfbb053027a45a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -572,7 +572,34 @@
     },
     {
       "path": "core/spec/examples/scalar-borrowed-write-refusal.vive"
+    },
+    {
+      "path": "core/Vive/Values/LowWordPlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/LowWordBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/StripLoop.lean"
+    },
+    {
+      "path": "core/Vive/Values/StripLoopBounds.lean"
+    },
+    {
+      "path": "core/bench/optimizer/strip-loops/README.md"
+    },
+    {
+      "path": "core/bench/optimizer/strip-loops/Reference.lean"
+    },
+    {
+      "path": "core/bench/optimizer/strip-loops/check.py"
+    },
+    {
+      "path": "core/bench/optimizer/strip-loops/prefix.vive"
+    },
+    {
+      "path": "core/bench/optimizer/word-narrow/accumulators.vive"
     }
   ],
-  "review_reason": "Reviewed the borrowed ordered-map/set additions in existing rows 132, 133 and 182 at 5408bbe7. Shared extrema, length/empty and set-relation queries use existing read-only loans and ordinary refusal paths; no new Surface syntax, connector or VC contract. Original 2b88 functional/timing qualification remains separately attributed, including the unsanitized map-owner scope. Preserve D23/C22, all 190 source-row objects and their order, 65 fixtures, and every S-OWNER-005 status, evidence and profile field. This checkpoint refreshes the review pin and generated appendices only; no compiler, proof, native, broad suite or timing rerun."
+  "review_reason": "Reviewed all 15 a640/d2fa source postimages on current public 6d, composed at 907f86fc. Low-word local representation and guarded read-only counted loops are internal backend selections; source words, aliasable read-only views, scalar failed-prefix behavior and Surface support remain unchanged. Per-step representation, selected-load and iteration-schedule theorems remain separate from whole-procedure native and toolchain correctness. Preserve D23/C22, all 190 prior source-row objects and 65 fixtures, S-OWNER-005 and ordered-library metadata; append only the nine named modules and focused fixture/doc files for 199 sources. Original a640/d2fa qualification retains its own source and product scope. This companion adds no compiler, proof, native, broad-suite or timing run."
 }
