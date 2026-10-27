@@ -57,10 +57,12 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
   let mut locals := d.locals.map concrete
   let mut labels := []
   let mut body : Array Line := #[]
-  let reachable ← proc.reachable
-  for ((ins, pc), position) in reachable.zipIdx do
+  let mut pending ← proc.reachable
+  while true do
+    let (ins, pc) :: rest := pending | break
+    pending := rest
     let line := d.body[pc]!
-    labels := labels ++ [(blockName pc, body.size)]
+    labels := (blockName pc, body.size) :: labels
     let (words, extra) ← match ins with
       | .ret ok => pure ([if ok then ["return", "ok"] else ["return", "err"]], none)
       | .fault => pure ([["fault"]], none)
@@ -107,7 +109,7 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
         | _ =>
           let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
           pure (if op.mayFail then ([raw ++ targets], none)
-            else if (reachable[position + 1]?).map Prod.snd == some yes then ([raw], none)
+            else if rest.head?.map Prod.snd == some yes then ([raw], none)
             else ([raw, ["jump", blockName yes]], none))
     if let some fresh := extra then locals := locals ++ [fresh]
     for words in words do body := body.push { line with words, resolvedCall := none }
@@ -118,7 +120,7 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     orderParams := []
     args := d.args.map concrete
     locals := locals
-    labels := labels
+    labels := labels.reverse
     body := body }
 
 /-- Specialize the entry's reachable instances and derive ordinary checked
