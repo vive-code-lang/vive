@@ -41,6 +41,10 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
+        no_import = DIMS.removeprefix("import storage\n")
+        reject(path, no_import, "line 1: dimensions: initially vacant slot 'w?:word' "
+                                "uses the typed storage profile. Add 'import storage'.")
+        reject(path, no_import.replace("w?:word", "w??:word"), "invalid name 'w??'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
