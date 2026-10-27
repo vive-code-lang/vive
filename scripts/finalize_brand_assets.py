@@ -53,9 +53,10 @@ def main():
     (BRAND/'brand-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     archive=BRAND/'vive-brand-kit.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as output:
-        for path in sorted(BRAND.rglob('*')):
-            if not path.is_file() or path==archive:continue
-            info=zipfile.ZipInfo('vive-brand-kit/'+str(path.relative_to(BRAND)),date_time=(2026,10,25,0,0,0))
+        entries=[(path,str(path.relative_to(BRAND))) for path in sorted(BRAND.rglob('*')) if path.is_file() and path!=archive]
+        entries.extend((ROOT/name,name) for name in ('LICENSE','NOTICE'))
+        for path,name in entries:
+            info=zipfile.ZipInfo('vive-brand-kit/'+name,date_time=(2026,10,25,0,0,0))
             info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o644<<16
             output.writestr(info,path.read_bytes())
     (ASSETS/'vive-brand-kit.sha256').write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+'  brand/vive-brand-kit.zip\n')
