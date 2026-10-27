@@ -28,8 +28,8 @@ after a checked conversion traps inside the helper. Native order, liveness,
 finalization counts and untouched trap outputs remain independently observed.
 Eight source edits reject unsupported custody operations and caller use after
 consumption. Both Clang/GCC pass 26 reference/78 native observations each against
-the unchanged oracle. Private `take` bodies and loops with a live owner remain
-outside this slice.
+the unchanged oracle. Private `take` bodies remain outside this slice. Retained
+loops are separately admitted and tested by [S-OWNER-005](../../../spec/SPEC.md#s-owner-005).
 
 This adds no new keyword or implicit cleanup/error policy. It is a compositional
 capability, not an established token reduction. Core admission and actual

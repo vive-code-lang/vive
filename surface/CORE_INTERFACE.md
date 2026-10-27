@@ -231,3 +231,14 @@ Surface rejects consumption, copying, replacement and a second acquisition in
 the helper. Occupancy alone does not prove physical instance identity. Native
 observations and an admitted swallowed-trap edit independently test that boundary.
 This does not admit private `take` bodies, public owners, loans or cancellation.
+
+## Retained-owner loops
+
+[S-OWNER-005](spec/SPEC.md#s-owner-005) preserves source owner bindings on loop
+conditions, back edges, breaks and continues. It emits existing Core branches
+and typed calls. Returning paths follow the function's custody obligation: an
+edit helper retains; an owning caller may consume and return. The separate
+zero-iteration exit keeps the entry cleanup handler. No Core instruction or ABI
+changes. The historical empty-loop refusal is explicitly promoted to admission;
+all other original source refusals remain. No termination, cancellation or general
+native proof follows from the [finite replay](tests/resources/loops/README.md).

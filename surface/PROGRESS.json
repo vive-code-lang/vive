@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "retained-owner-loop-freeze",
+  "phase": "retained-owner-loop-qualification",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -27,7 +27,8 @@
     "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
     "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
     "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
-    "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization"
+    "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization",
+    "loops with one retained owner, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -290,20 +291,25 @@
       "surface/tests/resources/loops/",
       "Surface checkpoint"
     ],
-    "step": "Freeze existing-syntax live-owner loops before implementation",
+    "step": "Loop implementation, paired status and browser checks pass; publish and release paired files",
     "published_checkpoint": "7ec3652",
     "core_tools_built_from": "f84bb6c",
     "verified_this_checkpoint": [
-      "Ticket composition published with verified board receipt",
-      "Loop candidate fits the existing grammar; full loop source admission/execution remains unrun"
+      "20 literal loop cases: 40 Reference and 120 native observations per Clang/GCC",
+      "Six source refusals, eight authority refusals and admitted wrong-break control per compiler",
+      "Earlier helper corpus: 26 Reference and 78 native per compiler; historical empty-loop source admitted by both Core strategies",
+      "125 unit groups and 50 earlier emissions/maps unchanged",
+      "Paired static checks and 16 Chromium theme/viewport/reader cases pass",
+      "Atlas: 203 pages and 34,946 local links pass"
     ],
     "remaining": [
-      "Implement loop custody-edge validation and preserve the zero-iteration cleanup target",
-      "Build separate reference provider and real-file native observer for twenty literal cases and six source refusals",
-      "Replay both emitters/compilers, then coordinate paired status docs and publish focused changes"
+      "Publish focused checkpoint, notify team and release paired files",
+      "Continue authoring/resource work with measured complete-source costs"
     ],
-    "paired_files": "Not claimed; preserve incoming D23/C22 and 190 sources/65 fixtures",
-    "continue_after_checkpoint": true
+    "paired_files": "Handed over by Jeff for S-OWNER-005; preserve D23/C22 and 190 sources/65 fixtures",
+    "continue_after_checkpoint": true,
+    "source_freeze_commit": "bc8d751",
+    "implementation_commit": "6b974bb"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -720,5 +726,14 @@
     "original_tools": "a0afab0",
     "scope": "Existing owner transition/edit helper composition; deterministic submission uncertainty and local tracking release, no actual database recovery",
     "post_merge_tools": "f84bb6c"
+  },
+  "owner_loops": {
+    "status": "experimental-implemented",
+    "freeze": "bc8d751",
+    "implementation": "6b974bb",
+    "evidence": "docs/spec/results/surface-owner-loops.json",
+    "core_tools_built_from": "f84bb6c",
+    "historical_promotion": "owner-loop in surface/tests/resources/owned/rejections.json",
+    "scope": "One retained owner on continuing loop edges; function return obligations remain independent; no acquisition/transition in body, loans or cancellation"
   }
 }

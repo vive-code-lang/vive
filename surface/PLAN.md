@@ -343,3 +343,17 @@ helper source is 415 tokens versus 329 direct. General reusable contracts must
 remove repetition across actual tasks rather than merely moving it to hidden
 helpers. Consuming private bodies, multiple owners, loans and cancellation still
 need separately frozen obligations and tests.
+
+### Retained resources through ordinary loops
+
+[S-OWNER-005](spec/SPEC.md#s-owner-005) now allows loops that preserve one owner
+on condition/back/break/continue edges. Twenty independent real-file cases pass
+both emitters and compilers; caller returns and the zero-iteration cleanup path
+remain distinct. This enables repeated synchronous work without duplicating
+acquisition/finalization around each item, using the existing loop syntax.
+
+Keep acquisitions, changing owner phases inside a loop, multiple owners, loans
+and cancellation outside this slice. Future cursor/storage wrappers must retain
+their actual library protocol rather than infer disposal from break or error.
+Measure complete authored examples and tool context before claiming token gains;
+capability and cost remain separate gates.

@@ -45,7 +45,9 @@ The first [opaque-owner slice](tests/resources/owned/README.md) binds an existin
 Private Surface helpers may accept one explicit `edit` owner, retaining it on
 ordinary and modeled-trap exits while the caller selects finalization. See the
 [helper guide](tests/resources/helpers/README.md) for the bounded contract and
-full-flow tests. This adds composition, not a measured token reduction.
+full-flow tests. This adds composition, not a measured token reduction. Retained
+owners can also cross checked loop conditions, back edges, `break` and `continue`;
+see the [real-file loop corpus](tests/resources/loops/README.md).
 
 | Document | Purpose |
 | --- | --- |

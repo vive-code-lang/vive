@@ -212,19 +212,26 @@ The ordinary-operation fallback and call case are unchanged by source review.
 Preserve that incoming capability and its peer qualification; the ticket's actual
 local execution tools remain `f84bb6c`, not an unrun newer native build.
 
-## Active retained-owner loop slice
+## Active retained-owner loop checkpoint
 
-Ticket work is published at `7ec3652`, with a confirmed Discord receipt.
-The next source/case freeze is `tests/resources/loops/`: twenty literal cases and
-six source refusals, using existing while/break/continue syntax. Current source
-ownership checks still reject live-owner loops. No loop implementation or full
-execution result is claimed at this freeze.
+Ticket work is published at `7ec3652`, with a confirmed Discord receipt. Loop
+source and twenty literal cases/six source refusals were frozen at `bc8d751`.
+Implementation `6b974bb` and evidence `e0ef8ef` are locally committed. Conditions,
+back edges, break and continue preserve entry custody; returns follow function
+obligations. The zero-iteration cleanup target is restored independently of a
+returning body. No new grammar or Core instruction is involved.
 
-Conditions, back edges, breaks and continues must preserve the entry owner set.
-Private edit helpers retain their owner on early return; an owning caller may
-consume and return, but the separate zero-iteration path must retain its original
-trap cleanup. Preserve the trap target when leaving a loop even if its body
-returns after consumption. Acquisition in a loop, copying and abandonment remain
-refused. Build an independent real-file observer and configured reference model,
-then replay both strategies/compilers before paired status changes. No Core
-implementation edits are needed; local tools remain the qualified `f84bb6c` build.
+Clang/GCC each pass 40 reference/120 native loop observations, six source and
+eight grant refusals, and an admitted wrong-break control. The old helper corpus
+still passes 26 reference/78 native observations per compiler. Its unchanged
+historical while-false fixture is explicitly promoted to Core admission in both
+strategies; all other old refusals remain. 125 unit groups and 50 previous
+emissions/maps pass. The actual Core tools remain `f84bb6c`; later unrelated
+byte-search/ticket examples are merged without relabeling that tool provenance.
+
+Jeff handed over the paired status files for S-OWNER-005. Preserve D23/C22 and
+his current 190-source/65-fixture review. Static spec checks and 16 Chromium reader cases pass. The atlas checks
+203 pages and 34,946 local links. Publish focused commits, notify the board and
+release those files. Then continue the next authoring/resource slice. Acquisition/owner
+transitions within loops, loans, cancellation, general termination and native
+refinement remain open. Never mark finite evidence as those wider guarantees.

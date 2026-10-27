@@ -283,3 +283,14 @@ This adds composition without a scope keyword or a new Core instruction. The
 scoped-syntax screen did not beat the explicit source control, so no compression
 claim or production syntax freeze follows. Private consuming bodies, ownerless
 success, multiple owners and loans remain independently scoped work.
+
+### Preserve entry custody across loop continuations
+
+`6b974bb` follows the twenty-case freeze `bc8d751`. Reuse ordinary while/break/
+continue with an invariant set of source owner bindings on all continuing edges.
+No new keyword, automatic retry or implicit error combination is introduced.
+Returns follow their enclosing function contract, so a consuming caller return
+does not remove the separate zero-iteration exit's cleanup. Direct acquisition
+and owner transitions within loop bodies remain unsupported. The prior empty
+while-false refusal is deliberately promoted; its old record stays historical.
+This is a bounded ownership capability, not a termination or native proof.

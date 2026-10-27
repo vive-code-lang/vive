@@ -179,3 +179,22 @@ source result and local cleanup count, so the independent native observer must
 check that state too. This is a deterministic protocol, not a database recovery
 or network/crash proof. [Evidence](../docs/spec/results/surface-commit-ticket.json)
 keeps original and post-merge tool bases separate; unit checks reject corrupt rows.
+
+## Retained-owner loops
+
+The [twenty-case real-file corpus](tests/resources/loops/README.md) was frozen
+at `bc8d751` before implementation `6b974bb`. Run its `replay.py` with each compiler,
+the pinned Core Lake and fresh artifacts/report paths. Both public entries and
+emission strategies must pass: 40 reference and 120 native observations per
+compiler at O0/O2/sanitizers. Six source refusals and eight foreign-grant refusals
+remain independent checks. The admitted wrong-break edit preserves reads/cleanup
+but changes the result, and must be detected.
+
+The native provider reads an actual temporary file with a stable handle. The
+reference provider models read positions; neither is a general native proof.
+Check zero iterations, EOF/error zero, conditions/body traps, continue, break,
+helper returns and the owning caller's zero-iteration cleanup. The old unchanged
+`owner-loop` refusal becomes a named positive admission check in both strategies;
+do not erase its historical evidence. Replay the earlier helper corpus too.
+The retained record is joined to exact entry/case IDs, results and native traces
+by unit/spec checks, including corruption controls for the zero-iteration path.
