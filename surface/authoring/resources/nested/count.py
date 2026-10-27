@@ -87,6 +87,18 @@ def main():
         report['evidence'].append('docs/spec/results/surface-nested-compact-core.json')
     if inferred:
         report['evidence'].append('docs/spec/results/surface-nested-inferred.json')
+    inputs = sorted(set([*paths.values(), *report['evidence'],
+        'surface/authoring/resources/nested/count.py',
+        'surface/authoring/resources/nested/evidence.py', 'scripts/spec_evidence.py',
+        'surface/tests/resources/nested/cases.json',
+        'surface/tests/resources/nested/rejections.json']))
+    subprocess.check_output(['git','ls-files','--error-unmatch','--',*inputs],cwd=ROOT)
+    assert subprocess.run(['git','diff','--quiet','HEAD','--',*inputs],cwd=ROOT).returncode == 0, \
+        'commit counting tools and inputs before recording reproducible counts'
+    report['counting_provenance'] = dict(commit=git('rev-parse','HEAD'),
+        tracked_inputs_clean=True, inputs=inputs,
+        selection=dict(inferred=args.inferred, compact_core=args.compact_core),
+        scope='Counting tools and listed inputs only; execution revisions remain in their original records.')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(counts,indent=2))
