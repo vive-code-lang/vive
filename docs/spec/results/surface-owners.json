@@ -5439,5 +5439,3461 @@
     "Public ABI remains words; no generic loans, owner containers or host-owned bindings.",
     "Finite reference/native evidence is not a general compiler-refinement proof or external protocol guarantee.",
     "Core/native tools were built after c6a601a at5210dd2; later upstream changes are not relabeled as this run."
-  ]
+  ],
+  "merged_core_replay": {
+    "core_tools_built_from": "ea14fb52447ef7436a0a3a9b4140021e2c9576cf",
+    "purpose": "Rebuilt Core after shared-view/remaining-bounds integration 0dd4d4b; repeat generated owner cases and all later boundary/mutation holdouts.",
+    "runs": {
+      "current-clang": {
+        "status": "passed",
+        "generated_from_surface": true,
+        "oracle_freeze_commit": "ee586cc",
+        "source_freeze_commit": "e8a06d8",
+        "reference": [
+          {
+            "strategy": "inline",
+            "id": "early-value",
+            "observed": {
+              "words": [
+                0,
+                5,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "early-error-zero",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "early-two-errors",
+            "observed": {
+              "words": [
+                3,
+                0,
+                53
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-before-acquisition",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-acquisition",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                3,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-with-close-error",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                3,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "trap-after-read",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "words": [
+                3,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "acquisition-zero-error",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "guard-success",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "inline",
+            "id": "guard-success-close-error",
+            "observed": {
+              "words": [
+                2,
+                53,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "early-value",
+            "observed": {
+              "words": [
+                0,
+                5,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "words": [
+                2,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "early-error-zero",
+            "observed": {
+              "words": [
+                1,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "early-two-errors",
+            "observed": {
+              "words": [
+                3,
+                0,
+                53
+              ],
+              "ok": true,
+              "inputs": [
+                1,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-before-acquisition",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                2,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-acquisition",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                3,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-with-close-error",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                3,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "trap-after-read",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "words": [
+                3,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "acquisition-zero-error",
+            "observed": {
+              "words": [
+                4,
+                0,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "guard-success",
+            "observed": {
+              "words": [
+                0,
+                3,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "strategy": "shared",
+            "id": "guard-success-close-error",
+            "observed": {
+              "words": [
+                2,
+                53,
+                0
+              ],
+              "ok": true,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          }
+        ],
+        "native": {
+          "inline-O0": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ],
+          "inline-O2": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ],
+          "inline-sanitized": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O0": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ],
+          "shared-O2": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ],
+          "shared-sanitized": [
+            {
+              "id": "early-value",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 5,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-value-close-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-error-zero",
+              "observed": {
+                "status": "returned",
+                "variant": "Operation",
+                "error": 0,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "early-two-errors",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 53,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-before-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-acquisition",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-with-close-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "trap-after-read",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-trap-close-zero-error",
+              "observed": {
+                "status": "trap",
+                "output_unchanged": true,
+                "events": [
+                  "open:ok",
+                  "read:ok:7",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "read-error-bypasses-guard",
+              "observed": {
+                "status": "returned",
+                "variant": "Both",
+                "primary": 0,
+                "secondary": 0,
+                "events": [
+                  "open:ok",
+                  "read:err:0",
+                  "close:err:0"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "acquisition-zero-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Open",
+                "error": 0,
+                "events": [
+                  "open:err:0"
+                ],
+                "finalizations": 0,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success",
+              "observed": {
+                "status": "returned",
+                "variant": "Ok",
+                "value": 3,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:ok"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            },
+            {
+              "id": "guard-success-close-error",
+              "observed": {
+                "status": "returned",
+                "variant": "Cleanup",
+                "error": 53,
+                "events": [
+                  "open:ok",
+                  "read:ok:3",
+                  "close:err:53"
+                ],
+                "finalizations": 1,
+                "live": 0
+              }
+            }
+          ]
+        },
+        "rejections": [
+          "inline-no-grant",
+          "inline-wrong-grant",
+          "inline-foreign-reference",
+          "shared-no-grant",
+          "shared-wrong-grant",
+          "shared-foreign-reference",
+          {
+            "id": "abandon-return",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "ordinary return must consume the live owner",
+              "line": 1,
+              "column": 309
+            }
+          },
+          {
+            "id": "copy-owner",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner use requires an edit/take argument",
+              "line": 1,
+              "column": 317
+            }
+          },
+          {
+            "id": "double-close",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 1,
+              "column": 356
+            }
+          },
+          {
+            "id": "use-after-close",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner is unavailable or already consumed",
+              "line": 1,
+              "column": 355
+            }
+          },
+          {
+            "id": "propagate-while-live",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "propagation can abandon a live owner; finalize explicitly first",
+              "line": 1,
+              "column": 331
+            }
+          },
+          {
+            "id": "branch-disagreement",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "continuing branches disagree about owner custody",
+              "line": 1,
+              "column": 309
+            }
+          },
+          {
+            "id": "second-owner",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "a second simultaneous owner is outside this profile",
+              "line": 1,
+              "column": 315
+            }
+          },
+          {
+            "id": "owner-loop",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "loops with a live owner require a separate profile",
+              "line": 1,
+              "column": 309
+            }
+          },
+          {
+            "id": "discard-acquisition",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "an acquired owner cannot be discarded",
+              "line": 1,
+              "column": 304
+            }
+          },
+          {
+            "id": "store-acquisition",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "acquisition requires a direct match with an owner binding",
+              "line": 1,
+              "column": 256
+            }
+          },
+          {
+            "id": "owner-public-parameter",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "owner inputs require edit/take on a private Core prototype",
+              "line": 1,
+              "column": 242
+            }
+          },
+          {
+            "id": "owner-return",
+            "diagnostic": {
+              "code": "S_RESOURCE",
+              "message": "opaque owners are not copyable scalar values",
+              "line": 1,
+              "column": 238
+            }
+          }
+        ],
+        "controls": [],
+        "git_base": "6661d94d7c6d9b7ecd01a23097d982099cf39bfc",
+        "compiler": "clang version 18.1.8",
+        "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+        "passed": true,
+        "case_count": 13,
+        "strategies": [
+          "inline",
+          "shared"
+        ],
+        "limitations": [
+          "Explicit ordinary finalization; generated cleanup only for modeled Surface traps.",
+          "Checked providers compare outcomes/custody; native stdio adapter independently observes events.",
+          "No Core Fault/native fault/cancellation cleanup, general loans or multiple live owners.",
+          "Foreign provider grant remains explicit; renderer, C toolchain and OS adapter are trusted."
+        ]
+      },
+      "current-holdouts": {
+        "status": "passed",
+        "later_holdouts": true,
+        "reference": [
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                8
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                8
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                4,
+                0
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                7
+              ],
+              "fault": null
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "observed": {
+              "words": [],
+              "ok": false,
+              "inputs": [
+                0,
+                7
+              ],
+              "fault": null
+            }
+          }
+        ],
+        "native": [
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-input-before-open",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-acquisition-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:err:8"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-value",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-read-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:err:8",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-discards-invalid-finalizer-error",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:8"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "shared-helper-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "inline",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "clang",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O0",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "O2",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "later-close-argument-trap",
+            "strategy": "shared",
+            "compiler": "gcc",
+            "profile": "sanitized",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "controls": [
+          {
+            "id": "swap-errors",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 53,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "publish-after-close-error",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "weaken-guard",
+            "admitted": true,
+            "detected": true,
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 7,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "skip-finalizer-0",
+            "core_rejected": true
+          },
+          {
+            "id": "skip-finalizer-1",
+            "core_rejected": true
+          }
+        ],
+        "git_base": "6661d94d7c6d9b7ecd01a23097d982099cf39bfc",
+        "passed": true
+      }
+    }
+  }
 }
