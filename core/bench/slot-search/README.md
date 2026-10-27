@@ -27,3 +27,5 @@ All 180 preflight results matched. The study ran 540 pilot samples and 1,800 tim
 
 The performance run used F89 comparison source `643de351` over the F89 baseline `9f789128`. Its set arm was experimental. To reproduce the selected public map improvement, use the parent public Core directory as the baseline. The selected public set uses its original scan in both arms. `measure.py --before-core /path/to/old/core --out /path/to/study` builds and checks the executable. Run `measure.py --out /path/to/study --cpu CPU` on the reserved CPU to time it. [Full ratios and quartiles](results/ratios.tsv)
 
+
+The matched C++ workload preserves reserve policy, key hash and disposal boundaries. [C++ and per-pass results](CPP.md)

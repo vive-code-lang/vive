@@ -1,0 +1,11 @@
+# Map iteration against C++ and Rust
+
+`--cpp-map` links libstdc++ `std::unordered_map<uint64_t,uint64_t>` into the Rust clock that already drives the Vive map and `std::collections::HashMap`. All arms reserve the requested capacity, generate the same keys and values, remove the same entries, and accumulate a digest independent of iteration order. They release their maps before the timer stops. The standalone hash check matched all 65,536 workload keys and three boundary words in C++ and Rust. Implementations use their native bucket layouts and load factors. [C++ map](map.cpp) · [Hash comparison](hash_control.rs)
+
+At 65,536 initial entries, setup and disposal alone took 0.158 times C++ time for the dense map and 0.226 times C++ time for the sparse map. With 16 complete passes, Vive took **0.654 times C++ time when dense and 1.020 times C++ time when sparse**. Against Rust in the same binary, the corresponding ratios were 2.878 and 1.249. The earlier five-arm study has a different executable layout. Keep comparisons within their own executable. [All six-arm ratios](results/cpp/ratios.tsv)
+
+All 108 preflight results matched. The six-arm study used 324 pilot and 1,296 timed executions on a fixed CPU. Each timed sample lasted 246–720 ms. Each of the six arms occupied each position twice per cell. The workload includes construction and disposal as well as traversal.
+
+In the earlier five-arm executable, paired differences between 16 passes and one pass at 65,536 entries gave 0.395 ms per additional dense Vive pass versus 0.133 ms for Rust. Sparse slopes were 0.328 ms versus 0.192 ms. Actual Callgrind runs of the complete selected functions on that same executable attributed 27.02 versus 18.50 guest instructions per visited dense row in the difference between 16 and one passes, and 4.60 versus 1.63 conditional branches. The raw Vive cursor also incurred 25.41 instructions and 3.60 conditional branches. These simulated counts identify repeated traversal as the next target. They do not estimate elapsed time or isolate the causal contribution of each branch or cache miss. [Per-pass times and simulated counts](results/cpp/pass-cost.tsv)
+
+The two Vive map arms from this public source and its public baseline reproduced the generated C and complete GCC objects used in the F89 six-arm timing study. All 108 public preflight calls passed.
