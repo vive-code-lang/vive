@@ -1,0 +1,8 @@
+   text	   data	    bss	    dec	    hex	filename
+  11842	      0	      0	  11842	   2e42	/tmp/vive-ieee-01a16/perf/shapes/gcc-generic.o
+   6494	      0	      0	   6494	   195e	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_0.o
+   7318	      0	      0	   7318	   1c96	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_5.o
+   6670	      0	      0	   6670	   1a0e	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_0.o
+   7334	      0	      0	   7334	   1ca6	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_5.o
+   6506	      0	      0	   6506	   196a	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_0.o
+   6943	      0	      0	   6943	   1b1f	/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_5.o

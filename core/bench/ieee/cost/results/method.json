@@ -1,0 +1,22 @@
+{
+  "baseline_git": "4a1b8c34071789852897c340f04f71cbcdea6cc3",
+  "corrected_header_git": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+  "stock_ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "configure": "--disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-pic --enable-version3 --enable-zlib --cc=clang",
+  "affinity": [
+    90
+  ],
+  "smt_sibling_held": 91,
+  "cpu": "Intel Xeon Platinum 8573C",
+  "tools": {
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "stock_compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "stock_fixture": "six callback formats and selected x86 profile, two batch lengths",
+  "sample_order": "FIR alternates arms within 24 blocks; Number cycles through all six three-arm orders four times; blocks -2 and -1 are warmups.",
+  "clock": "CLOCK_MONOTONIC_RAW",
+  "host_scope": "Shared f89 CPU node. Logical90 pinned, sibling91 held idle by owner agreement. Other processes can run on the host."
+}

@@ -1,0 +1,12 @@
+case=0 cpu_mask=8377307 callback=0x406b40 input=0x812040 bank=0x812080 output=0x812100 bytes=4 cursor=1,0,0
+case=1 cpu_mask=8377307 callback=0x406b40 input=0x812180 bank=0x812400 output=0x812480 bytes=512 cursor=128,0,0
+case=2 cpu_mask=8377307 callback=0x407c60 input=0x812900 bank=0x812940 output=0x8129c0 bytes=4 cursor=1,0,0
+case=3 cpu_mask=8377307 callback=0x407c60 input=0x812a40 bank=0x812cc0 output=0x812d40 bytes=512 cursor=128,0,0
+case=4 cpu_mask=8377307 callback=0x406ec0 input=0x8131c0 bank=0x813280 output=0x813440 bytes=4 cursor=1,0,39
+case=5 cpu_mask=8377307 callback=0x406ec0 input=0x8134c0 bank=0x8137c0 output=0x813980 bytes=512 cursor=129,0,67
+case=6 cpu_mask=8377307 callback=0x407d50 input=0x813e00 bank=0x813ec0 output=0x814080 bytes=4 cursor=1,0,39
+case=7 cpu_mask=8377307 callback=0x407d50 input=0x814100 bank=0x814400 output=0x8145c0 bytes=512 cursor=129,0,67
+case=8 cpu_mask=8377307 callback=0x4075a0 input=0x814a40 bank=0x814bc0 output=0x814f00 bytes=8 cursor=1,0,39
+case=9 cpu_mask=8377307 callback=0x4075a0 input=0x814f80 bank=0x815500 output=0x815840 bytes=1024 cursor=129,0,67
+case=10 cpu_mask=8377307 callback=0x408a40 input=0x8160c0 bank=0x816240 output=0x816580 bytes=8 cursor=1,0,39
+case=11 cpu_mask=8377307 callback=0x408a40 input=0x816600 bank=0x816b80 output=0x816ec0 bytes=1024 cursor=129,0,67

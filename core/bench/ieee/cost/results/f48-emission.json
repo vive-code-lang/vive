@@ -1,0 +1,35 @@
+{
+  "source": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+  "argv": [
+    "taskset",
+    "-c",
+    "92",
+    "/tmp/vive-ieee-01a16/verified-x87/core/.lake/build/bin/nativeC",
+    "export-many",
+    "/tmp/vive-ieee-01a16/perf/shapes/fixed.vive",
+    "/tmp/vive-ieee-01a16/f48-fixed-compare",
+    "fixed_4_0_0",
+    "vive_fixed_4_0_0",
+    "fixed_4_0_5",
+    "vive_fixed_4_0_5",
+    "fixed_4_1_0",
+    "vive_fixed_4_1_0",
+    "fixed_4_1_5",
+    "vive_fixed_4_1_5",
+    "fixed_8_1_0",
+    "vive_fixed_8_1_0",
+    "fixed_8_1_5",
+    "vive_fixed_8_1_5"
+  ],
+  "exit": 0,
+  "equals_as_run": {
+    "fixed_4_0_0": true,
+    "fixed_4_0_5": true,
+    "fixed_4_1_0": true,
+    "fixed_4_1_5": true,
+    "fixed_8_1_0": true,
+    "fixed_8_1_5": true,
+    "runtime_equals_header_study": true,
+    "generic_equals_measured": true
+  }
+}

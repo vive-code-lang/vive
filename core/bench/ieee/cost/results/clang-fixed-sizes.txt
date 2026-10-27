@@ -1,0 +1,8 @@
+   text	   data	    bss	    dec	    hex	filename
+   7812	      0	      0	   7812	   1e84	/tmp/vive-ieee-01a16/perf/shapes/clang-generic.o
+   2864	      0	      0	   2864	    b30	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_0.o
+   4792	      0	      0	   4792	   12b8	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_5.o
+   3008	      0	      0	   3008	    bc0	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_0.o
+   4792	      0	      0	   4792	   12b8	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_5.o
+   2896	      0	      0	   2896	    b50	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_0.o
+   4384	      0	      0	   4384	   1120	/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_5.o

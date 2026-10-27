@@ -1,0 +1,57 @@
+import storage
+import ../../ffmpeg-dsp-8184/floating.vive
+
+proc fixed_4_0_0 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 0
+  set big 0
+  set unit 4
+  set profile 0
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+
+proc fixed_4_0_5 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 0
+  set big 0
+  set unit 4
+  set profile 5
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+
+proc fixed_4_1_0 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 1
+  set big 0
+  set unit 4
+  set profile 0
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+
+proc fixed_4_1_5 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 1
+  set big 0
+  set unit 4
+  set profile 5
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+
+proc fixed_8_1_0 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 1
+  set big 0
+  set unit 8
+  set profile 0
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+
+proc fixed_8_1_5 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word profile:word used?:word next?:word tail?:word ok = used next tail err =
+  set linear 1
+  set big 0
+  set unit 8
+  set profile 5
+  call swr_fir_float src bank dst count taps stride phases phase fraction denom step remainder linear big unit profile used next tail ?
+  return ok
+end
+

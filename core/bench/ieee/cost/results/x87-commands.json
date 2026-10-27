@@ -1,0 +1,540 @@
+[
+  {
+    "label": "clang-positive-parent",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_positive.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-positive-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711483735530,
+    "end_ns": 1793058711542029475,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-positive-split",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_positive=candidate_positive",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_positive.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-positive-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711542434981,
+    "end_ns": 1793058711599017825,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-negative-parent",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_negative.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-negative-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711599243488,
+    "end_ns": 1793058711656017612,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-negative-split",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_negative=candidate_negative",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_negative.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-negative-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711656255825,
+    "end_ns": 1793058711712093437,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-float-parent",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_float.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-float-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711712332698,
+    "end_ns": 1793058711746216597,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-float-split",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_float=candidate_float",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_float.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-float-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058711746465019,
+    "end_ns": 1793058711778551416,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-link",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-no-pie",
+      "/tmp/vive-ieee-01a16/perf/control-final/driver.c",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-positive-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-positive-split.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-negative-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-negative-split.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-float-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-float-split.o",
+      "/tmp/vive-ieee-01a16/perf/frozen/cpp.o",
+      "/tmp/vive-ieee-01a16/perf/frozen/rust.o",
+      "-lm",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058711778826971,
+    "end_ns": 1793058711879619530,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-symbols",
+    "argv": [
+      "nm",
+      "-n",
+      "-S",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058711879854098,
+    "end_ns": 1793058711894117953,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-disasm",
+    "argv": [
+      "objdump",
+      "-d",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058711894331038,
+    "end_ns": 1793058711898852376,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-control",
+    "argv": [
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058711899081072,
+    "end_ns": 1793058712092896317,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-env-build",
+    "argv": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-D_GNU_SOURCE",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_after_callback.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_import_after_write.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_point.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_vector_bits.c",
+      "/tmp/vive-ieee-01a16/release/core/bench/ieee/environment.c",
+      "-lm",
+      "-pthread",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-env"
+    ],
+    "status": 0,
+    "start_ns": 1793058712093477013,
+    "end_ns": 1793058712408639103,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-environments",
+    "argv": [
+      "/tmp/vive-ieee-01a16/perf/control-final/clang-env"
+    ],
+    "status": 0,
+    "start_ns": 1793058712408908362,
+    "end_ns": 1793058712410260754,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-positive-parent",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_positive.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-positive-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712410549988,
+    "end_ns": 1793058712459219955,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-positive-split",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_positive=candidate_positive",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_positive.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-positive-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712459512136,
+    "end_ns": 1793058712506317054,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-negative-parent",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_negative.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-negative-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712506651287,
+    "end_ns": 1793058712555000289,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-negative-split",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_negative=candidate_negative",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_negative.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-negative-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712555305215,
+    "end_ns": 1793058712603222014,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-float-parent",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_float.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-float-parent.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712603569267,
+    "end_ns": 1793058712629759468,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-float-split",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-Dvive_number_float=candidate_float",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_float.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-float-split.o"
+    ],
+    "status": 0,
+    "start_ns": 1793058712630104582,
+    "end_ns": 1793058712656145912,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-link",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-no-pie",
+      "/tmp/vive-ieee-01a16/perf/control-final/driver.c",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-positive-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-positive-split.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-negative-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-negative-split.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-float-parent.o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-float-split.o",
+      "/tmp/vive-ieee-01a16/perf/frozen/cpp.o",
+      "/tmp/vive-ieee-01a16/perf/frozen/rust.o",
+      "-lm",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058712656506731,
+    "end_ns": 1793058712747821491,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-symbols",
+    "argv": [
+      "nm",
+      "-n",
+      "-S",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058712748182544,
+    "end_ns": 1793058712762919333,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-disasm",
+    "argv": [
+      "objdump",
+      "-d",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058712763232589,
+    "end_ns": 1793058712767181295,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-control",
+    "argv": [
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-control"
+    ],
+    "status": 0,
+    "start_ns": 1793058712767491231,
+    "end_ns": 1793058712881229694,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-env-build",
+    "argv": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-D_GNU_SOURCE",
+      "-I",
+      "/tmp/vive-ieee-01a16/perf/control-final/include",
+      "-I",
+      "/tmp/vive-ieee-01a16/release/core/runtime",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_after_callback.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_import_after_write.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_point.c",
+      "/tmp/vive-ieee-01a16/release-boundaries/generated/vive_vector_bits.c",
+      "/tmp/vive-ieee-01a16/release/core/bench/ieee/environment.c",
+      "-lm",
+      "-pthread",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-env"
+    ],
+    "status": 0,
+    "start_ns": 1793058712881715062,
+    "end_ns": 1793058713163233902,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-environments",
+    "argv": [
+      "/tmp/vive-ieee-01a16/perf/control-final/gcc-env"
+    ],
+    "status": 0,
+    "start_ns": 1793058713163650672,
+    "end_ns": 1793058713165053975,
+    "affinity": [
+      90
+    ]
+  }
+]

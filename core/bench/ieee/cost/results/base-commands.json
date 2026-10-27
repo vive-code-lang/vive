@@ -1,0 +1,320 @@
+{
+  "machine": "x86_64",
+  "affinity": [
+    90
+  ],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "clang",
+        "--version"
+      ],
+      "start_ns": 1793057102603533191,
+      "end_ns": 1793057102622232758,
+      "status": 0
+    },
+    {
+      "label": "gcc-version",
+      "argv": [
+        "gcc",
+        "--version"
+      ],
+      "start_ns": 1793057102622390475,
+      "end_ns": 1793057102624412638,
+      "status": 0
+    },
+    {
+      "label": "clang++-version",
+      "argv": [
+        "clang++",
+        "--version"
+      ],
+      "start_ns": 1793057102624569939,
+      "end_ns": 1793057102640499900,
+      "status": 0
+    },
+    {
+      "label": "rustc-version",
+      "argv": [
+        "rustc",
+        "--version"
+      ],
+      "start_ns": 1793057102640677042,
+      "end_ns": 1793057102653851750,
+      "status": 0
+    },
+    {
+      "label": "host",
+      "argv": [
+        "lscpu"
+      ],
+      "start_ns": 1793057102654032919,
+      "end_ns": 1793057102674685561,
+      "status": 0
+    },
+    {
+      "label": "emit-fir",
+      "argv": [
+        "/tmp/vive-ieee-01a16/release/core/.lake/build/bin/nativeC",
+        "export",
+        "/tmp/vive-ieee-01a16/ffmpeg-dsp-8184/floating.vive",
+        "swr_fir_float",
+        "vive_swr_fir_float"
+      ],
+      "start_ns": 1793057102675469519,
+      "end_ns": 1793057102694356909,
+      "status": 0
+    },
+    {
+      "label": "emit-number",
+      "argv": [
+        "/tmp/vive-ieee-01a16/release/core/.lake/build/bin/nativeC",
+        "export-many",
+        "/tmp/vive-ieee-01a16/release/core/design/ieee/consumers/number.vive",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated",
+        "number_float",
+        "vive_number_float",
+        "number_positive",
+        "vive_number_positive",
+        "number_negative",
+        "vive_number_negative"
+      ],
+      "start_ns": 1793057102694694852,
+      "end_ns": 1793057102700317337,
+      "status": 0
+    },
+    {
+      "label": "clang-fir-build",
+      "argv": [
+        "clang",
+        "-std=gnu11",
+        "-O3",
+        "-march=native",
+        "-frounding-math",
+        "-ffp-contract=off",
+        "-fno-fast-math",
+        "-no-pie",
+        "-I",
+        "/tmp/vive-ieee-01a16/release/core/runtime",
+        "-I",
+        "/tmp/terra-validation-encode-linux/stock",
+        "-I",
+        "/tmp/terra-validation-encode-linux/stock/src",
+        "/tmp/vive-ieee-01a16/perf/src/fir.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated/fir.c",
+        "/tmp/terra-validation-encode-linux/stock/libswresample/libswresample.a",
+        "/tmp/terra-validation-encode-linux/stock/libavutil/libavutil.a",
+        "-lm",
+        "-pthread",
+        "-ldl",
+        "-o",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-clang"
+      ],
+      "start_ns": 1793057102700557058,
+      "end_ns": 1793057103017451561,
+      "status": 0
+    },
+    {
+      "label": "clang-fir-symbols",
+      "argv": [
+        "nm",
+        "-n",
+        "-S",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-clang"
+      ],
+      "start_ns": 1793057103017681637,
+      "end_ns": 1793057103029849526,
+      "status": 0
+    },
+    {
+      "label": "clang-fir-elf",
+      "argv": [
+        "size",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-clang"
+      ],
+      "start_ns": 1793057103030072780,
+      "end_ns": 1793057103032227195,
+      "status": 0
+    },
+    {
+      "label": "clang-fir",
+      "argv": [
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-clang"
+      ],
+      "start_ns": 1793057103032412291,
+      "end_ns": 1793057103188297156,
+      "status": 0
+    },
+    {
+      "label": "gcc-fir-build",
+      "argv": [
+        "gcc",
+        "-std=gnu11",
+        "-O3",
+        "-march=native",
+        "-frounding-math",
+        "-ffp-contract=off",
+        "-fno-fast-math",
+        "-no-pie",
+        "-I",
+        "/tmp/vive-ieee-01a16/release/core/runtime",
+        "-I",
+        "/tmp/terra-validation-encode-linux/stock",
+        "-I",
+        "/tmp/terra-validation-encode-linux/stock/src",
+        "/tmp/vive-ieee-01a16/perf/src/fir.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated/fir.c",
+        "/tmp/terra-validation-encode-linux/stock/libswresample/libswresample.a",
+        "/tmp/terra-validation-encode-linux/stock/libavutil/libavutil.a",
+        "-lm",
+        "-pthread",
+        "-ldl",
+        "-o",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-gcc"
+      ],
+      "start_ns": 1793057103188596482,
+      "end_ns": 1793057103663382282,
+      "status": 0
+    },
+    {
+      "label": "gcc-fir-symbols",
+      "argv": [
+        "nm",
+        "-n",
+        "-S",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-gcc"
+      ],
+      "start_ns": 1793057103663670433,
+      "end_ns": 1793057103678705300,
+      "status": 0
+    },
+    {
+      "label": "gcc-fir-elf",
+      "argv": [
+        "size",
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-gcc"
+      ],
+      "start_ns": 1793057103678984977,
+      "end_ns": 1793057103681334857,
+      "status": 0
+    },
+    {
+      "label": "gcc-fir",
+      "argv": [
+        "/tmp/vive-ieee-01a16/perf/frozen/fir-gcc"
+      ],
+      "start_ns": 1793057103681585422,
+      "end_ns": 1793057103781718075,
+      "status": 0
+    },
+    {
+      "label": "rust-build",
+      "argv": [
+        "rustc",
+        "/tmp/vive-ieee-01a16/perf/src/number.rs",
+        "--edition=2021",
+        "--crate-type=lib",
+        "--emit=obj",
+        "-Copt-level=3",
+        "-Ctarget-cpu=native",
+        "-Cpanic=abort",
+        "-o",
+        "/tmp/vive-ieee-01a16/perf/frozen/rust.o"
+      ],
+      "start_ns": 1793057103781961948,
+      "end_ns": 1793057103814649290,
+      "status": 0
+    },
+    {
+      "label": "cpp-build",
+      "argv": [
+        "clang++",
+        "-std=c++20",
+        "-O3",
+        "-march=native",
+        "-frounding-math",
+        "-ffp-contract=off",
+        "-fno-fast-math",
+        "-I",
+        "/tmp/vive-ieee-01a16/release/core/runtime",
+        "-c",
+        "/tmp/vive-ieee-01a16/perf/src/number.cc",
+        "-o",
+        "/tmp/vive-ieee-01a16/perf/frozen/cpp.o"
+      ],
+      "start_ns": 1793057103814948665,
+      "end_ns": 1793057103988880356,
+      "status": 0
+    },
+    {
+      "label": "number-build",
+      "argv": [
+        "clang",
+        "-std=c11",
+        "-O3",
+        "-march=native",
+        "-frounding-math",
+        "-ffp-contract=off",
+        "-fno-fast-math",
+        "-I",
+        "/tmp/vive-ieee-01a16/release/core/runtime",
+        "-no-pie",
+        "/tmp/vive-ieee-01a16/perf/src/number.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_float.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_negative.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/generated/vive_number_positive.c",
+        "/tmp/vive-ieee-01a16/perf/frozen/rust.o",
+        "/tmp/vive-ieee-01a16/perf/frozen/cpp.o",
+        "-lm",
+        "-o",
+        "/tmp/vive-ieee-01a16/perf/frozen/number"
+      ],
+      "start_ns": 1793057103989457628,
+      "end_ns": 1793057104173197439,
+      "status": 0
+    },
+    {
+      "label": "number-symbols",
+      "argv": [
+        "nm",
+        "-n",
+        "-S",
+        "/tmp/vive-ieee-01a16/perf/frozen/number"
+      ],
+      "start_ns": 1793057104173463417,
+      "end_ns": 1793057104183943677,
+      "status": 0
+    },
+    {
+      "label": "number-assembly",
+      "argv": [
+        "objdump",
+        "-d",
+        "/tmp/vive-ieee-01a16/perf/frozen/number"
+      ],
+      "start_ns": 1793057104184215559,
+      "end_ns": 1793057104187693631,
+      "status": 0
+    },
+    {
+      "label": "number-elf",
+      "argv": [
+        "size",
+        "/tmp/vive-ieee-01a16/perf/frozen/number"
+      ],
+      "start_ns": 1793057104187985382,
+      "end_ns": 1793057104190248087,
+      "status": 0
+    },
+    {
+      "label": "number",
+      "argv": [
+        "/tmp/vive-ieee-01a16/perf/frozen/number"
+      ],
+      "start_ns": 1793057104190547877,
+      "end_ns": 1793057104381035698,
+      "status": 0
+    }
+  ]
+}

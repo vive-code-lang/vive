@@ -1,0 +1,549 @@
+[
+  {
+    "label": "generic-emit",
+    "args": [
+      "/tmp/vive-ieee-01a16/corrected/core/.lake/build/bin/nativeC",
+      "export",
+      "/tmp/vive-ieee-01a16/ffmpeg-dsp-8184/floating.vive",
+      "swr_fir_float",
+      "vive_swr_fir_float"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058937504865696,
+    "end_ns": 1793058937525842687,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-generic",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generic.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-generic.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058937526456401,
+    "end_ns": 1793058937708728044,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_4_0_0",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_0_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058937709137815,
+    "end_ns": 1793058937867959456,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_4_0_5",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_0_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058937868357401,
+    "end_ns": 1793058938036756059,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_4_1_0",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_1_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938037700856,
+    "end_ns": 1793058938200581989,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_4_1_5",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_1_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938201030732,
+    "end_ns": 1793058938369574730,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_8_1_0",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_8_1_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938370026003,
+    "end_ns": 1793058938528717766,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-compile-vive_fixed_8_1_5",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_8_1_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938530103385,
+    "end_ns": 1793058938696131890,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-sizes",
+    "args": [
+      "size",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-generic.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938696610725,
+    "end_ns": 1793058938699875206,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-link",
+    "args": [
+      "clang",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-no-pie",
+      "-I",
+      "/tmp/terra-validation-encode-linux/stock",
+      "-I",
+      "/tmp/terra-validation-encode-linux/stock/src",
+      "/tmp/vive-ieee-01a16/perf/shapes/pair.c",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-generic.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_0_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_4_1_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-vive_fixed_8_1_5.o",
+      "/tmp/terra-validation-encode-linux/stock/libswresample/libswresample.a",
+      "/tmp/terra-validation-encode-linux/stock/libavutil/libavutil.a",
+      "-lm",
+      "-pthread",
+      "-ldl",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938700314040,
+    "end_ns": 1793058938866309015,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-symbols",
+    "args": [
+      "nm",
+      "-n",
+      "-S",
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938866778394,
+    "end_ns": 1793058938880292755,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "clang-observations",
+    "args": [
+      "/tmp/vive-ieee-01a16/perf/shapes/clang-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058938880768847,
+    "end_ns": 1793058939192939070,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-generic",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generic.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-generic.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058939193615291,
+    "end_ns": 1793058939563165177,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_4_0_0",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_0_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058939563651299,
+    "end_ns": 1793058939816012034,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_4_0_5",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_0_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058939816497831,
+    "end_ns": 1793058940065283020,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_4_1_0",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_1_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058940065779384,
+    "end_ns": 1793058940321883026,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_4_1_5",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_4_1_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058940322389107,
+    "end_ns": 1793058940571371425,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_8_1_0",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_8_1_0.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_0.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058940571934371,
+    "end_ns": 1793058940823867415,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-compile-vive_fixed_8_1_5",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-c",
+      "/tmp/vive-ieee-01a16/perf/shapes/generated/vive_fixed_8_1_5.c",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058940824420179,
+    "end_ns": 1793058941070683707,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-sizes",
+    "args": [
+      "size",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-generic.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_5.o"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058941071170348,
+    "end_ns": 1793058941074033995,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-link",
+    "args": [
+      "gcc",
+      "-std=gnu11",
+      "-O3",
+      "-march=native",
+      "-frounding-math",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-I",
+      "/tmp/vive-ieee-01a16/corrected/core/runtime",
+      "-no-pie",
+      "-I",
+      "/tmp/terra-validation-encode-linux/stock",
+      "-I",
+      "/tmp/terra-validation-encode-linux/stock/src",
+      "/tmp/vive-ieee-01a16/perf/shapes/pair.c",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-generic.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_0_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_4_1_5.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_0.o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-vive_fixed_8_1_5.o",
+      "/tmp/terra-validation-encode-linux/stock/libswresample/libswresample.a",
+      "/tmp/terra-validation-encode-linux/stock/libavutil/libavutil.a",
+      "-lm",
+      "-pthread",
+      "-ldl",
+      "-o",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058941074552164,
+    "end_ns": 1793058941225686526,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-symbols",
+    "args": [
+      "nm",
+      "-n",
+      "-S",
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058941226202846,
+    "end_ns": 1793058941239877719,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  },
+  {
+    "label": "gcc-observations",
+    "args": [
+      "/tmp/vive-ieee-01a16/perf/shapes/gcc-shape"
+    ],
+    "cwd": "/tmp/vive-ieee-01a16/perf/shapes",
+    "start_ns": 1793058941240454191,
+    "end_ns": 1793058941411425887,
+    "status": 0,
+    "affinity": [
+      90
+    ]
+  }
+]
