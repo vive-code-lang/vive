@@ -68,9 +68,11 @@ The proof uses the existing change bound. If an unfinished machine stayed fixed 
 | Program | Policy | First return, in raw turns | State changes at return |
 | --- | --- | ---: | ---: |
 | Split sender and receiver | Forward order | 15 | 14 |
-| Split sender and receiver | 32 extra right-side polls per round | 171 | 14 |
+| Split sender and receiver | Forward order with 32 extra right-side polls | 170 | 14 |
+| Split sender and receiver | Reverse order with 32 extra right-side polls | 171 | 14 |
 | Nested fork and call | Forward order | 30 | 22 |
-| Nested fork and call | 32 extra right-side polls per round | 174 | 22 |
+| Nested fork and call | Forward order with 32 extra right-side polls | 173 | 22 |
+| Nested fork and call | Reverse order with 32 extra right-side polls | 174 | 22 |
 
-With injected I/O errors the examples return on their error exits, on turns 11 and 24. The separate stranded program stays unfinished through 22 rounds and 42 turns. Its five state changes lead to the previously certified wait. The group replay writes the full 11-case table to `round-policies.tsv`. It distinguishes the first turn at which a result exists from the end of the last round. [Executable examples](RoundControls.lean)
+Both forward policies use the same sweep order and host choices. An extra right-side turn can advance the main task before it forks. With injected I/O errors the examples return on their error exits, on turns 11 and 24. The separate stranded program stays unfinished through 22 rounds and 42 turns. Its five state changes lead to the previously certified wait. The group replay writes all 13 cases to `round-policies.tsv` and uses the interpreter to check both the first returning prefix and its unfinished predecessor. [Executable examples](RoundControls.lean)
 
