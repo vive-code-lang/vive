@@ -124,6 +124,29 @@ def check_growth(tmp, native, cc, sanitize):
     print(f'{histories} allocation-denial histories, {rescues} recovered initial growth refusals')
 
 
+def check_first_after_clear(tmp, native, cc, sanitize, stock):
+    source = HERE/'unreserved.vive'
+    exe = compile_fixture(tmp, native, cc, sanitize, source, 'first_after_clear', 'first', '-DTRACE', '-DPENDING')
+    cases = [(key, mode, 0, 0, 0, 0) for key, mode in product((0, 1, 31, MASK), range(4))]
+    rust = outputs(stock, cases, 'first')
+    histories = 0
+    for case, expected in zip(cases, rust, strict=True):
+        want = int(expected)
+        rows = outputs(exe, [(*case, denied) for denied in range(-1, 7)])
+        for denied, row in zip(range(-1, 7), rows, strict=True):
+            ok, digest, attempts = map(int, row.split())
+            if 0 <= denied < 3:
+                assert (ok, digest, attempts) == (0, 0, denied + 1)
+            else:
+                retried = 3 <= denied < 6
+                assert (ok, digest, attempts) == (1, (want + retried) & MASK, 6 + retried)
+            histories += 1
+        value = json.loads(sp.check_output([native, 'reference', source, 'first_after_clear',
+                                            *map(str, case[:2]), '--fuel', '1000000']))
+        assert value == dict(status='ok', result=want)
+    print(f'{histories} first insertion/entry histories, {len(cases)} stock empty-range controls and Reference')
+
+
 def check(tmp, sanitize):
     native = CORE/'.lake/build/bin/nativeC'
     cc = os.getenv('CC', 'cc')
@@ -163,6 +186,7 @@ def check(tmp, sanitize):
         assert int(count)==alloc.setdefault(key,int(count))
     print(f'{len(cases)} Rust/finite-set clear and refill histories, {refs} Reference, {len(small)} allocation and disposal traces')
     check_growth(tmp,native,cc,sanitize)
+    check_first_after_clear(tmp,native,cc,sanitize,stock)
     check_obligations(tmp,native,cc,sanitize)
 
 

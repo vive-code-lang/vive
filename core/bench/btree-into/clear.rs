@@ -77,10 +77,31 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
     unreachable!()
 }
 
+fn first_after_clear(key: u64, mode: u64) -> u64 {
+    use std::ops::Bound::{Excluded, Unbounded};
+    let mut map = BTreeMap::from([(1u64, 7u64)]);
+    map.clear();
+    assert!(map.is_empty() && !map.contains_key(&key));
+    assert!(map.iter().next().is_none() && map.iter().next_back().is_none());
+    assert!(map.range((Excluded(key), Unbounded)).next().is_none());
+    assert!(map.range((Unbounded, Excluded(key))).next_back().is_none());
+    assert!(map.range((Excluded(key), Excluded(key))).next().is_none());
+    let value = key ^ 23;
+    if mode & 1 == 0 { assert!(map.insert(key, value).is_none()); }
+    else { *map.entry(key).or_default() = value; }
+    let (stored, moved) = map.remove_entry(&key).unwrap();
+    mix(stored, moved)
+}
+
 fn main() {
-    let events = std::env::args().nth(1).as_deref() == Some("events");
+    let mode = std::env::args().nth(1);
+    let events = mode.as_deref() == Some("events");
     for line in io::stdin().lock().lines() {
         let words: Vec<_> = line.unwrap().split_whitespace().map(|x| x.parse().unwrap()).collect();
+        if mode.as_deref() == Some("first") {
+            println!("{}", first_after_clear(words[0], words[1]));
+            continue;
+        }
         let result = history(words.try_into().unwrap());
         print!("{result}");
         DROPS.with_borrow_mut(|dropped| {

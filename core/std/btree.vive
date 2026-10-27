@@ -1504,7 +1504,7 @@ proc btree_range_to<K:ord,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word
 end
 
 proc btree_range<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word order:word nodes:ref<owner> root:word count:word
+  locals front:TreeSide first:word reverse:word order:word count:word
   ref.cmp order lower upper
   eq order 2 -> invalid equal
 equal:
@@ -1520,12 +1520,8 @@ start:
   return ok
 invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  call tree_nodes<K,V> tree nodes root ?
-  ref.load count nodes root else bad_nodes
-  drop nodes
+  call btree_read_len<K,V> tree count ?
   eq count 0 -> start refused
-bad_nodes:
-  drop nodes
 refused:
   return err
 end
