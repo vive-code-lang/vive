@@ -53,7 +53,7 @@
       "id": "missing-target",
       "target": "bindings.vive",
       "append": "pub wrong = c.absent();",
-      "diagnostic": "S_NAME"
+      "diagnostic": "S_VISIBILITY"
     },
     {
       "id": "domain-target",
@@ -85,5 +85,6 @@
       "append": "resource Lease using close; close(take h:Lease)->Result[c.Value,c.Code];",
       "diagnostic": "S_UNSUPPORTED"
     }
-  ]
+  ],
+  "privacy_note": "Missing qualified members retain the existing private-or-unavailable S_VISIBILITY diagnostic; this correction precedes implementation."
 }

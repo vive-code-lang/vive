@@ -42,8 +42,13 @@ notification are complete; paired files are released. Continue the source-only
 and 33 value /6 evaluation-trace cases precede candidate source. The fixed-cost
 ceiling at `374110d0` is 0.598 for eight clients even with a free Surface policy.
 Do not implement product syntax as a solution to that forwarding workload. Next
-screen explicit contract reuse in static forwarding declarations. No new syntax
-or product ABI is implemented. Preserve the independent physical oracle
+implement bounded static forwarding after the [source screen](authoring/modules/forwarders/README.md):
+131/147/243 candidate tokens against104/208/522 Core tokens at1/2/8 clients,
+including shared policy. Source-only ratios1.260/.707/.466 are not runtime or
+whole-agent evidence. The33-case/14-refusal binding freeze is `c3152cf0`, with
+existing explicit wrappers and the original192 policy cases. Missing qualified
+targets preserve S_VISIBILITY; cap synthesized formal/argument work at8192.
+No forwarding syntax or product ABI is implemented yet. Preserve the independent physical oracle
 and compare against strong handwritten Core; no token win is claimed.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:

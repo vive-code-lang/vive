@@ -28,6 +28,11 @@ constants and a forwarding name conflicting with its result alternative must
 reject. Resource/provider graphs, generic functions, dynamic captures and public
 outcome inputs stay outside the first experiment.
 
+Bound elaboration work before constructing synthetic forwarding bodies: at most
+8,192 total formal/argument positions across forwarding declarations. Alias chains
+retain the existing import-depth and acyclic-call limits. Hitting the budget
+rejects with S_LIMIT, even when a declaration is unused.
+
 The generated public API must equal the explicit wrapper's API, including
 parameter names/order, canonical nominal IDs and result layout. Bound arguments
 disappear only from the caller's parameter list; the actual target call still

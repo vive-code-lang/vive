@@ -290,12 +290,13 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/authoring/outcome-products",
-      "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/compiler",
+      "surface/tools/context.py",
+      "surface/tests/modules/forwarders",
+      "surface/authoring/modules/forwarders"
     ],
-    "step": "Screen closed-contract forwarding declarations against the unchanged shared-policy workload",
-    "published_checkpoint": "211ca476e3cc542521d92ee43d4c6344b5360ca2",
+    "step": "Implement bounded static forwarding against frozen binding and API holdouts",
+    "published_checkpoint": "fdb6824c456d717cd9d08f10956bfe51b4f00374",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "222 Surface unit groups pass",
@@ -305,9 +306,9 @@
       "D32/C31 paired checks,16 Chromium scenarios and222 atlas pages/38224 links pass"
     ],
     "remaining": [
-      "Freeze static forwarding obligations before writing candidate spellings or implementation",
-      "Count complete declarations and ordinary helper setup against all qualified Core controls",
-      "If source gains survive, add independent alias/constant/API/refusal tests before compiler work; whole-agent gate stays open"
+      "Lower named literal bindings to ordinary checked forwarding functions, preserving existing module and type rules",
+      "Bound synthesized argument/formal work; expose declarations honestly in context and refuse body editing",
+      "Qualify frozen33-case binding corpus and original192 policy cases under both strategies/compilers before paired-spec promotion"
     ],
     "paired_files": "D32/C31 published and released",
     "continue_after_checkpoint": true
@@ -1012,5 +1013,23 @@
     "minimum_gate_established": false,
     "fixed_cost_evidence": "docs/spec/results/surface-outcome-fixed-cost-bound.json",
     "candidate_source": "not-written"
+  },
+  "static_forwarding": {
+    "status": "source-screen-promising-implementation-pending",
+    "protocol": "surface/authoring/modules/forwarders/PROTOCOL.md",
+    "screen": "docs/spec/results/surface-forwarding-screen.json",
+    "screen_source": "cef50d78",
+    "freeze": "c3152cf0",
+    "corpus": "surface/tests/modules/forwarders/cases.json",
+    "refusals": "surface/tests/modules/forwarders/rejections.json",
+    "value_cases": 33,
+    "refusal_cases": 14,
+    "source_ratios": [
+      1.2596153846153846,
+      0.7067307692307693,
+      0.46551724137931033
+    ],
+    "implementation": "not-written",
+    "minimum_gate_established": false
   }
 }
