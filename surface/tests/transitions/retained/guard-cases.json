@@ -1,0 +1,243 @@
+{
+  "status": "later-postimplementation-holdouts",
+  "case_count": 6,
+  "cases": [
+    {
+      "id": "ordinary-success",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:ok",
+            5
+          ],
+          [
+            "release:ok",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zero-close-and-release-errors",
+      "inputs": [
+        0,
+        5,
+        1
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": false,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": true,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          1
+        ],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open",
+            5
+          ],
+          [
+            "close:err:0",
+            5
+          ],
+          [
+            "release:err",
+            5
+          ],
+          [
+            "abort:ok",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-error-zero",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          2,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            0
+          ],
+          [
+            "open:err",
+            0
+          ],
+          [
+            "abort:ok",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-error-upper",
+      "inputs": [
+        0,
+        3,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          4,
+          2,
+          0
+        ],
+        "events": [
+          [
+            "begin",
+            3
+          ],
+          [
+            "open:err",
+            3
+          ],
+          [
+            "abort:ok",
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-error-first-invalid",
+      "inputs": [
+        0,
+        4,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": false
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            4
+          ],
+          [
+            "open:err",
+            4
+          ],
+          [
+            "abort:ok",
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "id": "retained-error-invalid-abort-refused",
+      "inputs": [
+        0,
+        5,
+        0
+      ],
+      "provider": {
+        "begin_refused": false,
+        "open_refused": true,
+        "close_code": 0,
+        "force_close_refused": false,
+        "release_refused": false,
+        "abort_refused": true
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          [
+            "begin",
+            5
+          ],
+          [
+            "open:err",
+            5
+          ],
+          [
+            "abort:err",
+            5
+          ]
+        ]
+      }
+    }
+  ],
+  "intent": "Ordinary checked wrapper exposes a scalar refusal cause equal to key; Small allows 0..3. Bind retained Transaction before guarding even an unused cause."
+}

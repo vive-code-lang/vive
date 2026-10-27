@@ -78,7 +78,7 @@ TRANSITION_HOLDOUTS = {'ordinary-success', 'close-error-zero', 'close-error-uppe
 def check_transition_run(run, cases, rejections, variant='base'):
     assert run['passed'] and run['status'] == 'passed' and run['generated_from_surface']
     assert run.get('source_variant', 'base') == variant
-    selected = cases if variant == 'base' else [c for c in cases if c['id'] in TRANSITION_HOLDOUTS]
+    selected = [c for c in cases if c['id'] in TRANSITION_HOLDOUTS] if variant in ('reversed', 'scalar-first') else cases
     assert run['case_count'] == len(selected)
     expected = {(strategy, case['id']) for strategy in STRATEGIES for case in selected}
     rows = indexed(run['reference'], lambda row: (row['strategy'], row['id']), expected)
@@ -121,7 +121,7 @@ def check_transition_evidence(evidence, cases, rejections):
             check_transition_run(run, cases, rejections)
 
 
-def check_retained_evidence(evidence, cases, rejections):
+def check_retained_evidence(evidence, cases, rejections, guard_cases=None):
     assert evidence['status'] == 'passed' and evidence['generated_from_surface']
     assert evidence['case_count'] == len(cases)
     assert evidence['reference_per_compiler'] == len(cases) * len(STRATEGIES)
@@ -130,3 +130,16 @@ def check_retained_evidence(evidence, cases, rejections):
     for run in evidence['runs'].values():
         assert run['client'] == 'retained'
         check_transition_run(run, cases, rejections)
+    if 'post_merge_replay' in evidence:
+        runs = evidence['post_merge_replay']['runs']
+        assert set(runs) == {'clang', 'gcc'}
+        for run in runs.values():
+            assert run['client'] == 'retained'
+            check_transition_run(run, cases, rejections)
+    if 'later_guard_holdouts' in evidence:
+        assert guard_cases is not None
+        runs = evidence['later_guard_holdouts']['runs']
+        assert set(runs) == {'clang', 'gcc'}
+        for run in runs.values():
+            assert run['client'] == 'retained' and run['postimplementation_variant']
+            check_transition_run(run, guard_cases, [], 'retained-guard')

@@ -57,3 +57,12 @@ python3 surface/tests/transitions/outcomes/replay.py --client retained \
   --lake /path/to/lake --cc clang --artifacts /tmp/vive-retained \
   --report /tmp/vive-retained.json
 ```
+
+
+Later `--variant retained-guard` uses an ordinary checked wrapper with an explicit
+scalar refusal cause, then discards that source pattern payload. Six literal
+cases check zero, the upper bound, first invalid value, cleanup refusal and an
+inactive error word on success. Each compiler passes 12 reference/36 native
+observations. The selected owner must be protected before the guard even when
+no scalar binding is used. The initial harness attempt used an unsupported
+absolute Core import; correcting it to a relative import changed no oracle.

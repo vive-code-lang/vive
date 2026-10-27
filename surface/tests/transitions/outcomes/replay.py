@@ -38,33 +38,53 @@ def model(case):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake',required=True);parser.add_argument('--cc',default='clang')
-    parser.add_argument('--variant',choices=('base','reversed','scalar-first'),default='base')
+    parser.add_argument('--variant',choices=('base','reversed','scalar-first','retained-guard'),default='base')
     parser.add_argument('--client',choices=('returned','retained'),default='returned')
     parser.add_argument('--artifacts',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
     corpus=HERE if args.client == 'returned' else HERE.parent/'retained'
-    if args.client == 'retained' and args.variant != 'base':
-        parser.error('retained-input source has its own frozen corpus; layout variants belong to the returned-owner client')
+    if (args.client == 'retained' and args.variant not in ('base','retained-guard') or
+            args.client == 'returned' and args.variant == 'retained-guard'):
+        parser.error('the source variant must belong to the selected client')
     cases=json.loads((HERE/'cases.json').read_text())['cases']
     if args.client == 'retained':
         extension=json.loads((corpus/'cases.json').read_text())
         assert extension['shared_case_count'] == len(cases)
         assert extension['additional_case_count'] == len(extension['additional_cases'])
         cases += extension['additional_cases']
-    if args.variant != 'base':
+    if args.variant == 'retained-guard':
+        cases=json.loads((corpus/'guard-cases.json').read_text())['cases']
+    elif args.variant != 'base':
         selected={'ordinary-success','close-error-zero','close-error-upper-bound','zero-close-and-release-errors',
                   'trap-after-zero-close-error','returned-cause-guard-needs-held-finalizer','trap-before-close'}
         cases=[case for case in cases if case['id'] in selected]
     source_path=corpus/'program.vive'
+    library_path=corpus/'library.vive'
+    library_text=library_path.read_text()
     if args.variant != 'base':
         text=source_path.read_text()
         if args.variant == 'reversed':
             text=text.replace('sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }',
                               'sum Closed { Err(HeldCursor,Code), Ok(HeldCursor) }')
-        else:
+        elif args.variant == 'scalar-first':
             text=text.replace('Err(HeldCursor,Code)', 'Err(Code,HeldCursor)').replace('Err(held,e)', 'Err(e,held)')
+        else:
+            text=text.replace('Err(Transaction)', 'Err(Transaction,Small)').replace('Err(retained)', 'Err(retained,_)')
+            text=text.replace('open_cursor(take txn:Transaction)', 'guarded_open(take txn:Transaction,key:Key)')
+            text=text.replace('open_cursor(txn)', 'guarded_open(txn,key)')
+            library_text+='''
+proc guarded_open in txn:Transaction key:word live?:LiveCursor why?:word ok key live err key txn why
+  call open_cursor txn live else refused
+  return ok
+refused:
+  set why key
+  return err
+end
+'''
+            library_path=out/'guarded-library.vive'
+            library_path.write_text(library_text.replace('../../../../core/design/protocol-obligations/regolith/cursor.vive',os.path.relpath(PROVIDER,library_path.parent)))
         source_path=out/'variant.surface.vive';source_path.write_text(text)
     report=dict(status='running',passed=False,freeze_commit='72789ec' if args.client == 'returned' else '163cf63',generated_from_surface=True,reference=[],native={},rejections=[],controls=[])
     report['client']=args.client
@@ -78,7 +98,7 @@ def main():
         (out/(label+'.stdout')).write_text(p.stdout);(out/(label+'.stderr')).write_text(p.stderr)
         if p.returncode!=code:raise RuntimeError(f'{label}: exit {p.returncode}: {p.stderr[-1800:]}')
         return p
-    def emit(label,strategy,library=corpus/'library.vive',directory=out,source=source_path):
+    def emit(label,strategy,library=library_path,directory=out,source=source_path):
         path=directory/(label+'.vive')
         run(label+'-surface',[ROOT/'surface/vive','emit-core-export',source,'--core-library',library,
             '--lake',lake,'--entry','run','--calls',strategy,'--output',path])
@@ -113,7 +133,7 @@ def main():
             for case in cases:
                 directory=out/(strategy+'-'+case['id']);directory.mkdir()
                 (directory/'provider.vive').write_text(model(case))
-                library=directory/'library.vive';library.write_text((corpus/'library.vive').read_text().replace('../../../../core/design/protocol-obligations/regolith/cursor.vive','provider.vive'))
+                library=directory/'library.vive';library.write_text(library_text.replace('../../../../core/design/protocol-obligations/regolith/cursor.vive','provider.vive'))
                 generated=emit(strategy+'-'+case['id'],strategy,library,directory)
                 observed=json.loads(run(strategy+'-'+case['id']+'-ref',[lake,'env','lean','--run',ROOT/'surface/tests/results/Reference.lean',generated,'surface_export',','.join(map(str,case['inputs']))]).stdout)
                 wanted=dict(inputs=case['inputs'],ok=case['expected']['status']=='returned',words=case['expected']['words'],fault=None)

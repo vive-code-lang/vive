@@ -118,7 +118,8 @@ class RetainedEvidence(unittest.TestCase):
         cases=json.loads((base/'outcomes/cases.json').read_text())['cases']
         cases+=json.loads((base/'retained/cases.json').read_text())['additional_cases']
         refusals=json.loads((base/'retained/rejections.json').read_text())['cases']
-        check_retained_evidence(evidence,cases,refusals)
+        guards=json.loads((base/'retained/guard-cases.json').read_text())['cases']
+        check_retained_evidence(evidence,cases,refusals,guards)
         for mode in ('client','missing-retained-case','lost-abort','returned-instead-of-trap'):
             with self.subTest(mode=mode):
                 changed=copy.deepcopy(evidence);run=changed['runs']['clang']
@@ -126,7 +127,7 @@ class RetainedEvidence(unittest.TestCase):
                 elif mode=='missing-retained-case':run['reference'].pop()
                 elif mode=='lost-abort':run['native']['shared-O2'][-4]['observed']['events'].pop()
                 else:run['native']['inline-sanitized'][-4]['observed']['status']='returned'
-                with self.assertRaises(AssertionError):check_retained_evidence(changed,cases,refusals)
+                with self.assertRaises(AssertionError):check_retained_evidence(changed,cases,refusals,guards)
 
 
 if __name__ == '__main__': unittest.main()

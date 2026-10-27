@@ -28,7 +28,8 @@ def main():
     retained = read('docs/spec/results/surface-retained-owner.json')
     extra = read(base+'retained/cases.json')['additional_cases']
     check_transition_evidence(prior, cases, read(base+'outcomes/rejections.json')['cases'])
-    check_retained_evidence(retained, cases+extra, read(base+'retained/rejections.json')['cases'])
+    check_retained_evidence(retained, cases+extra, read(base+'retained/rejections.json')['cases'],
+                            read(base+'retained/guard-cases.json')['cases'])
     files = dict(previous_source=base+'outcomes/program.vive',
                  previous_wrapper=base+'outcomes/library.vive',
                  retained_source=base+'retained/program.vive',
