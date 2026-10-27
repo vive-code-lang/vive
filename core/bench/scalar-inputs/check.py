@@ -30,7 +30,7 @@ for name, input_word, expected in observations:
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed"):
+    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
@@ -41,6 +41,10 @@ with tempfile.TemporaryDirectory() as scratch:
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
+    path.write_text(SOURCE.read_text().replace("bytes.load out data at ?", "bytes.load at data at ?\n  set out at"))
+    result = invoke("export", path, "byte_alias", "vive_test")
+    assert result.returncode == 1 and "'put_byte.at' may write back" in result.stderr, result.stderr
+
     for written in ("a", "b"):
         for edge in ("ok", "err"):
             change_exit = "set out b\n  return ok" if edge == "ok" else "return err"
@@ -88,4 +92,4 @@ end
             assert result.returncode == (0 if allowed else 1), result.stderr
             if not allowed:
                 assert "'choose.a' may write back" in result.stderr, result.stderr
-print("7 reference outcomes, 6 controls and 12 rejected scalar aliases/literals")
+print("7 reference outcomes, 6 controls and 13 rejected scalar aliases/literals")
