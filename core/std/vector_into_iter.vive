@@ -1,5 +1,6 @@
 import owned_vector.vive
 import compaction.vive
+import rearrange.vive
 
 # The cursor owns exactly the unvisited elements of the original allocation.
 # Its front and back steps never keep an item or grow the vector.
@@ -68,4 +69,81 @@ retained:
   return err
 done:
   return ok
+end
+
+# The drain owns the vector until the caller explicitly recovers it. Its
+# inner cursor can reach only the selected interval, in either direction.
+resource VectorDrain<T> inner:VectorIntoIter<T>
+
+proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> ok first end drain err vec first end
+  locals size:word count:word keep:word cursor:compact<T> inner:VectorIntoIter<T>
+  buffer.len size vec
+  # [prefix, selected, tail] becomes [prefix, tail, selected].
+  call vector_rotate<T> vec first end size else refused
+  sub count end first
+  sub keep size count
+  compact.open cursor vec keep else refused
+  pack inner cursor count
+  pack drain inner
+  return ok
+refused:
+  return err
+end
+
+proc vector_drain_len<T> in drain:ref<VectorDrain<T>> n?:word ok = n err =
+  locals inner:ref<VectorIntoIter<T>> count:ref<word>
+  ref.field inner drain inner
+  ref.field count inner left
+  ref.word n count
+  drop count
+  drop inner
+  return ok
+end
+
+proc vector_drain_next<T> in drain:VectorDrain<T> item?:T ok = item err =
+  locals inner:VectorIntoIter<T>
+  unpack drain inner
+  call vector_into_next<T> inner item else empty
+  pack drain inner
+  return ok
+empty:
+  pack drain inner
+  return err
+end
+
+proc vector_drain_next_back<T> in drain:VectorDrain<T> item?:T ok = item err =
+  locals inner:VectorIntoIter<T>
+  unpack drain inner
+  call vector_into_next_back<T> inner item else empty
+  pack drain inner
+  return ok
+empty:
+  pack drain inner
+  return err
+end
+
+proc vector_drain_finish_empty<T> in drain:VectorDrain<T> vec?:Vector<T> ok vec err drain
+  locals inner:VectorIntoIter<T> count:word
+  unpack drain inner
+  call vector_into_len<T> inner count else retained
+  eq count 0 else retained
+  call vector_into_remaining<T> inner vec -> done done
+done:
+  return ok
+retained:
+  pack drain inner
+  return err
+end
+
+proc vector_drain_close<T> in drain:VectorDrain<T> vec?:Vector<T> ok vec err drain
+  locals item:T
+next:
+  call vector_drain_next<T> drain item else empty
+  drop item
+  jump next
+empty:
+  call vector_drain_finish_empty<T> drain vec else retained
+  return ok
+retained:
+  return err
 end
