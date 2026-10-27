@@ -1,0 +1,10 @@
+module client;
+import shapes as s;
+Value(report) -> s.Box {
+    match report {
+        Value(n) => { return Boxed(n); }
+        Empty => { return Boxed(0); }
+    }
+}
+pub bound(n:s.N) -> s.Box { saved := Value(s.make(n)); return saved; }
+pub matched(n:s.N) -> s.N { match Value(s.make(n)) { Boxed(n) => { return n; } } }

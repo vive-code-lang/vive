@@ -1,0 +1,11 @@
+module client;
+import shapes as s;
+work(n) -> s.Report { return accept(Value(n)); }
+accept(report) -> s.Report { return report; }
+Value(report:s.Report) -> s.N {
+    match report {
+        Value(n) => { return n; }
+        Empty => { return 0; }
+    }
+}
+pub run(n:s.N) -> s.Report { return work(n); }

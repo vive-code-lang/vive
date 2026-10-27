@@ -1,0 +1,14 @@
+module client;
+import shapes as s;
+Value(report) -> s.N {
+    match report {
+        Value(n) => { return n; }
+        Empty => { return 0; }
+    }
+}
+pub direct(n:s.N) -> s.N { saved := Value(s.make(n)); return saved; }
+pub plus(n:s.N) -> s.N { saved := Value(s.make(n)) + 0; return saved; }
+pub compare(n:s.N) -> Bool { return Value(s.make(n)) == n; }
+pub cast(n:s.N) -> s.N { return s.N(Value(s.make(n))); }
+pub condition(n:s.N) -> s.N { if Value(s.make(n)) == n { return n; } return 0; }
+pub nested(n:s.N) -> s.N { return Value(s.make(n)) + 0; }
