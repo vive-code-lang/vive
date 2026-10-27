@@ -245,7 +245,7 @@ end
 # Descend through non-full nodes, splitting a full child before entry.
 # On success node/pos identify a leaf with room for this absent key.
 private proc tree_leaf<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word top_node:word free_node:word node:word pos:word ok = err =
-  locals count:word child:word at:word hit:word parent:word zero:word
+  locals count:word child:word at:word hit:word parent:word zero:word order:word
   set hit 0
   owner.load count nodes root else invalid
   eq count 9 -> split_root start
@@ -272,7 +272,19 @@ branch:
   eq count 9 -> split next
 split:
   call tree_split nodes top_node free_node node pos child else invalid
-  jump scan
+  # The old child spans both halves. Only its newly promoted median can
+  # change the insertion's direction or expose an equal resident.
+  add at node 1
+  add at at pos
+  set order 0
+  call tree_key_order<K,V> nodes entries needle at hit order else invalid
+  eq order 1 -> invalid side
+side:
+  eq order 0 -> right next
+right:
+  add at node 11
+  add at at pos
+  owner.load child nodes at else invalid
 next:
   set node child
   jump scan
