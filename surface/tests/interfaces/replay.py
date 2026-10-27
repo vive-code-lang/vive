@@ -79,7 +79,8 @@ def main():
         lake = shutil.which(args.lake) if args.lake else None
         if not lake:
             raise RuntimeError('Pinned Core Lake is required; no skipped query stage')
-        lake = Path(lake).resolve()
+        # Preserve argv[0] for executable-name-dispatched toolchain shims.
+        lake = Path(lake).absolute()
         report['git_base'] = run('git', ['git', 'rev-parse', 'HEAD']).stdout.strip()
         report['lake'] = run('lake', [lake, '--version']).stdout.strip()
         facts = json.loads((HERE / 'facts.json').read_text())
