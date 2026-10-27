@@ -1,4 +1,5 @@
 import Vive.Values.Run
+import Vive.Values.Syntax
 import Lean
 
 open Vive.Values Lean
