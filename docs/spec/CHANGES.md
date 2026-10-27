@@ -2,6 +2,14 @@
 
 ## 0.1-draft.23 - contract revision 22
 
+Core adds opaque consuming B-tree map/set iterators through existing library
+resource rules. Front/back transfer, exact remaining length, named ordinary
+disposal and explicit settlement before empty-only release stay distinct.
+Surface collection lowering remains pending. Preserve D23/C22, all 200 prior
+source-row objects and 65 fixture records; append only the 15 reviewed iterator
+source/doc paths for 215 sources. Original native/timing qualification remains
+separate from this source composition.
+
 Core separates typed-storage declaration and instruction resolution into
 `Vive.Values.Check.Resolve`, exposing Lean helpers while retaining full custody
 and admission checks in `withChecked`. Surface contracts, lowering obligations
@@ -475,3 +483,5 @@ Interface review at `5408bbe7332372f7794ffa0bd8f4d7100d5866f7`: Reviewed the bor
 Interface review at `907f86fc31419987f1704a661ccfbb053027a45a`: Reviewed all 15 a640/d2fa source postimages on current public 6d, composed at 907f86fc. Low-word local representation and guarded read-only counted loops are internal backend selections; source words, aliasable read-only views, scalar failed-prefix behavior and Surface support remain unchanged. Per-step representation, selected-load and iteration-schedule theorems remain separate from whole-procedure native and toolchain correctness. Preserve D23/C22, all 190 prior source-row objects and 65 fixtures, S-OWNER-005 and ordered-library metadata; append only the nine named modules and focused fixture/doc files for 199 sources. Original a640/d2fa qualification retains its own source and product scope. This companion adds no compiler, proof, native, broad-suite or timing run.
 
 Interface review at `7b019a3e017e8723083cee1fbb08d8cb3eddb3e6`: Reviewed the exact three 5a791dfe checker-split postimages composed at 7b019a3e on public 248c8e5a. Check.Resolve exposes declaration, call-argument and instruction resolution helpers; complete withChecked custody, scalar-call, finite-instantiation, disposal and table admission remains separate. ByteCalls imports the resolver without the full checker. Ordinary source outcomes, Surface contracts and host ABI remain unchanged. Preserve D23/C22, all 199 previous source-row objects/order, all 65 fixture records and incoming Surface/strip/ordered/S-OWNER metadata; append only core/Vive/Values/Check/Resolve.lean for 200 sources. Prior source/API and qualification evidence remains separately scoped; this companion runs metadata refresh, generation and checks only.
+
+Interface review at `9c68a48e0eb02af838feba22b63a3938e200b21a`: Reviewed the 23 exact 09d940c source/doc/result postimages composed at 9c68a48e on public 114fa6d7. Consuming B-tree map/set iterators reuse original storage, transfer original entries from either end and require named ordinary disposal or explicit settlement followed by empty-only release. Stack/rank lemmas retain degree-five occupancy, capacity and unique-resident-slot premises; no source/native refinement or new Surface connector is claimed. Preserve D23/C22, all 200 prior source-row objects/order, all 65 fixture records and incoming Surface/strip/checker/ordered state; update four existing library/fixture rows in place and append only the 15 named iterator source/doc paths for 215 sources, excluding the three timing TSVs. Original native/timing qualification remains separately scoped. This companion runs metadata refresh, generation and checks only.
