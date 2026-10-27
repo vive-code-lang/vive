@@ -536,6 +536,19 @@ or public ownership ABI and still excludes loans, cancellation and ownerless suc
 
 A later [combined retained-input replay](../../docs/spec/results/surface-retained-core-43d8.json) used the exact `8c8a9d89` Surface/Core source composition with the existing qualified `43d8fa02` Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.
 
+Surface's [S-OWNER-004](../../surface/spec/SPEC.md#s-owner-004) lowers one private
+`edit` owner parameter to an existing typed Core formal live on both exits.
+Nested helper calls forward that slot without copying it. A checked Surface
+trap returns through the private Core error edge with the owner retained; the
+owning caller selects cleanup once. Ordinary `Err(0)` remains outcome data on
+the normal edge. Source checks prohibit consuming/replacing the helper input,
+which cannot be established from occupancy metadata alone. The
+[helper evidence](../../docs/spec/results/surface-owner-helpers.json) distinguishes
+native event/outcome checks from admission: a swallowed trap can admit despite
+returning the wrong result. Core Fault, provider behavior and native correctness
+retain their existing boundaries. No Core instruction, public owner ABI or
+implicit-disposal rule changes.
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 

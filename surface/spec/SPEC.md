@@ -36,7 +36,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to two scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private explicitly typed copyable outcome parameters follow S-OUTCOME-005. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -350,8 +350,9 @@ and consume it on both exits; retained-custody refusal is not total cleanup.
 Ordinary finalization and error combination remain explicit Surface calls and
 matches. All continuing branches MUST agree on owner custody; terminal branches
 may consume and return while another branch retains its own live path. A live
-owner cannot leave its acquisition arm, be assigned, be passed to a Surface
-function, or survive an ordinary return or `?` propagation. A consuming call may
+owner cannot leave its acquisition arm, be assigned, be passed to an unrestricted
+Surface function, or survive an ordinary caller return or `?` propagation.
+S-OWNER-004 separately permits private retained-owner helpers. A consuming call may
 precede such a return. Short-circuit paths cannot disagree about consumption.
 The initial profile rejects loops with live owners, direct acquisition inside a loop,
 second simultaneous owners and helper calls hiding a second acquisition. A new
@@ -466,6 +467,51 @@ The earlier twenty-case control and four new preimplementation cases are distinc
 from later returned-payload guard holdouts. No Core instruction or public ABI changes.
 
 A later [combined retained-input replay](../../docs/spec/results/surface-retained-core-43d8.json) used the exact `8c8a9d89` Surface/Core source composition with the existing qualified `43d8fa02` Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.
+
+<a id="s-owner-004"></a>
+**S-OWNER-004 - Private helpers retain an explicit owner.** A private Surface
+body may declare exactly one opaque owner parameter with `edit`. Its nominal
+MUST satisfy the existing ordinary, nongeneric, opaque and unanchored conditions.
+The source binding MUST remain available on every ordinary return. The helper
+may invoke admitted retained Core operations and other private `edit` helpers,
+but MUST NOT consume, copy, assign, replace or return the owner, nor acquire a
+second simultaneous owner. Public owner parameters, inferred owner parameters,
+private `take` bodies, owner-valued returns, general loans and loops with live
+owners remain unsupported.
+
+```vive
+relay(edit h:ExitResource) -> Result[Value,Code] {
+  return inspect(h);
+}
+```
+
+Scalar and explicitly typed copyable-outcome parameters retain left-to-right
+evaluation and independent snapshots. The owner actual MUST name an available
+owner binding; it is not copied into a word slot. Its position may differ from
+the scalar and outcome parameters. Existing acyclic-call and compiler budgets
+apply. Ordinary errors, including `Err(0)`, remain outcome data. Exact-error `?`
+inside the helper may return its ordinary error while retaining the input owner;
+it does not grant propagation past an owning caller's unfinished responsibility.
+
+Shared lowering uses a typed Core formal live on both normal and private trap
+exits. A modeled Surface trap propagates with custody retained; the owning
+caller invokes its selected terminal handler once and publishes no public
+outputs. The helper MUST NOT finalize that input on its trap edge. Inline
+lowering aliases the same owner slot and reaches the equivalent caller cleanup.
+An argument trap occurs before entering the callee. A returned ordinary outcome
+leaves finalization and error combination to the caller's explicit source.
+
+The source ban on consuming or replacing an input is stronger than a signature
+merely reporting a live nominal on both exits. Query occupancy alone does not
+prove physical identity or unchanged contents inside a provider operation.
+The [helper corpus](../tests/resources/helpers/README.md) reuses the thirteen
+independent owner cases; [recorded evidence](../../docs/spec/results/surface-owner-helpers.json)
+separates later mixed-parameter/propagation and generated-Core mutation controls.
+Dropping the retained owner rejects admission. Swallowing a helper trap can still
+admit and settle custody, so behavior tests must also check the actual outcome.
+Core Fault, native faults, cancellation and general native refinement remain
+outside this synchronous modeled-trap guarantee. Public word ABI and Core
+instruction semantics are unchanged.
 
 ## Access, dependencies and validity
 

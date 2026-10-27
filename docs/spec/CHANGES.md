@@ -1,5 +1,24 @@
 # Specification changes
 
+## 0.1-draft.22 - contract revision 21
+
+Core's reviewed release adds private anchored field wrappers and exact direct
+projection/joins, sparse occupancy masks, BTreeSet ranges and grouped iteration,
+with separate signed-product reference/native boundaries. The existing detailed
+review record below preserves original qualification sources and scope. Retain
+reviewed `8c8a9d89`, all 185 reviewed sources and 63 Core fixture rows.
+
+Surface implementation-status follow-up: S-OWNER-004 admits one explicit private
+`edit` owner in a Surface body. Ordinary returns and private trap/error exits
+retain custody; the owning caller performs cleanup. Ordinary Result propagation
+can retain the helper input without abandoning the caller's responsibility.
+Source checks forbid copying, consuming, replacing or acquiring another owner.
+Public owner inputs, private take bodies, loans and cancellation remain excluded.
+Existing candidate parameter spelling and Core typed calls cover this additive
+subset, so D22/C21 remains unchanged. Original thirteen-case replays, later mixed
+parameters/propagation and deliberate lost-owner/swallowed-trap controls retain
+separate provenance. No token-efficiency or general native-proof claim is added.
+
 ## 0.1-draft.21 - contract revision 20
 
 Surface implementation-status follow-up: S-OWNER-003 supports a retained input

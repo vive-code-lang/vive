@@ -515,6 +515,18 @@ checks finite modeled/native behavior separately from query occupancy and Core
 proofs. This source extension adds no Core instruction, exit rule, foreign grant
 or public ownership ABI and still excludes loans, cancellation and ownerless success.</p>
 <p>A later <a href="../../docs/spec/results/surface-retained-core-43d8.json">combined retained-input replay</a> used the exact <code>8c8a9d89</code> Surface/Core source composition with the existing qualified <code>43d8fa02</code> Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.</p>
+<p>Surface's <a href="../../surface/spec/SPEC.html#s-owner-004">S-OWNER-004</a> lowers one private
+<code>edit</code> owner parameter to an existing typed Core formal live on both exits.
+Nested helper calls forward that slot without copying it. A checked Surface
+trap returns through the private Core error edge with the owner retained; the
+owning caller selects cleanup once. Ordinary <code>Err(0)</code> remains outcome data on
+the normal edge. Source checks prohibit consuming/replacing the helper input,
+which cannot be established from occupancy metadata alone. The
+<a href="../../docs/spec/results/surface-owner-helpers.json">helper evidence</a> distinguishes
+native event/outcome checks from admission: a swallowed trap can admit despite
+returning the wrong result. Core Fault, provider behavior and native correctness
+retain their existing boundaries. No Core instruction, public owner ABI or
+implicit-disposal rule changes.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
 <p><code>lake exe nativeRust export FILE PROCEDURE</code> invokes <code>Vive.RustHost.compile</code>. This public route supersedes the benchmark-only <code>HostLeaf</code> entry. Source can declare <code>host Record field:Type ...</code> schema lines; the remaining procedure text uses the shared parser/elaborator with custom host rules.</p>
