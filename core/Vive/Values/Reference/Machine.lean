@@ -633,6 +633,11 @@ inductive Next where
   | stop (out : Stop) (mem : Memory)
   | next (frame : Frame) (stack : List Continuation) (mem : Memory)
 
+@[noinline, simp] private def advanceOp (policy : RunPolicy) (f : Frame) (stack : List Continuation)
+    (mem : Memory) (op : Op) (yes no : Nat) : Result Next := do
+  let e ← runOp policy f.slots mem op
+  return .next { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
+
 /-- One actual machine instruction. The interpreter and the history proof
     use this same successor, including return writes and fault cleanup. -/
 @[inline] def advance (p : Checked) (policy : RunPolicy) (f : Frame)
@@ -658,9 +663,7 @@ inductive Next where
     let saved := moveArgs f.slots args
     let k := Continuation.mk { f with slots := saved } args parents yes no
     return .next (frame callee values) (k :: stack) mem
-  | .step op yes no =>
-    let e ← runOp policy f.slots mem op
-    return .next { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
+  | .step op yes no => advanceOp policy f stack mem op yes no
 
 def exec (p : Checked) (policy : RunPolicy) :
     Nat → Frame → List Continuation → Memory → Result (Stop × Memory)
