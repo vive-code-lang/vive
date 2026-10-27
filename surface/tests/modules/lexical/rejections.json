@@ -1,0 +1,21 @@
+{
+  "status": "frozen-before-lexical-repair",
+  "cases": [
+    {
+      "id": "missing-local-helper",
+      "source": "module client; import missing as m; Ok(n:m.N)->m.N{return n;} pub run(n:m.N)->m.N{return m.next(n);}",
+      "files": {
+        "missing.vive": "module missing; pub domain N=0..7; pub next(n:N)->N{return Ok(n);}"
+      },
+      "diagnostic": "S_NAME",
+      "origin": "missing.vive"
+    },
+    {
+      "id": "qualified-helper-is-not-a-constructor",
+      "source": "module client; import exposed as e; pub run(n:e.N)->Result[e.N,e.E]{return e.Ok(n);}",
+      "files": {},
+      "diagnostic": "S_RESULT",
+      "origin": "entry.vive"
+    }
+  ]
+}

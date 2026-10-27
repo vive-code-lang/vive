@@ -1,0 +1,6 @@
+module domaincase;
+pub domain N = 0..7;
+pub domain E = 0..1;
+pub domain Ok = 0..7;
+pub cast(n:N) -> Ok { return Ok(n); }
+pub wrapped(n:N) -> Result[Ok,E] { return Ok(Ok(n)); }

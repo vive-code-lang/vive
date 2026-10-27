@@ -1,0 +1,14 @@
+module units;
+pub domain N = 0..7;
+pub domain E = 0..1;
+Ok(n:N) -> N { return n + 1; }
+Err(n:N) -> N { return n + 2; }
+accept(value) -> Result[N,E] { return value; }
+pub next(n:N) -> N { return Ok(n); }
+pub later(n:N) -> N { return Err(n); }
+pub wrapped(n:N) -> Result[N,E] { return Ok(Ok(n)); }
+pub failed(n:N) -> Result[N,E] { return Err(0); }
+pub bound(n:N) -> Result[N,E] { r:Result[N,E] := Ok(Ok(n)); return r; }
+pub assigned(n:N) -> Result[N,E] { r:Result[N,E] := Err(0); r = Ok(Ok(n)); return r; }
+pub through(n:N) -> Result[N,E] { return accept(Ok(Ok(n))); }
+pub inferred_scalar(n:N) -> N { value := Ok(n); return value; }

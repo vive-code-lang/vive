@@ -1,0 +1,780 @@
+{
+  "status": "frozen-before-lexical-repair",
+  "root_variants": [
+    "entry.vive",
+    "clean.vive"
+  ],
+  "cases": [
+    {
+      "id": "next-0",
+      "entry": "next",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "next-2",
+      "entry": "next",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "next-6",
+      "entry": "next",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "next-7",
+      "entry": "next",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "next-8",
+      "entry": "next",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "later-0",
+      "entry": "later",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "later-2",
+      "entry": "later",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "later-6",
+      "entry": "later",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "later-7",
+      "entry": "later",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "later-8",
+      "entry": "later",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "wrapped-0",
+      "entry": "wrapped",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "wrapped-2",
+      "entry": "wrapped",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "wrapped-6",
+      "entry": "wrapped",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "wrapped-7",
+      "entry": "wrapped",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "wrapped-8",
+      "entry": "wrapped",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "failed-0",
+      "entry": "failed",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "failed-2",
+      "entry": "failed",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "failed-6",
+      "entry": "failed",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "failed-7",
+      "entry": "failed",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "failed-8",
+      "entry": "failed",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "bound-0",
+      "entry": "bound",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "bound-2",
+      "entry": "bound",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "bound-6",
+      "entry": "bound",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "bound-7",
+      "entry": "bound",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "bound-8",
+      "entry": "bound",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "assigned-0",
+      "entry": "assigned",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "assigned-2",
+      "entry": "assigned",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "assigned-6",
+      "entry": "assigned",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "assigned-7",
+      "entry": "assigned",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "assigned-8",
+      "entry": "assigned",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "through-0",
+      "entry": "through",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "through-2",
+      "entry": "through",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "through-6",
+      "entry": "through",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "through-7",
+      "entry": "through",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "through-8",
+      "entry": "through",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "inferred_scalar-0",
+      "entry": "inferred_scalar",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "inferred_scalar-2",
+      "entry": "inferred_scalar",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "inferred_scalar-6",
+      "entry": "inferred_scalar",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "inferred_scalar-7",
+      "entry": "inferred_scalar",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "inferred_scalar-8",
+      "entry": "inferred_scalar",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "cast-0",
+      "entry": "cast",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cast-2",
+      "entry": "cast",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "cast-6",
+      "entry": "cast",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "cast-7",
+      "entry": "cast",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "cast-8",
+      "entry": "cast",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "domain_wrapped-0",
+      "entry": "domain_wrapped",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "domain_wrapped-2",
+      "entry": "domain_wrapped",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "domain_wrapped-6",
+      "entry": "domain_wrapped",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "domain_wrapped-7",
+      "entry": "domain_wrapped",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "domain_wrapped-8",
+      "entry": "domain_wrapped",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified-0",
+      "entry": "qualified",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "qualified-2",
+      "entry": "qualified",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "qualified-6",
+      "entry": "qualified",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "qualified-7",
+      "entry": "qualified",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified-8",
+      "entry": "qualified",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified_err-0",
+      "entry": "qualified_err",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "qualified_err-2",
+      "entry": "qualified_err",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "qualified_err-6",
+      "entry": "qualified_err",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified_err-7",
+      "entry": "qualified_err",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified_err-8",
+      "entry": "qualified_err",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    }
+  ]
+}

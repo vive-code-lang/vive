@@ -1,0 +1,18 @@
+module client;
+import units as u;
+import domaincase as d;
+import exposed as e;
+Ok(n:u.N) -> u.N { return n; }
+Err(n:u.N) -> u.N { return n; }
+pub next(n:u.N) -> Result[u.N,u.E] { return Ok(u.next(n)); }
+pub later(n:u.N) -> Result[u.N,u.E] { return Ok(u.later(n)); }
+pub wrapped(n:u.N) -> Result[u.N,u.E] { return u.wrapped(n); }
+pub failed(n:u.N) -> Result[u.N,u.E] { return u.failed(n); }
+pub bound(n:u.N) -> Result[u.N,u.E] { return u.bound(n); }
+pub assigned(n:u.N) -> Result[u.N,u.E] { return u.assigned(n); }
+pub through(n:u.N) -> Result[u.N,u.E] { return u.through(n); }
+pub inferred_scalar(n:u.N) -> Result[u.N,u.E] { return Ok(u.inferred_scalar(n)); }
+pub cast(n:d.N) -> Result[d.Ok,d.E] { return Ok(d.cast(n)); }
+pub domain_wrapped(n:d.N) -> Result[d.Ok,d.E] { return d.wrapped(n); }
+pub qualified(n:e.N) -> Result[e.N,e.E] { return Ok(e.Ok(n)); }
+pub qualified_err(n:e.N) -> Result[e.N,e.E] { return Ok(e.Err(n)); }
