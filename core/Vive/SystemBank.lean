@@ -1,4 +1,5 @@
 import Std
+import Vive.System.SlotKind
 
 /-! A bank follows its payload through moves. Its allocation identities are
     pairs of a bank name and a local epoch. Only the local component is stored
@@ -12,9 +13,6 @@ inductive Val where
   | vacant
   | word (v : Word)
   | owner (epoch : Nat) (cells : Array Word)
-  deriving DecidableEq, Repr
-
-inductive Kind where | vacant | word | owner
   deriving DecidableEq, Repr
 
 def Val.kind : Val → Kind
