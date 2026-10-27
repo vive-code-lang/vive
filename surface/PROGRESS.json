@@ -272,33 +272,29 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified",
-    "base_commit": "2b98052",
+    "status": "in-progress",
+    "base_commit": "4437e90",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
       "surface/tests/results/",
-      "surface/tests/test_matching*",
+      "surface/tests/test_result_local*",
       "paired specifications"
     ],
-    "step": "Exhaustive direct-call Result matching verified through reviewed Core and native output",
+    "step": "Freeze Result-local composition corpus before implementation",
     "verified_this_checkpoint": [
-      "46 unit groups passed",
-      "Clang/GCC each passed 225 inputs x inline/shared: 450 reference and 1350 native observations",
-      "16 standalone matching cases per compiler passed Core reference and native O0/O2",
-      "Earlier 167 forwarding inputs with Clang and 131 constructor inputs with GCC passed all profiles and mutation/edit controls",
-      "391 existing standalone scalar cases with GCC and 393 shared callable scalar cases with Clang passed",
-      "Both paired references, payload-wildcard grammar and atlas links passed; 16 Chromium reader theme/viewport cases passed",
-      "Rebuilt reviewed Core 2b98052 and repeated the complete Clang matching replay successfully"
+      "225 independent callable inputs and 16 standalone cases authored before lowering",
+      "Three oracle test groups pass literal controls and corpus uniqueness/boundaries"
     ],
     "remaining": [
-      "Freeze compositional Result/structured-error cases before resource cleanup lowering"
+      "Implement copyable scalar-payload Result locals, contextual constructors, assignment, return and match",
+      "Run both call strategies through Core/reference/native and source rejection controls",
+      "Freeze structured multi-payload errors before generated resource cleanup"
     ],
     "resume_commands": [
       "git status --short",
       "cat surface/STATE.md",
-      "python3 -m unittest discover -s surface/tests -p test_*.py",
-      "python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/to/core-pinned/lake --artifacts /tmp/vive-matched-new --report /tmp/vive-matched-new.json"
+      "python3 -m unittest discover -s surface/tests -p test_result_local_oracle.py -v"
     ],
     "continue_after_checkpoint": true
   },
