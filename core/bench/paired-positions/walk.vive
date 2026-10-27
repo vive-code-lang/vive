@@ -1,0 +1,122 @@
+import storage
+
+record PairRow first:word last:word
+private record RowPos anchored PairRow index:word
+private record PairPos paired left right right:RowPos marker:word left:RowPos
+
+proc pair_open in a:ref<PairRow> b:ref<PairRow> pos?:PairPos@a&b ok = pos err =
+  locals left:RowPos@a right:RowPos@b i:word
+  set i 0
+  pack left i
+  set i 0
+  pack right i
+  set i 7
+  pack pos right i left
+  return ok
+end
+
+private proc row_next in row:ref<PairRow> pos:RowPos@row item?:ref<word>@row ok = item err =
+  locals i:word
+  unpack pos i
+  eq i 0 -> first other
+first:
+  ref.field item row first
+  jump advance
+other:
+  eq i 1 -> last done
+last:
+  ref.field item row last
+advance:
+  add i i 1
+  pack pos i
+  return ok
+done:
+  pack pos i
+  return err
+end
+
+proc pair_next in a:ref<PairRow> b:ref<PairRow> pos:PairPos@a&b side:word item?:ref<word>@a|b ok = item err =
+  locals left:RowPos@a right:RowPos@b marker:word
+  unpack pos right marker left
+  eq side 0 -> advance_left advance_right
+advance_left:
+  call row_next a left item -> held empty
+advance_right:
+  call row_next b right item -> held empty
+held:
+  pack pos right marker left
+  return ok
+empty:
+  pack pos right marker left
+  return err
+end
+
+private proc walk in a:ref<PairRow> b:ref<PairRow> limit:word pattern:word h?:word ok = h err =
+  locals pos:PairPos@a&b moved:PairPos@a&b held:ref<word> item:ref<word> side:word i:word x:word
+  call pair_open a b pos ?
+  move pos moved
+  set i 0
+  set h 7
+  set side 0
+  call pair_next a b moved side held else bad
+next:
+  eq i limit -> close choose
+choose:
+  shr side pattern i
+  and side side 1
+  call pair_next a b moved side item -> got empty
+got:
+  ref.word x item
+  drop item
+  jump fold
+empty:
+  set x 0
+fold:
+  mul h h 33
+  add h h x
+  add i i 1
+  jump next
+close:
+  drop moved
+  ref.word x held
+  drop held
+  mul h h 33
+  add h h x
+  return ok
+bad:
+  drop moved
+  drop h
+  return err
+end
+
+proc pair_run in x:word y:word count:word pattern:word alias:word out?:word ok = out err =
+  locals left:PairRow right:PairRow a:ref<PairRow> b:ref<PairRow> again_a:ref<PairRow> first:word last:word
+  set first x
+  add last x 1
+  pack left first last
+  set first y
+  add last y 1
+  pack right first last
+  ref.local a left
+  ref.local b right
+  ref.local again_a left
+  eq alias 0 -> distinct same
+distinct:
+  call walk a b count pattern out -> done refused
+same:
+  call walk a again_a count pattern out -> done refused
+done:
+  drop again_a
+  drop b
+  drop a
+  drop right
+  drop left
+  return ok
+refused:
+  drop again_a
+  drop b
+  drop a
+  drop right
+  drop left
+  return err
+end

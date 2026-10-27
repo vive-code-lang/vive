@@ -1,0 +1,53 @@
+import algebra.vive
+
+# Five adjacent modes share construction and destruction. The first skips the
+# iterator, followed by union, intersection, difference and symmetric difference.
+proc set_algebra_run in n:word mode:word result?:word ok = result err =
+  locals scenario:word variant:word op:word m:word size:word a0:word b0:word astep:word bstep:word flags:word limit:word
+  divmod scenario variant mode 5 else bad
+  select.eq op variant 0 5 variant
+  sub op op 1
+  set size n
+  set m n
+  set a0 0
+  set b0 1
+  set astep 2
+  set bstep 2
+  set flags 1
+  set limit 18446744073709551615
+  eq scenario 0 -> ready equal_test
+equal_test:
+  eq scenario 1 -> equal skew_test
+equal:
+  set b0 0
+  jump ready
+skew_test:
+  eq scenario 2 -> small_right left_test
+small_right:
+  add m n 31
+  shr m m 5
+  set b0 2
+  set bstep 64
+  jump ready
+left_test:
+  eq scenario 3 -> small_left separated_test
+small_left:
+  add size n 31
+  shr size size 5
+  set a0 2
+  set astep 64
+  set b0 0
+  jump ready
+separated_test:
+  eq scenario 4 -> separated early
+separated:
+  mul b0 n 2
+  jump ready
+early:
+  set limit 8
+ready:
+  call algebra size m a0 b0 astep bstep op flags limit result ?
+  return ok
+bad:
+  return err
+end
