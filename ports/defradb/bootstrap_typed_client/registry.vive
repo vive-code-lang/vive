@@ -72,6 +72,130 @@ invalid:
   fault
 end
 
+private proc copy_entry in source:ref<CollectionEntry> scratch:mutbytes entry?:CollectionEntry ok = entry err =
+  locals data:ref<TypedCollection> copied:TypedCollection kind:ref<word> schema:word
+  ref.field data source data
+  call typed_collection_copy data scratch copied else failed
+  drop data
+  ref.field kind source schema
+  ref.word schema kind
+  drop kind
+  pack entry schema copied
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc copy_registry in source:ref<TypedRegistry> scratch:mutbytes staged?:TypedRegistry ok = staged err =
+  locals entries:ref<slots<CollectionEntry>> target:slots<CollectionEntry> entry:ref<CollectionEntry> copied:CollectionEntry capacity:word at:word scope:word
+  ref.field entries source entries
+  slots.capacity capacity entries
+  slots.init target capacity else failed
+  set at 0
+next:
+  lt at capacity else complete
+  slots.find scope entries at capacity
+  lt scope capacity else complete
+  slots.borrow entry entries scope else missing
+  call copy_entry entry scratch copied else discard
+  drop entry
+  slots.put target scope copied else invalid
+  add at scope 1
+  jump next
+complete:
+  drop entries
+  pack staged target
+  return ok
+discard:
+  drop entry
+  drop target
+failed:
+  drop entries
+  return err
+missing:
+  fault
+invalid:
+  fault
+end
+
+private proc scoped_write_member in staged:TypedRegistry member:bytes scratch:mutbytes code?:word ok = code err =
+  locals entries:slots<CollectionEntry> entry:CollectionEntry data:TypedCollection schema:word scope:word size:word
+  bytes.len size member
+  le 4 size else malformed
+  bytes.load scope member 0 ?
+  sub size size 1
+  unpack staged entries
+  slots.take entries scope entry else missing
+  unpack entry schema data
+  call apply_write_member data schema member[1,size] scratch code -> applied failed
+applied:
+  eq code 0 else store
+  eq schema 0 else store
+  set schema 256
+store:
+  call restore entries scope schema data staged else invalid
+  return ok
+failed:
+  call restore entries scope schema data staged else invalid
+  return err
+missing:
+  pack staged entries
+  set code 15
+  return ok
+malformed:
+  set code 1
+  return ok
+invalid:
+  fault
+end
+
+# Publish the prepared registry only after the entire cross-collection batch succeeds.
+private proc cross_batch in registry:TypedRegistry body:bytes count:word scratch:mutbytes code?:word ok = code err =
+  locals staged:TypedRegistry view:ref<TypedRegistry> at:word size:word width:word remaining:word
+  lt 0 count else malformed
+  ref.local view registry
+  call copy_registry view scratch staged -> ready unavailable
+unavailable:
+  drop view
+  set code 3
+  return ok
+ready:
+  drop view
+  bytes.len size body
+  set at 3
+next:
+  eq count 0 -> complete member
+member:
+  bytes.load width body at else bad_frame
+  add at at 1
+  sub remaining size at
+  le width remaining else bad_frame
+  call scoped_write_member staged body[at,width] scratch code else failed
+  eq code 0 else reject
+  drop code
+  add at at width
+  sub count count 1
+  jump next
+complete:
+  eq at size else bad_frame
+  drop registry
+  move staged registry
+  set code 0
+  return ok
+bad_frame:
+  set code 1
+reject:
+  drop staged
+  return ok
+failed:
+  drop staged
+  return err
+malformed:
+  set code 1
+  return ok
+end
+
 private proc status_reply in out:mutbytes code:word size?:word ok = size err =
   bytes.write out 0 u16be code ?
   set size 2
@@ -108,7 +232,7 @@ end
 
 # Return the selected inner opcode for journal settlement. The host retains the full envelope.
 proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-  locals n:word version:word op:word scope:word inner:word code:word
+  locals n:word version:word op:word scope:word count:word inner:word code:word
   bytes.len n body
   le 3 n else implicit
   bytes.load version body 0 else implicit
@@ -116,7 +240,13 @@ proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mu
   bytes.load op body 1 else implicit
   eq op 9 -> lifecycle check_drop
 check_drop:
-  eq op 11 -> lifecycle check_scoped
+  eq op 11 -> lifecycle check_cross
+check_cross:
+  eq op 12 -> cross check_scoped
+cross:
+  bytes.load count body 2 ?
+  call cross_batch registry body count scratch code ?
+  jump reply
 check_scoped:
   eq op 10 -> scoped implicit
 implicit:

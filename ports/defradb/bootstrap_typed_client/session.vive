@@ -40,7 +40,9 @@ maybe_schema:
 maybe_create:
   eq op 9 -> mutation maybe_drop
 maybe_drop:
-  eq op 11 -> mutation not_mutation
+  eq op 11 -> mutation maybe_cross_batch
+maybe_cross_batch:
+  eq op 12 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:

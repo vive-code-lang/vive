@@ -12,6 +12,28 @@ refused:
   return err
 end
 
+# An independent collection copy owns every row and its variable-width fields.
+proc typed_collection_copy in source:ref<TypedCollection> scratch:mutbytes staged?:TypedCollection ok = staged err =
+  locals start:word handle:word doc:ref<TypedDocument>
+  call typed_collection_new staged else failed
+  set start 0
+next:
+  call typed_collection_next source start handle doc -> copy done
+copy:
+  call typed_collection_insert staged handle doc scratch else refused
+  drop doc
+  add start handle 1
+  drop handle
+  jump next
+done:
+  return ok
+refused:
+  drop doc
+  drop staged
+failed:
+  return err
+end
+
 proc typed_collection_insert in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
   locals rows:slots<TypedDocument> copy:TypedDocument
   call document_copy input scratch copy else refused

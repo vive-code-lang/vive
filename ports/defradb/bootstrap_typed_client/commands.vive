@@ -135,7 +135,7 @@ missing:
   return ok
 end
 
-private proc batch_member in staged:TypedCollection schema:word body:bytes scratch:mutbytes code?:word ok = code err =
+proc apply_write_member in staged:TypedCollection schema:word body:bytes scratch:mutbytes code?:word ok = code err =
   locals n:word version:word op:word row:word
   bytes.len n body
   le 3 n else malformed
@@ -148,7 +148,9 @@ check_create:
 check_scope:
   eq op 10 -> not_member check_drop
 check_drop:
-  eq op 11 -> not_member check_row
+  eq op 11 -> not_member check_cross
+check_cross:
+  eq op 12 -> not_member check_row
 check_row:
   bytes.load row body 2 else malformed
   call mutate staged schema op row body scratch code ?
@@ -164,34 +166,11 @@ bad_version:
   return ok
 end
 
-# Own both rows independently before applying any member. A refused copy
-# releases all staged fields without changing the live collection.
-private proc copy_collection in source:ref<TypedCollection> scratch:mutbytes staged?:TypedCollection ok = staged err =
-  locals start:word handle:word doc:ref<TypedDocument>
-  call typed_collection_new staged else failed
-  set start 0
-next:
-  call typed_collection_next source start handle doc -> copy done
-copy:
-  call typed_collection_insert staged handle doc scratch else refused
-  drop doc
-  add start handle 1
-  drop handle
-  jump next
-done:
-  return ok
-refused:
-  drop doc
-  drop staged
-failed:
-  return err
-end
-
 private proc apply_batch in collection:TypedCollection schema:word body:bytes count:word scratch:mutbytes code?:word ok = code err =
   locals staged:TypedCollection view:ref<TypedCollection> at:word size:word width:word remaining:word
   lt 0 count else malformed
   ref.local view collection
-  call copy_collection view scratch staged -> ready unavailable
+  call typed_collection_copy view scratch staged -> ready unavailable
 unavailable:
   drop view
   set code 3
@@ -207,7 +186,7 @@ member:
   add at at 1
   sub remaining size at
   le width remaining else bad_frame
-  call batch_member staged schema body[at,width] scratch code else failed
+  call apply_write_member staged schema body[at,width] scratch code else failed
   eq code 0 else reject
   drop code
   add at at width

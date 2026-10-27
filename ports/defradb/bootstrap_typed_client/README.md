@@ -19,6 +19,7 @@ Each request starts with an unsigned one-byte body length (0–255). Its body st
 | 9 | Empty | Create an empty collection at the third-byte scope |
 | 10 | One complete v1 schema, data or query body | Run the body in the third-byte scope |
 | 11 | Empty | Drop the collection at the third-byte scope |
+| 12 | Length-prefixed scope and write bodies | Apply the counted writes across collections atomically |
 
 An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
 
@@ -81,6 +82,12 @@ A batch body starts with `01 06 count`. Each member begins with a one-byte lengt
 Writes run in order, so an update can refer to a row inserted earlier in the batch. A refused member returns its ordinary reason and leaves both live rows unchanged. A bad length, a count mismatch or trailing bytes returns reason 1. A failed allocation returns reason 3. Reads and further batches are not valid members.
 
 Run the [batch example](batch-example.py) with the executable built below. It seeds two rows, attempts an update followed by an occupied insert, checks that both previous values survived, then commits a retry and reads the result from a fresh process.
+
+## Write to both collections atomically
+
+Opcode 12 starts with `01 0c COUNT`. Each of its members consists of a one-byte length, a scope byte, and a complete v1 insert, replace, delete or patch body. The length counts the scope and the entire body. Use at least one member. Every addressed collection must already exist. Reads, schema changes, collection lifecycle commands and nested batches cannot occur inside this request.
+
+Members execute in order on independent copies of the collections. A later member can update a row inserted earlier in the same batch. When any member fails, the reply gives its ordinary reason and all collections keep their prior values. A successful durable batch appends the original request as one record before replying. The [two-collection transaction example](transaction-example.py) transfers values, refuses a partial update and reads both results after reopening.
 
 ## Run
 
