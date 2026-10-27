@@ -24,7 +24,7 @@ def infer_outcome_inputs(checked):
     def lookup(scopes, name):
         return next((scope[name] for scope in reversed(scopes) if name in scope), Type())
 
-    def expression(node, scopes, expected=None):
+    def expression(node, scopes, expected=None, *, defer_untyped_tag=True):
         expected = annotation(expected)
         if node.kind == 'name':
             kind = lookup(scopes, node.value)
@@ -36,11 +36,11 @@ def infer_outcome_inputs(checked):
                     expression(arg, scopes, kind)
                 return Type(expected)
             if node.value in checked.domains:
-                for arg in node.children: expression(arg, scopes)
+                for arg in node.children: expression(arg, scopes, defer_untyped_tag=False)
                 return Type(node.value)
             # An unresolved constructor/function collision needs a determined
             # context; choosing the function here could invent a nominal type.
-            if expected is None and node.constructor_name in checked.constructor_names:
+            if expected is None and defer_untyped_tag and node.constructor_name in checked.constructor_names:
                 return Type()
             fn = checked.functions.get(node.value)
             if fn is not None:
@@ -51,10 +51,12 @@ def infer_outcome_inputs(checked):
                 return Type(fn.result)
             return Type()
         if node.kind == 'propagate':
-            kind = expression(node.children[0], scopes).root().name
+            kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
             return Type(kind.ok if isinstance(kind, ResultType) else None)
         for child in node.children:
-            expression(child, scopes)
+            # Arithmetic, comparisons and boolean operators require scalar
+            # operands, not an unresolved contextual outcome constructor.
+            expression(child, scopes, defer_untyped_tag=False)
         return Type('Bool' if node.kind in ('bool', 'not') or
                     (node.kind == 'binary' and node.value in ('==','!=','<','<=','>','>=','&&','||')) else None)
 
@@ -63,17 +65,11 @@ def infer_outcome_inputs(checked):
         for node in statements:
             if node.kind == 'bind':
                 kind = annotation(node.value)
-                initializer = node.children[0]
-                expected = kind
-                if kind is None and initializer.kind == 'call':
-                    fn = checked.functions.get(initializer.value)
-                    if fn is not None and not isinstance(fn.result, OutcomeType):
-                        # The ordinary checker treats this unannotated binding
-                        # as a scalar call. Its known result disambiguates a
-                        # tag spelling without guessing an unknown argument's
-                        # outcome contract elsewhere in the inference pass.
-                        expected = fn.result
-                actual = expression(initializer, scopes, expected)
+                # With no annotation, the ordinary checker uses a known callee's
+                # declared result. This is a definite value context even when
+                # that result is another named sum. Unknown call arguments above
+                # still defer tag/function choices until their contract is known.
+                actual = expression(node.children[0], scopes, kind, defer_untyped_tag=False)
                 scopes[-1][node.token.text] = Type(kind) if kind is not None else actual
             elif node.kind == 'assign':
                 target = lookup(scopes, node.token.text)
@@ -90,7 +86,7 @@ def infer_outcome_inputs(checked):
                 expression(node.children[0], scopes, 'Bool')
                 block(node.children[1], scopes, result)
             elif node.kind == 'match':
-                kind = expression(node.children[0], scopes).root().name
+                kind = expression(node.children[0], scopes, defer_untyped_tag=False).root().name
                 for arm in node.value:
                     fields = kind.payloads(arm.token.text) if isinstance(kind, OutcomeType) else None
                     local = {token.text:Type(field) for token, field in zip(arm.value, fields or ())
