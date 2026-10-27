@@ -75,7 +75,10 @@ def infer_outcome_inputs(checked):
                 target = lookup(scopes, node.token.text)
                 # A replacement does not establish an unannotated input's
                 # entry contract. Calls, annotations and returns supply that.
-                expression(node.children[0], scopes, target.root().name)
+                # Even an unresolved numeric target has a definite replacement
+                # expression. Resolve its calls without learning a new entry
+                # contract for the target from the replacement.
+                expression(node.children[0], scopes, target.root().name, defer_untyped_tag=False)
             elif node.kind == 'return':
                 expression(node.children[0], scopes, result)
             elif node.kind == 'if':

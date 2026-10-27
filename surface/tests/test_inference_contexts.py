@@ -13,6 +13,15 @@ HERE=Path(__file__).resolve().parent/'inference/contexts'
 
 
 class InferenceContexts(unittest.TestCase):
+    def test_isolated_entries_cannot_borrow_another_public_calls_inference(self):
+        root=HERE/'isolated'
+        for entry in json.loads((root/'cases.json').read_text())['entries']:
+            with self.subTest(source=entry['source']):
+                checked=load(root/entry['source'])
+                self.assertEqual(sum(fn.public for fn in checked.functions.values()),1)
+                self.assertEqual(checked.functions['Value'].parameter_types[0].root().name,checked.sums['shapes.Report'])
+                Emitter(checked).program_export(entry['entry']);emit_shared(checked,entry['entry'])
+
     def test_frozen_contexts_resolve_outcome_inputs_and_emit_both_paths(self):
         for entry in json.loads((HERE/'cases.json').read_text())['entries']:
             with self.subTest(source=entry['source'],entry=entry['entry']):
