@@ -1,7 +1,8 @@
 # Result propagation contract
 
 This source and independent oracle are frozen before postfix `?` implementation.
-There are 337 callable cases and 28 scalar clients. A fresh replay must pass actual
+There are 337 callable cases and 28 scalar expectations (24 admitted standalone
+clients and four invalid raw-word inputs checked at the callable boundary). A fresh replay must pass actual
 Surface → checked Core → reference and native output; parser acceptance alone is
 insufficient. Expected values do not import the compiler or decode its source.
 
@@ -27,3 +28,17 @@ compile-time constant error, not an executable trap. Both ordering cases now
 call a helper that overflows a bounded local during execution. The oracle and
 all expected outcomes are unchanged; this correction is recorded separately
 from the implementation.
+
+Run the full replay with Core's pinned toolchain already built:
+
+```sh
+python3 surface/tests/propagation/replay.py --lake /path/to/lake \
+  --cc clang --artifacts /tmp/vive-propagation --report /tmp/vive-propagation.json
+```
+
+The implementation uses ordinary branches and existing tag/payload slots. Both
+inline and shared call strategies preserve the containing function's return
+continuation. It adds no runtime dependency, new Core instruction or public ABI
+shape. The replay checks reference output and native `-O0`, `-O2` and sanitizer
+builds, unchanged output sentinels on trap, an admitted wrong-tag mutation and
+a source edit reaching output. Missing tools or incomplete runs fail explicitly.

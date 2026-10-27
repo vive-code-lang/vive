@@ -38,7 +38,7 @@ def fail(code, message, token):
 def lex(source):
     if len(source.encode()) > 65536:
         fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
-    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!/%\[\]-]')
+    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%\[\]-]')
     tokens, offset, line, column = [], 0, 1, 1
     while offset < len(source):
         match = pattern.match(source, offset)
@@ -381,6 +381,8 @@ class Parser:
                 self.take(')'); left = Node('call', name, value=name.text, children=args)
             else:
                 left = Node('name', name, value=name.text)
+        while self.token.text == '?':
+            left = Node('propagate', self.take(), children=[left])
         comparisons = set()
         while PRECEDENCE.get(self.token.text, -1) >= minimum:
             op = self.take()
@@ -494,6 +496,15 @@ class Checked:
             unify(node.type, Type('Bool'), node.token)
         elif node.kind == 'int':
             pass
+        elif node.kind == 'propagate':
+            if not isinstance(self.current.result, ResultType):
+                fail('S_RESULT', 'propagation requires an enclosing Result return contract', node.token)
+            kind = self.result_value(node.children[0], scopes)
+            if not isinstance(kind, ResultType):
+                fail('S_RESULT', 'propagation requires a Result operand', node.token)
+            if kind.err != self.current.result.err:
+                fail('S_TYPE', 'propagated error contracts must match exactly', node.token)
+            unify(node.type, Type(kind.ok), node.token)
         elif node.kind == 'not':
             self.expression(node.children[0], scopes, depth + 1)
             unify(node.children[0].type, Type('Bool'), node.token)
@@ -740,6 +751,7 @@ class Emitter:
         self.labels, self.expansions = 0, 0
         self.result = self.slot()
         self.trap = self.label()
+        self.returns = []
 
     def slot(self):
         if len(self.slots) >= 256:
@@ -775,6 +787,16 @@ class Emitter:
         result = self.slot()
         if node.kind == 'call':
             self.call(node, env, result)
+        elif node.kind == 'propagate':
+            tag, payload = self.result_value(node.children[0], env)
+            success, failure = self.label(), self.label()
+            self.emit(f'eq {tag} 0 -> {success} {failure}', token)
+            self.mark(failure)
+            outputs, returned = self.returns[-1]
+            self.copy_result(outputs, ('1', payload), token)
+            self.emit(f'jump {returned}', token)
+            self.mark(success)
+            self.emit(f'set {result} {payload}', token)
         elif node.kind == 'convert':
             value = self.expression(node.children[0], env)
             self.emit(f'set {result} {value}', token)
@@ -925,7 +947,10 @@ class Emitter:
             self.emit(f'set {env[binding]} {value}', binding.token)
             self.guard(env[binding], binding.type.root().name, binding.token)
         returned = self.label()
+        # Nested inline calls must propagate to their own continuation.
+        self.returns.append((result, returned))
         self.statements(fn.body, env, result, returned)
+        self.returns.pop()
         self.mark(returned)
 
     def program(self, entry, args):
