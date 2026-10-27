@@ -121,6 +121,8 @@ The same reader opens existing `VIVE-TYPED-JOURNAL 1\n` files and appends their 
 
 Both clients use the same fixed-record file implementation. A newly created typed target is published as a complete, locked inode with a no-replacement hardlink. Abrupt exit can leave a same-directory private `.defradb-typed-*` staging name. Recovery here concerns process termination and reopening on the tested filesystem.
 
+On every durable open the client checks that the journal name still identifies the locked inode, then syncs its containing directory before replay or stdin. This lets a cold process finish publication if an earlier creator exited after linking the file. The directory must be readable and support `fsync`. If the sync fails, the opener exits before answering a request. After a successful open, each new mutation still data-syncs its record before acknowledgement. [Run the Linux publication failure example](publication-example.py).
+
 ## Ordered query
 
 Opcode 5 treats its third body byte as an inclusive start handle. The complete all-row body is `01 05 START PROJECT LIMIT 00`. Start may be any byte. A start past the two local handles returns no rows. Valid projection and filter slots are 0–3. Limit zero means unlimited; a positive limit counts matched rows.

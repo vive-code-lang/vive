@@ -64,6 +64,32 @@ static bool sync_file(void) {
     return true;
 }
 
+// A previous creator may have published this name and exited before syncing it.
+static bool sync_parent(const char *path, const struct stat *opened) {
+    const char *slash = strrchr(path, '/');
+    size_t length = slash ? (size_t)(slash - path) + 1 : 0;
+    char parent[length + 1];
+    memcpy(parent, path, length);
+    parent[length] = '\0';
+    int dir = open(slash ? parent : ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (dir < 0) return io_error("open journal directory");
+
+    struct stat named;
+    bool ready = fstatat(dir, slash ? slash + 1 : path, &named, AT_SYMLINK_NOFOLLOW) == 0
+              || io_error("stat journal name");
+    if (ready && (named.st_dev != opened->st_dev || named.st_ino != opened->st_ino))
+        ready = records_invalid("journal name changed during open");
+    if (ready) {
+        int result;
+        do {
+            result = fsync(dir);
+        } while (result < 0 && errno == EINTR);
+        ready = result == 0 || io_error("sync journal directory");
+    }
+    if (close(dir) < 0) return io_error("close journal directory");
+    return ready;
+}
+
 // Publish a complete, already-locked inode. A competing creator can only open
 // that complete file, and a killed initializer cannot leave an empty target.
 static bool initialize(const char *path, int flags, const char *header, const char *pattern) {
@@ -126,7 +152,7 @@ bool records_open_formats(const char *path, const struct journal_format *formats
     journal.end = journal.size - (journal.size - (off_t)journal.header_size) % (off_t)journal.width;
     journal.cursor = (off_t)journal.header_size;
     journal.replaying = true;
-    return true;
+    return sync_parent(path, &st);
 }
 
 bool records_open(const char *path, const char *header, size_t width, const char *pattern) {
