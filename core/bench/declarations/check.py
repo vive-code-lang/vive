@@ -45,6 +45,14 @@ def main():
     nominal, = cursor["nominals"]
     assert nominal["name"] == "Cursor" and nominal["resource"]
     assert not nominal["constructible"] and nominal["fields"] == []
+    assert nominal["anchor"] is None
+    positions = query(CORE / "bench/scoped-records/host-boundary.vive")
+    position = by_name(positions["nominals"])["HostPosition"]
+    assert position["anchor"] == {"kind": "nominal", "name": "HostRoot", "arguments": []}
+    assert not position["constructible"] and not position["fields"]
+    make_position = by_name(positions["procedures"])["host_position"]
+    output = by_name(make_position["formals"])["pos"]
+    assert output["loanFrom"] == "view" and occupancy(output) == (False, True, False)
     from_client = by_name(query(surface / "pair.vive", within=True)["procedures"])
     assert all(from_client[name] == proc for name, proc in procedures.items())
     assert all(name not in from_client for name in facts["excluded_procedures"])
@@ -60,6 +68,7 @@ def main():
         dep = directory / "library.vive"
         dep.write_text("""import storage
 private record Outer<T> secret:T read id:word
+private record Position<T> anchored Outer<T> index:word
 record First later:Later
 record Later k:word
 proc choose in public:word ok public err -
@@ -92,6 +101,9 @@ end
         assert loan["loanFrom"] == "pair" and occupancy(loan) == (False, True, False)
         assert loan["ty"] == {"kind": "ref", "element": {"kind": "parameter", "name": "T"}}
         nominals = by_name(data["nominals"])
+        assert nominals["Position"]["anchor"] == {
+            "kind": "nominal", "name": "Outer", "arguments": [{"kind": "parameter", "name": "T"}]
+        }
         assert list(nominals).index("First") < list(nominals).index("Later")
         assert not nominals["Outer"]["constructible"]
         assert [f["name"] for f in nominals["Outer"]["fields"]] == ["id"]
