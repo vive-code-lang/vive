@@ -18,6 +18,7 @@ import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
+import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
@@ -506,6 +507,30 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
   return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
 
+/-- On a complete run each store succeeds. Let the host compiler vectorize
+    the counted stores, retaining the original instructions for partial runs. -/
+private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : String) : String :=
+  let view := e.place loop.view
+  let index := e.place loop.index
+  let count := e.place loop.count
+  let width := toString loop.layout.bytes
+  let packed := loop.layout.bytes == 3
+  let address := view ++ ".data + start + " ++ width ++ "*i"
+  let bounds := ["count != 0", "start <= " ++ view ++ ".len",
+    "count <= (" ++ view ++ ".len - start) / " ++ width]
+  let fits := if e.storedWords.admits head loop.value loop.layout then [] else
+    (oversizedElement loop.layout).toList.map fun test => "!(" ++ test ++ ")"
+  let header := "for (uint64_t i = 0; i < count; ++i) {"
+  let stores := if packed then
+    ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
+      [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);"]
+    else [header] ++ writeElement loop.layout address
+  String.intercalate "\n" <| (if packed then ["", "#if " ++ clangX86Speed] else []) ++
+    ["{", "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
+     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores ++
+    ["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] ++
+    (if packed then ["#endif"] else []) ++ [scalar]
+
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
   | .bin f d a b => e.place d ++ " = " ++ binExpr e.layout.namePrefix f (e.arg a) (e.arg b) ++ ";"
@@ -592,6 +617,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         return "if (" ++ String.intercalate " && " guards ++ ") { " ++ String.intercalate " " work ++ " } " ++ stmt
       | none => stmt
     let (text, after) ← match ins with
+      | .step (.byteStore _ (.reg _) _ _) .. =>
+        match RepeatedStores.find? e.proc i with
+        | some loop => pure (e.repeatedStore loop stmt, next)
+        | none => pure (stmt, next)
       | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
         match ShiftRuns.find? e.proc i with
         | none =>
