@@ -60,6 +60,10 @@ check:
   ref.local view collection
   call typed_collection_get view row previous -> present absent
 present:
+  eq op 7 -> patch existing
+patch:
+  call document_inherit previous scratch doc else inherit_failed
+existing:
   drop previous
   drop view
   eq op 1 -> occupied publish
@@ -89,6 +93,11 @@ missing:
 finish:
   drop doc
   return ok
+inherit_failed:
+  drop previous
+  drop view
+  set code 3
+  return ok
 end
 
 # A batch member uses the same write checks and reason codes as a single write.
@@ -97,7 +106,9 @@ private proc mutate in collection:TypedCollection op:word row:word body:bytes sc
   lt row 2 else missing
   eq op 1 -> write check_update
 check_update:
-  eq op 3 -> write check_delete
+  eq op 3 -> write check_patch
+check_patch:
+  eq op 7 -> write check_delete
 check_delete:
   eq op 4 else bad_opcode
   bytes.len n body

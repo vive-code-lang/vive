@@ -33,7 +33,9 @@ maybe_update:
 maybe_delete:
   eq op 4 -> mutation maybe_batch
 maybe_batch:
-  eq op 6 -> mutation not_mutation
+  eq op 6 -> mutation maybe_patch
+maybe_patch:
+  eq op 7 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
