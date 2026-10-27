@@ -56,21 +56,30 @@ def main(argv=None):
     parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
                         help='experimental callable export strategy; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
-    parser.add_argument('--lake', help="core-api: path to Core's pinned Lake executable")
+    parser.add_argument('--lake', help="path to Core's pinned Lake for declaration queries")
+    parser.add_argument('--core-library', type=Path, help='experimental checked Core word library for bodyless Result declarations')
     args = parser.parse_args(argv)
     try:
         if args.command == 'core-api':
-            if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2':
+            if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
                 raise ValueError('core-api accepts only source, --within and --lake')
             from .core_interface import query
             print(json.dumps(query(args.source, within=args.within, lake=args.lake)))
             return 0
-        if args.within or args.lake:
-            raise ValueError('--within and --lake are supported only by core-api')
+        if args.within or (args.lake and not args.core_library):
+            raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
         if args.calls == 'shared' and args.command != 'emit-core-export':
             raise ValueError('--calls shared is supported only by emit-core-export')
         source = args.source.read_text(encoding='utf-8')
-        checked = Checked(source)
+        library = None
+        if args.core_library:
+            if args.command == 'emit-core-export' and not args.output:
+                raise ValueError('library emission requires --output to anchor relative Core imports')
+            from .core_interface import query
+            from .core_calls import CoreLibrary
+            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake),
+                                  args.output.resolve().parent if args.output else None)
+        checked = Checked(source, library=library)
         if args.command == 'api':
             print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
         if args.command == 'check':

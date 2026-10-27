@@ -150,7 +150,7 @@ class Function:
     public: bool
     params: list
     result: str | OutcomeType
-    body: list
+    body: list | None
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
 
@@ -284,7 +284,8 @@ class Parser:
                 if self.token.text != '->':
                     fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                 self.take('->'); result = self.type_name()
-                obj = Function(name.text, name, public, params, result, self.block())
+                body = None if self.accept(';') else self.block()
+                obj = Function(name.text, name, public, params, result, body)
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -397,8 +398,9 @@ class Parser:
 
 
 class Checked:
-    def __init__(self, source):
+    def __init__(self, source, library=None):
         self.source = source
+        self.library, self.externals = library, {}
         parser = Parser(source)
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
@@ -415,6 +417,15 @@ class Checked:
                 fail('S_DUPLICATE', f'{fn.name} also names an alternative of {fn.result}; rename the helper', fn.token)
             for _, kind in fn.params:
                 fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
+            if fn.body is None:
+                if any(kind is None for _, kind in fn.params):
+                    fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
+                if library is None or fn.public or not isinstance(fn.result, ResultType):
+                    fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
+                try:
+                    self.externals[fn.name] = library.bind(fn.name, [token.text for token, _ in fn.params])
+                except ValueError as error:
+                    fail('S_LIBRARY', str(error), fn.token)
         for fn in self.functions.values():
             self.current = fn
             scope = {}
@@ -424,6 +435,8 @@ class Checked:
                 binding = Binding(token.text, token, kind)
                 scope[token.text] = binding; fn.bindings.append(binding)
             self.calls[fn.name] = set()
+            if fn.body is None:
+                continue
             if not self.statements(fn.body, [scope], 0, reuse_scope=True):
                 fail('S_RETURN', 'function can finish without returning a value', fn.token)
         # Apply conversion context only after all call/body constraints are known.
@@ -838,7 +851,37 @@ class Emitter:
         for child in node.children:
             value = self.expression(child, env); snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
-        self.function(self.checked.functions[node.value], args, result)
+        fn = self.checked.functions[node.value]
+        if fn.body is None:
+            self.library_call(fn, args, result, node.token)
+        else:
+            self.function(fn, args, result)
+
+    def library_call(self, fn, args, result, token):
+        plan = self.checked.externals[fn.name]
+        actuals = dict(zip(plan.inputs, args))
+        for value, kind in zip(args, fn.parameter_types):
+            self.guard(value, kind.root().name, token)
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0]:
+                actuals[name] = self.slot()
+                self.emit(f'drop {actuals[name]}', token)
+        good, bad, done = self.label(), self.label(), self.label()
+        self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
+        for tag, label, field, kind in ((0, good, plan.success, fn.result.ok),
+                                       (1, bad, plan.error, fn.result.err)):
+            self.mark(label)
+            # Normalize vacant scalar slots before a guard can take the trap path.
+            for name, occupancy in zip(plan.formals, plan.occupancy):
+                if not occupancy[tag + 1]:
+                    self.emit(f'set {actuals[name]} 0', token)
+            self.guard(actuals[field], kind, token)
+            self.copy_result(result, (str(tag), actuals[field]), token)
+            self.emit(f'jump {done}', token)
+        self.mark(done)
+
+    def imports(self):
+        return ['import storage'] + ([f'import {self.checked.library.import_path}'] if self.checked.externals else [])
 
     def result_value(self, node, env, outputs=None):
         if node.kind == 'name':
@@ -954,6 +997,8 @@ class Emitter:
         self.mark(returned)
 
     def program(self, entry, args):
+        if self.checked.externals:
+            fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
@@ -1003,7 +1048,7 @@ class Emitter:
         inputs = ' '.join([*[f'{slot}:word' for slot in values], *[f'{slot}?:word' for slot in outputs]])
         success = ' '.join([*values, *outputs])
         failure = ' '.join(values) or '-'
-        prefix = ['import storage', '',
+        prefix = [*self.imports(), '',
                   f'# Generated by Vive Surface {PROFILE}; direct scalar export.',
                   f'proc {EXPORT_ENTRY} in {inputs} ok {success} err {failure}']
         if scratch:

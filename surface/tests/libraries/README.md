@@ -41,3 +41,20 @@ The independent matrix contains 176 callable inputs: explicit domain failures,
 shared payload slots, differently ordered inputs, repeated calls, loop reuse and
 mutated Core inputs that must not change the caller's value. The fixture and
 oracle do not establish automatic cleanup or an agent-token efficiency win.
+
+The development implementation requires `--output` for library emission so
+imports are relative to the generated file, rather than an unknown stdout
+destination. Paths must fit Core's single-token `.vive` import syntax. Example:
+
+```sh
+./surface/vive emit-core-export surface/tests/libraries/program.vive \
+  --core-library surface/tests/libraries/library.vive --lake /path/to/lake \
+  --entry direct --output /tmp/vive-library.vive
+```
+
+Run `replay.py` with `--lake`, `--cc`, fresh `--artifacts` and `--report` paths.
+`holdouts.py` adds later literal cases for a private Core helper whose name
+collides with a generated Surface helper, Bool value/error zero, a Core Fault
+that must bypass Result error handling, and foreign execution refused without
+a host grant. It also checks that native symbols expose only the selected
+`vive_outcome` wrapper. Those holdouts are explicitly postimplementation evidence.
