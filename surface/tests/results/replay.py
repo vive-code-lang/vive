@@ -10,6 +10,7 @@ import sys
 
 import oracle
 import forwarding_oracle
+import matching_oracle
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -28,9 +29,9 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--cc', default=os.environ.get('CC', shutil.which('cc')))
     parser.add_argument('--lake', default=os.environ.get('LAKE', shutil.which('lake')))
-    parser.add_argument('--suite', choices=('returned', 'forwarded'), default='returned')
+    parser.add_argument('--suite', choices=('returned', 'forwarded', 'matched'), default='returned')
     args = parser.parse_args()
-    suite = oracle if args.suite == 'returned' else forwarding_oracle
+    suite = {'returned': oracle, 'forwarded': forwarding_oracle, 'matched': matching_oracle}[args.suite]
     source_path = HERE / (args.suite + '.vive')
     report = {'status': 'running', 'passed': False, 'suite': args.suite,
               'generated_from_surface': True, 'runs': []}
@@ -77,7 +78,7 @@ def main():
         report.update(git_base=run('git', ['git', 'rev-parse', 'HEAD']).strip(),
                       compiler=run('compiler', [cc, '--version']).splitlines()[0],
                       lake=run('lake-version', [lake, '--version']).strip(),
-                      oracle_freeze_commit='5358380' if args.suite == 'returned' else '214d826', source_paths=[
+                      oracle_freeze_commit={'returned': '5358380', 'forwarded': '214d826', 'matched': 'ac5355c'}[args.suite], source_paths=[
                           'surface/compiler/', 'surface/tests/results/',
                           'core/Vive/Values/Run.lean', 'core/Vive/Values/Native.lean'])
         cases = suite.corpus(); report['cases'] = cases
@@ -120,8 +121,23 @@ def main():
         observed = json.loads(run('edit-run', [binary, '1']))
         assert observed == {'inputs': [1], 'ok': True, 'words': [0, 2], 'fault': None}
         report['source_edit'] = {'observed': observed, 'changed_payload_detected': True}
+        if args.suite == 'matched':
+            # Exercise the separate standalone System route, using its existing
+            # independent output decoder and native compilation harness.
+            sys.path.insert(0, str(HERE.parent))
+            from integration import execute_core
+            report['standalone'] = []
+            bins = {name: CORE / '.lake/build/bin' / name for name in ('vive', 'nativeC')}
+            for i, case in enumerate(suite.scalar_corpus()):
+                directory = out / f'scalar-{i}'; directory.mkdir()
+                generated = directory / 'generated.vive'
+                run(f'scalar-{i}-emit', [sys.executable, ROOT / 'surface/vive', 'emit-core', source_path,
+                    '--entry', 'scalar', '--inputs', json.dumps(case['inputs']), '--output', generated])
+                outputs, _, _ = execute_core(generated, directory, cc, bins)
+                assert all(value == case['expected'] for value in outputs.values()), (case, outputs)
+                report['standalone'].append({**case, 'observed': outputs}); save()
         report.update(status='passed', passed=True, limitations=[
-            'Finite scalar Results and direct forwarding only; no general sums, Result locals/parameters, matching, propagation or resources.',
+            'Finite scalar Results, direct forwarding and exhaustive direct-call matching only; no general sums, Result locals/parameters, propagation or resources.',
             'Core private err transports a Surface trap; actual machine/native faults are not injected.',
             'Caller supplies distinct aligned writable output pointers; neither is modified on trap.',
             'C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.',

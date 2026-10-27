@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "profile": "scalar-0-result-matching",
+  "oracle_freeze_commit": "ac5355c",
+  "source_state": "Working-tree matching implementation committed with this report; Core tools rebuilt at the recorded Git base before replay",
+  "source_paths": [
+    "surface/compiler/frontend.py",
+    "surface/tests/results/matched.vive",
+    "surface/tests/results/matching_oracle.py",
+    "surface/tests/results/replay.py",
+    "surface/tests/test_matching.py"
+  ],
+  "independent_callable_inputs": 225,
+  "independent_standalone_inputs": 16,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "native_profiles": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "runs": [
+    {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "dd378c18479fd52708b38e85c52cf74d66d299f0",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "standalone_reference_observations": 16,
+      "standalone_native_observations": 32,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      }
+    },
+    {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "git_base": "dd378c18479fd52708b38e85c52cf74d66d299f0",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "standalone_reference_observations": 16,
+      "standalone_native_observations": 32,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      }
+    }
+  ],
+  "prior_result_regressions": [
+    {
+      "suite": "forwarded",
+      "compiler": "clang version 18.1.8",
+      "inputs": 167,
+      "reference_observations": 334,
+      "native_observations": 1002,
+      "mutation_and_source_edit": "passed"
+    },
+    {
+      "suite": "returned",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "inputs": 131,
+      "reference_observations": 262,
+      "native_observations": 786,
+      "mutation_and_source_edit": "passed"
+    }
+  ],
+  "unit_groups": 46,
+  "limitations": [
+    "Finite scalar Results, direct forwarding and exhaustive direct-call matching only; no general sums, Result locals/parameters, propagation or resources.",
+    "Core private err transports a Surface trap; actual machine/native faults are not injected.",
+    "Caller supplies distinct aligned writable output pointers; neither is modified on trap.",
+    "C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.",
+    "No token-efficiency, deployment-size or application-parity claim.",
+    "Scalar standalone matching tested at O0/O2; sanitizer coverage here applies to callable exports.",
+    "Compact verified summary; detailed observations/maps/generated sources remain in local artifacts and are reproducible with --suite matched."
+  ],
+  "scalar_regressions": {
+    "standalone": {
+      "git_base": "dd378c18479fd52708b38e85c52cf74d66d299f0",
+      "compiler": "cc (GCC) 14.2.1 20240910",
+      "inputs": 391,
+      "profiles": [
+        "Core reference",
+        "O0",
+        "O2"
+      ],
+      "controls": {
+        "source_edit_changes_behavior": true,
+        "cosmetic_edit_preserves_behavior": true,
+        "public_cli_run_build_rejection_trap": "passed",
+        "mutation_controls": [
+          "comparison < changed to <= detected in reference and both native profiles",
+          "missing domain guards detected in reference and both native profiles"
+        ]
+      }
+    },
+    "shared_callable": {
+      "compiler": "Clang -O2",
+      "reference_calls": 393,
+      "rust_calls": 393
+    }
+  },
+  "reviewed_core_replay": {
+    "git_base": "2b98052010ceaf22573f4709eefd0fded2b18b48",
+    "compiler": "clang version 18.1.8",
+    "core_tools_rebuilt": true,
+    "reference_observations": 450,
+    "native_observations": 1350,
+    "standalone_reference_observations": 16,
+    "standalone_native_observations": 32,
+    "mutation_and_source_edit": "passed",
+    "status": "passed"
+  }
+}
