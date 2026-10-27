@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.11 / contract 10.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `cc1ef91f70808446c7725f2015cb5a3cb8906d27`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.12 / contract 11.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `99f2b5300abbb5f93efffb88bdea4183cc3ec380`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -274,6 +274,8 @@ Rank-1 type parameters have explicit interface bounds. Calls infer their argumen
 
 The separate Core typed-storage target can grow an initialized word owner or sparse storage while preserving existing values. Added owner words are zero; added sparse slots are vacant. Refusal preserves the old storage, and active read loans prevent growth admission. These target operations do not add Surface container syntax or implement a resource/container connector. See [Core's storage rules](../../core/spec/SPEC.md#vc-007).
 
+Core also accepts word literals at read-only call inputs and repeated live `word`, `f32` or `f64` inputs when every receiving position preserves the slot on both outcomes. The current scalar-0 shared-call emitter still creates distinct argument slots. A future Surface lowering may use the shorthand when its call satisfies the Core rule. [Core VC-007](../../core/spec/SPEC.md#vc-007)
+
 `interface` declares callable contracts; `impl` supplies one coherent implementation for an interface/type pair. There is no implicit global instance search, user-defined operator overloading, higher-kinded inference or polymorphic recursion in S0. A backend may share compatible bodies or specialize within a budget; it must preserve all ownership and semantic contracts.
 
 Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies; general first-class closure values, user macros, generators and reflective evaluation are not part of this candidate grammar. They require explicit extensions rather than undocumented syntax.
@@ -442,6 +444,8 @@ Range/index facts, no-alias claims, initialization, storage bounds and native at
 
 Core's typed-storage backend can copy proved-unchanged word inputs into a private checked fallback. Its reference-machine slot theorem does not establish native-renderer correctness or add a Surface optimization, value mode or calling convention. Surface source behavior and the current scalar connector remain unchanged.
 
+Core proves that a certified read-only scalar input retains its complete value and occupancy at every finite reachable reference-machine visit. Its native renderer copies repeated values into separate C objects before calling internal `restrict` parameters. The slot and restoration lemmas do not prove termination or emitted-C refinement. The Surface callable ABI and source syntax stay the same. [Core VC-016](../../core/spec/SPEC.md#vc-016)
+
 That backend can also select a private merge/weave worker after proving clamped endpoints, owner extents and the selected stores along interpreter prefixes. Unproved sites retain checked execution, and byte-window calls clear the tracked capacity facts. This adds no Surface source construct or connector; model proofs and native differential checks remain distinct.
 
 Core's reverse packed-byte maps check complete input elements and full destination capacity before invoking the mapper or writing. A later mapper refusal, fault or out-of-range value preserves the completed destination prefix and leaves the current element untouched. The mirrored-index theorem is an arithmetic result with explicit bounds premises; reference/native replay remains separate evidence. Surface's source forms and scalar connector are unchanged.
@@ -491,7 +495,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal sibling loans; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs | pending |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
@@ -500,7 +504,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves; reachable typed floating arithmetic checks native thread controls; floating values remain internal to word/view exports | scalar-0-only |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained | scalar-0-only |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained; certified scalar input preservation and distinct internal C scalar objects | scalar-0-only |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
 | [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |
