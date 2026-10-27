@@ -14,6 +14,8 @@ Packed byte-string keys store eight bytes per word. Their structural order match
 
 `word_round_mask` computes `(value + mask) & ~mask` for two unsigned words and refuses sums above `UINT64_MAX`. An alignment of 5 uses mask 4, so input 7 produces 11. Both FFmpeg’s sample and frame layouts use this mask rule. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 
+`i64_to_f64` interprets all 64 bits of a word as a two’s-complement integer and returns the nearest binary64 value, with ties going to the even significand. Integer zero produces +0. Modular subtraction gives the exact magnitude even for `INT64_MIN`. A caller with a narrower signed input first sign-extends it to 64 bits. Native calls use the existing IEEE export and floating-point environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+
 `byte_rows_within` tests whether every row lies in one allocation. It accepts an offset, capacity, row width, count and signed byte stride. Zero rows or zero width touch no bytes. For three five-byte rows beginning at byte 16 with stride −8, a 21-byte allocation suffices, and 20 bytes do not. [Source](strided_range.vive) · [Signed 128-bit reference](../bench/strided-range/check.c)
 
 `byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. It reads full eight-byte words inside the borrowed view and checks its final bytes individually. [Source](byte_search.vive) · [Guarded native comparison](../bench/byte-search/host.c)
