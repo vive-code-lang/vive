@@ -149,3 +149,36 @@ refusal, cleanup, trap and combiner-failure behavior, then compare complete sour
 candidates before extending the parser. Do not invent a universal cleanup-error
 wrapper or equate a new keyword with token efficiency. The current 2x gate remains
 unmet, and cancellation/loans/ownerless success remain separate work.
+
+
+## Active private-owner helper work
+
+Retained-input work is published through `3ac4afd` with a verified board receipt.
+The scoped-syntax screen at `361a960` parks both unimplemented spellings: 364/371
+tokens exceed the 329-token explicit control. It adds no keyword or parser rule.
+
+`66c4d35` freezes a private `edit` owner helper and nested relay against the
+original thirteen-case oracle. `1cc0ba9` preserves the existing S_RESULT diagnostic
+for an attempted non-outcome return. Those source-only commits are published.
+Implementation is currently uncommitted in frontend.py, ownership.py and shared.py;
+its original Clang/GCC replays pass 26 reference/78 native cases each with all
+new and prior refusals. 121 existing unit groups pass. Later mixed outcome/owner
+parameter and helper-local `?` controls are running under `.local/surface-scope/owner-helper-later-*`.
+
+Shared helpers retain the typed owner on both success and private trap exits;
+only their caller selects finalization. Inline calls alias the same owner slot
+without copying it. Private take bodies, public owner inputs, owner returns,
+multiple owners and loans remain unsupported. Process the later reports, preserve
+old emission comparisons, commit focused implementation/evidence, then coordinate
+paired status files currently held by Jeff for his projected-field/occupancy update.
+
+
+Private helper implementation is now committed at `fd5b956`, with evidence at
+`5bc9db6`. Original and later mixed-parameter/propagation sources each pass
+26 reference/78 native cases per Clang/GCC. Lost-owner admission and swallowed-trap
+mutation controls pass separately. Core and its director reviewed the rule;
+query/live-slot signatures alone do not establish physical identity, so retain
+the source ban on consumption/replacement and the independent native observer.
+Jeff released Core `5e278b4` and paired D22/C21. Merge it, rebuild/replay locally,
+preserve its source inventory and add the bounded helper status before publishing.
+This supersedes the earlier uncommitted/running note above.

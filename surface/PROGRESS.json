@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "retained-input-transition-verified",
+  "phase": "private-edit-owner-helper-qualification",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -285,27 +285,28 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/transitions/retained/",
-      "surface/tests/transitions/outcomes/replay.py",
+      "surface/tests/resources/helpers/",
+      "surface/tests/resources/owned/replay.py",
       "Surface checkpoint"
     ],
-    "step": "Retained-input implementation, rebuilt-Core replay and paired readers verified; publish checkpoint then execute the scoped-policy experiment",
-    "source_freeze_commit": "163cf63",
+    "step": "Private edit-owner implementation and evidence committed; merge Core5e278b4, rebuild and replay before paired S-OWNER status",
+    "source_freeze_commit": "66c4d35",
+    "diagnostic_correction": "1cc0ba9",
     "core_tools_built_from": "0d97415",
     "verified_this_checkpoint": [
-      "Clang/GCC full replay: 48 reference/144 native observations per compiler after rebuild",
-      "Later discarded-scalar guard holdouts: 12 reference/36 native per compiler",
-      "121 unit groups; older emissions unchanged",
-      "Both specs preserve D21/C20, 167 reviewed sources and59 Core fixture rows",
-      "16 Chromium reader scenarios and199 atlas pages/34244 local links pass"
+      "Clang/GCC: original13 cases and later mixed-parameter/propagation source each pass26 reference/78 native observations per compiler",
+      "Two generated-Core mutation controls per compiler reject lost custody and detect swallowed traps",
+      "121 unit groups and50 older emissions/maps unchanged"
     ],
     "remaining": [
-      "Publish focused checkpoint with verified board receipt and release shared spec files",
-      "Freeze scoped ordinary-finalization behavior and compare complete source candidates before implementing syntax"
+      "Merge released Core5e278b4 and rebuild/replay helper source and later controls",
+      "Update paired status preserving incoming D22/C21 and source inventory",
+      "Publish focused commits and notify team, then continue authoring/resource work"
     ],
-    "paired_files": "Released by Jeff after4a694b4 for retained-input status update",
+    "paired_files": "Released by Jeff after5e278b4; claim for private edit-helper status",
     "continue_after_checkpoint": true,
-    "implementation_commit": "5fa23cf"
+    "implementation_commit": "fd5b956",
+    "evidence": "docs/spec/results/surface-owner-helpers.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
