@@ -1,4 +1,4 @@
-import Vive.QueuePool
+import Vive.Channels.Pool
 
 /-! A runtime-sized collection of independently addressed FIFOs. A pool owner
 can grow it in its own task, split transmit and receive ends, and temporarily
