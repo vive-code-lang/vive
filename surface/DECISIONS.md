@@ -72,3 +72,11 @@ The six-task scalar source probe is below the minimum 2x floor: a median Surface
 - The [recovered design](../docs/vive/20-vive-2-design.md) is now published and reconciled in the feature ledger. Preserve its actual Core traversal/progress evidence and joint handoffs while keeping earlier-compiler ancestry, proposed notation and native proof limits distinct.
 
 Record material changes here with rationale, evidence and the milestone affected. Coordinate actual interface changes under the shared protocol. Keep user requests for recommendations and brainstorming in the user conversation unless sharing is requested.
+
+## Bounded outcome composition
+
+Result-local storage is a copyable scalar-value mechanism, not a resource rule. Complete contracts flow from helper signatures, local copies, annotations or assignment targets. The compiler does not infer the missing constructor alternative from a later return. Match arms snapshot selected scalar payloads before executing their bodies; no binding aliases another Result local. Existing mutable-local syntax remains unchanged.
+
+The next structured slice reuses S0's named `sum` declaration with zero to two scalar payloads per alternative. This lets helpers share one nominal combined-error contract without repeating an inline outcome row, and preserves both errors without implementing records, recursive values or resource copying. `tests/structured/` freezes the independent behavior before lowering. A declaration-order tag plus max-arity payload words is an explicit development export contract; inactive words are zero. Existing scalar and Result exports keep their ABI. This representation is not a production size policy.
+
+A read-only Opus 5.5 max-effort design consultation supported staged value composition and suggested cross-variant snapshots, disjoint payload domains and late-payload traps as additional controls. It reviewed the stated boundary, not repository implementation. Its suggested `let`/`var` forms and mandatory unused-Result errors were not adopted: this step preserves the current source contract. Restricted scalar `?` remains a later authoring experiment; once resources are admitted it must account for scope cleanup and every outstanding owner. Token or deployment improvements require fresh measurements.

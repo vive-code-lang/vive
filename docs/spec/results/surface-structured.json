@@ -1,0 +1,363 @@
+{
+  "schema_version": 1,
+  "profile": "scalar-0-named-outcomes",
+  "status": "passed",
+  "passed": true,
+  "implementation_commit": "8afd2be",
+  "oracle_freeze_commit": "a1ab7fc",
+  "source_state": "Working-tree implementation replayed at the recorded base and subsequently committed as8afd2be. Reviewed Core source pin and replay provenance remain separate.",
+  "source_paths": [
+    "surface/compiler/frontend.py",
+    "surface/compiler/shared.py",
+    "surface/tests/structured/",
+    "surface/tests/test_structured.py"
+  ],
+  "independent_callable_inputs": 624,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "native_profiles": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "runs": [
+    {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 1248,
+      "native_observations": 3744,
+      "mutations": [
+        {
+          "name": "swapped-errors",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              3,
+              41,
+              53
+            ],
+            "ok": true,
+            "words": [
+              3,
+              53,
+              41
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "lost-cleanup",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              3,
+              41,
+              53
+            ],
+            "ok": true,
+            "words": [
+              1,
+              41,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "stale-inactive-payload",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              63
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0,
+              1
+            ],
+            "fault": null
+          }
+        }
+      ]
+    },
+    {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 1248,
+      "native_observations": 3744,
+      "mutations": [
+        {
+          "name": "swapped-errors",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              3,
+              41,
+              53
+            ],
+            "ok": true,
+            "words": [
+              3,
+              53,
+              41
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "lost-cleanup",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              3,
+              41,
+              53
+            ],
+            "ok": true,
+            "words": [
+              1,
+              41,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "name": "stale-inactive-payload",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              63
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0,
+              1
+            ],
+            "fault": null
+          }
+        }
+      ]
+    }
+  ],
+  "postimplementation_controls": [
+    {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 12,
+      "native_observations": 36,
+      "provenance": "Literal postimplementation controls, separate from the a1ab7fc freeze: late payload trap must publish no output; a single nullary alternative requires only its tag.",
+      "inputs": 6,
+      "source_edit": {
+        "changed_payload_detected": true,
+        "observed": {
+          "inputs": [
+            0
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1,
+            2
+          ],
+          "fault": null
+        }
+      },
+      "standalone_reference_observations": 2,
+      "standalone_native_observations": 4,
+      "standalone": [
+        {
+          "inputs": [
+            false
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "observed": {
+            "reference": {
+              "status": "ok",
+              "value": 0
+            },
+            "native-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "native-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            true
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "observed": {
+            "reference": {
+              "status": "ok",
+              "value": 1
+            },
+            "native-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "native-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 12,
+      "native_observations": 36,
+      "provenance": "Literal postimplementation controls, separate from the a1ab7fc freeze: late payload trap must publish no output; a single nullary alternative requires only its tag.",
+      "inputs": 6,
+      "source_edit": {
+        "changed_payload_detected": true,
+        "observed": {
+          "inputs": [
+            0
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1,
+            2
+          ],
+          "fault": null
+        }
+      },
+      "standalone_reference_observations": 2,
+      "standalone_native_observations": 4,
+      "standalone": [
+        {
+          "inputs": [
+            false
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "observed": {
+            "reference": {
+              "status": "ok",
+              "value": 0
+            },
+            "native-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "native-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            true
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "observed": {
+            "reference": {
+              "status": "ok",
+              "value": 1
+            },
+            "native-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "native-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "regressions": {
+    "locals": {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "inputs": 225,
+      "wrong_tag_and_source_edit": "passed",
+      "standalone_inputs": 16
+    },
+    "matched": {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 450,
+      "native_observations": 1350,
+      "inputs": 225,
+      "wrong_tag_and_source_edit": "passed",
+      "standalone_inputs": 16
+    },
+    "returned": {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 262,
+      "native_observations": 786,
+      "inputs": 131,
+      "wrong_tag_and_source_edit": "passed",
+      "standalone_inputs": 0
+    },
+    "forwarded": {
+      "git_base": "a1ab7fc7d629ced8b0b76c1e540f3595341916cb",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "status": "passed",
+      "reference_observations": 334,
+      "native_observations": 1002,
+      "inputs": 167,
+      "wrong_tag_and_source_edit": "passed",
+      "standalone_inputs": 0
+    }
+  },
+  "limitations": [
+    "Flat scalar-payload named sums only, zero to two payloads per alternative; no resource or nested outcome payloads, records, generic outcomes, outcome parameters or automatic cleanup.",
+    "The frozen combine function is pure value composition, not resource acquisition/finalization or event-order evidence.",
+    "Core already supports the required named word outputs; source admission and native renderer/compiler remain separate trust boundaries.",
+    "Foreign outcome inputs are not admitted; valid tags are an internal construction invariant.",
+    "No token-efficiency, production layout/deployment-size or application-parity claim.",
+    "The first paired-reference update for this slice is pending coordinated integration after combined draft.13; exact replay bases must be retained."
+  ]
+}
