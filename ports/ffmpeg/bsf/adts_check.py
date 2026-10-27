@@ -88,8 +88,8 @@ def vectors():
     return lines, public
 
 
-def public_cases(exe, lines, expected):
-    run = subprocess.run([exe], input=("\n".join(lines) + "\n").encode(), capture_output=True)
+def public_cases(exe, lines, expected, *args):
+    run = subprocess.run([exe, *args], input=("\n".join(lines) + "\n").encode(), capture_output=True)
     if run.returncode or b"Sanitizer" in run.stderr or b"runtime error:" in run.stderr:
         raise AssertionError((run.returncode, run.stderr[-1800:]))
     actual = run.stdout.decode().splitlines()
@@ -157,7 +157,7 @@ def main(args):
             folder = work / arm
             folder.mkdir()
             objects = check.checked_objects(checked, folder, core / "runtime", cc) if arm == "sanitized" else ()
-            exe = check.client(build, folder, fixture="adts_probe.c", instrumentation=objects)
+            exe = check.client(build, folder, fixture="audio_probe.c", instrumentation=objects)
             public_cases(exe, lines, expected)
             if arm != "stock":
                 truncated = (header(channels=0) + b"\xa0").hex()
@@ -173,7 +173,7 @@ def main(args):
             subprocess.run([core / ".lake/build/bin/nativeC", "export", src, "bsf_adts_plan", "vive_bsf_adts_plan"],
                            stdout=data, check=True)
         subprocess.run([cc, "-std=c11", "-O3", "-I", core / "runtime", "-c", c, "-o", obj], check=True)
-        mutant = check.client(checked, changed, replacements=[obj], fixture="adts_probe.c")
+        mutant = check.client(checked, changed, replacements=[obj], fixture="audio_probe.c")
         sample = ["I -", f"P {(header() + bytes.fromhex('040506')).hex()} 0 0"]
         mut = ["I 0", "P 0 7 040506 1990"]
         public_cases(mutant, sample, mut)

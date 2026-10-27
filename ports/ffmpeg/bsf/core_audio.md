@@ -1,0 +1,18 @@
+# DTS and E-AC-3 core extraction
+
+`dca_core` trims a big-endian DTS packet to its declared core size when it fits. Other synchronizations and declared sizes beyond the physical packet pass through. A matching four- through seven-byte prefix yields one byte, as in FFmpeg’s bounded header reader. `eac3_core` retains an independent or AC-3-convert frame, discards an isolated dependent frame, and skips a leading dependent frame when a following core is present. It preserves the remainder of the packet in that last case. [Checked frame selection](core_audio.vive)
+
+The E-AC-3 procedure reads the frame type, bitstream ID, substream, rate and size codes needed by this filter. It counts speakers in the optional dependent channel map, including locations that represent two channels. The input view supplies zero padding for a short header through checked reads. The implementation also preserves FFmpeg’s limit on the signed bit count. Both registrations use the same checked in-place packet operation as AAC. The native adapter publishes an offset and length over the existing AVBuffer. [Native packet slice](core_audio_io.h) · [Registration patch](ffmpeg.patch)
+
+Stock, checked and nonrecovering ASan/UBSan clients each exercised every one of the 16,384 DTS size fields and 65,536 E-AC-3 dependent channel maps. Of those maps, 63,677 fit within 16 speakers. Each client also sent actual packets immediately below, at and above FFmpeg’s 268,435,392-byte input limit, plus 1,050 DTS and 1,665 E-AC-3 packet cases. These cover byte order, short headers, AC-3 rate/size entries, dependent combinations, side data, offset identity, EAGAIN, flush and EOF. Changing only the DTS size increment added a byte to registered output. Changing only the E-AC-3 offset retained bytes from the dependent frame. The production objects import the checked entries and the AVBSF adapter. [Public domain probe](core_audio_domain.c) · [Source mutations and command comparisons](core_audio_check.py) · [Linux results](results/linux-x86_64/core_audio.json)
+
+File and pipe commands both preserved the complete DTS and independent E-AC-3 encoder streams. They also extracted 1,536 bytes of independent stereo from the 3,072-byte four-channel fixture, matching the two independently encoded frames byte for byte. Stock FFmpeg decoded the fixture under strict CRC/error handling into 24,576 bytes of four-channel PCM and the extracted core into 12,288 bytes of stereo PCM. The official FATE targets `fate-dca-core-bsf` and `fate-eac3-core-bsf` require separate upstream samples. Those two targets have not run in this qualification. [Compound fixture and generation instructions](fixtures/eac3-dependent.md)
+
+```sh
+python3 ports/ffmpeg/bsf/build.py --out "$base" --mode stock --core "$core"
+python3 ports/ffmpeg/bsf/build.py --out "$base" --mode vive --core "$core"
+python3 ports/ffmpeg/bsf/core_audio_check.py --stock "$base/stock" --checked "$base/vive" \
+  --core "$core" --revision "$core_revision" --reference "$full_stock_ffmpeg" --out "$base/core_audio.json"
+```
+
+The checked filters follow Paul B Mahol’s LGPL-2.1-or-later FFmpeg implementations and the AC-3 parser by Fabrice Bellard and Michael Niedermayer. The remaining AC-3 decoder and parser are separately registered components. [Upstream DTS filter](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/dca_core.c) · [Upstream E-AC-3 filter](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/eac3_core.c) · [Upstream AC-3 parser](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/ac3_parser.c)

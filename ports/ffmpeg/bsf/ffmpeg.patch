@@ -180,3 +180,67 @@
  }
  
  static int aac_adtstoasc_init(AVBSFContext *ctx)
+--- a/libavcodec/bsf/dca_core.c
++++ b/libavcodec/bsf/dca_core.c
+@@ -23,8 +23,21 @@
+ #include "bytestream.h"
+ #include "dca_syncwords.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "core_audio_io.h"
++
++static int dca_core_packet(AVBSFContext *ctx, AVPacket *pkt)
++{
++    return vive_core_audio_packet(pkt, vive_bsf_dts_core);
++}
++#endif
++
+ static int dca_core_filter(AVBSFContext *ctx, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_transform, dca_core_packet);
++#else
+     GetByteContext gb;
+     uint32_t syncword;
+     int core_size = 0, ret;
+@@ -48,6 +61,7 @@
+     }
+ 
+     return 0;
++#endif
+ }
+ 
+ static const enum AVCodecID codec_ids[] = {
+--- a/libavcodec/bsf/eac3_core.c
++++ b/libavcodec/bsf/eac3_core.c
+@@ -23,8 +23,21 @@
+ #include "get_bits.h"
+ #include "ac3_parser_internal.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "core_audio_io.h"
++
++static int eac3_core_packet(AVBSFContext *ctx, AVPacket *pkt)
++{
++    return vive_core_audio_packet(pkt, vive_bsf_eac3_core);
++}
++#endif
++
+ static int eac3_core_filter(AVBSFContext *ctx, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_transform, eac3_core_packet);
++#else
+     AC3HeaderInfo hdr;
+     GetBitContext gbc;
+     int ret;
+@@ -73,6 +86,7 @@
+ fail:
+     av_packet_unref(pkt);
+     return ret;
++#endif
+ }
+ 
+ static const enum AVCodecID codec_ids[] = {

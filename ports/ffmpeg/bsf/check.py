@@ -46,7 +46,8 @@ def checked_objects(build, work, runtime, cc):
         objs.append(obj)
     # Instrument the same registered callbacks and physical AVPacket leaves as the checked procedures.
     src = (build / "src").resolve()
-    for name in ("bsf", "bsf/chomp", "bsf/dump_extradata", "bsf/movsub", "bsf/aac_adtstoasc"):
+    for name in ("bsf", "bsf/chomp", "bsf/dump_extradata", "bsf/movsub", "bsf/aac_adtstoasc",
+                 "bsf/dca_core", "bsf/eac3_core"):
         obj = work / (name.replace("/", "_") + "-ff.o")
         subprocess.run([cc, "-std=c17", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                         "-I", HERE, "-I", build, "-I", src, "-I", src / "libavcodec", "-I", src / "compat/stdbit",

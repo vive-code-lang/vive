@@ -45,7 +45,6 @@ static void packet(AVBSFContext *ctx, AVPacket *in, AVPacket *out, const char *s
 {
     int payload_frees = 0, opaque_frees = 0;
     size_t size = strlen(s) / 2;
-    assert(size > 0);
     in->buf = buffer(size + 1 + AV_INPUT_BUFFER_PADDING_SIZE, &payload_frees);
     in->data = in->buf->data + 1;
     in->size = size;
@@ -77,7 +76,7 @@ static void packet(AVBSFContext *ctx, AVPacket *in, AVPacket *out, const char *s
         meta = av_packet_get_side_data(out, AV_PKT_DATA_STRINGS_METADATA, &n);
         assert(meta && n == 3 && !memcmp(meta, "k\0v", 3));
         ptrdiff_t offset = out->data - (held->data + 1);
-        assert(offset >= 0 && (size_t)offset <= size && out->size == size - (size_t)offset);
+        assert(offset >= 0 && (size_t)offset <= size && out->size >= 0 && (size_t)out->size <= size - (size_t)offset);
         printf("%td ", offset);
         hex(out->data, out->size);
         putchar(' ');
@@ -94,20 +93,23 @@ static void packet(AVBSFContext *ctx, AVPacket *in, AVPacket *out, const char *s
     putchar('\n');
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    const char *name = argc > 1 ? argv[1] : "aac_adtstoasc";
+    enum AVCodecID id = !strcmp(name, "dca_core") ? AV_CODEC_ID_DTS :
+                        !strcmp(name, "eac3_core") ? AV_CODEC_ID_EAC3 : AV_CODEC_ID_AAC;
     AVBSFContext *ctx = NULL;
     AVPacket *in = av_packet_alloc(), *out = av_packet_alloc();
-    char op[2], data[4096];
+    char op[2], data[32784];
     unsigned deny, replace;
     assert(in && out);
     while (scanf("%1s", op) == 1) {
         if (*op == 'I') {
             av_bsf_free(&ctx);
-            assert(scanf("%4095s", data) == 1);
-            assert(av_bsf_alloc(av_bsf_get_by_name("aac_adtstoasc"), &ctx) == 0);
+            assert(scanf("%32783s", data) == 1);
+            assert(av_bsf_alloc(av_bsf_get_by_name(name), &ctx) == 0);
             ctx->par_in->codec_type = AVMEDIA_TYPE_AUDIO;
-            ctx->par_in->codec_id = AV_CODEC_ID_AAC;
+            ctx->par_in->codec_id = id;
             ctx->time_base_in = (AVRational){1, 48000};
             if (strcmp(data, "-")) {
                 size_t n = strlen(data)/2;
@@ -117,7 +119,7 @@ int main(void)
             }
             printf("I %d\n", av_bsf_init(ctx));
         } else if (*op == 'P') {
-            assert(scanf("%4095s %u %u", data, &deny, &replace) == 3);
+            assert(scanf("%32783s %u %u", data, &deny, &replace) == 3);
             packet(ctx, in, out, data, deny, replace);
         } else if (*op == 'E') {
             assert(!av_bsf_send_packet(ctx, NULL) && av_bsf_receive_packet(ctx, out) == AVERROR_EOF);
