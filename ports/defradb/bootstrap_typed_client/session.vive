@@ -17,13 +17,48 @@ done:
   return ok
 end
 
-# One collection lives across stdin records. EOF between records closes the
+# Mode 0 is transient stdin, 1 is journal replay, and 2 is durable stdin.
+# Only the checked program decides whether a response represents an accepted
+# mutation. A replayed read or refused operation invalidates the journal.
+private proc settle_record in mode:word body:bytes response:bytes emit?:word ok = emit err =
+  locals reason:word op:word
+  eq mode 0 -> answer inspect
+inspect:
+  bytes.read reason response 0 u16be else failed
+  eq reason 0 else not_mutation
+  bytes.load op body 1 else failed
+  eq op 1 -> mutation maybe_update
+maybe_update:
+  eq op 3 -> mutation maybe_delete
+maybe_delete:
+  eq op 4 -> mutation not_mutation
+mutation:
+  eq mode 1 -> replayed append
+append:
+  call save_record else failed
+  jump answer
+not_mutation:
+  eq mode 1 -> bad answer
+bad:
+  call invalid_record else failed
+failed:
+  return err
+replayed:
+  set emit 0
+  return ok
+answer:
+  set emit 1
+  return ok
+end
+
+# One collection lives across journal replay and stdin records. EOF between records closes the
 # session; EOF in a record reports malformed input before closing.
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals collection:TypedCollection length:word at:word byte:word size:word count:word
+  locals collection:TypedCollection length:word at:word byte:word size:word count:word mode:word emit:word
   set count 0
   call typed_collection_new collection else failed
 next:
+  call record_source mode else release
   call next_octet length else release
   eq length 256 -> done read
 read:
@@ -39,8 +74,14 @@ store:
   jump fill
 apply:
   call apply_command collection input[0,length] scratch out size else release
+  call settle_record mode input[0,length] out emit else release
+  eq emit 0 -> advance answer
+answer:
   call send_reply out size else release
   add count count 1
+advance:
+  drop emit
+  drop mode
   drop size
   drop length
   jump next

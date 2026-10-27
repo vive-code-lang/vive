@@ -98,3 +98,45 @@ absent:
   drop rows
   return err
 end
+
+# Start is inclusive. A live row may have no selected field.
+proc table_next in table:ref<Table> start:word field:word filtered:word filter_field:word expected:word handle?:word present?:word value?:word ok = handle present value err =
+  locals rows:ref<slots<Document>> doc:ref<Document> fields:ref<owner> capacity:word i:word actual:word
+  ref.field rows table rows
+  slots.capacity capacity rows
+  add i start 0
+scan:
+  lt i capacity else exhausted
+  slots.borrow doc rows i else advance
+  ref.field fields doc fields
+  eq filtered 0 else compare
+project:
+  ref.load value fields field else no_value
+  set present 1
+  jump found
+no_value:
+  set present 0
+  set value 0
+found:
+  add handle i 0
+  drop fields
+  drop doc
+  drop rows
+  return ok
+compare:
+  ref.load actual fields filter_field else skip
+  eq actual expected else mismatch
+  drop actual
+  jump project
+mismatch:
+  drop actual
+skip:
+  drop fields
+  drop doc
+advance:
+  add i i 1
+  jump scan
+exhausted:
+  drop rows
+  return err
+end

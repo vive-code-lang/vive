@@ -1,0 +1,167 @@
+import storage
+import collections.vive
+
+# Field zero is the fixture's explicit ordinal. Field one can be missing.
+private proc seeded in initial:word tied:word peer:word registry?:Registry ok = registry err =
+  locals left:word right:word row0:word row1:word input:owner short:owner
+  set left 0
+  set right 1
+  set row0 0
+  set row1 1
+  call registry_create registry else failed
+  call collection_create registry left else drop_registry
+  call collection_create registry right else drop_registry
+  owner.from input right tied else drop_registry
+  call collection_insert registry left row1 input else drop_input
+  owner.store input 0 left else drop_input
+  owner.store input 1 initial else drop_input
+  call collection_insert registry left row0 input else drop_input
+  owner.store input 1 peer else drop_input
+  call collection_insert registry right row0 input else drop_input
+  owner.from short right else drop_input
+  call collection_insert registry right row1 short else drop_short
+  drop short
+  drop input
+  return ok
+drop_short:
+  drop short
+drop_input:
+  drop input
+drop_registry:
+  drop registry
+failed:
+  return err
+end
+
+private proc history in phase:word initial:word tied:word peer:word reuse:word registry?:Registry ok = registry err =
+  locals left:word right:word row0:word row1:word input:owner
+  set left 0
+  set right 1
+  set row0 0
+  set row1 1
+  eq phase 7 else create
+  call registry_create registry else failed
+  return ok
+create:
+  call seeded initial tied peer registry else failed
+  eq phase 0 else update
+  return ok
+update:
+  owner.from input left tied else drop_registry
+  call collection_update registry left row0 input else drop_input
+  eq phase 1 else erase
+  jump finish
+erase:
+  call collection_delete registry left row0 else drop_input
+  eq phase 2 else replace
+  jump finish
+replace:
+  owner.store input 1 reuse else drop_input
+  call collection_insert registry left row0 input else drop_input
+  eq phase 3 else shorten
+  jump finish
+shorten:
+  drop input
+  owner.from input right else drop_registry
+  call collection_update registry left row1 input else drop_input
+  eq phase 4 else erase_peer
+  jump finish
+erase_peer:
+  call collection_delete registry right row0 else drop_input
+  eq phase 5 else empty_left
+  jump finish
+empty_left:
+  eq phase 6 else drop_input
+  call collection_delete registry left row0 else drop_input
+  call collection_delete registry left row1 else drop_input
+finish:
+  drop input
+  return ok
+drop_input:
+  drop input
+drop_registry:
+  drop registry
+failed:
+  return err
+end
+
+# Visit successive matches on the same borrowed registry.
+proc scan_probe in phase:word selector:word start:word field:word filtered:word filter_field:word expected:word ordinal:word initial:word tied:word peer:word reuse:word handle?:word present?:word value?:word ok = handle present value err =
+  locals registry:Registry view:ref<Registry> cursor:word remaining:word
+  call history phase initial tied peer reuse registry else failed
+  ref.local view registry
+  add cursor start 0
+  add remaining ordinal 0
+next:
+  call collection_next view selector cursor field filtered filter_field expected handle present value else exhausted
+  eq remaining 0 else advance
+  drop view
+  drop registry
+  return ok
+advance:
+  add cursor handle 1
+  drop handle
+  drop present
+  drop value
+  sub remaining remaining 1
+  jump next
+exhausted:
+  drop view
+  drop registry
+failed:
+  return err
+end
+
+# The CLI's reference entry exposes one scalar output at a time.
+proc observe in phase:word selector:word start:word field:word filtered:word filter_field:word expected:word ordinal:word initial:word tied:word peer:word reuse:word which:word result?:word ok = result err =
+  locals handle:word present:word value:word
+  call scan_probe phase selector start field filtered filter_field expected ordinal initial tied peer reuse handle present value else failed
+  eq which 0 else presence
+  add result handle 0
+  return ok
+presence:
+  eq which 1 else selected
+  add result present 0
+  return ok
+selected:
+  eq which 2 else failed
+  add result value 0
+  return ok
+failed:
+  return err
+end
+
+# Capture an equality match, delete its lower neighbor, then scan over the hole.
+proc main in result?:word ok result err -
+  locals registry:Registry view:ref<Registry> initial:word tied:word peer:word left:word start:word field:word key:word on:word off:word handle:word present:word first:word after:word
+  set initial 11
+  set tied 29
+  set peer 71
+  set left 0
+  set start 0
+  set field 1
+  set key 1
+  set on 1
+  set off 0
+  call seeded initial tied peer registry else failed
+  ref.local view registry
+  call collection_next view left start field on key tied handle present first else drop_view
+  drop view
+  drop handle
+  drop present
+  call collection_delete registry left start else drop_registry
+  ref.local view registry
+  call collection_next view left start field off key tied handle present after else drop_view
+  eq handle 1 else drop_view
+  eq after tied else drop_view
+  add result first 0
+  drop view
+  drop registry
+  return ok
+drop_view:
+  drop view
+drop_registry:
+  drop registry
+failed:
+  return err
+end

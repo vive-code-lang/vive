@@ -113,3 +113,18 @@ missing:
   drop tables
   return err
 end
+
+proc collection_next in registry:ref<Registry> selector:word start:word field:word filtered:word filter_field:word expected:word handle?:word present?:word value?:word ok = handle present value err =
+  locals tables:ref<slots<Table>> table:ref<Table>
+  ref.field tables registry tables
+  slots.borrow table tables selector else missing
+  call table_next table start field filtered filter_field expected handle present value else exhausted
+  drop table
+  drop tables
+  return ok
+exhausted:
+  drop table
+missing:
+  drop tables
+  return err
+end

@@ -22,3 +22,18 @@ These bounded word selectors carry no Defra collection identity. The witness use
 The collection API also supports point update and delete. Both operations return the selected table to its registry even when the row operation refuses. A vacant row can be inserted again under the same local handle. In `crud.vive`, two collections start with different values at handle zero. Updating the left row preserves the right row, then deleting and reusing the right handle preserves the updated left row. The five field reads are 11, 41, 29, 41 and 83. A read, an update and a repeated delete of the vacant right row all refuse before reuse. [CRUD history](crud.vive)
 
 Use the compile and link commands above with `crud.vive` as the source. Its standalone result is 31. To inspect one actual observation, run `nativeC reference /path/to/crud.vive history 11 29 41 83 2`. Observation 2 returns the sibling's field, 29.
+
+## Ordered read
+
+`collection_next` borrows the selected collection and returns its first matching live row at or after `start`, in ascending local handle order. The caller can start the next read at the returned handle plus one. Zero disables filtering. A nonzero filter flag requires the word at `filter_field` to equal `expected`. A missing predicate field does not match.
+
+The three outputs are the handle, selected-field presence, and selected word. An occupied row with a missing selected field returns its handle, presence zero, and zero in the value output. A stored zero has presence one. An absent collection or exhausted scan takes the ordinary error exit. The table derives the scan bound from the borrowed slot storage. [Collection read](collections.vive) · [Table scan](../bootstrap_owned_table/table.vive)
+
+The standalone witness captures the equality match 29 on a live registry, deletes its lower neighbor and checks that a subsequent unfiltered read reaches handle one. The `scan_probe` procedure also walks successive matches on one borrowed registry across update, delete and reuse histories. [Ordered witness](scan.vive)
+
+```sh
+cd core
+src=../ports/defradb/bootstrap_collections/scan.vive
+.lake/build/bin/nativeC reference "$src"
+.lake/build/bin/nativeC reference "$src" observe 2 0 0 1 0 1 0 0 11 29 71 83 2
+```

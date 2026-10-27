@@ -43,3 +43,21 @@ python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a
 ```
 
 The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é” at slot 2 on row 0. The second retrieves its UTF-8 bytes. Local row handles, this protocol version, and in-process lifetime belong to this small program.
+
+## Reopen the collection
+
+Pass `--journal PATH` to reopen accepted inserts, updates and deletes across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
+
+```sh
+dir=$(mktemp -d)
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9"))' |
+  /tmp/typed-client-build/typed-client --journal "$dir/typed" | od -An -tx1
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("0401020002"))' |
+  /tmp/typed-client-build/typed-client --journal "$dir/typed" | od -An -tx1
+```
+
+These separate processes return `02 00 00` and `05 00 00 03 c3 a9`. The write response is sent after the command’s record has been written and data-synced. GETs and refused commands append nothing. A complete mutation can survive an interrupted acknowledgement.
+
+The local file begins with the 21 ASCII bytes `VIVE-TYPED-JOURNAL 1\n`, where `\n` is one newline. Each record occupies 256 bytes. Its first byte gives the v1 request body length. The original body follows it, and all remaining bytes must be zero. At most 4,096 complete mutation records fit. A short final suffix is truncated only after all preceding records pass structural and checked replay. Invalid padding, an unsupported command or kind, a stored GET, a refused mutation, or an oversized file prevents startup and preserves the file. The word client uses a separate header and record encoding.
+
+Both clients use the same fixed-record file implementation. A newly created typed target is published as a complete, locked inode with a no-replacement hardlink. Abrupt exit can leave a same-directory private `.defradb-typed-*` staging name. Recovery here concerns process termination and reopening on the tested filesystem.
