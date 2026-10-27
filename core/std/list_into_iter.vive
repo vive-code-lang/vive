@@ -1,0 +1,57 @@
+import linked_list.vive
+
+# The iterator owns the remaining nodes in their original arena.
+private record ListIntoIter<T> rest:LinkedList<T>
+
+proc list_into_iter<T> in list:LinkedList<T> iter?:ListIntoIter<T> ok iter err list
+  pack iter list
+  return ok
+end
+
+proc list_into_next<T> in iter:ListIntoIter<T> item?:T ok iter item err iter
+  locals list:LinkedList<T>
+  unpack iter list
+  call list_pop_front<T> list item else empty
+  pack iter list
+  return ok
+empty:
+  pack iter list
+  return err
+end
+
+proc list_into_next_back<T> in iter:ListIntoIter<T> item?:T ok iter item err iter
+  locals list:LinkedList<T>
+  unpack iter list
+  call list_pop_back<T> list item else empty
+  pack iter list
+  return ok
+empty:
+  pack iter list
+  return err
+end
+
+proc list_into_len<T> in iter:ListIntoIter<T> n?:word ok iter n err iter
+  locals list:LinkedList<T>
+  unpack iter list
+  call list_len<T> list n else failed
+  pack iter list
+  return ok
+failed:
+  pack iter list
+  return err
+end
+
+proc list_into_remaining<T> in iter:ListIntoIter<T> list?:LinkedList<T> ok list err list
+  unpack iter list
+  return ok
+end
+
+proc list_into_release_empty<T> in iter:ListIntoIter<T> ok - err iter
+  locals list:LinkedList<T>
+  unpack iter list
+  call list_release_empty<T> list else occupied
+  return ok
+occupied:
+  pack iter list
+  return err
+end

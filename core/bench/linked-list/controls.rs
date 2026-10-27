@@ -59,3 +59,40 @@ pub extern "C" fn run_list_transfer(n: u64, mode: u64, out: &mut u64) -> bool {
     *out = h;
     true
 }
+
+#[no_mangle]
+pub extern "C" fn run_list_iterate(n: u64, mode: u64, out: &mut u64) -> bool {
+    let mut list = LinkedList::new();
+    fill(&mut list, 0, n, 0);
+    for _ in 0..n/4 {
+        let value = list.pop_front().unwrap();
+        list.push_back(value);
+    }
+    let mut h = 7u64;
+    if (1..4).contains(&mode) {
+        for _ in 0..if mode==1 { 1 } else { 16 } {
+            let mut it = std::hint::black_box(&list).iter();
+            let mut i=0;
+            loop {
+                let value = if mode==3 && i%2!=0 { it.next_back() } else { it.next() };
+                let Some(data)=value else {break};
+                h=fold(h,data).wrapping_mul(33).wrapping_add(it.len() as u64);
+                i+=1;
+            }
+        }
+    } else if mode>=4 {
+        let mut it=std::hint::black_box(list).into_iter();
+        for i in 0..if mode==4 { n } else { n/4 } {
+            let data=if i%2==0 { it.next() } else { it.next_back() }.unwrap();
+            h=fold(h,&data).wrapping_mul(33).wrapping_add(it.len() as u64);
+        }
+        if mode==6 {
+            let mut rest: LinkedList<_>=it.collect();
+            while let Some(data)=rest.pop_back() {
+                h=fold(h,&data).wrapping_mul(33).wrapping_add(rest.len() as u64);
+            }
+        }
+    } else { std::hint::black_box(&list); }
+    *out=h;
+    true
+}

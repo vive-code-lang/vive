@@ -11,16 +11,30 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 MASK = 2**64 - 1
 SENTINEL = MASK - 1
-FAMILIES = ('deque', 'map', 'set')
+SEQUENCES = ('deque', 'list')
+FAMILIES = (*SEQUENCES, 'map', 'set')
 
 
 def run(argv, **kwargs):
     return subprocess.run(argv, check=True, text=True, **kwargs)
 
 
+def workload(name, tmp):
+    if name != 'list':
+        return HERE/(name+'.vive')
+    # Exercise the same endpoint, second-reader, fault and reuse history on both sequences.
+    source = (HERE/'deque.vive').read_text().replace('../../std/owned_deque.vive',
+        os.path.relpath(CORE/'std/linked_list.vive',tmp)).replace('import rows.vive',
+        'import '+os.path.relpath(HERE/'rows.vive',tmp))
+    source = source.replace('DequeIter<','ListIter<').replace('Deque<','LinkedList<').replace('deque_','list_')
+    path = tmp/'list.vive'
+    path.write_text(source)
+    return path
+
+
 def build(name, native, tmp, trace, sanitize):
     unit = tmp / 'unit.c'
-    unit.write_bytes(subprocess.check_output([native, 'export', HERE / (name + '.vive'),
+    unit.write_bytes(subprocess.check_output([native, 'export', workload(name,tmp),
                                              name + '_history', 'vive_walk']))
     flags = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all',
              '-fno-omit-frame-pointer'] if sanitize else []
@@ -41,8 +55,8 @@ def functional(name, exe, rust, tmp):
     cases = []
     for n in (0, 1, 3, 4, 5, 9, 17, 33, 65, 127):
         for reserve in sorted({0, n, 4*n}):
-            edits = (0,1,n//2,n+2) if name=='deque' else (0,1)
-            masks = (0,MASK,0xaaaaaaaaaaaaaaaa,0x7149) if name=='deque' else (0,)
+            edits = (0,1,n//2,n+2) if name in SEQUENCES else (0,1)
+            masks = (0,MASK,0xaaaaaaaaaaaaaaaa,0x7149) if name in SEQUENCES else (0,)
             for edit, mask, limit in itertools.product(sorted(set(edits)), masks, sorted({0,1,n//2,n,n+3})):
                 cases.append((n,reserve,edit,mask,limit,0))
     native = lines([exe], [(*c,-1) for c in cases])
@@ -56,7 +70,7 @@ def functional(name, exe, rust, tmp):
         assert ok and len(raw)==3*rows, (c,got)
         visits = [tuple(raw[i:i+3]) for i in range(0,len(raw),3)]
         want = list(map(int,control.split()))
-        if name=='deque':
+        if name in SEQUENCES:
             assert raw==want and rows==min(n,limit) and left==n-rows, (c,got,want)
             assert held==(edit%n if n else MASK), (c,held)
         else:
@@ -70,7 +84,7 @@ def functional(name, exe, rust, tmp):
             records.append((key,visits,held))
         if n<=33:
             frames.append((*c,rows,left,held,','.join(map(str,raw)) or '-'))
-    if name!='deque':
+    if name not in SEQUENCES:
         for key,visits,held in records:
             whole=full[key]
             assert visits==whole[:len(visits)] and held==(whole[0][0] if whole else MASK), (key,visits,held)
@@ -114,9 +128,10 @@ def rejections(native,tmp):
     count=0
     for name,typ,params,iterator,outputs in (
         ('deque','Deque<word>','word','DequeIter<word>','item'),
+        ('list','LinkedList<word>','word','ListIter<word>','item'),
         ('map','HashMap<word,word>','word,word','HashMapIter<word,word>','item extra'),
         ('set','HashSet<word>','word','HashSetIter<word>','item')):
-        source=HERE/(name+'.vive')
+        source=workload(name,tmp)
         prefix='import '+os.path.relpath(source,tmp)+'\n'
         def check(label,body,reason):
             path=tmp/(label+'.vive')
@@ -144,7 +159,7 @@ def main():
         run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'oracle.rs','-o',rust])
         for name in FAMILIES:
             n,frames,inputs=functional(name,build(name,a.native,tmp,False,a.sanitize),rust,tmp)
-            result=run(['lake','env','lean','--run',HERE/'Reference.lean',HERE/(name+'.vive'),
+            result=run(['lake','env','lean','--run',HERE/'Reference.lean',workload(name,tmp),
                         name+'_history',inputs],cwd=a.lean_core,capture_output=True)
             trace=custody(name,build(name,a.native,tmp,True,a.sanitize))
             print(f'{name}: {n} ordered/physical traces, {trace} allocation, fault and drop histories; {result.stdout.strip()}',flush=True)

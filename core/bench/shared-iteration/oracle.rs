@@ -1,5 +1,16 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, LinkedList, VecDeque};
 use std::io::{self, BufRead};
+
+fn sequence<'a>(mut it: impl DoubleEndedIterator<Item=&'a [u64;2]> + ExactSizeIterator,
+                pattern: u64, limit: u64) -> Vec<u64> {
+    let mut rows = Vec::new();
+    for i in 0..limit {
+        let next = if (pattern >> (i % 64)) & 1 == 0 { it.next() } else { it.next_back() };
+        let Some(&[k,g]) = next else { break };
+        rows.extend([k,g,it.len() as u64]);
+    }
+    rows
+}
 
 fn observe(family: &str, n: u64, reserve: usize, edit: u64, pattern: u64, limit: u64) -> Vec<u64> {
     match family {
@@ -7,14 +18,14 @@ fn observe(family: &str, n: u64, reserve: usize, edit: u64, pattern: u64, limit:
             let mut q: VecDeque<_> = VecDeque::with_capacity(reserve);
             q.extend((0..n).map(|i| [i, i ^ 90]));
             if n != 0 { q.rotate_left((edit % n) as usize); }
-            let mut it = q.iter();
-            let mut rows = Vec::new();
-            for i in 0..limit {
-                let next = if (pattern >> (i % 64)) & 1 == 0 { it.next() } else { it.next_back() };
-                let Some(&[k,g]) = next else { break };
-                rows.extend([k,g,it.len() as u64]);
+            sequence(q.iter(), pattern, limit)
+        }
+        "list" => {
+            let mut q: LinkedList<_> = (0..n).map(|i| [i, i ^ 90]).collect();
+            if n != 0 {
+                for _ in 0..edit % n { let first = q.pop_front().unwrap(); q.push_back(first); }
             }
-            rows
+            sequence(q.iter(), pattern, limit)
         }
         "map" => {
             let mut m = HashMap::with_capacity(reserve);
