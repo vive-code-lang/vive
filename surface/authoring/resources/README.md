@@ -103,3 +103,38 @@ source. It compares Surface forms only; it does not establish a Surface/Core
 acceptance ratio or general equivalence.
 
 [Count record](../../../docs/spec/results/surface-owner-helper-source.json).
+
+## Two-owner source partition
+
+The qualified two-owner fixture contains **629 / 619 client tokens** and a
+**319 / 315-token shared provider** (cl100k / o200k). The client partitions are:
+
+| Source responsibility | cl100k | o200k |
+| --- | ---: | ---: |
+| Domains, owner prototypes and closed report alternatives | 183 | 175 |
+| Complete three-cause combiner | 188 | 187 |
+| Retained edit helper | 31 | 30 |
+| Entry control flow, including guard/loop cases | 227 | 227 |
+
+This is a source screen of one visible test fixture. It has no independently
+qualified two-owner Core authoring baseline yet and establishes no ratio or
+whole-agent gain. Provider setup, agent context and repairs cannot disappear from
+later comparisons. [The record](../../../docs/spec/results/surface-nested-source-partitions.json)
+comes from `partitions.py` with the pinned tokenizers; whole-client and segmented
+counts are recorded separately.
+
+The largest opportunities are repeated contracts and explicit Cartesian error
+composition, not punctuation. Evaluate a reusable checked Surface contract
+boundary and a closed labeled product of copyable outcomes. The latter could
+retain independent presence tags and payloads without asking agents to spell all
+eight combinations. It must preserve role identity when two causes share a type,
+zero-valued failures, every payload guard and independent copies. Factored tags
+must not require enumerating exponentially many alternatives during compilation.
+These are candidates, not implemented types, syntax or performance results.
+
+First author a concise direct-Core control with the same boundary guards and
+observable policy, then run the frozen oracle on both. Do not use generated Core
+as the cost baseline or add redundant checks merely to enlarge it. Compare cold
+setup and declared repeated-use workloads separately. Retain the explicit
+three-cause source and the parked scope sketches as controls. A reusable
+combiner is not permission to choose retry, rollback or cancellation policy.

@@ -1,0 +1,38 @@
+{
+  "status": "source-partition-screen",
+  "source": "surface/tests/resources/nested/program.vive",
+  "provider": "surface/tests/resources/nested/library.vive",
+  "git_base": "6e51564f81b24e4a2d2792186e6985ffca9d412f",
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "partitions": {
+        "contracts": 183,
+        "cause_combiner": 188,
+        "edit_helper": 31,
+        "entry": 227
+      },
+      "complete_client": 629,
+      "shared_provider": 319
+    },
+    "o200k_base": {
+      "partitions": {
+        "contracts": 175,
+        "cause_combiner": 187,
+        "edit_helper": 30,
+        "entry": 227
+      },
+      "complete_client": 619,
+      "shared_provider": 315
+    }
+  },
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "core_baseline": "not yet authored or qualified",
+  "limitations": [
+    "One visible development fixture, not a held-out authoring task.",
+    "Partition counts tokenize each segment separately; the complete client is counted independently.",
+    "The shared provider is counted separately; harnesses, tool context and repair cost are not counted.",
+    "No comparison with generated Core, invented free prelude, runtime claim or 2x result."
+  ]
+}
