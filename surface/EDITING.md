@@ -85,6 +85,10 @@ revision, Surface validation status and trust boundaries. It is not minified or
 generated source and does not include external Core provider implementations.
 The source response has `format: "source"`; the default structured schema remains
 unchanged. Both forms validate the entire graph and every selection/expansion.
+In-root symlink contents are returned under their logical import filenames, so
+the files can be materialized without recreating symlinks. The returned revision
+still binds the original checkout; reconstructed physical paths and its revision
+may differ even when the nominal contracts and lowered behavior are unchanged.
 
 `--format auto` chooses whichever complete serialized reply has fewer UTF-8
 bytes, preferring structured on ties. This uses no tokenizer runtime dependency

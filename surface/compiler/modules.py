@@ -122,6 +122,16 @@ class Graph:
     def sources(self):
         return {m.path.relative_to(self.root).as_posix(): m.text for m in self.modules.values()}
 
+    def source_files(self):
+        """Materialize captured contents under names the imports actually use.
+
+        Canonical paths still identify checked origins and edit revisions. A
+        source reply instead needs logical filenames so an in-root symlink can
+        be reconstructed as an ordinary file without breaking the import.
+        """
+        return {logical.relative_to(self.root).as_posix(): self.modules[actual].text
+                for logical, (actual, _) in self.files.items()}
+
     def link(self, entry):
         domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
         for module in self.modules.values():

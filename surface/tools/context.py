@@ -123,7 +123,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     # Build both replies from the same checked snapshot. Validate selections even
     # when returning every source file; a size fallback cannot conceal an error.
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
-    source.update(format='source', files=graph.sources(), **revision_scope(root))
+    source.update(format='source', files=graph.source_files(), **revision_scope(root))
     if output_format == 'source':
         return source
     # No tokenizer dependency in the tool. UTF-8 length is only a transport-size
