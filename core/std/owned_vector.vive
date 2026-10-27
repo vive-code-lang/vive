@@ -117,6 +117,29 @@ proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
   return ok
 end
 
+# Keep the prefix in its original allocation and dispose of the suffix in order.
+# A position beyond the initialized prefix leaves the vector unchanged.
+proc vector_truncate<T> in vec:Vector<T> length:word ok = err =
+  locals cur:compact<T> item:T
+  compact.open cur vec length else done
+next:
+  compact.next cur item else close
+  drop item
+  jump next
+close:
+  compact.close vec cur -> done next
+done:
+  return ok
+end
+
+proc vector_clear<T> in vec:Vector<T> ok = err =
+  locals zero:word
+  set zero 0
+  call vector_truncate<T> vec zero -> done done
+done:
+  return ok
+end
+
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
 proc vector_exchange<T> in vec:Vector<T> i:word item:T ok = err =
