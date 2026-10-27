@@ -1178,6 +1178,8 @@
     "propagation_evidence": "docs/spec/results/surface-propagation.json",
     "core_library_corpus": "surface/tests/libraries/program.vive",
     "core_library_evidence": "docs/spec/results/surface-libraries.json",
-    "core_library_scope": "Experimental callable word-only bridge; relative dependencies, no immutable snapshot, foreign grant or generated cleanup"
+    "core_library_scope": "Experimental callable word-only bridge; relative dependencies, no immutable snapshot, foreign grant or generated cleanup; omitted scalar payloads require explicit singleton domains",
+    "core_library_singleton_corpus": "surface/tests/libraries/singletons/program.vive",
+    "core_library_singleton_evidence": "docs/spec/results/surface-singletons.json"
   }
 }
