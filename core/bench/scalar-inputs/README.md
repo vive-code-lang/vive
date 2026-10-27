@@ -1,0 +1,66 @@
+# Scalar inputs at a call
+
+A call may now pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
+
+```vive
+call pcm_packet_size align depth rate channels 0 batch ?
+call aiff_packet_finish request request align unit whole duration ?
+```
+
+Ordinary scalar parameters can write back to their callers. A write on a refusal branch is enough to reject the shorthand. Passing a scalar onward to an unproved helper or a foreign leaf also requires a separate named slot. The body may still update other slots, allocate or refuse. Integer literals use the ordinary word parser, including hexadecimal and range errors. An equal floating-point input copies its existing representation without doing arithmetic. [Examples](inputs.vive) · [Operand certification](../../Vive/Values/ScalarInputs.lean)
+
+The elaborator creates one private initialized word per distinct literal at procedure entry. The native emitter gives each repeated scalar its own C object when calling an internal `restrict` parameter. Lean proves that a certified argument keeps its complete slot value on every reachable reference-machine visit. Two such inputs that start equal still agree on return. Writing those two identical results back has exactly the effect of writing once. The C compiler and the foreign provider remain trusted boundaries. [Machine proofs](../../Vive/Values/WordInputs.lean) · [Generated call](../../Vive/Values/Native.lean)
+
+## Actual FFmpeg code
+
+The application and timing results below were collected on the original implementation and its parent. The focused [reference and native replay](check.py) also runs with the compiler built from this checkout.
+
+The [port patch](ffmpeg.patch) applies to `5d523711ceceac61f9732f57bf255a801e1946a9`. Its three call sites are the AIFF container packet scheduler, the standalone probe's AIFF packet reader, and the probe's WAVE stream reader. Counting each complete procedure, the three edits save eight tokens apiece with both o200k_base and cl100k_base. [Counts](results/author.json)
+
+| Product or policy | Explicit temporaries | Shorthand |
+| --- | ---: | ---: |
+| GCC 13.3 AIFF packet entry, O3 machine text | 219 bytes | 219 bytes |
+| GCC 13.3 zero-bitrate PCM size entry, O3 | 216 bytes | 216 bytes |
+| Clang 18.1.3 AIFF packet entry, O3 | 264 bytes | 264 bytes |
+| Clang 18.1.3 zero-bitrate PCM size entry, O3 | 218 bytes | 218 bytes |
+| Standalone GCC O2 Vive ffprobe, file / machine text | 159,944 / 117,267 bytes | 159,944 / 117,267 bytes |
+| Standalone GCC O2 AIFF tool, file / machine text | 39,744 / 13,590 bytes | 39,744 / 13,590 bytes |
+
+Machine text matched byte-for-byte for every row. The runnable probe and AIFF tool were built twice, first with the prior compiler and explicit temporaries, then with the candidate and patch. The port's existing stock FFprobe 8.1.1 checker passed 396 JSON field comparisons across 22 general cases plus 382 AIFF comparisons across 27 cases, including file and pipe input. Both full reports are identical. These executions establish behavior and size. They did not measure media throughput. [Port results](results/probe.json)
+
+GCC ASan/UBSan and Clang O3 LTO also compared both source forms directly. Per compiler, 8,800 AIFF inputs gave 967 successes and 7,833 refusals. The AIFF reference in the C driver independently computes whole-packet length, start sample and duration. On 12,000 PCM inputs the two arms matched all 10,200 successes and 1,800 refusals. Every refusal left the output sentinels intact. A separate Core interpreter comparison matched 108 AIFF projections and 60 PCM calls. The general example adds a backedge to the first authored label, a repeated f32 operation, and a sibling scalar pair alongside a checked byte window. [Checker fixture](check.py)
+
+## Public-source replay
+
+The public probe at `cc1ef91f70808446c7725f2015cb5a3cb8906d27` uses named temporaries for four constants in three procedures. We compiled the original and [literal forms](public-ffmpeg.patch) with compiler `1f3e8d675687b708dd192e758db9bee26cc2ef90` and GCC 13.3 at `-O2`. The whole `vive-ffprobe` executable was 159,888 bytes in both builds. Its 116,147 bytes of `.text` matched byte for byte. Both executables independently matched stock FFprobe 8.1.1 on 396 general comparisons across 22 cases and 382 AIFF comparisons across 27 cases. The two JSON reports match the [retained observations](results/probe.json).
+
+| Complete procedure | o200k_base, named → literal | cl100k_base, named → literal |
+| --- | ---: | ---: |
+| `probe_mkv_clock` | 354 → 346 | 352 → 344 |
+| `probe_video_rate` | 127 → 111 | 131 → 115 |
+| `probe_rescale` | 83 → 75 | 81 → 73 |
+
+The earlier `5d523711` probe also imports an unpublished version of the standard bit reader that uses typed `clz`. Replaying that complete snapshot on the public compiler stops at `bit_reader.vive:127`. The original AIFF writer from that snapshot builds in both forms. Each has 39,744 file bytes and the same 13,590 bytes of machine text. These are separate products from the public probe above.
+
+The combined compiler at `124c514eae967de0abda265dd220485feb3f656d` produced identical C for all 44 probe exports and all 11 historical writer exports in each arm. Its 351-target build audited 5,588 public theorem declarations. The dedicated native caller passed all 126 calls with GCC sanitizers and Clang LTO, alongside seven reference outcomes, six admitted controls and twelve refused aliases or literals. The borrowed-window native and reference suites also passed. The product replay measured behavior and size. [Versions, sizes and token counts](results/public-main.json)
+
+## Compiler cost
+
+Four existing export requests produced identical C under both compilers. Each ran in a fresh compiler process. We ran two warm and 16 measured paired blocks, rotated case position and alternated arm order on a shared host without CPU pinning. A first implementation rebuilt every procedure body to search for literals. Its f32x8 compile ratio was 1.043 with interquartile interval 1.032–1.055. The final implementation skips that reconstruction on ordinary source and calculates call-slot indices only for relevant cases.
+
+| Existing request | Candidate / parent median wall | Interquartile interval |
+| --- | ---: | ---: |
+| Local PCM size policy | 0.954 | 0.946–0.967 |
+| Complete AIFF module, packet export | 0.965 | 0.953–0.983 |
+| Complete WAVE probe module, stream export | 0.974 | 0.967–0.991 |
+| Eight-f32 resampler, accumulator export | 0.989 | 0.980–1.001 |
+
+The four cases share a host and are a small compiler-cost screen. Each CSV contains both warmups and all 128 measured child runs, including elapsed and child CPU time. The two cohorts used separate binaries. [Initial rows](results/initial-compile.csv) · [Selected rows](results/compile.csv)
+
+## Replay
+
+With a built Core checkout, run `python3 core/bench/scalar-inputs/check.py`. It runs the reference examples, compiles six exports, and links a [C caller](native.c) that exercises 126 calls, including binary64 signaling and quiet NaN payloads. It also checks that writable, foreign, and forwarded inputs require distinct places. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
+
+To reproduce the port edits, apply `ffmpeg.patch` to an isolated checkout of the pinned port, build the probe and AIFF writer with `ports/ffmpeg/{probe,aiff}/build.py --native-c <candidate>`, then run `ports/ffmpeg/probe/check.py --app <probe> --stock <stock-bin-dir> --work <scratch> --aiff --aiff-writer <writer>`.
+
+For the public replay, check out `cc1ef91f70808446c7725f2015cb5a3cb8906d27` with `core/std`, `core/runtime` and `ports/ffmpeg`. Build with `ports/ffmpeg/probe/build.py --out <probe-dir> --native-c <candidate>` and `ports/ffmpeg/aiff/build.py --out <writer-dir> --native-c <candidate>`. Apply `public-ffmpeg.patch` in a second checkout, run both probes with the same stock executables and writer, and compare the JSON reports and extracted `.text` sections.

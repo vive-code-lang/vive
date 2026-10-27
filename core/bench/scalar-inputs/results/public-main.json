@@ -1,0 +1,68 @@
+{
+  "compiler_source": "1f3e8d675687b708dd192e758db9bee26cc2ef90",
+  "public_port": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
+  "historical_port": "5d523711ceceac61f9732f57bf255a801e1946a9",
+  "stock": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+  "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "artifacts": {
+    "explicit": {
+      "ffprobe_file": 159888,
+      "ffprobe_text": 116147,
+      "historical_aiff_file": 39744,
+      "historical_aiff_text": 13590
+    },
+    "shorthand": {
+      "ffprobe_file": 159888,
+      "ffprobe_text": 116147,
+      "historical_aiff_file": 39744,
+      "historical_aiff_text": 13590
+    }
+  },
+  "public_ffprobe_text_identical": true,
+  "historical_aiff_text_identical": true,
+  "public_reports_identical": true,
+  "regular_projections": 396,
+  "regular_cases": 22,
+  "aiff_projections": 382,
+  "aiff_cases": 27,
+  "tokenizer": "0.13.0+tree.t448be533f7.oaiinternal.os.noble",
+  "procedure_tokens": {
+    "explicit": {
+      "probe_mkv_clock": {
+        "o200k_base": 354,
+        "cl100k_base": 352
+      },
+      "probe_video_rate": {
+        "o200k_base": 127,
+        "cl100k_base": 131
+      },
+      "probe_rescale": {
+        "o200k_base": 83,
+        "cl100k_base": 81
+      }
+    },
+    "shorthand": {
+      "probe_mkv_clock": {
+        "o200k_base": 346,
+        "cl100k_base": 344
+      },
+      "probe_video_rate": {
+        "o200k_base": 111,
+        "cl100k_base": 115
+      },
+      "probe_rescale": {
+        "o200k_base": 75,
+        "cl100k_base": 73
+      }
+    }
+  },
+  "joined_compiler": "124c514eae967de0abda265dd220485feb3f656d",
+  "joined_proof_audit": 5588,
+  "joined_build_targets": 351,
+  "joined_c_units_equal_per_arm": {
+    "public_probe": 44,
+    "historical_aiff_writer": 11
+  },
+  "matches_original_study_observations": true,
+  "historical_full_probe_on_public_compiler": "The pinned private standard bit reader uses typed clz at line 127. This public compiler refuses that operation."
+}

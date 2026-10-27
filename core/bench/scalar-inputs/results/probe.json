@@ -1,0 +1,287 @@
+{
+  "stock": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+  "cases": [
+    {
+      "file": "PCM u8 \"1\" \\sample.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "PCM s16le \"2\" \\sample.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "PCM s24le \"1\" \\sample.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "PCM s32le \"6\" \\sample.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "audio_first_eof-input.mkv",
+      "file_packets": 31,
+      "pipe_packets": 31
+    },
+    {
+      "file": "video_first_eof-input.mkv",
+      "file_packets": 9,
+      "pipe_packets": 9
+    },
+    {
+      "file": "offset_audio-input.mkv",
+      "file_packets": 16,
+      "pipe_packets": 16
+    },
+    {
+      "file": "unknown-cluster-blockgroup.mkv",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "xiph_255_continuations.mkv",
+      "file_packets": 6,
+      "pipe_packets": 6
+    },
+    {
+      "file": "fixed_256_frames.mkv",
+      "file_packets": 257,
+      "pipe_packets": 257
+    },
+    {
+      "file": "ebml_signed_wide.mkv",
+      "file_packets": 7,
+      "pipe_packets": 7
+    },
+    {
+      "file": "ebml_no_packet_clock.mkv",
+      "file_packets": 5,
+      "pipe_packets": 5
+    },
+    {
+      "file": "fixed_fractional_default.mkv",
+      "file_packets": 5,
+      "pipe_packets": 5
+    },
+    {
+      "file": "xiph_short_duration.mkv",
+      "file_packets": 5,
+      "pipe_packets": 5
+    },
+    {
+      "file": "laced_mpeg4.mkv",
+      "file_packets": 30,
+      "pipe_packets": 30
+    },
+    {
+      "file": "three tracks \u96ea.mkv",
+      "file_packets": 33,
+      "pipe_packets": 33
+    },
+    {
+      "file": "pcm_alaw.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "pcm_mulaw.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "stock-rf64.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "broadcast-bw64.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "big-endian-rifx.wav",
+      "file_packets": 2,
+      "pipe_packets": 2
+    },
+    {
+      "file": "odd-width-rf64.wav",
+      "file_packets": 1,
+      "pipe_packets": 1
+    }
+  ],
+  "matching_projections": 396,
+  "projections": [
+    "all",
+    "audio",
+    "video",
+    "tags",
+    "tag_selection",
+    "count",
+    "private",
+    "contents",
+    "sections"
+  ],
+  "refusals": {
+    "unknown": true,
+    "short_ebml": true,
+    "short_wav": true,
+    "late_matroska": true
+  },
+  "aiff": {
+    "comparisons": 382,
+    "cases": [
+      {
+        "file": "aiff-s8-1-8000-8193.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-s16be-2-44100-2057.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-s24be-3-48000-913.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-s32be-4-96000-1025.aiff",
+        "file_packets": 5,
+        "pipe_packets": 5
+      },
+      {
+        "file": "aiff-s16le-5-32000-1027.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-u8-1-11025-8195.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-f32be-6-48000-1025.aiff",
+        "file_packets": 7,
+        "pipe_packets": 7
+      },
+      {
+        "file": "aiff-f64be-8-192000-130.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "aiff-s24be-7-22050-777.aiff",
+        "file_packets": 4,
+        "pipe_packets": 4
+      },
+      {
+        "file": "aiff-s16be-1-1-1.aiff",
+        "file_packets": 1,
+        "pipe_packets": 1
+      },
+      {
+        "file": "aiff-s16be-2-44100-0.aiff",
+        "file_packets": 0,
+        "pipe_packets": 0
+      },
+      {
+        "file": "sound-offset.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "sound-before-common.aiff",
+        "file_packets": 3,
+        "pipe_packets": 0
+      },
+      {
+        "file": "post-sound-labels.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "post-sound-layout.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "twos-fourcc.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "NONE-fourcc.aiff",
+        "file_packets": 4,
+        "pipe_packets": 4
+      },
+      {
+        "file": "in24-fourcc.aiff",
+        "file_packets": 4,
+        "pipe_packets": 4
+      },
+      {
+        "file": "in32-fourcc.aiff",
+        "file_packets": 5,
+        "pipe_packets": 5
+      },
+      {
+        "file": "open-form.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "open-sound.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "open-both-undeclared.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "undeclared-frames.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      },
+      {
+        "file": "fractional-sample-1.aiff",
+        "file_packets": 1,
+        "pipe_packets": 1
+      },
+      {
+        "file": "fractional-sample-4097.aiff",
+        "file_packets": 2,
+        "pipe_packets": 2
+      },
+      {
+        "file": "fractional-sample-4101.aiff",
+        "file_packets": 2,
+        "pipe_packets": 2
+      },
+      {
+        "file": "native-finite-pipe.aiff",
+        "file_packets": 3,
+        "pipe_packets": 3
+      }
+    ],
+    "writers": [
+      "json",
+      "json",
+      "default",
+      "compact",
+      "csv",
+      "flat",
+      "ini"
+    ],
+    "native_placeholder_files": [
+      "native-unknown-s8.aiff",
+      "native-unknown-s24be.aiff"
+    ],
+    "finite_writer_tested": true
+  }
+}

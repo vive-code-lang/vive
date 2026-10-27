@@ -1,0 +1,61 @@
+--- a/ports/ffmpeg/aiff/container.vive
++++ b/ports/ffmpeg/aiff/container.vive
+@@ -216,7 +216,7 @@
+ end
+ 
+ proc aiff_packet in extent:word offset:word align:word bytes?:word pts?:word duration?:word ok = bytes pts duration err =
+-  locals tail:word left:word sample:word count:word single:word unit:word request?:word received:word whole?:word
++  locals tail:word left:word sample:word count:word single:word unit:word request?:word whole?:word
+   lt offset extent ?
+   divmod sample tail offset align ?
+   eq tail 0 ?
+@@ -226,8 +226,7 @@
+   set single 0
+   set unit 1
+   call aiff_packet_request left align single request ?
+-  set received request
+-  call aiff_packet_finish request received align unit whole duration ?
++  call aiff_packet_finish request request align unit whole duration ?
+   set bytes request
+   set pts sample
+   return ok
+--- a/ports/ffmpeg/probe/aiff.vive
++++ b/ports/ffmpeg/probe/aiff.vive
+@@ -177,14 +177,13 @@
+ # Keep the shared block-aligned schedule. A final fractional sample remains
+ # visible in the physical packet, without adding a frame to its duration.
+ proc probe_aiff_packet in extent:word used:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
+-  locals left:word single:word unit:word request?:word received:word whole?:word frames?:word rem:word sample:word
++  locals left:word single:word unit:word request?:word whole?:word frames?:word rem:word sample:word
+   lt used extent ?
+   sub left extent used
+   set single 0
+   set unit 1
+   call aiff_packet_request left align single request ?
+-  set received request
+-  call aiff_packet_finish request received align unit whole frames ?
++  call aiff_packet_finish request request align unit whole frames ?
+   eq whole 0 -> fractional aligned
+ aligned:
+   divmod sample rem used align ?
+--- a/ports/ffmpeg/probe/probe.vive
++++ b/ports/ffmpeg/probe/probe.vive
+@@ -42,7 +42,7 @@
+ # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
+ # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
+ proc probe_wave_stream in tag:word channels:word rate:word align:word big:word codec?:word bits?:word batch?:word ok = codec bits batch err =
+-  locals width:word tail:word canonical:word depth:word declared:word
++  locals width:word tail:word canonical:word depth:word
+   lt 0 rate ?
+   lt 0 channels ?
+   lt 0 align ?
+@@ -72,8 +72,7 @@
+ compressed:
+   set depth 8
+ target:
+-  set declared 0
+-  call pcm_packet_size align depth rate channels declared batch ?
++  call pcm_packet_size align depth rate channels 0 batch ?
+   set codec canonical
+   set bits depth
+   return ok
