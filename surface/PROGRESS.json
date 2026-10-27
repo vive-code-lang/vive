@@ -18,7 +18,8 @@
     "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs",
     "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients",
     "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching",
-    "closed nominal named outcomes with zero to two scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching"
+    "closed nominal named outcomes with zero to two scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching",
+    "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -275,37 +276,29 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "in-progress",
-    "base_commit": "434fe24",
+    "base_commit": "fba216cff9b911b92feace684e8e7d550e83ed79",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
       "surface/tests/propagation/",
       "Surface checkpoint"
     ],
-    "step": "Freeze exact-error Result propagation; implement only after the oracle commit",
+    "step": "Propagation verified; connect explicit checked Core library calls before generated cleanup",
     "verified_this_checkpoint": [
-      "74 Surface unit groups pass",
-      "Four independent query views preserve ordered declarations, visibility, typed formals, exit occupancy and loan source",
-      "Invalid Core programs publish no query output; malformed/failed transport rejected",
-      "Later record-wrapper and changed-provider holdouts pass; four query-data corruptions detected",
-      "Core rebuilt at6c268e2; Clang resource-exit and structured-outcome holdouts repeated",
-      "Paired draft.17/contract16 Core handoff preserved; query-only editorial update keeps feaf33a6 source pin",
-      "Query replay repeated after rebuilding linked-source loader45c9e1d at434fe24",
-      "Existing Linux import-replacement, thread-create-failure and allocator-refusal controls pass",
-      "Paired query-only editorial update passes16Chromium cases and189-page/32507-link checks",
-      "17 binding eligibility cases frozen; all19Core procedures admit and18public declarations query successfully",
-      "Internal cleanup binding validator passes17frozen cases and3later call-order/immutability controls"
+      "337 callable cases x2 strategies per compiler;674 reference/2022 native observations with Clang and GCC",
+      "24 standalone reference/O0/O2 clients per compiler",
+      "77 unit groups; eight frozen source rejections; named-sum refusal holdouts",
+      "Wrong-tag mutation and source-edit controls detected"
     ],
     "remaining": [
-      "Implement exact-error Result postfix ? against frozen corpus",
-      "Replay Core/reference/native, source-edit/mutation and rejection cases",
-      "Coordinate paired spec status after Core export-local publication",
-      "Continue generated synchronous cleanup"
+      "Coordinate paired propagation status after Core export-local publication",
+      "Freeze checked Core word-call boundary and Surface source syntax",
+      "Generate synchronous cleanup against the independent 13-case control"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/bindings/README.md",
-      "python3 surface/tests/bindings/replay.py --lake /path/to/pinned/lake --report /tmp/binding-new.json"
+      "cat surface/tests/propagation/README.md",
+      "cat surface/tests/bindings/README.md"
     ],
     "continue_after_checkpoint": true
   },
@@ -626,5 +619,17 @@
     "implementation_commit": "b17b7a57b278b86afcef79b87287e9c3b01aca79",
     "evidence": "docs/spec/results/surface-bindings.json",
     "later_call_controls": 3
+  },
+  "result_propagation": {
+    "status": "passed",
+    "implementation_commit": "ff41453",
+    "oracle_freeze_commit": "ec887f4",
+    "fixture_correction_commit": "23c8596",
+    "case_count": 337,
+    "reference_observations_per_compiler": 674,
+    "native_observations_per_compiler": 2022,
+    "standalone_clients_per_compiler": 24,
+    "evidence": "docs/spec/results/surface-propagation.json",
+    "generated_cleanup": false
   }
 }
