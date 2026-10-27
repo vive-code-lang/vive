@@ -1,0 +1,935 @@
+--- a/crates/query/src/runner/executor.rs
++++ b/crates/query/src/runner/executor.rs
+@@ -404,12 +404,7 @@
+                     }
+                     if let Some(explain_type) = explain {
+                         runner
+-                            .explain_query_with_identity_and_vars(
+-                                &request.query,
+-                                identity,
+-                                explain_type,
+-                                variables.as_ref(),
+-                            )
++                            .explain_selects(selects, identity, explain_type, runner.fetcher.as_ref())
+                             .await
+                     } else {
+                         runner
+@@ -426,9 +421,8 @@
+                     mutations, explain, ..
+                 } => {
+                     if let Some(explain_type) = explain {
+-                        // Return mutation plan instead of executing
+                         runner
+-                            .explain_mutation_with_identity(&request.query, identity, explain_type)
++                            .explain_standalone_mutations(mutations, identity, explain_type)
+                             .await
+                     } else {
+                         // Use pre-parsed mutations to avoid redundant re-parsing
+--- a/crates/query/src/runner/explain/execute.rs
++++ b/crates/query/src/runner/explain/execute.rs
+@@ -1,8 +1,8 @@
+ use acp::Identity;
+ use identity::Did;
+-use rapidhash::{HashSetExt, RapidHashMap, RapidHashSet};
++use rapidhash::{HashSetExt, RapidHashSet};
+ use schema::CollectionVersion;
+-use serde_json::{Map, Value as JsonValue};
++use serde_json::Value as JsonValue;
+ use std::sync::Arc;
+ 
+ use crate::document::documents_to_plan_docs;
+@@ -13,7 +13,7 @@
+     can_be_ordered_by_index, can_or_filter_use_index, estimate_select, select_best_index,
+ };
+ use crate::planner::Planner;
+-use crate::query_parse::{parse_query_with_limits, ExplainType};
++use crate::query_parse::ExplainType;
+ use crate::txn::TransactionRegistry;
+ 
+ use super::super::fetcher::FetcherWrapper;
+@@ -22,31 +22,20 @@
+ use super::super::{DocFetcher, QueryRunner};
+ 
+ impl<F: DocFetcher + 'static, R: TransactionRegistry> QueryRunner<F, R> {
+-    /// Execute the query with variables and return explain output with execution metrics.
+-    /// Format matches Go DefraDB's executeAndExplainRequest output.
+-    pub(crate) async fn execute_explain_with_vars(
++    /// Execute the selected query and return explain output with execution metrics.
++    pub(super) async fn execute_query_explain(
+         &self,
+-        query: &str,
++        selects: Vec<Select>,
+         caller_identity: Option<Did>,
+-        variables: Option<&RapidHashMap<String, JsonValue>>,
++        fetcher: &dyn DocFetcher,
+     ) -> Result<JsonValue> {
+-        let mut selects = parse_query_with_limits(query, variables, self.query_limits)?;
+-        if query.contains("@exhaustive") {
+-            for s in &mut selects {
+-                s.exhaustive = true;
+-            }
+-        }
+-
+         let mut operation_children: Vec<JsonValue> = Vec::new();
+-        let mut execution_success = true;
+-        let mut execution_errors: Vec<String> = Vec::new();
+-
+         for select in selects {
+             let is_top_level_aggregate = Self::is_top_level_aggregate(&select);
+ 
+             // Execute the select and collect metrics
+             match self
+-                .execute_select_with_metrics(&select, caller_identity.clone())
++                .execute_select_with_metrics(&select, caller_identity.clone(), fetcher)
+                 .await
+             {
+                 Ok((explanation, _doc_count, _exec_count)) => {
+@@ -73,53 +62,11 @@
+                         operation_children.push(select_top_node);
+                     }
+                 }
+-                Err(e) => {
+-                    // Parse errors should propagate directly — in Go, GraphQL schema
+-                    // validation errors happen before the explain handler runs, so they
+-                    // are returned as top-level GQL errors, not wrapped in executionErrors.
+-                    if matches!(&e, QueryError::Parse(_)) {
+-                        return Err(e);
+-                    }
+-                    execution_success = false;
+-                    execution_errors.push(e.to_string());
+-                }
+-            }
+-        }
+-
+-        // Go's executeAndExplainRequest calls Next() on the top-level operationNode.
+-        // Each Next()=true yields one query result. After all queries, Next()=false.
+-        // So planExecutions = number_of_queries + 1, sizeOfResult = number_of_queries.
+-        let num_queries = operation_children.len() as i64;
+-        let plan_executions = num_queries + 1;
+-        let size_of_result = num_queries;
+-
+-        // Build explain result with operationNode and execution metrics
+-        let mut explain_result = Map::new();
+-        explain_result.insert(
+-            "operationNode".to_string(),
+-            JsonValue::Array(operation_children),
+-        );
+-        explain_result.insert(
+-            "executionSuccess".to_string(),
+-            serde_json::json!(execution_success),
+-        );
+-        explain_result.insert(
+-            "planExecutions".to_string(),
+-            serde_json::json!(plan_executions),
+-        );
+-        explain_result.insert(
+-            "sizeOfResult".to_string(),
+-            serde_json::json!(size_of_result),
+-        );
+-
+-        if !execution_errors.is_empty() {
+-            explain_result.insert(
+-                "executionErrors".to_string(),
+-                serde_json::json!(execution_errors),
+-            );
+-        }
+-
+-        Ok(serde_json::json!({ "explain": JsonValue::Object(explain_result) }))
++                Err(error) => return super::failed_explain(error),
++            }
++        }
++
++        Ok(super::completed_explain(operation_children))
+     }
+ 
+     /// Execute a select and return the explain output with metrics.
+@@ -128,12 +75,13 @@
+         &self,
+         select: &Select,
+         caller_identity: Option<Did>,
++        fetcher: &dyn DocFetcher,
+     ) -> Result<(JsonValue, usize, u64)> {
+         // Handle _commits system collection (no real collection exists)
+         if select.collection_name == "_commits" {
+             // Actually execute the commits query to get real metrics
+             let results = self
+-                .execute_commits_query(select, self.fetcher.as_ref(), caller_identity)
++                .execute_commits_query(select, fetcher, caller_identity)
+                 .await?;
+             let doc_count = results.as_array().map(|a| a.len()).unwrap_or(0);
+ 
+@@ -168,8 +116,6 @@
+                 select.collection_name
+             )));
+         }
+-
+-        let fetcher = self.fetcher.as_ref();
+ 
+         // Check if we can use an index (filter-based or ordering-based)
+         let can_use_filter_index = select.doc_ids.is_none()
+@@ -255,6 +201,38 @@
+             .fields
+             .iter()
+             .any(|f| matches!(f, Requestable::Similarity(_)));
++
++        let may_read_other_collections = collection.query.is_some()
++            || has_nested
++            || select.filter.is_some()
++            || select.order_by.is_some()
++            || select.fields.iter().any(|field| match field {
++                Requestable::Aggregate(_) | Requestable::FullTextSearch(_) => true,
++                Requestable::Field(field) => field
++                    .name
++                    .strip_prefix('_')
++                    .and_then(|name| name.strip_suffix("ID"))
++                    .and_then(|name| collection.field_by_name(name))
++                    .is_some_and(|field| field.is_secondary_relation()),
++                _ => false,
++            });
++        if self
++            .explain_needs_visible_results(&collection, may_read_other_collections)
++            .await?
++        {
++            // Run the ordinary permission-aware query. Its visible result count is
++            // sufficient for mutation execution; physical scan and join metrics
++            // would also count rows that the caller cannot read.
++            let rows = self
++                .execute_select_internal(select, fetcher, caller_identity, &mut Vec::new())
++                .await?;
++            let count = rows.as_array().map_or(1, Vec::len);
++            return Ok((
++                serde_json::json!({"permissionFilterNode": {}}),
++                count,
++                count as u64 + 1,
++            ));
++        }
+ 
+         if can_use_index
+             || has_relation_aggregates
+@@ -421,6 +399,54 @@
+         }
+     }
+ 
++    async fn explain_needs_visible_results(
++        &self,
++        root: &Arc<CollectionVersion>,
++        may_read_other_collections: bool,
++    ) -> Result<bool> {
++        let governs_reads = |collection: &CollectionVersion| {
++            collection.policy.is_some()
++                || self
++                    .read_validator
++                    .as_ref()
++                    .is_some_and(|validator| validator.governs(collection))
++        };
++        if governs_reads(root) {
++            return Ok(true);
++        }
++        if !may_read_other_collections
++            || (root.query.is_none() && root.relation_fields().next().is_none())
++        {
++            return Ok(false);
++        }
++
++        let collections = self.collections_map().await?;
++        if !collections.values().any(|c| governs_reads(c)) {
++            return Ok(false);
++        }
++
++        let mut remaining = vec![root.clone()];
++        let mut visited = RapidHashSet::new();
++        while let Some(collection) = remaining.pop() {
++            if !visited.insert(collection.name.clone()) {
++                continue;
++            }
++            // Views can read sources beyond their declared relation fields.
++            if governs_reads(&collection) || collection.query.is_some() {
++                return Ok(true);
++            }
++            for field in collection.relation_fields() {
++                let Some(target) =
++                    Self::resolve_relation_target_collection(&collection, field, &collections)
++                else {
++                    return Ok(true);
++                };
++                remaining.push(target);
++            }
++        }
++        Ok(false)
++    }
++
+     /// Add execution metrics to the explain output (Go format).
+     /// Metrics are added to the scanNode, not the selectNode.
+     #[allow(dead_code)]
+--- a/crates/query/src/runner/explain/mod.rs
++++ b/crates/query/src/runner/explain/mod.rs
+@@ -3,12 +3,16 @@
+ mod mutation;
+ mod select;
+ 
++use std::sync::Arc;
++
+ use identity::Did;
+ use rapidhash::RapidHashMap;
+ use serde_json::Value as JsonValue;
+ 
+-use crate::error::Result;
+-use crate::query_parse::{parse_query_with_limits, ExplainType};
++use crate::error::{QueryError, Result};
++use crate::mapper::{Mutation, Select};
++use crate::mutator::DocMutator;
++use crate::query_parse::{parse_mutations_with_limits, parse_query_with_limits, ExplainType};
+ use crate::txn::TransactionRegistry;
+ 
+ use super::{DocFetcher, QueryRunner};
+@@ -54,15 +58,25 @@
+         explain_type: ExplainType,
+         variables: Option<&RapidHashMap<String, JsonValue>>,
+     ) -> Result<JsonValue> {
++        let mut selects = parse_query_with_limits(query, variables, self.query_limits)?;
++        if query.contains("@exhaustive") {
++            for select in &mut selects {
++                select.exhaustive = true;
++            }
++        }
++        self.explain_selects(selects, caller_identity, explain_type, self.fetcher.as_ref())
++            .await
++    }
++
++    pub(super) async fn explain_selects(
++        &self,
++        selects: Vec<Select>,
++        caller_identity: Option<Did>,
++        explain_type: ExplainType,
++        fetcher: &dyn DocFetcher,
++    ) -> Result<JsonValue> {
+         match explain_type {
+             ExplainType::Simple | ExplainType::Debug => {
+-                // Simple and Debug modes: explain without execution
+-                let mut selects = parse_query_with_limits(query, variables, self.query_limits)?;
+-                if query.contains("@exhaustive") {
+-                    for s in &mut selects {
+-                        s.exhaustive = true;
+-                    }
+-                }
+                 let mut operation_children: Vec<JsonValue> = Vec::new();
+ 
+                 for select in selects {
+@@ -70,7 +84,7 @@
+                     let is_top_level_aggregate = Self::is_top_level_aggregate(&select);
+ 
+                     // Build the plan explanation for this select
+-                    let select_node_content = self.explain_select(&select, explain_type).await?;
++                    let select_node_content = self.explain_select(&select, explain_type, fetcher).await?;
+ 
+                     if is_top_level_aggregate {
+                         // Top-level aggregates use topLevelNode wrapper
+@@ -98,7 +112,7 @@
+             }
+             ExplainType::Execute => {
+                 // Execute mode: run the query and collect metrics
+-                self.execute_explain_with_vars(query, caller_identity, variables)
++                self.execute_query_explain(selects, caller_identity, fetcher)
+                     .await
+             }
+         }
+@@ -114,12 +128,42 @@
+         caller_identity: Option<Did>,
+         explain_type: ExplainType,
+     ) -> Result<JsonValue> {
+-        use crate::query_parse::parse_mutations_with_limits;
+-
++        let mutations = parse_mutations_with_limits(mutation_str, None, self.query_limits)?;
++        self.explain_standalone_mutations(mutations, caller_identity, explain_type)
++            .await
++    }
++
++    pub(super) async fn explain_standalone_mutations(
++        &self,
++        mutations: Vec<Mutation>,
++        caller_identity: Option<Did>,
++        explain_type: ExplainType,
++    ) -> Result<JsonValue> {
++        if explain_type == ExplainType::Execute && self.mutator.is_none() {
++            return Err(QueryError::execution(
++                "mutations require a mutator; call with_mutator() first",
++            ));
++        }
++        self.explain_mutations(
++            mutations,
++            caller_identity,
++            explain_type,
++            self.fetcher.clone(),
++            self.mutator.clone(),
++        )
++        .await
++    }
++
++    pub(super) async fn explain_mutations(
++        &self,
++        mutations: Vec<Mutation>,
++        caller_identity: Option<Did>,
++        explain_type: ExplainType,
++        fetcher: Arc<dyn DocFetcher>,
++        mutator: Option<Arc<dyn DocMutator>>,
++    ) -> Result<JsonValue> {
+         match explain_type {
+             ExplainType::Simple | ExplainType::Debug => {
+-                // Simple and Debug modes: explain without execution
+-                let mutations = parse_mutations_with_limits(mutation_str, None, self.query_limits)?;
+                 let mut operation_children: Vec<JsonValue> = Vec::new();
+ 
+                 for mutation in mutations {
+@@ -138,9 +182,33 @@
+             }
+             ExplainType::Execute => {
+                 // Execute mode: run the mutation and collect metrics
+-                self.execute_mutation_explain(mutation_str, caller_identity)
++                self.execute_mutation_explain(mutations, caller_identity, fetcher, mutator)
+                     .await
+             }
+         }
+     }
+ }
++
++// The operation node yields one result containing all selected root fields,
++// followed by the terminal iteration.
++fn completed_explain(children: Vec<JsonValue>) -> JsonValue {
++    serde_json::json!({ "explain": {
++        "operationNode": children,
++        "executionSuccess": true,
++        "planExecutions": 2,
++        "sizeOfResult": 1,
++    }})
++}
++
++fn failed_explain(error: QueryError) -> Result<JsonValue> {
++    match error {
++        // These errors must leave the statement undone or retry through its owner.
++        QueryError::Parse(_) | QueryError::NeedsInput(_) | QueryError::Storage(_)
++        | QueryError::TransactionConflict(_) | QueryError::TransactionRetryExhausted(_) => Err(error),
++        _ => Ok(serde_json::json!({ "explain": {
++            "executionSuccess": false,
++            "executionErrors": ["failure at plan execution count: 1", error.to_string()],
++            "planExecutions": 1,
++        }})),
++    }
++}
+--- a/crates/query/src/runner/explain/mutation.rs
++++ b/crates/query/src/runner/explain/mutation.rs
+@@ -1,81 +1,43 @@
+ use identity::Did;
+-use serde_json::{Map, Value as JsonValue};
++use serde_json::Value as JsonValue;
+ use std::sync::Arc;
+ 
+ use crate::error::{QueryError, Result};
+ use crate::mapper::{Mutation, Select};
++use crate::mutator::DocMutator;
+ use crate::query_parse::ExplainType;
+ use crate::txn::TransactionRegistry;
+ 
+-use super::super::plan_drive;
+ use super::super::{DocFetcher, QueryRunner};
+ 
+ impl<F: DocFetcher + 'static, R: TransactionRegistry> QueryRunner<F, R> {
+     /// Execute mutation and return explain output with execution metrics.
+     pub(crate) async fn execute_mutation_explain(
+         &self,
+-        mutation_str: &str,
++        mutations: Vec<Mutation>,
+         caller_identity: Option<Did>,
++        fetcher: Arc<dyn DocFetcher>,
++        mutator: Option<Arc<dyn DocMutator>>,
+     ) -> Result<JsonValue> {
+-        use crate::query_parse::parse_mutations_with_limits;
+-
+-        let mutations = parse_mutations_with_limits(mutation_str, None, self.query_limits)?;
+         let mut operation_children: Vec<JsonValue> = Vec::new();
+-        let mut execution_success = true;
+-        let mut execution_errors: Vec<String> = Vec::new();
+-
+         for mutation in mutations {
+             match self
+-                .execute_single_mutation_with_metrics(&mutation, caller_identity.clone())
++                .execute_single_mutation_with_metrics(
++                    &mutation,
++                    caller_identity.clone(),
++                    &fetcher,
++                    mutator.as_ref(),
++                )
+                 .await
+             {
+                 Ok((mutation_explain, _doc_count, _exec_count)) => {
+                     operation_children.push(mutation_explain);
+                 }
+-                Err(e) => {
+-                    if matches!(&e, QueryError::Parse(_)) {
+-                        return Err(e);
+-                    }
+-                    execution_success = false;
+-                    execution_errors.push(e.to_string());
+-                }
+-            }
+-        }
+-
+-        // Go's executeAndExplainRequest calls Next() on the top-level operationNode.
+-        // Each Next()=true yields one mutation result. After all mutations, Next()=false.
+-        // So planExecutions = number_of_mutations + 1, sizeOfResult = number_of_mutations.
+-        let num_mutations = operation_children.len() as u64;
+-        let plan_executions = num_mutations + 1;
+-        let size_of_result = num_mutations;
+-
+-        // Build explain result with execution metrics
+-        let mut explain_result = Map::new();
+-        explain_result.insert(
+-            "operationNode".to_string(),
+-            JsonValue::Array(operation_children),
+-        );
+-        explain_result.insert(
+-            "executionSuccess".to_string(),
+-            serde_json::json!(execution_success),
+-        );
+-        explain_result.insert(
+-            "planExecutions".to_string(),
+-            serde_json::json!(plan_executions),
+-        );
+-        explain_result.insert(
+-            "sizeOfResult".to_string(),
+-            serde_json::json!(size_of_result),
+-        );
+-
+-        if !execution_errors.is_empty() {
+-            explain_result.insert(
+-                "executionErrors".to_string(),
+-                serde_json::json!(execution_errors),
+-            );
+-        }
+-
+-        Ok(serde_json::json!({ "explain": JsonValue::Object(explain_result) }))
++                Err(error) => return super::failed_explain(error),
++            }
++        }
++
++        Ok(super::completed_explain(operation_children))
+     }
+ 
+     /// Execute a single mutation and return explain with metrics.
+@@ -89,6 +51,8 @@
+         &self,
+         mutation: &Mutation,
+         caller_identity: Option<Did>,
++        fetcher: &Arc<dyn DocFetcher>,
++        mutator: Option<&Arc<dyn DocMutator>>,
+     ) -> Result<(JsonValue, usize, u64)> {
+         use crate::mapper::MutationType;
+ 
+@@ -123,129 +87,38 @@
+         // For update/upsert: Phase 1 captures the "find + mutate" scan metrics.
+         let phase1 = if mutation.mutation_type != MutationType::Create {
+             Some(
+-                self.execute_select_with_metrics(&metric_select, caller_identity.clone())
+-                    .await?,
++                self.execute_select_with_metrics(
++                    &metric_select,
++                    caller_identity.clone(),
++                    fetcher.as_ref(),
++                )
++                .await?,
+             )
+         } else {
+             None
+         };
+ 
+-        // Execute the actual mutation
+-        if let Some(ref mutator) = self.mutator {
+-            use chrono::{FixedOffset, Utc};
+-            let utc_offset = FixedOffset::east_opt(0).unwrap();
+-            let request_time = Utc::now().with_timezone(&utc_offset);
+-
+-            let collection = self.get_collection(&mutation.collection_name).await?;
+-            let mapping = self.build_mutation_mapping(mutation)?;
+-            let resolved_doc_ids = self
+-                .resolve_filter_to_doc_ids(mutation, self.fetcher.as_ref())
+-                .await?;
+-
+-            let mut plan: Box<dyn crate::planner::PlanNode> = match mutation.mutation_type {
+-                MutationType::Create => {
+-                    let inputs = self.build_create_inputs(mutation, &collection)?;
+-                    Box::new(
+-                        crate::plan::CreateNode::new(
+-                            &mutation.collection_name,
+-                            mutator.clone(),
+-                            mapping.clone(),
+-                        )
+-                        .with_context(self.context().into_owned())
+-                        .with_collection(collection.clone())
+-                        .with_request_time(request_time)
+-                        .with_inputs(inputs),
+-                    )
+-                }
+-                MutationType::Update => {
+-                    let input = self.build_update_input(mutation, &collection)?;
+-                    let fetcher: Arc<dyn crate::fetcher::DocFetcher> = self.fetcher.clone();
+-                    let mut node = crate::plan::UpdateNode::new(
+-                        &mutation.collection_name,
+-                        mutator.clone(),
+-                        fetcher,
+-                        mapping.clone(),
+-                    )
+-                    .with_context(self.context().into_owned())
+-                    .with_collection(collection.clone())
+-                    .with_request_time(request_time)
+-                    .with_input(input);
+-
+-                    if let Some(ref doc_ids) = resolved_doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    } else if let Some(ref doc_ids) = mutation.doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    }
+-                    if resolved_doc_ids.is_none() && mutation.doc_ids.is_none() {
+-                        if let Some(ref filter) = mutation.filter {
+-                            node = node.with_filter(filter.clone());
+-                        }
+-                    }
+-                    Box::new(node)
+-                }
+-                MutationType::Delete => {
+-                    let fetcher: Arc<dyn crate::fetcher::DocFetcher> = self.fetcher.clone();
+-                    let mut node = crate::plan::DeleteNode::new(
+-                        &mutation.collection_name,
+-                        mutator.clone(),
+-                        fetcher,
+-                        mapping.clone(),
+-                    )
+-                    .with_context(self.context().into_owned());
+-
+-                    if let Some(ref doc_ids) = resolved_doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    } else if let Some(ref doc_ids) = mutation.doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    }
+-                    if mutation.filter.is_some()
+-                        && resolved_doc_ids.is_none()
+-                        && mutation.doc_ids.is_none()
+-                    {
+-                        node = node.with_filter(mutation.filter.clone().unwrap());
+-                    }
+-                    Box::new(node)
+-                }
+-                MutationType::Upsert => {
+-                    let mut node = crate::plan::UpsertNode::new(
+-                        &mutation.collection_name,
+-                        mutator.clone(),
+-                        mapping.clone(),
+-                    )
+-                    .with_context(self.context().into_owned())
+-                    .with_collection(collection.clone())
+-                    .with_request_time(request_time);
+-
+-                    if !mutation.create_input.is_empty() {
+-                        let create_input = self
+-                            .build_upsert_input_from_map(&collection, &mutation.create_input[0])?;
+-                        node = node.with_create_input(create_input);
+-                    }
+-                    if !mutation.update_input.is_empty() {
+-                        let update_input =
+-                            self.build_upsert_input_from_map(&collection, &mutation.update_input)?;
+-                        node = node.with_update_input(update_input);
+-                    }
+-                    if let Some(ref doc_ids) = resolved_doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    } else if let Some(ref doc_ids) = mutation.doc_ids {
+-                        node = node.with_doc_ids(doc_ids.clone());
+-                    }
+-                    Box::new(node)
+-                }
+-                MutationType::Truncate => unreachable!(),
+-            };
+-
+-            // Execute the mutation plan (ignore results, we just need the side effects)
+-            let outcome = async {
+-                plan.init().await?;
+-                plan.start().await?;
+-                while plan.next().await? {}
+-                Ok(())
+-            }
+-            .await;
+-
+-            plan_drive::close_after(plan.as_mut(), outcome).await?;
++        if let Some(mutator) = mutator {
++            self.execute_parsed_mutations(
++                vec![mutation.clone()],
++                mutator.clone(),
++                caller_identity.clone(),
++                Some(fetcher.clone()),
++                None,
++            )
++            .await?;
++        } else {
++            // A read-only transaction supplies a reader, but no writer. An update
++            // or delete that selected no documents has no write to refuse.
++            let no_writes = matches!(
++                mutation.mutation_type,
++                MutationType::Update | MutationType::Delete
++            ) && phase1.as_ref().is_some_and(|(_, count, _)| *count == 0);
++            if !no_writes {
++                return Err(QueryError::execution(
++                    "cannot execute mutation in read-only transaction",
++                ));
++            }
+         }
+ 
+         // Phase 2: Collect metrics AFTER mutation (create, update, upsert).
+@@ -253,8 +126,12 @@
+         // For update/upsert: Phase 2 captures the "return results" scan metrics.
+         let phase2 = if mutation.mutation_type != MutationType::Delete {
+             Some(
+-                self.execute_select_with_metrics(&metric_select, caller_identity.clone())
+-                    .await?,
++                self.execute_select_with_metrics(
++                    &metric_select,
++                    caller_identity.clone(),
++                    fetcher.as_ref(),
++                )
++                .await?,
+             )
+         } else {
+             None
+@@ -334,14 +211,14 @@
+         // Go wraps updateNode inside selectTopNode -> selectNode for execute explain too.
+         // The outer selectNode gets phase1 metrics (pre-mutation scan iterations/filterMatches).
+         let wrapped_node = if mutation.mutation_type == MutationType::Update {
+-            if let Some((p1_explain, _, p1_execs)) = &phase1 {
++            if let Some((p1_explain, p1_count, p1_execs)) = &phase1 {
+                 let filter_matches = p1_explain
+                     .as_object()
+                     .and_then(|o| o.get("selectNode"))
+                     .and_then(|sn| sn.as_object())
+                     .and_then(|o| o.get("filterMatches"))
+                     .and_then(|v| v.as_u64())
+-                    .unwrap_or(0);
++                    .unwrap_or(*p1_count as u64);
+                 serde_json::json!({
+                     "selectTopNode": {
+                         "selectNode": {
+--- a/crates/query/src/runner/explain/select.rs
++++ b/crates/query/src/runner/explain/select.rs
+@@ -17,6 +17,7 @@
+         &self,
+         select: &Select,
+         explain_type: ExplainType,
++        fetcher: &dyn DocFetcher,
+     ) -> Result<JsonValue> {
+         // Handle encrypted search queries - return a simple seScanNode explanation
+         if select.is_encrypted {
+@@ -42,8 +43,7 @@
+             .await?
+             .ok_or_else(|| QueryError::collection_not_found(&select.collection_name))?;
+ 
+-        if !self
+-            .fetcher
++        if !fetcher
+             .indexes_match_documents(&select.collection_name)
+             .await?
+         {
+@@ -141,7 +141,7 @@
+         {
+             // Use the Planner for views, nested selections, index usage, relation aggregates,
+             // relation filters/ordering, similarity, or secondary relation IDs
+-            self.explain_nested_select(select, explain_type).await
++            self.explain_nested_select(select, explain_type, fetcher).await
+         } else {
+             // Explain simple query plan
+             self.explain_simple_select(select, &collection, explain_type)
+@@ -153,6 +153,7 @@
+         &self,
+         select: &Select,
+         explain_type: ExplainType,
++        fetcher: &dyn DocFetcher,
+     ) -> Result<JsonValue> {
+         // Build the plan using the Planner
+         let provider = self.effective_provider();
+@@ -165,7 +166,7 @@
+         }
+ 
+         let mut planner = Planner::new(
+-            crate::runner::plan::indexes_for_documents(self.fetcher.as_ref(), collections).await?,
++            crate::runner::plan::indexes_for_documents(fetcher, collections).await?,
+         )
+         .with_query_limits(self.query_limits);
+         if let Some(ref lens_store) = self.lens_store {
+--- a/crates/query/src/runner/mod.rs
++++ b/crates/query/src/runner/mod.rs
+@@ -468,13 +468,6 @@
+             .or_else(|| self.context().identity().map(str::to_owned))
+     }
+ 
+-    /// This runner resolving collections through `provider`.
+-    pub(crate) fn with_collection_provider(&self, provider: Arc<dyn CollectionProvider>) -> Self {
+-        let mut runner = self.scoped_runner(self.acp.clone());
+-        runner.collection_provider = provider;
+-        runner
+-    }
+-
+     pub fn with_acp(mut self, acp: Arc<dyn DocumentACP>) -> Self {
+         if let Some(mutator) = &self.mutator {
+             mutator.set_document_acp(acp.clone());
+--- a/crates/query/src/runner/turn.rs
++++ b/crates/query/src/runner/turn.rs
+@@ -18,7 +18,9 @@
+ use crate::executor::{GqlWarning, QueryRequest, QueryResponse, QueryResponseError};
+ use crate::mutator::DocMutator;
+ use crate::prepared::{PreparedInputMemo, PreparedInputRequest};
+-use crate::query_parse::{parse_request_with_limits, validate_parsed_operation, ParsedOperation};
++use crate::query_parse::{
++    parse_request_with_limits, validate_parsed_operation, ExplainType, ParsedOperation,
++};
+ use crate::txn::{txn_job, TransactionRegistry, TxnJob, TxnTurn};
+ 
+ use super::executor::{check_nac, convert_variables, permission_for_operation};
+@@ -129,7 +131,13 @@
+             },
+         };
+         let statement = !turn.is_readonly()
+-            && matches!(&parsed, ParsedOperation::Mutation { explain: None, .. });
++            && matches!(
++                &parsed,
++                ParsedOperation::Mutation {
++                    explain: None | Some(ExplainType::Execute),
++                    ..
++                }
++            );
+         if statement {
+             if let Err(error) = turn.begin_statement() {
+                 return Turned::Done(QueryResponse::error(format!(
+@@ -138,7 +146,7 @@
+             }
+         }
+         let turned = self
+-            .lent(turn, parsed, request, variables, inputs)
++            .lent(turn, parsed, request, inputs)
+             .await
+             .unwrap_or_else(|error| Turned::Done(QueryResponse::error(error.to_string())));
+         if statement {
+@@ -159,7 +167,6 @@
+         turn: &mut dyn TxnTurn,
+         parsed: ParsedOperation,
+         request: QueryRequest,
+-        variables: Option<rapidhash::RapidHashMap<String, serde_json::Value>>,
+         inputs: PreparedInputMemo,
+     ) -> std::result::Result<Turned, TransactionError> {
+         let txn_ctx = turn.context()?;
+@@ -227,13 +234,8 @@
+                     }
+                     let fetcher = txn_ctx.doc_fetcher();
+                     if let Some(explain_type) = explain {
+-                        self.with_collection_provider(txn_provider)
+-                            .explain_query_with_identity_and_vars(
+-                                &request.query,
+-                                identity,
+-                                explain_type,
+-                                variables.as_ref(),
+-                            )
++                        scoped_runner
++                            .explain_selects(selects, identity, explain_type, fetcher.as_ref())
+                             .await
+                     } else {
+                         scoped_runner
+@@ -247,32 +249,37 @@
+                     }
+                 }
+                 ParsedOperation::Mutation { mutations, explain } => {
+-                    if let Some(explain_type) = explain {
+-                        self.with_collection_provider(txn_provider)
+-                            .explain_mutation_with_identity(&request.query, identity, explain_type)
++                    let runner = scoped_runner.for_caller(identity.as_ref());
++                    let fetcher = txn_ctx.doc_fetcher();
++                    if let Some(mode) = explain {
++                        if mode != ExplainType::Execute || txn_ctx.is_readonly() {
++                            return runner
++                                .explain_mutations(mutations, identity, mode, fetcher, None)
++                                .await;
++                        }
++                    }
++                    if txn_ctx.is_readonly() {
++                        return Err(QueryError::execution(
++                            "cannot execute mutation in read-only transaction",
++                        ));
++                    }
++                    let mutator = txn_ctx.doc_mutator().ok_or_else(|| {
++                        QueryError::execution("mutations not supported in this transaction context")
++                    })?;
++                    mutator.set_document_acp(self.acp.clone());
++                    let attempt = mutator
++                        .with_prepared_inputs(inputs.clone())
++                        .unwrap_or(mutator);
++                    if let Some(mode) = explain {
++                        runner
++                            .explain_mutations(mutations, identity, mode, fetcher, Some(attempt))
+                             .await
+                     } else {
+-                        if txn_ctx.is_readonly() {
+-                            return Err(QueryError::execution(
+-                                "cannot execute mutation in read-only transaction",
+-                            ));
+-                        }
+-                        let mutator = txn_ctx.doc_mutator().ok_or_else(|| {
+-                            QueryError::execution(
+-                                "mutations not supported in this transaction context",
+-                            )
+-                        })?;
+-                        mutator.set_document_acp(self.acp.clone());
+-                        let attempt = mutator
+-                            .with_prepared_inputs(inputs.clone())
+-                            .unwrap_or_else(|| mutator.clone());
+-                        let runner = scoped_runner.for_caller(identity.as_ref());
+-                        // Keep the large mutation state machine off the Tokio worker stack.
+                         Box::pin(runner.execute_parsed_mutations(
+                             mutations,
+                             attempt,
+                             identity,
+-                            Some(txn_ctx.doc_fetcher()),
++                            Some(fetcher),
+                             None,
+                         ))
+                         .await
+--- a/crates/db/tests/access/external_registration.rs
++++ b/crates/db/tests/access/external_registration.rs
+@@ -267,6 +267,36 @@
+ }
+ 
+ #[test]
++fn explained_reads_do_not_count_hidden_predicate_matches() {
++    workers::block_on(async {
++        let store = Arc::new(RegolithStore::in_memory().unwrap());
++        let acp = gate(&RemoteAcp::new(), store.clone());
++        let node = node(store, acp, true).await;
++        create_in_txn(&node.runner, alice(), "visible").await;
++        create_in_txn(&node.runner, bob(), "hidden").await;
++
++        let mut explanations = Vec::new();
++        for value in ["hidden", "absent"] {
++            let field = format!(r#"Users(filter: {{name: {{_eq: "{value}"}}}}) {{ name }}"#);
++            let ordinary = node.runner
++                .execute(request(&format!("{{ {field} }}"), Some(alice())))
++                .await;
++            assert!(!ordinary.has_errors(), "{:?}", ordinary.errors);
++            assert_eq!(ordinary.data.unwrap()["Users"], serde_json::json!([]));
++
++            let query = format!("query @explain(type: execute) {{ {field} }}");
++            let explained = node.runner.execute(request(&query, Some(alice()))).await;
++            assert!(!explained.has_errors(), "{:?}", explained.errors);
++            let data = explained.data.unwrap();
++            assert_eq!(data["explain"]["executionSuccess"], true);
++            explanations.push(data);
++        }
++        assert_eq!(explanations[0], explanations[1]);
++    })
++    .unwrap()
++}
++
++#[test]
+ fn an_upsert_that_updates_a_public_document_never_registers_its_caller() {
+     workers::block_on(async {
+     let store = Arc::new(RegolithStore::in_memory().unwrap());

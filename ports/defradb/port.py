@@ -209,6 +209,8 @@ def main() -> None:
                         help="honor the selected mutation in explicit transactions and reject unknown operation names")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
+    parser.add_argument("--go-operation-explain", action="store_true",
+                        help="run named GraphQL explanations in their request or transaction")
     parser.add_argument("--guard-ffi-delete", action="store_true",
                         help="use the active-version guard for singular C collection deletion")
     args = parser.parse_args()
@@ -243,11 +245,15 @@ def main() -> None:
     if args.go_create_status:
         subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
     if args.go_upsert:
-        subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch",
+        # The explain adapter uses the ordinary mutation executor for upserts.
+        exclude = ["--exclude=crates/query/src/runner/explain/mutation.rs"] if args.go_operation_explain else []
+        subprocess.run(["git", "apply", *exclude, HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch",
                         HERE / "upsert/go_variables.patch"], cwd=checkout, check=True)
-    if args.go_operation_names:
+    if args.go_operation_names or args.go_operation_explain:
         subprocess.run(["git", "apply", HERE / "operation_names/upstream.patch"], cwd=checkout, check=True)
     subprocess.run(["git", "apply", HERE / "document_writes/upstream.patch"], cwd=checkout, check=True)
+    if args.go_operation_explain:
+        subprocess.run(["git", "apply", HERE / "operation_names/explain.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:
