@@ -19,7 +19,8 @@ and three must fail the literal behavior oracle. Clang and GCC each pass 68 refe
 two admitted mutations (swapped causes and removed third-field guards), and two
 standalone System observations. The extra four reference cases replay private
 copying with reversed function order. [Full records](../../../../docs/spec/results/surface-three-causes.json)
-keep the actual tool/source bases; the record checker rejects changed values,
+keep both the original tool base and a separate rebuilt-tool replay at `3e20636`
+after D26 integration; the record checker rejects changed values,
 missing coverage and fake mutation/refusal claims. 94 earlier emissions and maps
 are identical to the preceding implementation; that is source comparison, not a
 new native replay of the older programs.

@@ -18,7 +18,8 @@ The 32-case corpus and source were frozen at `1cb2deb`, implementation at `8e15f
 and replay at `28b812a`. Each Clang/GCC run passes 68 reference /204 native
 observations, ten refusals, two admitted mutation controls and two standalone
 System cases. Actual tools were built at `1cb2deb`; D26's source integration is
-not relabeled as their execution base. Earlier two-field sources and observations
+not relabeled as their execution base. A separate rebuilt-tool cohort at
+`3e20636` passes the same complete matrix after D26 integration. Earlier two-field sources and observations
 remain intact, with the exact old three-field declaration refusal explicitly
 promoted. 94 previous emissions/maps are unchanged. The shared review retains
 D26's 247 source rows and all 65 fixtures without refreshing the Core source pin.

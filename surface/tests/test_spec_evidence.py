@@ -249,19 +249,20 @@ class ThreeCauseEvidence(unittest.TestCase):
         evidence=json.loads((ROOT/'docs/spec/results/surface-three-causes.json').read_text())
         corpus=json.loads((ROOT/'surface/tests/structured/three-causes/cases.json').read_text())
         check_three_cause_evidence(evidence,corpus)
-        for change in ('lost-third-cause','wrong-input','duplicate','missing-profile',
-                       'owned-refusal','promotion','guard-control','standalone'):
-            with self.subTest(change=change):
-                edited=copy.deepcopy(evidence);run=edited['records']['gcc']
-                if change=='lost-third-cause':run['observations'][0]['native']['O2'][7]['words'][3]=0
-                elif change=='wrong-input':run['observations'][0]['reference'][0]['inputs'][0]=1
-                elif change=='duplicate':run['observations'][-1]=copy.deepcopy(run['observations'][0])
-                elif change=='missing-profile':run['observations'][0]['native'].pop('sanitized')
-                elif change=='owned-refusal':run['rejections']=[r for r in run['rejections'] if r['id']!='wide-owned-outcome']
-                elif change=='promotion':run['promoted_sources']=[]
-                elif change=='guard-control':run['controls'][1]['native'][0]['ok']=False
-                else:run['standalone'][-1]['observed']={'status':'ok','value':4}
-                with self.assertRaises(AssertionError):check_three_cause_evidence(edited,corpus)
+        for cohort in ('original','post-merge'):
+            for change in ('lost-third-cause','wrong-input','duplicate','missing-profile',
+                           'owned-refusal','promotion','guard-control','standalone'):
+                with self.subTest(change=change):
+                    edited=copy.deepcopy(evidence);run=(edited['records'] if cohort=='original' else edited['post_merge_replay']['records'])['gcc']
+                    if change=='lost-third-cause':run['observations'][0]['native']['O2'][7]['words'][3]=0
+                    elif change=='wrong-input':run['observations'][0]['reference'][0]['inputs'][0]=1
+                    elif change=='duplicate':run['observations'][-1]=copy.deepcopy(run['observations'][0])
+                    elif change=='missing-profile':run['observations'][0]['native'].pop('sanitized')
+                    elif change=='owned-refusal':run['rejections']=[r for r in run['rejections'] if r['id']!='wide-owned-outcome']
+                    elif change=='promotion':run['promoted_sources']=[]
+                    elif change=='guard-control':run['controls'][1]['native'][0]['ok']=False
+                    else:run['standalone'][-1]['observed']={'status':'ok','value':4}
+                    with self.assertRaises(AssertionError):check_three_cause_evidence(edited,corpus)
 
 
 if __name__ == '__main__': unittest.main()
