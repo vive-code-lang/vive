@@ -1,0 +1,1300 @@
+{
+  "status": "frozen-before-sources",
+  "prefixes": [
+    1,
+    2,
+    8
+  ],
+  "known": [
+    {
+      "client": 1,
+      "input": 0,
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "client": 1,
+      "input": 6,
+      "expected": [
+        0,
+        7
+      ]
+    },
+    {
+      "client": 1,
+      "input": 7,
+      "expected": [
+        1,
+        0
+      ]
+    },
+    {
+      "client": 7,
+      "input": 0,
+      "expected": [
+        0,
+        7
+      ]
+    },
+    {
+      "client": 8,
+      "input": 0,
+      "expected": [
+        1,
+        0
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "client1-0",
+      "client": 1,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "client1-1",
+      "client": 1,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "client1-2",
+      "client": 1,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "client1-3",
+      "client": 1,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "client1-4",
+      "client": 1,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "id": "client1-5",
+      "client": 1,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client1-6",
+      "client": 1,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client1-7",
+      "client": 1,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client1-8",
+      "client": 1,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client1-9",
+      "client": 1,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client1-4294967295",
+      "client": 1,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client1-18446744073709551615",
+      "client": 1,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client2-0",
+      "client": 2,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "client2-1",
+      "client": 2,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "client2-2",
+      "client": 2,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "client2-3",
+      "client": 2,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "id": "client2-4",
+      "client": 2,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client2-5",
+      "client": 2,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client2-6",
+      "client": 2,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client2-7",
+      "client": 2,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client2-8",
+      "client": 2,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client2-9",
+      "client": 2,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client2-4294967295",
+      "client": 2,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client2-18446744073709551615",
+      "client": 2,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client3-0",
+      "client": 3,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "id": "client3-1",
+      "client": 3,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "client3-2",
+      "client": 3,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "id": "client3-3",
+      "client": 3,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client3-4",
+      "client": 3,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client3-5",
+      "client": 3,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client3-6",
+      "client": 3,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client3-7",
+      "client": 3,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client3-8",
+      "client": 3,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client3-9",
+      "client": 3,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client3-4294967295",
+      "client": 3,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client3-18446744073709551615",
+      "client": 3,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client4-0",
+      "client": 4,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "client4-1",
+      "client": 4,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "id": "client4-2",
+      "client": 4,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client4-3",
+      "client": 4,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client4-4",
+      "client": 4,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client4-5",
+      "client": 4,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client4-6",
+      "client": 4,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client4-7",
+      "client": 4,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client4-8",
+      "client": 4,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client4-9",
+      "client": 4,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client4-4294967295",
+      "client": 4,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client4-18446744073709551615",
+      "client": 4,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client5-0",
+      "client": 5,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "id": "client5-1",
+      "client": 5,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client5-2",
+      "client": 5,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client5-3",
+      "client": 5,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client5-4",
+      "client": 5,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client5-5",
+      "client": 5,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client5-6",
+      "client": 5,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client5-7",
+      "client": 5,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client5-8",
+      "client": 5,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client5-9",
+      "client": 5,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client5-4294967295",
+      "client": 5,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client5-18446744073709551615",
+      "client": 5,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client6-0",
+      "client": 6,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6
+        ]
+      }
+    },
+    {
+      "id": "client6-1",
+      "client": 6,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client6-2",
+      "client": 6,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-3",
+      "client": 6,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-4",
+      "client": 6,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-5",
+      "client": 6,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-6",
+      "client": 6,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-7",
+      "client": 6,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client6-8",
+      "client": 6,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client6-9",
+      "client": 6,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client6-4294967295",
+      "client": 6,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client6-18446744073709551615",
+      "client": 6,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client7-0",
+      "client": 7,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "client7-1",
+      "client": 7,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-2",
+      "client": 7,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-3",
+      "client": 7,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-4",
+      "client": 7,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-5",
+      "client": 7,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-6",
+      "client": 7,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-7",
+      "client": 7,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client7-8",
+      "client": 7,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client7-9",
+      "client": 7,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client7-4294967295",
+      "client": 7,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client7-18446744073709551615",
+      "client": 7,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client8-0",
+      "client": 8,
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-1",
+      "client": 8,
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-2",
+      "client": 8,
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-3",
+      "client": 8,
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-4",
+      "client": 8,
+      "inputs": [
+        4
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-5",
+      "client": 8,
+      "inputs": [
+        5
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-6",
+      "client": 8,
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-7",
+      "client": 8,
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "client8-8",
+      "client": 8,
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client8-9",
+      "client": 8,
+      "inputs": [
+        9
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client8-4294967295",
+      "client": 8,
+      "inputs": [
+        4294967295
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "client8-18446744073709551615",
+      "client": 8,
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    }
+  ]
+}
