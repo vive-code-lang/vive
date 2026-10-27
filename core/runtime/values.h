@@ -2,6 +2,7 @@
 #define VIVE_VALUES_H
 
 #include <stdbool.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -25,6 +26,34 @@
 #define VV_LITTLE_WORD VV_SWAP_WORD
 #endif
 #endif
+
+static inline uint64_t vv_clz64(uint64_t word) {
+    if (!word) return 64;
+#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
+    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
+#else
+    uint64_t count = 0;
+    while (!(word & (UINT64_C(1) << 63))) {
+        word <<= 1;
+        ++count;
+    }
+    return count;
+#endif
+}
+
+static inline uint64_t vv_ctz64(uint64_t word) {
+    if (!word) return 64;
+#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
+    return __builtin_ctzll(word);
+#else
+    uint64_t count = 0;
+    while (!(word & 1)) {
+        word >>= 1;
+        ++count;
+    }
+    return count;
+#endif
+}
 
 static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
 #ifdef __clang__

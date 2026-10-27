@@ -1,0 +1,202 @@
+import storage
+
+# Allocation is the constructor's only refusal. Both original owners survive it.
+proc make_pair<T> in first:T second:T cells?:slots<T> ok cells err first second
+  slots.init cells 2 ?
+  slots.put cells 0 first ?
+  slots.put cells 1 second ?
+  return ok
+end
+
+resource Ticket id:word
+record Envelope ticket:Ticket
+record Payload data:owner
+
+proc tickets in a:Envelope b:Envelope cells?:slots<Envelope> ok cells err a b
+  call make_pair<Envelope> a b cells ?
+  return ok
+end
+
+proc empty in out?:word ok out err -
+  locals cells:slots<word>
+  slots.init cells 0 ?
+  slots.len out cells
+  drop cells
+  return ok
+end
+
+proc four in a:word b:word c:word d:word out?:word ok out err a b c d
+  locals cells:slots<word> x:word y:word z:word w:word
+  slots.init cells 4 ?
+  slots.put cells 0 a ?
+  slots.put cells 1 b ?
+  slots.put cells 2 c ?
+  slots.put cells 3 d ?
+  slots.take cells 3 w else bad
+  slots.take cells 1 y else bad
+  slots.take cells 0 x else bad
+  slots.take cells 2 z else bad
+  drop cells
+  mul out x 257
+  add out out y
+  mul out out 257
+  add out out z
+  mul out out 257
+  add out out w
+  return ok
+bad:
+  drop cells
+  set out 0
+  return ok
+end
+
+proc singleton in item:word out?:word ok out err item
+  locals cells:slots<word>
+  slots.init cells 1 ?
+  slots.put cells 0 item ?
+  slots.take cells 0 out else bad
+  drop cells
+  return ok
+bad:
+  drop cells
+  set out 0
+  return ok
+end
+
+# Both words are observed through distinct heap allocations on both return paths.
+proc owners in x:word y:word out?:word ok x y out err x y
+  locals a:Payload b:Payload first:owner second:owner cells:slots<Payload> flag:word u:word v:word
+  owner.from first x else refused
+  owner.from second y else first_only
+  pack a first
+  pack b second
+  call make_pair<Payload> a b cells -> inside denied
+inside:
+  slots.take cells 1 b else damaged
+  slots.take cells 0 a else damaged_left
+  drop cells
+  set flag 1
+  jump observe
+denied:
+  set flag 2
+observe:
+  unpack a first
+  unpack b second
+  owner.load u first 0 else missing
+  owner.load v second 0 else missing
+  drop first
+  drop second
+  mul out u 257
+  add out out v
+  mul out out 3
+  add out out flag
+  return ok
+missing:
+  drop first
+  drop second
+  return err
+damaged_left:
+  drop b
+damaged:
+  drop cells
+refused:
+  return err
+first_only:
+  drop first
+  return err
+end
+
+# A terminal operation for the nominal resource contributes its issuing ID.
+private proc settle in item:Envelope total:word ok total err total
+  locals ticket:Ticket id:word
+  unpack item ticket
+  unpack ticket id
+  mul total total 257
+  add total total id
+  return ok
+end
+
+proc resource_pair in x:word y:word out?:word ok x y out err x y
+  locals a:Envelope b:Envelope t:Ticket key:word cells:slots<Envelope> i:word cap:word
+  set key x
+  pack t key
+  pack a t
+  set key y
+  pack t key
+  pack b t
+  set out 0
+  call tickets a b cells -> stored denied
+stored:
+  slots.capacity cap cells
+  set i 0
+test:
+  slots.release_empty cells -> finished scan
+scan:
+  slots.take cells i a -> consume advance
+consume:
+  call settle a out -> advance advance
+advance:
+  add i i 1
+  lt i cap -> test wrap
+wrap:
+  set i 0
+  jump test
+finished:
+  mul out out 3
+  add out out 1
+  return ok
+denied:
+  call settle a out -> second second
+second:
+  call settle b out -> originals originals
+originals:
+  mul out out 3
+  add out out 2
+  return ok
+end
+
+# The two paths agree on the same fresh table. Neither touches its cells.
+proc scatter in a:word b:word n:word out?:word ok n out err a b n
+  locals cells:slots<word> rounds:word x:word y:word
+  slots.init cells 6 ?
+  set rounds n
+loop:
+  eq rounds 0 -> first more
+more:
+  sub rounds rounds 1
+  jump loop
+first:
+  slots.put cells 1 a ?
+  set rounds 0
+  slots.put cells 5 b ?
+  slots.take cells 5 y else damaged
+  slots.take cells 1 x else damaged
+  drop cells
+  mul out x 257
+  add out out y
+  return ok
+damaged:
+  drop cells
+  set out 0
+  return ok
+end
+
+# A second put into the same cell must take its ordinary refusal edge.
+proc occupied in x:word y:word out?:word ok x y out err x y
+  locals cells:slots<word> item:word old:word
+  slots.init cells 1 ?
+  set item x
+  slots.put cells 0 item else unexpected
+  set item y
+  slots.put cells 0 item -> unexpected retained
+retained:
+  slots.take cells 0 old else unexpected
+  drop cells
+  mul out old 257
+  add out out item
+  return ok
+unexpected:
+  drop cells
+  set out 0
+  return ok
+end

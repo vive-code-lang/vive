@@ -1,0 +1,3 @@
+deque_trace: 5742 custody histories and 51 Reference outcomes
+dispose_trace: 1914 custody histories and 51 Reference outcomes
+Three invalid ownership uses rejected

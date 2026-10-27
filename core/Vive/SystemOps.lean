@@ -1,4 +1,5 @@
 import Vive.Language
+import Vive.BitCount
 import Vive.SystemViewCheck
 
 namespace Vive.System
@@ -37,7 +38,7 @@ def Bin.eval : Bin → Word → Word → Word
   | .shl => fun a b => a <<< (b % 64)
 
 def trailingZeros (v : Word) : Word :=
-  if v == 0 then 64 else (v &&& (0 - v)).toNat.log2.toUInt64
+  BitEnd.low.count v
 
 def Cmp.eval : Cmp → Word → Word → Bool
   | .eq => (· == ·)

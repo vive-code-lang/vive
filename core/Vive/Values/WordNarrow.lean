@@ -125,6 +125,7 @@ private theorem scalar_fits (small : smallScalar op = true)
 
 private def keeps (narrow : List Nat) (callee : String → Bool) (i : Nat) (op : Op) : Bool :=
   match op with
+  | .countZeros .. => true
   | .scalar d op => i != d || smallScalar op
   | .set d a => i != d || arg narrow a
   | .bin f d a b => i != d || bin narrow f a b
@@ -192,6 +193,12 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
     (known : keeps narrow f i op = true) (raw : runOp policy s m op = .ok out) : At out.slots i := by
   have old := h i mark
   cases op <;> try exact unchanged raw known old
+  case countZeros side d a =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    cases done
+    apply set_preserves old
+    intro _
+    exact Nat.lt_of_le_of_lt (side.count_le v) (by decide)
   case scalar d op =>
     obtain ⟨value,produced,done⟩ := bind_ok raw
     cases value with
