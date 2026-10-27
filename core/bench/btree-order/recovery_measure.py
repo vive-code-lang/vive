@@ -9,7 +9,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 sys.path.insert(0,str(CORE))
-from bench.algorithms.measure import CLOCK, SIZES, invoke, run
+from bench.algorithms.measure import CLOCK, SIZES, invoke, measure, run
 from recover_check import history
 
 
@@ -49,6 +49,7 @@ def build(out):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--out',type=Path,required=True)
+    p.add_argument('--cpu',type=int,help='time complete workloads on the selected CPU')
     args=p.parse_args()
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     env=build(out)
@@ -62,6 +63,9 @@ def main():
                 invoke(out,'entry_recovery',n,mode,arm,oracle=digest)
     (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
     print('All eight complete entry workloads agree with the sorted model and both stock Rust controls.')
+    if args.cpu is not None:
+        measure(out,args.cpu,modes=[('entry_recovery',m) for m in range(8)],
+                oracle=digest,repeats=1,apps=('vive','recover','entry'),target_ms=170)
 
 
 if __name__=='__main__':
