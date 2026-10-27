@@ -8,4 +8,11 @@ The rejected cases cover hidden procedures, wrong role names, unmapped inputs, c
 
 Role names select actual formals; their positions come from Core's declaration order. All fields and every live outcome matter. A validator cannot ignore an extra output owner, infer zero as success, or turn a retained refusal into a consumed close. A complete generated client must still pass Core admission. Reading declarations grants no foreign execution authority and proves no external action.
 
-The [13-case exit policy](../resources/README.md#early-returns-and-modeled-traps) remains the independent runtime baseline for later generated cleanup. This binding corpus itself has only source admission so far. It does not implement Surface resources, choose a final syntax, or establish cancellation/native-fault cleanup.
+The [13-case exit policy](../resources/README.md#early-returns-and-modeled-traps) remains the independent runtime baseline for later generated cleanup. The internal role validator now passes all 17 frozen cases through the actual public Core query. It also preserves reordered call arguments, rejects missing actual slots, and keeps validated call records independent of subsequent mutation of input JSON. It does not implement Surface resources, choose a final syntax, or establish cancellation/native-fault cleanup.
+
+
+```sh
+python3 surface/tests/bindings/replay.py --lake /path/to/pinned/lake --report /tmp/surface-bindings.json
+```
+
+The implementation is an internal eligibility check, not a new user-facing binding language. Explicit finalizer selection remains required; the compiler must never guess a terminal action from its name or from the existence of one consuming procedure. Source policy and error propagation are staged separately.
