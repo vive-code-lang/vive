@@ -18,7 +18,7 @@ structure Continuation where
   no : Nat
 
 def findProc (p : Checked) (name : String) : Result CheckedProc :=
-  match p.procs.find? (·.decl.name == name) with
+  match p.findProc? name with
   | some proc => .ok proc
   | none => throw s!"unknown value procedure '{name}'"
 
