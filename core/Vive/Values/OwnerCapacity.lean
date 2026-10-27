@@ -238,10 +238,7 @@ private theorem on_step (h : History p policy proc start pc s) : Optimize.Visit 
   | call _ atPC prepared found body _ prior _ => exact .next prior (return_step atPC prepared found body _)
 
 def edges (p : Checked) (proc : CheckedProc) (cap pc : Nat) (fs : Facts) : List (Nat × Facts) :=
-  match proc.code[pc]? with
-  | some (.jump dst) => [(dst,fs)]
-  | some (.step op yes no) => [(yes,apply p cap true fs op),(no,apply p cap false fs op)]
-  | _ => []
+  (proc.code[pc]?).elim [] fun i => i.mapEdges fs fun ok op => apply p cap ok fs op
 
 def solve (p : Checked) (proc : CheckedProc) (cap : Nat) :=
   Optimize.forward proc.code.size [] join (edges p proc cap)

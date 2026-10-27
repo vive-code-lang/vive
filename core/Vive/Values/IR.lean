@@ -375,6 +375,14 @@ def Op.canTakeFailure (op : Op) : Bool := match op with
 inductive Instr where
   | step (op : Op) (yes no : Nat) | jump (pc : Nat) | ret (ok : Bool) | fault
   deriving Repr, Inhabited
+
+/-- Label each local successor, keeping success before failure even when both target the same PC. -/
+@[inline, simp] def Instr.mapEdges (i : Instr) (unchanged : α) (step : Bool → Op → α) : List (Nat × α) :=
+  match i with
+  | .jump dst => [(dst, unchanged)]
+  | .step op yes no => [(yes, step true op), (no, step false op)]
+  | .ret _ | .fault => []
+
 structure CheckedProc where
   decl : Proc
   code : Array Instr
