@@ -14,16 +14,18 @@ MASK = 2**64 - 1
 
 
 def expected(kind, index, other):
-    items, held = [1, 2, 3], 4
-    accepted = index < 3 and (kind == 0 or other < 3)
+    items, held = [1, 2, 3], None if kind == 2 else 4
+    accepted = index < 3 and (kind in (0, 2) or other < 3)
     if accepted:
         if kind == 0:
             items[index], held = held, items[index]
-        else:
+        elif kind == 1:
             items[index], items[other] = items[other], items[index]
+        else:
+            held = items.pop(index)
     attempts = 1  # Outer buffer, then each record's owners and backing stores.
     owners = {}
-    for id_ in range(1, 5):
+    for id_ in range(1, 4 if kind == 2 else 5):
         head = (attempts, 16, id_)
         attempts += 2  # Head allocation and dense backing.
         dense = []
@@ -47,7 +49,7 @@ def expected(kind, index, other):
         word(event[2] ^ 90)
         events.append(event)
 
-    for id_ in [held, *reversed(items)]:
+    for id_ in [*([held] if held is not None else []), *reversed(items)]:
         head, dense, sparse = owners[id_]
         word(id_)
         owner(head)

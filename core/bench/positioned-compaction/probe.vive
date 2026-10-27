@@ -1,0 +1,145 @@
+import ../../std/owned_vector.vive
+
+resource Pending data:owner
+
+private proc make in i:word item?:Pending ok i item err i
+  locals data:owner tail:word
+  xor tail i 90
+  owner.from data i tail else refused
+  pack item data
+  return ok
+refused:
+  return err
+end
+
+# The same positioned split must also retain the structural drop order for
+# ordinary owners; a cursor with an unread suffix is allowed to be disposed.
+proc drop_probe in n:word start:word operation:word result?:word ok = result err =
+  locals vec:buffer<owner> cur:compact<owner> item:owner i:word cap:word check:word tag:word
+  add cap n 3
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else open
+  xor check i 90
+  owner.from item i check else clear
+  buffer.put vec item else held
+  add i i 1
+  jump fill
+open:
+  compact.open cur vec start -> opened untouched
+untouched:
+  set tag 3
+  drop vec
+  jump done
+opened:
+  set tag 1
+  eq operation 0 -> close choose
+choose:
+  eq operation 2 -> back front
+front:
+  compact.next cur item -> front_item front_done
+front_item:
+  drop item
+front_done:
+  eq operation 3 -> back close
+back:
+  compact.next_back cur item -> back_item close
+back_item:
+  drop item
+close:
+  drop cur
+done:
+  set result tag
+  return ok
+held:
+  drop item
+clear:
+  drop vec
+refused:
+  return err
+end
+
+private proc settle in item:Pending h:word ok h err h
+  locals data:owner id:word tail:word
+  unpack item data
+  owner.load id data 0 else release
+  owner.load tail data 1 else release
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+release:
+  drop data
+  return ok
+end
+
+private proc drain in vec:Vector<Pending> h:word ok h err h
+  locals item:Pending
+next:
+  buffer.take vec item else empty
+  call settle item h -> next next
+empty:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+proc probe in n:word start:word operation:word result?:word ok = result err =
+  locals vec:Vector<Pending> cur:compact<Pending> item:Pending i:word h:word cap:word size:word
+  add cap n 3
+  buffer.init vec cap else refused
+  set h 0
+  set i 0
+fill:
+  lt i n else open
+  call make i item else clear
+  buffer.put vec item else held
+  add i i 1
+  jump fill
+open:
+  compact.open cur vec start -> opened untouched
+untouched:
+  set h 3
+  jump drain_rest
+opened:
+  set h 1
+  eq operation 0 -> finish choose
+choose:
+  eq operation 2 -> back front
+front:
+  compact.next cur item -> front_item front_empty
+front_item:
+  call settle item h -> front_done front_done
+front_empty:
+  mul h h 33
+  add h h 255
+front_done:
+  eq operation 3 -> back finish
+back:
+  compact.next_back cur item -> back_item back_empty
+back_item:
+  call settle item h -> finish finish
+back_empty:
+  mul h h 33
+  add h h 255
+finish:
+  call compact_finish<Pending> cur vec -> drain_rest drain_rest
+drain_rest:
+  buffer.capacity cap vec
+  buffer.len size vec
+  mul h h 33
+  add h h cap
+  mul h h 33
+  add h h size
+  call drain vec h -> done done
+done:
+  set result h
+  return ok
+held:
+  call settle item h -> clear clear
+clear:
+  call drain vec h -> refused refused
+refused:
+  return err
+end

@@ -247,11 +247,14 @@ private theorem compare_permits (raw : runOp policy s m (.cmp fn a b) = .ok out)
     simpa only [scalar_seen left, scalar_seen right] using yes
 
 private theorem opened_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size)
-    (raw : runOp policy s m (.compactOpen c.cursor c.source) = .ok out) :
+    (raw : runOp policy s m (.compactOpen c.cursor c.source (.lit 0)) = .ok out) :
     Event.opened.permits (c.project s) (c.project out.slots) := by
   obtain ⟨⟨cap, cells⟩, read, done⟩ := bind_ok raw
   change bufferRead s c.source = .ok (cap, cells) at read
+  simp [readArg] at done
   cases done
+  change Event.opened.permits (c.project s)
+    (c.project ((s.set! c.source none).set! c.cursor (some (.compact cap (.start cells)))))
   have bound' : c.cursor < (s.set! c.source none).size := by simpa [Array.set!_eq_setIfInBounds] using bound
   unfold Event.permits
   rw [project_cursor unique bound', project_source unique]
@@ -323,12 +326,13 @@ private theorem run_permits (unique : c.slots.Nodup)
       obtain ⟨rfl, rfl⟩ := hit
       exact measure_permits unique (frame _ (by simp [Config.slots])) raw
     · exact ordinary raw
-  case compactOpen dst src =>
+  case compactOpen dst src start =>
     simp only [Config.event]
     split
     · rename_i hit
       simp only [Bool.and_eq_true, beq_iff_eq] at hit
-      obtain ⟨rfl, rfl⟩ := hit
+      obtain ⟨⟨rfl, rfl⟩, zero⟩ := hit
+      subst start
       exact opened_permits unique (frame _ (by simp [Config.slots])) raw
     · trivial
   case set d a =>

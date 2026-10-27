@@ -492,7 +492,10 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .borrowCell (← localRef d a elem) src (← w index)
   | ["compact.open", dst, src] =>
     let b ← buffer src
-    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b
+    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b (.lit 0)
+  | ["compact.open", dst, src, start] =>
+    let b ← buffer src
+    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b (← w start)
   | ["compact.close", dst, src] =>
     let c ← i src
     return .compactClose (← typedSlot d dst (.buf (← compactElem d c))) c
@@ -641,7 +644,9 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .lookup index _ => unchanged do need index; pure s
   | .select _ dst a b yes no => unchanged do
     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
-  | .move src dst | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+  | .move src dst | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+  | .compactOpen dst src start => unchanged do
+    need src; fresh dst; word start; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
     fresh dst; fields.forM need

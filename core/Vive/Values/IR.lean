@@ -371,7 +371,7 @@ inductive Op where
   | put (buf elem : Nat) | take (buf elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
-  | compactOpen (dst buf : Nat) | compactClose (dst cursor : Nat)
+  | compactOpen (dst buf : Nat) (start : Arg) | compactClose (dst cursor : Nat)
   | compactNext (cursor dst : Nat) | compactNextBack (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
@@ -386,6 +386,8 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
+  | .compactOpen _ _ (.lit n) => n != 0
+  | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.fromBits .binary32 _) => true
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
