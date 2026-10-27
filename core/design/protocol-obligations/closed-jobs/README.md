@@ -6,7 +6,7 @@ The checker explores every enabled local task using the actual scheduler step. I
 
 The three-worker relay shows why the order matters. One worker sends to mailbox 5, waits on 6, and sends again. A second worker relays 5 to 6. If a third worker also listens on 5, it can release the first delivery before the relay gets it. There are 28 completing schedules and one stranded schedule. Giving the third worker mailbox 7 admits all 28 schedules of the revised group.
 
-The scope is a single formal resource, straight-line jobs, selective mailboxes and internal task turns. Cleanup can still await an external event. Arbitrarily often polling the wrong task can postpone completion indefinitely. The checker does not run in the native worker or during allocation. This is an executable design experiment separate from the frontend. [Open scheduler and native FIFO experiment](../dynamic-admission/README.md)
+The scope is a single formal resource, straight-line jobs, selective mailboxes and internal task turns. Cleanup can still await an external event. Arbitrarily often polling the wrong task can postpone completion indefinitely. A library could request the check before launch. The prototype runs as a standalone executable. [Open scheduler and native FIFO experiment](../dynamic-admission/README.md)
 
 ## Checking only resource operations
 
@@ -15,6 +15,8 @@ A worker with an empty program and inventory can exit at any time. Its exit chan
 The scheduler represents its inventory as a function. Repeated moves can leave a long chain of functions to call when inspecting a mailbox. The cached checker saves the current contents of places used by the group before exploring its next resource operation. Any other place uses the original function. Lean proves the resulting world equal to the original one at every place, even if the list of saved places is incomplete. Only the checker uses this representation. [Inventory and decision proofs](Cached.lean)
 
 In the worker-pool example the coordinator sends one token and waits for one reply per worker. Every worker accepts the token once and sends it back. A group of `k` workers produces `k!` genuine receiver orders even after exit permutations have been removed. [Runnable examples](Screen.lean)
+
+The paired study covers 732 checks, including a 64-intermediate chain and a seven-receiver pool. An independent scheduler matches every reported tree count. [Results, raw observations and limits](RESULTS.md)
 
 ## Cost of exploring every schedule
 
