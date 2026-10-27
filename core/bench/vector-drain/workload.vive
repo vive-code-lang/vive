@@ -16,7 +16,15 @@ half:
 middle:
   eq mode 3 -> interior back
 back:
-  eq mode 6 -> interior single
+  eq mode 6 -> interior extra
+extra:
+  lt mode 8 -> single prefix_mixed
+prefix_mixed:
+  eq mode 8 -> prefix_half interior
+prefix_half:
+  set first 0
+  shr end n 1
+  return ok
 interior:
   shr first n 2
   sub end n first
@@ -50,7 +58,11 @@ private proc drain_step<T> in drain:VectorDrain<T> mode:word step:word item?:T o
   locals side:word
   eq mode 6 -> back other
 other:
-  eq mode 1 -> front alternate
+  eq mode 1 -> front interior_front
+interior_front:
+  eq mode 9 -> front first_front
+first_front:
+  eq mode 10 -> front alternate
 alternate:
   and side step 1
   eq side 0 -> front back
@@ -100,9 +112,13 @@ next:
   eq size 0 -> finish live
 live:
   drop size
-  eq mode 5 -> close once
+  eq mode 5 -> close untouched
+untouched:
+  eq mode 11 -> close once
 once:
-  eq mode 6 -> early yield
+  eq mode 6 -> early one_front
+one_front:
+  eq mode 10 -> early yield
 early:
   eq step 1 -> close yield
 yield:
@@ -180,9 +196,13 @@ next:
   eq size 0 -> finish live
 live:
   drop size
-  eq mode 5 -> close once
+  eq mode 5 -> close untouched
+untouched:
+  eq mode 11 -> close once
 once:
-  eq mode 6 -> early yield
+  eq mode 6 -> early one_front
+one_front:
+  eq mode 10 -> early yield
 early:
   eq step 1 -> close yield
 yield:

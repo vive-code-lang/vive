@@ -35,6 +35,7 @@ def main():
         parser.add_argument("--" + flag, type=Path, required=True)
     parser.add_argument("--candidate", "--deferred", type=Path, required=True)
     parser.add_argument("--candidate-name", choices=("deferred", "first"), default="deferred")
+    parser.add_argument("--extra", action="store_true", help="Compare the four additional range shapes")
     parser.add_argument("--cpu", type=int, required=True)
     parser.add_argument("--target-ms", type=int, default=175)
     args = parser.parse_args()
@@ -46,7 +47,8 @@ def main():
     for kind, layout, arm in product(kinds, LAYOUTS, sources):
         directory, language = sources[arm]
         shutil.copy2(directory / f"{kind}-{language}-{layout}", out / f"{kind}-{arm}-{layout}")
-    measure(out, args.cpu, list(product(kinds, SIZES, range(8), LAYOUTS)),
+    modes = range(8, 12) if args.extra else range(8)
+    measure(out, args.cpu, list(product(kinds, SIZES, modes, LAYOUTS)),
             lambda kind, n, mode: model(n, mode)[0], args.target_ms,
             modes=dict.fromkeys(sources, 0), seed=237127, name="strategies")
     ratios(out, args.candidate_name)

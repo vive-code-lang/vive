@@ -19,13 +19,14 @@ def model(n, mode):
     if mode:
         first, end = ((0, 0), (0, n), (n // 2, n), (n // 4, n - n // 4),
                       (n // 2, min(n, n // 2 + 1)), (0, n // 4),
-                      (n // 4, n - n // 4), (n // 2, n // 2))[mode]
+                      (n // 4, n - n // 4), (n // 2, n // 2), (0, n // 2),
+                      (n // 4, n - n // 4), (n // 4, n - n // 4), (n // 4, n - n // 4))[mode]
         lo, hi = first, end
         for step in range(end - first + 1):
             h = (h * 33 + hi - lo) & MASK
-            if hi == lo or mode == 5 or (mode == 6 and step == 1):
+            if hi == lo or mode in (5, 11) or (mode in (6, 10) and step == 1):
                 break
-            if mode == 6 or (mode != 1 and step % 2):
+            if mode == 6 or (mode not in (1, 9, 10) and step % 2):
                 hi -= 1
                 item = vec[hi]
             else:
@@ -40,4 +41,4 @@ def model(n, mode):
 
 
 if __name__ == "__main__":
-    compare(HERE, {"drain_word": False, "drain_owner": True}, range(8), model, "drain", 985413, __doc__)
+    compare(HERE, {"drain_word": False, "drain_owner": True}, range(12), model, "drain", 985413, __doc__)
