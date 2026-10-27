@@ -1,0 +1,230 @@
+import ../../std/btree_set.vive
+
+private proc build in n:word base:word step:word reverse:word shrink:word set?:BTreeSet<word> ok = set err =
+  locals i:word rank:word key:word stored:word reserve:word
+  set reserve 4
+  call btree_set_init<word> set reserve ?
+  set i 0
+insert:
+  lt i n else edited
+  eq reverse 0 -> forward backward
+forward:
+  set rank i
+  jump put
+backward:
+  sub rank n i
+  sub rank rank 1
+put:
+  mul key rank step
+  add key key base
+  call btree_set_try_insert<word> set key else bad
+  add i i 1
+  jump insert
+edited:
+  eq shrink 0 -> done start
+start:
+  set i 0
+remove:
+  add rank i 2
+  lt rank n else done
+  mul key i step
+  add key key base
+  call btree_set_take<word> set key stored else bad
+  drop stored
+  add i i 1
+  jump remove
+done:
+  return ok
+bad:
+  drop set
+  return err
+end
+
+# Hold first across the lookup of last, including a singleton's two aliases.
+private proc ends in set:ref<BTreeSet<word>> h:word ok = err =
+  locals first:ref<word> last:ref<word> word:word
+  call btree_set_first<word> set first else empty
+  call btree_set_last<word> set last else bad
+  mul h h 33
+  add h h 1
+  ref.word word first
+  mul h h 33
+  add h h word
+  ref.word word last
+  mul h h 33
+  add h h word
+  drop last
+  drop first
+  return ok
+empty:
+  mul h h 33
+  return ok
+bad:
+  drop first
+  return err
+end
+
+private proc observe in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> op:word out?:word ok = out err =
+  locals h:word n:word m:word empty:word
+  set h 7
+  eq op 0 -> base extrema
+base:
+  set out h
+  return ok
+extrema:
+  eq op 1 -> ends subset
+ends:
+  call ends a h ?
+  call ends b h ?
+  set out h
+  return ok
+subset:
+  eq op 2 -> sub superset
+sub:
+  call btree_set_is_subset<word> a b out ?
+  return ok
+superset:
+  eq op 3 -> sup disjoint
+sup:
+  call btree_set_is_superset<word> a b out ?
+  return ok
+disjoint:
+  eq op 4 -> dis self_subset
+dis:
+  call btree_set_is_disjoint<word> a b out ?
+  return ok
+self_subset:
+  eq op 5 -> same separate
+same:
+  call btree_set_is_subset<word> a alias out ?
+  return ok
+separate:
+  eq op 6 -> same_disjoint sizes
+same_disjoint:
+  call btree_set_is_disjoint<word> a alias out ?
+  return ok
+sizes:
+  call btree_set_read_len<word> a n ?
+  call btree_set_read_len<word> b m ?
+  call btree_set_is_empty<word> a empty ?
+  mul h n 33
+  add h h m
+  mul h h 2
+  add out h empty
+  return ok
+end
+
+proc relations in n:word m:word a0:word b0:word step_a:word step_b:word flags:word op:word retry:word out?:word ok = out err =
+  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> other_a:ref<BTreeSet<word>> order:word shrink:word
+  and order flags 1
+  and shrink flags 4
+  call build n a0 step_a order shrink left ?
+  and order flags 2
+  and shrink flags 8
+  call build m b0 step_b order shrink right else bad_left
+  ref.local a left
+  ref.local other_a left
+  ref.local b right
+  call observe a b other_a op out -> done again
+again:
+  eq retry 0 -> bad repeat
+repeat:
+  call observe a b other_a op out else bad
+done:
+  drop b
+  drop other_a
+  drop a
+  drop right
+  drop left
+  return ok
+bad:
+  drop b
+  drop other_a
+  drop a
+  drop right
+bad_left:
+  drop left
+  return err
+end
+
+# Even modes build and drop the same inputs as the adjacent odd query mode.
+proc set_relations_run in n:word mode:word result?:word ok = result err =
+  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> scenario:word active:word size:word base_a:word base_b:word step_a:word step_b:word descending:word zero:word passes:word yes:word h:word
+  shr scenario mode 1
+  and active mode 1
+  set size n
+  set base_a 0
+  set base_b 0
+  set step_a 2
+  set step_b 2
+  set descending 1
+  set zero 0
+  eq scenario 1 -> interleaved separated
+interleaved:
+  set base_b 1
+  jump build
+separated:
+  eq scenario 2 -> apart skew
+apart:
+  mul base_b n 2
+  jump build
+skew:
+  lt scenario 3 -> build bounded
+bounded:
+  lt scenario 5 -> small build
+small:
+  add size n 31
+  shr size size 5
+  set step_a 64
+  eq scenario 4 -> outside build
+outside:
+  mul base_a n 4
+build:
+  call build size base_a step_a descending zero left ?
+  call build n base_b step_b zero zero right else bad_left
+  ref.local a left
+  ref.local b right
+  add h size n
+  add h h 7
+  eq active 0 -> done queries
+queries:
+  select.eq passes scenario 5 128 8
+next:
+  eq passes 0 -> done choose
+choose:
+  eq scenario 5 -> extrema try_subset
+extrema:
+  call ends a h else bad
+  call ends b h else bad
+  jump advance
+try_subset:
+  eq scenario 0 -> subset skew_subset
+skew_subset:
+  eq scenario 3 -> subset disjoint
+subset:
+  call btree_set_is_subset<word> a b yes else bad
+  jump fold
+disjoint:
+  call btree_set_is_disjoint<word> a b yes else bad
+fold:
+  mul h h 33
+  add h h yes
+  drop yes
+advance:
+  sub passes passes 1
+  jump next
+done:
+  set result h
+  drop b
+  drop a
+  drop right
+  drop left
+  return ok
+bad:
+  drop b
+  drop a
+  drop right
+bad_left:
+  drop left
+  return err
+end

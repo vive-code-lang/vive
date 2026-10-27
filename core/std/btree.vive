@@ -49,6 +49,21 @@ proc btree_len<K,V> in tree:BTreeMap<K,V> size?:word ok tree size err tree
   return ok
 end
 
+proc btree_read_len<K,V> in tree:ref<BTreeMap<K,V>> size?:word ok = size err =
+  locals entries:ref<slots<KeyValue<K,V>>>
+  ref.field entries tree entries
+  slots.len size entries
+  drop entries
+  return ok
+end
+
+proc btree_is_empty<K,V> in tree:ref<BTreeMap<K,V>> empty?:word ok = empty err =
+  locals n:word
+  call btree_read_len<K,V> tree n ?
+  select.eq empty n 0 1 0
+  return ok
+end
+
 proc btree_drop<K,V> in tree:BTreeMap<K,V> ok - err -
   drop tree
   return ok
@@ -1471,6 +1486,53 @@ private proc tree_handle<K,V> in tree:ref<BTreeMap<K,V>> handle:word pair?:ref<K
 absent:
   drop entries
   return err
+end
+
+# Descend a single spine. A shared extremum needs neither a path stack nor a key comparison.
+private proc tree_edge_ref<K,V> in tree:ref<BTreeMap<K,V>> last:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals nodes:ref<owner> node:word count:word at:word child:word pos:word slot:word
+  call tree_nodes<K,V> tree nodes node ?
+level:
+  ref.load count nodes node else empty
+  eq count 0 -> empty branch
+branch:
+  add at node 10
+  ref.load child nodes at else empty
+  eq child 0 -> leaf descend
+descend:
+  eq last 0 -> left right
+left:
+  set node child
+  jump level
+right:
+  add at at count
+  ref.load node nodes at else empty
+  jump level
+leaf:
+  select.eq pos last 0 1 count
+  add at node pos
+  ref.load slot nodes at else empty
+  drop nodes
+  add slot slot 1
+  call tree_handle<K,V> tree slot pair ?
+  return ok
+empty:
+  drop nodes
+  return err
+end
+
+proc btree_first_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals last:word
+  set last 0
+  call tree_edge_ref<K,V> tree last pair ?
+  return ok
+end
+
+proc btree_last_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals last:word
+  set last 1
+  call tree_edge_ref<K,V> tree last pair ?
+  return ok
 end
 
 private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =

@@ -1,0 +1,59 @@
+import ../../std/btree.vive
+import ../borrowed_lookup/inputs.vive
+
+# Both extremal entries stay live while their original value owners are read.
+proc map_ends in n:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> first:ref<KeyValue<word,owner>> last:ref<KeyValue<word,owner>> payload:ref<owner> reserve:word i:word key:word value:owner size:word empty:word expected:word
+  set reserve 4
+  call btree_init<word,owner> tree reserve ?
+  set i 0
+put:
+  lt i n else read
+  sub key n i
+  call borrow_pair key value else bad_tree
+  call btree_try_insert<word,owner> tree key value else bad_value
+  add i i 1
+  jump put
+read:
+  ref.local view tree
+  set result 7
+  call btree_read_len<word,owner> view size else bad_view
+  eq size n else bad_view
+  select.eq expected n 0 1 0
+  call btree_is_empty<word,owner> view empty else bad_view
+  eq empty expected else bad_view
+  call btree_first_key_value<word,owner> view first else done
+  call btree_last_key_value<word,owner> view last else bad_first
+  ref.field payload first value
+  call borrow_fold payload result else bad_payload
+  drop payload
+  drop first
+  ref.field payload last value
+  call borrow_fold payload result else bad_last_value
+  drop payload
+  drop last
+done:
+  drop view
+  drop tree
+  return ok
+bad_payload:
+  drop payload
+  drop first
+  drop last
+  jump bad_view
+bad_last_value:
+  drop payload
+  drop last
+  jump bad_view
+bad_first:
+  drop first
+bad_view:
+  drop view
+  drop result
+  jump bad_tree
+bad_value:
+  drop value
+bad_tree:
+  drop tree
+  return err
+end
