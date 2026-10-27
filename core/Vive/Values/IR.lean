@@ -445,4 +445,19 @@ structure Checked where
   procs : List CheckedProc
   deriving Repr, Inhabited
 
+/-- The first procedure with this name in declaration order. -/
+def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc := go p.procs
+where
+  go : List CheckedProc → Option CheckedProc
+    | [] => none
+    | proc :: rest => if proc.decl.name == name then some proc else go rest
+
+@[simp] theorem Checked.findProc?_eq (p : Checked) (name : String) :
+    p.findProc? name = p.procs.find? (·.decl.name == name) := by
+  unfold Checked.findProc?
+  induction p.procs with
+  | nil => rfl
+  | cons proc rest ih =>
+    cases same : proc.decl.name == name <;> simp [Checked.findProc?.go, List.find?, ih, same]
+
 end Vive.Values

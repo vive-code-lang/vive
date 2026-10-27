@@ -7,7 +7,7 @@ import Vive.Values.KeyProcedures
 namespace Vive.Values
 
 private def procedure (p : Checked) (name : String) : Result CheckedProc :=
-  (p.procs.find? (·.decl.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
+  (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
 
 private def instances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   (ProcInstance.mk entry []).reachableFrom fun at_ => do
