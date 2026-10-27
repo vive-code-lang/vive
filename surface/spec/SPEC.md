@@ -894,8 +894,9 @@ retains its public function target. A helper whose name matches an alternative
 of its own outcome return MUST be rejected before module qualification. In a
 definite expression context, a known function supplies its declared return
 contract for input inference, including a different named outcome. These contexts
-include unannotated local initializers, scalar operands, match inputs and postfix
-propagation operands. A determined expected outcome still takes constructor
+include unannotated local initializers, assignment right-hand sides, scalar
+operands, match inputs and postfix propagation operands. A replacement does not
+establish an unannotated input's entry outcome contract. A determined expected outcome still takes constructor
 priority. Unknown constructor-argument contexts MUST NOT invent an outcome
 contract from a same-spelled function. An untyped bare constructor without a
 determined outcome remains an inference error.

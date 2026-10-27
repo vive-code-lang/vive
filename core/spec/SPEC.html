@@ -519,7 +519,9 @@ outcome inputs, resource modules, nested payloads, Core-library composition and
 borrowed connectors remain outside this Surface profile.
 The <a href="../../docs/spec/results/surface-inference-contexts.json">definite-context inference repair</a>
 restores valid helper calls inside expressions and different-outcome bindings.
-It changes neither these Core contracts nor the reviewed source inventory.</p>
+It changes neither these Core contracts nor the reviewed source inventory.
+Later <a href="../../docs/spec/results/surface-inference-assignment.json">isolated assignment holdouts</a>
+retain that boundary; assignment-context discovery remains a Surface obligation.</p>
 <p>Named frames are elaboration-time storage descriptions. <code>frame Name fields...</code> declares physical fields; <code>expose</code> permits selected word fields as arguments; <code>state Name fields...</code> identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. <code>%Name</code> expands all declared fields; <code>%Name.state</code> selects a declared live state; <code>%Name.empty</code> selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.</p>
 <p>A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.</p>
 <p><code>LowLevel.compileSource</code> accepts resolved named procedures with physical contexts but no source frame-visibility metadata. A Surface direct-IR connector must enforce its own nominal/private boundary before using it. A public API fingerprint from the separate numeric control does not constitute an implemented Core incremental module system.</p>

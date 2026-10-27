@@ -2,6 +2,16 @@
 
 ## 0.1-draft.31 - contract revision 30
 
+**Assignment-context follow-up.** A scalar literal leaves its inferred numeric
+domain unresolved during outcome discovery. Assignment to that local must still
+visit a known helper on the right-hand side. Sixty-five later cases isolate each
+expression entry and cover assignment, branches, loops and typed parameters;
+they cannot borrow inference facts from another public entry. At `63e68f70`,
+Clang/GCC each pass 130 Reference /390 native observations, both strategies,
+refusal and mutation controls. All 22 earlier inference emissions are unchanged.
+This restores definite-expression discovery without inferring an input's entry
+outcome contract from replacement. D31/C30 and Core contracts remain unchanged.
+
 **Definite-context inference correction.** Later peer holdouts exposed valid
 tag-named helpers rejected inside scalar expressions or when returning a
 different named outcome. The repair distinguishes definite expressions from

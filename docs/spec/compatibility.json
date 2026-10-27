@@ -1440,6 +1440,7 @@
     "module_outcome_evidence": "docs/spec/results/surface-module-outcomes.json",
     "module_outcome_corpus": "surface/tests/modules/outcomes/cases.json",
     "module_outcome_holdouts": "surface/tests/modules/outcomes/binding-holdouts.json",
-    "inference_context_evidence": "docs/spec/results/surface-inference-contexts.json"
+    "inference_context_evidence": "docs/spec/results/surface-inference-contexts.json",
+    "inference_assignment_evidence": "docs/spec/results/surface-inference-assignment.json"
   }
 }
