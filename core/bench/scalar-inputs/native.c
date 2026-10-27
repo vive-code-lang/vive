@@ -10,6 +10,7 @@ bool vive_looped(uint64_t input, uint64_t *out);
 bool vive_float_bits(uint64_t input, uint64_t *out);
 bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
 bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
+bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
 
 int main(void) {
     const uint64_t words[] = {0, 1, 2, 3, 7, 8, 1024, UINT64_MAX};
@@ -50,5 +51,11 @@ int main(void) {
             assert(out == (count <= length ? 3 * count : sentinel));
         }
     }
-    puts("24 integer, 5 f32, 7 f64 and 90 windowed native calls passed");
+    uint8_t pixels[] = {38, 39};
+    assert(vive_byte_alias(pixels, 2, 1, &out));
+    assert(out == 1 && pixels[0] == 38 && pixels[1] == 1);
+    out = sentinel;
+    assert(!vive_byte_alias(pixels, 1, 1, &out));
+    assert(out == sentinel && pixels[0] == 38 && pixels[1] == 1);
+    puts("24 integer, 5 f32, 7 f64, 90 windowed and 2 byte-alias native calls passed");
 }
