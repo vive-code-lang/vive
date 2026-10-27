@@ -1,0 +1,845 @@
+input	scope	group	admitted	order	arm	cpu_ns	pid	sibling_total_ticks	sibling_idle_ticks
+packed_bframes.avi	filter	0	1	stock,external,local,previous	stock	12223300	3809787	5	5
+packed_bframes.avi	filter	0	1	stock,external,local,previous	external	9368000	3809794	5	5
+packed_bframes.avi	filter	0	1	stock,external,local,previous	local	10397500	3809797	5	5
+packed_bframes.avi	filter	0	1	stock,external,local,previous	previous	17981700	3809801	5	5
+packed_bframes.avi	filter	1	1	stock,external,previous,local	stock	12684800	3809834	6	6
+packed_bframes.avi	filter	1	1	stock,external,previous,local	external	8934300	3809839	6	6
+packed_bframes.avi	filter	1	1	stock,external,previous,local	previous	18457500	3809843	6	6
+packed_bframes.avi	filter	1	1	stock,external,previous,local	local	8434200	3809853	6	6
+packed_bframes.avi	filter	2	0	stock,local,external,previous	stock	12807400	3809867	6	5
+packed_bframes.avi	filter	2	0	stock,local,external,previous	local	8472000	3809872	6	5
+packed_bframes.avi	filter	2	0	stock,local,external,previous	external	9026500	3809875	6	5
+packed_bframes.avi	filter	2	0	stock,local,external,previous	previous	19354400	3809879	6	5
+packed_bframes.avi	filter	3	1	stock,local,external,previous	stock	12710400	3809902	5	5
+packed_bframes.avi	filter	3	1	stock,local,external,previous	local	8685100	3809907	5	5
+packed_bframes.avi	filter	3	1	stock,local,external,previous	external	8885100	3809910	5	5
+packed_bframes.avi	filter	3	1	stock,local,external,previous	previous	18699500	3809913	5	5
+packed_bframes.avi	filter	4	1	stock,local,previous,external	stock	13525300	3809933	5	5
+packed_bframes.avi	filter	4	1	stock,local,previous,external	local	8245100	3809938	5	5
+packed_bframes.avi	filter	4	1	stock,local,previous,external	previous	17713800	3809943	5	5
+packed_bframes.avi	filter	4	1	stock,local,previous,external	external	8977800	3809950	5	5
+packed_bframes.avi	filter	5	1	stock,previous,external,local	stock	11962400	3809980	5	5
+packed_bframes.avi	filter	5	1	stock,previous,external,local	previous	18465000	3809985	5	5
+packed_bframes.avi	filter	5	1	stock,previous,external,local	external	8301400	3809994	5	5
+packed_bframes.avi	filter	5	1	stock,previous,external,local	local	8186000	3809998	5	5
+packed_bframes.avi	filter	6	1	stock,previous,local,external	stock	13114200	3810021	5	5
+packed_bframes.avi	filter	6	1	stock,previous,local,external	previous	18665600	3810028	5	5
+packed_bframes.avi	filter	6	1	stock,previous,local,external	local	9301600	3810040	5	5
+packed_bframes.avi	filter	6	1	stock,previous,local,external	external	9088300	3810044	5	5
+packed_bframes.avi	filter	7	1	external,stock,local,previous	external	8904800	3810056	5	5
+packed_bframes.avi	filter	7	1	external,stock,local,previous	stock	12845300	3810060	5	5
+packed_bframes.avi	filter	7	1	external,stock,local,previous	local	8180800	3810063	5	5
+packed_bframes.avi	filter	7	1	external,stock,local,previous	previous	18939700	3810066	5	5
+packed_bframes.avi	filter	8	1	external,stock,previous,local	external	8692500	3810079	5	5
+packed_bframes.avi	filter	8	1	external,stock,previous,local	stock	12576900	3810081	5	5
+packed_bframes.avi	filter	8	1	external,stock,previous,local	previous	18732700	3810084	5	5
+packed_bframes.avi	filter	8	1	external,stock,previous,local	local	8705300	3810088	5	5
+packed_bframes.avi	filter	9	1	external,local,stock,previous	external	8900200	3810098	5	5
+packed_bframes.avi	filter	9	1	external,local,stock,previous	local	8438500	3810104	5	5
+packed_bframes.avi	filter	9	1	external,local,stock,previous	stock	12311300	3810107	5	5
+packed_bframes.avi	filter	9	1	external,local,stock,previous	previous	17972100	3810109	5	5
+packed_bframes.avi	filter	10	1	external,local,previous,stock	external	8376000	3810116	5	5
+packed_bframes.avi	filter	10	1	external,local,previous,stock	local	8592800	3810118	5	5
+packed_bframes.avi	filter	10	1	external,local,previous,stock	previous	17827500	3810120	5	5
+packed_bframes.avi	filter	10	1	external,local,previous,stock	stock	12563000	3810122	5	5
+packed_bframes.avi	filter	11	1	external,previous,stock,local	external	8548800	3810126	6	6
+packed_bframes.avi	filter	11	1	external,previous,stock,local	previous	18141600	3810129	6	6
+packed_bframes.avi	filter	11	1	external,previous,stock,local	stock	12848000	3810136	6	6
+packed_bframes.avi	filter	11	1	external,previous,stock,local	local	8583800	3810138	6	6
+packed_bframes.avi	filter	12	1	external,previous,local,stock	external	9241600	3810154	5	5
+packed_bframes.avi	filter	12	1	external,previous,local,stock	previous	18790800	3810155	5	5
+packed_bframes.avi	filter	12	1	external,previous,local,stock	local	8562000	3810157	5	5
+packed_bframes.avi	filter	12	1	external,previous,local,stock	stock	12891300	3810160	5	5
+packed_bframes.avi	filter	13	0	local,stock,external,previous	local	14293200	3810177	8	3
+packed_bframes.avi	filter	13	0	local,stock,external,previous	stock	19138500	3810181	8	3
+packed_bframes.avi	filter	13	0	local,stock,external,previous	external	14464000	3810193	8	3
+packed_bframes.avi	filter	13	0	local,stock,external,previous	previous	18640000	3810197	8	3
+packed_bframes.avi	filter	14	1	local,stock,external,previous	local	8525100	3810230	5	5
+packed_bframes.avi	filter	14	1	local,stock,external,previous	stock	12877700	3810232	5	5
+packed_bframes.avi	filter	14	1	local,stock,external,previous	external	8799400	3810236	5	5
+packed_bframes.avi	filter	14	1	local,stock,external,previous	previous	18764600	3810241	5	5
+packed_bframes.avi	filter	15	1	local,stock,previous,external	local	8430000	3810260	5	5
+packed_bframes.avi	filter	15	1	local,stock,previous,external	stock	12924300	3810264	5	5
+packed_bframes.avi	filter	15	1	local,stock,previous,external	previous	18843200	3810275	5	5
+packed_bframes.avi	filter	15	1	local,stock,previous,external	external	9034900	3810290	5	5
+packed_bframes.avi	filter	16	1	local,external,stock,previous	local	8628900	3810310	5	5
+packed_bframes.avi	filter	16	1	local,external,stock,previous	external	8868300	3810313	5	5
+packed_bframes.avi	filter	16	1	local,external,stock,previous	stock	12851900	3810316	5	5
+packed_bframes.avi	filter	16	1	local,external,stock,previous	previous	18684400	3810321	5	5
+packed_bframes.avi	filter	17	1	local,external,previous,stock	local	9574500	3810344	5	5
+packed_bframes.avi	filter	17	1	local,external,previous,stock	external	9396900	3810354	5	5
+packed_bframes.avi	filter	17	1	local,external,previous,stock	previous	19064200	3810360	5	5
+packed_bframes.avi	filter	17	1	local,external,previous,stock	stock	13703300	3810374	5	5
+packed_bframes.avi	filter	18	1	local,previous,stock,external	local	8534000	3810418	5	5
+packed_bframes.avi	filter	18	1	local,previous,stock,external	previous	18914500	3810423	5	5
+packed_bframes.avi	filter	18	1	local,previous,stock,external	stock	12759700	3810439	5	5
+packed_bframes.avi	filter	18	1	local,previous,stock,external	external	9006800	3810448	5	5
+packed_bframes.avi	filter	19	1	local,previous,external,stock	local	9532600	3810475	6	6
+packed_bframes.avi	filter	19	1	local,previous,external,stock	previous	18738000	3810484	6	6
+packed_bframes.avi	filter	19	1	local,previous,external,stock	external	8779700	3810495	6	6
+packed_bframes.avi	filter	19	1	local,previous,external,stock	stock	13154000	3810506	6	6
+packed_bframes.avi	filter	20	1	previous,stock,external,local	previous	19489200	3810521	5	5
+packed_bframes.avi	filter	20	1	previous,stock,external,local	stock	12910400	3810528	5	5
+packed_bframes.avi	filter	20	1	previous,stock,external,local	external	8995300	3810529	5	5
+packed_bframes.avi	filter	20	1	previous,stock,external,local	local	8510100	3810530	5	5
+packed_bframes.avi	filter	21	1	previous,stock,local,external	previous	19051400	3810534	5	5
+packed_bframes.avi	filter	21	1	previous,stock,local,external	stock	12956000	3810535	5	5
+packed_bframes.avi	filter	21	1	previous,stock,local,external	local	8326200	3810539	5	5
+packed_bframes.avi	filter	21	1	previous,stock,local,external	external	10092700	3810545	5	5
+packed_bframes.avi	filter	22	1	previous,external,stock,local	previous	18770400	3810554	5	5
+packed_bframes.avi	filter	22	1	previous,external,stock,local	external	8998100	3810555	5	5
+packed_bframes.avi	filter	22	1	previous,external,stock,local	stock	12802200	3810558	5	5
+packed_bframes.avi	filter	22	1	previous,external,stock,local	local	8595200	3810559	5	5
+packed_bframes.avi	filter	23	1	previous,external,local,stock	previous	18694800	3810570	5	5
+packed_bframes.avi	filter	23	1	previous,external,local,stock	external	8975000	3810572	5	5
+packed_bframes.avi	filter	23	1	previous,external,local,stock	local	8439500	3810574	5	5
+packed_bframes.avi	filter	23	1	previous,external,local,stock	stock	13425700	3810575	5	5
+packed_bframes.avi	filter	24	1	previous,local,stock,external	previous	18603900	3810587	5	5
+packed_bframes.avi	filter	24	1	previous,local,stock,external	local	8536700	3810595	5	5
+packed_bframes.avi	filter	24	1	previous,local,stock,external	stock	12794700	3810692	5	5
+packed_bframes.avi	filter	24	1	previous,local,stock,external	external	9201100	3810701	5	5
+packed_bframes.avi	filter	25	0	previous,local,external,stock	previous	17978200	3810707	6	5
+packed_bframes.avi	filter	25	0	previous,local,external,stock	local	9276300	3810710	6	5
+packed_bframes.avi	filter	25	0	previous,local,external,stock	external	8674100	3810713	6	5
+packed_bframes.avi	filter	25	0	previous,local,external,stock	stock	12670700	3810718	6	5
+packed_bframes.avi	filter	26	1	previous,local,external,stock	previous	18385900	3810744	5	5
+packed_bframes.avi	filter	26	1	previous,local,external,stock	local	8012300	3810752	5	5
+packed_bframes.avi	filter	26	1	previous,local,external,stock	external	8297200	3810756	5	5
+packed_bframes.avi	filter	26	1	previous,local,external,stock	stock	13266200	3810761	5	5
+packed_bframes.avi	filter	27	1	stock,external,local,previous	stock	11225800	3810775	5	5
+packed_bframes.avi	filter	27	1	stock,external,local,previous	external	7499900	3810777	5	5
+packed_bframes.avi	filter	27	1	stock,external,local,previous	local	7406900	3810780	5	5
+packed_bframes.avi	filter	27	1	stock,external,local,previous	previous	18024500	3810783	5	5
+packed_bframes.avi	filter	28	1	stock,external,previous,local	stock	11948400	3810792	5	5
+packed_bframes.avi	filter	28	1	stock,external,previous,local	external	8929800	3810793	5	5
+packed_bframes.avi	filter	28	1	stock,external,previous,local	previous	17796700	3810795	5	5
+packed_bframes.avi	filter	28	1	stock,external,previous,local	local	9105300	3810798	5	5
+packed_bframes.avi	filter	29	1	stock,local,external,previous	stock	12228400	3810824	5	5
+packed_bframes.avi	filter	29	1	stock,local,external,previous	local	8000800	3810826	5	5
+packed_bframes.avi	filter	29	1	stock,local,external,previous	external	8350500	3810832	5	5
+packed_bframes.avi	filter	29	1	stock,local,external,previous	previous	18122800	3810835	5	5
+packed_bframes.avi	filter	30	1	stock,local,previous,external	stock	12580000	3810864	5	5
+packed_bframes.avi	filter	30	1	stock,local,previous,external	local	8680000	3810867	5	5
+packed_bframes.avi	filter	30	1	stock,local,previous,external	previous	17630100	3810873	5	5
+packed_bframes.avi	filter	30	1	stock,local,previous,external	external	7959700	3810877	5	5
+packed_bframes.avi	filter	31	1	stock,previous,external,local	stock	12634800	3810884	5	5
+packed_bframes.avi	filter	31	1	stock,previous,external,local	previous	18235400	3810886	5	5
+packed_bframes.avi	filter	31	1	stock,previous,external,local	external	8633700	3810887	5	5
+packed_bframes.avi	filter	31	1	stock,previous,external,local	local	8324600	3810888	5	5
+packed_bframes.avi	filter	32	1	stock,previous,local,external	stock	12588300	3810895	5	5
+packed_bframes.avi	filter	32	1	stock,previous,local,external	previous	18364400	3810896	5	5
+packed_bframes.avi	filter	32	1	stock,previous,local,external	local	8387800	3810897	5	5
+packed_bframes.avi	filter	32	1	stock,previous,local,external	external	8871300	3810899	5	5
+packed_bframes.avi	filter	33	1	external,stock,local,previous	external	8619800	3810938	5	5
+packed_bframes.avi	filter	33	1	external,stock,local,previous	stock	12378800	3810947	5	5
+packed_bframes.avi	filter	33	1	external,stock,local,previous	local	8598000	3810960	5	5
+packed_bframes.avi	filter	33	1	external,stock,local,previous	previous	18649000	3810968	5	5
+packed_bframes.avi	filter	34	1	external,stock,previous,local	external	9181900	3811021	5	5
+packed_bframes.avi	filter	34	1	external,stock,previous,local	stock	12850900	3811029	5	5
+packed_bframes.avi	filter	34	1	external,stock,previous,local	previous	18708500	3811033	5	5
+packed_bframes.avi	filter	34	1	external,stock,previous,local	local	8498200	3811038	5	5
+packed_bframes.avi	filter	35	1	external,local,stock,previous	external	9093800	3811049	6	6
+packed_bframes.avi	filter	35	1	external,local,stock,previous	local	8610800	3811051	6	6
+packed_bframes.avi	filter	35	1	external,local,stock,previous	stock	12903100	3811055	6	6
+packed_bframes.avi	filter	35	1	external,local,stock,previous	previous	18784900	3811061	6	6
+packed_bframes.avi	filter	36	0	external,local,previous,stock	external	9803300	3811083	6	5
+packed_bframes.avi	filter	36	0	external,local,previous,stock	local	8596800	3811092	6	5
+packed_bframes.avi	filter	36	0	external,local,previous,stock	previous	19354300	3811093	6	5
+packed_bframes.avi	filter	36	0	external,local,previous,stock	stock	13043400	3811098	6	5
+packed_bframes.avi	filter	37	1	external,local,previous,stock	external	8964900	3811108	4	4
+packed_bframes.avi	filter	37	1	external,local,previous,stock	local	8470300	3811110	4	4
+packed_bframes.avi	filter	37	1	external,local,previous,stock	previous	19869000	3811115	4	4
+packed_bframes.avi	filter	37	1	external,local,previous,stock	stock	12105300	3811120	4	4
+packed_bframes.avi	filter	38	1	external,previous,stock,local	external	9077600	3811150	6	6
+packed_bframes.avi	filter	38	1	external,previous,stock,local	previous	18719600	3811162	6	6
+packed_bframes.avi	filter	38	1	external,previous,stock,local	stock	12729000	3811178	6	6
+packed_bframes.avi	filter	38	1	external,previous,stock,local	local	8541900	3811184	6	6
+packed_bframes.avi	filter	39	1	external,previous,local,stock	external	9009900	3811197	5	5
+packed_bframes.avi	filter	39	1	external,previous,local,stock	previous	18693500	3811199	5	5
+packed_bframes.avi	filter	39	1	external,previous,local,stock	local	8622400	3811206	5	5
+packed_bframes.avi	filter	39	1	external,previous,local,stock	stock	13588100	3811207	5	5
+packed_bframes.avi	filter	40	1	local,stock,external,previous	local	8709500	3811228	5	5
+packed_bframes.avi	filter	40	1	local,stock,external,previous	stock	12999600	3811230	5	5
+packed_bframes.avi	filter	40	1	local,stock,external,previous	external	8690700	3811237	5	5
+packed_bframes.avi	filter	40	1	local,stock,external,previous	previous	18765800	3811244	5	5
+packed_bframes.avi	filter	41	1	local,stock,previous,external	local	8657500	3811257	5	5
+packed_bframes.avi	filter	41	1	local,stock,previous,external	stock	12706700	3811268	5	5
+packed_bframes.avi	filter	41	1	local,stock,previous,external	previous	18738700	3811278	5	5
+packed_bframes.avi	filter	41	1	local,stock,previous,external	external	8715900	3811286	5	5
+packed_bframes.avi	filter	42	1	local,external,stock,previous	local	8493200	3811315	5	5
+packed_bframes.avi	filter	42	1	local,external,stock,previous	external	8810200	3811316	5	5
+packed_bframes.avi	filter	42	1	local,external,stock,previous	stock	12994800	3811322	5	5
+packed_bframes.avi	filter	42	1	local,external,stock,previous	previous	19550800	3811334	5	5
+packed_bframes.avi	filter	43	0	local,external,previous,stock	local	8459900	3811354	6	5
+packed_bframes.avi	filter	43	0	local,external,previous,stock	external	9042200	3811360	6	5
+packed_bframes.avi	filter	43	0	local,external,previous,stock	previous	20315400	3811361	6	5
+packed_bframes.avi	filter	43	0	local,external,previous,stock	stock	12836800	3811364	6	5
+packed_bframes.avi	filter	44	1	local,external,previous,stock	local	8260900	3811398	5	5
+packed_bframes.avi	filter	44	1	local,external,previous,stock	external	9298000	3811400	5	5
+packed_bframes.avi	filter	44	1	local,external,previous,stock	previous	18621700	3811407	5	5
+packed_bframes.avi	filter	44	1	local,external,previous,stock	stock	12362200	3811430	5	5
+packed_bframes.avi	filter	45	1	local,previous,stock,external	local	8101700	3811446	5	5
+packed_bframes.avi	filter	45	1	local,previous,stock,external	previous	18012800	3811453	5	5
+packed_bframes.avi	filter	45	1	local,previous,stock,external	stock	12638400	3811457	5	5
+packed_bframes.avi	filter	45	1	local,previous,stock,external	external	8867400	3811465	5	5
+packed_bframes.avi	filter	46	1	local,previous,external,stock	local	8481600	3811485	5	5
+packed_bframes.avi	filter	46	1	local,previous,external,stock	previous	19498800	3811490	5	5
+packed_bframes.avi	filter	46	1	local,previous,external,stock	external	9044200	3811500	5	5
+packed_bframes.avi	filter	46	1	local,previous,external,stock	stock	12770900	3811503	5	5
+packed_bframes.avi	filter	47	1	previous,stock,external,local	previous	18720300	3811524	6	6
+packed_bframes.avi	filter	47	1	previous,stock,external,local	stock	12926900	3811530	6	6
+packed_bframes.avi	filter	47	1	previous,stock,external,local	external	9047200	3811534	6	6
+packed_bframes.avi	filter	47	1	previous,stock,external,local	local	8544200	3811544	6	6
+packed_bframes.avi	filter	48	1	previous,stock,local,external	previous	18724900	3811566	5	5
+packed_bframes.avi	filter	48	1	previous,stock,local,external	stock	13468800	3811572	5	5
+packed_bframes.avi	filter	48	1	previous,stock,local,external	local	9639700	3811578	5	5
+packed_bframes.avi	filter	48	1	previous,stock,local,external	external	8555300	3811580	5	5
+packed_bframes.avi	filter	49	1	previous,external,stock,local	previous	18043600	3811601	5	5
+packed_bframes.avi	filter	49	1	previous,external,stock,local	external	8470800	3811608	5	5
+packed_bframes.avi	filter	49	1	previous,external,stock,local	stock	12383100	3811612	5	5
+packed_bframes.avi	filter	49	1	previous,external,stock,local	local	8146400	3811621	5	5
+packed_bframes.avi	filter	50	1	previous,external,local,stock	previous	18028900	3811639	5	5
+packed_bframes.avi	filter	50	1	previous,external,local,stock	external	8394400	3811647	5	5
+packed_bframes.avi	filter	50	1	previous,external,local,stock	local	8630600	3811652	5	5
+packed_bframes.avi	filter	50	1	previous,external,local,stock	stock	12707700	3811654	5	5
+packed_bframes.avi	filter	51	0	previous,local,stock,external	previous	18986000	3811697	6	5
+packed_bframes.avi	filter	51	0	previous,local,stock,external	local	8663600	3811703	6	5
+packed_bframes.avi	filter	51	0	previous,local,stock,external	stock	12898700	3811708	6	5
+packed_bframes.avi	filter	51	0	previous,local,stock,external	external	9601500	3811715	6	5
+packed_bframes.avi	filter	52	1	previous,local,stock,external	previous	18764300	3811741	5	5
+packed_bframes.avi	filter	52	1	previous,local,stock,external	local	8938900	3811757	5	5
+packed_bframes.avi	filter	52	1	previous,local,stock,external	stock	12901700	3811762	5	5
+packed_bframes.avi	filter	52	1	previous,local,stock,external	external	9433200	3811766	5	5
+packed_bframes.avi	filter	53	1	previous,local,external,stock	previous	18683800	3811805	5	5
+packed_bframes.avi	filter	53	1	previous,local,external,stock	local	8613100	3811816	5	5
+packed_bframes.avi	filter	53	1	previous,local,external,stock	external	8815400	3811819	5	5
+packed_bframes.avi	filter	53	1	previous,local,external,stock	stock	13085400	3811824	5	5
+packed_bframes.avi	ffmpeg	0	1	stock,external,local,previous	stock	10351000		4	4
+packed_bframes.avi	ffmpeg	0	1	stock,external,local,previous	external	10227000		4	4
+packed_bframes.avi	ffmpeg	0	1	stock,external,local,previous	local	10147000		4	4
+packed_bframes.avi	ffmpeg	0	1	stock,external,local,previous	previous	9933000		4	4
+packed_bframes.avi	ffmpeg	1	1	stock,external,previous,local	stock	9713000		4	4
+packed_bframes.avi	ffmpeg	1	1	stock,external,previous,local	external	9714000		4	4
+packed_bframes.avi	ffmpeg	1	1	stock,external,previous,local	previous	9811000		4	4
+packed_bframes.avi	ffmpeg	1	1	stock,external,previous,local	local	10047000		4	4
+packed_bframes.avi	ffmpeg	2	1	stock,local,external,previous	stock	10078000		4	4
+packed_bframes.avi	ffmpeg	2	1	stock,local,external,previous	local	10002000		4	4
+packed_bframes.avi	ffmpeg	2	1	stock,local,external,previous	external	10265000		4	4
+packed_bframes.avi	ffmpeg	2	1	stock,local,external,previous	previous	10034000		4	4
+packed_bframes.avi	ffmpeg	3	1	stock,local,previous,external	stock	10345000		5	5
+packed_bframes.avi	ffmpeg	3	1	stock,local,previous,external	local	10476000		5	5
+packed_bframes.avi	ffmpeg	3	1	stock,local,previous,external	previous	9720000		5	5
+packed_bframes.avi	ffmpeg	3	1	stock,local,previous,external	external	9991000		5	5
+packed_bframes.avi	ffmpeg	4	1	stock,previous,external,local	stock	9641000		4	4
+packed_bframes.avi	ffmpeg	4	1	stock,previous,external,local	previous	9970000		4	4
+packed_bframes.avi	ffmpeg	4	1	stock,previous,external,local	external	9189000		4	4
+packed_bframes.avi	ffmpeg	4	1	stock,previous,external,local	local	10412000		4	4
+packed_bframes.avi	ffmpeg	5	1	stock,previous,local,external	stock	9637000		4	4
+packed_bframes.avi	ffmpeg	5	1	stock,previous,local,external	previous	9432000		4	4
+packed_bframes.avi	ffmpeg	5	1	stock,previous,local,external	local	9202000		4	4
+packed_bframes.avi	ffmpeg	5	1	stock,previous,local,external	external	10052000		4	4
+packed_bframes.avi	ffmpeg	6	1	external,stock,local,previous	external	9773000		4	4
+packed_bframes.avi	ffmpeg	6	1	external,stock,local,previous	stock	10689000		4	4
+packed_bframes.avi	ffmpeg	6	1	external,stock,local,previous	local	9900000		4	4
+packed_bframes.avi	ffmpeg	6	1	external,stock,local,previous	previous	10028000		4	4
+packed_bframes.avi	ffmpeg	7	1	external,stock,previous,local	external	10165000		4	4
+packed_bframes.avi	ffmpeg	7	1	external,stock,previous,local	stock	10151000		4	4
+packed_bframes.avi	ffmpeg	7	1	external,stock,previous,local	previous	9719000		4	4
+packed_bframes.avi	ffmpeg	7	1	external,stock,previous,local	local	10205000		4	4
+packed_bframes.avi	ffmpeg	8	1	external,local,stock,previous	external	10145000		4	4
+packed_bframes.avi	ffmpeg	8	1	external,local,stock,previous	local	9727000		4	4
+packed_bframes.avi	ffmpeg	8	1	external,local,stock,previous	stock	9705000		4	4
+packed_bframes.avi	ffmpeg	8	1	external,local,stock,previous	previous	10068000		4	4
+packed_bframes.avi	ffmpeg	9	1	external,local,previous,stock	external	9541000		4	4
+packed_bframes.avi	ffmpeg	9	1	external,local,previous,stock	local	9150000		4	4
+packed_bframes.avi	ffmpeg	9	1	external,local,previous,stock	previous	9692000		4	4
+packed_bframes.avi	ffmpeg	9	1	external,local,previous,stock	stock	10267000		4	4
+packed_bframes.avi	ffmpeg	10	0	external,previous,stock,local	external	10520000		6	5
+packed_bframes.avi	ffmpeg	10	0	external,previous,stock,local	previous	9966000		6	5
+packed_bframes.avi	ffmpeg	10	0	external,previous,stock,local	stock	9744000		6	5
+packed_bframes.avi	ffmpeg	10	0	external,previous,stock,local	local	10232000		6	5
+packed_bframes.avi	ffmpeg	11	1	external,previous,stock,local	external	9985000		5	5
+packed_bframes.avi	ffmpeg	11	1	external,previous,stock,local	previous	10002000		5	5
+packed_bframes.avi	ffmpeg	11	1	external,previous,stock,local	stock	9874000		5	5
+packed_bframes.avi	ffmpeg	11	1	external,previous,stock,local	local	9792000		5	5
+packed_bframes.avi	ffmpeg	12	1	external,previous,local,stock	external	9743000		4	4
+packed_bframes.avi	ffmpeg	12	1	external,previous,local,stock	previous	10083000		4	4
+packed_bframes.avi	ffmpeg	12	1	external,previous,local,stock	local	9742000		4	4
+packed_bframes.avi	ffmpeg	12	1	external,previous,local,stock	stock	10509000		4	4
+packed_bframes.avi	ffmpeg	13	1	local,stock,external,previous	local	9927000		4	4
+packed_bframes.avi	ffmpeg	13	1	local,stock,external,previous	stock	9816000		4	4
+packed_bframes.avi	ffmpeg	13	1	local,stock,external,previous	external	9950000		4	4
+packed_bframes.avi	ffmpeg	13	1	local,stock,external,previous	previous	9898000		4	4
+packed_bframes.avi	ffmpeg	14	1	local,stock,previous,external	local	9617000		4	4
+packed_bframes.avi	ffmpeg	14	1	local,stock,previous,external	stock	9431000		4	4
+packed_bframes.avi	ffmpeg	14	1	local,stock,previous,external	previous	9010000		4	4
+packed_bframes.avi	ffmpeg	14	1	local,stock,previous,external	external	9883000		4	4
+packed_bframes.avi	ffmpeg	15	0	local,external,stock,previous	local	12760000		3	2
+packed_bframes.avi	ffmpeg	15	0	local,external,stock,previous	external	12040000		3	2
+packed_bframes.avi	ffmpeg	15	0	local,external,stock,previous	stock	9748000		3	2
+packed_bframes.avi	ffmpeg	15	0	local,external,stock,previous	previous	9811000		3	2
+packed_bframes.avi	ffmpeg	16	1	local,external,stock,previous	local	9619000		7	7
+packed_bframes.avi	ffmpeg	16	1	local,external,stock,previous	external	9972000		7	7
+packed_bframes.avi	ffmpeg	16	1	local,external,stock,previous	stock	9337000		7	7
+packed_bframes.avi	ffmpeg	16	1	local,external,stock,previous	previous	9505000		7	7
+packed_bframes.avi	ffmpeg	17	1	local,external,previous,stock	local	9719000		4	4
+packed_bframes.avi	ffmpeg	17	1	local,external,previous,stock	external	9876000		4	4
+packed_bframes.avi	ffmpeg	17	1	local,external,previous,stock	previous	9828000		4	4
+packed_bframes.avi	ffmpeg	17	1	local,external,previous,stock	stock	9622000		4	4
+packed_bframes.avi	ffmpeg	18	1	local,previous,stock,external	local	9270000		4	4
+packed_bframes.avi	ffmpeg	18	1	local,previous,stock,external	previous	9669000		4	4
+packed_bframes.avi	ffmpeg	18	1	local,previous,stock,external	stock	9376000		4	4
+packed_bframes.avi	ffmpeg	18	1	local,previous,stock,external	external	10892000		4	4
+packed_bframes.avi	ffmpeg	19	1	local,previous,external,stock	local	9634000		4	4
+packed_bframes.avi	ffmpeg	19	1	local,previous,external,stock	previous	9427000		4	4
+packed_bframes.avi	ffmpeg	19	1	local,previous,external,stock	external	9609000		4	4
+packed_bframes.avi	ffmpeg	19	1	local,previous,external,stock	stock	9668000		4	4
+packed_bframes.avi	ffmpeg	20	1	previous,stock,external,local	previous	9790000		5	5
+packed_bframes.avi	ffmpeg	20	1	previous,stock,external,local	stock	9609000		5	5
+packed_bframes.avi	ffmpeg	20	1	previous,stock,external,local	external	9483000		5	5
+packed_bframes.avi	ffmpeg	20	1	previous,stock,external,local	local	9531000		5	5
+packed_bframes.avi	ffmpeg	21	1	previous,stock,local,external	previous	9713000		4	4
+packed_bframes.avi	ffmpeg	21	1	previous,stock,local,external	stock	9767000		4	4
+packed_bframes.avi	ffmpeg	21	1	previous,stock,local,external	local	9606000		4	4
+packed_bframes.avi	ffmpeg	21	1	previous,stock,local,external	external	9278000		4	4
+packed_bframes.avi	ffmpeg	22	1	previous,external,stock,local	previous	9497000		4	4
+packed_bframes.avi	ffmpeg	22	1	previous,external,stock,local	external	9494000		4	4
+packed_bframes.avi	ffmpeg	22	1	previous,external,stock,local	stock	9692000		4	4
+packed_bframes.avi	ffmpeg	22	1	previous,external,stock,local	local	9643000		4	4
+packed_bframes.avi	ffmpeg	23	1	previous,external,local,stock	previous	9236000		4	4
+packed_bframes.avi	ffmpeg	23	1	previous,external,local,stock	external	9702000		4	4
+packed_bframes.avi	ffmpeg	23	1	previous,external,local,stock	local	9233000		4	4
+packed_bframes.avi	ffmpeg	23	1	previous,external,local,stock	stock	9612000		4	4
+packed_bframes.avi	ffmpeg	24	1	previous,local,stock,external	previous	9829000		4	4
+packed_bframes.avi	ffmpeg	24	1	previous,local,stock,external	local	9262000		4	4
+packed_bframes.avi	ffmpeg	24	1	previous,local,stock,external	stock	9309000		4	4
+packed_bframes.avi	ffmpeg	24	1	previous,local,stock,external	external	9643000		4	4
+packed_bframes.avi	ffmpeg	25	1	previous,local,external,stock	previous	10540000		4	4
+packed_bframes.avi	ffmpeg	25	1	previous,local,external,stock	local	9896000		4	4
+packed_bframes.avi	ffmpeg	25	1	previous,local,external,stock	external	9626000		4	4
+packed_bframes.avi	ffmpeg	25	1	previous,local,external,stock	stock	9726000		4	4
+packed_bframes.avi	ffmpeg	26	0	stock,external,local,previous	stock	9871000		5	4
+packed_bframes.avi	ffmpeg	26	0	stock,external,local,previous	external	10017000		5	4
+packed_bframes.avi	ffmpeg	26	0	stock,external,local,previous	local	11134000		5	4
+packed_bframes.avi	ffmpeg	26	0	stock,external,local,previous	previous	10621000		5	4
+packed_bframes.avi	ffmpeg	27	1	stock,external,local,previous	stock	9488000		4	4
+packed_bframes.avi	ffmpeg	27	1	stock,external,local,previous	external	9834000		4	4
+packed_bframes.avi	ffmpeg	27	1	stock,external,local,previous	local	9756000		4	4
+packed_bframes.avi	ffmpeg	27	1	stock,external,local,previous	previous	9643000		4	4
+packed_bframes.avi	ffmpeg	28	1	stock,external,previous,local	stock	9691000		4	4
+packed_bframes.avi	ffmpeg	28	1	stock,external,previous,local	external	9676000		4	4
+packed_bframes.avi	ffmpeg	28	1	stock,external,previous,local	previous	9573000		4	4
+packed_bframes.avi	ffmpeg	28	1	stock,external,previous,local	local	9818000		4	4
+packed_bframes.avi	ffmpeg	29	1	stock,local,external,previous	stock	9861000		4	4
+packed_bframes.avi	ffmpeg	29	1	stock,local,external,previous	local	9624000		4	4
+packed_bframes.avi	ffmpeg	29	1	stock,local,external,previous	external	9681000		4	4
+packed_bframes.avi	ffmpeg	29	1	stock,local,external,previous	previous	9642000		4	4
+packed_bframes.avi	ffmpeg	30	1	stock,local,previous,external	stock	9460000		4	4
+packed_bframes.avi	ffmpeg	30	1	stock,local,previous,external	local	9514000		4	4
+packed_bframes.avi	ffmpeg	30	1	stock,local,previous,external	previous	9889000		4	4
+packed_bframes.avi	ffmpeg	30	1	stock,local,previous,external	external	9617000		4	4
+packed_bframes.avi	ffmpeg	31	1	stock,previous,external,local	stock	10457000		4	4
+packed_bframes.avi	ffmpeg	31	1	stock,previous,external,local	previous	9818000		4	4
+packed_bframes.avi	ffmpeg	31	1	stock,previous,external,local	external	9861000		4	4
+packed_bframes.avi	ffmpeg	31	1	stock,previous,external,local	local	9645000		4	4
+packed_bframes.avi	ffmpeg	32	1	stock,previous,local,external	stock	9102000		5	5
+packed_bframes.avi	ffmpeg	32	1	stock,previous,local,external	previous	9776000		5	5
+packed_bframes.avi	ffmpeg	32	1	stock,previous,local,external	local	9607000		5	5
+packed_bframes.avi	ffmpeg	32	1	stock,previous,local,external	external	9684000		5	5
+packed_bframes.avi	ffmpeg	33	1	external,stock,local,previous	external	9305000		4	4
+packed_bframes.avi	ffmpeg	33	1	external,stock,local,previous	stock	9053000		4	4
+packed_bframes.avi	ffmpeg	33	1	external,stock,local,previous	local	9235000		4	4
+packed_bframes.avi	ffmpeg	33	1	external,stock,local,previous	previous	9745000		4	4
+packed_bframes.avi	ffmpeg	34	1	external,stock,previous,local	external	9635000		4	4
+packed_bframes.avi	ffmpeg	34	1	external,stock,previous,local	stock	9691000		4	4
+packed_bframes.avi	ffmpeg	34	1	external,stock,previous,local	previous	9545000		4	4
+packed_bframes.avi	ffmpeg	34	1	external,stock,previous,local	local	9665000		4	4
+packed_bframes.avi	ffmpeg	35	1	external,local,stock,previous	external	10315000		4	4
+packed_bframes.avi	ffmpeg	35	1	external,local,stock,previous	local	9949000		4	4
+packed_bframes.avi	ffmpeg	35	1	external,local,stock,previous	stock	9845000		4	4
+packed_bframes.avi	ffmpeg	35	1	external,local,stock,previous	previous	9320000		4	4
+packed_bframes.avi	ffmpeg	36	1	external,local,previous,stock	external	10056000		5	5
+packed_bframes.avi	ffmpeg	36	1	external,local,previous,stock	local	10131000		5	5
+packed_bframes.avi	ffmpeg	36	1	external,local,previous,stock	previous	10035000		5	5
+packed_bframes.avi	ffmpeg	36	1	external,local,previous,stock	stock	10007000		5	5
+packed_bframes.avi	ffmpeg	37	1	external,previous,stock,local	external	10820000		5	5
+packed_bframes.avi	ffmpeg	37	1	external,previous,stock,local	previous	10123000		5	5
+packed_bframes.avi	ffmpeg	37	1	external,previous,stock,local	stock	10555000		5	5
+packed_bframes.avi	ffmpeg	37	1	external,previous,stock,local	local	10156000		5	5
+packed_bframes.avi	ffmpeg	38	1	external,previous,local,stock	external	10612000		4	4
+packed_bframes.avi	ffmpeg	38	1	external,previous,local,stock	previous	11560000		4	4
+packed_bframes.avi	ffmpeg	38	1	external,previous,local,stock	local	10152000		4	4
+packed_bframes.avi	ffmpeg	38	1	external,previous,local,stock	stock	10480000		4	4
+packed_bframes.avi	ffmpeg	39	1	local,stock,external,previous	local	10054000		4	4
+packed_bframes.avi	ffmpeg	39	1	local,stock,external,previous	stock	10624000		4	4
+packed_bframes.avi	ffmpeg	39	1	local,stock,external,previous	external	10013000		4	4
+packed_bframes.avi	ffmpeg	39	1	local,stock,external,previous	previous	10648000		4	4
+packed_bframes.avi	ffmpeg	40	1	local,stock,previous,external	local	10939000		4	4
+packed_bframes.avi	ffmpeg	40	1	local,stock,previous,external	stock	10119000		4	4
+packed_bframes.avi	ffmpeg	40	1	local,stock,previous,external	previous	10207000		4	4
+packed_bframes.avi	ffmpeg	40	1	local,stock,previous,external	external	10216000		4	4
+packed_bframes.avi	ffmpeg	41	0	local,external,stock,previous	local	10464000		5	4
+packed_bframes.avi	ffmpeg	41	0	local,external,stock,previous	external	10383000		5	4
+packed_bframes.avi	ffmpeg	41	0	local,external,stock,previous	stock	10731000		5	4
+packed_bframes.avi	ffmpeg	41	0	local,external,stock,previous	previous	11169000		5	4
+packed_bframes.avi	ffmpeg	42	1	local,external,stock,previous	local	10878000		4	4
+packed_bframes.avi	ffmpeg	42	1	local,external,stock,previous	external	11105000		4	4
+packed_bframes.avi	ffmpeg	42	1	local,external,stock,previous	stock	10410000		4	4
+packed_bframes.avi	ffmpeg	42	1	local,external,stock,previous	previous	10128000		4	4
+packed_bframes.avi	ffmpeg	43	1	local,external,previous,stock	local	9942000		5	5
+packed_bframes.avi	ffmpeg	43	1	local,external,previous,stock	external	10193000		5	5
+packed_bframes.avi	ffmpeg	43	1	local,external,previous,stock	previous	10047000		5	5
+packed_bframes.avi	ffmpeg	43	1	local,external,previous,stock	stock	10055000		5	5
+packed_bframes.avi	ffmpeg	44	0	local,previous,stock,external	local	10306000		5	3
+packed_bframes.avi	ffmpeg	44	0	local,previous,stock,external	previous	13201000		5	3
+packed_bframes.avi	ffmpeg	44	0	local,previous,stock,external	stock	11199000		5	3
+packed_bframes.avi	ffmpeg	44	0	local,previous,stock,external	external	10153000		5	3
+packed_bframes.avi	ffmpeg	45	1	local,previous,stock,external	local	9859000		5	5
+packed_bframes.avi	ffmpeg	45	1	local,previous,stock,external	previous	10087000		5	5
+packed_bframes.avi	ffmpeg	45	1	local,previous,stock,external	stock	9830000		5	5
+packed_bframes.avi	ffmpeg	45	1	local,previous,stock,external	external	10689000		5	5
+packed_bframes.avi	ffmpeg	46	1	local,previous,external,stock	local	10129000		4	4
+packed_bframes.avi	ffmpeg	46	1	local,previous,external,stock	previous	10030000		4	4
+packed_bframes.avi	ffmpeg	46	1	local,previous,external,stock	external	10157000		4	4
+packed_bframes.avi	ffmpeg	46	1	local,previous,external,stock	stock	10396000		4	4
+packed_bframes.avi	ffmpeg	47	1	previous,stock,external,local	previous	10844000		4	4
+packed_bframes.avi	ffmpeg	47	1	previous,stock,external,local	stock	10767000		4	4
+packed_bframes.avi	ffmpeg	47	1	previous,stock,external,local	external	10676000		4	4
+packed_bframes.avi	ffmpeg	47	1	previous,stock,external,local	local	10333000		4	4
+packed_bframes.avi	ffmpeg	48	1	previous,stock,local,external	previous	11383000		4	4
+packed_bframes.avi	ffmpeg	48	1	previous,stock,local,external	stock	10437000		4	4
+packed_bframes.avi	ffmpeg	48	1	previous,stock,local,external	local	10266000		4	4
+packed_bframes.avi	ffmpeg	48	1	previous,stock,local,external	external	10296000		4	4
+packed_bframes.avi	ffmpeg	49	1	previous,external,stock,local	previous	10520000		4	4
+packed_bframes.avi	ffmpeg	49	1	previous,external,stock,local	external	10391000		4	4
+packed_bframes.avi	ffmpeg	49	1	previous,external,stock,local	stock	10471000		4	4
+packed_bframes.avi	ffmpeg	49	1	previous,external,stock,local	local	11033000		4	4
+packed_bframes.avi	ffmpeg	50	1	previous,external,local,stock	previous	10153000		5	5
+packed_bframes.avi	ffmpeg	50	1	previous,external,local,stock	external	10980000		5	5
+packed_bframes.avi	ffmpeg	50	1	previous,external,local,stock	local	10112000		5	5
+packed_bframes.avi	ffmpeg	50	1	previous,external,local,stock	stock	10864000		5	5
+packed_bframes.avi	ffmpeg	51	1	previous,local,stock,external	previous	10453000		4	4
+packed_bframes.avi	ffmpeg	51	1	previous,local,stock,external	local	9914000		4	4
+packed_bframes.avi	ffmpeg	51	1	previous,local,stock,external	stock	9943000		4	4
+packed_bframes.avi	ffmpeg	51	1	previous,local,stock,external	external	10150000		4	4
+packed_bframes.avi	ffmpeg	52	1	previous,local,external,stock	previous	10428000		5	5
+packed_bframes.avi	ffmpeg	52	1	previous,local,external,stock	local	10750000		5	5
+packed_bframes.avi	ffmpeg	52	1	previous,local,external,stock	external	11080000		5	5
+packed_bframes.avi	ffmpeg	52	1	previous,local,external,stock	stock	10890000		5	5
+demo.m4v	filter	0	0	stock,external,local,previous	stock	10079000	3817798	6	5
+demo.m4v	filter	0	0	stock,external,local,previous	external	8238900	3817808	6	5
+demo.m4v	filter	0	0	stock,external,local,previous	local	8035200	3817817	6	5
+demo.m4v	filter	0	0	stock,external,local,previous	previous	17388000	3817830	6	5
+demo.m4v	filter	1	1	stock,external,local,previous	stock	10253500	3817874	5	5
+demo.m4v	filter	1	1	stock,external,local,previous	external	8225000	3817885	5	5
+demo.m4v	filter	1	1	stock,external,local,previous	local	8271300	3817898	5	5
+demo.m4v	filter	1	1	stock,external,local,previous	previous	16759100	3817906	5	5
+demo.m4v	filter	2	1	stock,external,previous,local	stock	10207000	3817944	5	5
+demo.m4v	filter	2	1	stock,external,previous,local	external	8368500	3817953	5	5
+demo.m4v	filter	2	1	stock,external,previous,local	previous	16276600	3817958	5	5
+demo.m4v	filter	2	1	stock,external,previous,local	local	8338700	3817969	5	5
+demo.m4v	filter	3	1	stock,local,external,previous	stock	10048700	3817978	5	5
+demo.m4v	filter	3	1	stock,local,external,previous	local	8400100	3817979	5	5
+demo.m4v	filter	3	1	stock,local,external,previous	external	8236800	3817988	5	5
+demo.m4v	filter	3	1	stock,local,external,previous	previous	16176400	3817996	5	5
+demo.m4v	filter	4	0	stock,local,previous,external	stock	9978400	3818004	6	4
+demo.m4v	filter	4	0	stock,local,previous,external	local	8026100	3818015	6	4
+demo.m4v	filter	4	0	stock,local,previous,external	previous	17233300	3818016	6	4
+demo.m4v	filter	4	0	stock,local,previous,external	external	11907800	3818019	6	4
+demo.m4v	filter	5	1	stock,local,previous,external	stock	10130300	3818043	5	5
+demo.m4v	filter	5	1	stock,local,previous,external	local	8301000	3818048	5	5
+demo.m4v	filter	5	1	stock,local,previous,external	previous	16870100	3818052	5	5
+demo.m4v	filter	5	1	stock,local,previous,external	external	8668800	3818057	5	5
+demo.m4v	filter	6	1	stock,previous,external,local	stock	10077500	3818073	5	5
+demo.m4v	filter	6	1	stock,previous,external,local	previous	16232900	3818078	5	5
+demo.m4v	filter	6	1	stock,previous,external,local	external	8320600	3818079	5	5
+demo.m4v	filter	6	1	stock,previous,external,local	local	8727600	3818091	5	5
+demo.m4v	filter	7	1	stock,previous,local,external	stock	10168800	3818104	5	5
+demo.m4v	filter	7	1	stock,previous,local,external	previous	16328700	3818106	5	5
+demo.m4v	filter	7	1	stock,previous,local,external	local	8897100	3818113	5	5
+demo.m4v	filter	7	1	stock,previous,local,external	external	8383300	3818121	5	5
+demo.m4v	filter	8	1	external,stock,local,previous	external	8566700	3818134	5	5
+demo.m4v	filter	8	1	external,stock,local,previous	stock	10177000	3818147	5	5
+demo.m4v	filter	8	1	external,stock,local,previous	local	9035000	3818154	5	5
+demo.m4v	filter	8	1	external,stock,local,previous	previous	16212100	3818156	5	5
+demo.m4v	filter	9	1	external,stock,previous,local	external	8268500	3818179	5	5
+demo.m4v	filter	9	1	external,stock,previous,local	stock	10040700	3818186	5	5
+demo.m4v	filter	9	1	external,stock,previous,local	previous	16186000	3818195	5	5
+demo.m4v	filter	9	1	external,stock,previous,local	local	8119900	3818209	5	5
+demo.m4v	filter	10	1	external,local,stock,previous	external	8319800	3818255	5	5
+demo.m4v	filter	10	1	external,local,stock,previous	local	8119700	3818263	5	5
+demo.m4v	filter	10	1	external,local,stock,previous	stock	10101200	3818272	5	5
+demo.m4v	filter	10	1	external,local,stock,previous	previous	16160200	3818280	5	5
+demo.m4v	filter	11	1	external,local,previous,stock	external	8231700	3818311	4	4
+demo.m4v	filter	11	1	external,local,previous,stock	local	8020400	3818313	4	4
+demo.m4v	filter	11	1	external,local,previous,stock	previous	16162700	3818314	4	4
+demo.m4v	filter	11	1	external,local,previous,stock	stock	9968300	3818326	4	4
+demo.m4v	filter	12	1	external,previous,stock,local	external	8264900	3818340	5	5
+demo.m4v	filter	12	1	external,previous,stock,local	previous	16178200	3818341	5	5
+demo.m4v	filter	12	1	external,previous,stock,local	stock	10304000	3818358	5	5
+demo.m4v	filter	12	1	external,previous,stock,local	local	8451700	3818365	5	5
+demo.m4v	filter	13	1	external,previous,local,stock	external	8613900	3818397	5	5
+demo.m4v	filter	13	1	external,previous,local,stock	previous	16137500	3818414	5	5
+demo.m4v	filter	13	1	external,previous,local,stock	local	8115700	3818425	5	5
+demo.m4v	filter	13	1	external,previous,local,stock	stock	10144300	3818434	5	5
+demo.m4v	filter	14	1	local,stock,external,previous	local	8035500	3818469	5	5
+demo.m4v	filter	14	1	local,stock,external,previous	stock	9966700	3818474	5	5
+demo.m4v	filter	14	1	local,stock,external,previous	external	8286400	3818476	5	5
+demo.m4v	filter	14	1	local,stock,external,previous	previous	16157800	3818482	5	5
+demo.m4v	filter	15	1	local,stock,previous,external	local	8029000	3818501	5	5
+demo.m4v	filter	15	1	local,stock,previous,external	stock	10143700	3818505	5	5
+demo.m4v	filter	15	1	local,stock,previous,external	previous	16222600	3818527	5	5
+demo.m4v	filter	15	1	local,stock,previous,external	external	8240100	3818549	5	5
+demo.m4v	filter	16	1	local,external,stock,previous	local	9938500	3818575	4	4
+demo.m4v	filter	16	1	local,external,stock,previous	external	8296600	3818578	4	4
+demo.m4v	filter	16	1	local,external,stock,previous	stock	10074000	3818580	4	4
+demo.m4v	filter	16	1	local,external,stock,previous	previous	16241300	3818586	4	4
+demo.m4v	filter	17	1	local,external,previous,stock	local	8565400	3818659	5	5
+demo.m4v	filter	17	1	local,external,previous,stock	external	8269500	3818662	5	5
+demo.m4v	filter	17	1	local,external,previous,stock	previous	16778800	3818666	5	5
+demo.m4v	filter	17	1	local,external,previous,stock	stock	10094100	3818671	5	5
+demo.m4v	filter	18	1	local,previous,stock,external	local	8101200	3818694	5	5
+demo.m4v	filter	18	1	local,previous,stock,external	previous	16195100	3818695	5	5
+demo.m4v	filter	18	1	local,previous,stock,external	stock	9999300	3818703	5	5
+demo.m4v	filter	18	1	local,previous,stock,external	external	8383900	3818713	5	5
+demo.m4v	filter	19	1	local,previous,external,stock	local	8195500	3818731	5	5
+demo.m4v	filter	19	1	local,previous,external,stock	previous	16753400	3818733	5	5
+demo.m4v	filter	19	1	local,previous,external,stock	external	8329400	3818739	5	5
+demo.m4v	filter	19	1	local,previous,external,stock	stock	10042200	3818745	5	5
+demo.m4v	filter	20	1	previous,stock,external,local	previous	16212300	3818756	5	5
+demo.m4v	filter	20	1	previous,stock,external,local	stock	10042800	3818764	5	5
+demo.m4v	filter	20	1	previous,stock,external,local	external	8288600	3818765	5	5
+demo.m4v	filter	20	1	previous,stock,external,local	local	8222000	3818766	5	5
+demo.m4v	filter	21	1	previous,stock,local,external	previous	16385100	3818778	5	5
+demo.m4v	filter	21	1	previous,stock,local,external	stock	10246800	3818786	5	5
+demo.m4v	filter	21	1	previous,stock,local,external	local	8428500	3818796	5	5
+demo.m4v	filter	21	1	previous,stock,local,external	external	8432200	3818798	5	5
+demo.m4v	filter	22	1	previous,external,stock,local	previous	16748900	3818812	5	5
+demo.m4v	filter	22	1	previous,external,stock,local	external	9142700	3818813	5	5
+demo.m4v	filter	22	1	previous,external,stock,local	stock	10076500	3818814	5	5
+demo.m4v	filter	22	1	previous,external,stock,local	local	9026000	3818815	5	5
+demo.m4v	filter	23	1	previous,external,local,stock	previous	15892200	3818825	4	4
+demo.m4v	filter	23	1	previous,external,local,stock	external	7333800	3818827	4	4
+demo.m4v	filter	23	1	previous,external,local,stock	local	7294700	3818834	4	4
+demo.m4v	filter	23	1	previous,external,local,stock	stock	8814800	3818837	4	4
+demo.m4v	filter	24	1	previous,local,stock,external	previous	14745900	3818838	5	5
+demo.m4v	filter	24	1	previous,local,stock,external	local	7845200	3818846	5	5
+demo.m4v	filter	24	1	previous,local,stock,external	stock	9733400	3818847	5	5
+demo.m4v	filter	24	1	previous,local,stock,external	external	8250900	3818848	5	5
+demo.m4v	filter	25	1	previous,local,external,stock	previous	16447200	3818855	5	5
+demo.m4v	filter	25	1	previous,local,external,stock	local	7784400	3818857	5	5
+demo.m4v	filter	25	1	previous,local,external,stock	external	8273300	3818858	5	5
+demo.m4v	filter	25	1	previous,local,external,stock	stock	10600700	3818859	5	5
+demo.m4v	filter	26	1	stock,external,local,previous	stock	9589600	3818869	5	5
+demo.m4v	filter	26	1	stock,external,local,previous	external	8277100	3818870	5	5
+demo.m4v	filter	26	1	stock,external,local,previous	local	8938300	3818872	5	5
+demo.m4v	filter	26	1	stock,external,local,previous	previous	16690400	3818873	5	5
+demo.m4v	filter	27	1	stock,external,previous,local	stock	9371100	3818883	5	5
+demo.m4v	filter	27	1	stock,external,previous,local	external	7265500	3818885	5	5
+demo.m4v	filter	27	1	stock,external,previous,local	previous	15452700	3818886	5	5
+demo.m4v	filter	27	1	stock,external,previous,local	local	7772000	3818894	5	5
+demo.m4v	filter	28	1	stock,local,external,previous	stock	9461900	3818897	4	4
+demo.m4v	filter	28	1	stock,local,external,previous	local	8009000	3818899	4	4
+demo.m4v	filter	28	1	stock,local,external,previous	external	7836200	3818902	4	4
+demo.m4v	filter	28	1	stock,local,external,previous	previous	15967500	3818909	4	4
+demo.m4v	filter	29	1	stock,local,previous,external	stock	9243000	3818917	5	5
+demo.m4v	filter	29	1	stock,local,previous,external	local	7537700	3818919	5	5
+demo.m4v	filter	29	1	stock,local,previous,external	previous	14924600	3818920	5	5
+demo.m4v	filter	29	1	stock,local,previous,external	external	7837800	3818922	5	5
+demo.m4v	filter	30	1	stock,previous,external,local	stock	9634500	3818930	5	5
+demo.m4v	filter	30	1	stock,previous,external,local	previous	15331200	3818931	5	5
+demo.m4v	filter	30	1	stock,previous,external,local	external	7922000	3818933	5	5
+demo.m4v	filter	30	1	stock,previous,external,local	local	8462200	3818934	5	5
+demo.m4v	filter	31	1	stock,previous,local,external	stock	9445400	3818942	4	4
+demo.m4v	filter	31	1	stock,previous,local,external	previous	15974400	3818943	4	4
+demo.m4v	filter	31	1	stock,previous,local,external	local	7858800	3818944	4	4
+demo.m4v	filter	31	1	stock,previous,local,external	external	7988300	3818945	4	4
+demo.m4v	filter	32	1	external,stock,local,previous	external	8344200	3818953	5	5
+demo.m4v	filter	32	1	external,stock,local,previous	stock	10012300	3818954	5	5
+demo.m4v	filter	32	1	external,stock,local,previous	local	8635400	3818958	5	5
+demo.m4v	filter	32	1	external,stock,local,previous	previous	15750300	3818963	5	5
+demo.m4v	filter	33	1	external,stock,previous,local	external	8077100	3818972	5	5
+demo.m4v	filter	33	1	external,stock,previous,local	stock	9506600	3818973	5	5
+demo.m4v	filter	33	1	external,stock,previous,local	previous	16627100	3818975	5	5
+demo.m4v	filter	33	1	external,stock,previous,local	local	8232000	3818977	5	5
+demo.m4v	filter	34	1	external,local,stock,previous	external	8075500	3818984	4	4
+demo.m4v	filter	34	1	external,local,stock,previous	local	8654100	3818986	4	4
+demo.m4v	filter	34	1	external,local,stock,previous	stock	9952900	3818987	4	4
+demo.m4v	filter	34	1	external,local,stock,previous	previous	16865900	3818988	4	4
+demo.m4v	filter	35	1	external,local,previous,stock	external	8340700	3818996	5	5
+demo.m4v	filter	35	1	external,local,previous,stock	local	8023200	3818997	5	5
+demo.m4v	filter	35	1	external,local,previous,stock	previous	15852900	3818998	5	5
+demo.m4v	filter	35	1	external,local,previous,stock	stock	10118600	3819000	5	5
+demo.m4v	filter	36	1	external,previous,stock,local	external	7550800	3819009	5	5
+demo.m4v	filter	36	1	external,previous,stock,local	previous	15510500	3819010	5	5
+demo.m4v	filter	36	1	external,previous,stock,local	stock	9368300	3819012	5	5
+demo.m4v	filter	36	1	external,previous,stock,local	local	7912000	3819013	5	5
+demo.m4v	filter	37	1	external,previous,local,stock	external	7744800	3819021	4	4
+demo.m4v	filter	37	1	external,previous,local,stock	previous	15185300	3819022	4	4
+demo.m4v	filter	37	1	external,previous,local,stock	local	7773700	3819023	4	4
+demo.m4v	filter	37	1	external,previous,local,stock	stock	9730800	3819031	4	4
+demo.m4v	filter	38	1	local,stock,external,previous	local	8215000	3819035	5	5
+demo.m4v	filter	38	1	local,stock,external,previous	stock	10006600	3819038	5	5
+demo.m4v	filter	38	1	local,stock,external,previous	external	8081500	3819047	5	5
+demo.m4v	filter	38	1	local,stock,external,previous	previous	15716700	3819051	5	5
+demo.m4v	filter	39	0	local,stock,previous,external	local	8211400	3819064	6	5
+demo.m4v	filter	39	0	local,stock,previous,external	stock	10101700	3819066	6	5
+demo.m4v	filter	39	0	local,stock,previous,external	previous	16266400	3819067	6	5
+demo.m4v	filter	39	0	local,stock,previous,external	external	8766900	3819071	6	5
+demo.m4v	filter	40	1	local,stock,previous,external	local	9151900	3819082	5	5
+demo.m4v	filter	40	1	local,stock,previous,external	stock	10988200	3819084	5	5
+demo.m4v	filter	40	1	local,stock,previous,external	previous	16203100	3819087	5	5
+demo.m4v	filter	40	1	local,stock,previous,external	external	8835700	3819088	5	5
+demo.m4v	filter	41	1	local,external,stock,previous	local	9607500	3819096	5	5
+demo.m4v	filter	41	1	local,external,stock,previous	external	8880600	3819101	5	5
+demo.m4v	filter	41	1	local,external,stock,previous	stock	11122100	3819109	5	5
+demo.m4v	filter	41	1	local,external,stock,previous	previous	17053600	3819111	5	5
+demo.m4v	filter	42	1	local,external,previous,stock	local	9250600	3819120	5	5
+demo.m4v	filter	42	1	local,external,previous,stock	external	8889100	3819121	5	5
+demo.m4v	filter	42	1	local,external,previous,stock	previous	16370200	3819123	5	5
+demo.m4v	filter	42	1	local,external,previous,stock	stock	10320700	3819124	5	5
+demo.m4v	filter	43	0	local,previous,stock,external	local	9468700	3819132	5	4
+demo.m4v	filter	43	0	local,previous,stock,external	previous	19706100	3819133	5	4
+demo.m4v	filter	43	0	local,previous,stock,external	stock	10296700	3819135	5	4
+demo.m4v	filter	43	0	local,previous,stock,external	external	8849800	3819136	5	4
+demo.m4v	filter	44	1	local,previous,stock,external	local	9274100	3819144	5	5
+demo.m4v	filter	44	1	local,previous,stock,external	previous	16431100	3819146	5	5
+demo.m4v	filter	44	1	local,previous,stock,external	stock	10239800	3819147	5	5
+demo.m4v	filter	44	1	local,previous,stock,external	external	8801600	3819154	5	5
+demo.m4v	filter	45	1	local,previous,external,stock	local	8703000	3819156	5	5
+demo.m4v	filter	45	1	local,previous,external,stock	previous	17088100	3819158	5	5
+demo.m4v	filter	45	1	local,previous,external,stock	external	8859100	3819165	5	5
+demo.m4v	filter	45	1	local,previous,external,stock	stock	10267400	3819166	5	5
+demo.m4v	filter	46	1	previous,stock,external,local	previous	16248300	3819168	5	5
+demo.m4v	filter	46	1	previous,stock,external,local	stock	9989200	3819174	5	5
+demo.m4v	filter	46	1	previous,stock,external,local	external	8401700	3819177	5	5
+demo.m4v	filter	46	1	previous,stock,external,local	local	9058200	3819178	5	5
+demo.m4v	filter	47	0	previous,stock,local,external	previous	16132300	3819179	5	4
+demo.m4v	filter	47	0	previous,stock,local,external	stock	11155000	3819186	5	4
+demo.m4v	filter	47	0	previous,stock,local,external	local	8084800	3819187	5	4
+demo.m4v	filter	47	0	previous,stock,local,external	external	9204000	3819188	5	4
+demo.m4v	filter	48	1	previous,stock,local,external	previous	16268600	3819195	5	5
+demo.m4v	filter	48	1	previous,stock,local,external	stock	10134800	3819196	5	5
+demo.m4v	filter	48	1	previous,stock,local,external	local	8265600	3819197	5	5
+demo.m4v	filter	48	1	previous,stock,local,external	external	8321200	3819198	5	5
+demo.m4v	filter	49	1	previous,external,stock,local	previous	16035900	3819206	5	5
+demo.m4v	filter	49	1	previous,external,stock,local	external	8224200	3819208	5	5
+demo.m4v	filter	49	1	previous,external,stock,local	stock	9995100	3819209	5	5
+demo.m4v	filter	49	1	previous,external,stock,local	local	8007600	3819210	5	5
+demo.m4v	filter	50	1	previous,external,local,stock	previous	16102800	3819218	4	4
+demo.m4v	filter	50	1	previous,external,local,stock	external	8220000	3819221	4	4
+demo.m4v	filter	50	1	previous,external,local,stock	local	8592100	3819223	4	4
+demo.m4v	filter	50	1	previous,external,local,stock	stock	11164000	3819224	4	4
+demo.m4v	filter	51	0	previous,local,stock,external	previous	19067800	3819236	6	4
+demo.m4v	filter	51	0	previous,local,stock,external	local	8068000	3819238	6	4
+demo.m4v	filter	51	0	previous,local,stock,external	stock	9993600	3819240	6	4
+demo.m4v	filter	51	0	previous,local,stock,external	external	8649700	3819246	6	4
+demo.m4v	filter	52	1	previous,local,stock,external	previous	16230700	3819251	5	5
+demo.m4v	filter	52	1	previous,local,stock,external	local	7933600	3819258	5	5
+demo.m4v	filter	52	1	previous,local,stock,external	stock	9935400	3819260	5	5
+demo.m4v	filter	52	1	previous,local,stock,external	external	8273600	3819262	5	5
+demo.m4v	filter	53	1	previous,local,external,stock	previous	15351000	3819264	5	5
+demo.m4v	filter	53	1	previous,local,external,stock	local	7630100	3819271	5	5
+demo.m4v	filter	53	1	previous,local,external,stock	external	7946500	3819272	5	5
+demo.m4v	filter	53	1	previous,local,external,stock	stock	9715600	3819273	5	5
+demo.m4v	ffmpeg	0	0	stock,external,local,previous	stock	31897000		118	78
+demo.m4v	ffmpeg	0	0	stock,external,local,previous	external	31945000		118	78
+demo.m4v	ffmpeg	0	0	stock,external,local,previous	local	27996000		118	78
+demo.m4v	ffmpeg	0	0	stock,external,local,previous	previous	29482000		118	78
+demo.m4v	ffmpeg	1	1	stock,external,local,previous	stock	28113000		93	93
+demo.m4v	ffmpeg	1	1	stock,external,local,previous	external	27505000		93	93
+demo.m4v	ffmpeg	1	1	stock,external,local,previous	local	27956000		93	93
+demo.m4v	ffmpeg	1	1	stock,external,local,previous	previous	27569000		93	93
+demo.m4v	ffmpeg	2	1	stock,external,previous,local	stock	29543000		111	104
+demo.m4v	ffmpeg	2	1	stock,external,previous,local	external	28149000		111	104
+demo.m4v	ffmpeg	2	1	stock,external,previous,local	previous	28039000		111	104
+demo.m4v	ffmpeg	2	1	stock,external,previous,local	local	28010000		111	104
+demo.m4v	ffmpeg	3	1	stock,local,external,previous	stock	28721000		40	40
+demo.m4v	ffmpeg	3	1	stock,local,external,previous	local	27314000		40	40
+demo.m4v	ffmpeg	3	1	stock,local,external,previous	external	26254000		40	40
+demo.m4v	ffmpeg	3	1	stock,local,external,previous	previous	25546000		40	40
+demo.m4v	ffmpeg	4	1	stock,local,previous,external	stock	25153000		10	10
+demo.m4v	ffmpeg	4	1	stock,local,previous,external	local	26624000		10	10
+demo.m4v	ffmpeg	4	1	stock,local,previous,external	previous	26163000		10	10
+demo.m4v	ffmpeg	4	1	stock,local,previous,external	external	26805000		10	10
+demo.m4v	ffmpeg	5	1	stock,previous,external,local	stock	25789000		10	10
+demo.m4v	ffmpeg	5	1	stock,previous,external,local	previous	26541000		10	10
+demo.m4v	ffmpeg	5	1	stock,previous,external,local	external	27385000		10	10
+demo.m4v	ffmpeg	5	1	stock,previous,external,local	local	25719000		10	10
+demo.m4v	ffmpeg	6	1	stock,previous,local,external	stock	25524000		18	18
+demo.m4v	ffmpeg	6	1	stock,previous,local,external	previous	25023000		18	18
+demo.m4v	ffmpeg	6	1	stock,previous,local,external	local	25986000		18	18
+demo.m4v	ffmpeg	6	1	stock,previous,local,external	external	25587000		18	18
+demo.m4v	ffmpeg	7	1	external,stock,local,previous	external	25226000		10	10
+demo.m4v	ffmpeg	7	1	external,stock,local,previous	stock	25651000		10	10
+demo.m4v	ffmpeg	7	1	external,stock,local,previous	local	25640000		10	10
+demo.m4v	ffmpeg	7	1	external,stock,local,previous	previous	25892000		10	10
+demo.m4v	ffmpeg	8	1	external,stock,previous,local	external	27459000		14	14
+demo.m4v	ffmpeg	8	1	external,stock,previous,local	stock	26523000		14	14
+demo.m4v	ffmpeg	8	1	external,stock,previous,local	previous	26239000		14	14
+demo.m4v	ffmpeg	8	1	external,stock,previous,local	local	26450000		14	14
+demo.m4v	ffmpeg	9	1	external,local,stock,previous	external	26493000		11	11
+demo.m4v	ffmpeg	9	1	external,local,stock,previous	local	26512000		11	11
+demo.m4v	ffmpeg	9	1	external,local,stock,previous	stock	26635000		11	11
+demo.m4v	ffmpeg	9	1	external,local,stock,previous	previous	25069000		11	11
+demo.m4v	ffmpeg	10	1	external,local,previous,stock	external	25836000		10	10
+demo.m4v	ffmpeg	10	1	external,local,previous,stock	local	25854000		10	10
+demo.m4v	ffmpeg	10	1	external,local,previous,stock	previous	25779000		10	10
+demo.m4v	ffmpeg	10	1	external,local,previous,stock	stock	26161000		10	10
+demo.m4v	ffmpeg	11	1	external,previous,stock,local	external	25628000		10	10
+demo.m4v	ffmpeg	11	1	external,previous,stock,local	previous	26815000		10	10
+demo.m4v	ffmpeg	11	1	external,previous,stock,local	stock	26383000		10	10
+demo.m4v	ffmpeg	11	1	external,previous,stock,local	local	26994000		10	10
+demo.m4v	ffmpeg	12	1	external,previous,local,stock	external	25699000		11	11
+demo.m4v	ffmpeg	12	1	external,previous,local,stock	previous	25103000		11	11
+demo.m4v	ffmpeg	12	1	external,previous,local,stock	local	26388000		11	11
+demo.m4v	ffmpeg	12	1	external,previous,local,stock	stock	26352000		11	11
+demo.m4v	ffmpeg	13	1	local,stock,external,previous	local	26807000		10	10
+demo.m4v	ffmpeg	13	1	local,stock,external,previous	stock	25846000		10	10
+demo.m4v	ffmpeg	13	1	local,stock,external,previous	external	26987000		10	10
+demo.m4v	ffmpeg	13	1	local,stock,external,previous	previous	26428000		10	10
+demo.m4v	ffmpeg	14	1	local,stock,previous,external	local	25340000		11	11
+demo.m4v	ffmpeg	14	1	local,stock,previous,external	stock	25057000		11	11
+demo.m4v	ffmpeg	14	1	local,stock,previous,external	previous	24691000		11	11
+demo.m4v	ffmpeg	14	1	local,stock,previous,external	external	24281000		11	11
+demo.m4v	ffmpeg	15	1	local,external,stock,previous	local	24667000		10	10
+demo.m4v	ffmpeg	15	1	local,external,stock,previous	external	25117000		10	10
+demo.m4v	ffmpeg	15	1	local,external,stock,previous	stock	25769000		10	10
+demo.m4v	ffmpeg	15	1	local,external,stock,previous	previous	24917000		10	10
+demo.m4v	ffmpeg	16	1	local,external,previous,stock	local	26001000		10	10
+demo.m4v	ffmpeg	16	1	local,external,previous,stock	external	25271000		10	10
+demo.m4v	ffmpeg	16	1	local,external,previous,stock	previous	25539000		10	10
+demo.m4v	ffmpeg	16	1	local,external,previous,stock	stock	25114000		10	10
+demo.m4v	ffmpeg	17	1	local,previous,stock,external	local	24633000		11	11
+demo.m4v	ffmpeg	17	1	local,previous,stock,external	previous	25744000		11	11
+demo.m4v	ffmpeg	17	1	local,previous,stock,external	stock	25761000		11	11
+demo.m4v	ffmpeg	17	1	local,previous,stock,external	external	25630000		11	11
+demo.m4v	ffmpeg	18	1	local,previous,external,stock	local	25244000		10	10
+demo.m4v	ffmpeg	18	1	local,previous,external,stock	previous	26947000		10	10
+demo.m4v	ffmpeg	18	1	local,previous,external,stock	external	26206000		10	10
+demo.m4v	ffmpeg	18	1	local,previous,external,stock	stock	26618000		10	10
+demo.m4v	ffmpeg	19	1	previous,stock,external,local	previous	25927000		10	10
+demo.m4v	ffmpeg	19	1	previous,stock,external,local	stock	25429000		10	10
+demo.m4v	ffmpeg	19	1	previous,stock,external,local	external	24869000		10	10
+demo.m4v	ffmpeg	19	1	previous,stock,external,local	local	26506000		10	10
+demo.m4v	ffmpeg	20	1	previous,stock,local,external	previous	25427000		11	10
+demo.m4v	ffmpeg	20	1	previous,stock,local,external	stock	26096000		11	10
+demo.m4v	ffmpeg	20	1	previous,stock,local,external	local	25809000		11	10
+demo.m4v	ffmpeg	20	1	previous,stock,local,external	external	25756000		11	10
+demo.m4v	ffmpeg	21	1	previous,external,stock,local	previous	27382000		11	10
+demo.m4v	ffmpeg	21	1	previous,external,stock,local	external	26473000		11	10
+demo.m4v	ffmpeg	21	1	previous,external,stock,local	stock	25112000		11	10
+demo.m4v	ffmpeg	21	1	previous,external,stock,local	local	24955000		11	10
+demo.m4v	ffmpeg	22	1	previous,external,local,stock	previous	26106000		11	11
+demo.m4v	ffmpeg	22	1	previous,external,local,stock	external	25952000		11	11
+demo.m4v	ffmpeg	22	1	previous,external,local,stock	local	25420000		11	11
+demo.m4v	ffmpeg	22	1	previous,external,local,stock	stock	25700000		11	11
+demo.m4v	ffmpeg	23	1	previous,local,stock,external	previous	25132000		10	10
+demo.m4v	ffmpeg	23	1	previous,local,stock,external	local	25618000		10	10
+demo.m4v	ffmpeg	23	1	previous,local,stock,external	stock	25385000		10	10
+demo.m4v	ffmpeg	23	1	previous,local,stock,external	external	25283000		10	10
+demo.m4v	ffmpeg	24	1	previous,local,external,stock	previous	25474000		10	10
+demo.m4v	ffmpeg	24	1	previous,local,external,stock	local	24873000		10	10
+demo.m4v	ffmpeg	24	1	previous,local,external,stock	external	25099000		10	10
+demo.m4v	ffmpeg	24	1	previous,local,external,stock	stock	25707000		10	10
+demo.m4v	ffmpeg	25	1	stock,external,local,previous	stock	26111000		11	11
+demo.m4v	ffmpeg	25	1	stock,external,local,previous	external	25749000		11	11
+demo.m4v	ffmpeg	25	1	stock,external,local,previous	local	25717000		11	11
+demo.m4v	ffmpeg	25	1	stock,external,local,previous	previous	25390000		11	11
+demo.m4v	ffmpeg	26	1	stock,external,previous,local	stock	25609000		10	10
+demo.m4v	ffmpeg	26	1	stock,external,previous,local	external	25024000		10	10
+demo.m4v	ffmpeg	26	1	stock,external,previous,local	previous	25277000		10	10
+demo.m4v	ffmpeg	26	1	stock,external,previous,local	local	25250000		10	10
+demo.m4v	ffmpeg	27	1	stock,local,external,previous	stock	26867000		11	11
+demo.m4v	ffmpeg	27	1	stock,local,external,previous	local	25391000		11	11
+demo.m4v	ffmpeg	27	1	stock,local,external,previous	external	25314000		11	11
+demo.m4v	ffmpeg	27	1	stock,local,external,previous	previous	25121000		11	11
+demo.m4v	ffmpeg	28	1	stock,local,previous,external	stock	26346000		10	10
+demo.m4v	ffmpeg	28	1	stock,local,previous,external	local	25636000		10	10
+demo.m4v	ffmpeg	28	1	stock,local,previous,external	previous	25281000		10	10
+demo.m4v	ffmpeg	28	1	stock,local,previous,external	external	25707000		10	10
+demo.m4v	ffmpeg	29	1	stock,previous,external,local	stock	25725000		11	11
+demo.m4v	ffmpeg	29	1	stock,previous,external,local	previous	25651000		11	11
+demo.m4v	ffmpeg	29	1	stock,previous,external,local	external	25429000		11	11
+demo.m4v	ffmpeg	29	1	stock,previous,external,local	local	25885000		11	11
+demo.m4v	ffmpeg	30	1	stock,previous,local,external	stock	25447000		10	10
+demo.m4v	ffmpeg	30	1	stock,previous,local,external	previous	25692000		10	10
+demo.m4v	ffmpeg	30	1	stock,previous,local,external	local	24882000		10	10
+demo.m4v	ffmpeg	30	1	stock,previous,local,external	external	24512000		10	10
+demo.m4v	ffmpeg	31	1	external,stock,local,previous	external	24992000		11	11
+demo.m4v	ffmpeg	31	1	external,stock,local,previous	stock	25639000		11	11
+demo.m4v	ffmpeg	31	1	external,stock,local,previous	local	25479000		11	11
+demo.m4v	ffmpeg	31	1	external,stock,local,previous	previous	25655000		11	11
+demo.m4v	ffmpeg	32	1	external,stock,previous,local	external	25089000		10	10
+demo.m4v	ffmpeg	32	1	external,stock,previous,local	stock	24995000		10	10
+demo.m4v	ffmpeg	32	1	external,stock,previous,local	previous	25171000		10	10
+demo.m4v	ffmpeg	32	1	external,stock,previous,local	local	24889000		10	10
+demo.m4v	ffmpeg	33	1	external,local,stock,previous	external	25848000		11	11
+demo.m4v	ffmpeg	33	1	external,local,stock,previous	local	25028000		11	11
+demo.m4v	ffmpeg	33	1	external,local,stock,previous	stock	25067000		11	11
+demo.m4v	ffmpeg	33	1	external,local,stock,previous	previous	25094000		11	11
+demo.m4v	ffmpeg	34	1	external,local,previous,stock	external	27475000		11	10
+demo.m4v	ffmpeg	34	1	external,local,previous,stock	local	25174000		11	10
+demo.m4v	ffmpeg	34	1	external,local,previous,stock	previous	25993000		11	10
+demo.m4v	ffmpeg	34	1	external,local,previous,stock	stock	28325000		11	10
+demo.m4v	ffmpeg	35	1	external,previous,stock,local	external	26288000		11	11
+demo.m4v	ffmpeg	35	1	external,previous,stock,local	previous	26751000		11	11
+demo.m4v	ffmpeg	35	1	external,previous,stock,local	stock	25768000		11	11
+demo.m4v	ffmpeg	35	1	external,previous,stock,local	local	25793000		11	11
+demo.m4v	ffmpeg	36	0	external,previous,local,stock	external	26818000		17	11
+demo.m4v	ffmpeg	36	0	external,previous,local,stock	previous	26159000		17	11
+demo.m4v	ffmpeg	36	0	external,previous,local,stock	local	26794000		17	11
+demo.m4v	ffmpeg	36	0	external,previous,local,stock	stock	25997000		17	11
+demo.m4v	ffmpeg	37	1	external,previous,local,stock	external	26297000		11	11
+demo.m4v	ffmpeg	37	1	external,previous,local,stock	previous	25598000		11	11
+demo.m4v	ffmpeg	37	1	external,previous,local,stock	local	25907000		11	11
+demo.m4v	ffmpeg	37	1	external,previous,local,stock	stock	26774000		11	11
+demo.m4v	ffmpeg	38	1	local,stock,external,previous	local	25723000		10	10
+demo.m4v	ffmpeg	38	1	local,stock,external,previous	stock	25538000		10	10
+demo.m4v	ffmpeg	38	1	local,stock,external,previous	external	25717000		10	10
+demo.m4v	ffmpeg	38	1	local,stock,external,previous	previous	25839000		10	10
+demo.m4v	ffmpeg	39	1	local,stock,previous,external	local	25850000		11	11
+demo.m4v	ffmpeg	39	1	local,stock,previous,external	stock	26553000		11	11
+demo.m4v	ffmpeg	39	1	local,stock,previous,external	previous	26261000		11	11
+demo.m4v	ffmpeg	39	1	local,stock,previous,external	external	27203000		11	11
+demo.m4v	ffmpeg	40	1	local,external,stock,previous	local	26260000		11	11
+demo.m4v	ffmpeg	40	1	local,external,stock,previous	external	27599000		11	11
+demo.m4v	ffmpeg	40	1	local,external,stock,previous	stock	26220000		11	11
+demo.m4v	ffmpeg	40	1	local,external,stock,previous	previous	28778000		11	11
+demo.m4v	ffmpeg	41	1	local,external,previous,stock	local	26762000		11	10
+demo.m4v	ffmpeg	41	1	local,external,previous,stock	external	25453000		11	10
+demo.m4v	ffmpeg	41	1	local,external,previous,stock	previous	25667000		11	10
+demo.m4v	ffmpeg	41	1	local,external,previous,stock	stock	27634000		11	10
+demo.m4v	ffmpeg	42	1	local,previous,stock,external	local	27972000		11	11
+demo.m4v	ffmpeg	42	1	local,previous,stock,external	previous	26907000		11	11
+demo.m4v	ffmpeg	42	1	local,previous,stock,external	stock	26905000		11	11
+demo.m4v	ffmpeg	42	1	local,previous,stock,external	external	25996000		11	11
+demo.m4v	ffmpeg	43	1	local,previous,external,stock	local	25655000		10	10
+demo.m4v	ffmpeg	43	1	local,previous,external,stock	previous	25645000		10	10
+demo.m4v	ffmpeg	43	1	local,previous,external,stock	external	26394000		10	10
+demo.m4v	ffmpeg	43	1	local,previous,external,stock	stock	25720000		10	10
+demo.m4v	ffmpeg	44	1	previous,stock,external,local	previous	26262000		11	11
+demo.m4v	ffmpeg	44	1	previous,stock,external,local	stock	26059000		11	11
+demo.m4v	ffmpeg	44	1	previous,stock,external,local	external	25540000		11	11
+demo.m4v	ffmpeg	44	1	previous,stock,external,local	local	25573000		11	11
+demo.m4v	ffmpeg	45	1	previous,stock,local,external	previous	27263000		10	10
+demo.m4v	ffmpeg	45	1	previous,stock,local,external	stock	27059000		10	10
+demo.m4v	ffmpeg	45	1	previous,stock,local,external	local	26819000		10	10
+demo.m4v	ffmpeg	45	1	previous,stock,local,external	external	26721000		10	10
+demo.m4v	ffmpeg	46	1	previous,external,stock,local	previous	26894000		11	11
+demo.m4v	ffmpeg	46	1	previous,external,stock,local	external	26308000		11	11
+demo.m4v	ffmpeg	46	1	previous,external,stock,local	stock	26156000		11	11
+demo.m4v	ffmpeg	46	1	previous,external,stock,local	local	27324000		11	11
+demo.m4v	ffmpeg	47	1	previous,external,local,stock	previous	26788000		10	10
+demo.m4v	ffmpeg	47	1	previous,external,local,stock	external	26010000		10	10
+demo.m4v	ffmpeg	47	1	previous,external,local,stock	local	25831000		10	10
+demo.m4v	ffmpeg	47	1	previous,external,local,stock	stock	25743000		10	10
+demo.m4v	ffmpeg	48	1	previous,local,stock,external	previous	26145000		11	11
+demo.m4v	ffmpeg	48	1	previous,local,stock,external	local	26094000		11	11
+demo.m4v	ffmpeg	48	1	previous,local,stock,external	stock	27340000		11	11
+demo.m4v	ffmpeg	48	1	previous,local,stock,external	external	26063000		11	11
+demo.m4v	ffmpeg	49	1	previous,local,external,stock	previous	26772000		10	10
+demo.m4v	ffmpeg	49	1	previous,local,external,stock	local	25966000		10	10
+demo.m4v	ffmpeg	49	1	previous,local,external,stock	external	25640000		10	10
+demo.m4v	ffmpeg	49	1	previous,local,external,stock	stock	25055000		10	10

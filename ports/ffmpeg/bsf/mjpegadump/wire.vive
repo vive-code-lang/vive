@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Offset directory for the QuickTime MJPEG-A APP1 header.
+import ../../../../core/std/byte_search.vive
+import ../../../../core/std/byte_copy.vive
+
+# 0 = missing scan, 1 = write the directory, 2 = existing MJPEG-A packet.
+proc mjpega_plan in src:bytes action?:word quant?:word huff?:word frame?:word scan?:word data?:word ok = action quant huff frame scan data err = action quant huff frame scan data
+  locals n:word cursor:word pos?:word left:word at:word tag:word size:word
+  bytes.len n src
+  set action 0
+  set quant 0
+  set huff 0
+  set frame 0
+  set scan 0
+  set data 0
+  set cursor 0
+loop: call byte_find src cursor 255 pos ?
+  set at pos
+  drop pos
+  sub left n at
+  lt left 2 -> done kind
+kind: add cursor at 1
+  bytes.load tag src cursor ?
+  eq tag 219 -> set_quant huffman
+set_quant: add quant at 46
+  jump loop
+huffman: eq tag 196 -> set_huff image
+set_huff: add huff at 46
+  jump loop
+image: eq tag 192 -> set_frame sos
+set_frame: add frame at 46
+  jump loop
+sos: eq tag 218 -> start app
+app: eq tag 225 -> extension loop
+extension: lt left 12 -> loop signature
+signature: add cursor at 8
+  bytes.read tag src cursor u32be ?
+  add cursor at 1
+  eq tag 0x6d6a7067 -> existing loop
+existing: set action 2
+  return ok
+start: add scan at 46
+  add at at 2
+  lt left 4 -> partial full
+full: bytes.read size src at u16be ?
+  jump ready
+partial: set size 0
+  eq left 3 -> one ready
+one: bytes.load size src at ?
+  shl size size 8
+ready: add data scan size
+  set action 1
+done: return ok
+end
+
+proc mjpega_write in src:bytes dst:mutbytes quant:word huff:word frame:word scan:word data:word ok = err =
+  locals n:word size:word body:word copied?:word
+  bytes.len n src
+  add size n 44
+  bytes.write dst 0 u32be 0xffd8ffe1 ?
+  bytes.write dst 4 u16be 42 ?
+  bytes.write dst 6 u32be 0 ?
+  bytes.write dst 10 u32be 0x6d6a7067 ?
+  bytes.write dst 14 u32be size ?
+  bytes.write dst 18 u32be size ?
+  bytes.write dst 22 u32be 0 ?
+  bytes.write dst 26 u32be quant ?
+  bytes.write dst 30 u32be huff ?
+  bytes.write dst 34 u32be frame ?
+  bytes.write dst 38 u32be scan ?
+  bytes.write dst 42 u32be data ?
+  sub body n 2
+  call byte_copy src[2,body] dst[46,body] copied ?
+  return ok
+end

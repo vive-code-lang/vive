@@ -2,9 +2,26 @@
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import shlex
+import shutil
 import subprocess
 
 from upstream.avclient import client_link
+
+
+def source_tree(work, port, files):
+    target = work / "ports/ffmpeg/bsf" / port.name
+    target.mkdir(parents=True)
+    (work / "core").mkdir()
+    (work / "core/std").symlink_to(port.parents[3] / "core/std", target_is_directory=True)
+    for name in files:
+        shutil.copyfile(port / name, target / name)
+    return target
+
+
+def edit(path, old, new):
+    text = path.read_text()
+    assert text.count(old) == 1, (path, old)
+    path.write_text(text.replace(old, new))
 
 
 def archive(source, output, core, native, cc, local=False):
@@ -15,10 +32,11 @@ def archive(source, output, core, native, cc, local=False):
     return output/("libvive_"+source.name+".a")
 
 
-def registration(product, includes, output, codec="h264"):
+def registration(product, includes, output, codec="h264", *, unit=None):
     from avutil.rational.build import recipe
-    src=f"src/libavcodec/bsf/{codec}_mp4toannexb.c"
-    obj=f"libavcodec/bsf/{codec}_mp4toannexb.o"
+    stem = unit or codec + "_mp4toannexb"
+    src=f"src/libavcodec/bsf/{stem}.c"
+    obj=f"libavcodec/bsf/{stem}.o"
     cmd=recipe(product,src,obj," -o "+obj+" ")
     cmd[1:1]=["-I"+str(includes)]
     cmd[cmd.index("-o")+1]=output
@@ -27,11 +45,14 @@ def registration(product, includes, output, codec="h264"):
     subprocess.run(cmd,cwd=product,check=True)
 
 
-def relink(product, source, lib, output, registration=None, codec="h264"):
+def relink(product, source, lib, output, registration=None, codec="h264", *, provider=None):
     if source:
         flags=client_link(product)
         flags[flags.index("ffprobe_g")]=str(output)
         names=["av_new_packet","av_packet_copy_props","av_fast_realloc","av_reallocp"]
+        if codec in ("hevc","vvc"):
+            names.append("av_grow_packet")
+            flags.insert(1,"-DANNEXB_TEST_"+codec.upper())
         flags[1:1]=["-I.","-Isrc",str(source),*["-Wl,--wrap="+n for n in names]]
     else:
         lines=subprocess.check_output(["make","-snW","libavcodec/libavcodec.a","V=1","ffmpeg_g"],cwd=product,text=True).splitlines()
@@ -39,7 +60,7 @@ def relink(product, source, lib, output, registration=None, codec="h264"):
         flags[flags.index("ffmpeg_g")]=str(output)
     if registration:
         flags.insert(flags.index("-lavcodec"),str(registration))
-    flags[flags.index("-lvive_"+codec+"_annexb")]=str(lib)
+    flags[flags.index("-lvive_" + (provider or codec + "_annexb"))]=str(lib)
     subprocess.run(flags,cwd=product,check=True)
 
 
