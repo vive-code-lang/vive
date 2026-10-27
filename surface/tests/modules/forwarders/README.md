@@ -55,3 +55,7 @@ at `39b56f0e` after implementation but before replay. The positional weights
 oracle or measured source workload. The first replay at `53a0a3da` stopped on a
 harness transport error: zero-argument Reference cases require `-`. Those failed
 reports remain local; their partial observations are not qualification evidence.
+The merged-source replay at `aee1cbbf` completed every positive Reference/native
+row but stopped because the harness expected refusal status 1/stdout; the actual
+CLI contract is status 2/JSON stderr. Correcting that transport does not relax
+any frozen diagnostic. Refusals now run first so transport errors fail promptly.

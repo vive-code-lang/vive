@@ -116,6 +116,18 @@ def main():
             HERE/'replay.py', HERE/'cases.json', HERE/'asymmetric.json', HERE/'rejections.json',
             *HERE.glob('*.vive'), *STUDY.glob('*/*.txt'), POLICY/'cases.json',
             *(POLICY/'surface-modular').glob('*.vive')})]
+        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            directory = out/('reject-'+case['id']); directory.mkdir()
+            for path in HERE.glob('*.vive'):
+                shutil.copy(path, directory/path.name)
+            target = directory/case['target']
+            target.write_text(target.read_text()+'\n'+case['append'])
+            label = 'reject-'+case['id']
+            assert run(label, [ROOT/'surface/vive', 'check', directory/'bindings.vive'], code=2) == ''
+            record = json.loads((out/(label+'.stderr')).read_text())['diagnostic']
+            assert record['code'] == case['diagnostic'] and record['source'] == case['target'], record
+            report['rejections'].append(dict(id=case['id'], observed=record))
+        save()
         for arm in ('qualified-name', 'direct-name'):
             directory = out/arm; directory.mkdir()
             shutil.copy(POLICY/'surface-modular/policy.vive', directory/'policy.vive')
@@ -137,16 +149,6 @@ def main():
                 for entry, dimensions in corpus['dimensions'].items():
                     cases = [c for c in corpus['cases'] if c['entry']==entry]
                     qualify(source_name+'-'+entry, source, entry, dimensions, cases)
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            directory = out/('reject-'+case['id']); directory.mkdir()
-            for path in HERE.glob('*.vive'):
-                shutil.copy(path, directory/path.name)
-            target = directory/case['target']
-            target.write_text(target.read_text()+'\n'+case['append'])
-            record = json.loads(run('reject-'+case['id'],
-                [ROOT/'surface/vive', 'check', directory/'bindings.vive'], code=1))['diagnostic']
-            assert record['code'] == case['diagnostic'] and record['source'] == case['target'], record
-            report['rejections'].append(dict(id=case['id'], observed=record))
         changed = out/'wrong-literal'; changed.mkdir()
         for path in HERE.glob('*.vive'):
             shutil.copy(path, changed/path.name)

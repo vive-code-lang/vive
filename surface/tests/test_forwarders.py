@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -21,6 +22,17 @@ def fixture(root):
 
 
 class Forwarders(unittest.TestCase):
+    def test_refusal_cli_contract_is_status_two_and_json_on_stderr(self):
+        case = json.loads((HERE/'rejections.json').read_text())['cases'][0]
+        with tempfile.TemporaryDirectory() as directory:
+            entry = fixture(Path(directory))
+            entry.write_text(entry.read_text()+'\n'+case['append'])
+            result = subprocess.run([str(HERE.parents[2]/'vive'), 'check', str(entry)],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, '')
+            self.assertEqual(json.loads(result.stderr)['diagnostic']['code'], case['diagnostic'])
+
     def test_reference_transport_distinguishes_zero_arguments_from_bad_decimal(self):
         from surface.tests.modules.forwarders.replay import reference_inputs
         self.assertEqual(reference_inputs([{'inputs':[]}, {'inputs':[0]}, {'inputs':[1,0]}]),
