@@ -355,3 +355,42 @@ def check_outcome_inference_evidence(evidence, cases, additions, historical):
             assert controls['swap-outcome-arguments']['observed']['words']==[3,2,1]
             assert controls['alias-private-parameter']['observed']['inputs']==[0,1]
             assert controls['alias-private-parameter']['observed']['words']!=[2,3,0]
+
+
+def check_three_cause_evidence(evidence, corpus):
+    assert evidence['status'] == 'passed'
+    assert set(evidence['records']) == {'clang', 'gcc'}
+    def observation(case):
+        result = case['expected']
+        return dict(inputs=case['inputs'], ok=result['status']=='returned',
+                    words=result.get('words', []), fault=None)
+    expected = {}
+    for strategy in STRATEGIES:
+        for entry in corpus['dimensions']:
+            expected['original',strategy,entry] = [observation(c) for c in corpus['cases'] if c['entry']==entry]
+        expected['reversed',strategy,'copied'] = expected['original',strategy,'copied']
+    denied = {c['id']:c['diagnostic'] for c in corpus['rejected']}
+    for run in evidence['records'].values():
+        assert run['status']=='passed' and run['passed']
+        assert run['source_freeze_commit']=='1cb2deb'
+        rows = indexed(run['observations'],lambda r:(r['order'],r['strategy'],r['entry']),expected)
+        for key, observations in expected.items():
+            row = rows[key]
+            assert row['reference']==observations
+            assert set(row['native'])==set(PROFILES)
+            assert all(values==observations for values in row['native'].values())
+        assert run['reference_count']==sum(map(len,expected.values()))
+        assert run['native_count']==len(PROFILES)*run['reference_count']
+        refused=indexed(run['rejections'],lambda r:r['id'],denied)
+        for name,code in denied.items():assert refused[name]['diagnostic']['code']==code
+        assert run['promoted_sources']==[dict(id='three-field-declaration',previous='S_UNSUPPORTED',
+            current='Core-admitted',strategies=['inline','shared'])]
+        controls=indexed(run['controls'],lambda r:r['id'],{'swap-second-third-causes','drop-third-payload-guards'})
+        for name,inputs,words in [('swap-second-third-causes',[1,2,3],[7,1,3,2]),
+                                  ('drop-third-payload-guards',[4],[7,0,1,4])]:
+            control=controls[name]
+            assert control['admitted'] and control['detected']
+            assert control['reference']==control['native']==[dict(inputs=inputs,ok=True,words=words,fault=None)]
+        assert run['standalone']==[
+            dict(inputs=[1,2,3],observed=dict(status='ok',value=3)),
+            dict(inputs=[1,2,4],observed=dict(status='trap'))]

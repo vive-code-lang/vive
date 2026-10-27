@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from spec_evidence import (check_parameter_evidence, check_transition_evidence,
                            check_retained_evidence, check_owner_helper_evidence,
-                           check_ticket_evidence, check_owner_loop_evidence, check_outcome_inference_evidence)
+                           check_ticket_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -242,6 +242,26 @@ class OutcomeInferenceEvidence(unittest.TestCase):
                 else: run['controls'][-1]['observed']['words']=[2,3,0]
                 with self.assertRaises(AssertionError):
                     check_outcome_inference_evidence(edited,cases,additions,historical)
+
+
+class ThreeCauseEvidence(unittest.TestCase):
+    def test_exact_values_guards_refusals_and_promoted_source(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-three-causes.json').read_text())
+        corpus=json.loads((ROOT/'surface/tests/structured/three-causes/cases.json').read_text())
+        check_three_cause_evidence(evidence,corpus)
+        for change in ('lost-third-cause','wrong-input','duplicate','missing-profile',
+                       'owned-refusal','promotion','guard-control','standalone'):
+            with self.subTest(change=change):
+                edited=copy.deepcopy(evidence);run=edited['records']['gcc']
+                if change=='lost-third-cause':run['observations'][0]['native']['O2'][7]['words'][3]=0
+                elif change=='wrong-input':run['observations'][0]['reference'][0]['inputs'][0]=1
+                elif change=='duplicate':run['observations'][-1]=copy.deepcopy(run['observations'][0])
+                elif change=='missing-profile':run['observations'][0]['native'].pop('sanitized')
+                elif change=='owned-refusal':run['rejections']=[r for r in run['rejections'] if r['id']!='wide-owned-outcome']
+                elif change=='promotion':run['promoted_sources']=[]
+                elif change=='guard-control':run['controls'][1]['native'][0]['ok']=False
+                else:run['standalone'][-1]['observed']={'status':'ok','value':4}
+                with self.assertRaises(AssertionError):check_three_cause_evidence(edited,corpus)
 
 
 if __name__ == '__main__': unittest.main()

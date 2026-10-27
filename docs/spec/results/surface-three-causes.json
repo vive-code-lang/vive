@@ -1,0 +1,1223 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "scope": "Copyable outcomes with at most three scalar fields; no resource or trap policy change",
+  "records": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "source_freeze_commit": "1cb2deb",
+      "implementation_commit": "8e15f99",
+      "observations": [
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "run",
+          "reference": [
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 1, 2, 3], "fault": null},
+            {"words": [3, 3, 0, 0], "ok": true, "inputs": [1, 1, 2, 3], "fault": null},
+            {"words": [2, 2, 0, 0], "ok": true, "inputs": [2, 1, 2, 3], "fault": null},
+            {"words": [6, 2, 3, 0], "ok": true, "inputs": [3, 1, 2, 3], "fault": null},
+            {"words": [1, 1, 0, 0], "ok": true, "inputs": [4, 1, 2, 3], "fault": null},
+            {"words": [5, 1, 3, 0], "ok": true, "inputs": [5, 1, 2, 3], "fault": null},
+            {"words": [4, 1, 2, 0], "ok": true, "inputs": [6, 1, 2, 3], "fault": null},
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [7, 1, 2, 3], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 0, 0, 0], "fault": null},
+            {"words": [3, 0, 0, 0], "ok": true, "inputs": [1, 0, 0, 0], "fault": null},
+            {"words": [2, 0, 0, 0], "ok": true, "inputs": [2, 0, 0, 0], "fault": null},
+            {"words": [6, 0, 0, 0], "ok": true, "inputs": [3, 0, 0, 0], "fault": null},
+            {"words": [1, 0, 0, 0], "ok": true, "inputs": [4, 0, 0, 0], "fault": null},
+            {"words": [5, 0, 0, 0], "ok": true, "inputs": [5, 0, 0, 0], "fault": null},
+            {"words": [4, 0, 0, 0], "ok": true, "inputs": [6, 0, 0, 0], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [7, 0, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [8, 1, 2, 3], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 4, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 4, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 0, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "reset",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3, 0], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [1, 2, 3, 1], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 3, 2], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "narrowed",
+          "reference": [
+            {"words": [7, 0, 1, 0], "ok": true, "inputs": [0], "fault": null},
+            {"words": [7, 0, 1, 3], "ok": true, "inputs": [3], "fault": null},
+            {"words": [], "ok": false, "inputs": [4], "fault": null},
+            {"words": [], "ok": false, "inputs": [18446744073709551615], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "projected",
+          "reference": [
+            {"words": [3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [0], "ok": true, "inputs": [3, 2, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "run",
+          "reference": [
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 1, 2, 3], "fault": null},
+            {"words": [3, 3, 0, 0], "ok": true, "inputs": [1, 1, 2, 3], "fault": null},
+            {"words": [2, 2, 0, 0], "ok": true, "inputs": [2, 1, 2, 3], "fault": null},
+            {"words": [6, 2, 3, 0], "ok": true, "inputs": [3, 1, 2, 3], "fault": null},
+            {"words": [1, 1, 0, 0], "ok": true, "inputs": [4, 1, 2, 3], "fault": null},
+            {"words": [5, 1, 3, 0], "ok": true, "inputs": [5, 1, 2, 3], "fault": null},
+            {"words": [4, 1, 2, 0], "ok": true, "inputs": [6, 1, 2, 3], "fault": null},
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [7, 1, 2, 3], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 0, 0, 0], "fault": null},
+            {"words": [3, 0, 0, 0], "ok": true, "inputs": [1, 0, 0, 0], "fault": null},
+            {"words": [2, 0, 0, 0], "ok": true, "inputs": [2, 0, 0, 0], "fault": null},
+            {"words": [6, 0, 0, 0], "ok": true, "inputs": [3, 0, 0, 0], "fault": null},
+            {"words": [1, 0, 0, 0], "ok": true, "inputs": [4, 0, 0, 0], "fault": null},
+            {"words": [5, 0, 0, 0], "ok": true, "inputs": [5, 0, 0, 0], "fault": null},
+            {"words": [4, 0, 0, 0], "ok": true, "inputs": [6, 0, 0, 0], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [7, 0, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [8, 1, 2, 3], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 4, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 4, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 0, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "reset",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3, 0], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [1, 2, 3, 1], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 3, 2], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "narrowed",
+          "reference": [
+            {"words": [7, 0, 1, 0], "ok": true, "inputs": [0], "fault": null},
+            {"words": [7, 0, 1, 3], "ok": true, "inputs": [3], "fault": null},
+            {"words": [], "ok": false, "inputs": [4], "fault": null},
+            {"words": [], "ok": false, "inputs": [18446744073709551615], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "projected",
+          "reference": [
+            {"words": [3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [0], "ok": true, "inputs": [3, 2, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "reversed",
+          "strategy": "inline",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "reversed",
+          "strategy": "shared",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        }
+      ],
+      "rejections": [
+        {
+          "id": "four-copy-fields",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "scalar-0 admits at most three payloads per named alternative",
+            "line": 1,
+            "column": 32
+          }
+        },
+        {
+          "id": "third-field-nominal",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts A and B; use an explicit conversion",
+            "line": 1,
+            "column": 90
+          }
+        },
+        {
+          "id": "third-field-arity",
+          "diagnostic": {
+            "code": "S_ARITY",
+            "message": "All expects 3 payloads",
+            "line": 1,
+            "column": 64
+          }
+        },
+        {
+          "id": "third-pattern-arity",
+          "diagnostic": {
+            "code": "S_MATCH",
+            "message": "All requires 3 payload bindings",
+            "line": 1,
+            "column": 81
+          }
+        },
+        {
+          "id": "third-pattern-duplicate",
+          "diagnostic": {
+            "code": "S_DUPLICATE",
+            "message": "duplicate pattern binding",
+            "line": 1,
+            "column": 89
+          }
+        },
+        {
+          "id": "third-constant-range",
+          "diagnostic": {
+            "code": "S_CONSTANT",
+            "message": "constant is outside domain N",
+            "line": 1,
+            "column": 72
+          }
+        },
+        {
+          "id": "wide-owned-outcome",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "owner outcomes admit at most one scalar beside the owner",
+            "line": 1,
+            "column": 54
+          }
+        },
+        {
+          "id": "second-owned-error-field",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "owner outcomes admit at most one scalar beside the owner",
+            "line": 1,
+            "column": 54
+          }
+        },
+        {
+          "id": "nested-outcome",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "outcome parameters and nested payloads are outside scalar-0",
+            "line": 1,
+            "column": 48
+          }
+        },
+        {
+          "id": "public-outcome-input",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "outcome inputs require an explicitly typed private Surface helper",
+            "line": 1,
+            "column": 52
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "swap-second-third-causes",
+          "admitted": true,
+          "detected": true,
+          "reference": [
+            {"words": [7, 1, 3, 2], "ok": true, "inputs": [1, 2, 3], "fault": null}
+          ],
+          "native": [
+            {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 3, 2], "fault": null}
+          ]
+        },
+        {
+          "id": "drop-third-payload-guards",
+          "admitted": true,
+          "detected": true,
+          "reference": [
+            {"words": [7, 0, 1, 4], "ok": true, "inputs": [4], "fault": null}
+          ],
+          "native": [
+            {"inputs": [4], "ok": true, "words": [7, 0, 1, 4], "fault": null}
+          ]
+        }
+      ],
+      "standalone": [
+        {"inputs": [1, 2, 3], "observed": {"status": "ok", "value": 3}},
+        {"inputs": [1, 2, 4], "observed": {"status": "trap"}}
+      ],
+      "git_base": "28b812a0f5959ace08ba93d80d38a85204b69170",
+      "core_tools_built_from": "1cb2debc91af63e365d670b175af0e3d3fa2e70d",
+      "compiler": "clang version 18.1.8",
+      "promoted_sources": [
+        {
+          "id": "three-field-declaration",
+          "previous": "S_UNSUPPORTED",
+          "current": "Core-admitted",
+          "strategies": [
+            "inline",
+            "shared"
+          ]
+        }
+      ],
+      "reference_count": 68,
+      "native_count": 204,
+      "limitations": [
+        "Copyable three-field outcomes only; no resource count or cleanup-policy extension.",
+        "Finite observations and admitted mutations are not a proof of native refinement.",
+        "Supplied build revision/source comparison is not binary attestation."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "source_freeze_commit": "1cb2deb",
+      "implementation_commit": "8e15f99",
+      "observations": [
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "run",
+          "reference": [
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 1, 2, 3], "fault": null},
+            {"words": [3, 3, 0, 0], "ok": true, "inputs": [1, 1, 2, 3], "fault": null},
+            {"words": [2, 2, 0, 0], "ok": true, "inputs": [2, 1, 2, 3], "fault": null},
+            {"words": [6, 2, 3, 0], "ok": true, "inputs": [3, 1, 2, 3], "fault": null},
+            {"words": [1, 1, 0, 0], "ok": true, "inputs": [4, 1, 2, 3], "fault": null},
+            {"words": [5, 1, 3, 0], "ok": true, "inputs": [5, 1, 2, 3], "fault": null},
+            {"words": [4, 1, 2, 0], "ok": true, "inputs": [6, 1, 2, 3], "fault": null},
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [7, 1, 2, 3], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 0, 0, 0], "fault": null},
+            {"words": [3, 0, 0, 0], "ok": true, "inputs": [1, 0, 0, 0], "fault": null},
+            {"words": [2, 0, 0, 0], "ok": true, "inputs": [2, 0, 0, 0], "fault": null},
+            {"words": [6, 0, 0, 0], "ok": true, "inputs": [3, 0, 0, 0], "fault": null},
+            {"words": [1, 0, 0, 0], "ok": true, "inputs": [4, 0, 0, 0], "fault": null},
+            {"words": [5, 0, 0, 0], "ok": true, "inputs": [5, 0, 0, 0], "fault": null},
+            {"words": [4, 0, 0, 0], "ok": true, "inputs": [6, 0, 0, 0], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [7, 0, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [8, 1, 2, 3], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 4, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 4, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 0, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "reset",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3, 0], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [1, 2, 3, 1], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 3, 2], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "narrowed",
+          "reference": [
+            {"words": [7, 0, 1, 0], "ok": true, "inputs": [0], "fault": null},
+            {"words": [7, 0, 1, 3], "ok": true, "inputs": [3], "fault": null},
+            {"words": [], "ok": false, "inputs": [4], "fault": null},
+            {"words": [], "ok": false, "inputs": [18446744073709551615], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "inline",
+          "entry": "projected",
+          "reference": [
+            {"words": [3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [0], "ok": true, "inputs": [3, 2, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "run",
+          "reference": [
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 1, 2, 3], "fault": null},
+            {"words": [3, 3, 0, 0], "ok": true, "inputs": [1, 1, 2, 3], "fault": null},
+            {"words": [2, 2, 0, 0], "ok": true, "inputs": [2, 1, 2, 3], "fault": null},
+            {"words": [6, 2, 3, 0], "ok": true, "inputs": [3, 1, 2, 3], "fault": null},
+            {"words": [1, 1, 0, 0], "ok": true, "inputs": [4, 1, 2, 3], "fault": null},
+            {"words": [5, 1, 3, 0], "ok": true, "inputs": [5, 1, 2, 3], "fault": null},
+            {"words": [4, 1, 2, 0], "ok": true, "inputs": [6, 1, 2, 3], "fault": null},
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [7, 1, 2, 3], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [0, 0, 0, 0], "fault": null},
+            {"words": [3, 0, 0, 0], "ok": true, "inputs": [1, 0, 0, 0], "fault": null},
+            {"words": [2, 0, 0, 0], "ok": true, "inputs": [2, 0, 0, 0], "fault": null},
+            {"words": [6, 0, 0, 0], "ok": true, "inputs": [3, 0, 0, 0], "fault": null},
+            {"words": [1, 0, 0, 0], "ok": true, "inputs": [4, 0, 0, 0], "fault": null},
+            {"words": [5, 0, 0, 0], "ok": true, "inputs": [5, 0, 0, 0], "fault": null},
+            {"words": [4, 0, 0, 0], "ok": true, "inputs": [6, 0, 0, 0], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [7, 0, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [8, 1, 2, 3], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 4, 0, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 4, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [0, 0, 0, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0, 1, 2, 3], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 1, 2, 3], "ok": true, "words": [3, 3, 0, 0], "fault": null},
+              {"inputs": [2, 1, 2, 3], "ok": true, "words": [2, 2, 0, 0], "fault": null},
+              {"inputs": [3, 1, 2, 3], "ok": true, "words": [6, 2, 3, 0], "fault": null},
+              {"inputs": [4, 1, 2, 3], "ok": true, "words": [1, 1, 0, 0], "fault": null},
+              {"inputs": [5, 1, 2, 3], "ok": true, "words": [5, 1, 3, 0], "fault": null},
+              {"inputs": [6, 1, 2, 3], "ok": true, "words": [4, 1, 2, 0], "fault": null},
+              {"inputs": [7, 1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0, 0], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 0, 0, 0], "ok": true, "words": [3, 0, 0, 0], "fault": null},
+              {"inputs": [2, 0, 0, 0], "ok": true, "words": [2, 0, 0, 0], "fault": null},
+              {"inputs": [3, 0, 0, 0], "ok": true, "words": [6, 0, 0, 0], "fault": null},
+              {"inputs": [4, 0, 0, 0], "ok": true, "words": [1, 0, 0, 0], "fault": null},
+              {"inputs": [5, 0, 0, 0], "ok": true, "words": [5, 0, 0, 0], "fault": null},
+              {"inputs": [6, 0, 0, 0], "ok": true, "words": [4, 0, 0, 0], "fault": null},
+              {"inputs": [7, 0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null},
+              {"inputs": [8, 1, 2, 3], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 4, 0, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 4, 0], "ok": false, "words": [], "fault": null},
+              {"inputs": [0, 0, 0, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "reset",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3, 0], "fault": null},
+            {"words": [0, 7, 0, 0], "ok": true, "inputs": [1, 2, 3, 1], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 3, 2], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3, 0], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [1, 2, 3, 1], "ok": true, "words": [0, 7, 0, 0], "fault": null},
+              {"inputs": [1, 2, 3, 2], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "narrowed",
+          "reference": [
+            {"words": [7, 0, 1, 0], "ok": true, "inputs": [0], "fault": null},
+            {"words": [7, 0, 1, 3], "ok": true, "inputs": [3], "fault": null},
+            {"words": [], "ok": false, "inputs": [4], "fault": null},
+            {"words": [], "ok": false, "inputs": [18446744073709551615], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [0], "ok": true, "words": [7, 0, 1, 0], "fault": null},
+              {"inputs": [3], "ok": true, "words": [7, 0, 1, 3], "fault": null},
+              {"inputs": [4], "ok": false, "words": [], "fault": null},
+              {"inputs": [18446744073709551615], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "original",
+          "strategy": "shared",
+          "entry": "projected",
+          "reference": [
+            {"words": [3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [0], "ok": true, "inputs": [3, 2, 0], "fault": null},
+            {"words": [], "ok": false, "inputs": [1, 2, 4], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [3], "fault": null},
+              {"inputs": [3, 2, 0], "ok": true, "words": [0], "fault": null},
+              {"inputs": [1, 2, 4], "ok": false, "words": [], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "reversed",
+          "strategy": "inline",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        },
+        {
+          "order": "reversed",
+          "strategy": "shared",
+          "entry": "copied",
+          "reference": [
+            {"words": [7, 1, 2, 3], "ok": true, "inputs": [1, 2, 3], "fault": null},
+            {"words": [7, 0, 0, 0], "ok": true, "inputs": [0, 0, 0], "fault": null}
+          ],
+          "native": {
+            "O0": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "O2": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ],
+            "sanitized": [
+              {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 2, 3], "fault": null},
+              {"inputs": [0, 0, 0], "ok": true, "words": [7, 0, 0, 0], "fault": null}
+            ]
+          }
+        }
+      ],
+      "rejections": [
+        {
+          "id": "four-copy-fields",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "scalar-0 admits at most three payloads per named alternative",
+            "line": 1,
+            "column": 32
+          }
+        },
+        {
+          "id": "third-field-nominal",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts A and B; use an explicit conversion",
+            "line": 1,
+            "column": 90
+          }
+        },
+        {
+          "id": "third-field-arity",
+          "diagnostic": {
+            "code": "S_ARITY",
+            "message": "All expects 3 payloads",
+            "line": 1,
+            "column": 64
+          }
+        },
+        {
+          "id": "third-pattern-arity",
+          "diagnostic": {
+            "code": "S_MATCH",
+            "message": "All requires 3 payload bindings",
+            "line": 1,
+            "column": 81
+          }
+        },
+        {
+          "id": "third-pattern-duplicate",
+          "diagnostic": {
+            "code": "S_DUPLICATE",
+            "message": "duplicate pattern binding",
+            "line": 1,
+            "column": 89
+          }
+        },
+        {
+          "id": "third-constant-range",
+          "diagnostic": {
+            "code": "S_CONSTANT",
+            "message": "constant is outside domain N",
+            "line": 1,
+            "column": 72
+          }
+        },
+        {
+          "id": "wide-owned-outcome",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "owner outcomes admit at most one scalar beside the owner",
+            "line": 1,
+            "column": 54
+          }
+        },
+        {
+          "id": "second-owned-error-field",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "owner outcomes admit at most one scalar beside the owner",
+            "line": 1,
+            "column": 54
+          }
+        },
+        {
+          "id": "nested-outcome",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "outcome parameters and nested payloads are outside scalar-0",
+            "line": 1,
+            "column": 48
+          }
+        },
+        {
+          "id": "public-outcome-input",
+          "diagnostic": {
+            "code": "S_UNSUPPORTED",
+            "message": "outcome inputs require an explicitly typed private Surface helper",
+            "line": 1,
+            "column": 52
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "swap-second-third-causes",
+          "admitted": true,
+          "detected": true,
+          "reference": [
+            {"words": [7, 1, 3, 2], "ok": true, "inputs": [1, 2, 3], "fault": null}
+          ],
+          "native": [
+            {"inputs": [1, 2, 3], "ok": true, "words": [7, 1, 3, 2], "fault": null}
+          ]
+        },
+        {
+          "id": "drop-third-payload-guards",
+          "admitted": true,
+          "detected": true,
+          "reference": [
+            {"words": [7, 0, 1, 4], "ok": true, "inputs": [4], "fault": null}
+          ],
+          "native": [
+            {"inputs": [4], "ok": true, "words": [7, 0, 1, 4], "fault": null}
+          ]
+        }
+      ],
+      "standalone": [
+        {"inputs": [1, 2, 3], "observed": {"status": "ok", "value": 3}},
+        {"inputs": [1, 2, 4], "observed": {"status": "trap"}}
+      ],
+      "git_base": "28b812a0f5959ace08ba93d80d38a85204b69170",
+      "core_tools_built_from": "1cb2debc91af63e365d670b175af0e3d3fa2e70d",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "promoted_sources": [
+        {
+          "id": "three-field-declaration",
+          "previous": "S_UNSUPPORTED",
+          "current": "Core-admitted",
+          "strategies": [
+            "inline",
+            "shared"
+          ]
+        }
+      ],
+      "reference_count": 68,
+      "native_count": 204,
+      "limitations": [
+        "Copyable three-field outcomes only; no resource count or cleanup-policy extension.",
+        "Finite observations and admitted mutations are not a proof of native refinement.",
+        "Supplied build revision/source comparison is not binary attestation."
+      ]
+    }
+  },
+  "earlier_emissions": {
+    "compared_from": "1cb2deb",
+    "count": 94,
+    "included": [
+      "original word-library",
+      "singleton",
+      "propagation",
+      "structured and holdout",
+      "explicit and inferred parameters",
+      "one-owner direct client"
+    ],
+    "comparison": "Exact emitted Core and source-map equality for both strategies; source comparison, not a new native replay."
+  },
+  "earlier_failed_run": "The first Clang replay passed value/native checks but expected the wrong CLI exit status for a trap; retained privately as failed. The corrected harness reran both compilers."
+}
