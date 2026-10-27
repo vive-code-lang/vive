@@ -1,0 +1,434 @@
+import ../../std/btree.vive
+import ../../std/packed_bytes.vive
+
+# Rust MemoryNodeStore indexes aux by (kind:u8, key:Vec<u8>) and owns Bytes.
+record AuxKey kind:word text:PackedBytes
+
+private proc aux_put in tree:BTreeMap<AuxKey,PackedBytes> key:AuxKey payload:PackedBytes ok tree err -
+  locals occupied:BTreeOccupied<AuxKey,PackedBytes> vacant:BTreeVacant<AuxKey,PackedBytes> prior:PackedBytes
+  call btree_entry<AuxKey,PackedBytes> tree key occupied prior vacant -> replace insert
+replace:
+  drop prior
+  call btree_occupied_close<AuxKey,PackedBytes> occupied payload tree -> done bad_occupied
+insert:
+  call btree_vacant_insert<AuxKey,PackedBytes> vacant payload tree -> done bad_vacant
+done:
+  return ok
+bad_occupied:
+  drop occupied
+  drop payload
+  return err
+bad_vacant:
+  drop vacant
+  drop payload
+  return err
+end
+
+# Rows are [kind, key length, payload length, key bytes, payload bytes].
+proc aux_load in rows:bytes tree?:BTreeMap<AuxKey,PackedBytes> ok rows tree err rows
+  locals n:word i:word cap:word kind:word kn:word vn:word text:PackedBytes val:PackedBytes key:AuxKey
+  set cap 4
+  call btree_init<AuxKey,PackedBytes> tree cap ?
+  bytes.len n rows
+  set i 0
+more:
+  lt i n else done
+  bytes.load kind rows i else bad
+  add i i 1
+  bytes.load kn rows i else bad
+  add i i 1
+  bytes.load vn rows i else bad
+  add i i 1
+  call packed_from rows i kn text else bad
+  add i i kn
+  call packed_from rows i vn val else bad_text
+  add i i vn
+  pack key kind text
+  call aux_put tree key val else refused
+  jump more
+done:
+  return ok
+bad_text:
+  drop text
+bad:
+  drop tree
+refused:
+  return err
+end
+
+private proc aux_matches in key:ref<AuxKey> probe:ref<AuxKey> found?:word ok = found err =
+  locals tag:ref<word> kind:word want:word text:ref<PackedBytes> prefix:ref<PackedBytes>
+  ref.field tag key kind
+  ref.word kind tag
+  drop tag
+  ref.field tag probe kind
+  ref.word want tag
+  drop tag
+  eq kind want -> within other
+within:
+  ref.field text key text
+  ref.field prefix probe text
+  call packed_starts_with text prefix found else bad
+  drop prefix
+  drop text
+  return ok
+other:
+  set found 0
+  return ok
+bad:
+  drop prefix
+  drop text
+  return err
+end
+
+private proc aux_emit in text:ref<PackedBytes> value:ref<PackedBytes> out:mutbytes written?:word ok = written err =
+  locals kn:word vn:word size:word cap:word at:word
+  call packed_len text kn ?
+  call packed_len value vn ?
+  add size kn vn
+  add size size 2
+  bytes.len cap out
+  le size cap else short
+  bytes.store out 0 kn ?
+  bytes.store out 1 vn ?
+  set at 2
+  call packed_write text out at ?
+  add at at kn
+  call packed_write value out at ?
+  set written size
+  return ok
+short:
+  return err
+end
+
+private proc aux_seek in view:ref<BTreeMap<AuxKey,PackedBytes>> probe:ref<AuxKey> out:mutbytes written?:word ok = written err =
+  locals exclusive:word reverse:word pair:ref<KeyValue<AuxKey,PackedBytes>> key:ref<AuxKey> text:ref<PackedBytes> payload:ref<PackedBytes> match:word
+  set exclusive 0
+  set reverse 0
+  call btree_bound<AuxKey,PackedBytes> view probe exclusive reverse pair else absent
+  ref.field key pair key
+  call aux_matches key probe match else bad_key
+  eq match 0 -> other hit
+hit:
+  ref.field text key text
+  ref.field payload pair value
+  call aux_emit text payload out written else bad_payload
+  drop payload
+  drop text
+  drop key
+  drop pair
+  return ok
+other:
+  drop key
+  drop pair
+absent:
+  set written 0
+  return ok
+bad_payload:
+  drop payload
+  drop text
+bad_key:
+  drop key
+  drop pair
+  return err
+end
+
+proc aux_first in rows:bytes prefix:bytes out:mutbytes kind:word written?:word ok = written err =
+  locals tree:BTreeMap<AuxKey,PackedBytes> view:ref<BTreeMap<AuxKey,PackedBytes>> key:PackedBytes query:AuxKey probe:ref<AuxKey> zero:word len:word tag:word
+  le kind 255 else refused
+  call aux_load rows tree ?
+  bytes.len len prefix
+  set zero 0
+  call packed_from prefix zero len key else bad_tree
+  set tag kind
+  pack query tag key
+  ref.local probe query
+  ref.local view tree
+  call aux_seek view probe out written else bad
+  drop view
+  drop probe
+  drop query
+  drop tree
+  return ok
+bad:
+  drop view
+  drop probe
+  drop query
+bad_tree:
+  drop tree
+refused:
+  return err
+end
+
+# The callback appends one complete serialized row. Status 1 is a requested
+# callback failure, status 2 is a short destination. Calls includes the
+# terminal invocation in both cases; partial rows are never written.
+private proc aux_visit in pair:ref<KeyValue<AuxKey,PackedBytes>> probe:ref<AuxKey> out:mutbytes fail_at:word status:word written:word calls:word stop?:word ok = stop err =
+  locals key:ref<AuxKey> text:ref<PackedBytes> payload:ref<PackedBytes> matched:word cap:word room:word size:word callback:word
+  ref.field key pair key
+  call aux_matches key probe matched else bad
+  eq matched 0 -> end_prefix emit
+emit:
+  ref.field text key text
+  ref.field payload pair value
+  set callback calls
+  add calls calls 1
+  bytes.len cap out
+  sub room cap written
+  call aux_emit text payload out[written,room] size else short
+  add written written size
+  drop payload
+  drop text
+  drop key
+  eq callback fail_at -> stopped more
+more:
+  set stop 0
+  return ok
+short:
+  set status 2
+  drop payload
+  drop text
+  jump end_prefix
+stopped:
+  set status 1
+  set stop 1
+  return ok
+end_prefix:
+  drop key
+  set stop 1
+  return ok
+bad:
+  drop key
+  return err
+end
+
+private proc aux_walk in view:ref<BTreeMap<AuxKey,PackedBytes>> probe:ref<AuxKey> out:mutbytes fail_at:word status?:word written?:word calls?:word ok = status written calls err =
+  locals range:BTreeRange<AuxKey,PackedBytes>@view pair:ref<KeyValue<AuxKey,PackedBytes>> strict:word stop:word
+  set strict 0
+  call btree_range_from<AuxKey,PackedBytes> view probe strict range ?
+  set status 0
+  set written 0
+  set calls 0
+loop:
+  call btree_range_next<AuxKey,PackedBytes> view range pair else done
+  call aux_visit pair probe out fail_at status written calls stop else bad
+  drop pair
+  eq stop 0 -> again done
+again:
+  drop stop
+  jump loop
+done:
+  drop range
+  return ok
+bad:
+  drop pair
+  drop range
+  drop status
+  drop written
+  drop calls
+  return err
+end
+
+private proc aux_forward_walk in view:ref<BTreeMap<AuxKey,PackedBytes>> probe:ref<AuxKey> out:mutbytes fail_at:word status?:word written?:word calls?:word ok = status written calls err =
+  locals cursor:BTreeReadCursor<AuxKey,PackedBytes>@view pair:ref<KeyValue<AuxKey,PackedBytes>> strict:word reverse:word stop:word
+  set strict 0
+  set reverse 0
+  call btree_read_from<AuxKey,PackedBytes> view probe strict reverse cursor ?
+  set status 0
+  set written 0
+  set calls 0
+loop:
+  call btree_read_next<AuxKey,PackedBytes> view cursor pair else done
+  call aux_visit pair probe out fail_at status written calls stop else bad
+  drop pair
+  eq stop 0 -> again done
+again:
+  drop stop
+  jump loop
+done:
+  drop cursor
+  return ok
+bad:
+  drop pair
+  drop cursor
+  drop status
+  drop written
+  drop calls
+  return err
+end
+
+private proc aux_scan_mode in rows:bytes prefix:bytes out:mutbytes kind:word fail_at:word forward:word status?:word written?:word calls?:word ok = status written calls err =
+  locals tree:BTreeMap<AuxKey,PackedBytes> view:ref<BTreeMap<AuxKey,PackedBytes>> text:PackedBytes query:AuxKey probe:ref<AuxKey> zero:word len:word tag:word
+  le kind 255 else refused
+  call aux_load rows tree ?
+  bytes.len len prefix
+  set zero 0
+  call packed_from prefix zero len text else bad_tree
+  set tag kind
+  pack query tag text
+  ref.local probe query
+  ref.local view tree
+  eq forward 0 -> two one
+two:
+  call aux_walk view probe out fail_at status written calls -> done bad
+one:
+  call aux_forward_walk view probe out fail_at status written calls else bad
+done:
+  drop view
+  drop probe
+  drop query
+  drop tree
+  return ok
+bad:
+  drop view
+  drop probe
+  drop query
+bad_tree:
+  drop tree
+refused:
+  return err
+end
+
+proc aux_scan_range in rows:bytes prefix:bytes out:mutbytes kind:word fail_at:word status?:word written?:word calls?:word ok = status written calls err =
+  locals forward:word
+  set forward 0
+  call aux_scan_mode rows prefix out kind fail_at forward status written calls ?
+  return ok
+end
+
+proc aux_scan in rows:bytes prefix:bytes out:mutbytes kind:word fail_at:word status?:word written?:word calls?:word ok = status written calls err =
+  locals forward:word
+  set forward 1
+  call aux_scan_mode rows prefix out kind fail_at forward status written calls ?
+  return ok
+end
+
+# The alternate reader re-seeks from each resident key on the same shared map.
+# Left and right output slots alternate so no borrowed value changes its root.
+private proc aux_successor in view:ref<BTreeMap<AuxKey,PackedBytes>> pair:ref<KeyValue<AuxKey,PackedBytes>> next?:ref<KeyValue<AuxKey,PackedBytes>>@view ok = next err =
+  locals key:ref<AuxKey> reverse:word strict:word
+  ref.field key pair key
+  set reverse 0
+  set strict 1
+  call btree_bound<AuxKey,PackedBytes> view key strict reverse next else absent
+  drop key
+  return ok
+absent:
+  drop key
+  return err
+end
+
+private proc aux_reseek in view:ref<BTreeMap<AuxKey,PackedBytes>> probe:ref<AuxKey> out:mutbytes fail_at:word status?:word written?:word calls?:word ok = status written calls err =
+  locals a:ref<KeyValue<AuxKey,PackedBytes>> b:ref<KeyValue<AuxKey,PackedBytes>> strict:word reverse:word stop:word
+  set strict 0
+  set reverse 0
+  set status 0
+  set written 0
+  set calls 0
+  call btree_bound<AuxKey,PackedBytes> view probe strict reverse a else done
+left:
+  call aux_visit a probe out fail_at status written calls stop else bad_a
+  eq stop 0 else finish_a
+  drop stop
+  call aux_successor view a b else finish_a
+  drop a
+right:
+  call aux_visit b probe out fail_at status written calls stop else bad_b
+  eq stop 0 else finish_b
+  drop stop
+  call aux_successor view b a else finish_b
+  drop b
+  jump left
+finish_a:
+  drop a
+  jump done
+finish_b:
+  drop b
+done:
+  return ok
+bad_a:
+  drop a
+  jump error
+bad_b:
+  drop b
+error:
+  drop status
+  drop written
+  drop calls
+  return err
+end
+
+private proc aux_sweep_query in view:ref<BTreeMap<AuxKey,PackedBytes>> probe:ref<AuxKey> scratch:mutbytes reseek:word h:word ok = err =
+  locals fail_at:word status:word written:word calls:word i:word byte:word
+  set fail_at 0xffffffffffffffff
+  eq reseek 0 -> range choose
+choose:
+  eq reseek 2 -> forward old
+forward:
+  call aux_forward_walk view probe scratch fail_at status written calls else bad
+  jump observed
+range:
+  call aux_walk view probe scratch fail_at status written calls else bad
+  jump observed
+old:
+  call aux_reseek view probe scratch fail_at status written calls else bad
+observed:
+  eq status 0 else bad
+  mul h h 33
+  add h h calls
+  mul h h 33
+  add h h written
+  set i 0
+bytes:
+  lt i written else done
+  bytes.load byte scratch i else bad
+  mul h h 33
+  add h h byte
+  add i i 1
+  jump bytes
+done:
+  return ok
+bad:
+  return err
+end
+
+proc aux_sweep in rows:bytes queries:bytes scratch:mutbytes passes:word reseek:word result?:word ok = result err =
+  locals tree:BTreeMap<AuxKey,PackedBytes> view:ref<BTreeMap<AuxKey,PackedBytes>> n:word round:word at:word tag:word len:word text:PackedBytes query:AuxKey probe:ref<AuxKey>
+  call aux_load rows tree ?
+  ref.local view tree
+  bytes.len n queries
+  set result 7
+  set round 0
+sweep:
+  lt round passes else done
+  set at 0
+query:
+  lt at n else next
+  bytes.load tag queries at else bad
+  add at at 1
+  bytes.load len queries at else bad
+  add at at 1
+  call packed_from queries at len text else bad
+  add at at len
+  pack query tag text
+  ref.local probe query
+  call aux_sweep_query view probe scratch reseek result else bad_probe
+  drop probe
+  drop query
+  jump query
+next:
+  add round round 1
+  jump sweep
+done:
+  drop view
+  drop tree
+  return ok
+bad_probe:
+  drop probe
+  drop query
+bad:
+  drop view
+  drop tree
+  drop result
+  return err
+end

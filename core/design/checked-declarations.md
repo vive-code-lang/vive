@@ -14,6 +14,8 @@ The command writes the library's public interface as one JSON object to stdout. 
 
 The file query lists the entry module first and visits its imports depth first in source order. A shared or cyclically imported file appears once, at its first visit. Procedures and nominals each retain textual order within a module. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
 
+A nominal's optional `anchor` gives the referent type of the shared view it requires. For example, `HostPosition` declares `HostRoot` as its anchor. On `host_position`, the output formal's `loanFrom` names `view`, the specific input that must remain live. Generic anchors retain their type parameters. The declaring module controls which fields callers may read. [Position declaration](../bench/scoped-records/host-boundary.vive)
+
 For the imported cursor library the resulting cursor formal has these values.
 
 | Procedure | Entry | Ok | Err |

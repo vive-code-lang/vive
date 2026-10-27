@@ -1,0 +1,104 @@
+import ../../../std/owned_hash_set.vive
+
+private proc observe in k:ref<word> left:word h:word ok = err =
+  locals key:word x:word weight:word
+  ref.word key k
+  set weight key
+  add weight weight left
+  add h h weight
+  return ok
+end
+
+private proc typed in view:ref<HashSet<word>> h:word ok = err =
+  locals it:HashSetIter<word>@view k:ref<word> left:word
+  call set_iter<word> view it ?
+next:
+  call set_iter_next<word> view it k else done
+  call set_iter_len<word> view it left else bad
+  call observe k left h -> release release
+release:
+  drop k
+  drop left
+  jump next
+done:
+  drop it
+  return ok
+bad:
+  fault
+end
+
+private proc raw in view:ref<HashSet<word>> n:word h:word ok = err =
+  locals pos:word k:ref<word> left:word
+  set pos 0
+  set left n
+next:
+  call set_scan_next<word> view pos k else done
+  sub left left 1
+  call observe k left h -> release release
+release:
+  drop k
+  jump next
+done:
+  return ok
+end
+
+proc perf_set in n:word sparse:word passes:word old:word h?:word ok = h err =
+  locals table:HashSet<word> view:ref<HashSet<word>> cap:word i:word key:word flag:word live:word inserted:word stored:word
+  eq sparse 0 -> dense reserve
+dense:
+  set cap n
+  jump init
+reserve:
+  mul cap n 8
+init:
+  call set_init<word> table cap ?
+  set i 0
+fill:
+  lt i n else prepared
+  mul key i 2654435761
+  add key key 109
+  call set_insert<word> table key inserted else bad_table
+  drop inserted
+  add i i 1
+  jump fill
+prepared:
+  set live n
+  eq sparse 0 -> open prune
+prune:
+  set i 0
+remove:
+  lt i n else open
+  and flag i 3
+  eq flag 0 -> advance erase
+erase:
+  mul key i 2654435761
+  add key key 109
+  call set_take<word> table key stored else bad_table
+  drop stored
+  sub live live 1
+advance:
+  add i i 1
+  jump remove
+open:
+  set h 7
+  ref.local view table
+walk:
+  eq passes 0 -> done choose
+choose:
+  eq old 0 -> scoped physical
+scoped:
+  call typed view h -> again bad_view
+physical:
+  call raw view live h -> again bad_view
+again:
+  sub passes passes 1
+  jump walk
+done:
+  drop view
+  drop table
+  return ok
+bad_table:
+  fault
+bad_view:
+  fault
+end

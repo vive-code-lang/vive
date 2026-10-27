@@ -131,3 +131,18 @@ bad:
 refused:
   return err
 end
+
+proc packed_roundtrip in src:bytes out:mutbytes start:word n:word dst:word written?:word ok = written err =
+  locals payload:PackedBytes view:ref<PackedBytes>
+  call packed_from src start n payload ?
+  ref.local view payload
+  call packed_write view out dst else bad
+  drop view
+  drop payload
+  set written n
+  return ok
+bad:
+  drop view
+  drop payload
+  return err
+end

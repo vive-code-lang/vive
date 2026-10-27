@@ -93,6 +93,47 @@ absent:
   return err
 end
 
+# Write the entire packed key in byte order after checking the destination.
+# A partial final word contributes only its leading initialized bytes.
+proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
+  locals data:ref<owner> size:word cap:word room:word full:word i:word pos:word tail:word value:word byte:word
+  call packed_len key size ?
+  bytes.len cap out
+  le offset cap else refused
+  sub room cap offset
+  le size room else refused
+  ref.field data key data
+  shr full size 3
+  set i 0
+  set pos offset
+blocks:
+  lt i full else remainder
+  ref.load value data i else invalid
+  bytes.write out pos u64be value else invalid
+  add pos pos 8
+  add i i 1
+  jump blocks
+remainder:
+  and tail size 7
+  eq tail 0 -> done partial
+partial:
+  ref.load value data i else invalid
+last:
+  shr byte value 56
+  bytes.store out pos byte else invalid
+  shl value value 8
+  add pos pos 1
+  sub tail tail 1
+  eq tail 0 -> done last
+done:
+  drop data
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
 proc packed_starts_with in key:ref<PackedBytes> prefix:ref<PackedBytes> found?:word ok = found err =
   locals a:ref<owner> b:ref<owner> size:word n:word full:word tail:word i:word x:word y:word shift:word
   call packed_len key size else refused

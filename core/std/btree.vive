@@ -699,17 +699,17 @@ end
 private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word
 private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
-private proc tree_path in nodes:owner root:word path?:owner ok nodes root path err nodes root
+private proc tree_path in nodes:ref<owner> root:word path?:owner ok nodes root path err nodes root
   locals node:word words:word at:word count:word
   set node root
   set words 0
 level:
-  owner.load count nodes node else refused
+  ref.load count nodes node else refused
   eq count 0 -> allocate frame
 frame:
   add words words 2
   add at node 10
-  owner.load node nodes at else refused
+  ref.load node nodes at else refused
   eq node 0 -> allocate level
 allocate:
   owner.new path words else refused
@@ -729,26 +729,26 @@ invalid:
 end
 
 # Push the spine at the requested end. Each frame is the next entry to visit.
-private proc tree_spine in nodes:owner path:owner depth:word start:word reverse:word ok = err =
+private proc tree_spine in nodes:ref<owner> path:owner depth:word start:word reverse:word ok = err =
   locals node:word pos:word count:word at:word
   set node start
 level:
   eq node 0 -> done frame
 frame:
-  owner.load count nodes node else invalid
+  ref.load count nodes node else invalid
   eq count 0 -> done push
 push:
   sub pos count 1
   select.eq pos reverse 0 0 pos
   call tree_push_path path depth node pos else invalid
   add at node 10
-  owner.load node nodes at else invalid
+  ref.load node nodes at else invalid
   eq node 0 -> done child
 child:
   eq reverse 0 -> level right
 right:
   add at at count
-  owner.load node nodes at else invalid
+  ref.load node nodes at else invalid
   jump level
 done:
   return ok
@@ -757,11 +757,13 @@ invalid:
 end
 
 private proc tree_cursor_end<K,V> in tree:BTreeMap<K,V> reverse:word cur?:BTreeCursor<K,V> ok reverse cur err tree reverse
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word direction:word
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word direction:word view:ref<owner>
   unpack tree nodes entries links root top_node free_node top free
-  call tree_path nodes root path else refused
+  ref.local view nodes
+  call tree_path view root path else refused
   set depth 0
-  call tree_spine nodes path depth root reverse else clear
+  call tree_spine view path depth root reverse else clear
+  drop view
   pack tree nodes entries links root top_node free_node top free
   set direction reverse
   pack cur tree path depth direction
@@ -769,6 +771,7 @@ private proc tree_cursor_end<K,V> in tree:BTreeMap<K,V> reverse:word cur?:BTreeC
 clear:
   drop path
 refused:
+  drop view
   pack tree nodes entries links root top_node free_node top free
   return err
 end
@@ -792,9 +795,11 @@ refused:
 end
 
 private proc tree_cursor_bound<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word reverse:word cur?:BTreeCursor<K,V> ok query exclusive reverse cur err tree query exclusive reverse
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word candidate_pos:word direction:word
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word candidate_pos:word direction:word view:ref<owner>
   unpack tree nodes entries links root top_node free_node top free
-  call tree_path nodes root path else refused
+  ref.local view nodes
+  call tree_path view root path else bad_view
+  drop view
   ref.local needle query
   set depth 0
   set node root
@@ -841,6 +846,9 @@ ready:
 clear:
   drop needle
   drop path
+  jump refused
+bad_view:
+  drop view
 refused:
   pack tree nodes entries links root top_node free_node top free
   return err
@@ -866,7 +874,7 @@ refused:
   return err
 end
 
-private proc tree_advance in nodes:owner path:owner depth:word reverse:word slot:word ok = err =
+private proc tree_advance in nodes:ref<owner> path:owner depth:word reverse:word slot:word ok = err =
   locals at:word node:word pos:word edge:word count:word child:word
   eq depth 0 -> empty frame
 frame:
@@ -876,12 +884,12 @@ frame:
   owner.load pos path at else empty
   add at node 1
   add at at pos
-  owner.load slot nodes at else empty
+  ref.load slot nodes at else empty
   eq reverse 0 -> forward backward
 forward:
   add pos pos 1
   set edge pos
-  owner.load count nodes node else empty
+  ref.load count nodes node else empty
   lt pos count -> keep descend
 backward:
   set edge pos
@@ -892,11 +900,11 @@ keep:
   call tree_push_path path depth node pos else empty
 descend:
   add at node 10
-  owner.load child nodes at else empty
+  ref.load child nodes at else empty
   eq child 0 -> done branch
 branch:
   add at at edge
-  owner.load child nodes at else empty
+  ref.load child nodes at else empty
   call tree_spine nodes path depth child reverse else empty
 done:
   return ok
@@ -905,17 +913,21 @@ empty:
 end
 
 proc btree_cursor_next<K,V> in cur:BTreeCursor<K,V> visit?:BTreeVisit<K,V> value?:V ok visit value err cur
-  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K
+  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K view:ref<owner>
   unpack cur tree path depth reverse
   unpack tree nodes entries links root top_node free_node top free
   set slot 0
-  call tree_advance nodes path depth reverse slot else empty
+  ref.local view nodes
+  call tree_advance view path depth reverse slot else empty_view
+  drop view
   slots.take entries slot item else empty
   unpack item key value
   pack tree nodes entries links root top_node free_node top free
   pack cur tree path depth reverse
   pack visit cur slot key
   return ok
+empty_view:
+  drop view
 empty:
   pack tree nodes entries links root top_node free_node top free
   pack cur tree path depth reverse
@@ -1117,6 +1129,74 @@ missing:
   return err
 end
 
+# Return the closest resident at or beyond the query in the chosen direction.
+# The saved candidate is an entry address in an ancestor node. A later child
+# can improve it; a leaf with no closer candidate leaves it intact.
+proc btree_bound<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word base:word at:word order:word slot:word
+  ref.field nodes tree nodes
+  ref.field entries tree entries
+  ref.field root tree root
+  ref.word node root
+  drop root
+  set candidate 0
+  set order 0
+node:
+  ref.load count nodes node else missing
+  add base node 1
+  set lo 0
+linear:
+  lt lo count else choose
+  add at base lo
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> equal unequal
+equal:
+  eq exclusive 0 -> found skip
+skip:
+  drop pair
+  eq reverse 0 -> after_equal choose
+after_equal:
+  add lo lo 1
+  jump choose
+unequal:
+  drop pair
+  eq order 0 -> advance choose
+advance:
+  add lo lo 1
+  jump linear
+choose:
+  eq reverse 0 -> higher lower
+higher:
+  lt lo count else child
+  add candidate base lo
+  jump child
+lower:
+  eq lo 0 -> child remember
+remember:
+  add candidate node lo
+child:
+  add at node 10
+  ref.load node nodes at else missing
+  eq node 0 -> leaf descend
+descend:
+  add at at lo
+  ref.load node nodes at else missing
+  eq node 0 -> leaf node
+leaf:
+  eq candidate 0 -> missing selected
+selected:
+  ref.load slot nodes candidate else missing
+  slots.borrow pair entries slot else missing
+found:
+  drop entries
+  drop nodes
+  return ok
+missing:
+  drop entries
+  drop nodes
+  return err
+end
+
 proc btree_get<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
   locals pair:ref<KeyValue<K,V>>
   call btree_get_key_value<K,V> tree query pair else missing
@@ -1140,4 +1220,339 @@ end
 proc btree_vacant_key<K,V> in entry:ref<BTreeVacant<K,V>> key?:ref<K>@entry ok entry key err entry
   ref.field key entry key
   return ok
+end
+
+# A range owns its two traversal stacks. Its root ties both positions to one
+# shared map without storing another tree pointer. Handles are slot+1, so zero
+# marks exhaustion even when slot zero holds a resident.
+private record TreeSide path:owner depth:word
+private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
+
+private proc tree_side_next in nodes:ref<owner> side:TreeSide reverse:word handle:word ok = err =
+  locals path:owner depth:word slot:word
+  unpack side path depth
+  set slot 0
+  call tree_advance nodes path depth reverse slot -> found empty
+found:
+  add handle slot 1
+  jump ready
+empty:
+  set handle 0
+ready:
+  pack side path depth
+  return ok
+end
+
+private proc tree_nodes<K,V> in tree:ref<BTreeMap<K,V>> nodes?:ref<owner>@tree root?:word ok = nodes root err =
+  locals at:ref<word>
+  ref.field nodes tree nodes
+  ref.field at tree root
+  ref.word root at
+  drop at
+  return ok
+end
+
+private proc tree_side_end<K,V> in tree:ref<BTreeMap<K,V>> reverse:word side?:TreeSide handle?:word ok = side handle err =
+  locals nodes:ref<owner> root:word path:owner depth:word
+  call tree_nodes<K,V> tree nodes root ?
+  call tree_path nodes root path else bad_nodes
+  set depth 0
+  call tree_spine nodes path depth root reverse else bad_path
+  pack side path depth
+  set handle 0
+  call tree_side_next nodes side reverse handle else bad_side
+  drop nodes
+  return ok
+bad_side:
+  drop side
+  drop handle
+  jump bad_nodes
+bad_path:
+  drop path
+bad_nodes:
+  drop nodes
+  return err
+end
+
+private proc tree_side_bound<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word side?:TreeSide handle?:word ok = side handle err =
+  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> pair:ref<KeyValue<K,V>> node:word path:owner depth:word count:word pos:word at:word base:word order:word previous:word
+  call tree_nodes<K,V> tree nodes node ?
+  call tree_path nodes node path else bad_nodes
+  ref.field entries tree entries
+  set depth 0
+  set order 0
+level:
+  ref.load count nodes node else bad_path
+  add base node 1
+  set pos 0
+scan:
+  lt pos count else candidate
+  add at base pos
+  call tree_probe_ref<K,V> nodes entries query at pair order else bad_path
+  drop pair
+  eq order 0 -> advance stop
+advance:
+  add pos pos 1
+  jump scan
+stop:
+  eq order 1 -> equal candidate
+equal:
+  eq strict 0 -> found skip
+found:
+  call tree_push_path path depth node pos else bad_path
+  jump ready
+skip:
+  eq reverse 0 -> after candidate
+after:
+  add pos pos 1
+candidate:
+  eq reverse 0 -> higher lower
+higher:
+  lt pos count -> keep descend
+keep:
+  call tree_push_path path depth node pos else bad_path
+  jump descend
+lower:
+  eq pos 0 -> descend prior
+prior:
+  sub previous pos 1
+  call tree_push_path path depth node previous else bad_path
+descend:
+  add at node 10
+  ref.load node nodes at else bad_path
+  eq node 0 -> ready branch
+branch:
+  add at at pos
+  ref.load node nodes at else bad_path
+  eq node 0 -> ready level
+ready:
+  drop entries
+  pack side path depth
+  set handle 0
+  call tree_side_next nodes side reverse handle else bad_side
+  drop nodes
+  return ok
+bad_side:
+  drop side
+  drop handle
+  jump bad_nodes
+bad_path:
+  drop entries
+  drop path
+bad_nodes:
+  drop nodes
+  return err
+end
+
+# Compare the two initial residents once. After that, equality of stable slot
+# handles identifies the final member regardless of which end advances.
+private proc tree_range_join<K:key,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word range?:BTreeRange<K,V>@tree ok tree first last range err tree first last
+  locals entries:ref<slots<KeyValue<K,V>>> a:ref<KeyValue<K,V>> b:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> slot:word order:word f:word l:word
+  eq first 0 -> empty test_last
+test_last:
+  eq last 0 -> empty compare
+compare:
+  eq first last -> use inspect
+inspect:
+  ref.field entries tree entries
+  sub slot first 1
+  slots.borrow a entries slot else bad_entries
+  sub slot last 1
+  slots.borrow b entries slot else bad_a
+  ref.field ka a key
+  ref.field kb b key
+  ref.cmp order ka kb
+  drop kb
+  drop ka
+  drop b
+  drop a
+  drop entries
+  eq order 2 -> empty use
+use:
+  set f first
+  set l last
+  jump done
+empty:
+  set f 0
+  set l 0
+done:
+  pack range front back f l
+  return ok
+bad_a:
+  drop a
+bad_entries:
+  drop entries
+  drop front
+  drop back
+  return err
+end
+
+private proc tree_range_end<K:key,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word range?:BTreeRange<K,V>@tree ok tree first range err tree first
+  locals back:TreeSide last:word reverse:word
+  set reverse 1
+  call tree_side_end<K,V> tree reverse back last else refused
+  call tree_range_join<K,V> tree front back first last range ?
+  return ok
+refused:
+  drop front
+  return err
+end
+
+private proc tree_range_upper<K:key,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok tree first upper strict range err tree first upper strict
+  locals back:TreeSide last:word reverse:word
+  set reverse 1
+  call tree_side_bound<K,V> tree upper strict reverse back last else refused
+  call tree_range_join<K,V> tree front back first last range ?
+  return ok
+refused:
+  drop front
+  return err
+end
+
+proc btree_range_all<K:key,V> in tree:ref<BTreeMap<K,V>> range?:BTreeRange<K,V>@tree ok = range err =
+  locals front:TreeSide first:word reverse:word
+  set reverse 0
+  call tree_side_end<K,V> tree reverse front first ?
+  call tree_range_end<K,V> tree front first range ?
+  return ok
+end
+
+proc btree_range_from<K:key,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
+  locals front:TreeSide first:word reverse:word
+  set reverse 0
+  call tree_side_bound<K,V> tree lower strict reverse front first ?
+  call tree_range_end<K,V> tree front first range ?
+  return ok
+end
+
+proc btree_range_to<K:key,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
+  locals front:TreeSide first:word reverse:word
+  set reverse 0
+  call tree_side_end<K,V> tree reverse front first ?
+  call tree_range_upper<K,V> tree front first upper strict range ?
+  return ok
+end
+
+proc btree_range<K:key,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
+  locals front:TreeSide first:word reverse:word order:word nodes:ref<owner> root:word count:word
+  ref.cmp order lower upper
+  eq order 2 -> invalid equal
+equal:
+  eq order 1 -> endpoints start
+endpoints:
+  eq lower_strict 0 -> start check_upper
+check_upper:
+  eq upper_strict 0 else invalid
+start:
+  set reverse 0
+  call tree_side_bound<K,V> tree lower lower_strict reverse front first ?
+  call tree_range_upper<K,V> tree front first upper upper_strict range ?
+  return ok
+invalid:
+  # Rust accepts even reversed or doubly excluded bounds on an empty tree.
+  call tree_nodes<K,V> tree nodes root ?
+  ref.load count nodes root else bad_nodes
+  drop nodes
+  eq count 0 -> start refused
+bad_nodes:
+  drop nodes
+refused:
+  return err
+end
+
+# Handles address original resident pairs without transferring either field.
+private proc tree_handle<K,V> in tree:ref<BTreeMap<K,V>> handle:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals entries:ref<slots<KeyValue<K,V>>> slot:word
+  sub slot handle 1
+  ref.field entries tree entries
+  slots.borrow pair entries slot else absent
+  drop entries
+  return ok
+absent:
+  drop entries
+  return err
+end
+
+private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals front:TreeSide back:TreeSide first:word last:word handle:word nodes:ref<owner>
+  unpack range front back first last
+  eq first 0 -> absent select
+select:
+  select.eq handle reverse 0 first last
+  call tree_handle<K,V> tree handle pair else absent
+  eq first last -> exhausted advance
+advance:
+  ref.field nodes tree nodes
+  eq reverse 0 -> forward backward
+forward:
+  call tree_side_next nodes front reverse first -> ready bad_side
+backward:
+  call tree_side_next nodes back reverse last -> ready bad_side
+ready:
+  drop nodes
+  jump done
+exhausted:
+  set first 0
+  set last 0
+done:
+  pack range front back first last
+  return ok
+bad_side:
+  drop nodes
+  drop pair
+absent:
+  pack range front back first last
+  return err
+end
+
+proc btree_range_next<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals reverse:word
+  set reverse 0
+  call tree_range_step<K,V> tree range reverse pair ?
+  return ok
+end
+
+proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals reverse:word
+  set reverse 1
+  call tree_range_step<K,V> tree range reverse pair ?
+  return ok
+end
+
+# A directional reader reserves one stack and visits only the requested end.
+private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:word reverse:word
+
+proc btree_read_start<K,V> in tree:ref<BTreeMap<K,V>> reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+  locals side:TreeSide handle:word direction:word
+  call tree_side_end<K,V> tree reverse side handle ?
+  set direction reverse
+  pack cursor side handle direction
+  return ok
+end
+
+proc btree_read_from<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
+  locals side:TreeSide handle:word direction:word
+  call tree_side_bound<K,V> tree query strict reverse side handle ?
+  set direction reverse
+  pack cursor side handle direction
+  return ok
+end
+
+proc btree_read_next<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals side:TreeSide handle:word reverse:word nodes:ref<owner>
+  unpack cursor side handle reverse
+  eq handle 0 -> absent resident
+resident:
+  call tree_handle<K,V> tree handle pair else absent
+  ref.field nodes tree nodes
+  call tree_side_next nodes side reverse handle else bad
+  drop nodes
+  pack cursor side handle reverse
+  return ok
+bad:
+  drop nodes
+  drop pair
+absent:
+  pack cursor side handle reverse
+  return err
 end

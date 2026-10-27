@@ -1,5 +1,7 @@
 # Core libraries
 
+[Borrowed collection iterators, bounds and ranges](borrowed-iteration.md)
+
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 
 [Collection and algorithm coverage](COVERAGE.md) tracks implemented operations, missing Rust capabilities and measurements.

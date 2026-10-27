@@ -117,6 +117,8 @@ structure Record where
   hostBinding : Option HostOwnedBinding := none
   /-- Fields clients may project through a shared reference to a private record. -/
   readableFields : List String := []
+  /-- An owned local record can require an exact shared view for its lifetime. -/
+  anchor : Option Ty := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
