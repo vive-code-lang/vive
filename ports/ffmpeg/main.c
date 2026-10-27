@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "wave/info.h"
 #include "aiff/aiff.h"
 #include "flac_output.h"
 #include "flac_stream.h"
@@ -24,6 +25,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -35,6 +37,7 @@ enum { BLOCK = 32768 };
 struct Audio {
     unsigned tag, channels, rate;
     int64_t channel_mask;  // -1 requests the default layout for a raw source.
+    struct WaveTags *tags;
 };
 
 bool write_bytes(FILE *file, const void *data, size_t size) {
@@ -130,13 +133,14 @@ uint32_t info_u32(const uint8_t *b) {
     return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
-bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n) {
+bool audio_gain_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n, unsigned gain) {
     enum { SAMPLES = 4096 };
     const unsigned in_bytes = width(from), out_bytes = width(to);
     if (!in_bytes || !out_bytes || n % in_bytes) return false;
-    if (from == to && !companded(from)) return write_bytes(output, src, n);
+    if (from == to && !companded(from) && gain == VOLUME_UNITY) return write_bytes(output, src, n);
     const unsigned decoded = companded(from) ? PCM : from == S24BE ? S32LE : from;
     const unsigned packed = companded(to) ? PCM : to == S24BE ? S32LE : to;
+    if (gain != VOLUME_UNITY && decoded != PCM) return false;
     Transform *decode = from == MULAW ? vive_decode_mulaw : from == ALAW ? vive_decode_alaw :
                         from == S24BE ? vive_decode_s24be : NULL;
     Transform *encode = to == MULAW ? vive_encode_mulaw : to == ALAW ? vive_encode_alaw :
@@ -153,6 +157,14 @@ bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, s
             data = dst;
             dst = b;
             bytes = (size_t)used;
+        }
+        if (gain != VOLUME_UNITY) {
+            if (!decode) {
+                memcpy(a, data, bytes);
+                data = a;
+                dst = b;
+            }
+            if (!vive_volume_s16le(a, bytes, gain, &used) || used != bytes) return false;
         }
         if (decoded != packed) {
             if (!vive_wav_pcm_convert(data, bytes, dst, sizeof a, width(decoded) * 8,
@@ -173,6 +185,10 @@ bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, s
     return true;
 }
 
+bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n) {
+    return audio_gain_block(output, from, to, src, n, VOLUME_UNITY);
+}
+
 enum { RF64_DEFAULT = -1, RF64_NEVER, RF64_ALWAYS, RF64_AUTO };
 
 static bool open_wave(FILE *file, struct Audio spec, unsigned to, int rf64) {
@@ -190,7 +206,7 @@ static bool wav_header(FILE *out, struct Audio spec, unsigned to, uint64_t bytes
     return vive_wav_cli_header(header, sizeof header, rf64 < 0 ? RF64_NEVER : rf64, tag,
                                spec.channels, spec.rate, width(to) * 8,
                                (uint64_t)spec.channel_mask, bytes, &n) &&
-           write_bytes(out, header, (size_t)n);
+           wave_tags_write(out, header, (size_t)n, spec.tags);
 }
 
 static bool wav_padding(FILE *out, uint64_t bytes) {
@@ -271,17 +287,55 @@ static bool raw_audio(FILE *input, FILE *output, struct Audio spec, unsigned to)
     }
 }
 
-static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to, int rf64) {
+struct WaveMux {
+    FILE *file;
+    struct Audio spec;
+    unsigned codec;
+    int rf64;
+    bool open;
+    off_t data_at;
+};
+
+static bool begin_filtered_wave(void *context, const struct WaveStreamInfo *info) {
+    struct WaveMux *mux = context;
+    mux->spec.tag = wav_source_format(info->tag, info->channels, info->align);
+    mux->spec.channels = (unsigned)info->channels;
+    mux->spec.rate = (unsigned)info->rate;
+    mux->spec.channel_mask = info->mask ? (int64_t)info->mask : -1;
+    mux->open = open_wave(mux->file, mux->spec, mux->codec, mux->rf64);
+    if (!wav_header(mux->file, mux->spec, mux->codec, mux->open ? UINT64_MAX : 0, mux->rf64)) return false;
+    if (mux->open) return !fflush(mux->file);
+    mux->data_at = ftello(mux->file);
+    return mux->data_at >= 0;
+}
+
+static bool filtered_wave_stream(FILE *input, struct WaveSink *sink, struct Audio spec, int rf64) {
+    struct WaveMux mux = { .file = sink->file, .spec = spec, .codec = sink->codec, .rf64 = rf64 };
+    sink->begin = begin_filtered_wave;
+    sink->context = &mux;
+    if (!wav_stream_audio(input, sink, NULL)) return false;
+    if (mux.open) return true;
+    off_t end = ftello(mux.file);
+    if (end < mux.data_at) return false;
+    uint64_t bytes = (uint64_t)(end - mux.data_at);
+    return wav_padding(mux.file, bytes) && !fseeko(mux.file, 0, SEEK_SET) &&
+           wav_header(mux.file, mux.spec, mux.codec, bytes, rf64) && !fseeko(mux.file, 0, SEEK_END);
+}
+
+static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to, int rf64, unsigned gain) {
     if (spec.tag == WAV && wav_stream_needed(in->file)) {
-        if (outfmt != WAV) return wav_stream_audio(in->file, output, to, NULL);
+        struct WaveSink sink = { .file = output, .codec = to, .gain = gain, .tags = spec.tags };
+        if (outfmt != WAV) return wav_stream_audio(in->file, &sink, NULL);
+        if (spec.tags) return filtered_wave_stream(in->file, &sink, spec, rf64);
         FILE *payload = tmpfile();
         if (!payload) return false;
         struct WaveStreamInfo info;
-        bool ok = wav_stream_audio(in->file, payload, to, &info);
+        sink.file = payload;
+        bool ok = wav_stream_audio(in->file, &sink, &info);
         if (ok) {
             spec = (struct Audio){wav_source_format(info.tag, info.channels, info.align),
                                   (unsigned)info.channels, (unsigned)info.rate,
-                                  info.mask ? (int64_t)info.mask : -1};
+                                  info.mask ? (int64_t)info.mask : -1, spec.tags};
             ok = finish_wave(output, payload, spec, to, rf64);
         }
         if (fclose(payload)) ok = false;
@@ -308,8 +362,9 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             align = (unsigned)block;
             spec.tag = wav_source_format((unsigned)tag, spec.channels, align);
             spec.channel_mask = mask ? (int64_t)mask : -1;
-            if (!spec.tag) return false;
+            if (!spec.tag || (gain != VOLUME_UNITY && spec.tag != PCM && !companded(spec.tag))) return false;
             start = (size_t)offset; len = (size_t)bytes;
+            if (spec.tags && !wave_tags_file(spec.tags, in->base, in->size, offset, bytes)) return false;
             if (outfmt == FLAC) {
                 return !fseeko(in->file, (off_t)start, SEEK_SET) &&
                        flac_output(in->file, output, spec.tag, spec.channels, spec.rate, mask, &bytes);
@@ -331,7 +386,7 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
         }
         if (spec.tag == IMA_WAV) {
             if (!audio_ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
-        } else if (len && !audio_block(output, spec.tag, to, in->base + start, len)) {
+        } else if (len && !audio_gain_block(output, spec.tag, to, in->base + start, len, gain)) {
             return false;
         }
         return outfmt != WAV || streamed || wav_padding(output, samples * width(to));
@@ -346,9 +401,22 @@ static unsigned number(const char *s) {
     return !*s || *end || errno || x > UINT32_MAX ? 0 : (unsigned)x;
 }
 
+static bool fixed_volume(const char *filter, unsigned *gain) {
+    if (strncmp(filter, "volume=", 7)) return false;
+    const char *number = filter + 7;
+    if (!strncmp(number, "volume=", 7)) number += 7;
+    char *end;
+    double factor = strtod(number, &end);
+    if (end == number || strcmp(end, ":precision=fixed")) return false;
+    double rounded = factor * 256.0 + 0.5;
+    if (!(factor >= 0 && rounded < (double)INT_MAX + 1)) return false;
+    *gain = (unsigned)rounded;
+    return true;
+}
+
 static int usage(void) {
     fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-ar RATE] [-ac CHANNELS] -i INPUT "
-                    "-f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-c:a CODEC] [-rf64 never|auto|always] OUTPUT\n");
+                    "[-af volume=GAIN:precision=fixed] -f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-c:a CODEC] [-rf64 never|auto|always] OUTPUT\n");
     return 2;
 }
 
@@ -386,11 +454,12 @@ int main(int argc, char **argv) {
     const char *source = NULL, *dest = NULL;
     unsigned outfmt = 0, codec = 0;
     int rf64 = RF64_DEFAULT;
-    bool overwrite = false;
+    unsigned gain = VOLUME_UNITY;
+    bool overwrite = false, filtered = false, bitexact = false;
     for (int i = 1; i < argc; ++i) {
         const char *s = argv[i];
         if (!strcmp(s, "-y")) { overwrite = true; continue; }
-        if (!strcmp(s, "-bitexact")) continue;
+        if (!strcmp(s, "-bitexact")) { bitexact = true; continue; }
         if (!strcmp(s, "-f") && i + 1 < argc) {
             unsigned f = format(argv[++i]);
             if (!f) return usage();
@@ -401,6 +470,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "-c:a") && source && i + 1 < argc) {
             codec = format(argv[++i]);
             if (!codec || codec == WAV) return usage();
+        } else if ((!strcmp(s, "-af") || !strcmp(s, "-filter:a")) && source && i + 1 < argc) {
+            if (!fixed_volume(argv[++i], &gain)) return usage();
+            filtered = true;
         } else if (!strcmp(s, "-rf64") && source && i + 1 < argc) {
             const char *mode = argv[++i];
             if (!strcmp(mode, "never") || !strcmp(mode, "0")) rf64 = RF64_NEVER;
@@ -413,6 +485,12 @@ int main(int argc, char **argv) {
     }
     if (!source || !dest || !outfmt || !in.rate || !in.channels || in.channels > 8) return usage();
     unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
+    if (filtered) {
+        if (in.tag != WAV || outfmt != WAV || (to != PCM && !companded(to))) return usage();
+        if (rf64 == RF64_DEFAULT) rf64 = RF64_NEVER;
+    }
+    if (!strcmp(source, "pipe:0")) source = "-";
+    if (!strcmp(dest, "pipe:1")) dest = "-";
     if (outfmt != WAV && (to != outfmt || rf64 != RF64_DEFAULT)) return usage();
     if (outfmt == FLAC && in.tag != WAV && (in.tag == ALAW || in.tag == MULAW || !width(in.tag))) return usage();
     if (outfmt == WAV && to == S24BE) return usage();
@@ -424,7 +502,10 @@ int main(int argc, char **argv) {
         if (input.file != stdin) fclose(input.file);
         return 1;
     }
-    bool ok = audio(&input, output, in, outfmt, to, rf64);
+    struct WaveTags tags = { .bitexact = bitexact };
+    if (filtered) in.tags = &tags;
+    bool ok = audio(&input, output, in, outfmt, to, rf64, gain);
+    wave_tags_free(&tags);
     if (input.base) munmap((void *)input.base, input.size);
     if (input.file != stdin) fclose(input.file);
     if (fclose(output)) ok = false;

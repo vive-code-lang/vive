@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "wave/info.h"
 #include "wav_stream.h"
 #include "flac_output.h"
 
@@ -86,7 +87,7 @@ static bool read_format(FILE *input, uint64_t length, const struct WaveChunks *w
     return ok && drain(input, length - n, NULL);
 }
 
-static bool linear(FILE *input, FILE *output, unsigned from, unsigned to, uint64_t unit, uint64_t left, uint64_t swap_bits, bool soft_eof) {
+static bool linear(FILE *input, FILE *output, unsigned from, unsigned to, uint64_t unit, uint64_t left, uint64_t swap_bits, bool soft_eof, unsigned gain) {
     bool published = false;
     uint8_t buf[8192], swapped[sizeof buf];
     uint64_t held = 0;
@@ -108,7 +109,7 @@ static bool linear(FILE *input, FILE *output, unsigned from, unsigned to, uint64
             data = swapped;
         }
         if (ready) {
-            if (!audio_block(output, from, to, data, (size_t)ready) || fflush(output)) return false;
+            if (!audio_gain_block(output, from, to, data, (size_t)ready, gain) || fflush(output)) return false;
             published = true;
         }
         memmove(buf, buf + ready, (size_t)carry);
@@ -118,11 +119,12 @@ static bool linear(FILE *input, FILE *output, unsigned from, unsigned to, uint64
 }
 
 static bool payload(FILE *input, FILE *output, unsigned to, const struct WaveStreamInfo *f,
-                    uint64_t wire, const struct WaveChunks *w) {
+                    uint64_t wire, const struct WaveChunks *w, unsigned gain) {
     uint64_t unit, length;
     if (!vive_wav_wire_audio(w->kind, w->strict, w->samples, f->tag, f->channels, f->align,
                              wire, &length, &unit)) return false;
     unsigned from = wav_source_format((unsigned)f->tag, (unsigned)f->channels, (unsigned)f->align);
+    if (gain != VOLUME_UNITY && from != PCM && from != ALAW && from != MULAW) return false;
     uint64_t swap_bits = w->strict && w->kind == RIFX && f->tag == PCM ? 8 * f->align / f->channels : 0;
     bool soft = !w->strict && (w->kind == RF64 || w->kind == BW64) && f->tag == PCM;
     if (to == FLAC) {
@@ -130,7 +132,7 @@ static bool payload(FILE *input, FILE *output, unsigned to, const struct WaveStr
         if (swap_bits || soft) {
             source = tmpfile();
             if (!source) return false;
-            if (!linear(input, source, from, from, unit, soft ? wire : length, swap_bits, soft) ||
+            if (!linear(input, source, from, from, unit, soft ? wire : length, swap_bits, soft, VOLUME_UNITY) ||
                 fseeko(source, 0, SEEK_SET)) {
                 fclose(source);
                 return false;
@@ -142,7 +144,7 @@ static bool payload(FILE *input, FILE *output, unsigned to, const struct WaveStr
         return ok && (soft || drain(input, wire - length, NULL));
     }
     if (f->tag != IMA_WAV)
-        return linear(input, output, from, to, unit, soft ? wire : length, swap_bits, soft) &&
+        return linear(input, output, from, to, unit, soft ? wire : length, swap_bits, soft, gain) &&
                (soft || drain(input, wire - length, NULL));
     uint8_t *packet = malloc((size_t)f->align);
     if (!packet) return false;
@@ -157,7 +159,8 @@ static bool payload(FILE *input, FILE *output, unsigned to, const struct WaveStr
     return ok;
 }
 
-static bool wave_audio(FILE *input, FILE *output, unsigned to, struct WaveStreamInfo *info, uint64_t strict) {
+static bool wave_audio(FILE *input, const struct WaveSink *sink, struct WaveStreamInfo *info, uint64_t strict) {
+    bool (*begin)(void *, const struct WaveStreamInfo *) = sink->begin;
     /* Exact framing matters for pipes handed on to another reader: stdio must
        not read ahead past a finite RIFF, even if more bytes are already ready. */
     uint8_t header[12];
@@ -184,10 +187,14 @@ static bool wave_audio(FILE *input, FILE *output, unsigned to, struct WaveStream
         if (action == FORMAT) {
             ok = read_format(input, length, &w, &f);
             if (ok && saved) {
-                ok = !fseeko(saved, 0, SEEK_SET) && payload(saved, output, to, &f, saved_length, &w);
+                ok = (!begin || begin(sink->context, &f)) && !fseeko(saved, 0, SEEK_SET) &&
+                     payload(saved, sink->file, sink->codec, &f, saved_length, &w, sink->gain);
+                begin = NULL;
             }
         } else if (action == DATA) {
-            ok = payload(input, output, to, &f, length, &w);
+            ok = (!begin || begin(sink->context, &f)) &&
+                 payload(input, sink->file, sink->codec, &f, length, &w, sink->gain);
+            begin = NULL;
         } else if (action == SAVE) {
             /* Only an out-of-order finite data chunk needs replay until fmt is known. */
             saved = tmpfile();
@@ -197,6 +204,15 @@ static bool wave_audio(FILE *input, FILE *output, unsigned to, struct WaveStream
             uint8_t discarded[8192];
             while (fread(discarded, 1, sizeof discarded, input)) {}
             ok = !ferror(input);
+        } else if (sink->tags && !(seen & DATA) && length >= 4 && !memcmp(header, "LIST", 4)) {
+            uint8_t kind[4];
+            ok = fread(kind, 1, 4, input) == 4;
+            if (ok && !memcmp(kind, "INFO", 4)) {
+                size_t n = (size_t)(length - 4);
+                uint8_t *list = n ? malloc(n) : NULL;
+                ok = !n || (list && fread(list, 1, n, input) == n && wave_tags_collect(sink->tags, list, n, 0, n));
+                free(list);
+            } else if (ok) ok = drain(input, length - 4, NULL);
         } else {
             ok = drain(input, length, NULL);
         }
@@ -216,10 +232,11 @@ static bool wave_audio(FILE *input, FILE *output, unsigned to, struct WaveStream
 }
 
 
-bool wav_stream_audio(FILE *input, FILE *output, unsigned to, struct WaveStreamInfo *info) {
-    return wave_audio(input, output, to, info, 0);
+bool wav_stream_audio(FILE *input, const struct WaveSink *sink, struct WaveStreamInfo *info) {
+    return wave_audio(input, sink, info, 0);
 }
 
 bool wav_strict_stream_audio(FILE *input, FILE *output, unsigned to, struct WaveStreamInfo *info) {
-    return wave_audio(input, output, to, info, 1);
+    struct WaveSink sink = { .file = output, .codec = to, .gain = VOLUME_UNITY };
+    return wave_audio(input, &sink, info, 1);
 }

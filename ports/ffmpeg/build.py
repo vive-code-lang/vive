@@ -70,6 +70,8 @@ def main():
     library = out / "libvive_g711.a"
     subprocess.run(["ar", "rcs", library, *codecs], check=True)
     formats = export("wav", ["wav_demux", "wav_format", "wav_format_layout"])
+    formats += export("volume", ["volume_s16le"])
+    formats += export("info", ["wav_info_next", "wav_info_header", "wav_info_encode"], PORT / "wave")
     formats += export("wav_mux", ["wav_header", "wav_header_bits", "wav_header_layout"])
     formats += export("wav_pcm", ["wav_pcm_convert"])
     formats += export("wav_stream", ["wav_stream_start", "wav_stream_chunk", "wav_stream_extent", "wav_stream_frames"])
@@ -98,7 +100,7 @@ def main():
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
-            PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c"]
+            PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c", PORT / "wave/info.c"]
     host += [PORT / "mpaudio/fixed_command.c", PORT / "mpaudio/command_args.c", PORT / "mpaudio/fixed.c",
              PORT / "mpaudio/spectrum.c", PORT / "mpaudio/stream.c", mp3_tables]
     libraries = [library]

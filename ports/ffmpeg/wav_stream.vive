@@ -104,11 +104,18 @@ end
 
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
+proc wav_eof_linear in tag:word ok = err =
+  eq tag 1 -> accept alaw
+alaw: eq tag 6 -> accept mulaw
+mulaw: eq tag 7 ?
+accept: return ok
+end
+
 proc wav_stream_extent in tag:word channels:word align:word length:word frame?:word ok = frame err =
   locals unit:word frames:word tail:word
   eq length 0xffffffffffffffff -> open sized
 open:
-  eq tag 1 else bad
+  call wav_eof_linear tag else bad
   set frame align
   return ok
 sized:

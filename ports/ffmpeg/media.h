@@ -9,6 +9,7 @@
 typedef bool Transform(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
 Transform vive_decode_mulaw, vive_decode_alaw, vive_encode_mulaw, vive_encode_alaw;
 Transform vive_decode_s24be, vive_encode_s24be;
+bool vive_volume_s16le(uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_decode_ima_wav_block(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_ima_wav_pcm_bytes(uint64_t, uint64_t, uint64_t, uint64_t *);
 Transform vive_flac_stream_info;
@@ -42,6 +43,8 @@ uint32_t info_u32(const uint8_t *p);
 
 enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE, U8, S24LE };
 unsigned wav_source_format(unsigned wire_tag, unsigned channels, unsigned align);
+enum { VOLUME_UNITY = 256 };
+bool audio_gain_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n, unsigned gain);
 bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n);
 bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
                        uint32_t align, unsigned channels);

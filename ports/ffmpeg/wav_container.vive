@@ -732,7 +732,7 @@ proc wav_wire_audio in kind:word strict:word samples:word tag:word channels:word
   locals quantum:word amount:word
   eq wire 0xffffffffffffffff -> indefinite known
 indefinite:
-  eq tag 1 ?
+  call wav_eof_linear tag ?
 known:
   eq tag 17 -> ima pcm
 ima:
