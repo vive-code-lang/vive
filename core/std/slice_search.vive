@@ -1,7 +1,7 @@
 import slice.vive
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
-private proc slice_bound<T:key> in data:slice<T> key:ref<T> limit:word pos?:word ok data key limit pos err data key limit
+private proc slice_bound<T:ord> in data:slice<T> key:ref<T> limit:word pos?:word ok data key limit pos err data key limit
   locals size:word half:word mid:word order:word item:ref<T>
   slice.len size data
   set pos 0
@@ -29,7 +29,7 @@ refused:
   return err
 end
 
-proc slice_lower_bound<T:key> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
+proc slice_lower_bound<T:ord> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
   locals limit:word
   set limit 1
   call slice_bound<T> data key limit pos else invalid
@@ -38,7 +38,7 @@ invalid:
   return err
 end
 
-proc slice_upper_bound<T:key> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
+proc slice_upper_bound<T:ord> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
   locals limit:word
   set limit 2
   call slice_bound<T> data key limit pos else invalid
@@ -48,13 +48,14 @@ invalid:
 end
 
 # The position is the first equal key or its insertion index.
-proc slice_binary_search<T:key> in data:slice<T> key:ref<T> pos?:word found?:word ok data key pos found err data key
+proc slice_binary_search<T:ord> in data:slice<T> key:ref<T> pos?:word found?:word ok data key pos found err data key
   locals item:ref<T> size:word
   call slice_lower_bound<T> data key pos else invalid
   slice.len size data
   lt pos size else missing
   slice.get item data pos else bad_pos
-  ref.eq found item key
+  ref.cmp found item key
+  select.eq found found 1 1 0
   drop item
   return ok
 missing:

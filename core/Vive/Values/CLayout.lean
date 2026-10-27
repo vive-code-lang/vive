@@ -12,7 +12,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (List Ty) := do
   if seen.contains t then return seen
   match t with
-  | .word | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
+  | .word | .fp _ | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .buf e | .slots e | .compact e | .ref e | .slice e => return (← visitType p seen e) ++ [t]
   | .named .. =>
@@ -25,7 +25,8 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   return ⟨← roots.foldlM (visitType p) []⟩
 
 def Layout.ctype (l : Layout) : Ty → String
-  | .word => "uint64_t"
+  | .fp .binary32 => "uint32_t"
+  | .word | .fp .binary64 => "uint64_t"
   | .owner => "vv_owner"
   | .span => "vv_span"
   | .slice _ => "vv_slice"
@@ -72,7 +73,7 @@ private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.id
     descriptor. Only a checked explicit drop calls one of these functions. -/
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   match t with
-  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
+  | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => dropName l t ++ "(&(" ++ place ++ "));"
 

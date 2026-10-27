@@ -55,3 +55,5 @@ import Vive.Values.Span
 import Vive.Values.ByteWindows
 import Vive.Values.Disposal
 import Vive.TxnCursor
+
+import Vive.Values.ScalarReference

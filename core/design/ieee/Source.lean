@@ -1,8 +1,7 @@
 import Scalar
 
 /-! Elaborate straight-line scalar procedures using the ordinary Values parser,
-    slot declarations, word literals and comparisons. The two nominal stubs
-    give this isolated proposal names in the existing parser's type catalog. -/
+    slot declarations, word literals, comparisons and primitive FP types. -/
 namespace Vive.IEEE.Scalar
 open Vive.Values (Cmp Line Slot Proc Ty Result)
 
@@ -11,8 +10,7 @@ private def types (scope : Scope) := scope.map Prod.snd
 
 private def kind : Ty → Result Kind
   | .word => pure .word
-  | .named "f32" [] => pure (.fp .binary32)
-  | .named "f64" [] => pure (.fp .binary64)
+  | .fp p => pure (.fp p)
   | t => throw s!"unsupported scalar region type '{t.spelling}'"
 
 private def named (name : String) (target : Kind) :
@@ -105,12 +103,10 @@ private def check (p : Proc) : Result Procedure := do
   let t ← kind out.ty
   return ⟨p.name, types inputs, t, ← body (← entries p.slots) out.name t inputs p.body.toList⟩
 
-/-- The host supplies source texts as a linked unit. Until shared type
-    registration, only these two predeclared names enter the nominal catalog. -/
+/-- Elaborate the restricted calculus as an independent design witness. -/
 def elaborate (sources : List (String × String)) : Result (List Procedure) := do
-  let prelude := ("<scalar types>", "record f32\nrecord f64")
-  let parsed ← Vive.Values.parseProgram (prelude :: sources)
-  unless parsed.records.length == 2 do throw "this proposal accepts scalar procedures only"
+  let parsed ← Vive.Values.parseProgram sources
+  unless parsed.records.isEmpty do throw "this proposal accepts scalar procedures only"
   parsed.procs.mapM fun p => (check p).mapError (fun e => s!"{p.location}: {e}")
 
 end Vive.IEEE.Scalar

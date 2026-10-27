@@ -6,6 +6,7 @@ import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
+import Vive.Values.WordNarrow
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorReference
@@ -26,8 +27,10 @@ private structure Emitter where
   layout : Layout
   names : List String
   faulty : List String
+  fpEnvironment : Bool := false
   proc : CheckedProc
   valueWords : List Nat := []
+  narrowWords : List Nat := []
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -130,6 +133,25 @@ private def tableDeclaration (words : Array UInt64) (width : WordWidth) : String
   return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
+private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run do
+  let r := e.place
+  let load := fun (p : IEEE.Precision) i => "vv_ieee_" ++ p.spelling ++ "(" ++ r i ++ ")"
+  let bits := fun (p : IEEE.Precision) value =>
+    "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
+  let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
+  match op with
+  | .fromBits _ a => return e.arg a
+  | .ofWord p a => return bits p (cast p (e.arg a))
+  | .bits _ i => return r i
+  | .convert p q i => return bits q (cast q (load p i))
+  | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+  | .binary p fn i j =>
+    let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
+    return bits p (load p i ++ token ++ load p j)
+  | .fma p i j k =>
+    let fn := if p == .binary32 then "fmaf(" else "fma("
+    return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
+
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result String := do
   let r := e.place
@@ -137,8 +159,19 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   let success := fun stmt => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   match op with
+  | .scalar i instr =>
+    let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
+    return success assign
   | .set i x => return success (r i ++ " = " ++ a x ++ ";")
-  | .bin f i x y => return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
+  | .bin f i x y =>
+    if let (.shr, .reg j, .lit k) := (f,x,y) then
+      if let some rule := WordNarrow.shift? e.narrowWords j k then
+        let expr := match rule with
+          | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
+          | .zero => "UINT64_C(0)"
+        return success (r i ++ " = " ++ expr ++ ";")
+    return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
   | .divmod q rem x y =>
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
@@ -352,8 +385,10 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
     "    *" ++ arg i ++ " = " ++ out i ++ ";"
   return signature ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
-     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");",
-      "  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+     (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
+     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
+     ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
@@ -367,13 +402,15 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
 private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
-    (exported : String) (workers : List CallBounds.Worker) : Result Unit := do
+    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result Unit := do
   let generated := workers.zip (names.map (procName names))
   let mut shapes : List (String × List Bool) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+      if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+        throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if widths.any (fun width => signedName width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
@@ -507,7 +544,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
         return guards ++ ["  if (n" ++ toString i ++ ") {"] ++ viewGuards.map ("  " ++ ·) ++ ["  }"]
   return guards ++ viewGuards
 
-private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads : Bool) : Result String := do
+private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads fpEnvironment : Bool) : Result String := do
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   let outputs ← entry.hostEntryResults
@@ -526,23 +563,30 @@ private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target 
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
   let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
   return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
-    String.intercalate "\n" (guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
+    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
     "  if (" ++ failed ++ ") return false;\n" ++
     String.intercalate "\n" stores ++ "\n  return true;\n}"
 
 /-- Collect the symbol widths and fixed-read policy in the same pass over the
     specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
-private def exportUses (p : Checked) : List WordWidth × Bool := Id.run do
+private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
   let mut widths := #[]
   let mut fixedReads := false
+  let mut fpEnvironment := false
   for proc in p.procs do
+    let mut hasArithmetic := false
     for ins in proc.code do
       match ins with
       | .step (.bin (.ashr width) ..) .. =>
         unless widths.contains width do widths := widths.push width
       | .step (.load _ _ (.lit _)) .. => fixedReads := true
+      | .step (.scalar _ op) .. => if op.arithmetic then hasArithmetic := true
       | _ => pure ()
-  return (widths.toList, fixedReads)
+    if hasArithmetic && !fpEnvironment then
+      fpEnvironment := (← proc.reachable).any fun
+        | (.step (.scalar _ op) .., _) => op.arithmetic
+        | _ => false
+  return (widths.toList, fixedReads, fpEnvironment)
 
 end Native
 
@@ -553,17 +597,19 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   checkForeignOrigins p trustedModules
   let decl ← Native.lookupProc p proc
   let names := p.procs.map (·.decl.name)
-  let (widths, fixedReads) := Native.exportUses p
+  let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
   let workers := CallBounds.plan p
-  Native.checkForeignSymbols p names widths symbol workers
+  Native.checkForeignSymbols p names widths symbol workers fpEnvironment
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads
+  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
-    ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,
+    let arity := Reference.incomingArity p w.proc
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
-       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
+       narrowWords := if arity then WordNarrow.select p w.proc else [],
+       cursors := if arity then CursorBounds.select w.proc else [],
        vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p
   let declarations := emitters.flatMap fun e =>
@@ -572,7 +618,7 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let foreigns := (p.procs.filterMap fun f =>
     f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
   return String.intercalate "\n\n"
-    (["#include \"values.h\"\n#include <string.h>", types] ++ widths.map Native.signedHelper ++
+    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map Native.signedHelper ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
 

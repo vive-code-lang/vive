@@ -1,6 +1,6 @@
-# Binary32 and binary64 scalar proposal
+# Binary32 and binary64 in Vive Core
 
-The low-level target needs two scalar types, `f32` and `f64`. A variable carries its precision through a call, return, aggregate or channel. Arithmetic requires operands of the same precision. Widening or narrowing is explicit. A compiled scalar occupies four or eight bytes respectively. The runnable proposal implements values, arithmetic and straight-line scalar procedures in Lean. Its emitter produces native C scalar locals. The shared Values compiler still uses its existing type catalog.
+Values accepts `f32` and `f64` in locals, calls, returns, records, resources and generic storage. Its ordinary checker resolves every operand against the declared precision. The native emitter stores a four- or eight-byte bit pattern and uses the target's floating-point instructions for arithmetic. The public C entry accepts the existing word and borrowed-view forms. A library can convert there and keep typed floats throughout its implementation. [Checker](../../Vive/Values/Check.lean) · [Storage layout](../../Vive/Values/CLayout.lean) · [Native emitter](../../Vive/Values/Native.lean)
 
 ## Observable behavior
 
@@ -13,7 +13,17 @@ The low-level target needs two scalar types, `f32` and `f64`. A variable carries
 | Arithmetic NaN | The result is a quiet NaN. Its sign and payload are unspecified. The reference chooses one positive quiet NaN. An application requiring a stable serialized NaN can normalize explicitly. |
 | Exceptions and the native environment | These scalar operations do not expose host sticky flags or traps. The native probe admits an identified target with nearest-even rounding, gradual underflow and masked exceptions. It rejects incompatible environments before doing arithmetic. |
 
-In the proposed source interface, the width-specific raw buffer operations use the existing checked byte views. A `word` used as the raw bits of an `f32` must fit 32 bits or take the ordinary refusal edge. The corresponding `f64` operation accepts the full word. No ambient floating-point resource is part of safe scalar arithmetic. A compiler embedding or foreign routine must establish the promised thread-local environment on each participating OS thread and restore it across any native call that changes it. A scheduler yield must preserve or re-establish it on the destination thread. The standalone native probe checks its own process entry. An integrated compiler will need that boundary in its runtime. [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) · [LLVM fast-math flags](https://llvm.org/docs/LangRef.html#fast-math-flags)
+A `word` passed to `fp.from_bits` for `f32` must fit 32 bits. A wider word takes the ordinary refusal edge and preserves the old destination. `f64` accepts every word. The existing byte-view operations select the width and endianness. Type-directed arithmetic never inserts a precision change. The ordinary hash-key and borrowed-order bounds exclude floating fields used as keys. An application can define a stable key explicitly.
+
+The native exporter checks the calling thread once, before the first source effect, if arithmetic is reachable. It accepts nearest-even rounding, gradual underflow and masked exceptions on the supported x86-64 and AArch64 profiles. A synchronous foreign call may change the thread's controls. The emitted caller saves and restores them across both outcomes before continuing. A bit-only export needs no floating environment. Host sticky flags fall outside the language's observable results. Suspending and resuming a foreign call on a different OS thread would require a separate scheduler boundary. [Native environment](../../runtime/ieee.h) · [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) · [LLVM fast-math flags](https://llvm.org/docs/LangRef.html#fast-math-flags)
+
+An x86 caller may already have an unmasked x87 exception pending. The entry reads the control word without waiting and refuses before delivering that exception or executing source effects. It preserves the caller's control settings and sticky exception flags. After a foreign callback, Core masks pending x87 exceptions before restoring the saved control word, retaining sticky exception flags. Intel leaves the x87 condition codes C0–C3 undefined after `FNSTCW` and `FNSTENV`. [Native regression](../../bench/ieee/pending-x87.c) · [Intel instruction reference](https://cdrdv2-public.intel.com/671110/325383-sdm-vol-2abcd.pdf)
+
+## Ordinary machine and native tests
+
+The source machine chooses one quiet NaN at each arithmetic instruction. A later bit read or branch sees that choice. Lean proves that a permitted scalar step preserves memory and every other slot, bit-only steps have one result, and an over-wide binary32 import preserves the complete frame. The deterministic reference supplies one allowed execution. Native instruction semantics, C compilation and the host thread controls remain trusted. [Arithmetic reference](../../Vive/IEEE.lean) · [Machine semantics and proofs](../../Vive/Values/ScalarReference.lean)
+
+The ordinary machine and generated C under Clang 18 and GCC 13 each agreed with the independent SoftFloat corpus and library compositions on 30,473 calls. Each encountered seven checked refusals. The byte-view comparison covers 112 transfers or refusals per C compiler, including signaling NaNs, signed zero, endian selection and a one-byte-short destination. The aggregate test moves scalar patterns through generic vector storage and a linear resource. The native thread tests change rounding, enable flush-to-zero, or unmask an exception. A callback changes its host controls on success and refusal. [Machine comparison](check_shared.py) · [Byte views, resources and thread boundaries](../../bench/ieee/check.py)
 
 ## Executable reference
 
@@ -25,7 +35,7 @@ The original sealed input and SoftFloat streams also ran on an Apple M5 Max with
 
 ## Checked procedures
 
-The prototype consumes the existing Values source parser, slot declarations, word literals and comparisons. Its input type catalog supplies the two scalar names internally. After parsing, every register carries its kind and every operand list carries its instruction signature. The region supports straight-line locals, unsigned word subtraction, ordinary comparison guards, the floating operations above, one initially vacant output, and both procedure exits. All inputs stay live on either exit. The output becomes visible only on success. Generic calls, aggregate storage, byte views and control-flow graphs still belong to shared Values integration. The C prototype takes raw words at entry and checks the calling thread's floating-point environment. It emits unboxed C locals of the declared precision and stages the output until success. [Elaborator](Source.lean) · [Indexed registers and evaluator](Scalar.lean) · [C emitter](Native.lean)
+The earlier straight-line prototype now reads the same Values parser, scalar type names, word literals and comparisons. After parsing, every register carries its kind and every operand list carries its instruction signature. The region supports straight-line locals, unsigned word subtraction, ordinary comparison guards, the floating operations above, one initially vacant output, and both procedure exits. All inputs stay live on either exit. The output becomes visible only on success. The ordinary machine above handles calls, aggregate storage, byte views and control-flow graphs. The C prototype takes raw words at entry and checks the calling thread's floating-point environment. It emits unboxed C locals of the declared precision and stages the output until success. [Elaborator](Source.lean) · [Indexed registers and evaluator](Scalar.lean) · [C emitter](Native.lean)
 
 NaN payload choices belong to individual arithmetic operations. If a procedure reads an arithmetic result's bits twice, both reads see the same chosen payload. A later guard can also depend on those bits. The Lean theorem `eval_permitted` proves by induction that the canonical evaluator selects a permitted outcome for every checked region and input state, including refusal. This theorem covers the region evaluator. Native conformance is assessed by execution. [Compositional semantics](Outcomes.lean)
 
@@ -48,4 +58,11 @@ Build the ordinary Vive Core Lean modules first and pass that build's library di
 ```sh
 python3 core/design/ieee/build_regions.py --lean "$LEAN/bin/lean" --core-lib "$CORE/.lake/build/lib/lean" --work "$WORK/region" run core/design/ieee/consumers/number.vive
 python3 core/design/ieee/check_regions.py --lean "$LEAN/bin/lean" --core-lib "$CORE/.lake/build/lib/lean" --corpus "$WORK/scalar" --work "$WORK/region-verification"
+```
+
+Run the ordinary compiler, machine and native boundary checks from the repository root. The boundary runner expects the native host's C compiler, pthreads and math library.
+
+```sh
+python3 core/design/ieee/check_shared.py --lean "$LEAN/bin/lean" --core "$CORE" --corpus "$WORK/scalar" --work "$WORK/ordinary"
+python3 core/bench/ieee/check.py --lean "$LEAN/bin/lean" --work "$WORK/boundary"
 ```

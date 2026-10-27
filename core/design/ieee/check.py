@@ -79,6 +79,9 @@ def main():
         result = run(argv)
         if result.returncode:
             raise RuntimeError(result.stderr.decode()+result.stdout.decode())
+    core = HERE.parents[1]
+    (work/"Vive").mkdir(exist_ok=True)
+    build([lean,"-R",core,"-o",work/"Vive/IEEE.olean",core/"Vive/IEEE.lean"])
     build([lean,"-o",work/"Reference.olean","Reference.lean"])
     build([lean,"-o",work/"Proofs.olean","Proofs.lean"])
     build([args.cc,"-std=c11","-O2","-DUSE_SOFTFLOAT","-I",lib/"source/include","driver.c",

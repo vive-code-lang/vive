@@ -1,0 +1,57 @@
+import ../../std/owned_vector.vive
+
+record Sample<T> value:T
+resource Ticket value:f64
+
+# Move both raw representations through ordinary aggregate and resource slots.
+proc vector_bits in low:word high:word narrow?:word wide?:word ok = narrow wide err =
+  locals vec:Vector<Sample<f32>> small:f32 big:f64 sample:Sample<f32> ticket:Ticket cap:word i:word
+  fp.from_bits small low ?
+  fp.from_bits big high
+  set cap 0
+  call vector_init<Sample<f32>> vec cap else refused
+  pack sample small
+  call vector_push<Sample<f32>> vec sample else no_room
+  set i 0
+  call vector_remove<Sample<f32>> vec i sample else no_item
+  unpack sample small
+  pack ticket big
+  unpack ticket big
+  fp.bits narrow small
+  fp.bits wide big
+  drop vec
+  return ok
+no_room:
+  drop sample
+no_item:
+  drop vec
+refused:
+  return err
+end
+
+proc import_after_write in dst:mutbytes input:word out?:word ok = out err =
+  locals sample:f32
+  bytes.store dst 0 42 ?
+  fp.from_bits sample input ?
+  fp.bits out sample
+  return ok
+end
+
+private foreign trusted nounwind proc change_control c vv_test_environment in mode:word ok mode err mode
+
+# The foreign caller changes its thread's FP controls on both return edges.
+proc after_callback in dst:mutbytes mode:word input:word out?:word ok = out err =
+  locals tag:word sample:f64
+  bytes.store dst 0 42 ?
+  call change_control mode -> accepted refused
+accepted:
+  set tag 1
+  jump convert
+refused:
+  set tag 2
+convert:
+  bytes.store dst 1 tag ?
+  fp.of_word sample input
+  fp.bits out sample
+  return ok
+end

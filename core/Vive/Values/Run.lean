@@ -54,6 +54,7 @@ private def ByteView.window (parent : ByteView) (start count : Nat) : Option Byt
 
 inductive Value where
   | word (n : UInt64)
+  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
   | byteView (view : ByteView)
@@ -133,7 +134,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     without relying on the C layout or on raw bits left after a move. -/
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .span _ | .byteView _ | .reference _ | .slice .. => mem
+  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -162,7 +163,29 @@ def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLay
     value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
   return value
 
+private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
+  let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"
+  if same : q = p then return same ▸ bits
+  throw s!"reference: expected {p.spelling} at slot {i}"
+
+def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
+  | .fromBits p a => do
+    let n ← readArg slots a
+    if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
+    return none
+  | .bits p i => do return some (.word (← readFloat slots p i).toNat.toUInt64)
+  | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
+  | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
+  | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
+  | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
+  | .fma p i j k => do
+    return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+  | .scalar dst op => do
+    match ← scalarResult slots op with
+    | some v => return ⟨true, slots.set! dst (some v), mem⟩
+    | none => return ⟨false, slots, mem⟩
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
   | .bin fn dst a b => do
     let v := fn.eval (← readArg slots a) (← readArg slots b)

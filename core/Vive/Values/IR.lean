@@ -1,4 +1,4 @@
-import Std
+import Vive.IEEE
 
 /-! Typed value procedures specialize at compile time. Native buffers store
     one concrete element layout and own exactly their initialized prefix. -/
@@ -7,7 +7,7 @@ namespace Vive.Values
 abbrev Result := Except String
 
 inductive Ty where
-  | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
+  | word | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty) | slice (elem : Ty)
   deriving Repr, Inhabited
@@ -18,6 +18,7 @@ mutual
   /-- Nominal arguments participate in equality even when absent from the record fields. -/
   def beq : Ty → Ty → Bool
     | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
+    | .fp x, .fp y => decide (x = y)
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
     | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
@@ -55,6 +56,7 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
   | s => s
 
 partial def Ty.spelling : Ty → String
+  | .fp p => p.spelling
   | .word => "word" | .owner => "owner" | .span => "span"
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
@@ -64,6 +66,11 @@ partial def Ty.spelling : Ty → String
   | .compact e => "compact<" ++ e.spelling ++ ">"
   | .ref e => "ref<" ++ e.spelling ++ ">"
   | .slice e => "slice<" ++ e.spelling ++ ">"
+
+/-- Plain scalars may be overwritten and carry no disposal obligation. -/
+def Ty.isScalar : Ty → Bool
+  | .word | .fp _ => true
+  | _ => false
 
 /-- Byte views borrow external storage for the duration of their call. -/
 def Ty.isByteView : Ty → Bool
@@ -79,13 +86,14 @@ def Ty.isBorrowed : Ty → Bool
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+  | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
   | _ => true
 
 structure Field where
   name : String
   ty : Ty
   location : Option String := none
+  isOrderField : Bool := false
   deriving Repr, Inhabited
 structure Record where
   name : String
@@ -101,10 +109,16 @@ structure Record where
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
 
+def Record.hasOrderProjection (r : Record) : Bool := r.fields.any (·.isOrderField)
+
+def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
+  let fields := r.fieldsAt args
+  if r.hasOrderProjection then fields.filter (·.isOrderField) else fields
+
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
 partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
-  | .word | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
+  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
   | .var n => some [n]
   | .buf elem | .slots elem | .compact elem => elem.dropParams rs
   | .named name args => do
@@ -205,6 +219,7 @@ structure Proc where
   origin : String := ""
   isPrivate : Bool := false
   keyParams : List String := []
+  orderParams : List String := []
   tabulate : Option TableSpec := none
   byteMap : Option MapSpec := none
   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
@@ -274,7 +289,31 @@ inductive RefRelation where
   | compare | equal
   deriving BEq, Repr, Inhabited
 
+/-- An FP instruction fixes the precision and the arity of each register read.
+    Only word inputs accept integer literals. -/
+inductive ScalarInstr where
+  | fromBits (p : IEEE.Precision) (a : Arg)
+  | bits (p : IEEE.Precision) (a : Nat)
+  | ofWord (p : IEEE.Precision) (a : Arg)
+  | convert (src dst : IEEE.Precision) (a : Nat)
+  | neg (p : IEEE.Precision) (a : Nat)
+  | binary (p : IEEE.Precision) (op : IEEE.Binary) (a b : Nat)
+  | fma (p : IEEE.Precision) (a b c : Nat)
+  deriving Repr, Inhabited
+
+def ScalarInstr.inputs : ScalarInstr → List Nat
+  | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+  | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+  | .bits _ i | .convert _ _ i | .neg _ i => [i]
+  | .binary _ _ a b => [a,b]
+  | .fma _ a b c => [a,b,c]
+
+def ScalarInstr.arithmetic : ScalarInstr → Bool
+  | .fromBits .. | .bits .. | .neg .. => false
+  | .ofWord .. | .convert .. | .binary .. | .fma .. => true
+
 inductive Op where
+  | scalar (dst : Nat) (instr : ScalarInstr)
   | set (dst : Nat) (a : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
   /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
@@ -320,6 +359,7 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
+  | .scalar _ (.fromBits .binary32 _) => true
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..

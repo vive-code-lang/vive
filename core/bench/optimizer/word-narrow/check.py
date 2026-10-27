@@ -1,0 +1,107 @@
+"""Compare the Core machine and exported native shifts with unbounded Python integers."""
+import argparse
+import ctypes as C
+import os
+from pathlib import Path
+import random
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+PROGRAM = HERE / "words.vive"
+MASK = (1 << 32) - 1
+WORD = (1 << 64) - 1
+NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32")
+
+
+def result(name, data, seed, mode):
+    state = seed & MASK
+    if name == "rolling":
+        if mode > len(data):
+            return None
+        for b in data[:mode]:
+            state ^= b
+            state = (state ^ 0xedb88320 if state & 1 else state >> 1) >> 8
+        return state
+    if name == "fields":
+        width, order = (2, "little") if mode == 0 else (3, "big") if mode == 1 else (4, "little")
+        if len(data) <= width:
+            return state >> 31
+        return int.from_bytes(data[1:width + 1], order) >> 7
+    if name == "counts":
+        shift = (0, 31, 32, 63, 64, 95, 96)[mode] if mode < 7 else WORD
+        return state >> (shift % 64)
+    if name == "upper":
+        return seed >> 39
+    if name == "bits32":
+        return seed >> 7 if seed <= MASK else None
+    if name == "bits64":
+        return seed >> 7
+    if name == "mixed32":
+        return (state ^ mode ^ (1 << 31)) >> 9 if mode <= MASK else None
+    if mode == 0:
+        return (state ^ (1 << 40)) >> 8
+    if mode == 1:
+        return (int.from_bytes(data[1:9], "big") if len(data) >= 9 else state) >> 8
+    return seed >> (mode % 64)
+
+
+def cases():
+    rng = random.Random(260526)
+    modes = (0, 1, 2, 3, 4, 5, 6, 7, 31, 32, 63, 64, 95, 96, WORD)
+    seeds = (0, 1, 1 << 31, MASK, 1 << 32, (1 << 32) + 1, 1 << 63, WORD, 0x7f800000, 0xff800000, 0x7fc12345, 0x7f812345,
+             0x7ff8000000012345, 0xfff0000000000000)
+    for sample in range(24):
+        data = rng.randbytes(sample)
+        for seed in (*seeds, rng.getrandbits(64)):
+            for mode in modes:
+                for name in NAMES:
+                    yield name, data, seed, mode, result(name, data, seed, mode)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
+    ap.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    ap.add_argument("--lake", default="lake")
+    args = ap.parse_args()
+    rows = list(cases())
+    with tempfile.TemporaryDirectory(prefix="vive-word-shifts-") as temp:
+        out = Path(temp)
+        casefile = out / "cases.txt"
+        with casefile.open("w") as stream:
+            for name, data, seed, mode, expected in rows:
+                raw = ",".join(map(str, data)) or "-"
+                print(name, raw, seed, mode, "-" if expected is None else expected, file=stream)
+        subprocess.run([args.lake, "env", "lean", "--run", HERE / "Reference.lean", PROGRAM, casefile],
+                       cwd=CORE, check=True)
+        sources = []
+        for name in NAMES:
+            path = out / f"{name}.c"
+            with path.open("wb") as stream:
+                subprocess.run([args.native_c.resolve(), "export", PROGRAM, name, "vive_" + name],
+                               stdout=stream, check=True)
+            sources.append(path)
+        libfile = out / "words.so"
+        subprocess.run([args.cc, "-std=c11", "-O3", "-shared", "-fPIC", "-I", CORE/"runtime",
+                        *sources, "-o", libfile], check=True)
+        lib = C.CDLL(str(libfile))
+        funcs = {name: getattr(lib, "vive_" + name) for name in NAMES}
+        for f in funcs.values():
+            f.restype = C.c_bool
+            f.argtypes = [C.c_void_p, C.c_size_t, C.c_uint64, C.c_uint64, C.POINTER(C.c_uint64)]
+        for name, data, seed, mode, expected in rows:
+            source = C.create_string_buffer(data)
+            sentinel = 0xcae0_1b1e_1120_d15c
+            dst = C.c_uint64(sentinel)
+            ok = funcs[name](source, len(data), seed, mode, C.byref(dst))
+            observed = ok, dst.value, source.raw[:len(data)]
+            target = expected is not None, sentinel if expected is None else expected, data
+            if target != observed:
+                raise ValueError((name, data.hex(), seed, mode, target, observed))
+    print(f"{args.cc} matched {len(rows)} complete native outcomes and input views")
+
+
+if __name__ == "__main__":
+    main()

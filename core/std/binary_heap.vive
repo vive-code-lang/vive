@@ -101,7 +101,7 @@ broken:
 end
 
 # Sift the root of a relative max-heap, whose absolute base is first.
-private proc heap_sift_range<T:key> in vec:Vector<T> first:word size:word start:word ok = err =
+private proc heap_sift_range<T:ord> in vec:Vector<T> first:word size:word start:word ok = err =
   locals root:word parents:word child:word right:word a:word b:word order:word
   set root start
   shr parents size 1
@@ -131,7 +131,7 @@ invalid:
   return err
 end
 
-private proc heap_build_range<T:key> in vec:Vector<T> first:word size:word ok = err =
+private proc heap_build_range<T:ord> in vec:Vector<T> first:word size:word ok = err =
   locals parent:word
   shr parent size 1
 build:
@@ -146,7 +146,7 @@ invalid:
   return err
 end
 
-private proc heap_drain_range<T:key> in vec:Vector<T> first:word size:word ok = err =
+private proc heap_drain_range<T:ord> in vec:Vector<T> first:word size:word ok = err =
   locals at:word root:word
   set root 0
 extract:
@@ -164,7 +164,7 @@ invalid:
 end
 
 # Heapsort a half-open interval. Invalid bounds leave the vector unchanged.
-proc vector_heap_sort_range<T:key> in vec:Vector<T> first:word end:word ok = err =
+proc vector_heap_sort_range<T:ord> in vec:Vector<T> first:word end:word ok = err =
   locals n:word size:word
   buffer.len n vec
   le first end else invalid

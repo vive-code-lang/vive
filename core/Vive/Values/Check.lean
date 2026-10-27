@@ -26,7 +26,7 @@ private def checkParams (params : List String) : Result Unit := do
     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
 
 private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
-  | .word | .owner => pure ()
+  | .word | .fp _ | .owner => pure ()
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
@@ -39,7 +39,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .buf e | .slots e | .compact e => validTy p params e
 
 private partial def recordDeps : Ty → List String
-  | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
+  | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
   | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
 
@@ -66,25 +66,31 @@ private def checkRecords (p : Program) : Result (List Record) := do
     pending := rest
   return sorted
 
-/-- Equality and hashing observe contents, never storage descriptors or addresses.
-    Definitions have already been checked for cycles and applications for arity. -/
-private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
+/-- Structural keys observe contents. A record may instead choose fields for
+    shared ordering alone, leaving the other fields outside the comparison. -/
+private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
   | .word | .owner => true
-  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
+  | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
     | none => false
-    | some r => !r.isResource && (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
+    | some r =>
+      if r.hasOrderProjection then
+        ordering && (r.orderFieldsAt args).all fun f => eligible p bounded true f.ty
+      else !r.isResource && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
 
 private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
-  unless keyEligible p d.keyParams t do throw s!"'{t.spelling}' does not satisfy the key bound"
+  unless eligible p d.keyParams false t do throw s!"'{t.spelling}' does not satisfy the key bound"
+
+private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+  unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
 
 private def checkDecl (d : Proc) : Result Unit := do
   checkParams d.params
-  unique "key constraint" d.keyParams
-  for n in d.keyParams do
-    unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
+  unique "type constraint" (d.keyParams ++ d.orderParams)
+  for n in d.keyParams ++ d.orderParams do
+    unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
   for a in d.args do
     if let some src := a.loanFrom then
@@ -107,7 +113,7 @@ private def checkDecl (d : Proc) : Result Unit := do
   for (name, pc) in d.labels do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if let some symbol := d.foreignSymbol then
-    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty &&
+    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
         d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
       throw "foreign leaves must be private, non-generic, word-only declarations without a body"
@@ -286,6 +292,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
   for (param, t) in bindings do
     validTy p d.params t
     if callee.keyParams.contains param then requireKey p d t
+    if callee.orderParams.contains param then requireOrder p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
   let indices := actuals.map Prod.fst
@@ -298,6 +305,35 @@ private def wordBin : String → Option Bin
 
 private def wordCmp : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+
+private def floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) := do
+  let i ← slotIndex d name
+  let .fp prec := (slotAt d i).ty | throw s!"'{name}' must have type f32 or f64"
+  return (i,prec)
+
+/-- Share the ordinary slot namespace, refusal targets and ownership checker. -/
+private def resolveScalar (d : Proc) (name dst : String) (args : List String) : Result Op := do
+  if name == "fp.bits" then
+    let [a] := args | throw "fp.bits expects one floating operand"
+    let (i,p) ← floatSlot d a
+    return .scalar (← typedSlot d dst .word) (.bits p i)
+  let (i,p) ← floatSlot d dst
+  let r := fun n => typedSlot d n (.fp p)
+  let instr ← match name, args with
+    | "fp.from_bits", [a] => pure (.fromBits p (← wordArg d a))
+    | "fp.of_word", [a] => pure (.ofWord p (← wordArg d a))
+    | "fp.convert", [a] => do
+      let (j,q) ← floatSlot d a
+      if p == q then throw "fp.convert requires two different precisions"
+      pure (.convert q p j)
+    | "fp.neg", [a] => pure (.neg p (← r a))
+    | "fp.add", [a,b] => pure (.binary p .add (← r a) (← r b))
+    | "fp.sub", [a,b] => pure (.binary p .sub (← r a) (← r b))
+    | "fp.mul", [a,b] => pure (.binary p .mul (← r a) (← r b))
+    | "fp.div", [a,b] => pure (.binary p .div (← r a) (← r b))
+    | "fp.fma", [a,b,c] => pure (.fma p (← r a) (← r b) (← r c))
+    | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
+  return .scalar i instr
 
 private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
@@ -320,6 +356,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     | .slots elem | .ref (.slots elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not indexed storage or a reference to it"
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
+  if let name :: target :: args := words then
+    if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
   | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
@@ -364,7 +402,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
-    let l ← i left; let t ← refElem d l; requireKey p d t
+    let l ← i left; let t ← refElem d l
+    if op == "ref.cmp" then requireOrder p d t else requireKey p d t
     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
   | ["span.open", a, b, start, count] =>
     let view ← typedSlot d a .span
@@ -508,7 +547,7 @@ private def resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourc
     | _ => throw "expected '-> success failure' or 'else failure'"
 
 private def SlotState.present : SlotState → Option Bool
-  | .vacant => some false | .maybeWord => none | _ => some true
+  | .vacant => some false | .maybeScalar => none | _ => some true
 
 private abbrev Live := Array SlotState
 
@@ -518,7 +557,7 @@ private def requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result 
     throw s!"'{(slotAt d i).name}' {reason}"
 
 private def newValue (d : Proc) (s : Live) (i : Nat) : Result Unit := do
-  unless (slotAt d i).ty == .word do requireState d s i false
+  unless (slotAt d i).ty.isScalar do requireState d s i false
 
 private def readWord (d : Proc) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
@@ -543,6 +582,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
+  | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
   | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
   | .divmod q r a b => unchanged do
@@ -619,18 +659,18 @@ private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
       if d.liveOnExit ok arg && s[i]! != .borrowed (← slotIndex d name) then
         throw s!"reference result '{arg.name}' must derive from '{name}'"
   for (localSlot, i) in d.locals.zipIdx d.args.length do
-    unless localSlot.ty == .word do requireState d s i false
+    unless localSlot.ty.isScalar do requireState d s i false
 
 private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
   let mut result := old
   for (slot, i) in d.slots.zipIdx do
     if old[i]! != incoming[i]! then
-      unless slot.ty == .word do throw s!"different ownership states for '{slot.name}' at join"
-      result := result.set! i .maybeWord
+      unless slot.ty.isScalar do throw s!"different ownership states for '{slot.name}' at join"
+      result := result.set! i .maybeScalar
   return result
 
 /-- Each new visit either reaches an instruction for the first time or removes at
-    least one definite word fact. Affine facts must agree immediately. -/
+    least one definite scalar fact. Affine facts must agree immediately. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
   let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
   let mut seen : Array (Option Live) := Array.replicate code.size none

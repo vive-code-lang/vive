@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.9 / contract 8.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.10 / contract 9.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f48c20ca7404696cc14e44456789ba74cd2b1ce2`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -154,6 +154,8 @@ Ordinary bounded arithmetic checks intermediate results in the resolved domain. 
 Traps stop the computation under the host policy; they are distinct from recoverable outcomes and do not promise cleanup. Resource-sensitive code SHOULD use library operations returning checked outcomes when recovery is required. Explicit modular and saturating arithmetic are different operations, with named contracts. Optimizers MUST preserve intermediate failure observability.
 
 S0's required numeric family is declared bounded integers. Exact runtime integers, decimal families, floating precision families, units and automatic compact storage remain named extensions requiring their own arithmetic, codec, layout and deployment contracts. No implementation may substitute Core's wrapping word arithmetic for checked Surface arithmetic without establishing that the checks are unnecessary or emitting the required guards. Core's typed `sext` and `sar` provide explicit-width signed transport and shifts, but do not by themselves implement Surface division, overflow or conversion rules.
+
+Core's typed-storage target now has explicit `f32`/`f64` values and `fp.*` operations with a separate native floating-environment boundary. This adds no Surface numeric syntax or precision inference: scalar-0 still lowers bounded integers and Bool through word-only Core exports. A future Surface floating extension must specify its arithmetic, representation and host-control obligations and justify its connector. See [Core VC-007](../../core/spec/SPEC.md#vc-007) and [VC-013](../../core/spec/SPEC.md#vc-013).
 
 ## Bindings, expressions and control flow
 
@@ -348,7 +350,7 @@ A module has one declared path. Imports precede declarations; aliases are explic
 
 Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.
 
-Core's separate typed-storage profile can mark a private record field `read` for scoped immutable projection by callers. The grant is per field and per projection; it does not expose nested private fields, packing, mutation or returned references. This Core declaration does not add Surface field syntax or implement a resource/reference connector.
+Core's separate typed-storage profile can mark a private record field `read` for scoped immutable projection by callers. The grant is per field and per projection; it does not expose nested private fields, packing, mutation or returned references. This Core declaration does not add Surface field syntax or implement a resource/reference connector. Core also admits an `order` field marker and a borrowed `T:ord` bound. These select comparison fields while preserving unselected payloads. Surface S0 has no corresponding declaration or connector.
 
 Dependency and mobility facts omitted from source must be derived into a finite, closed interface summary from the typed body and admitted library contracts before callers are checked separately. Underconstrained facts are rejected. A bodyless host/interface binding supplies them through its checked adapter contract. A scope-dependent observation can therefore retain its scope identity without pretending to borrow that scope's memory. Absence of a source annotation never grants unrestricted escape or sharing.
 
@@ -459,19 +461,19 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | returned-scalar-only |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs | pending |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
 | [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; scoped per-field read grants; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves | scalar-0-only |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves; reachable typed floating arithmetic checks native thread controls; floating values remain internal to word/view exports | scalar-0-only |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
 | [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained | scalar-0-only |

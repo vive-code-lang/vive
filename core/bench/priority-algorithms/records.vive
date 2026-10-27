@@ -1,0 +1,105 @@
+import ../../std/order_statistics.vive
+import ../../std/vector_search.vive
+
+resource Task order priority:word data:owner
+
+# Every task needs explicit settlement. Its owner ID is deliberately unrelated
+# to its priority, so equal-priority tasks can carry different payloads.
+private proc fill in vec:Vector<Task> n:word mask:word ok = err =
+  locals i:word rank:word guard:word payload:owner task:Task
+  set i 0
+again:
+  lt i n else done
+  xor guard i 90
+  owner.from payload i guard else refused
+  mul rank i 7
+  add rank rank 3
+  and rank rank mask
+  pack task rank payload
+  buffer.put vec task else full
+  add i i 1
+  jump again
+full:
+  unpack task rank payload
+  drop payload
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc bounds in vec:ref<Vector<Task>> n:word rank:word result:word ok = err =
+  locals key:Task payload:owner id:word guard:word query:ref<Task> first:word lo:word hi:word pos:word found:word
+  set first 0
+  set id 99
+  xor guard id 90
+  owner.from payload id guard else refused
+  pack key rank payload
+  ref.local query key
+  call vector_lower_bound<Task> vec first n query lo else failed
+  call vector_upper_bound<Task> vec first n query hi else failed_lo
+  call vector_binary_search<Task> vec first n query pos found else failed_hi
+  mul result lo 257
+  add result result hi
+  mul result result 257
+  add result result pos
+  mul result result 2
+  add result result found
+  drop query
+  unpack key rank payload
+  drop payload
+  return ok
+failed_hi:
+  drop hi
+failed_lo:
+  drop lo
+failed:
+  drop query
+  unpack key rank payload
+  drop payload
+refused:
+  return err
+end
+
+proc priority_ops in n:word mask:word action:word target:word result?:word ok = result err =
+  locals vec:Vector<Task> data:ref<Vector<Task>> task:Task rank:word payload:owner
+  buffer.init vec n else refused
+  set result 0
+  call fill vec n mask -> choose partial
+choose:
+  eq action 1 -> nth sort
+sort:
+  call vector_sort_unstable<Task> vec -> sorted partial
+sorted:
+  eq action 2 -> search worked
+search:
+  ref.local data vec
+  call bounds data n target result -> found missing
+found:
+  drop data
+  jump drain
+missing:
+  drop data
+  jump partial
+nth:
+  call vector_select_nth<Task> vec target -> worked invalid
+worked:
+  set result 1
+  jump drain
+invalid:
+  set result 2
+  jump drain
+partial:
+  set result 3
+drain:
+  buffer.take vec task else empty
+  unpack task rank payload
+  drop payload
+  jump drain
+empty:
+  buffer.release_empty vec -> done empty
+done:
+  return ok
+refused:
+  return err
+end

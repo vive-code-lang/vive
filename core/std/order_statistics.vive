@@ -1,7 +1,7 @@
 import rearrange.vive
 import binary_heap.vive
 
-private proc order_small<T:key> in vec:Vector<T> first:word end:word ok = err =
+private proc order_small<T:ord> in vec:Vector<T> first:word end:word ok = err =
   locals i:word at:word prior:word order:word
   lt first end else done
   add i first 1
@@ -28,7 +28,7 @@ invalid:
 end
 
 # Sort three sampled positions and leave their median at the midpoint.
-private proc order_sample<T:key> in vec:Vector<T> first:word end:word pivot:word ok = err =
+private proc order_sample<T:ord> in vec:Vector<T> first:word end:word pivot:word ok = err =
   locals last:word order:word
   sub last end 1
   sub pivot end first
@@ -58,7 +58,7 @@ end
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
-private proc order_partition<T:key> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
+private proc order_partition<T:ord> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
   locals last:word i:word order:word step:word
   sub last end 1
   buffer.swap vec pivot last else invalid
@@ -106,7 +106,7 @@ end
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
-private proc order_median<T:key> in vec:Vector<T> lo:word hi:word pivot:word ok = err =
+private proc order_median<T:ord> in vec:Vector<T> lo:word hi:word pivot:word ok = err =
   locals group:word stop:word length:word middle:word write:word
   set group lo
   set write lo
@@ -132,7 +132,7 @@ invalid:
   return err
 end
 
-private proc order_deterministic<T:key> in vec:Vector<T> first:word end:word nth:word ok = err =
+private proc order_deterministic<T:ord> in vec:Vector<T> first:word end:word nth:word ok = err =
   locals lo:word hi:word width:word pivot:word left:word right:word
   set lo first
   set hi end
@@ -164,7 +164,7 @@ end
 
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
-proc vector_select_nth<T:key> in vec:Vector<T> nth:word ok = err =
+proc vector_select_nth<T:ord> in vec:Vector<T> nth:word ok = err =
   locals lo:word hi:word width:word budget:word pivot:word left:word right:word
   buffer.len hi vec
   lt nth hi else invalid
@@ -204,7 +204,7 @@ invalid:
 end
 
 # Recurse only into the shorter side and iterate over the longer one.
-private proc order_sort_range<T:key> in vec:Vector<T> first:word end:word depth:word ok = err =
+private proc order_sort_range<T:ord> in vec:Vector<T> first:word end:word depth:word ok = err =
   locals lo:word hi:word width:word budget:word pivot:word left:word right:word nleft:word nright:word
   set lo first
   set hi end
@@ -250,7 +250,7 @@ end
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
-private proc order_single_run<T:key> in vec:Vector<T> end:word handled:word ok = err =
+private proc order_single_run<T:ord> in vec:Vector<T> end:word handled:word ok = err =
   locals i:word prior:word order:word opposite:word first:word
   set i 1
   set order 1
@@ -285,7 +285,7 @@ invalid:
   return err
 end
 
-proc vector_sort_unstable<T:key> in vec:Vector<T> ok = err =
+proc vector_sort_unstable<T:ord> in vec:Vector<T> ok = err =
   locals first:word end:word width:word depth:word handled:word
   set first 0
   buffer.len end vec

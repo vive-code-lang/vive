@@ -60,29 +60,31 @@ def nameArg (source : String) : Result (String × List String) := do
   return (name, args.map TypeExpr.render)
 
 private def builtinAtom : String → Option Ty
+  | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
   | "word" => some .word | "owner" => some .owner | "span" => some .span
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
 
 def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice"].contains name
 
-/-- A procedure can declare `K:key`; records and aliases need only names. -/
-def declaredProc (source : String) : Result (String × List String × List String) := do
+/-- A procedure can require structural keys or ordering alone. -/
+def declaredProc (source : String) : Result (String × List String × List String × List String) := do
   let (name, args) ← application source
   let binds ← args.mapM fun arg => do
-    let (param, key) ← match (arg.splitOn ":").map String.trim with
-      | [n] => pure (n, false)
-      | [n, "key"] => pure (n, true)
-      | _ => throw s!"expected a type parameter name or 'name:key', got '{arg}'"
+    let (param, bound) ← match (arg.splitOn ":").map String.trim with
+      | [n] => pure (n, "")
+      | [n, "key"] => pure (n, "key")
+      | [n, "ord"] => pure (n, "ord")
+      | _ => throw s!"expected a type parameter name, 'name:key', or 'name:ord', got '{arg}'"
     let n ← SourceSlots.identifier param
     if reservedTypeName n then throw s!"reserved type name '{n}'"
-    return (n, key)
+    return (n, bound)
   let params := binds.map Prod.fst
   unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
-  return (name, params, (binds.filter Prod.snd).map Prod.fst)
+  return (name, params, (binds.filter (·.2 == "key")).map Prod.fst, (binds.filter (·.2 == "ord")).map Prod.fst)
 
 def declaredName (source : String) : Result (String × List String) := do
-  let (name, params, keys) ← declaredProc source
-  unless keys.isEmpty do throw "key constraints belong in procedure declarations"
+  let (name, params, keys, orders) ← declaredProc source
+  unless keys.isEmpty && orders.isEmpty do throw "type constraints belong in procedure declarations"
   return (name, params)
 
 def parseAlias (location : String) (words : List String) : Result Alias := do

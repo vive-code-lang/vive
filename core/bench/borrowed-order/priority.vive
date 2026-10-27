@@ -1,0 +1,45 @@
+import storage
+
+resource Pending id:word
+record Task<K,V> value:V order rank:K
+private record Rank order tier:word ignored:word order tie:word
+
+private proc order_by<T:ord> in a:ref<T> b:ref<T> v?:word ok = v err = v
+  ref.cmp v a b
+  return ok
+end
+
+proc projected in x:word y:word z:word w:word result?:word ok = result err =
+  locals t1:Task<Rank,Pending> t2:Task<Rank,Pending> r1:Rank r2:Rank p1:Pending p2:Pending i:word j:word ignore:word tie:word a:ref<Task<Rank,Pending>> b:ref<Task<Rank,Pending>>
+  set i z
+  add j w 1
+  pack p1 i
+  pack p2 j
+  set i x
+  set ignore 47
+  set tie z
+  pack r1 i ignore tie
+  set i y
+  set ignore 99
+  set tie w
+  pack r2 i ignore tie
+  pack t1 p1 r1
+  pack t2 p2 r2
+  ref.local a t1
+  ref.local b t2
+  call order_by<Task<Rank,Pending>> a b result -> close close
+close:
+  drop b
+  drop a
+  unpack t1 p1 r1
+  unpack t2 p2 r2
+  unpack p1 i
+  unpack p2 j
+  drop r1
+  drop r2
+  mul result result 33
+  add result result i
+  mul result result 33
+  add result result j
+  return ok
+end

@@ -5,9 +5,12 @@ use std::io::{self, BufRead};
 use std::os::raw::c_int;
 
 extern "C" {
-    fn vive_scalar_0(payload: u64, out: *mut u64) -> c_int;
-    fn vive_scalar_1(payload: u64, out: *mut u64) -> c_int;
-    fn vive_scalar_2(payload: u64, out: *mut u64) -> c_int;
+    fn vive_number_positive(payload: u64, out: *mut u64) -> bool;
+    fn vive_number_negative(payload: u64, out: *mut u64) -> bool;
+    fn vive_number_float(payload: u64, out: *mut u64) -> bool;
+    fn enter_upward() -> c_int;
+    fn is_upward() -> bool;
+    fn restore_rounding(mode: c_int) -> bool;
 }
 
 enum Variant {
@@ -17,11 +20,11 @@ enum Variant {
 }
 
 impl Variant {
-    fn native_entry(&self) -> (&'static str, unsafe extern "C" fn(u64, *mut u64) -> c_int) {
+    fn native_entry(&self) -> (&'static str, unsafe extern "C" fn(u64, *mut u64) -> bool) {
         match self {
-            Self::Positive => ("number_positive", vive_scalar_0),
-            Self::Negative => ("number_negative", vive_scalar_1),
-            Self::Float => ("number_float", vive_scalar_2),
+            Self::Positive => ("number_positive", vive_number_positive),
+            Self::Negative => ("number_negative", vive_number_negative),
+            Self::Float => ("number_float", vive_number_float),
         }
     }
 }
@@ -50,7 +53,33 @@ impl<'de> Visitor<'de> for Payload {
     }
 }
 
+fn check_upward() {
+    const SENTINEL: u64 = 0xdededededededede;
+    let tie = (1_u64 << 53) + 1;
+    let negative_zero = 1_u64 << 63;
+    let previous = unsafe { enter_upward() };
+    assert!(previous >= 0);
+    let observations = [
+        (Variant::Positive, tie, None),
+        (Variant::Negative, tie.wrapping_neg(), None),
+        (Variant::Float, negative_zero, Some(negative_zero)),
+    ].map(|(variant, payload, expected)| {
+        let (name, native) = variant.native_entry();
+        let mut out = SENTINEL;
+        let ok = unsafe { native(payload, &mut out) };
+        (name, payload, ok, out, unsafe { is_upward() }, expected)
+    });
+    assert!(unsafe { restore_rounding(previous) });
+    for (name, payload, ok, out, upward, expected) in observations {
+        println!("{name} {payload} {ok} {out} {upward}");
+        assert_eq!((ok, out, upward), (expected.is_some(), expected.unwrap_or(SENTINEL), true), "{name}");
+    }
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--upward") {
+        return check_upward();
+    }
     for line in io::stdin().lock().lines().map(Result::unwrap) {
         let (kind, value) = line.split_once(' ').unwrap();
         let raw = value.parse::<u64>().unwrap();
@@ -64,7 +93,7 @@ fn main() {
         let (entry, native) = variant.native_entry();
         let mut actual = 0;
         // Each generated entry borrows the output word only for this call.
-        assert_ne!(unsafe { native(payload, &mut actual) }, 0);
+        assert!(unsafe { native(payload, &mut actual) });
         let expected = number.as_f64().unwrap().to_bits();
         println!("{kind} {raw} {entry} {payload} {expected} {actual}");
     }

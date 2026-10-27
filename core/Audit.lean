@@ -6,6 +6,7 @@ import Vive.Values.Loans
 import Vive.Values.WindowReference
 import Vive.Values.RangeReference
 import Vive.Values.WordInputs
+import Vive.Values.WordNarrow
 
 /- Audit the transitive assumptions of the public Vive theorems in the built
    environment. This includes private helper proofs used by those theorems. -/

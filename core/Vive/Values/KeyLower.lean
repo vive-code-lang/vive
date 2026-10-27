@@ -23,13 +23,14 @@ private partial def instances (p : Checked) (at_ : Instance) (seen : List Instan
       instances p ⟨name, types.map (·.subst bindings)⟩ found
     else pure found) (seen ++ [at_])
 
-private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) : Result (List Ty) := do
+private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) (ordering := false) : Result (List Ty) := do
   if seen.contains t then return seen
   match t with
   | .word | .owner => return seen ++ [t]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    return (← (record.fieldsAt args).foldlM (fun found f => keyTypes p found f.ty) seen) ++ [t]
+    let fields := if ordering then record.orderFieldsAt args else record.fieldsAt args
+    return (← fields.foldlM (fun found f => keyTypes p found f.ty ordering) seen) ++ [t]
   | _ => throw s!"unresolved key type '{t.spelling}'"
 
 private def freshPrefix (entry : String) : String := Id.run do
@@ -115,6 +116,7 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
     byteMap := d.byteMap.map fun spec => { spec with mapper := instanceName ⟨spec.mapper, []⟩ }
     params := []
     keyParams := []
+    orderParams := []
     args := d.args.map concrete
     locals := locals
     labels := labels
@@ -148,7 +150,7 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
           ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
         | .relateRefs relation _ key _ =>
           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          let closure ← keyTypes p [] t
+          let closure ← keyTypes p [] t (relation == .compare)
           borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
         | _ => pure ()
   let types := (keys ++ ordered ++ borrowed.map Prod.snd ++ readHashes).eraseDups

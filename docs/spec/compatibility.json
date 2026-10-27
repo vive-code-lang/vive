@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.9",
+  "edition": "0.1-draft.10",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 8,
-  "core_reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
+  "contract_revision": 9,
+  "core_reviewed_commit": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards",
+      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -96,7 +96,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs",
       "connector_status": "pending",
       "profiles": [
         "storage"
@@ -175,7 +175,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves",
+      "core_status": "read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves; reachable typed floating arithmetic checks native thread controls; floating values remain internal to word/view exports",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -979,6 +979,46 @@
         "VC-016"
       ],
       "note": "A refused close preserves the cursor. Checked finish returns the original capacity after carrying its unread word."
+    },
+    {
+      "id": "borrowed-priority",
+      "path": "core/bench/borrowed-order/priority.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "ordered-hash-refusal",
+      "path": "core/spec/examples/ordered-hash-refusal.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "does not satisfy the key bound",
+      "contracts": [
+        "VC-005",
+        "VC-007",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "ordinary-floating-storage",
+      "path": "core/bench/ieee/boundary.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-001",
+        "VC-003",
+        "VC-007",
+        "VC-013",
+        "VC-016"
+      ],
+      "note": "Source admission only in this fixture; selected Reference/native, foreign-control restoration and thread-environment outcomes remain in the separate ordinary IEEE boundary suite."
     }
   ],
   "surface_development_profile": {

@@ -1,0 +1,39 @@
+import storage
+
+# A Q32 nearest selector chooses the element. Transport through a typed scalar
+# must preserve all payload bits, including signed zero and signaling NaNs.
+proc swr_point_float_one in src:bytes dst:mutbytes selector:word width:word big:word result?:word ok = result err =
+  locals p:word bits:word outbits:word sample32:f32 sample64:f64
+  le big 1 ?
+  shr p selector 32
+  eq width 4 -> single double_width
+single:
+  shl p p 2
+  eq big 0 -> f32le f32be
+f32le: bytes.read bits src p u32le ?
+  fp.from_bits sample32 bits ?
+  fp.bits outbits sample32
+  bytes.write dst 0 u32le outbits ?
+  jump done
+f32be: bytes.read bits src p u32be ?
+  fp.from_bits sample32 bits ?
+  fp.bits outbits sample32
+  bytes.write dst 0 u32be outbits ?
+  jump done
+double_width:
+  eq width 8 ?
+  shl p p 3
+  eq big 0 -> f64le f64be
+f64le: bytes.read bits src p u64le ?
+  fp.from_bits sample64 bits
+  fp.bits outbits sample64
+  bytes.write dst 0 u64le outbits ?
+  jump done
+f64be: bytes.read bits src p u64be ?
+  fp.from_bits sample64 bits
+  fp.bits outbits sample64
+  bytes.write dst 0 u64be outbits ?
+done:
+  set result outbits
+  return ok
+end

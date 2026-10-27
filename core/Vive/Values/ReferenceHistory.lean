@@ -195,4 +195,17 @@ theorem Reference.Reachable.frame_size (reach : Reachable p policy root args ini
   obtain ⟨_,saved,visit⟩ := reached.current
   exact visit.frame_size.trans (saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity)
 
+/-- A reachable frame starts with its actual call arguments followed by vacant
+    locals. This exposes entry occupancy as well as the full execution history. -/
+theorem Reference.Reachable.entry_history (reach : Reachable p policy root args initial proc pc s)
+    (rootMember : root ∈ p.procs) (rootShape : args.size = root.decl.args.length)
+    (arity : incomingArity p proc = true) :
+    ∃ argv, argv.size = proc.decl.args.length ∧ History p policy proc (entrySlots proc argv) pc s := by
+  obtain ⟨_,_,reached⟩ := reach
+  obtain ⟨_,saved,visit⟩ := reached.current
+  have size := saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity
+  cases saved with
+  | root => exact ⟨args,rootShape,visit⟩
+  | push => exact ⟨_,by simpa [entrySlots,Proc.slots] using size,visit⟩
+
 end Vive.Values

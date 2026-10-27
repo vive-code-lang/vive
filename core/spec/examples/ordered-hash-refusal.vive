@@ -1,0 +1,9 @@
+import storage
+
+resource Pending token:word
+record Job<V> order rank:word payload:V
+
+proc hash_job in job:ref<Job<Pending>> result?:word ok = result err =
+  ref.hash result job
+  return ok
+end

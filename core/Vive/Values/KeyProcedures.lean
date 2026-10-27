@@ -47,10 +47,10 @@ private def specialize (source : Proc) (kind : Kind) (ty : Ty) (origin : String)
     origin := origin
     isPrivate := false }
 
-private def record (records : List Record) (ty : Ty) : Result (String × List Field) := do
+private def record (records : List Record) (ty : Ty) (ordered := false) : Result (String × List Field) := do
   let .named name args := ty | throw s!"not a structural key record: {ty.spelling}"
   let some r := records.find? (·.name == name) | throw s!"unknown key record '{name}'"
-  return (r.origin, r.fieldsAt args)
+  return (r.origin, if ordered then r.orderFieldsAt args else r.fieldsAt args)
 
 private def fold (library : Program) (records : List Record) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
@@ -161,7 +161,7 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
   | .word => return specialize (← template library (stem ++ "word")) kind ty "" name
   | .owner => return specialize (← template library (stem ++ "owner")) kind ty "" name
   | .named .. =>
-    let (origin, fields) ← record records ty
+    let (origin, fields) ← record records ty (relation == .compare)
     let args := [slot "left" (.ref ty) true, slot "right" (.ref ty) true, slot "order" .word true]
     let mut blocks : List Block := [("entry", [["set", "order", "1"]])]
     let mut locals := []

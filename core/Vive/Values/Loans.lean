@@ -5,7 +5,7 @@ namespace Vive.Values
 /-- A local read loan retains its immediate source until the local is dropped.
     Incoming borrowed parameters are live for the entire call. -/
 inductive SlotState where
-  | vacant | live | maybeWord | borrowed (origin : Nat)
+  | vacant | live | maybeScalar | borrowed (origin : Nat)
   deriving DecidableEq, Inhabited
 
 def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
@@ -48,7 +48,7 @@ theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : N
       | none => simp [reaches, same, edge] at h
       | some state =>
         cases state with
-        | vacant | live | maybeWord => simp [reaches, same, edge] at h
+        | vacant | live | maybeScalar => simp [reaches, same, edge] at h
         | borrowed parent =>
           have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
           rcases prev with rfl | path

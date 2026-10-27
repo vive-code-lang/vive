@@ -1,0 +1,65 @@
+{
+  "core_revision": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+  "fixture_revision": "c2cdbd787d031bdcd1f1f0461ccd36625a343ea0",
+  "target": "x86_64-unknown-linux-gnu",
+  "lean": "4.19.0",
+  "rustc": "1.99.1",
+  "oracle": "serde_json 1.0.149 Number::as_f64",
+  "by_entry": {
+    "number_negative": 626,
+    "number_positive": 1710,
+    "number_float": 1040
+  },
+  "distinct_entry_payloads": 3283,
+  "compiler_results": [
+    {
+      "cc": "Clang 18.1.3",
+      "rows": 3376,
+      "mismatches": 0,
+      "rounding_controls": 3,
+      "driver_exit": 0,
+      "successful_exec_events": 44,
+      "start_utc": "2026-10-27T00:06:44.667162+00:00",
+      "end_utc": "2026-10-27T00:06:51.925142+00:00"
+    },
+    {
+      "cc": "GCC 13.3.0",
+      "rows": 3376,
+      "mismatches": 0,
+      "rounding_controls": 3,
+      "driver_exit": 0,
+      "successful_exec_events": 52,
+      "start_utc": "2026-10-27T00:06:51.926444+00:00",
+      "end_utc": "2026-10-27T00:06:59.154519+00:00"
+    }
+  ],
+  "upward_rounding": {
+    "sentinel": "dededededededede",
+    "observations_per_compiler": [
+      {
+        "entry": "number_positive",
+        "input": "0020000000000001",
+        "success": false,
+        "output": "dededededededede",
+        "still_upward": true
+      },
+      {
+        "entry": "number_negative",
+        "input": "ffdfffffffffffff",
+        "success": false,
+        "output": "dededededededede",
+        "still_upward": true
+      },
+      {
+        "entry": "number_float",
+        "input": "8000000000000000",
+        "success": true,
+        "output": "8000000000000000",
+        "still_upward": true
+      }
+    ],
+    "restored_previous_mode": true
+  },
+  "code_generation": "Three freshly exported C units match their recorded clean f48 outputs. The supplied ieee.h, values.h and allocation.h match f48.",
+  "scope": "Rust calls to the ordinary Number exports and the checked Values machine."
+}

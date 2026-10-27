@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
+  "reviewed_commit": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -290,7 +290,19 @@
     },
     {
       "path": "core/std/dedup.vive"
+    },
+    {
+      "path": "core/Vive/IEEE.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarReference.lean"
+    },
+    {
+      "path": "core/runtime/ieee.h"
+    },
+    {
+      "path": "core/Vive/Values/WordNarrow.lean"
     }
   ],
-  "review_reason": "Reviewed the finite layout-set parser and mapper expansion at e7c2ebc4, the standard endian sets and their ordinary map elaboration. Paired source pin 0ff5c79f includes the previously reviewed cursor certificates and changes no reviewed implementation file relative to 941042fb. This additive Core grammar preserves existing map outcomes, the callable ABI and Surface scalar lowering."
+  "review_reason": "Paired Core f48c20ca source review: explicit ordinary f32/f64, one-step reference limits, corrected no-wait x87 admission/foreign-return restoration, borrowed ordering and bc04 word-width analysis. Surface Result text and retained evidence are preserved from canonical29203fb; prior 4a products and the pending-state counterexample keep their original scope."
 }

@@ -51,24 +51,7 @@ end
 """
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("lean","core-lib","corpus","work"):
-        parser.add_argument("--"+name, type=Path, required=True)
-    args = parser.parse_args()
-    lean, core, corpus, work = (p.resolve() for p in (args.lean,args.core_lib,args.corpus,args.work))
-    env = build(lean, core, work)
-    receipts = []
-    def run(label, argv, data=None, status=0):
-        argv = list(map(str,argv))
-        result = subprocess.run(argv,cwd=HERE,env=env,input=data,capture_output=True)
-        (work/(label+".stdout")).write_bytes(result.stdout)
-        (work/(label+".stderr")).write_bytes(result.stderr)
-        receipts.append({"label":label,"argv":argv,"status":result.returncode})
-        if result.returncode != status:
-            raise RuntimeError((label,result.returncode,result.stdout[-1200:],result.stderr[-1200:]))
-        return result.stdout
-
+def prepare(corpus, work, run):
     soft = list(map(int,(corpus/"soft.stdout").read_text().splitlines()))
     rows = (corpus/"inputs.txt").read_text().splitlines()
     programs, calls = {}, []
@@ -80,10 +63,6 @@ def main():
     fixtures = work/"atom.vive"
     fixtures.write_text("import storage\n"+"\n".join(programs.values())+EXTRA)
     sources = [fixtures,HERE/"consumers/resample.vive",HERE/"consumers/number.vive"]
-    region = [lean,"--run","Region.lean"]
-    names = run("check",[*region,"check",*sources]).decode().splitlines()
-    (work/"regions.c").write_bytes(run("emit",[*region,"emit",*sources]))
-
     # Use independent SoftFloat at every rounding point of each library expression.
     stage_id = 0
     def stage(width, op, *columns):
@@ -125,6 +104,32 @@ def main():
                 ("number_negative",2**63,0xc3e0000000000000),
                 ("number_float",2**63,2**63)]
     calls.extend((name,[word],out,64,"bits") for name,word,out in examples)
+
+    return sources, calls, len(rows), 2 * n
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("lean","core-lib","corpus","work"):
+        parser.add_argument("--"+name, type=Path, required=True)
+    args = parser.parse_args()
+    lean, core, corpus, work = (p.resolve() for p in (args.lean,args.core_lib,args.corpus,args.work))
+    env = build(lean, core, work)
+    receipts = []
+    def run(label, argv, data=None, status=0):
+        argv = list(map(str,argv))
+        result = subprocess.run(argv,cwd=HERE,env=env,input=data,capture_output=True)
+        (work/(label+".stdout")).write_bytes(result.stdout)
+        (work/(label+".stderr")).write_bytes(result.stderr)
+        receipts.append({"label":label,"argv":argv,"status":result.returncode})
+        if result.returncode != status:
+            raise RuntimeError((label,result.returncode,result.stdout[-1200:],result.stderr[-1200:]))
+        return result.stdout
+
+    sources, calls, atomic_count, media_count = prepare(corpus,work,run)
+    region = [lean,"--run","Region.lean"]
+    names = run("check",[*region,"check",*sources]).decode().splitlines()
+    (work/"regions.c").write_bytes(run("emit",[*region,"emit",*sources]))
 
     request = "".join(name+" "+" ".join(map(str,argv))+"\n" for name,argv,*_ in calls).encode()
     (work/"region-inputs.txt").write_bytes(request)
@@ -182,7 +187,7 @@ def main():
         file.write_text(f"proc bad in {inputs} out?:{ret} ok = out err =\n  {ops}\n  return ok\nend\n")
         run(f"bad-{i}",[*region,"check",file],status=1)
         assert fragment in (work/f"bad-{i}.stderr").read_text(), (i,fragment)
-    result = {"procedures":len(names),"atomic_cases":len(rows),"media_compositions":2*n,
+    result = {"procedures":len(names),"atomic_cases":atomic_count,"media_compositions":media_count,
               "total_per_backend":len(calls),"refusals":sum(c[2] is None for c in calls),
               "quiet_nan_bit_differences_from_softfloat":differences,"negative_sources":len(bad),
               "incompatible_environment_controls_per_native_compiler":2}

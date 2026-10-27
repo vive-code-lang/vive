@@ -27,15 +27,15 @@ def table(path,columns):
     writer.writerow(columns)
     return out,writer
 
-def build(args):
+def build(args, exports=EXPORTS, controls=HERE, clock_source=HERE/"clock.c"):
     out=args.out
     flags=('-O3','-march=x86-64-v3','-ffunction-sections')
     layout_file,layout=table(out/'layout.tsv',
         ('arm','export','address_mod64','entry_address','public_text_bytes','all_text_bytes'))
-    for name,filename,cfg,kind in EXPORTS:
+    for name,filename,cfg,kind in exports:
         source=args.candidate_core/'std'/filename if cfg=='md5' else args.ports/filename
         clock=out/(name+'-clock.o')
-        run(args.cc,'-std=c11',*flags,f'-DTARGET={kind}','-c',HERE/'clock.c','-o',clock)
+        run(args.cc,'-std=c11',*flags,f'-DTARGET={kind}','-c',clock_source,'-o',clock)
         for arm in ARMS:
             obj=out/(arm+'-'+name+'.o')
             if arm in ('parent','candidate'):
@@ -44,10 +44,10 @@ def build(args):
                 unit.write_text(run(core/'.lake/build/bin/nativeC','export',source,name,'vive_entry'))
                 run(args.cc,'-std=c11',*flags,'-I',core/'runtime','-c',unit,'-o',obj)
             elif arm=='cpp':
-                run(args.cxx,'-std=c++20',*flags,f'-DTARGET={kind}','-c',HERE/'controls.cpp','-o',obj)
+                run(args.cxx,'-std=c++20',*flags,f'-DTARGET={kind}','-c',controls/'controls.cpp','-o',obj)
             else:
                 run(args.rustc,'--edition=2021','--crate-type=lib','--cfg',cfg,'--emit=obj',
-                    '-C','opt-level=3','-C','target-cpu=x86-64-v3','-C','panic=abort',HERE/'controls.rs','-o',obj)
+                    '-C','opt-level=3','-C','target-cpu=x86-64-v3','-C','panic=abort',controls/'controls.rs','-o',obj)
             size=sum(int(row.split()[1]) for row in run('size','-A',obj).splitlines()
                      if row.startswith('.text'))
             for pad in PADS:
@@ -62,7 +62,7 @@ def build(args):
                 layout.writerow((arm,name,pad,hex(address),int(entry[1],16),size))
     layout_file.close()
 
-def main():
+def main(exports=EXPORTS, modes=MODES, controls=HERE, clock_source=HERE/"clock.c"):
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ('parent-core','candidate-core','ports','out'):
         p.add_argument('--'+arg,type=Path,required=True)
@@ -78,7 +78,7 @@ def main():
     args=p.parse_args()
     args.out=args.out.resolve()
     args.out.mkdir(exist_ok=True,parents=True)
-    build(args)
+    build(args, exports, controls, clock_source)
     if args.build_only:return
     os.sched_setaffinity(0,{args.cpu})
     (args.out/'environment.json').write_text(json.dumps(dict(
@@ -88,7 +88,7 @@ def main():
         cc=run(args.cc,'--version').splitlines()[0],cxx=run(args.cxx,'--version').splitlines()[0],
         rustc=run(args.rustc,'--version'),native_flags=['-O3','-march=x86-64-v3','-ffunction-sections'],
         rust_flags=['-Copt-level=3','-Ctarget-cpu=x86-64-v3','-Cpanic=abort']),indent=2)+'\n')
-    cells=[(name,mode,pad) for name,_,cfg,_ in EXPORTS for mode in range(len(MODES))
+    cells=[(name,mode,pad) for name,_,cfg,_ in exports for mode in range(len(modes))
            for pad in PADS if not (cfg=='md5' and mode==2)]
     def call(arm,cell,calls):
         name,mode,pad=cell
@@ -107,7 +107,7 @@ def main():
                 for pos,arm in enumerate(schedule[cell][trial]):
                     elapsed,digest=call(arm,cell,args.calls)
                     digests.add(digest)
-                    writer.writerow((cycle*len(orders)+trial,name,MODES[mode],pad,pos,arm,args.cpu,args.calls,elapsed,digest))
+                    writer.writerow((cycle*len(orders)+trial,name,modes[mode],pad,pos,arm,args.cpu,args.calls,elapsed,digest))
                 if len(digests)!=1:raise ValueError(f'arm disagreement at {cell}')
             out.flush()
     out.close()

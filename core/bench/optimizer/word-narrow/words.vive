@@ -1,0 +1,153 @@
+import storage
+
+# Both ordinary returns can change the in-place argument.
+private proc mix in state:word ok = err =
+  locals bit:word
+  and bit state 1
+  eq bit 0 -> even odd
+even:
+  shr state state 1
+  return ok
+odd:
+  xor state state 0xedb88320
+  return err
+end
+
+private proc wide in state:word ok = err =
+  xor state state 0x10000000000
+  return ok
+end
+
+proc rolling in data:bytes seed:word count:word out?:word ok = out err =
+  locals state:word pos:word next:word
+  and state seed 0xffffffff
+  set pos 0
+loop:
+  lt pos count -> byte done
+byte:
+  bytes.load next data pos ?
+  xor state state next
+  call mix state -> shift shift
+shift:
+  shr state state 8
+  add pos pos 1
+  jump loop
+done:
+  set out state
+  return ok
+end
+
+proc fields in data:bytes seed:word mode:word out?:word ok = out err =
+  locals value:word
+  and value seed 0xffffffff
+  eq mode 0 -> le16 test
+test:
+  eq mode 1 -> be24 le32
+le16:
+  bytes.read value data 1 u16le -> done short
+be24:
+  bytes.read value data 1 u24be -> done short
+le32:
+  bytes.read value data 1 u32le -> done short
+short:
+  shr out value 31
+  return ok
+done:
+  shr out value 7
+  return ok
+end
+
+proc counts in data:bytes seed:word mode:word out?:word ok = out err =
+  locals value:word
+  and value seed 0xffffffff
+  eq mode 0 -> s0 a
+a:
+  eq mode 1 -> s31 b
+b:
+  eq mode 2 -> s32 c
+c:
+  eq mode 3 -> s63 d
+d:
+  eq mode 4 -> s64 e
+e:
+  eq mode 5 -> s95 f
+f:
+  eq mode 6 -> s96 smax
+s0:
+  shr out value 0
+  return ok
+s31:
+  shr out value 31
+  return ok
+s32:
+  shr out value 32
+  return ok
+s63:
+  shr out value 63
+  return ok
+s64:
+  shr out value 64
+  return ok
+s95:
+  shr out value 95
+  return ok
+s96:
+  shr out value 96
+  return ok
+smax:
+  shr out value 0xffffffffffffffff
+  return ok
+end
+
+proc upper in data:bytes seed:word mode:word out?:word ok = out err =
+  locals hi:word
+  shr hi seed 32
+  shr out hi 7
+  return ok
+end
+
+proc wide_paths in data:bytes seed:word mode:word out?:word ok = out err =
+  locals value:word
+  and value seed 0xffffffff
+  eq mode 0 -> call load_test
+load_test:
+  eq mode 1 -> load dynamic
+call:
+  call wide value ?
+  jump shifted
+load:
+  bytes.read value data 1 u64be -> shifted shifted
+shifted:
+  shr out value 8
+  return ok
+dynamic:
+  shr out seed mode
+  return ok
+end
+
+proc bits32 in data:bytes seed:word mode:word out?:word ok = out err =
+  locals x:f32 word:word
+  fp.from_bits x seed ?
+  fp.bits word x
+  shr out word 7
+  return ok
+end
+
+proc bits64 in data:bytes seed:word mode:word out?:word ok = out err =
+  locals x:f64 word:word
+  fp.from_bits x seed
+  fp.bits word x
+  shr out word 7
+  return ok
+end
+
+proc mixed32 in data:bytes seed:word mode:word out?:word ok = out err =
+  locals x:f32 word:word state:word
+  and state seed 0xffffffff
+  fp.from_bits x mode ?
+  fp.neg x x
+  fp.bits word x
+  xor state state word
+  shr out state 9
+  return ok
+end

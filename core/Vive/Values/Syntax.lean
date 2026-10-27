@@ -71,7 +71,7 @@ private def exitNames (args : List Slot) (words : List String) : Result (List St
   return names
 
 private def header (resolve : Resolve) (loc origin name : String) (isPrivate : Bool) (sig : List String) : Result Proc := do
-  let (name, params, keyParams) ← declaredProc name
+  let (name, params, keyParams, orderParams) ← declaredProc name
   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← clause "ok" sig
   let (yes, no) ← clause "err" rest
@@ -80,7 +80,7 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
   let yes ← exitNames args yes
   let no ← exitNames args no
   return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate, keyParams }
+           origin, isPrivate, keyParams, orderParams }
 
 private structure RecordSource where
   location : String
@@ -104,19 +104,19 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let mut fields := #[]
   let mut readable := #[]
-  let mut readNext := false
+  let mut markers : List String := []
   for token in r.fields do
-    if token == "read" then
-      if readNext then throw "'read' must precede a field"
-      readNext := true
+    if token == "read" || token == "order" then
+      if markers.contains token then throw s!"'{token}' must precede a field"
+      markers := token :: markers
     else
       let s ← slot resolve r.params r.location token
       if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
-      fields := fields.push s.toField
-      if readNext then readable := readable.push s.name
-      readNext := false
-  if readNext then throw "'read' must precede a field"
+      fields := fields.push { s.toField with isOrderField := markers.contains "order" }
+      if markers.contains "read" then readable := readable.push s.name
+      markers := []
+  if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
