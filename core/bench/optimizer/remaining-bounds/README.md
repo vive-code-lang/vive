@@ -6,6 +6,8 @@ The analysis intersects facts at every incoming edge. It establishes `cursor <= 
 
 A limit can also be a copied length or the shorter of a measured length and another unsigned value. Scalar upper bounds relative to the view pass through copies and unsigned comparison edges, then intersect at joins. A known zero cursor survives unrelated assignments, so zero initialization may precede selection of the limit. Replacing a scalar clears its upper bound; a call that may replace the view clears all its bounds on either exit. [Selected and replaced limits](limits.vive) exercise the reads and the refused paths.
 
+Before solving a candidate, discovery checks whether its limit is reachable from a length measurement of that view through register copies and either direction of a register comparison. This graph is built once, and reachability is computed once per accessed view. It deliberately ignores control flow, writes and refusal; the unchanged certificate solver still decides every admitted access.
+
 ## The existing PNG encoder
 
 The encoder copies each ordinary row eight bytes at a time, then finishes with single bytes. It measures its source. Its destination can be shorter, so each destination store retains its check and a refusal preserves preceding writes. Of 1,655 compiler requests on 252 FFmpeg and DefraDB source files at `d05223aa`, both compilers agreed on all 1,129 refusals and all 526 successful exports. The sole changed C export was `png_encode_row`. [Encoder](../../../../ports/ffmpeg/png_encode.vive)
