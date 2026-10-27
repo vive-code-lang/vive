@@ -2,7 +2,7 @@ import Vive.Frontend.Parser
 import Vive.FrameSyntax
 import Vive.Functions
 import Vive.Std.Manifest
-import Vive.System
+import Vive.SystemOps
 
 /-! Source locations and name resolution stay in the frontend. Execution and
     acceptance use the same program representation as the core checker. -/
