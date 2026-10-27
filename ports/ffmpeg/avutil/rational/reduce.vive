@@ -22,10 +22,41 @@ private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
   return ok
 end
 
+# FFmpeg's zero-operand cases return the other signed operand unchanged.
+private proc rat_gcd in a:word b:word g?:word ok = g err =
+  locals x:word y:word sign:word q:word r:word
+  eq a 0 -> take_b has_a
+has_a:
+  eq b 0 -> take_a absolute
+absolute:
+  sar sign a 63 64
+  xor x a sign
+  sub x x sign
+  sar sign b 63 64
+  xor y b sign
+  sub y y sign
+loop:
+  eq y 0 -> done step
+step:
+  divmod q r x y ?
+  set x y
+  set y r
+  jump loop
+done:
+  set g x
+  return ok
+take_a:
+  set g a
+  return ok
+take_b:
+  set g b
+  return ok
+end
+
 # Build continued-fraction convergents until either term reaches the limit.
 # The previous convergent wins an exact tie with the bounded final candidate.
 proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok = rn rd exact err =
-  locals n:word d:word s:word p:word q:word rem:word oldN:word oldD:word curN:word curD:word newN:word newD:word cap:word scratch:word bound:word left:word right:word limitKey:word quo?:word residue?:word
+  locals n:word d:word s:word p:word q:word rem:word oldN:word oldD:word curN:word curD:word newN:word newD:word cap:word scratch:word bound:word left:word right:word limitKey:word gcdValue?:word quo?:word residue?:word
   xor limitKey max 9223372036854775808
   xor s num den
   shr s s 63
@@ -35,16 +66,9 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok = 
   sar p den 63 64
   xor d den p
   sub d d p
-  set p n
-  set q d
-gcd:
-  eq q 0 -> normalize gcd_step
-gcd_step:
-  divmod scratch rem p q ?
-  set p q
-  set q rem
-  jump gcd
-normalize:
+  call rat_gcd n d gcdValue ?
+  set p gcdValue
+  drop gcdValue
   eq p 0 -> bound_check divide
 divide:
   call rat_divmod n p quo residue ?
@@ -140,5 +164,25 @@ sign:
 negate:
   sub rn 0 rn
 done:
+  return ok
+end
+
+proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+  locals g?:word q?:word rem?:word lcm:word key:word limit:word
+  call rat_gcd ad bd g ?
+  eq g 0 -> fallback quotient
+quotient:
+  call rat_divmod ad g q rem ?
+  mul lcm q bd
+  xor key lcm 9223372036854775808
+  xor limit max 9223372036854775808
+  lt key limit -> reduced fallback
+reduced:
+  call rat_gcd an bn n ?
+  set d lcm
+  return ok
+fallback:
+  set n defN
+  set d defD
   return ok
 end

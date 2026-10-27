@@ -1,28 +1,47 @@
 # Public rational arithmetic
 
-FFmpeg 8.1.1 can use checked Vive for `av_reduce`, `av_mul_q`, `av_div_q`, `av_add_q` and `av_sub_q`. The C adapter unpacks the public `AVRational` fields and writes the results. Vive computes the signed products and sums, reduces the fraction, chooses the closest bounded convergent and returns whether the result is exact. FFmpeg’s timestamp step and the standalone probe’s Matroska frame-rate calculation call the same reducer. The probe retains its missing-period and long-period behavior.
+FFmpeg 8.1.1 can use Vive for the ten out-of-line functions in `libavutil/rational.c`. The public C signatures and `AVRational` layout are unchanged. Enable the provider with `--enable-libvive-rational`. [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
 
-On Linux x86-64, the ordinary and ASan/UBSan implementations each matched the pinned public C API on 21,128 reductions and 12,401 four-operation tuples. Cases cover exact ties, signed numerator and denominator, zero and infinity, crossed signs, maximum 32-bit fields and 64-bit extrema. The reference C code negates signed values when taking their magnitude. Vive expresses the signed quotient and field narrowing explicitly. Boundary results match the recorded GCC 13 build, including its behavior at `INT64_MIN`. The checked adapter and client were instrumented. The stock static libraries use their original configuration. [Results](linux.json)
+| Functions | Work in Vive |
+| --- | --- |
+| `av_reduce`, `av_mul_q`, `av_div_q`, `av_add_q`, `av_sub_q` | Compute signed products and sums, then reduce by continued fractions. Exact ties keep the previous convergent. |
+| `av_nearer_q`, `av_find_nearest_q_idx` | Compare the bounds around the midpoint and keep the first index on ties. The C adapter locates the list terminator before borrowing its bounded span. |
+| `av_gcd_q` | Compute the numerator GCD and denominator LCM, applying the caller’s strict denominator limit. If both denominators are zero, return the caller’s default. Upstream C divides by zero on this input. |
+| `av_q2intfloat` | Normalize and round to the exact binary32 payload, including the FFmpeg infinity and NaN encodings. |
+| `av_d2q` | Convert the input binary64 value in the calling thread’s supported default floating-point environment. The original FFmpeg calculation runs when the export declines another environment. |
 
-The two tools matched five input rates on files and pipes, including packet PTS, DTS, duration and byte position, reported stream clocks and complete framecrc output. A mutation in the checked reducer changed just the exact fraction 30000/1001. The real ffprobe then reported `time_base=1001/30001`; FFmpeg wrote the same altered clock in its framecrc header. A separate fresh `--enable-libvive-rational` build imported all five checked symbols from its production `libavutil/rational.o` and passed the same ten media cases.
+The four inline helpers `av_make_q`, `av_cmp_q`, `av_inv_q` and `av_q2d` stay in the upstream header. The provider uses the existing checked timestamp rescaler. The timestamp step and standalone probe also import the checked reducer. [FFmpeg public header](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.h)
 
-The Linux timestamp suite also matched its stock numerical calls and 13,810 chained updates. File and pipe reads of the standalone probe matched all selected stock fields in eight cases covering 346 packet rows. The double converter, float-bit encoder, nearest-value searches, rational GCD and the public header’s inline operations remain native at this checkpoint.
+## Linux qualification
 
-Counting authored source with `o200k_base`, the five pinned C definitions and their GCD helper use 821 tokens. The checked routines use 1,428 and the C adapter/declaration 450. The two previously separate checked consumers fell from 1,088 to 227 tokens after they began sharing the reducer. These counts cover source text, excluding generated code, builds and test harnesses. [Tokenizer, byte counts and `cl100k_base` results](linux.json)
+Each build exercised 133,119 individual public calls. Both unmodified stock compilers agreed on all but five binary32 encodings. Upstream normalizes the numerator by negating a signed `int`. Negating `INT_MIN` overflows. The checked result on the five inputs follows the observed GCC 13 result. The tests independently pin the checked bits and record the stock Clang 18 results. The tests also compare 12,592 sets of binary64 exception flags, eleven thread environments and 1,002 lists in both byte orders. The native public ABI ran on little-endian Linux x86-64.
+
+With upward rounding, native `av_d2q` can round its scaled value to `2^63` before casting it to `int64_t`. The selected fallback explicitly raises the invalid exception and uses the same integer result as both reference builds on x86-64. The two binary64 inputs immediately below 2 and 2³¹ exercised this path at four bounds. The direct checked export declined these environments without touching the output pair.
+
+Freshly configured FFmpeg and FFprobe matched six rawvideo rates over files and pipes, the IRCAM header and PCM payload, untile framecrc and an MPEG-1 bitstream. Five independent changes to Vive source changed the corresponding output fields. The configured build also passed FFmpeg’s rational test and all 41 available `fate-libavutil` targets. The shared reducer’s timestamp and standalone-probe consumers ran in ordinary and sanitizer builds. [Results and exact coverage](linux-public.json)
 
 ## Reproduce
 
-Use a stock FFmpeg 8.1.1 build with the rawvideo demuxer, rawvideo codec, framecrc muxer and file/pipe protocols. The Linux results used FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` and Vive Core `e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7` with its matching runtime.
+Build `nativeC` from this tree with `lake build nativeC` in `core`. Use FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` for the reference build. Set `NATIVE` to the compiler executable, `STOCK` to the reference FFmpeg build directory and `WORK` to a local output directory. The reference build needs the FFmpeg and FFprobe programs, the rawvideo and PCM inputs, IRCAM and MPEG-1 output, framecrc and the untile filter for all the commands below. Run them from this directory.
 
 ```sh
-r=ports/ffmpeg/avutil/rational
-python3 "$r/build.py" --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/normal"
-python3 "$r/build.py" --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/san" --sanitize
-python3 "$r/build.py" --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/mutant" --mutate-rate
-python3 "$r/check.py" --stock "$STOCK" --checked "$WORK/normal" --mutant "$WORK/mutant" \
-  --work "$WORK/check" --compiler-revision "$CORE_REV" --report "$WORK/normal.json"
-python3 "$r/check.py" --stock "$STOCK" --checked "$WORK/san" --mutant "$WORK/mutant" \
-  --work "$WORK/check-san" --compiler-revision "$CORE_REV" --sanitize --report "$WORK/san.json"
+python3 build.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/normal"
+python3 build.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/san" --sanitize
+for mode in rate float binary32 nearest gcd; do
+  python3 build.py --stock-build "$STOCK" --native-c "$NATIVE" \
+    --out "$WORK/$mode" "--mutate-$mode"
+done
+
+base=4437e901d9975a1a5adaf8e829efef90df9e23be
+for build in normal san; do
+  case "$build" in normal) set -- ;; san) set -- --sanitize ;; esac
+  python3 check.py --stock "$STOCK" --checked "$WORK/$build" \
+    --mutant "$WORK/rate" --float-mutant "$WORK/float" --work "$WORK/check-$build" \
+    --compiler-revision "$base" --ieee-revision "$base" --report "$WORK/$build.json" "$@"
+  python3 registered.py --stock "$STOCK" --checked "$WORK/$build" \
+    --binary32 "$WORK/binary32" --nearest "$WORK/nearest" --gcd "$WORK/gcd" \
+    --report "$WORK/registered-$build.json"
+done
 ```
 
-For a new configured build, apply `ffmpeg.patch` to the upstream source. Supply `--enable-libvive-rational --extra-cflags="-I$WORK/normal" --extra-ldflags="-L$WORK/normal"` to configure. The result retains FFmpeg’s public C ABI. [Upstream source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
+For a fresh configured build, apply `ffmpeg.patch` to the same FFmpeg source and pass `--enable-libvive-rational --extra-cflags="-I$WORK/normal" --extra-ldflags="-L$WORK/normal"` to its configure script. Build and run `libavutil/tests/rational` alongside the two public tools. [Linux results](linux-public.json)
