@@ -49,6 +49,7 @@ proof:
 
 brand:
 	$(PYTHON) -m pip install -r requirements-brand.txt
+	$(PYTHON) scripts/build_theme.py --check
 	node scripts/prepare_golden_swing.cjs
 	$(PYTHON) scripts/build_brand_assets.py
 	node scripts/render_assets.cjs

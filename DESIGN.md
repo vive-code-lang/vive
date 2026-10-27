@@ -29,6 +29,12 @@ The owner selected **Butter & Ink**: Butter & Carbon's light canvas paired with 
 
 `assets/brand/theme.json` is the canonical semantic palette; `scripts/build_theme.py` generates `assets/theme.css`. Python and browser asset exporters read the same JSON. Muted light text is slightly deeper than the preview to stay readable on code/wash surfaces. Use perceptual `color-mix` for restrained states; keep exact selected base colors. Gold on butter is decoration or a button background, never small reading text. Success uses an explicit check/label with the accent; failures use a muted red plus a message, not a new page theme. Data series use gold, stone, ink, and labels/patterns.
 
+Perceptual equivalents for interpolation (the JSON hex values remain the exact export colors):
+- Light canvas: `oklch(97.950% 0.03704 97.07)`.
+- Light primary: `oklch(85.137% 0.14810 88.34)`.
+- Dark canvas: `oklch(20.548% 0.00392 286.05)`.
+- Dark primary: `oklch(86.477% 0.15420 91.21)`.
+
 No independently hardcoded panel palettes, inverse forest sections, neon glow, gradients or decorative glass. GitHub's surrounding page chrome belongs to GitHub; our embedded artwork follows this palette. Print uses neutral paper. Demo tiles may explicitly show the opposite approved mode and must be labeled.
 
 ## 4. Typography

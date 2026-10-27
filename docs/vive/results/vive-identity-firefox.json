@@ -1,7 +1,7 @@
 {
   "engine": "firefox",
   "version": "151.0",
-  "scope": "Vive identity gallery, naming notes and nested 404; legacy theme migration; real ZIP download; local search; real Wasm; reduced motion; no-JS downloads",
+  "scope": "Vive identity gallery, naming notes and nested 404; persisted theme preference; real ZIP download; local search; real Wasm; reduced motion; no-JS downloads",
   "matrix": [
     {
       "route": "/brand/",

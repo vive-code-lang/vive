@@ -44,6 +44,8 @@ The owner selected **Butter & Carbon light** and **Citrus Ink dark**, together c
 
 ## Motion
 
+The documentation adds a quiet authored citrus trail at the page margins and a gentle step for the small spec mascot. Use **Pause background** in the footer to stop it; the setting persists. Reduced-motion and forced-colors preferences disable the decoration. Navigation, focus indicators and scrollbars share the canonical palette.
+
 The README uses eight generated Golden Swing dance poses across three copy beats: vision, credit and dance. Each beat stays fully readable for five seconds while the pair dances briefly and rests; 240ms text crossfades connect the beats. The loop lasts about 15.7 seconds. Reduced motion selects a static poster with the owner's chosen headline and supporting line. Downloaded GIFs play independently.
 
 A native vector [warning placard](../assets/brand/readme/humans-sign.svg) adds a small joke between the introduction and quick start: "Humans: step away from the code. Big ideas welcome. No semicolon experience required." Its lettering is outlined, and the citrus-gold design works in both themes.
@@ -54,7 +56,7 @@ The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are
 
 Run `make brand` with a local Playwright Chromium installation and FFmpeg. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` when needed. `./vive docs` builds the local asset gallery and ZIP downloads. Generated ZIPs and optional supporting motion exports stay out of Git; the essential README GIFs, production images, source masters and identity lock are committed.
 
-[identity-lock.json](../assets/brand/identity-lock.json) records the approved primary/supporting roles and source hashes. The [brand manifest](../assets/brand/brand-manifest.json) records the current production exports. Earlier mascot and palette experiments have been removed from the active asset tree; their history remains in Git.
+[identity-lock.json](../assets/brand/identity-lock.json) records the approved primary/supporting roles and source hashes. The [brand manifest](../assets/brand/brand-manifest.json) records the current production exports. Earlier mascot/palette experiments and superseded README/GitHub SVG covers have been removed from the active asset tree; their history remains in Git. Browser-composed PNG/GIF/WebM files are the authoritative covers. The unused compiler-path illustration and old source-weave pattern are retired; jive-trail.svg supplies the current subtle background.
 
 ## Voice and current sources
 
@@ -65,3 +67,5 @@ The owner selected **"Keep the vision. Skip the syntax."** with **"Your ideas di
 The owner requested white mobility canes for the linked, dark-glasses-wearing Yuzus on 2026-10-26. Both partners hold a cane in their outer hand; their inner hands stay linked. Golden Swing remains primary, with Jive Club and Soft Shuffle as supporting styles. Humor comes from code and choreography, not blindness.
 
 Production assets live only under `assets/brand/`. Unused root-level image aliases and the retired blue/red geometric animation have been removed. Current assets replace their previous versions in place; Git retains history. Fonts and licenses remain intact.
+
+Validate regenerated art with `python3 scripts/check_theme_assets.py` (brand dependencies installed). `scripts/theme_browser_check.cjs` checks complete page styles, scrollbars and motion controls in Chromium or Firefox. These checks do not claim full WCAG coverage.

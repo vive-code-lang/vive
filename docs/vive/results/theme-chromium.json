@@ -1,0 +1,353 @@
+{
+  "engine": "chromium",
+  "version": "149.0.7827.55",
+  "palette": "Butter & Ink / Golden Swing",
+  "matrix": [
+    {
+      "route": "/",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "light",
+      "width": 320,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "light",
+      "width": 768,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "light",
+      "width": 1440,
+      "canvas": "rgb(255, 249, 221)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "dark",
+      "width": 320,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 320,
+      "retiredColors": 0
+    },
+    {
+      "route": "/",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "dark",
+      "width": 768,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 768,
+      "retiredColors": 0
+    },
+    {
+      "route": "/",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/docs/12-results.html",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/brand/mascots/yuzu.html",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    },
+    {
+      "route": "/404.html",
+      "mode": "dark",
+      "width": 1440,
+      "canvas": "rgb(23, 23, 25)",
+      "scrollWidth": 1440,
+      "retiredColors": 0
+    }
+  ],
+  "checks": [
+    "Full DOM computed-style scan for retired palette on seven route families",
+    "Selected page and acceptance-panel backgrounds",
+    "Custom scrollbar palette",
+    "Keyboard pause, persisted state, actual transform motion, live reduced-motion change",
+    "Forced-colors background suppression",
+    "Local images load and viewport overflow"
+  ],
+  "errors": [],
+  "limitation": "Representative pages and known retired colors; not a complete WCAG or all-browser audit. Raster mascot details intentionally retain natural leaf colors."
+}
