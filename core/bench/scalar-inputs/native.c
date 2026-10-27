@@ -11,6 +11,7 @@ bool vive_float_bits(uint64_t input, uint64_t *out);
 bool vive_double_bits(uint64_t input, uint64_t *first, uint64_t *second);
 bool vive_windowed(const uint8_t *data, size_t length, uint64_t count, uint64_t *out);
 bool vive_byte_alias(uint8_t *data, size_t length, uint64_t value, uint64_t *out);
+bool vive_borrowed(uint64_t value, uint64_t *out);
 bool vive_foreign_inputs(uint64_t value, uint64_t *out);
 
 static unsigned provider_calls;
@@ -34,6 +35,13 @@ int main(void) {
         assert(vive_foreign_inputs(n, &out) && out == ((n & 1) ? n : 3 * n + 43));
     }
     assert(provider_calls == sizeof words / sizeof *words);
+
+    const uint64_t keys[] = {0, 4, 5, 6, UINT64_MAX};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i) {
+        uint64_t k = keys[i], out = sentinel, order = (k >= 5) + (k > 5);
+        assert(vive_borrowed(k, &out) == (k != UINT64_MAX));
+        assert(out == (k == UINT64_MAX ? sentinel : 4*k + 2*(8*order + (k == 5) + 1)));
+    }
 
     const uint64_t sums[][2] = {
         {0, 0}, {0x80000000, 0x80000000}, {0x40000000, 0x40800000}, {0x7f800000, 0x7f800000}
