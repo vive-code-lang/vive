@@ -891,10 +891,14 @@ Bare tags are interpreted under a determined outcome contract. Scalar expression
 inside their payloads resolve in the defining module; `Value(Value(n))` can pair
 a constructor with a same-spelled scalar helper. An explicitly qualified call
 retains its public function target. A helper whose name matches an alternative
-of its own outcome return MUST be rejected before module qualification. A known
-scalar-returning call initializing an unannotated local supplies its scalar
-result context for input inference; unknown constructor-argument contexts MUST
-NOT invent an outcome contract from a same-spelled function.
+of its own outcome return MUST be rejected before module qualification. In a
+definite expression context, a known function supplies its declared return
+contract for input inference, including a different named outcome. These contexts
+include unannotated local initializers, scalar operands, match inputs and postfix
+propagation operands. A determined expected outcome still takes constructor
+priority. Unknown constructor-argument contexts MUST NOT invent an outcome
+contract from a same-spelled function. An untyped bare constructor without a
+determined outcome remains an inference error.
 
 For example, an imported module can publish:
 

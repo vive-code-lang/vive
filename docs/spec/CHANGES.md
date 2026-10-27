@@ -2,6 +2,19 @@
 
 ## 0.1-draft.31 - contract revision 30
 
+**Definite-context inference correction.** Later peer holdouts exposed valid
+tag-named helpers rejected inside scalar expressions or when returning a
+different named outcome. The repair distinguishes definite expressions from
+still-unknown constructor arguments while preserving contextual constructor
+priority. Fifty-five frozen cases at `feae7597` pass 110 Reference /330 native
+observations per compiler, both strategies and Clang/GCC O0/O2/sanitizers, plus
+an untyped-constructor refusal and an admitted wrong-value mutation. Forty-four
+prior named-module Core emissions are byte-identical to retained `19810400`
+artifacts; their earlier native records keep their original pins. This restores
+the intended inference contract without changing grammar, Core instructions or
+ABI. The companion remains compatible; D31/C30 and the Core review pin remain
+unchanged. See the [separate inference evidence](results/surface-inference-contexts.json).
+
 S-MODULE-002 admits reusable pure named-outcome contracts with closed public
 scalar payloads. Declared module/type identity survives aliases and diamonds;
 equal layouts do not erase nominal distinctions. Contextual tags preserve lexical

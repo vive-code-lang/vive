@@ -293,21 +293,25 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Implement four independently qualified shared error-policy comparison arms",
+    "step": "Retain and count the qualified shared error-policy corpus",
     "published_checkpoint": "2a4a2a761959a93347dd35eecb69ed5c909c89ca",
-    "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+    "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "204 Surface unit groups pass",
       "Final named-module cohort:352 Reference/1056 native per compiler at19810400 with Core tools a83ac44d; both roots/strategies and O0/O2/sanitizers",
       "Thirteen located refusals, admitted payload-swap control, exact zero/trap output checks; sanitizer execution stderr empty",
-      "CoreOrg scalar/cursor documentation at e7b4298e preserved; review71482339 remains separate"
+      "CoreOrg scalar/cursor documentation at e7b4298e preserved; review71482339 remains separate",
+      "Definite-context repair at feae7597:110 Reference/330 native per compiler, both strategies, bare constructor refusal and admitted wrong-value control",
+      "44 prior named-module Core emissions byte-identical to qualified 19810400 artifacts",
+      "Shared error-policy study at74a4d165:1152 Reference/3456 native per compiler; no counts yet",
+      "209 Surface unit groups, paired static checks and 218-page atlas pass"
     ],
     "remaining": [
-      "Freeze error-policy workload before source arms, preserve every ordinary cause and trap output",
-      "Qualify flat/modular Surface and handwritten Core; seek stronger Core controls before counting",
-      "Count all unique/shared source and exact context exchanges without claiming whole-agent success"
+      "Retain completed shared error-policy observations and strict validation",
+      "Review stronger handwritten Core controls before counting",
+      "Commit count code and inputs before measuring complete source and actual context exchanges"
     ],
-    "paired_files": "Released after D31/C30 publication at2a4a2a76; coordinate before future paired edits",
+    "paired_files": "D31/C30 editorial correction complete; release with this push",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -937,13 +941,22 @@
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "holdout_freeze": "53c5372d",
     "case_count_with_holdouts": 88,
-    "spec_rule": "S-MODULE-002"
+    "spec_rule": "S-MODULE-002",
+    "inference_context_repair": {
+      "implementation": "c3c3f3d3",
+      "execution_source": "feae7597b8159a42d23bb95b23e6e459a08ee71f",
+      "evidence": "docs/spec/results/surface-inference-contexts.json",
+      "cases": 55
+    }
   },
   "named_outcome_reuse": {
-    "status": "protocol-and-literal-oracle-frozen-before-sources",
+    "status": "four-arms-qualified-counts-pending",
     "protocol": "surface/authoring/modules/outcome-reuse/PROTOCOL.md",
     "cases": "surface/authoring/modules/outcome-reuse/cases.json",
     "case_count": 192,
-    "minimum_gate_established": false
+    "minimum_gate_established": false,
+    "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+    "reference_per_compiler": 1152,
+    "native_per_compiler": 3456
   }
 }

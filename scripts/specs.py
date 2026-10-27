@@ -209,6 +209,8 @@ def check():
     check_module_lexical_evidence(read_json(ROOT / manifest['surface_development_profile']['module_lexical_evidence']))
     from surface.tests.modules.outcomes.evidence import validate as check_module_outcome_evidence
     check_module_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['module_outcome_evidence']))
+    from surface.tests.inference.contexts.evidence import validate as check_inference_context_evidence
+    check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_context_evidence']))
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
     assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'

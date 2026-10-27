@@ -22,6 +22,24 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The latest inference repair is `c3c3f3d3`, tested at `feae7597`: 55 frozen
+cases across definite expression contexts pass 110 Reference /330 native
+observations per Clang and GCC, both call strategies and O0/O2/sanitizers.
+The bare-constructor refusal and admitted wrong-value mutation also pass.
+Forty-four prior named-module emissions are unchanged; earlier native records
+retain their original pins. D31/C30 receives only an editorial correction;
+Core review 71482339, its 266 paths and 69 fixtures stay unchanged.
+
+The four-arm shared error-policy study is already qualified at `74a4d165`:
+1,152 Reference /3,456 native observations per compiler. Its 192 literal cases,
+zero-valued errors, both-cause order and trap sentinels remain independent.
+Next retain those observations, review any stronger peer Core control, commit
+counting inputs, then measure complete source and actual context exchanges.
+No counts or minimum-token-gate result exist for this study yet. Continue after
+publishing the inference repair; no further owner prompt is needed.
+
+### Earlier module checkpoints
+
 Bounded pure-module loading and dependency-aware source tools are implemented.
 The paired D30/C29 references document S-MODULE-001 without changing Core
 implementation or its ABI. The reviewed Core inventory remains 71482339 / 266

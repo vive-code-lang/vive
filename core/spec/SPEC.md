@@ -536,6 +536,9 @@ context and public API closure remain frontend obligations. The
 records finite Reference/native output and refused/mutated controls. Public
 outcome inputs, resource modules, nested payloads, Core-library composition and
 borrowed connectors remain outside this Surface profile.
+The [definite-context inference repair](../../docs/spec/results/surface-inference-contexts.json)
+restores valid helper calls inside expressions and different-outcome bindings.
+It changes neither these Core contracts nor the reviewed source inventory.
 
 Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
