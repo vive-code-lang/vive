@@ -1,4 +1,4 @@
-import Vive.SystemBank
+import Vive.System.SlotKind
 
 /-! Physical slots have the same spelling in a procedure and a library frame. -/
 namespace Vive.SourceSlots

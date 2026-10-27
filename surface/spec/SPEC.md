@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -686,7 +686,7 @@ A lowered call may use Core's certificate for an unrelated scalar preserved acro
 
 Core's ordinary libraries also provide borrowed vector/deque/hash iterators, B-tree bounds/ranges/directional readers and checked packed-byte writing. Their exact-view, endpoint, scratch-allocation, refusal and visible-write rules remain those of [Core VC-007](../../core/spec/SPEC.md#vc-007). In particular, exhausted or empty readers can retain scratch until close, and the B-tree reader promises no diagnosis or repair of corrupted internal state. These APIs add no Surface loop, collection, resource or codec connector.
 
-Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
+Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss the vacant ticket owns the incoming key. The hit can return three owners in Core. The experimental Surface binding still permits at most one owner result from a selected call. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
 
 Core's `slots.mask dst cells start` reads up to 64 occupancy flags into a word, with bit zero at `start` and zero bits beyond capacity. It preserves storage and lends no resident; obtaining an element still requires a checked borrow. Core's typed hash-map iterator uses these groups, and B-tree sets now have shared double-ended bounded ranges. These are Core target operations and libraries; the current Surface collection and traversal lowering remains pending. [Core storage rules](../../core/spec/SPEC.md#vc-007)
 
