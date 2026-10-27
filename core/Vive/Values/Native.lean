@@ -514,16 +514,22 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
   let index := e.place loop.index
   let count := e.place loop.count
   let width := toString loop.layout.bytes
+  let packed := loop.layout.bytes == 3
+  let address := view ++ ".data + start + " ++ width ++ "*i"
   let bounds := ["count != 0", "start <= " ++ view ++ ".len",
     "count <= (" ++ view ++ ".len - start) / " ++ width]
   let fits := if e.storedWords.admits head loop.value loop.layout then [] else
     (oversizedElement loop.layout).toList.map fun test => "!(" ++ test ++ ")"
-  String.intercalate "\n" <|
+  let header := "for (uint64_t i = 0; i < count; ++i) {"
+  let stores := if packed then
+    ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
+      [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);"]
+    else [header] ++ writeElement loop.layout address
+  String.intercalate "\n" <| (if packed then ["", "#if " ++ clangX86Speed] else []) ++
     ["{", "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
-     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {",
-     "for (uint64_t i = 0; i < count; ++i) {"] ++
-    writeElement loop.layout (view ++ ".data + start + " ++ width ++ "*i") ++
-    ["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}", scalar]
+     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores ++
+    ["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] ++
+    (if packed then ["#endif"] else []) ++ [scalar]
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
