@@ -69,8 +69,12 @@ remains in history. The repair is published at `bb76c952` and the paired-file wi
 The complete-source and retrieval count report is retained at
 `docs/spec/results/surface-module-reuse-counts.json`: best source ratios
 0.667/0.667/0.720 miss the minimum, and structured context loses on tiny modules.
-Next freeze and test checked-source context replies and optional size-based
-format selection against both tokenizers. Use the strongest qualified Core control; neither
+Checked-source and optional UTF-8-selected context replies are implemented in
+`15dc1dd2`; all 193 unit groups pass. The frozen seventeen-task study at `cef2ef14`
+retains exact exchanges and reconstructed snapshots. Auto saves only 3.8%/3.4%
+versus structured in aggregate, and nine tasks still lose to plain source.
+Next publish those findings and freeze the nominal/visibility/constructor
+contract for reusable named outcomes across pure modules. Use the strongest qualified Core control; neither
 modules nor selected signatures alone establish token savings. Continue after
 publication without waiting for another user prompt.
 

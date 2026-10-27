@@ -293,8 +293,8 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish qualified reuse counts; freeze and implement a checked-source context experiment",
-    "published_checkpoint": "bb76c9522438bd707601daafd1e7e82ebd298695",
+    "step": "Publish context format measurements, then freeze reusable named-outcome module contracts",
+    "published_checkpoint": "0ec9adcf82cd9d00893666e978139e2c9a49471c",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
       "186 unit groups; paired static checks preserve D30/C29, 20 VC, 42 SF, 24 RP and the 266-source Core review",
@@ -304,8 +304,8 @@
       "Earlier D30/C29 69-fixture Core conformance and 16-case reader evidence retain their own run scope"
     ],
     "remaining": [
-      "Retain complete-source and retrieval losses; compare checked-source and structured replies without weakening contracts",
-      "Continue named-outcome/resource module planning after measured tooling follow-up"
+      "Retain small-file context losses and keep structured default",
+      "Freeze nominal identity, public closure, constructor resolution and full-flow cases for pure named-outcome modules before implementation"
     ],
     "paired_files": "Released after bb76c952 publication; coordinate before further paired edits",
     "continue_after_checkpoint": true
@@ -900,6 +900,26 @@
       0.6666666666666666,
       0.7199170124481328
     ],
+    "minimum_gate_established": false,
+    "whole_agent_cost": "unmeasured"
+  },
+  "context_formats": {
+    "status": "implemented-and-counted-development-tool",
+    "implementation": "15dc1dd2",
+    "freeze_commit": "8c2dbb66",
+    "counting_source": "cef2ef145910a07d4bb273428e8405bea2ab1f96",
+    "evidence": "docs/spec/results/surface-context-formats.json",
+    "unit_groups": 193,
+    "task_count": 17,
+    "aggregate_auto_to_structured": [
+      0.9623481781376518,
+      0.9656635023227631
+    ],
+    "median_auto_to_plain": [
+      1.433673469387755,
+      1.4489795918367347
+    ],
+    "plain_source_losses": 9,
     "minimum_gate_established": false,
     "whole_agent_cost": "unmeasured"
   }

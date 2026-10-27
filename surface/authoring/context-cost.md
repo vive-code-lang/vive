@@ -70,3 +70,57 @@ remains the better measured control for these tiny modules.
 .venv/bin/python surface/authoring/context_cost.py --lake /path/to/pinned/lake \
   --dependencies --report /tmp/vive-context-dependencies.json
 ```
+
+## Checked-source format follow-up
+
+The [frozen seventeen-task corpus](../tests/context/README.md) retains all twelve
+prior selections and adds three modular clients and the two lexical-regression
+roots. The [new report](../../docs/spec/results/surface-context-formats.json)
+uses committed counting inputs at `cef2ef14`, actual checked Core declaration
+queries for resource providers, and exact snapshot reconstruction for every task.
+It does not rerun native behavior. Earlier reports retain their own request forms
+and source revisions; compare formats within this new report.
+
+| Selection | Auto format | Auto / plain source, cl100k | Auto / plain source, o200k |
+| --- | --- | ---: | ---: |
+| triangle | source | 1.631 | 1.631 |
+| difference | source | 1.976 | 1.976 |
+| clamp | source | 1.759 | 1.769 |
+| implication | source | 2.078 | 2.078 |
+| tariff | source | 1.680 | 1.680 |
+| compose | source | 1.835 | 1.835 |
+| policy-join | structured | 0.491 | 0.491 |
+| event-project | structured | 0.408 | 0.405 |
+| combine-and-policy | structured | 0.668 | 0.668 |
+| retained-reader | structured | 0.756 | 0.767 |
+| uncertain-observation | structured | 0.623 | 0.631 |
+| nested-owner-helper | structured | 0.729 | 0.733 |
+| module-1 | source | 1.440 | 1.456 |
+| module-2 | source | 1.436 | 1.451 |
+| module-8 | source | 1.434 | 1.449 |
+| lexical-entry | structured | 0.424 | 0.433 |
+| lexical-clean | structured | 0.443 | 0.451 |
+
+Across these exact requests, auto uses **4,754/4,781 tokens**, compared with
+4,940/4,951 for structured and 6,210/6,194 for plain source. That is only about
+**3.8%/3.4% less than structured** in this selected mix. Its median ratio to plain
+source remains **1.434/1.449**; nine of seventeen tasks still lose to the stronger
+plain-source control. The large-file selections pull the aggregate below one,
+so an aggregate win must not hide the small-file losses. The auto format flag
+also adds four request tokens when the reply stays structured.
+
+Keep the option because it preserves checked snapshot information while reducing
+some reply sizes. Do not make it the default or claim it solves the minimum 2x
+gate. UTF-8 selection has no general token guarantee. Shared provider sources
+appear equally in cold totals; provider framing, tool schemas, teaching, intent,
+tests, reasoning, repairs and model cache behavior remain outside this diagnostic.
+
+The next substantial language slice is reusable named outcome contracts across
+pure modules, with an independent nominal/visibility/constructor corpus before
+implementation. Further metadata compression has diminishing benefit here and
+must not erase revision, validation or external-provider boundaries.
+
+```sh
+.venv/bin/python surface/authoring/context_formats.py --lake /path/to/pinned/lake \
+  --report /tmp/vive-context-formats.json
+```

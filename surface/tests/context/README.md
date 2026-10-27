@@ -30,3 +30,9 @@ plain-source control and retain all losses; selected/body formats are not agent
 success measurements. Count any shared provider source equally. Keep old reports
 unchanged and pin new counting inputs separately. No token win, whole-agent
 saving or minimum Surface/Core gate follows merely from adding a format.
+
+Implementation `15dc1dd2` passes seven dedicated regression groups and all 193
+Surface unit groups. The [seventeen-task measurements](../../authoring/context-cost.md#checked-source-format-follow-up)
+retain exact exchanges, byte choices, both tokenizers and all small-file losses.
+The source reconstruction check compares the resolved structured context from
+freshly written returned files; it does not claim a new native execution result.
