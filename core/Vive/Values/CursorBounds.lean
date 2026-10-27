@@ -1,5 +1,5 @@
 import Vive.Values.CursorFacts
-import Vive.Values.RangeReference
+import Vive.Values.RangeFacts
 
 namespace Vive.Values.CursorBounds
 
