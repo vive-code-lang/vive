@@ -25,9 +25,9 @@ The archived `clock/run.py` scheduled three Vive-first pairs and three Rust-firs
 
 ## Remaining size bounds
 
-`btree_set_algebra_size_hint` reads the lower and upper bounds without advancing either traversal. The position holds the number of pending entries on each side. A fork copies both counts. The merge, lookup and touching-endpoint paths use those counts to match Rust 1.88's bounds after each advance.
+`btree_set_algebra_size_hint` reads the lower and upper bounds without advancing either traversal. In a merge, each count tracks the unvisited entries on that side. In lookup mode, the count for the set being searched stays at its full cardinality. A fork copies both counts. The merge, lookup and touching-endpoint paths use those counts to match Rust 1.88's bounds after each advance.
 
-Run `python3 bench/btree-set-algebra/check_hints.py --sanitize` from `core/`. The check compares 15,312 histories with stock Rust and the true suffix length, including all pairs of subsets of four keys at every prefix. It samples 28 histories with Vive Reference. The arithmetic proof shows that the sum fits a word under the capacity check used by `tree_words`. [Bound arithmetic](Hints.lean)
+Run `python3 bench/btree-set-algebra/check_hints.py --sanitize` from `core/`. The check compares 15,312 histories with stock Rust and the true suffix length, including all pairs of subsets of four keys at every prefix. It samples 28 histories with Vive Reference. The arithmetic proof assumes each count is at most its tree’s admitted capacity and shows that their sum fits a word. The histories above check the counts against actual traversal. [Bound arithmetic](Hints.lean)
 
 The comparison ran on public `e3d87918` and two candidates. The table labels the library version `5cb5dd54` as `outer`. The `typed` experiment `0855be5f` kept each count beside a nested position and changed the checker to admit the extra word. Both versions passed the same controls with GCC 13 and Clang 18.
 
