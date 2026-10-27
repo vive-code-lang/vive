@@ -1,0 +1,46 @@
+import storage
+
+private proc surface_fn_1 in n:word out?:word ok n out err n out
+  add out n 1
+  return ok
+end
+
+proc ask in n:word out?:word ok n out err n out
+  call surface_fn_1 n out -> yes no
+yes:
+  return ok
+no:
+  return err
+end
+
+proc branch in n:word out?:word ok n out err n out
+  eq n 2 -> broken ordinary
+broken:
+  fault
+ordinary:
+  set out n
+  eq n 0 -> no yes
+no:
+  return err
+yes:
+  return ok
+end
+
+proc bool_word in n:word out?:word ok n out err n out
+  set out n
+  eq n 0 -> no yes
+no:
+  return err
+yes:
+  return ok
+end
+
+private foreign trusted nounwind proc raw c ungranted_library_probe in out?:word ok out err out
+
+proc host in n:word out?:word ok n out err n out
+  call raw out -> yes no
+yes:
+  return ok
+no:
+  return err
+end

@@ -1,0 +1,13 @@
+module library_holdouts;
+domain N=0..7;
+domain E=0..3;
+ask(n:N)->Result[N,E];
+branch(n:N)->Result[N,E];
+bool_word(n:Bool)->Result[Bool,Bool];
+host(n:N)->Result[N,E];
+
+helper(n:N)->Result[N,E] { return ask(n); }
+pub shadow(n:N)->Result[N,E] { return helper(n); }
+pub faulted(n:N)->Result[N,E] { return Ok(branch(n)?); }
+pub boolean(n:Bool)->Result[Bool,Bool] { return Ok(bool_word(n)?); }
+pub foreign(n:N)->Result[N,E] { return host(n); }
