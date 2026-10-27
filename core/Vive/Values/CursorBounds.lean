@@ -32,8 +32,8 @@ def Config.event (c : Config) (ok : Bool) (op : Op) : Event :=
   match op with
   | .len d src =>
     if d == c.length && src == c.source then .measure else c.preserves (Range.writtenSlots ok op)
-  | .compactOpen dst src =>
-    if dst == c.cursor && src == c.source then .opened else .forget
+  | .compactOpen dst src start =>
+    if dst == c.cursor && src == c.source && start == .lit 0 then .opened else .forget
   | .set d (.lit n) =>
     if d == c.index && n == 0 then .zero else c.preserves (Range.writtenSlots ok op)
   | .bin .add d (.reg i) (.lit n) | .bin .add d (.lit n) (.reg i) =>
@@ -87,7 +87,7 @@ theorem Certificate.in_bounds {c : Certificate proc}
   exact inside_sound good use
 
 private def opened : Instr → Option (Nat × Nat)
-  | .step (.compactOpen dst src) .. => some (dst,src)
+  | .step (.compactOpen dst src (.lit 0)) .. => some (dst,src)
   | _ => none
 
 private def measured : Instr → Option (Nat × Nat)

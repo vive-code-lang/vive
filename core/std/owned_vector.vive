@@ -1,4 +1,5 @@
 import storage
+import compaction.vive
 
 # The backing buffer knows which prefix is initialized. This library chooses
 # the public operations and growth policy; moving an item never copies its payload.
@@ -73,22 +74,20 @@ refused:
   return err
 end
 
-# Carry the tail backward through the suffix. Each exchange writes one
-# resident; the final carried value is the requested element.
+# Open one vacancy at the requested element, then carry each unread owner
+# directly into that vacancy through the ordinary compaction library.
 proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
-  locals len:word pos:word
+  locals len:word cur:compact<T>
   buffer.len len vec
   lt index len else absent
-  buffer.take vec item -> ready absent
-ready:
-  sub pos len 1
-shift:
-  lt index pos else done
-  sub pos pos 1
-  # pos is below the shortened length; either edge retains the carried item.
-  buffer.exchange vec pos item -> shift shift
+  compact.open cur vec index else absent
+  compact.next cur item -> finish restore
+finish:
+  call compact_finish<T> cur vec -> done done
 done:
   return ok
+restore:
+  compact.close vec cur -> absent restore
 absent:
   return err
 end

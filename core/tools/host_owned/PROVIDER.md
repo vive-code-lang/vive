@@ -14,6 +14,12 @@ this profile. Opaque values cannot be packed, projected, hashed or compared in
 Vive. Inline opaque record fields, resources/fallible finalizers, reachable Fault
 and foreign leaves remain rejected.
 
+`Unpin` permits movement; it does not prevent a destructor from recording its
+current address. Typed entries may use caller storage directly instead of a C
+wrapper local. Transient places are not stable value identities, and this profile
+does not promise equality of arbitrary address-observing host callback traces.
+Move validity and checked custody do not establish placement-insensitive behavior.
+
 Provide these non-unwinding C symbols in the final host link:
 
 ```c
@@ -52,6 +58,21 @@ resident loan is tied to its exact shared receiver; heap residence permits copyi
 receiver's descriptor, while inline opaque fields remain rejected. No panic-capable
 work occurs between ManuallyDrop detachment and outcome recovery. Worker bounds
 and occupancy checks remain.
+
+The renderer retains its by-value API and adds a `slots` module (appending `_`
+until the name differs from every generated owner). `Slot<T>` owns either one
+initialized T or no live value. `get` and `get_mut` borrow only a live value;
+`take` makes its place empty, and Drop destroys only its live value. Slots inherit
+their T's thread restrictions; native control owners remain !Sync.
+
+Use `slots::on(&mut owner)` for receiver methods and
+`slots::Access::<Owner>` for associated methods, with `&mut Slot<T>` for each
+nonreceiver owning input or output. Every required live/vacant state is checked
+before calling C. A mismatch returns `SlotCall::InvalidState` without transfer,
+replacement or disposal. Ordinary `Success` and `Refused` commit the entire
+declared live set before exposing scalar results: Err may consume an input.
+These methods also abort on unexpected typed status0. Move receivers and returned
+loans continue to use the by-value API; no slot companion is emitted for them.
 
 Raw entries retain pointer preflight and return status0 before any transfer.
 Every descriptor object passes whole-object range/alignment and exclusive-object

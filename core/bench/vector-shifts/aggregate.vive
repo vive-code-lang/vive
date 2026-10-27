@@ -1,4 +1,4 @@
-import storage
+import ../../std/owned_vector.vive
 
 record NestedOwner payload:owner id:word
 record Aggregate nested:NestedOwner dense:buffer<owner> sparse:slots<owner>
@@ -137,6 +137,40 @@ refused:
   set h 0
 observe:
   call fold_aggregate item h else cleanup
+drain:
+  buffer.take vec item else done
+  call fold_aggregate item h else cleanup
+  jump drain
+done:
+  drop vec
+  set result h
+  return ok
+held:
+  drop item
+cleanup:
+  drop vec
+failed:
+  return err
+end
+
+proc nested_remove in kind:word index:word other:word result?:word ok = result err =
+  locals vec:buffer<Aggregate> item:Aggregate id:word h:word
+  buffer.init vec 3 else failed
+  set id 1
+fill:
+  lt id 4 else remove
+  call make_aggregate id item else cleanup
+  buffer.put vec item else held
+  add id id 1
+  jump fill
+remove:
+  call vector_remove<Aggregate> vec index item -> found absent
+found:
+  set h 1
+  call fold_aggregate item h else cleanup
+  jump drain
+absent:
+  set h 0
 drain:
   buffer.take vec item else done
   call fold_aggregate item h else cleanup

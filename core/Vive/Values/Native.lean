@@ -252,8 +252,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
-  | .compactOpen dst src =>
-    return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
+  | .compactOpen dst src start =>
+    return guarded (a start ++ " <= " ++ r src ++ ".len")
+      (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
+        ", .read = " ++ a start ++ "};")
   | .compactClose dst src =>
     let c := r src
     if CursorClose.admits e.proc pc src then
