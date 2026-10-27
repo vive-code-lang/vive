@@ -527,3 +527,51 @@ ready:
 failed:
   return err
 end
+
+# Both key and value require settlement. Only the equal key can change.
+proc replace_resource_map in rank:word query:word payload:word mode:word result?:word ok = result err =
+  locals tree:BTreeMap<Scheduled,Scheduled> iter:BTreeIntoIter<Scheduled,Scheduled> pair:KeyValue<Scheduled,Scheduled> vacant:BTreeVacant<Scheduled,Scheduled> key:Scheduled value:Scheduled resident:Scheduled cap:word tag:word value_rank:word h:word success:word
+  set cap 4
+  set h 7
+  set success 0
+  call btree_init<Scheduled,Scheduled> tree cap ?
+  set tag 101
+  call task rank tag key else cleanup
+  xor value_rank rank 93
+  call task value_rank payload value else bad_key
+  call btree_try_insert<Scheduled,Scheduled> tree key value else bad_inputs
+  set tag 202
+  call task query tag key else cleanup
+  call btree_replace_or_vacant<Scheduled,Scheduled> tree key resident vacant else missing
+  mul h h 33
+  add h h 1
+  call finish resident h -> complete cleanup
+missing:
+  call btree_vacant_close<Scheduled,Scheduled> vacant tree key -> canceled missing
+canceled:
+  mul h h 33
+  call finish key h -> complete cleanup
+complete:
+  set success 1
+  jump cleanup
+bad_inputs:
+  call finish value h -> bad_key bad_key
+bad_key:
+  call finish key h -> cleanup cleanup
+cleanup:
+  call btree_into_iter<Scheduled,Scheduled> tree iter else cleanup
+next:
+  call btree_into_next<Scheduled,Scheduled> iter pair else close
+  unpack pair key value
+  call finish key h -> settle_value settle_value
+settle_value:
+  call finish value h -> next next
+close:
+  call btree_into_release_empty<Scheduled,Scheduled> iter else next
+  eq success 0 -> failed ready
+ready:
+  set result h
+  return ok
+failed:
+  return err
+end

@@ -48,6 +48,41 @@ def rejected_results(tmp):
     return len(cases)
 
 
+def resource_values(tmp, cc, flags):
+    source = sp.check_output([BIN/'nativeC','export',SOURCE,'replace_resource_map','vive_entry_probe'])
+    (tmp/'unit.c').write_bytes(source)
+    exe = tmp/'map-traced'
+    sp.run([cc,'-std=c11','-O2',*flags,'-DTRACE','-I',tmp,'-I',CORE/'runtime',HERE/'recover_host.c','-o',exe],check=True)
+    cases = [(rank, q, value, 0) for rank in (0,1,31,MASK) for q in (rank,(rank+1)&MASK)
+             for value in (0,101,202,MASK)]
+    raw = ''.join(' '.join(map(str,c))+'\n' for c in cases)
+    stock = sp.check_output([tmp/'rust','map'],input=raw,text=True).splitlines()
+    total = refs = 0
+    for i, (case, expected) in enumerate(zip(cases,stock,strict=True)):
+        want, *tags = map(int,expected.split())
+        rank,q,tag,_ = case
+        assert tags == ([101,202,tag] if rank==q else [202,101,tag])
+        rows=native(exe,[(*case,d) for d in range(-1,7)])
+        for denied,row in zip(range(-1,7),rows,strict=True):
+            ok,h,count,*events=row.split()
+            released=[tuple(map(int,e.split(','))) for e in events]
+            assert len({a for a,_,_ in released})==len(released)
+            if denied in (-1,6):
+                assert (ok,int(h),int(count))==('1',want,6)
+                assert [x[2] for x in released]==tags
+                assert [x[0] for x in released]==([3,5,4] if rank==q else [5,3,4])
+            else:
+                assert (ok,h,int(count))==('0','0',denied+1)
+                assert all(a<denied for a,_,_ in released)
+            total+=1
+        if i%5==0:
+            result=json.loads(sp.check_output([BIN/'nativeC','reference',SOURCE,'replace_resource_map',
+                                              *map(str,case),'--fuel','1500000']))
+            assert result==dict(status='ok',result=want)
+            refs+=1
+    print(f'{len(cases)} stock resource-key/value map histories, {refs} Reference, {total} allocator histories')
+
+
 def check(tmp, sanitize):
     cc = os.getenv('CC', 'cc')
     flags = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all'] if sanitize else []
@@ -93,6 +128,7 @@ def check(tmp, sanitize):
                     assert h == '0' and i < num
                 trials += 1
     assert rescues
+    resource_values(tmp,cc,flags)
     rejected = rejected_results(tmp)
     print(f'{len(cases)} stock Rust replace histories, {references} Reference, {trials} allocation histories, {rescues} candidate retries, {rejected} checker refusals')
 

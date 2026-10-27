@@ -1,7 +1,9 @@
 """Build complete BTreeSet replacement workloads and verify both link layouts."""
 import argparse
+import csv
 from functools import cache
 import json
+from itertools import product
 import os
 from pathlib import Path
 import sys
@@ -9,6 +11,10 @@ import sys
 from recover_check import BIN, CORE, HERE, MASK, SOURCE
 sys.path.insert(0, str(CORE))
 from bench.algorithms.measure import CLOCK, SIZES, run
+sys.path.insert(0, str(CORE/'bench/btree-into'))
+from sample_clear import LAYOUTS, measure
+
+MODES = {'vive-direct': 0, 'vive-composed': 8, 'rust-direct': 0, 'rust-composed': 8}
 
 
 @cache
@@ -50,10 +56,36 @@ def build(out):
                 cflags=cflags,rustflags=rflags,source=run('git','-C',CORE,'rev-parse','HEAD').stdout.strip())
 
 
+def allocations(out):
+    cc = os.getenv('CC','clang')
+    flags = ['-O3','-std=c11','-march=x86-64-v3']
+    audit = out/'audit.o'
+    run(cc, *flags, '-DALLOCATION_PAYLOAD_WORDS=1', '-c', CLOCK/'alloc_audit.c', '-o', audit)
+    with (out/'replace-allocations.tsv').open('w') as f:
+        table=csv.writer(f, delimiter='\t', lineterminator='\n')
+        table.writerow(('n','mode','arm','malloc','calloc','initial_realloc','frees','resizes',
+                        'eight_byte','expected_payloads','digest'))
+        for lang,symbol,obj in [('vive','vive_replace','replace.o'),('rust','run_replace','stock.a')]:
+            exe=out/f'replace-{lang}-audit'
+            run(cc, *flags, '-DKERNEL='+symbol, '-DOWNED_ALLOC_AUDIT=1', CLOCK/'driver.c', audit,
+                out/obj, '-pthread', '-lm', '-ldl', '-o', exe)
+            for n,mode,policy in product(SIZES,range(5),('direct','composed')):
+                arm=f'{lang}-{policy}'
+                result=run(exe,str(n),str(mode+MODES[arm]),'1')
+                counts=list(map(int,result.stderr.split()))
+                want=digest(n,mode)
+                assert int(result.stdout.split()[0])==want and sum(counts[:3])==counts[3]
+                payloads=n if mode==0 else 2*n
+                assert counts[5]==payloads,(n,mode,arm,counts,payloads)
+                table.writerow((n,mode,arm,*counts,payloads,want))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--out',type=Path,required=True)
-    out=p.parse_args().out.resolve();out.mkdir(parents=True,exist_ok=True)
+    p.add_argument('--cpu',type=int)
+    p.add_argument('--target-ms',type=int,default=175)
+    args=p.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     environment=build(out); controls=references=0
     for n in (0,1,4,17,*SIZES):
         for mode in (*range(5),*range(8,13)):
@@ -67,8 +99,13 @@ def main():
                     result=run(out/f'replace-{lang}-{layout}',str(n),str(mode),'1')
                     assert int(result.stdout.split()[0])==want,(n,mode,lang,layout)
                     controls+=1
+    allocations(out)
+    if args.cpu is not None:
+        measure(out, args.cpu, list(product(('replace',),SIZES,range(5),LAYOUTS)),
+                lambda kind,n,mode:digest(n,mode), args.target_ms,
+                modes=MODES, seed=463771, name='replace')
     (out/'environment.json').write_text(json.dumps(environment,indent=2)+'\n')
-    print(f'{controls} native and stock Rust lifecycle controls, {references} Reference')
+    print(f'{controls} native and stock Rust lifecycle controls, {references} Reference, 40 balanced allocation histories')
 
 
 if __name__=='__main__':
