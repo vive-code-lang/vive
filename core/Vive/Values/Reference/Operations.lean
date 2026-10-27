@@ -496,15 +496,24 @@ private theorem fold_size {f : Slots → α → Slots} (fixed : ∀ s a, (f s a)
   | nil => rfl
   | cons a rest ih => exact (ih _).trans (fixed s a)
 
-private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
+private theorem new_owner_frame (raw : newOwner policy s mem d n init = .ok out) :
+    out.slots = s ∨ ∃ value, out.slots = s.set! d value := by
   unfold newOwner at raw
   cases got : request policy mem n with
   | mk allowed fresh =>
     cases allowed <;> simp [got,pure,Except.pure] at raw
-    · cases raw; rfl
+    · cases raw; exact Or.inl rfl
     · cases made : init () <;> simp [made,bind,Except.bind] at raw
       subst out
-      simp [Array.set!_eq_setIfInBounds]
+      exact Or.inr ⟨_,rfl⟩
+
+theorem Reference.from_words_frame (raw : runOp policy s mem (.fromWords d items) = .ok out) :
+    out.slots = s ∨ ∃ value, out.slots = s.set! d value :=
+  new_owner_frame (policy := policy) (mem := mem) (n := items.length)
+    (init := fun _ => items.toArray.mapM (readArg s)) raw
+
+private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
+  rcases new_owner_frame raw with same | ⟨v, same⟩ <;> simp [same, Array.set!_eq_setIfInBounds]
 
 private theorem clear_size (xs : List Nat) (s : Slots) :
     (xs.foldl (fun s i => s.set! i none) s).size = s.size :=

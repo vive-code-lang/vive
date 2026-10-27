@@ -2,6 +2,7 @@ import Vive.Values.LiteralTable
 import Vive.Values.SourceScope
 import Vive.Values.RangeFacts
 import Vive.Values.Foreign
+import Vive.Values.SlotUse
 
 namespace Vive.Values.ScalarInputs
 
@@ -30,10 +31,15 @@ def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
 
 abbrev Formal := String × Nat
 
+def primitiveKeeps (i : Nat) (op : Op) : Bool :=
+  match written true op with
+  | some changed => !changed.contains i
+  | none => SlotUse.disjoint i op
+
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
       a != i || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => (written true op).any fun changed => !changed.contains i
+  | .step op .. => primitiveKeeps i op
   | _ => true
 
 def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
