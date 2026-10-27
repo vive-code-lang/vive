@@ -1,0 +1,159 @@
+import ../../std/btree.vive
+
+# Empty bounds and cursors must still open and be fused. This also runs after
+# each possible first-insertion refusal, including partially grown backing.
+private proc empty_shared in tree:ref<BTreeMap<word,word>> query:ref<word> direction:word ok = err =
+  locals size:word strict:word upper_value:word upper_strict:word upper_query:ref<word> cursor:BTreeReadCursor<word,word>@tree range:BTreeRange<word,word>@tree item:ref<KeyValue<word,word>>
+  call btree_read_len<word,word> tree size ?
+  eq size 0 else wrong
+  set strict 1
+  call btree_bound<word,word> tree query strict direction item -> found open
+found:
+  drop item
+  jump wrong
+open:
+  call btree_read_start<word,word> tree direction cursor ?
+  call btree_read_next<word,word> tree cursor item -> bad_cursor seek
+seek:
+  drop cursor
+  call btree_read_from<word,word> tree query strict direction cursor ?
+  call btree_read_next<word,word> tree cursor item -> bad_cursor full
+full:
+  drop cursor
+  call btree_range_all<word,word> tree range ?
+  call btree_range_next<word,word> tree range item -> bad_range lower
+lower:
+  drop range
+  call btree_range_from<word,word> tree query strict range ?
+  call btree_range_next_back<word,word> tree range item -> bad_range upper
+upper:
+  drop range
+  call btree_range_to<word,word> tree query strict range ?
+  call btree_range_next<word,word> tree range item -> bad_range both
+both:
+  drop range
+  ref.word upper_value query
+  set upper_strict strict
+  ref.local upper_query upper_value
+  call btree_range<word,word> tree query strict upper_query upper_strict range else bad_upper
+  drop upper_query
+  call btree_range_next_back<word,word> tree range item -> bad_range done
+done:
+  drop range
+  return ok
+bad_upper:
+  drop upper_query
+  jump wrong
+bad_cursor:
+  drop item
+  drop cursor
+  jump wrong
+bad_range:
+  drop item
+  drop range
+wrong:
+  return err
+end
+
+private proc empty_owned in tree:BTreeMap<word,word> query:word direction:word ok = err =
+  locals view:ref<BTreeMap<word,word>> needle:ref<word> found:word strict:word cursor:BTreeCursor<word,word> visit:BTreeVisit<word,word> value:word
+  ref.local view tree
+  ref.local needle query
+  call empty_shared view needle direction else bad_views
+  drop needle
+  drop view
+  call btree_contains<word,word> tree query found ?
+  eq found 0 else wrong
+  set strict 1
+  eq direction 0 -> first last
+first:
+  call btree_cursor_start<word,word> tree cursor -> step wrong
+last:
+  call btree_cursor_last<word,word> tree cursor -> step wrong
+step:
+  call btree_cursor_next<word,word> cursor visit value -> bad_visit closed
+closed:
+  call btree_cursor_close<word,word> cursor tree -> seek bad_cursor
+seek:
+  eq direction 0 -> lower upper
+lower:
+  call btree_cursor_seek<word,word> tree query strict cursor -> advance wrong
+upper:
+  call btree_cursor_seek_back<word,word> tree query strict cursor -> advance wrong
+advance:
+  call btree_cursor_next<word,word> cursor visit value -> bad_visit end_cursor
+end_cursor:
+  call btree_cursor_close<word,word> cursor tree -> done bad_cursor
+done:
+  return ok
+bad_views:
+  drop needle
+  drop view
+wrong:
+  return err
+bad_visit:
+  fault
+bad_cursor:
+  fault
+end
+
+# The empty query selects either a direct insertion or a vacant entry. One
+# denied first growth must return the original key and preserve empty views.
+proc first_after_clear in key:word mode:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> occupied:BTreeOccupied<word,word> vacant:BTreeVacant<word,word> cap:word candidate:word value:word prior:word direction:word via_entry:word attempts:word actual:word
+  set cap 4
+  call btree_init<word,word> tree cap ?
+  set candidate 1
+  set value 7
+  call btree_try_insert<word,word> tree candidate value else bad
+  call btree_clear<word,word> tree else bad
+  set attempts 0
+  and via_entry mode 1
+  set candidate key
+  xor value key 23
+try:
+  shr direction mode 1
+  xor direction direction attempts
+  call empty_owned tree key direction else bad
+  eq via_entry 0 -> insert open
+insert:
+  call btree_try_insert<word,word> tree candidate value -> lookup retry
+open:
+  call btree_entry_recover_key<word,word> tree candidate occupied prior vacant -> bad_occupied vacant_insert
+vacant_insert:
+  call btree_vacant_insert<word,word> vacant value tree -> lookup restore
+restore:
+  call btree_vacant_close<word,word> vacant tree candidate -> retry bad_vacant
+retry:
+  eq attempts 0 else bad
+  eq candidate key else bad
+  xor actual key 23
+  eq value actual else bad
+  call btree_into_iter<word,word> tree iter else bad
+  call btree_into_reuse_empty<word,word> iter tree -> retried bad_iter
+retried:
+  set attempts 1
+  jump try
+lookup:
+  call btree_take<word,word> tree key pair else bad
+  unpack pair candidate value
+  xor actual key 23
+  eq value actual else bad
+  eq candidate key else bad
+  drop tree
+  mul result key 33
+  add result result value
+  add result result attempts
+  return ok
+bad:
+  drop tree
+  return err
+bad_iter:
+  call btree_into_drop<word,word> iter -> failed failed
+failed:
+  return err
+bad_occupied:
+  fault
+bad_vacant:
+  fault
+end

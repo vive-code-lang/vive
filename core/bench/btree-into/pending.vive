@@ -59,3 +59,49 @@ done:
 refused:
   return err
 end
+
+# A yielded parcel belongs to its caller. The tree can be recovered while
+# that parcel is still live, and the caller settles it after recovery.
+proc pending_reuse in rank:word value:word result?:word ok = result err =
+  locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> held:KeyValue<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word n:word h:word key:word id:word
+  set key rank
+  set id value
+  set h 7
+  set cap 4
+  call btree_init<word,IntoParcel> tree cap ?
+  owner.from data id else cleanup
+  pack parcel data
+  call btree_try_insert<word,IntoParcel> tree key parcel else retained
+  call btree_into_iter<word,IntoParcel> tree iter else cleanup
+  call btree_into_reuse_empty<word,IntoParcel> iter tree -> cleanup first
+first:
+  call btree_into_next<word,IntoParcel> iter held else drop_iter
+  call btree_into_reuse_empty<word,IntoParcel> iter tree -> recovered bad_held
+recovered:
+  call btree_len<word,IntoParcel> tree n else bad_tree
+  eq n 0 else bad_tree
+  call settle held h else cleanup
+  call btree_release_empty<word,IntoParcel> tree -> done cleanup
+done:
+  set result h
+  return ok
+bad_tree:
+  call settle held h -> cleanup cleanup
+bad_held:
+  call settle held h -> drop_iter drop_iter
+drop_iter:
+  call btree_into_release_empty<word,IntoParcel> iter -> failed more
+more:
+  call btree_into_next<word,IntoParcel> iter pair else drop_iter
+  call settle pair h -> drop_iter drop_iter
+retained:
+  unpack parcel data
+  drop data
+cleanup:
+  call btree_release_empty<word,IntoParcel> tree -> failed more_tree
+more_tree:
+  call btree_pop_first<word,IntoParcel> tree pair else cleanup
+  call settle pair h -> cleanup cleanup
+failed:
+  return err
+end
