@@ -1,6 +1,6 @@
 # Checked body edits
 
-An agent can replace one scalar function body against an exact source revision. The experimental tool checks the complete updated module before publishing it. A stale revision, malformed body or semantic error leaves the source unchanged.
+An agent can replace one scalar function body against an exact source revision. The experimental tool checks the complete updated module graph before publishing the entry file. A stale revision, malformed body or semantic error leaves the source unchanged.
 
 ```sh
 python3 surface/tools/edit.py inspect path/to/module.vive --entry solve
@@ -14,7 +14,9 @@ python3 surface/tools/edit.py apply path/to/module.vive --entry solve \
 
 `validation: surface-check-passed` means the complete resulting module passed the current Surface checker. `core_admission: not-run` is explicit: the editor does not emit Core, build a native binary or establish that the program meets the user's intent. Run independent behavior tests before accepting the change.
 
-The revision is Git's normal blob identity for the exact file bytes. Computing it neither creates a commit nor adds an object to Git. It binds the source snapshot only. It does not bind a compiler version, imported interfaces, other files or a typed-hole context. Scalar-0 has no module linking. A larger transaction system must version that full context before adding those capabilities.
+For a single file, the revision is Git's normal blob identity for the exact file bytes. For the bounded pure-module profile, it identifies a domain-separated, canonical manifest of every loaded relative path and exact source text, including private bodies and unused imports. These replies add `revision_scope: complete-module-source-graph`. Computing the identity neither creates a commit nor adds an object to Git. Compiler versions, external Core libraries, tests and user intent remain outside this source revision.
+
+A dependency's private body can change execution without changing its public API fingerprint. Such a change invalidates an old edit revision. The writer checks the captured dependencies again before replacing the entry file. It never edits an imported body through the entry file: selecting `units.step` for an entry-file edit rejects with `E_ENTRY`. Open the owning source as an entry for a separate edit when its imports resolve under that entry's root.
 
 `inspect` returns the selected body and check status. It does not pretend to provide all usable operations, inferred effects or resource duties. Retrieve source and relevant API contracts separately. No resource, concurrency or synthesis feature is introduced by this tool.
 
@@ -65,10 +67,17 @@ invalid module produces no successful partial context. Use ordinary `inspect`
 for a parseable scalar module that needs semantic repair.
 
 The query writes no source and runs no Core/native program. Its source revision
-has the same limited meaning as the editor's: compiler and imported-library
+has the same limited meaning as the editor's: compiler and external Core-library
 changes are not bound by it. The current editor cannot apply resource edits that
 need a Core library; that remains a separate extension. Neither paired language
 spec needs a semantic change for this read-only tool.
+
+For pure modules, `--dependencies` retrieves each reachable body from its actual
+source file. Function records identify that relative `source` and retain
+`module_public` visibility separately from `public`, which denotes a root export.
+Retrieving a private project's helper body does not make it callable across a
+language visibility boundary. The context and editor return the same complete
+module-source revision.
 
 Structured context has overhead and can be larger than a short source file.
 Measure requests and expansions as well as the initial reply before claiming
@@ -78,7 +87,7 @@ agent-token savings. Whole-agent and Surface/Core acceptance remain unmeasured.
 
 Cooperating editor processes in the same checkout serialize through one ignored local advisory lock. They recheck the source revision while holding the lock; two different edits against one revision cannot both succeed. After validation, the writer synchronizes a temporary file, rechecks the source, atomically replaces it and synchronizes the containing directory.
 
-Ordinary editors do not obey this lock. An external write detected before replacement rejects; there remains a race between the final check and replacement by an uncooperative writer. This is not universal compare-and-swap or a distributed transaction. Different checkouts have separate locks. Coordinate file ownership normally.
+Ordinary editors do not obey this lock. An external write to the entry or a captured dependency detected before replacement rejects; there remains a race between the final check and replacement by an uncooperative writer. Only the entry file is atomically replaced: this is not a multi-file transaction, universal compare-and-swap or a distributed transaction. Different checkouts have separate locks. Coordinate file ownership normally.
 
 Before replacement, a crash preserves the original file. After replacement, the new file may already be visible even if the process exits before replying: inspect again instead of assuming failure. A directory synchronization failure returns `status: applied` with `durability: unconfirmed`, because the visible edit already happened. An abrupt exit can leave an unused `.NAME.edit-*` temporary beside the source; review and remove only that abandoned temporary. The tool refuses source symlinks and files with multiple hard links.
 
@@ -87,6 +96,13 @@ The implementation currently requires POSIX `flock` and directory synchronizatio
 ## Independent checks
 
 The [file-level tests](tests/test_edits.py) cover stale snapshots, declaration injection, invalid syntax/types, a semantic repair, unrelated errors, Unicode comments, permissions, competing processes, an outside edit during validation, failed replacement, exit before publication and directory-sync failure.
+
+The [module tool cases](tests/modules/edit-cases.json) were frozen before their
+implementation. [Their replay](tests/test_module_edits.py) checks root-only
+publication, stale private-body and domain changes, a dependency edit after
+validation, exact imported-body retrieval and refused imported-body selection.
+These are file/tool checks; the module execution corpus qualifies the separate
+Surface-to-Core/reference/native path.
 
 The [native replay](../docs/spec/results/surface-edits.json) edits a private increment helper from `n + 1` to `n + 2`, while retaining a public function that calls it twice. Its independent expectation changes from `n + 2` to `n + 4`, with the appropriate intermediate/domain failures. Both inline and shared emission pass 64 before/after strategy cases through actual Core reference execution and native `-O0`/`-O2`; rejected stale retries preserve the edited source and outputs. The caller's result remains untouched on failure.
 

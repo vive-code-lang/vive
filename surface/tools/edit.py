@@ -13,7 +13,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Checked, Diagnostic, Parser, PROFILE
+from surface.compiler.frontend import Diagnostic, Parser, Token, PROFILE
+from surface.compiler.modules import Graph
 
 
 class EditError(Exception):
@@ -28,6 +29,27 @@ def revision(data):
                                    input=data, cwd=ROOT).decode().strip()
 
 
+def source_graph(path, data):
+    graph = Graph(path, source=data.decode('utf-8'))
+    entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
+    if graph.files[graph.entry][1] != data or not graph.unchanged():
+        raise EditError('E_STALE', 'source changed while capturing the module graph')
+    return graph, entry
+
+
+def source_revision(graph, entry):
+    if not entry.parser.imports:
+        return revision(entry.text.encode('utf-8'))
+    # Git identities cover exact source, including private bodies and unused imports.
+    # A public API fingerprint cannot authorize a source edit.
+    manifest = json.dumps(graph.sources(), sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return revision(b'vive-module-source-graph-v1\0' + manifest.encode('utf-8'))
+
+
+def revision_scope(entry):
+    return {'revision_scope': 'complete-module-source-graph'} if entry.parser.imports else {}
+
+
 def read_source(path):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -40,7 +62,7 @@ def read_source(path):
 
 
 def body_span(source, entry):
-    parser = Parser(source)
+    parser = Parser(source, allow_imports=True)
     _, _, functions = parser.parse()
     fn = functions.get(entry)
     if fn is None:
@@ -65,10 +87,11 @@ def inspect(path, entry):
     data, _ = read_source(path)
     source = data.decode('utf-8')
     start, end = body_span(source, entry)
-    result = dict(profile=PROFILE, entry=entry, revision=revision(data), body=source[start:end],
-                  core_admission='not-run')
+    graph, root = source_graph(path, data)
+    result = dict(profile=PROFILE, entry=entry, revision=source_revision(graph, root), body=source[start:end],
+                  core_admission='not-run', **revision_scope(root))
     try:
-        Checked(source)
+        graph.check(root)
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
@@ -90,18 +113,21 @@ def edit_lock():
 
 def apply(path, entry, expected, body):
     # Parsing one block to EOF prevents injecting sibling declarations.
-    fragment = Parser(body)
+    fragment = Parser(body, allow_imports=True)
     fragment.block()
     fragment.take('<eof>')
     with edit_lock():
         data, info = read_source(path)
-        if revision(data) != expected:
+        graph, root = source_graph(path, data)
+        if source_revision(graph, root) != expected:
             raise EditError('E_STALE', 'source changed; inspect it again before editing')
         source = data.decode('utf-8')
         start, end = body_span(source, entry)
         updated = (source[:start] + body + source[end:]).encode('utf-8')
-        Checked(updated.decode('utf-8'))
-        new_revision = revision(updated)
+        new_graph = Graph(path, source=updated.decode('utf-8'))
+        new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
+        new_graph.check(new_root)
+        new_revision = source_revision(new_graph, new_root)
         fd, temporary = tempfile.mkstemp(prefix='.' + path.name + '.edit-', dir=path.parent)
         try:
             with os.fdopen(fd, 'wb') as stream:
@@ -111,7 +137,7 @@ def apply(path, entry, expected, body):
                 os.fsync(stream.fileno())
             current, current_info = read_source(path)
             if current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns) != (
-                    info.st_dev, info.st_ino, info.st_mtime_ns):
+                    info.st_dev, info.st_ino, info.st_mtime_ns) or not graph.unchanged() or not new_graph.unchanged():
                 raise EditError('E_STALE', 'source changed during validation; edit not published')
             os.replace(temporary, path)
             # A failed directory fsync means publication happened but durability is uncertain.
@@ -123,12 +149,13 @@ def apply(path, entry, expected, body):
                     os.close(directory)
             except OSError as error:
                 return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                            core_admission='not-run', durability='unconfirmed', warning=str(error))
+                            core_admission='not-run', durability='unconfirmed', warning=str(error),
+                            **revision_scope(new_root))
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
         return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                    core_admission='not-run', durability='fsync-completed')
+                    core_admission='not-run', durability='fsync-completed', **revision_scope(new_root))
 
 
 def main(argv=None):
@@ -136,7 +163,7 @@ def main(argv=None):
     parser.add_argument('command', choices=['inspect', 'apply'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
-    parser.add_argument('--expect', help='exact source Git blob identity returned by inspect')
+    parser.add_argument('--expect', help='exact source or module-graph Git blob identity returned by inspect')
     parser.add_argument('--body-file', type=Path, help='UTF-8 file containing exactly one brace-delimited body')
     args = parser.parse_args(argv)
     try:

@@ -96,8 +96,21 @@ class Graph:
                 return False
         return True
 
+    def check(self, entry, library=None):
+        if not entry.parser.imports:
+            checked = Checked(entry.text, library=library)
+            if not self.unchanged():
+                fail('S_STALE', 'source changed during checking', entry.parser.token)
+            return checked
+        if library is not None:
+            fail('S_UNSUPPORTED', 'pure module imports cannot use Core binding libraries yet', entry.parser.token)
+        return self.link(entry)
+
+    def sources(self):
+        return {m.path.relative_to(self.root).as_posix(): m.text for m in self.modules.values()}
+
     def link(self, entry):
-        domains, functions, origins, visible = {}, {}, {}, set()
+        domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
         for module in self.modules.values():
             if module.parser.sums or module.parser.resources or any(
                     fn.body is None for fn in module.functions.values()):
@@ -184,10 +197,12 @@ class Graph:
                 fn.public = public and module is entry
                 functions[fn.name] = fn
                 origins[fn.name] = module.path.relative_to(self.root).as_posix()
+                visibility[fn.name] = public
         parsed = Linked(entry.name, domains, functions, {}, {}, {})
         checked = Checked(entry.text, parsed=parsed)
-        checked.module_sources = {m.path.relative_to(self.root).as_posix(): m.text for m in self.modules.values()}
+        checked.module_sources = self.sources()
         checked.function_sources = origins
+        checked.module_public = visibility
         checked.module_graph = self
         used = {entry.name + '.' + name for name in entry.domains if name in entry.parser.public}
         for fn in checked.functions.values():
@@ -203,8 +218,4 @@ class Graph:
 def load(path, library=None, *, source=None):
     graph = Graph(path, source)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-    if not entry.parser.imports:
-        return Checked(entry.text, library=library)
-    if library is not None:
-        fail('S_UNSUPPORTED', 'pure module imports cannot use Core binding libraries yet', entry.parser.token)
-    return graph.link(entry)
+    return graph.check(entry, library)

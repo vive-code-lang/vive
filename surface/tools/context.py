@@ -8,8 +8,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Checked, Diagnostic, Node, OutcomeType, SumType, PROFILE
-from surface.tools.edit import EditError, body_span, read_source, revision
+from surface.compiler.frontend import Diagnostic, Node, OutcomeType, SumType, PROFILE
+from surface.tools.edit import EditError, body_span, read_source, source_graph, source_revision, revision_scope
 
 
 def nodes(value):
@@ -80,11 +80,16 @@ def describe(checked, entry, expand=(), dependencies=False):
                 parameter.append(fn.modes[token.text])
             parameters.append(parameter)
         record = dict(parameters=parameters, result=str(fn.result), public=fn.public)
+        source = checked.source
+        if hasattr(checked, 'function_sources'):
+            record['source'] = checked.function_sources[name]
+            record['module_public'] = checked.module_public[name]
+            source = checked.module_sources[record['source']]
         if fn.body is None:
             record['body'] = 'Core binding'
         elif name in bodies:
-            start, end = body_span(checked.source, name)
-            record['body'] = checked.source[start:end]
+            start, end = body_span(source, fn.token.text)
+            record['body'] = source[start:end]
             record['calls'] = sorted(checked.calls[name])
         else:
             record['body'] = 'omitted; use --expand ' + name
@@ -101,9 +106,13 @@ def describe(checked, entry, expand=(), dependencies=False):
 
 def inspect(path, entry, expand=(), library=None, dependencies=False):
     data, _ = read_source(path)
-    checked = Checked(data.decode('utf-8'), library=library)
-    return dict(profile=PROFILE, revision=revision(data), validation='surface-check-passed',
-                **describe(checked, entry, expand, dependencies))
+    graph, root = source_graph(path, data)
+    checked = graph.check(root, library)
+    result = dict(profile=PROFILE, revision=source_revision(graph, root), validation='surface-check-passed',
+                  **revision_scope(root), **describe(checked, entry, expand, dependencies))
+    if root.parser.imports:
+        result['boundaries']['revision'] = 'complete module source graph; compiler and libraries unbound'
+    return result
 
 
 def main(argv=None):
