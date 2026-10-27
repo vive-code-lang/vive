@@ -1,6 +1,6 @@
 # Vive design identity
 
-**Golden Swing is Vive's approved primary identity.** Two linked golden Yuzus, opaque dark glasses, jade stems and a shared dance. The name comes from jive.
+**Golden Swing is Vive's approved primary identity.** Two linked golden Yuzus, opaque dark glasses and white mobility canes, jade stems and a shared dance. The name comes from jive.
 
 Jive Club and Soft Shuffle are approved supporting styles. Use Golden Swing for the project logo, default avatar, README and official social previews. Use the others for community artwork, stickers and alternate covers. All three share the Yuzu palette.
 
@@ -43,7 +43,7 @@ The full semantic configuration is in [theme.json](../assets/brand/theme.json). 
 
 ## Motion
 
-The README plays eight generated Golden Swing dance poses in a one-second loop. Arms and feet change between poses. The light/dark picture element selects a static poster when reduced motion is requested. Browser GitHub support determines which picture source is used; downloaded GIFs play independently.
+The README repeats eight generated Golden Swing dance poses at eight frames per second across a four-second loop. Arms, canes and feet change between poses; two short captions alternate every two seconds. The light/dark picture element selects a static poster when reduced motion is requested. Browser GitHub support determines which picture source is used; downloaded GIFs play independently.
 
 The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are not articulated rigs. The [generation record](../assets/brand/mascot/dance-source.json) and [export record](../assets/brand/github-export.json) retain the animation source and method.
 
@@ -52,3 +52,11 @@ The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are
 Run `make brand` with a local Playwright Chromium installation and FFmpeg. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` when needed. `./vive docs` builds the local asset gallery and ZIP downloads. Generated ZIPs and optional supporting motion exports stay out of Git; the essential README GIFs, production images, source masters and identity lock are committed.
 
 [identity-lock.json](../assets/brand/identity-lock.json) records the approved primary/supporting roles and source hashes. The [brand manifest](../assets/brand/brand-manifest.json) records the current production exports. Earlier mascot and palette experiments have been removed from the active asset tree; their history remains in Git.
+
+## Voice and current sources
+
+Vive is a programming language for agents. "Humans welcome. Tokens aren't free." is the public tagline; "Less boilerplate. More boogie." is a supporting line. [voice.json](../assets/brand/voice.json) keeps the exporter copy consistent. Human readability is not the primary language-design constraint. Marketing must not present token or deployment goals as measured wins. Internal database benchmarks stay out of the README and promotional art.
+
+The owner requested white mobility canes for the linked, dark-glasses-wearing Yuzus on 2026-10-26. Both partners hold a cane in their outer hand; their inner hands stay linked. Golden Swing remains primary, with Jive Club and Soft Shuffle as supporting styles. Humor comes from code and choreography, not blindness.
+
+Production assets live only under `assets/brand/`. Unused root-level image aliases and the retired blue/red geometric animation have been removed. Current assets replace their previous versions in place; Git retains history. Fonts and licenses remain intact.

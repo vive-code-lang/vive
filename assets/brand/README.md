@@ -1,6 +1,6 @@
 # Vive brand assets
 
-Golden Swing is the approved primary identity. Jive Club and Soft Shuffle are supporting art.
+Golden Swing is the approved primary identity: linked dancing Yuzus in dark glasses with white mobility canes. Jive Club and Soft Shuffle are supporting art.
 
 Read [the design identity and GitHub asset guide](../../docs/design-identity.md) for colors, usage, motion and exact filenames.
 
@@ -10,6 +10,7 @@ Read [the design identity and GitHub asset guide](../../docs/design-identity.md)
 - `icons/`: simplified vector favicon, 16/32/48 ICO and app icons.
 - `supporting/jive-club/` and `supporting/soft-shuffle/`: alternate GitHub art and stickers.
 - `mascot/`: approved source art, exact prompts and the eight-pose dance source.
+- `voice.json`: agent-first headlines, taglines and dance captions.
 - `identity-lock.json`: approved roles, palette and source hashes.
 - `brand-manifest.json`: production file inventory, dimensions and checksums.
 

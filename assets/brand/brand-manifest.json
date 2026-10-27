@@ -1,12 +1,12 @@
 {
   "name": "Vive",
-  "identity_version": 2,
-  "asset_count": 243,
+  "identity_version": 3,
+  "asset_count": 244,
   "files": [
     {
       "path": "README.md",
-      "bytes": 1287,
-      "sha256": "a0d5d0c6002553ca8fed970a01fd5a5b7df74ba71959a810b57a48c670a8e3ff"
+      "bytes": 1419,
+      "sha256": "3b6f209c4e598cde9041c74efa0a07ba522c9fd71f32b750e1dea784e559c034"
     },
     {
       "path": "animations/cli-transcript.json",
@@ -31,47 +31,47 @@
     },
     {
       "path": "animations/vive-mark-dark.gif",
-      "bytes": 183654,
-      "sha256": "db44aa17dc1a18c5897265bccc7ad05b56ab7ef94de2baa654e1389decf7c992",
+      "bytes": 187010,
+      "sha256": "43ebbfa4a3af6f95402656b7ca0f16ebd3b383f030a64c37653a46b23d1f93b9",
       "width": 256,
       "height": 256,
       "frames": 24
     },
     {
       "path": "animations/vive-mark-dark.svg",
-      "bytes": 155632,
-      "sha256": "dc1e20b0a1a83900b088a27ed38ab8b6058c89d33f26ca11eb06e16cc75c3135"
+      "bytes": 158892,
+      "sha256": "f9e65b15050ea299d8061da4317d0bb7d9e109d84c5f8676d5807049745dac75"
     },
     {
       "path": "animations/vive-mark-light.gif",
-      "bytes": 191643,
-      "sha256": "13fed34e84ff92d354125ca1600fb74bd11d21af50afb28c083c0735310841a8",
+      "bytes": 193134,
+      "sha256": "daf63324185486d7cbb1602941ec0c94a9c2a7e3aee4c1a708fff32cd3659580",
       "width": 256,
       "height": 256,
       "frames": 24
     },
     {
       "path": "animations/vive-mark-light.svg",
-      "bytes": 155633,
-      "sha256": "4f4cde6ada3068994da96c175d6d77028e177829615e791763008acaf0c1a2cb"
+      "bytes": 158893,
+      "sha256": "57ad907d76dfb4717277b5acc2d1786fb7aaa643b7ccb46e9429dcff949cf4d0"
     },
     {
       "path": "github-export.json",
-      "bytes": 1546,
-      "sha256": "7aee782bf373481b8404bc6a36c2fd3154a637300287f1dbfd3aff21465b56d1"
+      "bytes": 1577,
+      "sha256": "616641eba7ffe22fa013fcfce304036b593fc8548d4a4fab49a0951bc1c38b0c"
     },
     {
       "path": "icons/apple-touch-icon.png",
-      "bytes": 14954,
-      "sha256": "6ccb7990b3dbc6e2a98304d178ffe9405d7ffb48470c4a88eddd6a161a3b3da7",
+      "bytes": 14897,
+      "sha256": "5fd117e024def544c1c07209910f6741f6209ee578d2ef5072da9c7dfb7e084b",
       "width": 180,
       "height": 180,
       "frames": 1
     },
     {
       "path": "icons/apple-touch-icon.svg",
-      "bytes": 155254,
-      "sha256": "4115468814e96a87e86816ec7a21ceb0d9f1821ac8c99dd4cf3f88438c4321f1"
+      "bytes": 158514,
+      "sha256": "ed15b8ef3a98dc62bd91385eca2e1eaf5fc9f32bf27c751f3faf4aa21354ef3c"
     },
     {
       "path": "icons/browserconfig.xml",
@@ -80,112 +80,112 @@
     },
     {
       "path": "icons/favicon-16.png",
-      "bytes": 678,
-      "sha256": "20e138c03b64e64b81d74176b13c9e51d0d9c8890ab6c8cf05776184fc261a0c",
+      "bytes": 692,
+      "sha256": "6880a5feac36291302541f2931180083dce10b3b1ca1bfaf4b0123df74aef90c",
       "width": 16,
       "height": 16,
       "frames": 1
     },
     {
       "path": "icons/favicon-16.svg",
-      "bytes": 1002,
-      "sha256": "a4860b259f3bcdf6b23132ad46f2a33d4d56263f148cf08d685229d24235442a"
+      "bytes": 1391,
+      "sha256": "fd80a88024afad66f29a22d4758253851f457600ff30da06d4a928204c168402"
     },
     {
       "path": "icons/favicon-32.png",
-      "bytes": 1627,
-      "sha256": "979b205ab7bdb3c04cb88a88a40c99bb1cb97713a528446e590541218e0a60d0",
+      "bytes": 1741,
+      "sha256": "e4fa92034e72c0f46b9d2ea43f755192a4881c58ef21f1073b22ff5d43aef37c",
       "width": 32,
       "height": 32,
       "frames": 1
     },
     {
       "path": "icons/favicon-32.svg",
-      "bytes": 1002,
-      "sha256": "a4860b259f3bcdf6b23132ad46f2a33d4d56263f148cf08d685229d24235442a"
+      "bytes": 1391,
+      "sha256": "fd80a88024afad66f29a22d4758253851f457600ff30da06d4a928204c168402"
     },
     {
       "path": "icons/favicon-48.png",
-      "bytes": 2736,
-      "sha256": "5b8f5c5446e760dcda3a813a68ae474d708f5e99067750041a65679c77624261",
+      "bytes": 3043,
+      "sha256": "dd1ddc7916a54d7cf0bce39347ba368093f0eaff1cdc1c63119c92248d49902a",
       "width": 48,
       "height": 48,
       "frames": 1
     },
     {
       "path": "icons/favicon-48.svg",
-      "bytes": 1002,
-      "sha256": "a4860b259f3bcdf6b23132ad46f2a33d4d56263f148cf08d685229d24235442a"
+      "bytes": 1391,
+      "sha256": "fd80a88024afad66f29a22d4758253851f457600ff30da06d4a928204c168402"
     },
     {
       "path": "icons/favicon.ico",
-      "bytes": 5095,
-      "sha256": "4a73515f00d794f7a194469bd6609f019598f493f8eef5ef1814f365d131a4c3",
+      "bytes": 5530,
+      "sha256": "de567e43196725310fda5d1bf35543d44c0e0311cc72ee9ebe7de236fc732011",
       "width": 48,
       "height": 48,
       "frames": 1
     },
     {
       "path": "icons/favicon.svg",
-      "bytes": 1093,
-      "sha256": "34a1401bd585ea1eb0eb71670b8b8a524fb198bcd01c3b4ee8695887981a07f4"
+      "bytes": 1482,
+      "sha256": "848a28bd8a04668f4c864ef3c32199d407b45b8d781b03139ebb5084ba8128ee"
     },
     {
       "path": "icons/icon-192.png",
-      "bytes": 15508,
-      "sha256": "31b212762cafd79a21ff820b86ecf458504003bda70125c56537d6689bafa5e4",
+      "bytes": 15543,
+      "sha256": "dc5a26f4ab0163c1762edbcebee500802b338213854f963d0d0332465d78840d",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "icons/icon-192.svg",
-      "bytes": 155263,
-      "sha256": "e438ecec0d2963bdc5c5e0e143a1d40915876a9363ff9c0cac7242234b8f65ce"
+      "bytes": 158523,
+      "sha256": "deca742f0a1e6322cfde65437d6221d5eaf498dd41be8f5eeb2915fe1d8a19cb"
     },
     {
       "path": "icons/icon-512.png",
-      "bytes": 75485,
-      "sha256": "f6bc62ea3be94ee800c9deb3497adba193f2f9ae7456d15da570d6fc252a6dd2",
+      "bytes": 76694,
+      "sha256": "c8d6692a9a527f53d1a25290c3429ef8814b997eff5ebff3c4bf850998397df1",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "icons/icon-512.svg",
-      "bytes": 155262,
-      "sha256": "6533f8a72ed921ecb56c8fe472fdd68d9eb054f94ca579e4b1d1d4cd5682e0bb"
+      "bytes": 158522,
+      "sha256": "1c3731aa2ca703631f5ead71fb72ce381657ddb0fdc67f1399ac81b295646b54"
     },
     {
       "path": "icons/maskable-512.png",
-      "bytes": 55160,
-      "sha256": "3443bfdff6176159a1be44a76c5a39ed3fea95787161953402c4f8fc0d7764f1",
+      "bytes": 55819,
+      "sha256": "761af53ecefa73e43eea9fcd0b481b5f0d60a0f6cce9ed30d76e98fee8a05575",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "icons/maskable-512.svg",
-      "bytes": 155268,
-      "sha256": "ba5751eeb0d6c3b2e0932eeb668ba422770768cc3385ebb0f001e4eef057adbf"
+      "bytes": 158528,
+      "sha256": "4b821ec91503d628dc6ec1854f8df3882ec25a248c75a0090b6553d5382c12e0"
     },
     {
       "path": "icons/mstile-150x150.png",
-      "bytes": 11051,
-      "sha256": "a4653527c21a5403582de6ceaa76e4334240cf8f0b6d216cbc195867f73786ce",
+      "bytes": 10997,
+      "sha256": "c9fb4376b47e4820e1537401b04603874615d344e6c912e876e37a0f4f7c6a35",
       "width": 150,
       "height": 150,
       "frames": 1
     },
     {
       "path": "icons/mstile-150x150.svg",
-      "bytes": 155267,
-      "sha256": "0859abf31a1063144901bdd594b816c03cc29595b80e55970133872dea3f1b35"
+      "bytes": 158527,
+      "sha256": "8ffc02fad4da65200e31750fc5aaab50880e11703d4fbe301c00404286a75e38"
     },
     {
       "path": "icons/safari-pinned-tab.svg",
-      "bytes": 1154,
-      "sha256": "a9669d26f0f2069e9536bd66e5a9f1a3377d24ce561004a6f22dc0e81834990d"
+      "bytes": 1543,
+      "sha256": "ef0044a1c1633a49619bb86ee1f3be2681e7520e464e6076bc911bd2f2037b06"
     },
     {
       "path": "icons/site.webmanifest",
@@ -194,31 +194,31 @@
     },
     {
       "path": "identity-lock.json",
-      "bytes": 689,
-      "sha256": "1937bcc011758d875683a172c1833719c3ab18980a0966a65c75cb4210029e7d"
+      "bytes": 833,
+      "sha256": "63b25c23aae8d168d16fa646dfa62e4b8c3de53db3368c723c832deebcfe71d3"
     },
     {
       "path": "illustrations/compiler-path.png",
-      "bytes": 40092,
-      "sha256": "1f83cf8e186a7c54aeaf246226b3b5311c5b36c5f5b23920ff8346b9e0757b71",
+      "bytes": 40017,
+      "sha256": "2d327b2b3b2bf0693375c69429d3c0bf5efc1a36d46f370021a1b65264e7531e",
       "width": 1200,
       "height": 320,
       "frames": 1
     },
     {
       "path": "illustrations/compiler-path.svg",
-      "bytes": 167572,
-      "sha256": "5850c440a1f81451edecaf7ba8aaf3edd6ead4390a32352d6f639d064bce0233"
+      "bytes": 170832,
+      "sha256": "7deb14fc58d18be4a9033eeac443416401d80a5023cfc5d7423d38055ae9a1be"
     },
     {
       "path": "illustrations/missing-route-dark.svg",
-      "bytes": 155311,
-      "sha256": "ecbb3a59c27900a014395bf13e85cd93f192146b444a71cd80c0e6a2b1d513f2"
+      "bytes": 158571,
+      "sha256": "90de6856618215f583f916c0cb001217edccda1da2f293beaa65eaa8bef96a84"
     },
     {
       "path": "illustrations/missing-route.svg",
-      "bytes": 155305,
-      "sha256": "f18909976b24829a727cbf98febc05c0ad1a132cd0e15c5db7ee841ee5d76bb9"
+      "bytes": 158565,
+      "sha256": "6827698138e11b1c2b03726b526dfc5f38d6756361c670872bc31f00346d845b"
     },
     {
       "path": "licenses/bricolage-OFL.txt",
@@ -237,443 +237,443 @@
     },
     {
       "path": "logo/horizontal-brand.svg",
-      "bytes": 156688,
-      "sha256": "3bd2a2e6864c4e7c21b85e3400453385c5f7f5e58c30da656aa38ab9e06163c5"
+      "bytes": 159948,
+      "sha256": "9cb7cc02c0f1b0ea1d54830becfbfd68a64304bb4b82a658cd12a284aaf706cd"
     },
     {
       "path": "logo/horizontal-brand@1x.png",
-      "bytes": 8115,
-      "sha256": "9f14b117302e1fafef25067c53d2a50b2658ef0bad9d62a42ba8c34aa16325ae",
+      "bytes": 8322,
+      "sha256": "0a8afccd2364aaebc6f332a4d354f3c0ea5d92b519a4355f4b8dbfed39612357",
       "width": 288,
       "height": 96,
       "frames": 1
     },
     {
       "path": "logo/horizontal-brand@2x.png",
-      "bytes": 17166,
-      "sha256": "28a15df1c769ad19e0192649e8e3684321aa4436ce2cefe8318237ae9e59becf",
+      "bytes": 18023,
+      "sha256": "526c46dd428bd551b77da753cb7e8b9478305e8c5ec69ff50b5885f127f68402",
       "width": 576,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/horizontal-brand@3x.png",
-      "bytes": 27284,
-      "sha256": "41f4014304b58912dbd3722061ffb34f9c5d5f01d4b015f5fd7c9342d8c86d4d",
+      "bytes": 28453,
+      "sha256": "d577eea95fbcefcba4c560ff95b69c683a9a8cca3376d0951455f71dcef0ee74",
       "width": 864,
       "height": 288,
       "frames": 1
     },
     {
       "path": "logo/horizontal-dark.svg",
-      "bytes": 156481,
-      "sha256": "e5e14730c6dd53545c83f57954d1afab924953cdc00ccd1cb2d457220d67fe7d"
+      "bytes": 159741,
+      "sha256": "6d7ad53ee80a2019cf8b9fdf597cfa72c5c21bfe551cfeafa43570ec26eb9170"
     },
     {
       "path": "logo/horizontal-dark@1x.png",
-      "bytes": 12405,
-      "sha256": "88f01bc5991570e7f04a451c239ea174efe0322ece7f16e7d224eb8388468185",
+      "bytes": 12450,
+      "sha256": "f95428dde55fb457c6cbb0fc4835ff035d339b13d293d6337601bed952a24d3f",
       "width": 288,
       "height": 96,
       "frames": 1
     },
     {
       "path": "logo/horizontal-dark@2x.png",
-      "bytes": 33235,
-      "sha256": "e6948f76e2601b75ed6696a83aff2952592f545b13f3fd5dc82366ecea5ea64a",
+      "bytes": 33233,
+      "sha256": "c092805d884f520298e7c159fa12926e2b4fb082158c0059fc9347a6d1cff395",
       "width": 576,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/horizontal-dark@3x.png",
-      "bytes": 60402,
-      "sha256": "a307ea0b3c6cf737e56ed01fa80429529443af8ff85724bab32ba819404fbd32",
+      "bytes": 60914,
+      "sha256": "e9cbd552e374d42f1e8b12becf66177b9b8ecc30d21a9cfe5f9102b96f396a6a",
       "width": 864,
       "height": 288,
       "frames": 1
     },
     {
       "path": "logo/horizontal-light.svg",
-      "bytes": 156482,
-      "sha256": "ae4fd28bc725a5a9a3a88166f83219fbb66e386980b83fccfba1e857c65b4ea7"
+      "bytes": 159742,
+      "sha256": "adb9fb64eb4f0be695d8402baf5c519a30c82838a833e26837830a7482371ec9"
     },
     {
       "path": "logo/horizontal-light@1x.png",
-      "bytes": 13066,
-      "sha256": "892bae113c43584bad1a7e9a61be841393c5eed5b4d62ecfc47893648f7e55bd",
+      "bytes": 12874,
+      "sha256": "16090a793531d5879a055ed447d4cc399a8d32583752a842393023ced7b086c6",
       "width": 288,
       "height": 96,
       "frames": 1
     },
     {
       "path": "logo/horizontal-light@2x.png",
-      "bytes": 34218,
-      "sha256": "ee441913328a487a1af265c8ac9221a5f04be9bf480353e05c371974ab75f02e",
+      "bytes": 34222,
+      "sha256": "74135dc38d284c91e857d8739343eb24d334a0235d9e66bef3ed5ccad06b57b8",
       "width": 576,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/horizontal-light@3x.png",
-      "bytes": 61981,
-      "sha256": "78e6424800879146d5ad93ea6f35967e8b04a4fdf8b788d578133630b494a275",
+      "bytes": 62447,
+      "sha256": "32f5d721fdda74ef2c400b70dcf3a6bea3ad675b140c6d78411e0d942e70824b",
       "width": 864,
       "height": 288,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-ink.svg",
-      "bytes": 156691,
-      "sha256": "da09013706b5e3a7c8d1cc786caf71c20ed81b9923f45276b07e015271afb997"
+      "bytes": 159951,
+      "sha256": "12f02581bb7699e17e1e5c9e2bb05f792759c952f00beb138e200084f1207072"
     },
     {
       "path": "logo/horizontal-mono-ink@1x.png",
-      "bytes": 8120,
-      "sha256": "ceaab069d2b792c024f811933ea0085b75d739714f131e96d005f0dd9378994a",
+      "bytes": 8279,
+      "sha256": "4592935ade46ba936f056b32d775b80b2a0642d09509d1eeaf19fa12b2638dc6",
       "width": 288,
       "height": 96,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-ink@2x.png",
-      "bytes": 17113,
-      "sha256": "fa550dd9b5e2d73af3eafa2c0c91b2a81e1cc7c69b623d631a2a6a03cdda5a6a",
+      "bytes": 17903,
+      "sha256": "445db00b4875e98496497e81c117f55d10cc02582f45a0b3f0778404c8d3260f",
       "width": 576,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-ink@3x.png",
-      "bytes": 27278,
-      "sha256": "c12ae84a64eda6b2e6c7eabf150bd5ebe264fadc7eec69f9c0671a4e6e4a297d",
+      "bytes": 28478,
+      "sha256": "885522b6e332c19f060cfad4d189edf93c57e783eabf7a53f119b3d81b08b2f7",
       "width": 864,
       "height": 288,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-paper.svg",
-      "bytes": 156693,
-      "sha256": "b62424f8318c4fa4c37e5de7fa1a88f900d58df4d647e19d3fcf547bd288a689"
+      "bytes": 159953,
+      "sha256": "1cb998a682f03128f085cc7e791f34be579e315c8f5096c5b7682b3fd012da32"
     },
     {
       "path": "logo/horizontal-mono-paper@1x.png",
-      "bytes": 7310,
-      "sha256": "665b6c557857bef0644489dc54795b7f75f21f647dd1e402a8678d7ed0f55ab7",
+      "bytes": 7441,
+      "sha256": "ff2ceeacc85f3bfbbe237e512f0ead3c721343b2867ae8f8f62bc32ab5a3b7f2",
       "width": 288,
       "height": 96,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-paper@2x.png",
-      "bytes": 15766,
-      "sha256": "46144f8773d56d5e98523a9856409d191efa45596b74fcc699afb15f997a133d",
+      "bytes": 16457,
+      "sha256": "df022bf46b831817d513c1783ba12da6d99e7df6385d071bf0558dc2dc459d68",
       "width": 576,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/horizontal-mono-paper@3x.png",
-      "bytes": 24901,
-      "sha256": "2d41be75ec22ed651bebd6b000cf77ebd442b46a147df330e9c3693f8c67d81e",
+      "bytes": 26017,
+      "sha256": "1baf614d305a43a029c46cea8989d283595570f6ffaca30d5885c2d0a1dd1640",
       "width": 864,
       "height": 288,
       "frames": 1
     },
     {
       "path": "logo/mark-brand.svg",
-      "bytes": 155400,
-      "sha256": "7576214f7b42dbe7f53d9fc89c17a78b6b4e5109551bb44aa77562e0be8336aa"
+      "bytes": 158660,
+      "sha256": "651676ef996adfa89d402edde468326f51e84625cf4d408bcbc8c554e409b5f9"
     },
     {
       "path": "logo/mark-brand@1x.png",
-      "bytes": 2093,
-      "sha256": "04842e1077d214539e210f5007c154d8168d5392b3e8b90dddccff2d5bd17fbf",
+      "bytes": 2216,
+      "sha256": "51931dad76053e4c82f4e936ad3772f6979f1a0572c42d512e994126dd4e65ed",
       "width": 64,
       "height": 64,
       "frames": 1
     },
     {
       "path": "logo/mark-brand@2x.png",
-      "bytes": 4851,
-      "sha256": "eb1550bec9edfca64bfe647ec7ce18f12ca037c276cf27d43b208041c5a86aa6",
+      "bytes": 5229,
+      "sha256": "51a28cf2020fe870acd8cbfbeeee5432438f7e59c0ac404d4ba7572e1b513504",
       "width": 128,
       "height": 128,
       "frames": 1
     },
     {
       "path": "logo/mark-brand@3x.png",
-      "bytes": 9114,
-      "sha256": "b6811b9db951ff5c3591cb6ff726ee7e345fb1b94fbc1ed22739d9e1ab3796d3",
+      "bytes": 9688,
+      "sha256": "955d27a702e0b46f8ff6687437cbebb3ea319fb5e355b00e415bcd76000cec31",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/mark-dark.svg",
-      "bytes": 155193,
-      "sha256": "5144f885b0bf37b60c924fe4c366dc647e18389168a20159412252876d19ee4c"
+      "bytes": 158453,
+      "sha256": "adcd0b09df1e2aad44128b4b0d8a05e421dd6af76dcb1b7e339d0fef3252d0c8"
     },
     {
       "path": "logo/mark-dark@1x.png",
-      "bytes": 4153,
-      "sha256": "edf978ccbf67f76023ad8281e97bf5250d5b385bed41cb7f4897b5a341e3de63",
+      "bytes": 4275,
+      "sha256": "7dc05cdaa0e01f1713166ad44c11b4f0255a0101df93a515ef6bcbeac50c8a14",
       "width": 64,
       "height": 64,
       "frames": 1
     },
     {
       "path": "logo/mark-dark@2x.png",
-      "bytes": 12492,
-      "sha256": "127b555bb438b2ccf05ee4d6c616dcde8177c3a5a55a1f16b105b240b9662822",
+      "bytes": 12568,
+      "sha256": "b7ca4ceb0cca913fe8fa8ad8c49db033c0f0626d54ed090d48823ea8fb275dab",
       "width": 128,
       "height": 128,
       "frames": 1
     },
     {
       "path": "logo/mark-dark@3x.png",
-      "bytes": 24954,
-      "sha256": "48e185e5e46d5b45f626a09351a7d88bd9625f59e9073971e04cca196f56633f",
+      "bytes": 25008,
+      "sha256": "760bc0f5b37217e850f8db2eb618a0a49b9aefcf5a5d6821cb10f677ee8d795a",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/mark-light.svg",
-      "bytes": 155194,
-      "sha256": "eda609d5a0bb6758d1845db89afcb741a2f3dee2dad295861c72655ec3b2d3cf"
+      "bytes": 158454,
+      "sha256": "45b58551520fdc4f0ed60044d3a32d6ef0b028600255d105e09c022908782c9c"
     },
     {
       "path": "logo/mark-light@1x.png",
-      "bytes": 4153,
-      "sha256": "edf978ccbf67f76023ad8281e97bf5250d5b385bed41cb7f4897b5a341e3de63",
+      "bytes": 4275,
+      "sha256": "7dc05cdaa0e01f1713166ad44c11b4f0255a0101df93a515ef6bcbeac50c8a14",
       "width": 64,
       "height": 64,
       "frames": 1
     },
     {
       "path": "logo/mark-light@2x.png",
-      "bytes": 12492,
-      "sha256": "127b555bb438b2ccf05ee4d6c616dcde8177c3a5a55a1f16b105b240b9662822",
+      "bytes": 12568,
+      "sha256": "b7ca4ceb0cca913fe8fa8ad8c49db033c0f0626d54ed090d48823ea8fb275dab",
       "width": 128,
       "height": 128,
       "frames": 1
     },
     {
       "path": "logo/mark-light@3x.png",
-      "bytes": 24954,
-      "sha256": "48e185e5e46d5b45f626a09351a7d88bd9625f59e9073971e04cca196f56633f",
+      "bytes": 25008,
+      "sha256": "760bc0f5b37217e850f8db2eb618a0a49b9aefcf5a5d6821cb10f677ee8d795a",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-ink.svg",
-      "bytes": 155403,
-      "sha256": "8c6fc59f63a64a49bfe42119b10b41a1ea411a1c20b84a743189960d10fc35b9"
+      "bytes": 158663,
+      "sha256": "e3ac4860555faca3fcd5dff6c47589f43d92dc3948403f35e9070ab679d9a788"
     },
     {
       "path": "logo/mark-mono-ink@1x.png",
-      "bytes": 2113,
-      "sha256": "1b7d65905d2bf85e0143780638fdc8a1b46b841535868d06372ee88becb4d353",
+      "bytes": 2243,
+      "sha256": "e6c257d9efa08b47e9f421af68b8a3b1e880b388cb5e8f4c2c57d65e4e579e5a",
       "width": 64,
       "height": 64,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-ink@2x.png",
-      "bytes": 4855,
-      "sha256": "29271ab9d7b909e8706994d26b1509e6c5320e949d908c8c58af69b2dc3ee749",
+      "bytes": 5246,
+      "sha256": "405dace883d05db7d94a44e79a6322963b344bf68df80266a90254c83990f74b",
       "width": 128,
       "height": 128,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-ink@3x.png",
-      "bytes": 9149,
-      "sha256": "3c3bec5b71fa9b458776025c4268e5bae0a3529a23b155b2dd6f742bf5197e9a",
+      "bytes": 9758,
+      "sha256": "dc69a9e77aea1c53f44a4b2aeafaf40f56a26d6f6d2f8254460e5d98902ddf72",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-paper.svg",
-      "bytes": 155405,
-      "sha256": "6e0b71e6476403a1523333081401541fe7a0679ea8adefa8934f3b4ee0a64d69"
+      "bytes": 158665,
+      "sha256": "996d8d27219ea2f682647eb77f8cc9c5faea6003331f8cf7cb3583e85bd2f883"
     },
     {
       "path": "logo/mark-mono-paper@1x.png",
-      "bytes": 1945,
-      "sha256": "affea63aadd92304a76793973bd72050c21a5804a5723b6af61ce6c61bcec1b3",
+      "bytes": 2069,
+      "sha256": "6e6869f3a6fd997c4a8b8582705e5bc22befdbd6f5cde04ce39b59481090a302",
       "width": 64,
       "height": 64,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-paper@2x.png",
-      "bytes": 4528,
-      "sha256": "3152f76100894468c3e1716ed007c76ac0a1f70d795a2710e50a44aa9d8f93db",
+      "bytes": 4859,
+      "sha256": "9421b79a5fec51bb9c4618b7fb24179abbea197b5de54cdda1f6a4c9bf413738",
       "width": 128,
       "height": 128,
       "frames": 1
     },
     {
       "path": "logo/mark-mono-paper@3x.png",
-      "bytes": 8327,
-      "sha256": "0c079d15d84afb357f91e754df1f7248eebf28192955b2bfd4c9a9a4059fd0b4",
+      "bytes": 8923,
+      "sha256": "2e3d64c0a2c6256ea6590c19ca688911ed221c2d12d04068d48486c65b4eabe8",
       "width": 192,
       "height": 192,
       "frames": 1
     },
     {
       "path": "logo/stacked-brand.svg",
-      "bytes": 156770,
-      "sha256": "cdc97ef74ca924260747a2c6a1e87e002451451c91d35329abf9429bd3fa52f4"
+      "bytes": 160030,
+      "sha256": "78038391a12a0aca15937810a7d3020dcf8ac517b8c1f432b0a1b2b97fcd9d26"
     },
     {
       "path": "logo/stacked-brand@1x.png",
-      "bytes": 10827,
-      "sha256": "df473400536206ddf72601249313be30b488c3d5d3c8818d22c962e7f0a1fef8",
+      "bytes": 11190,
+      "sha256": "8178567f4f8aa0253c9d3b8e2e6532217e353b5662449b0d1157b85bf6fe03b5",
       "width": 256,
       "height": 232,
       "frames": 1
     },
     {
       "path": "logo/stacked-brand@2x.png",
-      "bytes": 23760,
-      "sha256": "0ed0a02a91988e592279a1e8ae261b138a80daa1107d3a007989f8d3d0a4f9a7",
+      "bytes": 25035,
+      "sha256": "094bf7b48d808dffadcdf68585ef74a05725e1de6592f72a3285754b1260be1f",
       "width": 512,
       "height": 464,
       "frames": 1
     },
     {
       "path": "logo/stacked-brand@3x.png",
-      "bytes": 36701,
-      "sha256": "bbd087ed9db9862ccaf03fd583e9e736d76d4aa6c75f555eef251a1eecbcffe2",
+      "bytes": 38168,
+      "sha256": "a54e0e8ad8f232d79d06c973b624959895cd3dffdd4f9038742ab4d1f9ccbda9",
       "width": 768,
       "height": 696,
       "frames": 1
     },
     {
       "path": "logo/stacked-dark.svg",
-      "bytes": 156563,
-      "sha256": "8459844a3fc0baf7aedfdf29d1d2eba676afc4a7c10bda112f47626b003fb25f"
+      "bytes": 159823,
+      "sha256": "8a372ec488b23bfc998ecd3bc782b086d9ae11bb530bc675c8ca07d0180787ce"
     },
     {
       "path": "logo/stacked-dark@1x.png",
-      "bytes": 16954,
-      "sha256": "eb5a72a2a67aa0b881540801787e41f1d0b5f8bf198c11137829ea22e83e4a32",
+      "bytes": 17000,
+      "sha256": "af1d436ce46d587ddb0aa571942a70637e0e440c44d2a809d5224441ab2ced28",
       "width": 256,
       "height": 232,
       "frames": 1
     },
     {
       "path": "logo/stacked-dark@2x.png",
-      "bytes": 47024,
-      "sha256": "f8f07bb6af4d4cfbba54b49919e95d3bdc3779cfef246e8b82cf198fc95086d5",
+      "bytes": 47287,
+      "sha256": "c4995cc1f1f4a8fb12827d9f686db2a0d129af1155b27d81cb12e557723df8f9",
       "width": 512,
       "height": 464,
       "frames": 1
     },
     {
       "path": "logo/stacked-dark@3x.png",
-      "bytes": 84685,
-      "sha256": "48b04989f1409d068f4ea5adcb96b43c51d9357f4b9121fad62fabb107a6b12e",
+      "bytes": 85784,
+      "sha256": "143c86d47f9ac085243d9e7fae2781e8fb085e9296d1bdbdc7d67d47e4785f4f",
       "width": 768,
       "height": 696,
       "frames": 1
     },
     {
       "path": "logo/stacked-light.svg",
-      "bytes": 156564,
-      "sha256": "de42ba747c781fee991cdedcf4ae1b8b51300257dfbcce0cc0efd7b4381c7def"
+      "bytes": 159824,
+      "sha256": "b436481b121de0be7c89560194750e9cc3c39df9299c25268bba08f21b26e44f"
     },
     {
       "path": "logo/stacked-light@1x.png",
-      "bytes": 17361,
-      "sha256": "0ec56547f60ed996a1557a21e94e1b3c68994d9a1ec82b956ce398c422d84d77",
+      "bytes": 17403,
+      "sha256": "a468c31644f05fd13e648bc0396b35e7828ad824e491cd84fe2b8639502b66a7",
       "width": 256,
       "height": 232,
       "frames": 1
     },
     {
       "path": "logo/stacked-light@2x.png",
-      "bytes": 47737,
-      "sha256": "6655ac53f816373edf490031e6df7ae6104ef8cc63ed0aa1fedaaa867273b6c7",
+      "bytes": 47981,
+      "sha256": "c612727345fdfec0aae45f9a4290c4b0aee33fb81216557821b68385f6087a3f",
       "width": 512,
       "height": 464,
       "frames": 1
     },
     {
       "path": "logo/stacked-light@3x.png",
-      "bytes": 86193,
-      "sha256": "8f85a7ec7c1f7442b713a626e90ee5b3cd8d794bd292237dc1c13f92ecf23a81",
+      "bytes": 87280,
+      "sha256": "a1f50497ce82e911964d7d2f6b4f0ff251804168be41c7f598ec7b36008f15b9",
       "width": 768,
       "height": 696,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-ink.svg",
-      "bytes": 156773,
-      "sha256": "a09170de4058a3a36d7ed23255debd58ec165df9d852365f030810815276a420"
+      "bytes": 160033,
+      "sha256": "5f5e9c4a11441b92a2d33f142e1ad204706a10e38aaed5cb54c8cedc87e768c9"
     },
     {
       "path": "logo/stacked-mono-ink@1x.png",
-      "bytes": 10712,
-      "sha256": "38a064e9894a9ad59ad82df038db069e8aa7102c0001546add6527a4e85c1bb3",
+      "bytes": 11196,
+      "sha256": "371eb30533b3da70e32d8ea890adf2be98d84ae261aa999652d80ebcb2cb7aee",
       "width": 256,
       "height": 232,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-ink@2x.png",
-      "bytes": 23602,
-      "sha256": "f407fa68c26af58c298fbf522294702a30b2bb0be03ae1207fbe6d4e76ccafc8",
+      "bytes": 24884,
+      "sha256": "a31cb73d909084718d32bdaca187f9c1d0f669625da2592ce7ee502ee2fe0fc3",
       "width": 512,
       "height": 464,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-ink@3x.png",
-      "bytes": 36737,
-      "sha256": "97a3f5e52e3d2fd29b614461fd9949b6aa8319083aa48e11db2f51fc0deb1f17",
+      "bytes": 38230,
+      "sha256": "2a1c861db83c2b29f6930e9ae15842aaaf046432c405f1c3f0225880cfbb558b",
       "width": 768,
       "height": 696,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-paper.svg",
-      "bytes": 156775,
-      "sha256": "1a4ac708f39e38f570178d4f3cf960a64e486d256df4727afacf6d22f70612fa"
+      "bytes": 160035,
+      "sha256": "18924f60d11c4995dd40246ef6fa0c83f0ea0c91751c2099e4032e9c8e5843a1"
     },
     {
       "path": "logo/stacked-mono-paper@1x.png",
-      "bytes": 9749,
-      "sha256": "df8df40c19fba0b9f98aa12e5f29be2324b53f2bc64d786c5233e79a90019ffb",
+      "bytes": 10155,
+      "sha256": "4213f34062a669766417e190f08b446fbc451a9633ae1f4cb23476cc72754cc2",
       "width": 256,
       "height": 232,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-paper@2x.png",
-      "bytes": 21556,
-      "sha256": "6d58e1326661f15031cdeb498890dabc33d8a5ff5f887dd9398e2849dffae02a",
+      "bytes": 22877,
+      "sha256": "e36d76bfa8a2d3d1c4a6d56a8695fcfef8ae82f9881140c8b48c2a661b21092c",
       "width": 512,
       "height": 464,
       "frames": 1
     },
     {
       "path": "logo/stacked-mono-paper@3x.png",
-      "bytes": 33414,
-      "sha256": "8bd8ef8248c8556f0eef286744cb5a39f568204669071fda260ee2d1f4d2804c",
+      "bytes": 35260,
+      "sha256": "230b2f9ed761dab1c5a531d37f84a5eee67179c5e468ea1b8b063f5a18ce14f9",
       "width": 768,
       "height": 696,
       "frames": 1
     },
     {
       "path": "logo/vive.svg",
-      "bytes": 155340,
-      "sha256": "5206521faf6f0401fe371bccaaf8a25da4db39162520141ba6439d4ea57173d0"
+      "bytes": 158600,
+      "sha256": "8f9adedecbdaa771c4c24616db8b5960e0a6f5514f6b7cb163a3fc8babe32a3e"
     },
     {
       "path": "logo/wordmark-brand.svg",
@@ -822,115 +822,115 @@
     },
     {
       "path": "mascot/dance-source.json",
-      "bytes": 3630,
-      "sha256": "0503d9908304e6c6b4295e1a1674f98ccb90ad0007906238b67b1a1354ae0624"
+      "bytes": 3845,
+      "sha256": "4fe4d259c679d24df0e21d57e5c69fd89528a9091cf26a8110b88282546ed7ea"
     },
     {
       "path": "mascot/golden-swing-dance-sheet.png",
-      "bytes": 1249698,
-      "sha256": "e14c2fadde32c073ce24ff1dc649c96a73fb2cf4b50c28dcf822385771b9c2cb",
+      "bytes": 1454337,
+      "sha256": "33590a5fc0a1a30d6d293a23ef99aa6f62c0843bd77da4ac1dcdf762911b80a5",
       "width": 1774,
       "height": 887,
       "frames": 1
     },
     {
       "path": "mascot/golden-swing-mark.png",
-      "bytes": 116099,
-      "sha256": "52e1ecd10a5d7ccf315cb740dfab489969d98365698118270fe36becb8e0d6d8",
+      "bytes": 118545,
+      "sha256": "04b8dafc99c2b89f4bc8fb9ab915d685639a62df84e64ba44c89459faf3296b4",
       "width": 384,
       "height": 384,
       "frames": 1
     },
     {
       "path": "mascot/golden-swing.png",
-      "bytes": 929513,
-      "sha256": "4e49f7726ebabb18646c2fa874fa82469df0cfb2b1f749cf76e3660079e51c6d",
+      "bytes": 931682,
+      "sha256": "7b2d18fc8d3489ca089280693be0dbcfbde882e4e2048ab5500326b820e8a1e7",
       "width": 1254,
       "height": 1254,
       "frames": 1
     },
     {
       "path": "mascot/jive-club.png",
-      "bytes": 714943,
-      "sha256": "99ebc9e7517e40ac83c0da7f057af96b12e5ec70912a9e156e588a2c79599af7",
+      "bytes": 756755,
+      "sha256": "ea310e0d1653ff3449180de92a59dd01097d83709cca31d0f24aa340616b4126",
       "width": 1374,
       "height": 1145,
       "frames": 1
     },
     {
       "path": "mascot/mini-icon.svg",
-      "bytes": 803,
-      "sha256": "a1ce5e9aec245aa4c345ac0d99f15b52eb07f82fd198d16b44d2474c4786b460"
+      "bytes": 1219,
+      "sha256": "76ac5ead1e10975678a2b37bc490d388a73fdeae83051f7141459e8525079249"
     },
     {
       "path": "mascot/soft-shuffle.png",
-      "bytes": 1220575,
-      "sha256": "1dbe1d2f5247448231293454f190d680be6056705b3cdc4cd4b0a1a8a4fd4c50",
+      "bytes": 1104675,
+      "sha256": "4190e98fa43e064ca2ff69466cbf5a1d76f3c1084735f5bb9b67672e25140078",
       "width": 1254,
       "height": 1254,
       "frames": 1
     },
     {
       "path": "mascot/styles.json",
-      "bytes": 6820,
-      "sha256": "ba475da7a18288c03ea2a82df9eedda96b1e9dee21874fbfc0cee981d92e0b61"
+      "bytes": 5779,
+      "sha256": "3322dd86c266d69797942584e44d6ceb1fc6ac8b616585c8ff87e78e6857e18a"
     },
     {
       "path": "patterns/source-weave.svg",
-      "bytes": 155429,
-      "sha256": "6426253265a0981fdcc4dd76114cb2a0698b37bf38e48c95c3fe480459f6a5ec"
+      "bytes": 158689,
+      "sha256": "84f43eed33dd2f0ab675616c5bb55cfcd80a29072af05566cf8c19cccb2cddf6"
     },
     {
       "path": "readme/vive-readme-dark.gif",
-      "bytes": 722769,
-      "sha256": "83df81c2bbcc51f56a407d103ca928bd935b47909cc34620e8612804c360c9db",
+      "bytes": 2675861,
+      "sha256": "5168ed136f96ce0d53ca2afcf3b0a2751a9749573174f5f2dee5d3e4f4c1fcac",
       "width": 1600,
       "height": 600,
-      "frames": 8
+      "frames": 32
     },
     {
       "path": "readme/vive-readme-dark.png",
-      "bytes": 235582,
-      "sha256": "d942613e7f9bb514e20c09ebb1b9fb11aac314613808e7b2232f0168db3d01c0",
+      "bytes": 221253,
+      "sha256": "c2a93c46f64967eedd58321ffa6ef54e5ea3dfdaac07001f358de76683260afe",
       "width": 1600,
       "height": 600,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-dark.svg",
-      "bytes": 356244,
-      "sha256": "fc4cde0d5424f0d18bfc2977e4bab9d449a94bc3abcd12344985462085d5f9f4"
+      "bytes": 350796,
+      "sha256": "bb80f45994c3612b301393ee2b037a2e0d52d0833d24852568078a5d121f9b0d"
     },
     {
       "path": "readme/vive-readme-dark.webm",
-      "bytes": 76019,
-      "sha256": "f3b57aba5c03c87fb091893c8c223ebecb69dd307c9f478675062b9a2598423f"
+      "bytes": 187996,
+      "sha256": "d64874a4e6e9472c8dda7be4ae08b2d1830ef70b3a40f236d9c95bb4ad4cc8e5"
     },
     {
       "path": "readme/vive-readme-light.gif",
-      "bytes": 737030,
-      "sha256": "17de2ec8bbc5a67b58bd22443e41a3ce8ca2ed253366c922ae561c42f101c1bc",
+      "bytes": 2770980,
+      "sha256": "160be4551d542acfe3fe42d4b56ead873349a298456cd6eab5a483f6611d97d5",
       "width": 1600,
       "height": 600,
-      "frames": 8
+      "frames": 32
     },
     {
       "path": "readme/vive-readme-light.png",
-      "bytes": 249803,
-      "sha256": "25e584f8bd2ffa9533550a8ff1721678eb643c346911407d445747e9fa654b86",
+      "bytes": 236187,
+      "sha256": "3b77a96d928006f34ebe35efde33ca60a3ee1473bdf21f95377d11ff7b818a4a",
       "width": 1600,
       "height": 600,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-light.svg",
-      "bytes": 356245,
-      "sha256": "7887193a48d23d6f10c27e473840aa59e758da897ac849feac26b33e7ce832a7"
+      "bytes": 350797,
+      "sha256": "1d7f4045bc980f845e4bce10d67633b905708c1ccea16ec6f77a3883cb19ee1a"
     },
     {
       "path": "readme/vive-readme-light.webm",
-      "bytes": 88771,
-      "sha256": "3e63c7b0fd5b62880687b3c6535cc2948e0de8e9830f3f4f9e5eb8fa97b6781a"
+      "bytes": 232853,
+      "sha256": "81742f64d17ca3500f5697e1f21d3eb893925440bb85996db2c60cdd00d791e4"
     },
     {
       "path": "render-environment.json",
@@ -944,684 +944,684 @@
     },
     {
       "path": "share/og-dark.png",
-      "bytes": 181674,
-      "sha256": "4720fa4a36c272946b931dbcdb4b01ca97637ac22c7995f89e11f8fc881ea77e",
+      "bytes": 175880,
+      "sha256": "35bc96e5421fe1c778b6ff5e536d297ace9f607c2517c07f214ff4cce7ab7fcf",
       "width": 1200,
       "height": 630,
       "frames": 1
     },
     {
       "path": "share/og-dark.svg",
-      "bytes": 356179,
-      "sha256": "92d89a88a5371945c36ef1278bc2ddc3b41e5009aae00bf77a3eaf086a0c869a"
+      "bytes": 350835,
+      "sha256": "557aaa06fc361466cd3927a0077183d908425941e7514f81f8651eabf98bd183"
     },
     {
       "path": "share/og-light.png",
-      "bytes": 194535,
-      "sha256": "a970cf523cc83d6ade171df9ae2db211588a242f4fb92d450b5a7c079f92613f",
+      "bytes": 188392,
+      "sha256": "0546e5c63b8477b711e636b388039575fc8affbd2306671077f0a9b22ef909a9",
       "width": 1200,
       "height": 630,
       "frames": 1
     },
     {
       "path": "share/og-light.svg",
-      "bytes": 356180,
-      "sha256": "484c45f8bb6aa569db57c983343203a7137732b11a67ec406efba685307a3854"
+      "bytes": 350836,
+      "sha256": "ceb00b587db46a05f67d5462ff5178fc4f25464823a47b9de71ad16cd88f5119"
     },
     {
       "path": "social/discord/avatar-circle-dark.png",
-      "bytes": 88988,
-      "sha256": "df6486bbb9890371ee961c18e494250e179f710ecabbae3d17dcecbe89ab197f",
+      "bytes": 90137,
+      "sha256": "0c87106d380a0518a61b5948410a9ce0fcc0c0e7e73b7819934ee8a07694477f",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "social/discord/avatar-circle-dark.svg",
-      "bytes": 155284,
-      "sha256": "7c644ee900bbb943117de5872b7f6104c9eed5dba3bcb755a63d37f5611c4d43"
+      "bytes": 158544,
+      "sha256": "98d5d092aa05c0e6ce44874d2d20383b79b1200c2505a2a8d39d587112819123"
     },
     {
       "path": "social/discord/avatar-circle-light.png",
-      "bytes": 94819,
-      "sha256": "c59b11ffe17fdf6620dc211eadaddb6a4d859eec6d9bc0c40ae95e2ef3dfdc6f",
+      "bytes": 96105,
+      "sha256": "15e661015778b10d8c29453335fb427bbefd251e2166f1db9b2558a20a0c47a5",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "social/discord/avatar-circle-light.svg",
-      "bytes": 155284,
-      "sha256": "d88d7c48e20f590fe80b32d9f0e85c43c7dd224e57f50fde4fe48bf07c20cb23"
+      "bytes": 158544,
+      "sha256": "3922b72958fda6a65eb9035eaf741aa48a94cf0f2c0e83f2bd55ce9f8a09cfdd"
     },
     {
       "path": "social/discord/avatar-square-dark.png",
-      "bytes": 68505,
-      "sha256": "cab15def936775f95ba1e1110bc4af3c21b77b4c95c78aa7a0aea893e8588e95",
+      "bytes": 69685,
+      "sha256": "c7ae2a882d8cbe4573f04fda02701f4a1eda671e9dcbe856377fb4f7c22de65e",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "social/discord/avatar-square-dark.svg",
-      "bytes": 155275,
-      "sha256": "f397990ec0913470be8ba8c58292e6d996a38d06aea9ea7f29220eb846b68b00"
+      "bytes": 158535,
+      "sha256": "7019f9ca3a735191d790435b992805894d74f01682d679cc670e53bbe6204994"
     },
     {
       "path": "social/discord/avatar-square-light.png",
-      "bytes": 75366,
-      "sha256": "1dea18c7d2deb4d7026392f42bc4949fa2eab4de90b704ed5fc0a545039cbcfe",
+      "bytes": 76552,
+      "sha256": "a9355f8745d246f241da1522b6300e62f1a81cb8689480d0fff57f7853980583",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "social/discord/avatar-square-light.svg",
-      "bytes": 155275,
-      "sha256": "d586c69723c06dd66f1a3a5d1d5cc270483e18f2234d0f740813e455837a4921"
+      "bytes": 158535,
+      "sha256": "c6ad3f19696aa9924e1fb05cc59418ae9b8e2024dc8125ba43e7345ed54024dd"
     },
     {
       "path": "social/discord/invite-banner-dark.png",
-      "bytes": 145625,
-      "sha256": "8605355bfc884e6ba6d129fbc4067a1242907be4d8fa9c94f707ec7813f8c671",
+      "bytes": 139800,
+      "sha256": "cb0d683b084747c380596c00ba25304217a25aa70a9678ccc9e4da634760d40c",
       "width": 960,
       "height": 540,
       "frames": 1
     },
     {
       "path": "social/discord/invite-banner-dark.svg",
-      "bytes": 355925,
-      "sha256": "3155cbd527e9ad1a03d0934884c98fc8c56d2dfb17b6a169402c506affe2ef2f"
+      "bytes": 350518,
+      "sha256": "4caf87c4ecb97764bd600f466400cb6ab46c1f96e701a21a3403986f8b2d3961"
     },
     {
       "path": "social/discord/invite-banner-light.png",
-      "bytes": 155434,
-      "sha256": "48b07932f17975dc59c05300034d5aceed4145af1a5e29b4c15b59389a09c824",
+      "bytes": 149359,
+      "sha256": "c01df5508b558345b2993c05948c4e5a8d04a62fb54988e294bc4810123d49d5",
       "width": 960,
       "height": 540,
       "frames": 1
     },
     {
       "path": "social/discord/invite-banner-light.svg",
-      "bytes": 355925,
-      "sha256": "67077e8cb72b9aeeb383bad8586e5f675e5c5dbdf72c4afffcd1b4ce55f0ea7b"
+      "bytes": 350518,
+      "sha256": "e9e3551de74c39a0ced2f2f55e834aec818fe0a40a7d4825601f5e43f4cea30b"
     },
     {
       "path": "social/facebook/avatar-circle-dark.png",
-      "bytes": 265159,
-      "sha256": "76aeb5705383a6ec827e70fb9866b64b7798b22ab41fd68118073cff7b7e27f0",
+      "bytes": 273883,
+      "sha256": "2f63087db59c8bd65b7cafdd8a68e8f3d2211d25f5d906ea6195dff3f221ce4d",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/facebook/avatar-circle-dark.svg",
-      "bytes": 155275,
-      "sha256": "8e94b94497c925cb9f1f2b49e2baa02df9b698fd66717fe0eb465be622dbdabb"
+      "bytes": 158535,
+      "sha256": "773f1a27dd0e01e8b5c6b96cb4519e9706d0380afd33b5fb45a4bf945e10aff1"
     },
     {
       "path": "social/facebook/avatar-circle-light.png",
-      "bytes": 288321,
-      "sha256": "d1785a9fd43fc0434d14793ba73d44b2ecbddb1738dc7e420107156347d9f9c2",
+      "bytes": 296409,
+      "sha256": "abefdeb713d21fe2effae4ea3abafed681dc0660059c9e7382aa9c338e6b0a16",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/facebook/avatar-circle-light.svg",
-      "bytes": 155275,
-      "sha256": "8c8da65a8053d5626974cca7f138720cfab0c0482e065d3f690306fbe61c0682"
+      "bytes": 158535,
+      "sha256": "fb690fdc079f77522ac1cd4fc9bb9b4aa4961fdad63d6aaceec5ccf24a540c70"
     },
     {
       "path": "social/facebook/avatar-square-dark.png",
-      "bytes": 211957,
-      "sha256": "17e9bfe17effcd716de116a7a70310c76c9fced556f16014859edcb0af44d293",
+      "bytes": 219381,
+      "sha256": "0d0509473f037447237010eebc0ba88b196b0ba58969d9b8507b0c3c15a460dd",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/facebook/avatar-square-dark.svg",
-      "bytes": 155268,
-      "sha256": "681b61309864fa73140299cee257cc1d082ac88205cd3add94085629fd3e6084"
+      "bytes": 158528,
+      "sha256": "95e11ee07c7a37c49232165e2d90ee69356e93905c2f26e434f58f8b3b79ebf0"
     },
     {
       "path": "social/facebook/avatar-square-light.png",
-      "bytes": 237276,
-      "sha256": "8cbd00ec1f282ac5b5cf5ae1088bd2a55345e61bdda6d9dc34f94f5a83d5c246",
+      "bytes": 244077,
+      "sha256": "53bdac440180912674b9d717766c90b0c82a5935f3fea472d4649a571b44d504",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/facebook/avatar-square-light.svg",
-      "bytes": 155268,
-      "sha256": "cfec70d5e7982b91e88779a2384c1cd0e5530d5832505b92c2dd3c77e831daa4"
+      "bytes": 158528,
+      "sha256": "61409710cdbfe33c62e45756cf5be8157989f6d0418f60a8df6110401d457931"
     },
     {
       "path": "social/facebook/cover-dark.png",
-      "bytes": 66271,
-      "sha256": "d29d1f7d8cd1a84b06407359401fc50ca0e132341e5fb7c2d29613f2c58cbcb0",
+      "bytes": 73162,
+      "sha256": "63425db532c3a3297865d13f14465744b7109144f3ae0649b1ec52d8e2b0f699",
       "width": 1640,
       "height": 856,
       "frames": 1
     },
     {
       "path": "social/facebook/cover-dark.svg",
-      "bytes": 337457,
-      "sha256": "0c8873f14c679e1744d48c01f2b11b9fe6ac10dff2a203828a5c55f6151f4f09"
+      "bytes": 353238,
+      "sha256": "082717a597b2b49cd874b6a3bbcd7c7826668e45155beea458527264d068679a"
     },
     {
       "path": "social/facebook/cover-light.png",
-      "bytes": 67235,
-      "sha256": "8d7255e676c3698a9dc55678e82f75733f893d5b6060c0434f1571e29330e502",
+      "bytes": 73056,
+      "sha256": "1db07354a4382896da08777640573646a29f086f557c5dcbc807642307ce0749",
       "width": 1640,
       "height": 856,
       "frames": 1
     },
     {
       "path": "social/facebook/cover-light.svg",
-      "bytes": 337457,
-      "sha256": "94130c51373999175c0579b6bcb70d578016f0a1361379764b1cde2921fe0fe7"
+      "bytes": 353238,
+      "sha256": "beba3e6965d02d09b5d38f9c7828adc888b7d9eeae7e9d1aca8119609bafd511"
     },
     {
       "path": "social/github/avatar-circle-dark.png",
-      "bytes": 382792,
-      "sha256": "9d48eb3e56247c71db763143b34c55e5b9b3f41e63d94b10cc797d33a25d2365",
+      "bytes": 387222,
+      "sha256": "c6ab9d184292f9909753fd3a9e2fd1bf51baad5336c117824c90c66c49b9c039",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "social/github/avatar-circle-dark.svg",
-      "bytes": 155287,
-      "sha256": "d39fdb82a76d005a818381bfb320defdd6e162088a0ca7a7f776ebb4d17a7448"
+      "bytes": 158547,
+      "sha256": "4c308ede412cc0938e7a4795f9d3e9f4d84203d0bc9dd0eb537050b6b955768e"
     },
     {
       "path": "social/github/avatar-circle-light.png",
-      "bytes": 401844,
-      "sha256": "f54304ec86c1811dbdfbb6f90747c2f5a2ad02900a1b48606ed0608d17aa72b0",
+      "bytes": 406584,
+      "sha256": "439e5224bfeeade77e387352a264599760dc88c1f284adadd19edf0465a767e7",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "social/github/avatar-circle-light.svg",
-      "bytes": 155287,
-      "sha256": "933da51bd7212c6eab17b05af4e638e669f46e43c13d057e3e5f90e71827fa7f"
+      "bytes": 158547,
+      "sha256": "a5962ffa6a85c9a7003c6833781f319efbf2d34982a3c6c9e84a0d63b5c38a5f"
     },
     {
       "path": "social/github/avatar-square-dark.png",
-      "bytes": 314607,
-      "sha256": "0c53c0a8a8cbc10b863e6e7750cb305c2d16b91ae831a9eeb292aa8418269a34",
+      "bytes": 319207,
+      "sha256": "38dfbe3551e5037fc68a8d0d4c9e118e21573413c393d65f279d4a22e3ee8eaa",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "social/github/avatar-square-dark.svg",
-      "bytes": 155280,
-      "sha256": "e5cb855f34f1f7145ce0767672334b14be34168b8bd8ea4af1408df624b3f101"
+      "bytes": 158540,
+      "sha256": "870dba55f93007db7ee6d3abf87f8ba01652277af09979ecb3575cfcb7213d17"
     },
     {
       "path": "social/github/avatar-square-light.png",
-      "bytes": 336277,
-      "sha256": "8ed4cd1dc80367b98a6474895a70b0488049306c734c5dcfe5575ca10c7e1c96",
+      "bytes": 341095,
+      "sha256": "0b45894109cb4d773c4ea48357cc5d11093a471e6e7b88e538577adab799cc67",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "social/github/avatar-square-light.svg",
-      "bytes": 155280,
-      "sha256": "a8f50066bdd86950a886d71610a57e8864bacaf90075ee4c238e79249ed8bdf9"
+      "bytes": 158540,
+      "sha256": "46c490c8926aa5670708fafe5decc5bc0d099144d64a7f9e534669f45c8ea1ca"
     },
     {
       "path": "social/github/repository-preview-dark.png",
-      "bytes": 177067,
-      "sha256": "4da5797cd2d041f61255fa88e9c4a9323d65c4fde87623577e0b0e0366f677e4",
+      "bytes": 176217,
+      "sha256": "3327c090b01ba24d462c78f9b9eb8a9a5298cd59ce9d4e1a073ad06c719ad421",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "social/github/repository-preview-dark.svg",
-      "bytes": 356268,
-      "sha256": "6110490adb4083b3c4dafeb0fdb184c4216caccf6ba807e9499eafd0e324e67b"
+      "bytes": 350855,
+      "sha256": "3d30bfc97411d80dd2ad1175756ee9d4f96acda31fe86add4ccf6eb34ce12bcf"
     },
     {
       "path": "social/github/repository-preview-light.png",
-      "bytes": 188683,
-      "sha256": "a0879fc9b3772f4e083ce4b652f7e4bd570f7c2da40d80265fe5b660bd288d8a",
+      "bytes": 188001,
+      "sha256": "d3534e5d8ba677487d2e476ed5b01d82bd0cc05d9be4f99ad4f83c944ec6423f",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "social/github/repository-preview-light.svg",
-      "bytes": 356268,
-      "sha256": "8956fa6d6f35c8373829c9b0701a9ca029166ae87f1add6bbdf790973138f305"
+      "bytes": 350855,
+      "sha256": "7441d140bf39b18d592b0210a09958932f734719e1d9e2a68126f3f66b79ce58"
     },
     {
       "path": "social/instagram/avatar-circle-dark.png",
-      "bytes": 265159,
-      "sha256": "76aeb5705383a6ec827e70fb9866b64b7798b22ab41fd68118073cff7b7e27f0",
+      "bytes": 273883,
+      "sha256": "2f63087db59c8bd65b7cafdd8a68e8f3d2211d25f5d906ea6195dff3f221ce4d",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/instagram/avatar-circle-dark.svg",
-      "bytes": 155276,
-      "sha256": "bb25c01cc9386487d2e2d8a8f09863cb220ea6cd252040e25c2f587799ff9bff"
+      "bytes": 158536,
+      "sha256": "acf7c5eb2eb02b2f86285f79a968719f7a4e1c1d0a50ba3f760f03f2f4b51217"
     },
     {
       "path": "social/instagram/avatar-circle-light.png",
-      "bytes": 288321,
-      "sha256": "d1785a9fd43fc0434d14793ba73d44b2ecbddb1738dc7e420107156347d9f9c2",
+      "bytes": 296409,
+      "sha256": "abefdeb713d21fe2effae4ea3abafed681dc0660059c9e7382aa9c338e6b0a16",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/instagram/avatar-circle-light.svg",
-      "bytes": 155276,
-      "sha256": "3afa1f0150adb81f70c3897dbe70d3a5b756a326aedd5f0d2f3086a2977a597d"
+      "bytes": 158536,
+      "sha256": "05e3dd706224935ab6d451406bc410dc1a21b537d135afb4a94dd5c4845a61b5"
     },
     {
       "path": "social/instagram/avatar-square-dark.png",
-      "bytes": 211957,
-      "sha256": "17e9bfe17effcd716de116a7a70310c76c9fced556f16014859edcb0af44d293",
+      "bytes": 219381,
+      "sha256": "0d0509473f037447237010eebc0ba88b196b0ba58969d9b8507b0c3c15a460dd",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/instagram/avatar-square-dark.svg",
-      "bytes": 155269,
-      "sha256": "f754c7d00c0143f24f7cf45dc83f791e89040a0e8f87dc573b0a6e9b54166f9a"
+      "bytes": 158529,
+      "sha256": "acbb876e73c5bd33492d28000867030bf3b5105926dd5450379795c01869e72c"
     },
     {
       "path": "social/instagram/avatar-square-light.png",
-      "bytes": 237276,
-      "sha256": "8cbd00ec1f282ac5b5cf5ae1088bd2a55345e61bdda6d9dc34f94f5a83d5c246",
+      "bytes": 244077,
+      "sha256": "53bdac440180912674b9d717766c90b0c82a5935f3fea472d4649a571b44d504",
       "width": 1080,
       "height": 1080,
       "frames": 1
     },
     {
       "path": "social/instagram/avatar-square-light.svg",
-      "bytes": 155269,
-      "sha256": "f41864ee7097795685a5bb8794fffdb02afd507bf69d457424e17361ee514cd8"
+      "bytes": 158529,
+      "sha256": "c9429a1b3fc43d4ef6e6c5d2a4f2f6abef99d86e2a204095a244815e6439fddd"
     },
     {
       "path": "social/linkedin/avatar-circle-dark.png",
-      "bytes": 39300,
-      "sha256": "724631bf18801e611ec7b34a41e1c9bfa752074c5e9945d293a4933403eae139",
+      "bytes": 39554,
+      "sha256": "d8baaca4d2d7f22c80d00db523178b7ba593bb1bfaa5bd8b5fc9de184a85c4f0",
       "width": 300,
       "height": 300,
       "frames": 1
     },
     {
       "path": "social/linkedin/avatar-circle-dark.svg",
-      "bytes": 155269,
-      "sha256": "5bf87e209b94474392ae9ef254e1271db9bd83b0cfc2874faf33c655d174ce0b"
+      "bytes": 158529,
+      "sha256": "c8fbbd395f2bee409080f03e34b17af1046bba031dd7cc560bcb626320aa01e6"
     },
     {
       "path": "social/linkedin/avatar-circle-light.png",
-      "bytes": 41758,
-      "sha256": "bb06c52c38759cf44798aa493a7307d46f41291812450adb1296bf28404358e3",
+      "bytes": 41972,
+      "sha256": "61333e9815deea4aa57891f711ead4822d84118c62e020c3d86e4319fd4144aa",
       "width": 300,
       "height": 300,
       "frames": 1
     },
     {
       "path": "social/linkedin/avatar-circle-light.svg",
-      "bytes": 155269,
-      "sha256": "24383082acdc69624347e41a66594590b17f779c3a13dc3e28b996813c6d7127"
+      "bytes": 158529,
+      "sha256": "b75f7c8e4bc558a0631a53e5781b2d2354d6005caa02225039ce975637b7cfdc"
     },
     {
       "path": "social/linkedin/avatar-square-dark.png",
-      "bytes": 29245,
-      "sha256": "b6e6a53dde0b9761123c4300f8bcb477a6efb1a7f3cc68e9dc18e738c4df2504",
+      "bytes": 29510,
+      "sha256": "62d8bcd7a22b689fd5df6ff4e9c173fb64f99e45769d460285f416de784d07f8",
       "width": 300,
       "height": 300,
       "frames": 1
     },
     {
       "path": "social/linkedin/avatar-square-dark.svg",
-      "bytes": 155260,
-      "sha256": "8969dab9f23be49d3d74d0f5c172460fd80c4d6a803c48aacade1717a40741df"
+      "bytes": 158520,
+      "sha256": "f2e3a7604c2b37d96d216c9cd0440313afc4baed48c06d81a7719de14ef68392"
     },
     {
       "path": "social/linkedin/avatar-square-light.png",
-      "bytes": 32474,
-      "sha256": "d4cc08381f89606e18cac5acd42b8a5b6a9b2cb86bed9cddf6af306ebd64a189",
+      "bytes": 32567,
+      "sha256": "d32ad29438386c0e005450e1f4b92a142edc872c43ae0fd0d7d4af49c456dc0a",
       "width": 300,
       "height": 300,
       "frames": 1
     },
     {
       "path": "social/linkedin/avatar-square-light.svg",
-      "bytes": 155260,
-      "sha256": "e556593225245abd69b03b048462e208dd4c1f0d88f6ede2604413cb15aa8092"
+      "bytes": 158520,
+      "sha256": "026bf977de40347febca7feccf45b90c02ff245b3bedb9dffc64a6f273732077"
     },
     {
       "path": "social/linkedin/company-cover-dark.png",
-      "bytes": 39671,
-      "sha256": "eb5f233d34fd460034ef904f7b1315e7b160f14d48335622d7c06583e760b5d4",
+      "bytes": 36375,
+      "sha256": "57226f09df17a82fcb29938cf4ae0588f6f429d502e9440f82602ded54832667",
       "width": 1128,
       "height": 191,
       "frames": 1
     },
     {
       "path": "social/linkedin/company-cover-dark.svg",
-      "bytes": 346568,
-      "sha256": "df47dce8c4fe5d616b6dc9ac4b5053684e7f206b252f85226f5d3098d6046e54"
+      "bytes": 341528,
+      "sha256": "9ee5c91d745c921c8548d60a9c777631b752e11fc9d7d228dc3221dbfce516ae"
     },
     {
       "path": "social/linkedin/company-cover-light.png",
-      "bytes": 39894,
-      "sha256": "6cce84efe256152502685d2435f92725df315c464eb149794c2eef23dc265dbf",
+      "bytes": 36114,
+      "sha256": "7ac40c79454a6480da4f0eb099b5d559c9494f43f1575a172613d440a702c5f8",
       "width": 1128,
       "height": 191,
       "frames": 1
     },
     {
       "path": "social/linkedin/company-cover-light.svg",
-      "bytes": 346568,
-      "sha256": "b523ea3caa01a05f9dd460b54299863a5cd6d1e668274981e6ed083547c6f25c"
+      "bytes": 341528,
+      "sha256": "c34d86eb19d6e88cb7371b5a9296be57056174948077ae0b11df4c6fa60f6a89"
     },
     {
       "path": "social/linkedin/personal-cover-dark.png",
-      "bytes": 107938,
-      "sha256": "04624afb3fcecd6b8b43e66b6bd4a245dca0e1d46699968b8038282894ab622a",
+      "bytes": 104880,
+      "sha256": "b312592be6ef621b023e206939ba5158fc192eff2dfaf40acc9179cb443c75a8",
       "width": 1584,
       "height": 396,
       "frames": 1
     },
     {
       "path": "social/linkedin/personal-cover-dark.svg",
-      "bytes": 356299,
-      "sha256": "8c4c63042b7f5c52d4e1ad5667b5763bf157e7503bd5f39377c49037d09618b2"
+      "bytes": 350969,
+      "sha256": "1d0258ffd97cd6419fff77711abc701bc8f8805064ea721a8f299995300eeef8"
     },
     {
       "path": "social/linkedin/personal-cover-light.png",
-      "bytes": 112300,
-      "sha256": "702c96064447f4b4ee6b2cbcdf2b7329ee383de56068478db92c38c29c822e69",
+      "bytes": 108733,
+      "sha256": "98a3c6dbef32bbcd1b479446f74a1df420011701ef738968279b170c05934cbd",
       "width": 1584,
       "height": 396,
       "frames": 1
     },
     {
       "path": "social/linkedin/personal-cover-light.svg",
-      "bytes": 356299,
-      "sha256": "65e987ae1919a11264c7d70c161b2b10e93ce5aa11d68053d454ecb2aaa00fe5"
+      "bytes": 350969,
+      "sha256": "39f4abeead2a43c7c375a5dc1a2cc41870a4e4cff9120e16e93b0ea8fca1f4fb"
     },
     {
       "path": "social/x/avatar-circle-dark.png",
-      "bytes": 60178,
-      "sha256": "04b71affd301fa36b7ff61c8805cb6bd60e811a6da9920d5025e5c394f87d966",
+      "bytes": 60736,
+      "sha256": "6022d763e89c3ad2e2985429eb08881ae3eaabef3c00404a4162e5db59574bc1",
       "width": 400,
       "height": 400,
       "frames": 1
     },
     {
       "path": "social/x/avatar-circle-dark.svg",
-      "bytes": 155277,
-      "sha256": "84610a9dea8c8ecd4b9fcf9836aa10bfb0051a1bb03fe4761427456a284f8d6f"
+      "bytes": 158537,
+      "sha256": "abb4ab599f5b3bbe01e30232b2db44aea0cfeb3c3bd17be5433b4138ee621b20"
     },
     {
       "path": "social/x/avatar-circle-light.png",
-      "bytes": 63145,
-      "sha256": "0069618e106be8dc20cef960ccfe86ecd21239560343d554fd51dc7672d420ab",
+      "bytes": 63736,
+      "sha256": "81a0d1891d4c2551cfb1ba572e61ed0d0b4467b6cb32c100fbf922a8d7cd3500",
       "width": 400,
       "height": 400,
       "frames": 1
     },
     {
       "path": "social/x/avatar-circle-light.svg",
-      "bytes": 155277,
-      "sha256": "3a55e9690f3482f7fb7624d36f35ddb5e1996f09269e28801b456abae58a3729"
+      "bytes": 158537,
+      "sha256": "885eec920e871454fec59ecddff65c3b4475e444f9198c525489b2c34db4f3b7"
     },
     {
       "path": "social/x/avatar-square-dark.png",
-      "bytes": 45798,
-      "sha256": "d94d4d6bc2f200a3a9b2e4f1291c1d02eec9e3a0c6ffe9581357ef5d591cd1fa",
+      "bytes": 46415,
+      "sha256": "051dd0de85dfe5e6476c82afa7429883fa3fcb34a5cec81a7c632071a5ebe802",
       "width": 400,
       "height": 400,
       "frames": 1
     },
     {
       "path": "social/x/avatar-square-dark.svg",
-      "bytes": 155268,
-      "sha256": "421e899086969c8d9606f8926ef9d57ee3fbfe248f4356e13025185499c78749"
+      "bytes": 158528,
+      "sha256": "673e74656ed5b4b4307b8e367dde3d2e6c817a7357965f62f34347174c3d728b"
     },
     {
       "path": "social/x/avatar-square-light.png",
-      "bytes": 49601,
-      "sha256": "7b21d42bcd0797b0e6a13f4d34ba88360f1e4cfa31d0ea6779d0f4c5a29f86b7",
+      "bytes": 50331,
+      "sha256": "f803bf4340597e7ba4ed91698f503257ab6052dda0ecaf9760929a7162886047",
       "width": 400,
       "height": 400,
       "frames": 1
     },
     {
       "path": "social/x/avatar-square-light.svg",
-      "bytes": 155268,
-      "sha256": "30eb8bc8ae68a71ee3a3209884f08872265535e514ee477029935a3387d677c7"
+      "bytes": 158528,
+      "sha256": "db708b99ad68a470adced58e6338cc39add9a9c62f47275fc116a8bbb7189581"
     },
     {
       "path": "social/x/header-dark.png",
-      "bytes": 144933,
-      "sha256": "e6d69f76993e4681de687ce9e50a4397d128adcbc4f45717c6eaa86f8caa2ef3",
+      "bytes": 139664,
+      "sha256": "232a548145b89e3695e3351158fff97457513e634ee421492f090ae33a7f93f0",
       "width": 1500,
       "height": 500,
       "frames": 1
     },
     {
       "path": "social/x/header-dark.svg",
-      "bytes": 356209,
-      "sha256": "b8fe5fb44bd15512efa4a28993cc2b6a08d50e0d8e33d728199b1a48860eb055"
+      "bytes": 350858,
+      "sha256": "0b362da50e0645dd3e21e1d430e71da4361bf37a83da05bbb3c2b11a67c54952"
     },
     {
       "path": "social/x/header-light.png",
-      "bytes": 153111,
-      "sha256": "f1b70252390012b7d6c3f9cdbae4e8ced7c280eb7eba94ee1eb679799a22c671",
+      "bytes": 147409,
+      "sha256": "71c60a0655f2b6352afbda27c7dd3cf14933fb385d06dd346fcf5f6bb92ff9ad",
       "width": 1500,
       "height": 500,
       "frames": 1
     },
     {
       "path": "social/x/header-light.svg",
-      "bytes": 356209,
-      "sha256": "ae3fd8dd2b0ab5f55a3c0a1ccabd0ee392c5a9f2982d07aaca15f7953b811d92"
+      "bytes": 350858,
+      "sha256": "e69ae87ab34f2a9365505bbacfc938ffefa1d6711cbb12d4a1c8c13719062db5"
     },
     {
       "path": "social/youtube/avatar-circle-dark.png",
-      "bytes": 171293,
-      "sha256": "19760e5ce3fd7d41a69d2e366d5bab06141b318876261539f9575bd2c10ee340",
+      "bytes": 175502,
+      "sha256": "d902e93e17c27432b831f6c42c07111ddcac6769c78e7517c80185c82cd6b49c",
       "width": 800,
       "height": 800,
       "frames": 1
     },
     {
       "path": "social/youtube/avatar-circle-dark.svg",
-      "bytes": 155284,
-      "sha256": "5006e9cf3467454dfb5d695bd0e4579cd525f9c5268750b144748ae6875a12b7"
+      "bytes": 158544,
+      "sha256": "1713188d25cbae081cb58ff9bbdb6c6aaf648ce1f3903feb05c4a501966d1aea"
     },
     {
       "path": "social/youtube/avatar-circle-light.png",
-      "bytes": 185894,
-      "sha256": "d374fa9cb73851e815b1e5aaede32091d62b4172b4fe7e90438030585d9ae1b9",
+      "bytes": 190031,
+      "sha256": "dee635084960bcdfd34fd1054dec405bfe3b72171732f5fba4a03b4e578b2143",
       "width": 800,
       "height": 800,
       "frames": 1
     },
     {
       "path": "social/youtube/avatar-circle-light.svg",
-      "bytes": 155284,
-      "sha256": "0bdc7f9056ad04319699a52448eed900c3047924f8cf8c22f8f241d8acb220aa"
+      "bytes": 158544,
+      "sha256": "ef49a20c82d3215efcd8ae4a8ec8670d0384b9c4ba9d7aff36afb06778a8aeb2"
     },
     {
       "path": "social/youtube/avatar-square-dark.png",
-      "bytes": 136320,
-      "sha256": "9b19e5b3d04a9ab53aed3ea9f8f4ba4d83b07298e2b968f1c4642b32822899d1",
+      "bytes": 139904,
+      "sha256": "bc1c7fc9570745b41ca2fae5ae2808e0764aab3b9b3463d963a08edd84119cf9",
       "width": 800,
       "height": 800,
       "frames": 1
     },
     {
       "path": "social/youtube/avatar-square-dark.svg",
-      "bytes": 155275,
-      "sha256": "fc6bb6707904b8160e1eb46b90f562f3eb7a5e4bb9b41a9d60113ee4ab746f7f"
+      "bytes": 158535,
+      "sha256": "6b4892392a6fbde446658b316d0adc1ee4f85bacd813d3d587c852747596907a"
     },
     {
       "path": "social/youtube/avatar-square-light.png",
-      "bytes": 150994,
-      "sha256": "f49763d46e2f8542413b5d30152e92b0032012f98593d591a0afc39be29660ed",
+      "bytes": 154041,
+      "sha256": "7e5ec51f2bdc9852c4334ed9d2137f6dbbcaa631e027b1ba1a923586a147e672",
       "width": 800,
       "height": 800,
       "frames": 1
     },
     {
       "path": "social/youtube/avatar-square-light.svg",
-      "bytes": 155275,
-      "sha256": "82f9200a20f590b81429d3a3113ab107133913e542dfd4ebf4beb870cbc33029"
+      "bytes": 158535,
+      "sha256": "4dd86949897048a1414bc937bd7095316e648690562fa4d728b3ac402f89f7d2"
     },
     {
       "path": "social/youtube/channel-banner-dark.png",
-      "bytes": 79373,
-      "sha256": "af5e9406dfecc1611f9933513c4fe4fa6e0573d3361ea0b267771d2f8bbe4c62",
+      "bytes": 89767,
+      "sha256": "826d51ce02918a944b508febb1f1b449f58de598d2b949eae98fe645f8ff55cc",
       "width": 2048,
       "height": 1152,
       "frames": 1
     },
     {
       "path": "social/youtube/channel-banner-dark.svg",
-      "bytes": 338286,
-      "sha256": "21777a7af721b6892c4203a99b2d0bdd5ab49d44a90560504e3d06963e05f87d"
+      "bytes": 353984,
+      "sha256": "8159459fbb49b3740be6acd1a7dc8469ea8891a8452cea49ee7a682b72fc399d"
     },
     {
       "path": "social/youtube/channel-banner-light.png",
-      "bytes": 80043,
-      "sha256": "a79caa7299df8b9a46ba533620b165d7af99627b2f58ea18ed023739b88a3470",
+      "bytes": 89093,
+      "sha256": "99d623e77a109c087edde1f70f1dcfa6297cc7b8bae1bc7184f166a6dcdee452",
       "width": 2048,
       "height": 1152,
       "frames": 1
     },
     {
       "path": "social/youtube/channel-banner-light.svg",
-      "bytes": 338286,
-      "sha256": "504041676db129c43d01e019d0cd103434485ce0c9b2881ad9a1a0e350458116"
+      "bytes": 353984,
+      "sha256": "8f835c475cc8537449ffbe4e84ae040a82cfd772ec4afe25e5d85a3751ab16d2"
     },
     {
       "path": "supporting/jive-club/avatar-circle-dark.png",
-      "bytes": 244112,
-      "sha256": "2f0495ab17c4fefffcbd104b58baa27fa71f6b62db447223ae78fa50e71b379c",
+      "bytes": 267756,
+      "sha256": "39d7a5b1d87d0b073f91261da5ba5657912da6e5efdc3924179b993eab76f048",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/avatar-circle-light.png",
-      "bytes": 262113,
-      "sha256": "3687ef3d16a07f8b556d4aea5a6ea4b46cf035db3f83abe42da1991b71d16fab",
+      "bytes": 286740,
+      "sha256": "e02ff13d92633889eb2ef831f05c20f072d7843522d2cd5d1c48c8243d989cca",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/avatar-square-dark.png",
-      "bytes": 194429,
-      "sha256": "5f84b3a43c5c9dc241bcc7ddad631ca2f96147bdf1b75233a50ff67b70853fbc",
+      "bytes": 216003,
+      "sha256": "9a70e48b2b4e3ef613a92b77e08e128803153a1ed794e5db8427c5d59eada9d4",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/avatar-square-light.png",
-      "bytes": 214900,
-      "sha256": "9c02a8850286589c4a8a0765ef5f5f1856b28e49ee1c0115743a1aed89c22766",
+      "bytes": 237109,
+      "sha256": "bc1540676b8a54e855d8e1169d4e27040e80df92663029eee77cbce134e8e52b",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/repository-preview-dark.png",
-      "bytes": 135418,
-      "sha256": "86f006a92bc83cd51ea55d3fb6e33ee8a3f1c3eb7883b80407c05d6f47dbc7c3",
+      "bytes": 144289,
+      "sha256": "71f96ecf4d18b144173affbb6dda55a746e552325b1dce42dee4150887b0bf5e",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/repository-preview-light.png",
-      "bytes": 148833,
-      "sha256": "d7c117568e7f168c2fb0f9009465e7e2b2987b5ad6cfaee42ff94f68cbb89d60",
+      "bytes": 156251,
+      "sha256": "782103108d666485479255aeada874e2cadfecd591e62bce4b5efed583ec9c2b",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/jive-club/sticker.png",
-      "bytes": 101636,
-      "sha256": "ac6c62a2a5609925c78d89aceab65e5bdbc5631b962547af413344a5825d613c",
+      "bytes": 111031,
+      "sha256": "e7b09b4921142ca6621d8db91167f4fa0ec3bb7d79a8046e0621407256555c03",
       "width": 512,
       "height": 512,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/avatar-circle-dark.png",
-      "bytes": 490459,
-      "sha256": "c5361657fe63de64c86b10e0747b0278bfcaf235fa839b61b1d3a23564df42c4",
+      "bytes": 451206,
+      "sha256": "bb87484bb8c8773a0315570de1a132aec1c99145fb6b0bfd89a772c44f67c5a1",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/avatar-circle-light.png",
-      "bytes": 492914,
-      "sha256": "c8b440cc13165a66ecddf953427533243adb2b1a522f2ac4cb045feb84622e8c",
+      "bytes": 456110,
+      "sha256": "cf097ebeff7bdc7d6d6b9edef29680adf5b6bce45aa3e586fb3097260e831fde",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/avatar-square-dark.png",
-      "bytes": 415077,
-      "sha256": "f3d806fbaba6f871ba3a013440551d2ffdecf7f380a72fb4886ffabb4c5eecf7",
+      "bytes": 378862,
+      "sha256": "6aadbb9d7243d0bc9b0f9cfaff691b254d730a46320834bea972ad857b3623af",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/avatar-square-light.png",
-      "bytes": 416146,
-      "sha256": "2514a365c60178d63c077d182b1e2916e732bca21431db8affbe2df567d42d2c",
+      "bytes": 385661,
+      "sha256": "e96f89c7c8da430888f93dd96f3db013ff8cefa68e48be93771cbb33ac209f2d",
       "width": 1000,
       "height": 1000,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/repository-preview-dark.png",
-      "bytes": 213646,
-      "sha256": "346ac6a862a05a02072884eb860abe67522fa63d3a17456ede33cbb7312da1b3",
+      "bytes": 195008,
+      "sha256": "70f18b2bab5aea169f7425a364cffe1f82798f7e8f23fb3ae6e82185f0bdbc4e",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/repository-preview-light.png",
-      "bytes": 213252,
-      "sha256": "faf6fd7b8f7808adf6a60b88a6ab9a4883bb3d9ce237bedb8cba21ffd2e8bcce",
+      "bytes": 197354,
+      "sha256": "70b31c5190b8df5fa68b95e9b1570ad9e132347fc4b38b8066afc8df9dc72ba5",
       "width": 1280,
       "height": 640,
       "frames": 1
     },
     {
       "path": "supporting/soft-shuffle/sticker.png",
-      "bytes": 180030,
-      "sha256": "7c9cfffc62b315e696c2922367d5eb07b3a47d989bfaebec0b67509f59923cea",
+      "bytes": 170642,
+      "sha256": "9dcd243affb05be9d33e199697e5ba5c11bc43925da41436f91f29e6000b1aeb",
       "width": 512,
       "height": 512,
       "frames": 1
@@ -1633,16 +1633,21 @@
     },
     {
       "path": "vive-brand-board.png",
-      "bytes": 170952,
-      "sha256": "71f53bbbb65a12bba666eac3d41997a758437461b4647e0df7c4493d701b61d1",
+      "bytes": 173427,
+      "sha256": "d192a6ce7d7fbd9699eae115168ef2a30378da93016ed4d71807b47ca4d899ce",
       "width": 1600,
       "height": 1100,
       "frames": 1
     },
     {
       "path": "vive-brand-board.svg",
-      "bytes": 392675,
-      "sha256": "5d4f6216c39f04c29bca1124fc26069eb0a8a26c30aad4baa624f513fe66bd5b"
+      "bytes": 403665,
+      "sha256": "4344de0756d215f37851945af7a6f36bd888ee574e631382264dab0cb1ca11e4"
+    },
+    {
+      "path": "voice.json",
+      "bytes": 625,
+      "sha256": "495ce98745609f19815de4e4e8f79949086db207281c8ff5107a2bead250202f"
     }
   ],
   "source": "Approved Golden Swing raster identity; hybrid SVG lockups with outlined lettering; native vector mini-icons; browser-composed GitHub assets",
