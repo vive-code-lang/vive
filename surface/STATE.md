@@ -43,8 +43,9 @@ The query replay passes, and explicit binding checks reject paired/alternative-
 origin dependencies while `core-api` preserves them for inspection.
 
 The paired reference is D29/C28, preserving D28's reviewed source pin, 261 source
-entries and 69 fixtures. Finish reader/site checks and publish with a verified
-board receipt, then release the paired files and continue the next slice.
+entries and 69 fixtures. Sixteen Chromium reader cases and 209 atlas pages /
+35,984 local links pass. Publish with a verified board receipt, then release the
+paired files and continue the next slice.
 Latest previously published Surface checkpoint: `4ffbf72`. Later Core pushes must
 retain their own source/tool attribution; do not relabel this execution cohort.
 

@@ -292,7 +292,7 @@
       "surface/tests/resources/nested/",
       "Paired specifications and Surface resource-obligation plan"
     ],
-    "step": "Publish the qualified two-owner slice; continue nested-transition holdouts and compact resource authoring evaluation",
+    "step": "Publish D29/C28 and release paired files; continue nested-transition and compact authoring work",
     "published_checkpoint": "4ffbf72",
     "core_tools_built_from": "6853363f7002855defc86edb9eb5cbccea282990",
     "verified_this_checkpoint": [
@@ -300,10 +300,10 @@
       "Clang and GCC each: 84 Reference /252 native base observations; 12 Reference /36 native later join holdouts; 12 source and four foreign-grant refusals per run; admitted same-nominal wrong-owner control",
       "Fresh Clang older helper 26/78, loop 40/120 and commit-ticket 40/120 Reference/native observations; original expectations preserved",
       "Query replay: four views, two holdouts, four refusals and four mutations; actual paired metadata remains visible without Surface lowering",
-      "D29/C28 paired checks; all 261 source entries and 69 fixtures preserved; browser/site checks pending before publication"
+      "D29/C28 paired checks, 261 reviewed sources and 69 retained fixtures; 16 Chromium reader cases; 209 atlas pages and 35984 local links"
     ],
     "remaining": [
-      "Complete reader/site checks, fetch/reconcile main and publish focused commits with verified board receipt",
+      "Push focused commits and confirm board receipt; release paired files and continue",
       "Qualify nested owner transitions and additional arm-order/continuation holdouts before broader authoring changes",
       "Compare compact resource policy authoring against independent equivalent Core; preserve all causes and the minimum 2x whole-agent target"
     ],
@@ -315,7 +315,8 @@
       "f03bcca",
       "c21cbb8"
     ],
-    "qualified_surface_source": "ee779cedb1f24b7bd4a73c26582d755c009b1e27"
+    "qualified_surface_source": "ee779cedb1f24b7bd4a73c26582d755c009b1e27",
+    "later_upstream_review": "Merged 484ff14: narrow-mask byte-store optimization does not apply to this word-call corpus; heap guards and bootstrap clients are outside its imported provider graph. Native evidence remains pinned to tools built at 6853363; no later-tool execution is claimed."
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
