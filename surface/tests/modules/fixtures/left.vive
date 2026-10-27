@@ -1,0 +1,8 @@
+module left;
+import units as u;
+step(n:u.N) -> u.N { return n + 1; }
+pub forward(n:u.N) -> Result[u.N,u.E] { return u.bump(n); }
+pub adjust(n:u.N) -> Result[u.N,u.E] {
+    if n == 7 { return Err(0); }
+    return Ok(step(n));
+}

@@ -1,0 +1,82 @@
+{
+  "status": "frozen-before-implementation",
+  "cases": [
+    {
+      "id": "missing-module",
+      "source": "module entry; import absent; pub domain N=0..1; pub run(n:N)->N{return n;}",
+      "diagnostic": "S_IMPORT",
+      "files": {}
+    },
+    {
+      "id": "duplicate-qualifier",
+      "source": "module entry; import units; import other as units; pub run(n:units.N)->units.N{return n;}",
+      "diagnostic": "S_IMPORT",
+      "files": {}
+    },
+    {
+      "id": "private-function",
+      "source": "module entry; import units as u; pub run(n:u.N)->u.N{return u.step(n);}",
+      "diagnostic": "S_VISIBILITY",
+      "files": {}
+    },
+    {
+      "id": "private-domain",
+      "source": "module entry; import units as u; pub run(n:u.Small)->u.Small{return n;}",
+      "diagnostic": "S_VISIBILITY",
+      "files": {}
+    },
+    {
+      "id": "equal-range-is-not-identity",
+      "source": "module entry; import units as u; import other; pub run(n:other.N)->Result[u.N,u.E]{return u.bump(n);}",
+      "diagnostic": "S_TYPE",
+      "files": {}
+    },
+    {
+      "id": "declared-module-mismatch",
+      "source": "module entry; import units; pub run(n:units.N)->units.N{return n;}",
+      "diagnostic": "S_IMPORT",
+      "files": {
+        "units.vive": "module different; pub domain N=0..7;"
+      }
+    },
+    {
+      "id": "closed-public-signature",
+      "source": "module entry; import units; pub run(n:units.N)->units.N{return units.bad(n);}",
+      "diagnostic": "S_SIGNATURE",
+      "files": {
+        "units.vive": "module units; pub domain N=0..7; pub bad(n)->N{return n;}"
+      }
+    },
+    {
+      "id": "private-type-in-export",
+      "source": "module entry; import units; pub domain N=0..7; pub run(n:N)->N{return n;}",
+      "diagnostic": "S_VISIBILITY",
+      "files": {
+        "units.vive": "module units; domain Hidden=0..7; pub leak(n:Hidden)->Hidden{return n;}"
+      }
+    },
+    {
+      "id": "cycle",
+      "source": "module entry; import a; pub domain N=0..1; pub run(n:N)->N{return n;}",
+      "diagnostic": "S_IMPORT",
+      "files": {
+        "a.vive": "module a; import b; pub domain A=0..1;",
+        "b.vive": "module b; import a; pub domain B=0..1;"
+      }
+    },
+    {
+      "id": "late-import",
+      "source": "module entry; pub domain N=0..7; import units; pub run(n:N)->N{return n;}",
+      "diagnostic": "S_IMPORT",
+      "files": {}
+    },
+    {
+      "id": "unused-invalid-helper",
+      "source": "module entry; import units; pub domain N=0..7; pub run(n:N)->N{return n;}",
+      "diagnostic": "S_TYPE",
+      "files": {
+        "units.vive": "module units; pub domain N=0..7; domain E=0..1; unused(n:N)->E{return n;}"
+      }
+    }
+  ]
+}

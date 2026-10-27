@@ -1,0 +1,8 @@
+module other;
+pub domain N = 0..7;
+pub domain E = 0..1;
+step(n:N) -> N { return n + 2; }
+pub bump(n:N) -> Result[N,E] {
+    if n >= 6 { return Err(1); }
+    return Ok(step(n));
+}

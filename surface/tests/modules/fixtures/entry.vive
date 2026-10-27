@@ -1,0 +1,20 @@
+module entry;
+import units as u;
+import units as again;
+import left;
+import right;
+import other;
+pub domain Wide = 0..15;
+pub run(n:u.N) -> Result[u.N,u.E] { return u.bump(n); }
+pub alias(n:u.N) -> Result[again.N,again.E] { return again.bump(n); }
+pub diamond(n:u.N) -> Result[u.N,u.E] {
+    if n == 0 { return left.forward(n); }
+    return right.forward(n);
+}
+pub twins(n:u.N) -> Result[u.N,u.E] {
+    if n < 4 { return left.adjust(n); }
+    return right.adjust(n);
+}
+pub converted(n:Wide) -> Result[u.N,u.E] { return u.bump(u.N(n)); }
+pub narrowed(n:u.N) -> Result[u.N,u.E] { return Ok(u.narrow(n)); }
+pub other_run(n:other.N) -> Result[other.N,other.E] { return other.bump(n); }
