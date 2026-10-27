@@ -1,0 +1,115 @@
+import ../../../tests/resources/nested/library.vive
+
+# Independent explicit client. Result tags follow the frozen Report declaration.
+# No provider behavior or expected result is encoded here.
+proc run in flow:word value:word tag?:word x?:word y?:word z?:word ok flow value tag x y z err flow value
+  locals kind:word outer:Lease inner:Lease opened:word second:word work:word inner_code:word outer_code:word inner_failed:word outer_failed:word inner_trap:word outer_trap:word
+  le flow 4 else failed
+  le value 63 else failed
+  call open_outer outer opened else no_outer
+  call open_inner inner second else no_inner
+  eq flow 0 -> operate precheck
+precheck:
+  eq flow 2 -> operate small
+small:
+  le value 3 else trap_both
+operate:
+  call read outer work -> work_ok work_error
+work_ok:
+  le work 63 else trap_both
+  set kind 0
+  jump close_inner
+work_error:
+  le work 63 else trap_both
+  set kind 1
+close_inner:
+  call finish inner inner_code -> inner_ok inner_error
+inner_ok:
+  eq inner_code 0 else trap_outer
+  set inner_failed 0
+  jump after_inner
+inner_error:
+  le inner_code 63 else trap_outer
+  set inner_failed 1
+after_inner:
+  eq flow 2 else close_outer
+  le value 3 else trap_outer
+close_outer:
+  call finish outer outer_code -> outer_ok outer_error
+outer_ok:
+  eq outer_code 0 else failed
+  set outer_failed 0
+  jump compose
+outer_error:
+  le outer_code 63 else failed
+  set outer_failed 1
+compose:
+  set x work
+  set y 0
+  set z 0
+  eq outer_failed 0 -> add_inner add_outer
+add_outer:
+  eq kind 0 -> only_outer work_outer
+only_outer:
+  set kind 2
+  set x outer_code
+  jump add_inner
+work_outer:
+  set kind 4
+  set y outer_code
+add_inner:
+  eq inner_failed 0 -> complete inner_cause
+inner_cause:
+  eq kind 0 -> only_inner prior_work
+only_inner:
+  set kind 3
+  set x inner_code
+  jump complete
+prior_work:
+  eq kind 1 -> work_inner prior_outer
+work_inner:
+  set kind 5
+  set y inner_code
+  jump complete
+prior_outer:
+  eq kind 2 -> both_closers all_causes
+both_closers:
+  set kind 6
+  set y inner_code
+  jump complete
+all_causes:
+  set kind 7
+  set z inner_code
+complete:
+  set tag kind
+  return ok
+no_outer:
+  le opened 63 else failed
+  set kind 8
+  set x opened
+  set y 0
+  set z 0
+  jump complete
+no_inner:
+  le second 63 else trap_outer
+  call finish outer outer_code -> open_only open_cleanup
+open_only:
+  eq outer_code 0 else failed
+  set kind 9
+  set y 0
+  jump open_report
+open_cleanup:
+  le outer_code 63 else failed
+  set kind 10
+  set y outer_code
+open_report:
+  set x second
+  set z 0
+  jump complete
+trap_both:
+  call finish inner inner_trap -> trap_outer trap_outer
+trap_outer:
+  call finish outer outer_trap -> failed failed
+failed:
+  return err
+end
