@@ -15,6 +15,13 @@ class WordCall:
     constants: tuple
 
 
+@dataclass(frozen=True)
+class OwnerCall(WordCall):
+    owner: str
+    nominal: str
+    mode: str
+
+
 class CoreLibrary:
     def __init__(self, path, interface, output_directory=None):
         self.path = Path(path).resolve(strict=True)
@@ -54,3 +61,30 @@ class CoreLibrary:
                         good[0]['name'] if good else None, bad[0]['name'] if bad else None,
                         tuple((f['entry'], f['ok'], f['err']) for f in formals),
                         tuple(None if group else constant for group, constant in zip((good, bad), singletons)))
+
+    def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
+        """One explicit opaque owner; ordinary exit masks are not effect facts."""
+        declaration = next((n for n in self.interface['nominals'] if n['name'] == nominal), None)
+        if declaration is None or declaration['hostOwned'] or declaration['constructible'] or declaration['params']:
+            raise ValueError(f'{nominal}: requires an opaque nongeneric ordinary Core nominal')
+        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
+        if proc is None:
+            raise ValueError(f'{name}: no public Core procedure with this name')
+        owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
+        ty = {'kind': 'nominal', 'name': nominal, 'arguments': []}
+        if len(owners) != 1 or owners[0]['ty'] != ty or owners[0]['loanFrom'] is not None:
+            raise ValueError(f'{name}: requires exactly one unborrowed {nominal} formal')
+        owner = owners[0]
+        expected = {'acquire': (False, True, False), 'edit': (True, True, True), 'take': (True, False, False)}[mode]
+        if tuple(owner[k] for k in ('entry', 'ok', 'err')) != expected:
+            raise ValueError(f'{name}: owner occupancy does not match {mode}')
+        if mode != 'acquire' and owner_input != owner['name']:
+            raise ValueError(f'{name}: owner input must name its exact Core formal')
+        # Reuse the word-only admission for the remaining scalar formals.
+        scalar = {**proc, 'formals': [f for f in proc['formals'] if f is not owner]}
+        view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
+        words = view.bind(name, [p for p in parameters if p != owner_input], singletons)
+        return OwnerCall(name, tuple(parameters), tuple(f['name'] for f in proc['formals']),
+                         words.success, words.error,
+                         tuple((f['entry'], f['ok'], f['err']) for f in proc['formals']),
+                         words.constants, owner['name'], nominal, mode)
