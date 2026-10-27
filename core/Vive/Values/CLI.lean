@@ -10,7 +10,7 @@ private def standalone (p : Checked) : Result String := do
     "  uint64_t result;\n  if (!vive_values_main(&result)) return 1;\n" ++
     "  printf(\"%\" PRIu64 \"\\n\", result);\n  return 0;\n}\n"
 
-def native (path : String) : IO UInt32 := withCheckedProgram path standalone
+def native (sources : SourceTexts) : IO UInt32 := withCheckedProgram sources standalone
 
 private def trustedModulePaths : List String → IO (List String)
   | [] => pure []
@@ -21,9 +21,9 @@ private def trustedModulePaths : List String → IO (List String)
 
 /-- Share source checking across exports. Specialization and foreign admission
     still run separately for each requested entry. -/
-def exporter (path : String) (flags : List String) : IO (String → String → Result String) := do
+def exporter (sources : SourceTexts) (flags : List String) : IO (String → String → Result String) := do
   let modules ← trustedModulePaths flags
-  let p ← IO.ofExcept <| check (← readProgram path)
+  let p ← IO.ofExcept <| parseProgram sources >>= check
   return fun proc symbol => emitExport p proc symbol modules
 
 end Vive.Values.CLI

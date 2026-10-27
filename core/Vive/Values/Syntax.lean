@@ -25,10 +25,6 @@ private def tokens (s : String) : List String := Id.run do
   if !word.isEmpty then words := words.push word
   return words.toList
 
-/-- Opt in only for an actual import line; comments and substrings do not count. -/
-def usesStorage (source : String) : Bool :=
-  (source.splitOn "\n").any (fun line => tokens line == ["import", "storage"])
-
 def problemAt (loc : String) (r : Result α) : Result α :=
   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
@@ -240,24 +236,30 @@ private def readAt (path : System.FilePath) (site : Option String) (action : IO 
   try action catch e =>
     throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
 
-private partial def load (path : System.FilePath) (seen : IO.Ref (List System.FilePath))
-    (site : Option String := none) : IO (List (System.FilePath × String)) := do
+/-- Source paths and texts in declaration order. -/
+abbrev SourceTexts := List (String × String)
+
+structure SourceInput where
+  texts : SourceTexts := []
+  usesStorage : Bool := false
+
+private partial def load (path : System.FilePath) (input : SourceInput)
+    (site : Option String := none) : IO SourceInput := do
   let path ← readAt path site (IO.FS.realPath path)
-  if (← seen.get).contains path then return []
-  seen.modify (path :: ·)
+  if (input.texts.lookup path.toString).isSome then return input
   let source ← readAt path site (IO.FS.readFile path)
-  let mut files := [(path, source)]
+  let mut input := { input with texts := (path.toString, source) :: input.texts }
   for (line, number) in (source.splitOn "\n").zipIdx 1 do
     if let ["import", dep] := tokens line then
-      if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
-        files := files ++ (← load ((path.parent.getD ".") / dep) seen (some s!"{path}:{number}"))
-  return files
+      if dep == "storage" then input := { input with usesStorage := true }
+      else if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
+        input ← load ((path.parent.getD ".") / dep) input (some s!"{path}:{number}")
+  return input
 
-/-- A client can acquire the storage package through any relative library import.
-    Classification does not parse unrelated Core dialects or execute their code. -/
-def usesStorageFile (path : System.FilePath) : IO Bool := do
-  let files ← load path (← IO.mkRef [])
-  return files.any (fun (_, source) => usesStorage source)
+/-- Read canonical source files in relative-import traversal order. -/
+def readInput (path : System.FilePath) : IO SourceInput := do
+  let input ← load path {}
+  return { input with texts := input.texts.reverse }
 
 private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
@@ -318,7 +320,7 @@ def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
 
 /-- Resolve linked source texts, including forward declarations. The source
     identity also determines authority to open a private record. -/
-def parseProgram (sources : List (String × String)) : Result Program := do
+def parseProgram (sources : SourceTexts) : Result Program := do
     let files ← sources.mapM fun (path, source) => parseFile path source
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
@@ -347,7 +349,6 @@ def parseProgram (sources : List (String × String)) : Result Program := do
 
 /-- Link each canonical file once, then resolve its declarations. -/
 def readProgram (path : System.FilePath) : IO Program := do
-  let sources ← load path (← IO.mkRef [])
-  IO.ofExcept <| parseProgram (sources.map fun (path, source) => (path.toString, source))
+  IO.ofExcept <| parseProgram (← readInput path).texts
 
 end Vive.Values

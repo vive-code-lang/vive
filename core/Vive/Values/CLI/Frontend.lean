@@ -3,8 +3,6 @@ import Vive.Values.Run
 
 namespace Vive.Values.CLI
 
-def usesFile (path : String) : IO Bool := usesStorageFile path
-
 private def splitRunArgs (args : List String) : Result (List String × List (String × Nat)) :=
   let rec split (positionals : List String) (limits : List (String × Nat)) :
       List String → Result (List String × List (String × Nat))
@@ -45,17 +43,16 @@ def checkMain (p : Checked) : Result Unit := do
   if entry.decl.args.any (·.live) then throw "executable main must take no input"
   discard <| entry.decl.wordEntryResult
 
-/-- Read and check the typed program before running a CLI command. -/
-def withCheckedProgram (path : String) (action : Checked → Result String) : IO UInt32 := do
+/-- Check the typed program before running a CLI command. -/
+def withCheckedProgram (sources : SourceTexts) (action : Checked → Result String) : IO UInt32 := do
   try
-    let source ← readProgram path
-    match check source >>= action with
+    match parseProgram sources >>= check >>= action with
     | .error err => IO.eprintln err; return (1 : UInt32)
     | .ok result => IO.println result; return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)
 
-def front (cmd path : String) (flags : List String) : IO UInt32 :=
-  withCheckedProgram path fun p => do
+def front (cmd : String) (sources : SourceTexts) (flags : List String) : IO UInt32 :=
+  withCheckedProgram sources fun p => do
     match cmd with
     | "check" => return s!"checked {p.procs.length} typed procedures"
     | "check-exe" => checkMain p; return "checked executable entry and exits"
