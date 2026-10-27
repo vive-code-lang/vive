@@ -1,5 +1,5 @@
-import Vive.HostLanguageWorker
-import Vive.HostLanguageIO
+import Vive.HostLanguage.Worker
+import Vive.HostLanguage.IO
 
 /-!
 The machine below is Language.step on the erased command procedures. The host

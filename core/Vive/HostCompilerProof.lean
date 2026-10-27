@@ -1,4 +1,4 @@
-import Vive.HostSchedules
+import Vive.HostLanguage.Schedules
 
 /-! The source checker validates a resource context at every command. Compilation
     turns each such context into a procedure entry, and each successful command
