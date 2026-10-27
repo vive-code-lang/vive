@@ -7,7 +7,7 @@ import Vive.Values.ByteRanges
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
-import Vive.Values.RemainingBounds
+import Vive.Values.RemainingPlan
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
