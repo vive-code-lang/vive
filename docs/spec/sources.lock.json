@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "09780e9c6eed3e48d77e61c908e5b72869180153",
+  "reviewed_commit": "2b98052010ceaf22573f4709eefd0fded2b18b48",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -307,5 +307,5 @@
       "path": "core/std/vector_into_iter.vive"
     }
   ],
-  "review_reason": "Reviewed the combined typed-storage implementation at this Git revision. The ordinary generic cursor moves (eab7bf7/c74817e) and nonoverlapping literal byte-window check (adfb933) retain their scoped proofs and tests. The earlier f48 IEEE and 29203fb Surface Result evidence keep their original revisions. Existing resource-heap and hash-set library changes retain separate custody and timing evidence."
+  "review_reason": "Reviewed the merged emitter manifest, System and layout imports, shared word parsing and successor edges, Rust-host line diagnostics, and structural-hash pipeline. Surface grammar, custody contracts and host ABI remain unchanged; the pair keeps draft.11 / contract 10. Existing owner checks remain finite evidence, with no new native-refinement or application-performance claim."
 }
