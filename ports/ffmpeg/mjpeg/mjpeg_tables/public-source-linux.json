@@ -1,0 +1,220 @@
+{
+  "canonical_base": "3d9a3b731fb1079aa873bac5d19cfc12137c22ad",
+  "stdlib": "8a915085a1927fba3642ae89cb8041309ea4d61f",
+  "registered": "49077ec585eb0ada1db052c7e883c3bd392f0bc4",
+  "source_and_grade": "0eca1a3318609495e1375eaadbd357c73805b489",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "source_compiler": "Fresh 287-target public Core nativeC build; no compiler change in these commits.",
+  "independent_stocks": "The original FFmpeg 8.1.1 normal Clang18 and GCC13 sanitizer products from the 0c0ad525 comparison use the same registry. All selected tools and exported definitions were built from this public-source checkout.",
+  "scan_corpus_extent": "Relative to private 0c0ad525, this replay also exercised the first 77,304-byte media100.mov packet in native marker and borrowed modes. Counting actual binary input rows found exactly two additions and no removals.",
+  "performance": "The included timing rows apply to the named private source builds. This public-source replay is functional.",
+  "bits": {
+    "aarch64": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched",
+    "clang-san": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched",
+    "clang": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched",
+    "gcc-san": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched",
+    "gcc": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched",
+    "ppc32": "12384 accepted and 274004 refused copy positions; cursors and all destination bits matched"
+  },
+  "profiles": {
+    "ordinary-external": {
+      "build_status": 0,
+      "guest_compiler": "Clang18",
+      "direct_imports": [
+        "vive_jpeg_find_marker",
+        "vive_jpeg_huff_header",
+        "vive_jpeg_huff_save",
+        "vive_jpeg_marker_length",
+        "vive_jpeg_quant_header",
+        "vive_jpeg_quant_values",
+        "vive_jpeg_restart",
+        "vive_jpeg_unescape",
+        "vive_jpeg_unescape_ls"
+      ],
+      "fate": [
+        "exif-image-jpg",
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst",
+        "jpg-jfif",
+        "jpg-rgb-1",
+        "jpg-rgb-2",
+        "jpg-rgb-221",
+        "jpg-rgb-3",
+        "jpg-rgb-4",
+        "jpg-rgb-5",
+        "jpg-rgb-baseline",
+        "jpg-rgb-progressive",
+        "mjpeg-ticket3229",
+        "mjpegb",
+        "mxpeg"
+      ],
+      "grade_status": {
+        "fate": 0,
+        "tables": 0,
+        "short": 0,
+        "restart": 0,
+        "scan": 0,
+        "media": 0,
+        "table-controls": 0,
+        "scan-controls": 0,
+        "ls-controls": 0
+      },
+      "results": {
+        "command_forms": 69,
+        "reported_frames": 335,
+        "decoded_bytes": 91127258,
+        "marker_cases": 811,
+        "scan_cases": 8924,
+        "scan_trace_bytes": 4481805,
+        "physical_allocator_refusals": 4,
+        "native_guard_faults": 19,
+        "stuffed_pixels": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart_pixels": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        }
+      }
+    },
+    "ordinary-local": {
+      "build_status": 0,
+      "guest_compiler": "Clang18",
+      "direct_imports": [],
+      "fate": [
+        "exif-image-jpg",
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst",
+        "jpg-jfif",
+        "jpg-rgb-1",
+        "jpg-rgb-2",
+        "jpg-rgb-221",
+        "jpg-rgb-3",
+        "jpg-rgb-4",
+        "jpg-rgb-5",
+        "jpg-rgb-baseline",
+        "jpg-rgb-progressive",
+        "mjpeg-ticket3229",
+        "mjpegb",
+        "mxpeg"
+      ],
+      "grade_status": {
+        "fate": 0,
+        "tables": 0,
+        "short": 0,
+        "restart": 0,
+        "scan": 0,
+        "media": 0,
+        "table-controls": 0,
+        "scan-controls": 0,
+        "ls-controls": 0
+      },
+      "results": {
+        "command_forms": 69,
+        "reported_frames": 335,
+        "decoded_bytes": 91127258,
+        "marker_cases": 811,
+        "scan_cases": 8924,
+        "scan_trace_bytes": 4481805,
+        "physical_allocator_refusals": 4,
+        "native_guard_faults": 19,
+        "stuffed_pixels": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart_pixels": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        }
+      }
+    },
+    "sanitized-local": {
+      "build_status": 0,
+      "guest_compiler": "GCC13 AddressSanitizer/UBSan",
+      "direct_imports": [],
+      "fate": [
+        "exif-image-jpg",
+        "jpegls-2bpc",
+        "jpegls-3bpc",
+        "jpegls-5bpc",
+        "jpegls-7bpc",
+        "jpegls-ilv0-rst",
+        "jpegls-ilv1-rst",
+        "jpg-jfif",
+        "jpg-rgb-1",
+        "jpg-rgb-2",
+        "jpg-rgb-221",
+        "jpg-rgb-3",
+        "jpg-rgb-4",
+        "jpg-rgb-5",
+        "jpg-rgb-baseline",
+        "jpg-rgb-progressive",
+        "mjpeg-ticket3229",
+        "mjpegb",
+        "mxpeg"
+      ],
+      "grade_status": {
+        "fate": 0,
+        "tables": 0,
+        "short": 0,
+        "restart": 0,
+        "scan": 0,
+        "media": 0,
+        "table-controls": 0,
+        "scan-controls": 0,
+        "ls-controls": 0
+      },
+      "results": {
+        "command_forms": 69,
+        "reported_frames": 335,
+        "decoded_bytes": 91127258,
+        "marker_cases": 811,
+        "scan_cases": 8924,
+        "scan_trace_bytes": 4481805,
+        "physical_allocator_refusals": 4,
+        "native_guard_faults": 19,
+        "stuffed_pixels": {
+          "4.jls": 450000,
+          "8.jls": 474637,
+          "32.jls": 498436,
+          "128.jls": 501321,
+          "ilv0_rst.jls": 31405,
+          "ilv1_rst.jls": 33625
+        },
+        "restart_pixels": {
+          "4.jls": 0,
+          "8.jls": 0,
+          "32.jls": 0,
+          "128.jls": 0,
+          "ilv0_rst.jls": 33395,
+          "ilv1_rst.jls": 33395
+        }
+      }
+    }
+  }
+}
