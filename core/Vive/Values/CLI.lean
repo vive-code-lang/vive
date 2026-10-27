@@ -12,7 +12,7 @@ private def standalone (p : Checked) : Result String := do
 
 def native (sources : SourceTexts) : IO UInt32 := withCheckedProgram sources standalone
 
-private def trustedModulePaths : List String → IO (List String)
+def trustedModulePaths : List String → IO (List String)
   | [] => pure []
   | "--trust-foreign-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path

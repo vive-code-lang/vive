@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 16,
-  "core_reviewed_commit": "feaf33a6c9f008394dba0b200e967c630f9ee4bb",
+  "core_reviewed_commit": "546bcb0b6e7fb2acaf9f367ee403e7b966256b72",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -180,7 +180,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views and host-authorized foreign leaves; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",

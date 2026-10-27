@@ -1,7 +1,7 @@
 import Vive.SourceFiles
 import Vive.Native
 import Vive.LowLevelRun
-import Vive.Values.CLI
+import Vive.Values.CLI.LocalExports
 
 open Vive
 
@@ -30,14 +30,9 @@ private def withExports (path : String) (flags : List String)
     return 0
   catch e => IO.eprintln (toString e); return 1
 
-private def exportPairs : List String → Frontend.Result (List (String × String))
-  | [] => pure []
-  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
-  | _ => throw "expected a procedure and a C symbol for each export"
-
 private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
   let (entries, flags) := args.span (!·.startsWith "--")
-  let .ok pairs := exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+  let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
   let filenames := pairs.map fun (_, symbol) => symbol.toLower
   unless filenames.eraseDups.length == filenames.length do
@@ -51,6 +46,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
     for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
 
 def main : List String → IO UInt32
+  | "export-local" :: args => Values.CLI.exportLocal args
   | [path] => do
     let input ← Values.readInput path
     if input.usesStorage then return ← Values.CLI.native input.texts
@@ -62,4 +58,4 @@ def main : List String → IO UInt32
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]"; return 2
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]"; return 2
