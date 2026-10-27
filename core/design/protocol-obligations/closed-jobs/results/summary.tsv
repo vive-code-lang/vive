@@ -1,0 +1,75 @@
+shape	size	method	median_us	paired_to	median_ratio	q25	q75	wins
+handoff	0	reference	30.906
+handoff	0	reduced	16.978	reference	0.547129	0.527600	0.558925	12
+handoff	0	cached	25.100	reference	0.813619	0.791761	0.835920	12
+handoff	0	cached	25.100	reduced	1.480768	1.445734	1.599884	0
+handoff	1	reference	110.021
+handoff	1	reduced	17.914	reference	0.162598	0.155908	0.165331	12
+handoff	1	cached	26.401	reference	0.237748	0.236217	0.247623	12
+handoff	1	cached	26.401	reduced	1.473649	1.444389	1.544820	0
+handoff	2	reference	698.484
+handoff	2	reduced	18.284	reference	0.025625	0.023749	0.026666	12
+handoff	2	cached	26.893	reference	0.039108	0.037765	0.040361	12
+handoff	2	cached	26.893	reduced	1.472334	1.446203	1.636565	0
+handoff	3	reference	5622.524
+handoff	3	reduced	20.408	reference	0.003580	0.003353	0.003816	12
+handoff	3	cached	27.496	reference	0.004861	0.004675	0.005075	12
+handoff	3	cached	27.496	reduced	1.357665	1.263006	1.431755	0
+handoff	4	reference	54332.028
+handoff	4	reduced	19.442	reference	0.000358	0.000347	0.000382	12
+handoff	4	cached	29.485	reference	0.000545	0.000523	0.000557	12
+handoff	4	cached	29.485	reduced	1.457973	1.418238	1.574436	1
+handoff	5	reference	570817.885
+handoff	5	reduced	20.686	reference	0.000037	0.000035	0.000041	12
+handoff	5	cached	29.282	reference	0.000051	0.000049	0.000057	12
+handoff	5	cached	29.282	reduced	1.414237	1.282527	1.438478	1
+race	0	reference	2640.930
+race	0	reduced	82.883	reference	0.031352	0.030593	0.031749	12
+race	0	cached	49.611	reference	0.018511	0.018240	0.019625	12
+race	0	cached	49.611	reduced	0.609317	0.590091	0.620206	12
+distinct	0	reference	2743.251
+distinct	0	reduced	78.377	reference	0.028466	0.027786	0.029375	12
+distinct	0	cached	45.082	reference	0.016377	0.015822	0.017206	12
+distinct	0	cached	45.082	reduced	0.575330	0.559081	0.584746	12
+chain	1	reference	459.761
+chain	1	reduced	28.834	reference	0.063026	0.059416	0.063843	12
+chain	1	cached	35.983	reference	0.079238	0.073486	0.082823	12
+chain	1	cached	35.983	reduced	1.252854	1.200123	1.376117	0
+chain	2	reference	28148.286
+chain	2	reduced	81.364	reference	0.002892	0.002825	0.002921	12
+chain	2	cached	49.906	reference	0.001746	0.001704	0.001842	12
+chain	2	cached	49.906	reduced	0.617600	0.605131	0.626834	12
+chain	3	reference	2514116.657
+chain	3	reduced	396.245	reference	0.000159	0.000156	0.000162	12
+chain	3	cached	67.972	reference	0.000027	0.000026	0.000028	12
+chain	3	cached	67.972	reduced	0.169609	0.165053	0.175251	12
+pool	1	reference	77.451
+pool	1	reduced	26.861	reference	0.347871	0.341731	0.353496	12
+pool	1	cached	32.400	reference	0.400755	0.380922	0.434171	12
+pool	1	cached	32.400	reduced	1.198011	1.154721	1.245264	0
+pool	2	reference	42698.573
+pool	2	reduced	698.527	reference	0.016397	0.016076	0.016709	12
+pool	2	cached	68.314	reference	0.001605	0.001579	0.001615	12
+pool	2	cached	68.314	reduced	0.097654	0.094896	0.100358	12
+handoff	32	reduced	32.129
+handoff	32	cached	40.876	reduced	1.261020	1.241222	1.302203	0
+handoff	128	reduced	109.799
+handoff	128	cached	141.016	reduced	1.311386	1.212565	1.395839	0
+handoff	512	reduced	1122.704
+handoff	512	cached	1342.185	reduced	1.226845	1.145379	1.293905	0
+chain	4	reduced	2503.608
+chain	4	cached	87.140	reduced	0.034795	0.033927	0.035220	12
+chain	5	reduced	16781.966
+chain	5	cached	113.168	reduced	0.006734	0.006611	0.007603	12
+chain	6	reduced	113291.577
+chain	6	cached	145.196	reduced	0.001275	0.001262	0.001338	12
+pool	3	reduced	85229.759
+pool	3	cached	192.254	reduced	0.002243	0.002230	0.002320	12
+chain	8	cached	224.393
+chain	16	cached	838.936
+chain	32	cached	4508.688
+chain	64	cached	31465.539
+pool	4	cached	803.727
+pool	5	cached	4634.438
+pool	6	cached	33174.901
+pool	7	cached	271863.849

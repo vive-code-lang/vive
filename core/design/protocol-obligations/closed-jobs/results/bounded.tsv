@@ -1,0 +1,10 @@
+method	shape	size	id	limit_s	outcome	checker_ns
+reference	pool	3	0	6	timeout	
+reference	pool	3	19	6	timeout	
+reference	pool	3	1000003	6	timeout	
+reduced	pool	4	0	6	timeout	
+reduced	pool	4	19	6	timeout	
+reduced	pool	4	1000003	6	timeout	
+reduced	chain	8	0	6	completed	5462983716
+reduced	chain	8	19	6	completed	5377467105
+reduced	chain	8	1000003	6	completed	5301062415
