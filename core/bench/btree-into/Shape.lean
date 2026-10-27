@@ -1,4 +1,5 @@
 import Lean.Elab.Tactic.Omega
+import Vive.Values.Reference.Operations
 
 namespace Vive.Std.BTreeInto
 
@@ -53,5 +54,47 @@ theorem transfer_exact (id : Nat → Nat) (unique : ∀ {a b}, id a = id b → a
 theorem fused (done : front+back = n) : ¬ remains n front back k := by
   unfold remains
   omega
+
+/-- Initialization reserves at least four entries. Growth can enlarge the node
+    owner even when a later link or entry reservation refuses. Both stores for
+    empty reuse and the entire first node the next split may allocate fit. -/
+theorem reset_words_fit {cap words : Nat} (reserved : 4 ≤ cap)
+    (retained : (cap/4 + 3)*20 ≤ words) : 20 < words ∧ 30 < words ∧ 40+20 ≤ words := by
+  omega
+
+open Vive.Values Vive.Values.Reference
+
+/-- The exact count used by empty recovery is the checked Reference operation's
+    result. Reading it changes neither the indexed storage nor the allocator. -/
+theorem remaining_count {cells : Array (Option Value)}
+    (resident : readIndexed s arr = .ok (n,cells)) :
+    runOp policy s mem (.slen dst arr) =
+      .ok ⟨true,s.set! dst (some (.word n.toUInt64)),mem⟩ := by
+  simp [runOp, resident, bind, Except.bind, pure, Except.pure]
+
+/-- Each successful consuming take transfers the original resident value,
+    vacates only its chosen index and decrements the count without allocating. -/
+theorem take_resident {cells : Array (Option Value)}
+    (resident : readIndexed s arr = .ok (n+1,cells)) (key : readArg s idx = .ok i)
+    (occupied : cells[i.toNat]?.join = some value) :
+    runOp policy s mem (.stake arr idx dst) =
+      .ok ⟨true,(s.set! arr (some (.indexed n (cells.set! i.toNat none)))).set! dst value,mem⟩ := by
+  change cells[i.toNat]?.bind id = some value at occupied
+  simp [runOp, resident, key, occupied, bind, Except.bind, pure, Except.pure]
+
+/-- The same nonempty descriptor that refuses storage release preserves its
+    entire slot frame and allocator, even with holes in the table. -/
+theorem refuse_release {cells : Array (Option Value)}
+    (resident : liveAt s arr = .ok (.indexed (n+1) cells)) :
+    runOp policy s mem (.releaseEmpty arr) = .ok ⟨false,s,mem⟩ := by
+  simp [runOp, resident, bind, Except.bind, pure, Except.pure]
+
+/-- Resetting a reachable header word keeps both its owner identity and memory
+    accounting. Its neighbors retain their previous contents. -/
+theorem reset_header {ownerId : Nat} {cells : Array UInt64} (owner : liveAt s arr = .ok (.owner ownerId cells))
+    (inside : i.toNat < cells.size) :
+    runOp policy s mem (.store arr (.lit i) (.lit 0)) =
+      .ok ⟨true,s.set! arr (some (.owner ownerId (cells.set! i.toNat 0))),mem⟩ := by
+  simp [runOp, readArg, owner, Nat.not_le_of_lt inside, bind, Except.bind, pure, Except.pure]
 
 end Vive.Std.BTreeInto
