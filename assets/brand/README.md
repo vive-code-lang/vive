@@ -1,6 +1,6 @@
 # Vive brand assets
 
-Golden Swing is the approved primary identity: linked dancing Yuzus in dark glasses with white mobility canes. Jive Club and Soft Shuffle are supporting art.
+Butter & Ink is the approved light/dark palette. Golden Swing is the primary identity: linked dancing Yuzus in dark glasses with white mobility canes. Jive Club and Soft Shuffle are supporting art.
 
 Read [the design identity and GitHub asset guide](../../docs/design-identity.md) for colors, usage, motion and exact filenames.
 

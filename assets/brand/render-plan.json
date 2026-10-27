@@ -483,13 +483,6 @@
     "title": "Vive mstile-150x150"
   },
   {
-    "source": "brand/readme/vive-readme-light.svg",
-    "destination": "brand/readme/vive-readme-light.png",
-    "width": 1600,
-    "height": 600,
-    "title": "Vive README, light"
-  },
-  {
     "source": "brand/share/og-light.svg",
     "destination": "brand/share/og-light.png",
     "width": 1200,
@@ -497,46 +490,11 @@
     "title": "Vive social preview, light"
   },
   {
-    "source": "brand/readme/vive-readme-dark.svg",
-    "destination": "brand/readme/vive-readme-dark.png",
-    "width": 1600,
-    "height": 600,
-    "title": "Vive README, dark"
-  },
-  {
     "source": "brand/share/og-dark.svg",
     "destination": "brand/share/og-dark.png",
     "width": 1200,
     "height": 630,
     "title": "Vive social preview, dark"
-  },
-  {
-    "source": "brand/social/github/avatar-square-light.svg",
-    "destination": "brand/social/github/avatar-square-light.png",
-    "width": 1000,
-    "height": 1000,
-    "title": "Vive github square avatar"
-  },
-  {
-    "source": "brand/social/github/avatar-circle-light.svg",
-    "destination": "brand/social/github/avatar-circle-light.png",
-    "width": 1000,
-    "height": 1000,
-    "title": "Vive github circle avatar"
-  },
-  {
-    "source": "brand/social/github/avatar-square-dark.svg",
-    "destination": "brand/social/github/avatar-square-dark.png",
-    "width": 1000,
-    "height": 1000,
-    "title": "Vive github square avatar"
-  },
-  {
-    "source": "brand/social/github/avatar-circle-dark.svg",
-    "destination": "brand/social/github/avatar-circle-dark.png",
-    "width": 1000,
-    "height": 1000,
-    "title": "Vive github circle avatar"
   },
   {
     "source": "brand/social/x/avatar-square-light.svg",
@@ -707,20 +665,6 @@
     "title": "Vive instagram circle avatar"
   },
   {
-    "source": "brand/social/github/repository-preview-light.svg",
-    "destination": "brand/social/github/repository-preview-light.png",
-    "width": 1280,
-    "height": 640,
-    "title": "Vive github repository-preview"
-  },
-  {
-    "source": "brand/social/github/repository-preview-dark.svg",
-    "destination": "brand/social/github/repository-preview-dark.png",
-    "width": 1280,
-    "height": 640,
-    "title": "Vive github repository-preview"
-  },
-  {
     "source": "brand/social/x/header-light.svg",
     "destination": "brand/social/x/header-light.png",
     "width": 1500,
@@ -803,13 +747,6 @@
     "width": 2048,
     "height": 1152,
     "title": "Vive youtube channel-banner"
-  },
-  {
-    "source": "brand/illustrations/compiler-path.svg",
-    "destination": "brand/illustrations/compiler-path.png",
-    "width": 1200,
-    "height": 320,
-    "title": "Vive source, checked subset, artifact"
   },
   {
     "source": "brand/vive-brand-board.svg",

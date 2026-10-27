@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc"><title id="title">Vive pinned tab</title><desc id="desc">Vive Golden Swing. Embedded raster mascot and portable outlined lettering.</desc><g transform="translate(0 0) scale(1.0)"><defs><filter id="vive-ink-6743e16c" color-interpolation-filters="sRGB"><feFlood flood-color="#193733"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs><g filter="url(#vive-ink-6743e16c)">
-<g stroke="#193733" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M20 23Q23 14 31 9Q38 15 43 27" fill="none" stroke="#216452" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc"><title id="title">Vive pinned tab</title><desc id="desc">Vive Golden Swing. Embedded raster mascot and portable outlined lettering.</desc><g transform="translate(0 0) scale(1.0)"><defs><filter id="vive-ink-2bb75a0f" color-interpolation-filters="sRGB"><feFlood flood-color="#27231F"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs><g filter="url(#vive-ink-2bb75a0f)">
+<g stroke="#27231F" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 23Q23 14 31 9Q38 15 43 27" fill="none" stroke="#3C805D" stroke-width="4"/>
   <path d="M31 9Q42 4 50 14Q39 19 31 9Z" fill="#79BA9E" stroke-width="2"/>
   <path d="M12 35L7 35M52 38L57 38M18 45L14 53L9 52M25 46L27 54L32 54M39 47L37 54L33 54M47 47L52 52L56 49" fill="none" stroke-width="3.5"/>
-  <circle cx="21" cy="33" r="15" fill="#F6AD39" stroke-width="2"/>
-  <circle cx="44" cy="36" r="13" fill="#F6AD39" stroke-width="2"/>
-  <path d="M8 29H19V35Q12 39 9 33ZM21 29H32L30 35Q24 38 22 34ZM33 32H43V38Q36 41 34 36ZM45 32H54L52 38Q47 41 46 37Z" fill="#193733" stroke-width="1"/>
+  <circle cx="21" cy="33" r="15" fill="#F6C84A" stroke-width="2"/>
+  <circle cx="44" cy="36" r="13" fill="#F6C84A" stroke-width="2"/>
+  <path d="M8 29H19V35Q12 39 9 33ZM21 29H32L30 35Q24 38 22 34ZM33 32H43V38Q36 41 34 36ZM45 32H54L52 38Q47 41 46 37Z" fill="#27231F" stroke-width="1"/>
   <path d="M18 30H22M42 33H46M17 41Q21 44 25 40M40 43Q44 46 47 42M29 44Q32 48 36 44" fill="none" stroke-width="2"/>
   <path d="M7 35L3 58M57 38L61 58" fill="none" stroke-width="4.6"/>
-  <path d="M7 37L3 58M57 40L61 58" fill="none" stroke="#FFF5DD" stroke-width="2.7"/>
+  <path d="M7 37L3 58M57 40L61 58" fill="none" stroke="#F9F4EA" stroke-width="2.7"/>
   <path d="M3.8 53L3.3 56M60 53L60.6 56" fill="none" stroke="#C8584A" stroke-width="2.7"/>
 </g>
 </g></g></svg>
