@@ -1,0 +1,1726 @@
+{
+  "status": "passed",
+  "passed": true,
+  "git_base": "4e0e69bfc8d29ec59389118b0ecb4d9a50c4ed01",
+  "tokenizer": "tiktoken 0.12.0",
+  "tasks": [
+    {
+      "id": "triangle",
+      "path": "surface/authoring/surface/triangle.vive",
+      "entry": "solve",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/triangle.vive"
+        },
+        {
+          "revision": "25c0f29600174de6f24dd9aca410570bb0e8ef75",
+          "source": "module pilot.triangle;\ndomain Count = 0..20;\ndomain Total = 0..210;\npub solve(n: Count) -> Total {\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + Total(i);\n    }\n    return total;\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/triangle.vive",
+          "entry": "solve"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "25c0f29600174de6f24dd9aca410570bb0e8ef75",
+          "validation": "surface-check-passed",
+          "module": "pilot.triangle",
+          "entry": "solve",
+          "domains": {
+            "Count": [
+              0,
+              20
+            ],
+            "Total": [
+              0,
+              210
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "solve": {
+              "parameters": [
+                [
+                  "n",
+                  "Count"
+                ]
+              ],
+              "result": "Total",
+              "public": true,
+              "body": "{\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + Total(i);\n    }\n    return total;\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 130,
+          "selected": 222,
+          "ratio": 1.707692,
+          "first_reply": 200,
+          "full_reply": 112,
+          "shared_provider_source": 0,
+          "cold_full": 130,
+          "cold_selected": 222,
+          "cold_ratio": 1.707692
+        },
+        "o200k_base": {
+          "full": 130,
+          "selected": 220,
+          "ratio": 1.692308,
+          "first_reply": 198,
+          "full_reply": 112,
+          "shared_provider_source": 0,
+          "cold_full": 130,
+          "cold_selected": 220,
+          "cold_ratio": 1.692308
+        }
+      }
+    },
+    {
+      "id": "difference",
+      "path": "surface/authoring/surface/difference.vive",
+      "entry": "solve",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/difference.vive"
+        },
+        {
+          "revision": "6654d10bfc8c0e7ba11819bc3853d2559fbdf7cc",
+          "source": "module pilot.difference;\ndomain Tiny = 0..10;\npub solve(a: Tiny, b: Tiny) -> Tiny { return a - b; }\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/difference.vive",
+          "entry": "solve"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6654d10bfc8c0e7ba11819bc3853d2559fbdf7cc",
+          "validation": "surface-check-passed",
+          "module": "pilot.difference",
+          "entry": "solve",
+          "domains": {
+            "Tiny": [
+              0,
+              10
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "solve": {
+              "parameters": [
+                [
+                  "a",
+                  "Tiny"
+                ],
+                [
+                  "b",
+                  "Tiny"
+                ]
+              ],
+              "result": "Tiny",
+              "public": true,
+              "body": "{ return a - b; }",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 84,
+          "selected": 179,
+          "ratio": 2.130952,
+          "first_reply": 157,
+          "full_reply": 66,
+          "shared_provider_source": 0,
+          "cold_full": 84,
+          "cold_selected": 179,
+          "cold_ratio": 2.130952
+        },
+        "o200k_base": {
+          "full": 84,
+          "selected": 178,
+          "ratio": 2.119048,
+          "first_reply": 156,
+          "full_reply": 66,
+          "shared_provider_source": 0,
+          "cold_full": 84,
+          "cold_selected": 178,
+          "cold_ratio": 2.119048
+        }
+      }
+    },
+    {
+      "id": "clamp",
+      "path": "surface/authoring/surface/clamp.vive",
+      "entry": "solve",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/clamp.vive"
+        },
+        {
+          "revision": "795defb98e8b73d1dd5dd0a7d67462bc176c52d8",
+          "source": "module pilot.clamp;\ndomain Wide = 0..4294967295;\ndomain Tiny = 0..10;\npub solve(n: Wide) -> Tiny {\n    if n > 10 { return 10; }\n    return Tiny(n);\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/clamp.vive",
+          "entry": "solve"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "795defb98e8b73d1dd5dd0a7d67462bc176c52d8",
+          "validation": "surface-check-passed",
+          "module": "pilot.clamp",
+          "entry": "solve",
+          "domains": {
+            "Tiny": [
+              0,
+              10
+            ],
+            "Wide": [
+              0,
+              4294967295
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "solve": {
+              "parameters": [
+                [
+                  "n",
+                  "Wide"
+                ]
+              ],
+              "result": "Tiny",
+              "public": true,
+              "body": "{\n    if n > 10 { return 10; }\n    return Tiny(n);\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 108,
+          "selected": 200,
+          "ratio": 1.851852,
+          "first_reply": 178,
+          "full_reply": 90,
+          "shared_provider_source": 0,
+          "cold_full": 108,
+          "cold_selected": 200,
+          "cold_ratio": 1.851852
+        },
+        "o200k_base": {
+          "full": 108,
+          "selected": 198,
+          "ratio": 1.833333,
+          "first_reply": 176,
+          "full_reply": 90,
+          "shared_provider_source": 0,
+          "cold_full": 108,
+          "cold_selected": 198,
+          "cold_ratio": 1.833333
+        }
+      }
+    },
+    {
+      "id": "implication",
+      "path": "surface/authoring/surface/implication.vive",
+      "entry": "solve",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/implication.vive"
+        },
+        {
+          "revision": "202633ee9f3c0065e0b43aa26d08f4a232408a00",
+          "source": "module pilot.implication;\npub solve(a: Bool, b: Bool) -> Bool { return !a || b; }\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/implication.vive",
+          "entry": "solve"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "202633ee9f3c0065e0b43aa26d08f4a232408a00",
+          "validation": "surface-check-passed",
+          "module": "pilot.implication",
+          "entry": "solve",
+          "domains": {},
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "solve": {
+              "parameters": [
+                [
+                  "a",
+                  "Bool"
+                ],
+                [
+                  "b",
+                  "Bool"
+                ]
+              ],
+              "result": "Bool",
+              "public": true,
+              "body": "{ return !a || b; }",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 77,
+          "selected": 176,
+          "ratio": 2.285714,
+          "first_reply": 153,
+          "full_reply": 58,
+          "shared_provider_source": 0,
+          "cold_full": 77,
+          "cold_selected": 176,
+          "cold_ratio": 2.285714
+        },
+        "o200k_base": {
+          "full": 77,
+          "selected": 175,
+          "ratio": 2.272727,
+          "first_reply": 152,
+          "full_reply": 58,
+          "shared_provider_source": 0,
+          "cold_full": 77,
+          "cold_selected": 175,
+          "cold_ratio": 2.272727
+        }
+      }
+    },
+    {
+      "id": "tariff",
+      "path": "surface/authoring/surface/tariff.vive",
+      "entry": "solve",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/tariff.vive"
+        },
+        {
+          "revision": "2528d5427c965a45eb0a510c4ab939620e56181c",
+          "source": "module pilot.tariff;\ndomain Count = 0..20;\ndomain Cost = 0..200;\npub solve(n: Count) -> Cost {\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 3 + 10;\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/tariff.vive",
+          "entry": "solve"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2528d5427c965a45eb0a510c4ab939620e56181c",
+          "validation": "surface-check-passed",
+          "module": "pilot.tariff",
+          "entry": "solve",
+          "domains": {
+            "Cost": [
+              0,
+              200
+            ],
+            "Count": [
+              0,
+              20
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "solve": {
+              "parameters": [
+                [
+                  "n",
+                  "Count"
+                ]
+              ],
+              "result": "Cost",
+              "public": true,
+              "body": "{\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 3 + 10;\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 122,
+          "selected": 214,
+          "ratio": 1.754098,
+          "first_reply": 191,
+          "full_reply": 103,
+          "shared_provider_source": 0,
+          "cold_full": 122,
+          "cold_selected": 214,
+          "cold_ratio": 1.754098
+        },
+        "o200k_base": {
+          "full": 122,
+          "selected": 212,
+          "ratio": 1.737705,
+          "first_reply": 189,
+          "full_reply": 103,
+          "shared_provider_source": 0,
+          "cold_full": 122,
+          "cold_selected": 212,
+          "cold_ratio": 1.737705
+        }
+      }
+    },
+    {
+      "id": "compose",
+      "path": "surface/authoring/surface/compose.vive",
+      "entry": "inc",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/authoring/surface/compose.vive"
+        },
+        {
+          "revision": "e77e1f6922b6923b6ef3f23e34f23f7316c89aef",
+          "source": "module pilot.compose;\ndomain Tiny = 0..10;\ninc(n) -> Tiny { return n + 1; }\npub solve(n: Tiny) -> Tiny { return inc(inc(n)); }\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/authoring/surface/compose.vive",
+          "entry": "inc"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e77e1f6922b6923b6ef3f23e34f23f7316c89aef",
+          "validation": "surface-check-passed",
+          "module": "pilot.compose",
+          "entry": "inc",
+          "domains": {
+            "Tiny": [
+              0,
+              10
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "inc": {
+              "parameters": [
+                [
+                  "n",
+                  "Tiny"
+                ]
+              ],
+              "result": "Tiny",
+              "public": false,
+              "body": "{ return n + 1; }",
+              "calls": []
+            }
+          },
+          "callers": [
+            "solve"
+          ],
+          "omitted_functions": 1,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 97,
+          "selected": 179,
+          "ratio": 1.845361,
+          "first_reply": 157,
+          "full_reply": 79,
+          "shared_provider_source": 0,
+          "cold_full": 97,
+          "cold_selected": 179,
+          "cold_ratio": 1.845361
+        },
+        "o200k_base": {
+          "full": 97,
+          "selected": 178,
+          "ratio": 1.835052,
+          "first_reply": 156,
+          "full_reply": 79,
+          "shared_provider_source": 0,
+          "cold_full": 97,
+          "cold_selected": 178,
+          "cold_ratio": 1.835052
+        }
+      }
+    },
+    {
+      "id": "policy-join",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "join",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/parameters/program.vive"
+        },
+        {
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "source": "module parameters;\ndomain N = 0..3;\ndomain Mode = 0..3;\nsum Report { Ok(N), Operation(N), Cleanup(N), Both(N,N) }\nsum Event { Empty, Good(N), Bad(N,N) }\nsum Switch { On, Off }\n\njoin(work:Result[N,N], final:Result[N,N]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\nreplace(work:Result[N,N]) -> Result[N,N] { work = Err(3); return work; }\npass(work:Result[N,N]) -> Result[N,N] { return work; }\nproject_event(event:Event) -> N {\n  match event {\n    Empty => { return 0; }\n    Good(v) => { return v; }\n    Bad(a,b) => { return a+b; }\n  }\n}\nturn(state:Switch) -> Bool {\n  match state { On => { return true; } Off => { return false; } }\n}\n\npub combine(mode:Mode, a:N, b:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  final:Result[N,N] := Ok(b);\n  if mode >= 2 { work = Err(a); }\n  if mode == 1 || mode == 3 { final = Err(b); }\n  return join(work,final);\n}\npub copy(mode:Mode, a:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  if mode >= 2 { work = Err(a); }\n  changed := replace(work);\n  return join(work,changed);\n}\npub nested(a:N,b:N) -> Report { return join(pass(Err(a)),pass(Err(b))); }\npub project(mode:Mode,a:N,b:N) -> N {\n  event:Event := Empty();\n  if mode == 1 { event = Good(a); }\n  else if mode >= 2 { event = Bad(a,b); }\n  return project_event(event);\n}\npub flip(flag:Bool) -> Bool {\n  state:Switch := On();\n  if flag { state = Off(); }\n  return turn(state);\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/parameters/program.vive",
+          "entry": "join"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "validation": "surface-check-passed",
+          "module": "parameters",
+          "entry": "join",
+          "domains": {
+            "N": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "Report": [
+              [
+                "Ok",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Operation",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Cleanup",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "N",
+                  "N"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "join": {
+              "parameters": [
+                [
+                  "work",
+                  "Result[N,N]"
+                ],
+                [
+                  "final",
+                  "Result[N,N]"
+                ]
+              ],
+              "result": "Report",
+              "public": false,
+              "body": "{\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}",
+              "calls": []
+            }
+          },
+          "callers": [
+            "combine",
+            "copy",
+            "nested"
+          ],
+          "omitted_functions": 9,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 584,
+          "selected": 279,
+          "ratio": 0.47774,
+          "first_reply": 259,
+          "full_reply": 568,
+          "shared_provider_source": 0,
+          "cold_full": 584,
+          "cold_selected": 279,
+          "cold_ratio": 0.47774
+        },
+        "o200k_base": {
+          "full": 585,
+          "selected": 279,
+          "ratio": 0.476923,
+          "first_reply": 260,
+          "full_reply": 570,
+          "shared_provider_source": 0,
+          "cold_full": 585,
+          "cold_selected": 279,
+          "cold_ratio": 0.476923
+        }
+      }
+    },
+    {
+      "id": "event-project",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "project_event",
+      "expand": [],
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/parameters/program.vive"
+        },
+        {
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "source": "module parameters;\ndomain N = 0..3;\ndomain Mode = 0..3;\nsum Report { Ok(N), Operation(N), Cleanup(N), Both(N,N) }\nsum Event { Empty, Good(N), Bad(N,N) }\nsum Switch { On, Off }\n\njoin(work:Result[N,N], final:Result[N,N]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\nreplace(work:Result[N,N]) -> Result[N,N] { work = Err(3); return work; }\npass(work:Result[N,N]) -> Result[N,N] { return work; }\nproject_event(event:Event) -> N {\n  match event {\n    Empty => { return 0; }\n    Good(v) => { return v; }\n    Bad(a,b) => { return a+b; }\n  }\n}\nturn(state:Switch) -> Bool {\n  match state { On => { return true; } Off => { return false; } }\n}\n\npub combine(mode:Mode, a:N, b:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  final:Result[N,N] := Ok(b);\n  if mode >= 2 { work = Err(a); }\n  if mode == 1 || mode == 3 { final = Err(b); }\n  return join(work,final);\n}\npub copy(mode:Mode, a:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  if mode >= 2 { work = Err(a); }\n  changed := replace(work);\n  return join(work,changed);\n}\npub nested(a:N,b:N) -> Report { return join(pass(Err(a)),pass(Err(b))); }\npub project(mode:Mode,a:N,b:N) -> N {\n  event:Event := Empty();\n  if mode == 1 { event = Good(a); }\n  else if mode >= 2 { event = Bad(a,b); }\n  return project_event(event);\n}\npub flip(flag:Bool) -> Bool {\n  state:Switch := On();\n  if flag { state = Off(); }\n  return turn(state);\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/parameters/program.vive",
+          "entry": "project_event"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "validation": "surface-check-passed",
+          "module": "parameters",
+          "entry": "project_event",
+          "domains": {
+            "N": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "Event": [
+              [
+                "Empty",
+                []
+              ],
+              [
+                "Good",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Bad",
+                [
+                  "N",
+                  "N"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "project_event": {
+              "parameters": [
+                [
+                  "event",
+                  "Event"
+                ]
+              ],
+              "result": "N",
+              "public": false,
+              "body": "{\n  match event {\n    Empty => { return 0; }\n    Good(v) => { return v; }\n    Bad(a,b) => { return a+b; }\n  }\n}",
+              "calls": []
+            }
+          },
+          "callers": [
+            "project"
+          ],
+          "omitted_functions": 9,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 584,
+          "selected": 230,
+          "ratio": 0.393836,
+          "first_reply": 209,
+          "full_reply": 568,
+          "shared_provider_source": 0,
+          "cold_full": 584,
+          "cold_selected": 230,
+          "cold_ratio": 0.393836
+        },
+        "o200k_base": {
+          "full": 585,
+          "selected": 229,
+          "ratio": 0.391453,
+          "first_reply": 209,
+          "full_reply": 570,
+          "shared_provider_source": 0,
+          "cold_full": 585,
+          "cold_selected": 229,
+          "cold_ratio": 0.391453
+        }
+      }
+    },
+    {
+      "id": "combine-and-policy",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "combine",
+      "expand": [
+        "join"
+      ],
+      "exchanges": 2,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/parameters/program.vive"
+        },
+        {
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "source": "module parameters;\ndomain N = 0..3;\ndomain Mode = 0..3;\nsum Report { Ok(N), Operation(N), Cleanup(N), Both(N,N) }\nsum Event { Empty, Good(N), Bad(N,N) }\nsum Switch { On, Off }\n\njoin(work:Result[N,N], final:Result[N,N]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\nreplace(work:Result[N,N]) -> Result[N,N] { work = Err(3); return work; }\npass(work:Result[N,N]) -> Result[N,N] { return work; }\nproject_event(event:Event) -> N {\n  match event {\n    Empty => { return 0; }\n    Good(v) => { return v; }\n    Bad(a,b) => { return a+b; }\n  }\n}\nturn(state:Switch) -> Bool {\n  match state { On => { return true; } Off => { return false; } }\n}\n\npub combine(mode:Mode, a:N, b:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  final:Result[N,N] := Ok(b);\n  if mode >= 2 { work = Err(a); }\n  if mode == 1 || mode == 3 { final = Err(b); }\n  return join(work,final);\n}\npub copy(mode:Mode, a:N) -> Report {\n  work:Result[N,N] := Ok(a);\n  if mode >= 2 { work = Err(a); }\n  changed := replace(work);\n  return join(work,changed);\n}\npub nested(a:N,b:N) -> Report { return join(pass(Err(a)),pass(Err(b))); }\npub project(mode:Mode,a:N,b:N) -> N {\n  event:Event := Empty();\n  if mode == 1 { event = Good(a); }\n  else if mode >= 2 { event = Bad(a,b); }\n  return project_event(event);\n}\npub flip(flag:Bool) -> Bool {\n  state:Switch := On();\n  if flag { state = Off(); }\n  return turn(state);\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/parameters/program.vive",
+          "entry": "combine"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "validation": "surface-check-passed",
+          "module": "parameters",
+          "entry": "combine",
+          "domains": {
+            "Mode": [
+              0,
+              3
+            ],
+            "N": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "Report": [
+              [
+                "Ok",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Operation",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Cleanup",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "N",
+                  "N"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "combine": {
+              "parameters": [
+                [
+                  "mode",
+                  "Mode"
+                ],
+                [
+                  "a",
+                  "N"
+                ],
+                [
+                  "b",
+                  "N"
+                ]
+              ],
+              "result": "Report",
+              "public": true,
+              "body": "{\n  work:Result[N,N] := Ok(a);\n  final:Result[N,N] := Ok(b);\n  if mode >= 2 { work = Err(a); }\n  if mode == 1 || mode == 3 { final = Err(b); }\n  return join(work,final);\n}",
+              "calls": [
+                "join"
+              ]
+            },
+            "join": {
+              "parameters": [
+                [
+                  "work",
+                  "Result[N,N]"
+                ],
+                [
+                  "final",
+                  "Result[N,N]"
+                ]
+              ],
+              "result": "Report",
+              "public": false,
+              "body": "omitted; use --expand join"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 8,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface/tests/parameters/program.vive",
+          "entry": "combine",
+          "expand": [
+            "join"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "f178363be509552968c357bb55ad8ccad2611f0b",
+          "validation": "surface-check-passed",
+          "module": "parameters",
+          "entry": "combine",
+          "domains": {
+            "Mode": [
+              0,
+              3
+            ],
+            "N": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "Report": [
+              [
+                "Ok",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Operation",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Cleanup",
+                [
+                  "N"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "N",
+                  "N"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "combine": {
+              "parameters": [
+                [
+                  "mode",
+                  "Mode"
+                ],
+                [
+                  "a",
+                  "N"
+                ],
+                [
+                  "b",
+                  "N"
+                ]
+              ],
+              "result": "Report",
+              "public": true,
+              "body": "{\n  work:Result[N,N] := Ok(a);\n  final:Result[N,N] := Ok(b);\n  if mode >= 2 { work = Err(a); }\n  if mode == 1 || mode == 3 { final = Err(b); }\n  return join(work,final);\n}",
+              "calls": [
+                "join"
+              ]
+            },
+            "join": {
+              "parameters": [
+                [
+                  "work",
+                  "Result[N,N]"
+                ],
+                [
+                  "final",
+                  "Result[N,N]"
+                ]
+              ],
+              "result": "Report",
+              "public": false,
+              "body": "{\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 8,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 584,
+          "selected": 697,
+          "ratio": 1.193493,
+          "first_reply": 291,
+          "full_reply": 568,
+          "shared_provider_source": 0,
+          "cold_full": 584,
+          "cold_selected": 697,
+          "cold_ratio": 1.193493
+        },
+        "o200k_base": {
+          "full": 585,
+          "selected": 701,
+          "ratio": 1.198291,
+          "first_reply": 294,
+          "full_reply": 570,
+          "shared_provider_source": 0,
+          "cold_full": 585,
+          "cold_selected": 701,
+          "cold_ratio": 1.198291
+        }
+      }
+    },
+    {
+      "id": "retained-reader",
+      "path": "surface/tests/resources/loops/program.vive",
+      "entry": "scan",
+      "expand": [
+        "ready"
+      ],
+      "library": "surface/tests/resources/loops/provider.vive",
+      "exchanges": 2,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/resources/loops/program.vive"
+        },
+        {
+          "revision": "4b76e7c676293acfa9fc83e3d1d1b5219c6bcd7f",
+          "source": "module retained_reader_loops;\ndomain Count = 0..3;\ndomain Mode = 0..5;\ndomain Byte = 0..63;\ndomain Small = 0..3;\ndomain Total = 0..255;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Reader using close_reader;\nsum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nopen_reader() -> Result[Reader,Code];\nread_reader(edit reader:Reader) -> Result[Byte,Code];\nclose_reader(take reader:Reader) -> Result[Done,Code];\n\nready(value:Byte,mode:Mode) -> Bool {\n  if mode == 5 { checked := Small(value); }\n  return true;\n}\nclosed(result:Result[Done,Code]) -> Bool { return false; }\nscan(edit h:Reader,limit:Count,mode:Mode,value:Byte) -> Result[Total,Code] {\n  i:Count := 0;\n  total:Total := 0;\n  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n  return Ok(total);\n}\njoin(work:Result[Total,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Read(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work := scan(h,limit,mode,value);\n      return join(work,close_reader(h));\n    }\n  }\n}\npub early(limit:Count,mode:Mode,value:Byte) -> Report {\n  match open_reader() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      while limit > 0 { return join(Ok(0),close_reader(h)); }\n      checked := Small(value);\n      return join(Ok(Total(checked)),close_reader(h));\n    }\n  }\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/resources/loops/program.vive",
+          "entry": "scan",
+          "core_library": "surface/tests/resources/loops/provider.vive"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "4b76e7c676293acfa9fc83e3d1d1b5219c6bcd7f",
+          "validation": "surface-check-passed",
+          "module": "retained_reader_loops",
+          "entry": "scan",
+          "domains": {
+            "Byte": [
+              0,
+              63
+            ],
+            "Code": [
+              0,
+              63
+            ],
+            "Count": [
+              0,
+              3
+            ],
+            "Done": [
+              0,
+              0
+            ],
+            "Mode": [
+              0,
+              5
+            ],
+            "Small": [
+              0,
+              3
+            ],
+            "Total": [
+              0,
+              255
+            ]
+          },
+          "sums": {},
+          "resources": {
+            "Reader": {
+              "trap_finalizer": "close_reader"
+            }
+          },
+          "functions": {
+            "close_reader": {
+              "parameters": [
+                [
+                  "reader",
+                  "Reader",
+                  "take"
+                ]
+              ],
+              "result": "Result[Done,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "read_reader": {
+              "parameters": [
+                [
+                  "reader",
+                  "Reader",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Byte,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "ready": {
+              "parameters": [
+                [
+                  "value",
+                  "Byte"
+                ],
+                [
+                  "mode",
+                  "Mode"
+                ]
+              ],
+              "result": "Bool",
+              "public": false,
+              "body": "omitted; use --expand ready"
+            },
+            "scan": {
+              "parameters": [
+                [
+                  "h",
+                  "Reader",
+                  "edit"
+                ],
+                [
+                  "limit",
+                  "Count"
+                ],
+                [
+                  "mode",
+                  "Mode"
+                ],
+                [
+                  "value",
+                  "Byte"
+                ]
+              ],
+              "result": "Result[Total,Code]",
+              "public": false,
+              "body": "{\n  i:Count := 0;\n  total:Total := 0;\n  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n  return Ok(total);\n}",
+              "calls": [
+                "read_reader",
+                "ready"
+              ]
+            }
+          },
+          "callers": [
+            "run"
+          ],
+          "omitted_functions": 5,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface/tests/resources/loops/program.vive",
+          "entry": "scan",
+          "expand": [
+            "ready"
+          ],
+          "core_library": "surface/tests/resources/loops/provider.vive"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "4b76e7c676293acfa9fc83e3d1d1b5219c6bcd7f",
+          "validation": "surface-check-passed",
+          "module": "retained_reader_loops",
+          "entry": "scan",
+          "domains": {
+            "Byte": [
+              0,
+              63
+            ],
+            "Code": [
+              0,
+              63
+            ],
+            "Count": [
+              0,
+              3
+            ],
+            "Done": [
+              0,
+              0
+            ],
+            "Mode": [
+              0,
+              5
+            ],
+            "Small": [
+              0,
+              3
+            ],
+            "Total": [
+              0,
+              255
+            ]
+          },
+          "sums": {},
+          "resources": {
+            "Reader": {
+              "trap_finalizer": "close_reader"
+            }
+          },
+          "functions": {
+            "close_reader": {
+              "parameters": [
+                [
+                  "reader",
+                  "Reader",
+                  "take"
+                ]
+              ],
+              "result": "Result[Done,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "read_reader": {
+              "parameters": [
+                [
+                  "reader",
+                  "Reader",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Byte,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "ready": {
+              "parameters": [
+                [
+                  "value",
+                  "Byte"
+                ],
+                [
+                  "mode",
+                  "Mode"
+                ]
+              ],
+              "result": "Bool",
+              "public": false,
+              "body": "{\n  if mode == 5 { checked := Small(value); }\n  return true;\n}",
+              "calls": []
+            },
+            "scan": {
+              "parameters": [
+                [
+                  "h",
+                  "Reader",
+                  "edit"
+                ],
+                [
+                  "limit",
+                  "Count"
+                ],
+                [
+                  "mode",
+                  "Mode"
+                ],
+                [
+                  "value",
+                  "Byte"
+                ]
+              ],
+              "result": "Result[Total,Code]",
+              "public": false,
+              "body": "{\n  i:Count := 0;\n  total:Total := 0;\n  while i < limit && ready(value,mode) {\n    i = i + 1;\n    if mode == 1 && i == 1 { continue; }\n    v := read_reader(h)?;\n    if mode == 2 { checked := Small(v); }\n    if mode == 3 && i == 2 { break; }\n    total = total + Total(v);\n    if mode == 4 && i == 2 { return Ok(total); }\n  }\n  return Ok(total);\n}",
+              "calls": [
+                "read_reader",
+                "ready"
+              ]
+            }
+          },
+          "callers": [
+            "run"
+          ],
+          "omitted_functions": 5,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 668,
+          "selected": 979,
+          "ratio": 1.465569,
+          "first_reply": 445,
+          "full_reply": 651,
+          "shared_provider_source": 258,
+          "cold_full": 926,
+          "cold_selected": 1237,
+          "cold_ratio": 1.335853
+        },
+        "o200k_base": {
+          "full": 669,
+          "selected": 997,
+          "ratio": 1.490284,
+          "first_reply": 455,
+          "full_reply": 653,
+          "shared_provider_source": 258,
+          "cold_full": 927,
+          "cold_selected": 1255,
+          "cold_ratio": 1.35383
+        }
+      }
+    },
+    {
+      "id": "uncertain-observation",
+      "path": "surface/tests/resources/commit-ticket/program.vive",
+      "entry": "observe",
+      "expand": [],
+      "library": "surface/tests/resources/commit-ticket/provider.vive",
+      "exchanges": 1,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/resources/commit-ticket/program.vive"
+        },
+        {
+          "revision": "90da34e9698acf6d29579055bc4503525442b328",
+          "source": "module commit_ticket_policy;\ndomain Flow = 0..2;\ndomain Key = 0..7;\ndomain Value = 0..63;\ndomain Small = 0..3;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource Transaction using abort_transaction;\nresource CommitTicket using release_ticket;\nsum Submitted { Ok(CommitTicket,Value), Err(CommitTicket,Code) }\nsum Report { Confirmed(Value), Unknown(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\nbegin_transaction(key:Key) -> Result[Transaction,Code];\nsubmit(take txn:Transaction) -> Submitted;\npoll_ticket(edit ticket:CommitTicket) -> Result[Value,Code];\nabort_transaction(take txn:Transaction) -> Result[Done,Code];\nrelease_ticket(take ticket:CommitTicket) -> Result[Done,Code];\n\nobserve(edit ticket:CommitTicket, known:Result[Value,Code], resolve:Bool, check:Bool) -> Result[Value,Code] {\n  work := known;\n  if resolve { work = poll_ticket(ticket); }\n  match work {\n    Ok(v) => { if check { bounded := Small(v); } return Ok(v); }\n    Err(e) => { return Err(e); }\n  }\n}\ncombine(work:Result[Value,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Confirmed(v); } Err(e) => { return Unknown(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\npub run(resolve:Bool,flow:Flow,key:Key) -> Report {\n  match begin_transaction(key) {\n    Err(e) => { return Open(e); }\n    Ok(txn) => {\n      if flow == 1 { bounded := Small(key); }\n      match submit(txn) {\n        Ok(ticket,v) => {\n          result := observe(ticket,Ok(v),false,flow == 2);\n          return combine(result,release_ticket(ticket));\n        }\n        Err(ticket,e) => {\n          result := observe(ticket,Err(e),resolve,flow == 2);\n          return combine(result,release_ticket(ticket));\n        }\n      }\n    }\n  }\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/resources/commit-ticket/program.vive",
+          "entry": "observe",
+          "core_library": "surface/tests/resources/commit-ticket/provider.vive"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "90da34e9698acf6d29579055bc4503525442b328",
+          "validation": "surface-check-passed",
+          "module": "commit_ticket_policy",
+          "entry": "observe",
+          "domains": {
+            "Code": [
+              0,
+              63
+            ],
+            "Done": [
+              0,
+              0
+            ],
+            "Small": [
+              0,
+              3
+            ],
+            "Value": [
+              0,
+              63
+            ]
+          },
+          "sums": {},
+          "resources": {
+            "CommitTicket": {
+              "trap_finalizer": "release_ticket"
+            }
+          },
+          "functions": {
+            "observe": {
+              "parameters": [
+                [
+                  "ticket",
+                  "CommitTicket",
+                  "edit"
+                ],
+                [
+                  "known",
+                  "Result[Value,Code]"
+                ],
+                [
+                  "resolve",
+                  "Bool"
+                ],
+                [
+                  "check",
+                  "Bool"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "{\n  work := known;\n  if resolve { work = poll_ticket(ticket); }\n  match work {\n    Ok(v) => { if check { bounded := Small(v); } return Ok(v); }\n    Err(e) => { return Err(e); }\n  }\n}",
+              "calls": [
+                "poll_ticket"
+              ]
+            },
+            "poll_ticket": {
+              "parameters": [
+                [
+                  "ticket",
+                  "CommitTicket",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "release_ticket": {
+              "parameters": [
+                [
+                  "ticket",
+                  "CommitTicket",
+                  "take"
+                ]
+              ],
+              "result": "Result[Done,Code]",
+              "public": false,
+              "body": "Core binding"
+            }
+          },
+          "callers": [
+            "run"
+          ],
+          "omitted_functions": 5,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 584,
+          "selected": 356,
+          "ratio": 0.609589,
+          "first_reply": 321,
+          "full_reply": 566,
+          "shared_provider_source": 427,
+          "cold_full": 1011,
+          "cold_selected": 783,
+          "cold_ratio": 0.774481
+        },
+        "o200k_base": {
+          "full": 583,
+          "selected": 360,
+          "ratio": 0.617496,
+          "first_reply": 326,
+          "full_reply": 566,
+          "shared_provider_source": 427,
+          "cold_full": 1010,
+          "cold_selected": 787,
+          "cold_ratio": 0.779208
+        }
+      }
+    },
+    {
+      "id": "nested-owner-helper",
+      "path": "surface/tests/resources/helpers/program.vive",
+      "entry": "inspect",
+      "expand": [
+        "checked_work"
+      ],
+      "library": "surface/tests/resources/owned/library.vive",
+      "library_dependencies": [
+        "surface/tests/resources/exit-policy-foreign.vive"
+      ],
+      "exchanges": 2,
+      "full": [
+        {
+          "command": "read",
+          "source": "surface/tests/resources/helpers/program.vive"
+        },
+        {
+          "revision": "a16c3e5f4509f3097e98e78327fcc819dbf4c896",
+          "source": "module owner_helpers;\ndomain Flow = 0..4;\ndomain Value = 0..63;\ndomain Small = 0..3;\ndomain Code = 0..63;\ndomain Done = 0..0;\nresource ExitResource using finish_resource;\nopen_resource() -> Result[ExitResource,Code];\nread_resource(edit owner:ExitResource) -> Result[Value,Code];\nfinish_resource(take owner:ExitResource) -> Result[Done,Code];\nsum Report { Ok(Value), Operation(Code), Cleanup(Code), Both(Code,Code), Open(Code) }\n\nchecked_work(work:Result[Value,Code]) -> Small {\n  match work { Ok(v) => { return Small(v); } Err(_) => { return 0; } }\n}\njoin(work:Result[Value,Code], final:Result[Done,Code]) -> Report {\n  match final {\n    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }\n    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }\n  }\n}\ninspect(edit h:ExitResource) -> Result[Value,Code] {\n  work := read_resource(h);\n  checked := checked_work(work);\n  return work;\n}\nrelay(edit h:ExitResource) -> Result[Value,Code] {\n  return inspect(h);\n}\npub run(flow:Flow, value:Value) -> Report {\n  if flow == 2 { checked := Small(value); }\n  match open_resource() {\n    Err(e) => { return Open(e); }\n    Ok(h) => {\n      work:Result[Value,Code] := Ok(value);\n      if flow == 1 { work = Err(Code(value)); }\n      else if flow == 3 { checked := Small(value); }\n      else if flow >= 2 {\n        work = relay(h);\n      }\n      return join(work,finish_resource(h));\n    }\n  }\n}\n"
+        }
+      ],
+      "selected": [
+        {
+          "command": "context",
+          "source": "surface/tests/resources/helpers/program.vive",
+          "entry": "inspect",
+          "core_library": "surface/tests/resources/owned/library.vive"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a16c3e5f4509f3097e98e78327fcc819dbf4c896",
+          "validation": "surface-check-passed",
+          "module": "owner_helpers",
+          "entry": "inspect",
+          "domains": {
+            "Code": [
+              0,
+              63
+            ],
+            "Done": [
+              0,
+              0
+            ],
+            "Small": [
+              0,
+              3
+            ],
+            "Value": [
+              0,
+              63
+            ]
+          },
+          "sums": {},
+          "resources": {
+            "ExitResource": {
+              "trap_finalizer": "finish_resource"
+            }
+          },
+          "functions": {
+            "checked_work": {
+              "parameters": [
+                [
+                  "work",
+                  "Result[Value,Code]"
+                ]
+              ],
+              "result": "Small",
+              "public": false,
+              "body": "omitted; use --expand checked_work"
+            },
+            "finish_resource": {
+              "parameters": [
+                [
+                  "owner",
+                  "ExitResource",
+                  "take"
+                ]
+              ],
+              "result": "Result[Done,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "inspect": {
+              "parameters": [
+                [
+                  "h",
+                  "ExitResource",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "{\n  work := read_resource(h);\n  checked := checked_work(work);\n  return work;\n}",
+              "calls": [
+                "checked_work",
+                "read_resource"
+              ]
+            },
+            "read_resource": {
+              "parameters": [
+                [
+                  "owner",
+                  "ExitResource",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "Core binding"
+            }
+          },
+          "callers": [
+            "relay"
+          ],
+          "omitted_functions": 4,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface/tests/resources/helpers/program.vive",
+          "entry": "inspect",
+          "expand": [
+            "checked_work"
+          ],
+          "core_library": "surface/tests/resources/owned/library.vive"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a16c3e5f4509f3097e98e78327fcc819dbf4c896",
+          "validation": "surface-check-passed",
+          "module": "owner_helpers",
+          "entry": "inspect",
+          "domains": {
+            "Code": [
+              0,
+              63
+            ],
+            "Done": [
+              0,
+              0
+            ],
+            "Small": [
+              0,
+              3
+            ],
+            "Value": [
+              0,
+              63
+            ]
+          },
+          "sums": {},
+          "resources": {
+            "ExitResource": {
+              "trap_finalizer": "finish_resource"
+            }
+          },
+          "functions": {
+            "checked_work": {
+              "parameters": [
+                [
+                  "work",
+                  "Result[Value,Code]"
+                ]
+              ],
+              "result": "Small",
+              "public": false,
+              "body": "{\n  match work { Ok(v) => { return Small(v); } Err(_) => { return 0; } }\n}",
+              "calls": []
+            },
+            "finish_resource": {
+              "parameters": [
+                [
+                  "owner",
+                  "ExitResource",
+                  "take"
+                ]
+              ],
+              "result": "Result[Done,Code]",
+              "public": false,
+              "body": "Core binding"
+            },
+            "inspect": {
+              "parameters": [
+                [
+                  "h",
+                  "ExitResource",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "{\n  work := read_resource(h);\n  checked := checked_work(work);\n  return work;\n}",
+              "calls": [
+                "checked_work",
+                "read_resource"
+              ]
+            },
+            "read_resource": {
+              "parameters": [
+                [
+                  "owner",
+                  "ExitResource",
+                  "edit"
+                ]
+              ],
+              "result": "Result[Value,Code]",
+              "public": false,
+              "body": "Core binding"
+            }
+          },
+          "callers": [
+            "relay"
+          ],
+          "omitted_functions": 4,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "source bytes only; compiler and libraries unbound"
+          }
+        }
+      ],
+      "counts": {
+        "cl100k_base": {
+          "full": 510,
+          "selected": 709,
+          "ratio": 1.390196,
+          "first_reply": 308,
+          "full_reply": 494,
+          "shared_provider_source": 394,
+          "cold_full": 904,
+          "cold_selected": 1103,
+          "cold_ratio": 1.220133
+        },
+        "o200k_base": {
+          "full": 509,
+          "selected": 713,
+          "ratio": 1.400786,
+          "first_reply": 311,
+          "full_reply": 494,
+          "shared_provider_source": 394,
+          "cold_full": 903,
+          "cold_selected": 1107,
+          "cold_ratio": 1.225914
+        }
+      }
+    }
+  ],
+  "medians": {
+    "cl100k_base": 1.5866305,
+    "o200k_base": 1.5912959999999998
+  },
+  "limits": [
+    "Deterministic retrieval of existing development examples; no agent or edit-success study.",
+    "Counts include compact JSON requests and replies, including repeated expansion replies.",
+    "Shared provider source is counted once in cold totals, not treated as free required context.",
+    "Imported fixture provider source is included; builtin storage semantics and foreign C implementations are not.",
+    "Provider transport framing, tool schemas, teaching, reasoning, repairs and compiler query logs are excluded.",
+    "Signatures are not behavior/effect summaries; additional intent, tests and provider implementation may be needed.",
+    "Both treatments retrieve Surface; neither source/Core nor whole-agent 2x acceptance follows."
+  ]
+}
