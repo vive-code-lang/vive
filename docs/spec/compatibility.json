@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.11",
+  "edition": "0.1-draft.12",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 10,
-  "core_reviewed_commit": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
+  "contract_revision": 11,
+  "core_reviewed_commit": "99f2b5300abbb5f93efffb88bdea4183cc3ec380",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -96,7 +96,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth and double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs",
       "connector_status": "pending",
       "profiles": [
         "storage"
@@ -219,7 +219,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained",
+      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained; certified scalar input preservation and distinct internal C scalar objects",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -1048,6 +1048,18 @@
         "VC-016"
       ],
       "note": "Source admission only in this fixture; selected Reference/native, foreign-control restoration and thread-environment outcomes remain in the separate ordinary IEEE boundary suite."
+    },
+    {
+      "id": "certified-scalar-call-inputs",
+      "path": "core/bench/scalar-inputs/inputs.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "Word literal and repeated read-only scalar arguments, including a backedge to the first authored label and scalar arguments beside a borrowed byte window. The dedicated replay also exercises refusal, foreign and forwarded inputs, and the native caller."
     }
   ],
   "surface_development_profile": {
