@@ -1,4 +1,5 @@
 import Vive.Values.Syntax
+import Vive.Values.Foreign
 import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
@@ -136,15 +137,7 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
         d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
       throw "foreign leaves must be private, non-generic, word-only declarations without a body"
-    let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
-    let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
-      "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
-      "long", "register", "restrict", "return", "short", "signed", "sizeof", "static",
-      "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
-      "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
-      "_Noreturn", "_Static_assert", "_Thread_local"]
-    unless symbol.toList.head?.any alpha &&
-        symbol.toList.all (fun c => alpha c || ('0' ≤ c && c ≤ '9')) && !keywords.contains symbol do
+    unless Foreign.isCSymbol symbol do
       throw "foreign symbol must be an ASCII C identifier, not a C keyword"
   else if d.body.isEmpty then throw "empty procedure"
 
