@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.31 / contract 30.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.32 / contract 31.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -534,13 +534,29 @@ submit complete generated Core to admission. Nominal identity, constructor
 context and public API closure remain frontend obligations. The
 [named-module evidence](../../docs/spec/results/surface-module-outcomes.json)
 records finite Reference/native output and refused/mutated controls. Public
-outcome inputs, resource modules, nested payloads, Core-library composition and
-borrowed connectors remain outside this Surface profile.
+outcome inputs, nested payloads and borrowed connectors remain outside this
+Surface profile. Private resource composition has the S-MODULE-003 boundary below.
 The [definite-context inference repair](../../docs/spec/results/surface-inference-contexts.json)
 restores valid helper calls inside expressions and different-outcome bindings.
 It changes neither these Core contracts nor the reviewed source inventory.
 Later [isolated assignment holdouts](../../docs/spec/results/surface-inference-assignment.json)
 retain that boundary; assignment-context discovery remains a Surface obligation.
+
+Surface's [S-MODULE-003](../../surface/spec/SPEC.md#s-module-003) admits private
+resource bindings behind public scalar/copyable wrappers, using one explicitly
+supplied checked Core provider. Canonical Surface nominals remain distinct from
+the original Core procedure and resource names. Both import aliases preserve
+the provider's declaring origin; generated cleanup uses its validated procedure.
+An importer-side spelling cannot substitute a helper or supply a foreign grant.
+Existing Core admission and exact declaring-module grants remain required.
+Two directly acquired live owners, one retained owner parameter in a private
+helper and refusal of acquiring helpers with any live caller owner remain
+separate Surface limits. Imported owner transitions, public custody and borrowed
+connectors remain excluded. The [physical-owner evidence](../../docs/spec/results/surface-resource-modules.json)
+retains exact values, handle events, LIFO finalizations and refused/mutated
+controls; a well-typed wrong-owner read demonstrates why admission alone is
+insufficient. Core instructions, word transport, trust premises and the reviewed
+source inventory are unchanged. No native-refinement theorem is added.
 
 Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
@@ -899,7 +915,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
-| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-pure-modules-and-checked-query | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies | pure-module-copyable-outcome-only |
+| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-value-and-private-resource-modules | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies | closed-values-private-provider-bindings |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI | scalar-0-only |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |

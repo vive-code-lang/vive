@@ -186,9 +186,9 @@ def check():
             evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         elif rule['id'] == 'VC-012':
-            assert rule['surface_status'] == 'bounded-pure-modules-and-checked-query'
-            assert rule['connector_status'] == 'pure-module-copyable-outcome-only'
-            assert rule['evidence'] == manifest['surface_development_profile']['module_evidence']
+            assert rule['surface_status'] == 'bounded-value-and-private-resource-modules'
+            assert rule['connector_status'] == 'closed-values-private-provider-bindings'
+            assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
@@ -209,6 +209,9 @@ def check():
     check_module_lexical_evidence(read_json(ROOT / manifest['surface_development_profile']['module_lexical_evidence']))
     from surface.tests.modules.outcomes.evidence import validate as check_module_outcome_evidence
     check_module_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['module_outcome_evidence']))
+    from surface.tests.modules.resources.evidence import validate as check_resource_module_evidence, validate_emissions
+    check_resource_module_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_module_evidence']))
+    validate_emissions(read_json(ROOT / manifest['surface_development_profile']['resource_module_emissions']))
     from surface.tests.inference.contexts.evidence import validate as check_inference_context_evidence
     check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_context_evidence']))
     check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_assignment_evidence']), isolated=True)

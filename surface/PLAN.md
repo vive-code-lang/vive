@@ -459,8 +459,28 @@ Freeze independent behavior and rejection cases before any implementation.
 The later independently qualified conditional-select Core controls change the
 strongest comparison to **1.048/0.928/0.818** for one/two/eight clients. Retain the
 original counts as historical controls. Ordinary reuse alone is clearly not a
-2x mechanism here: one client loses, and eight save only18%. Next freeze
-encapsulated resource modules with scalar/copyable public wrappers and private
-owner bindings; preserve lexical finalizers, nominal identity and provider grants.
-This enables correct reuse, not a predicted token-gate pass. Evaluate linear
-multi-outcome policy composition separately before changing source or result ABI.
+2x mechanism here: one client loses, and eight save only 18%. Encapsulated
+resource modules are now qualified with scalar/copyable public
+wrappers and private owner bindings; lexical finalizers, nominal identity and
+provider grants are preserved. This enables correct reuse, not a token-gate pass.
+Evaluate linear multi-outcome policy composition separately before changing source or result ABI.
+
+## Qualified resource encapsulation and next experiment
+
+The [resource-module corpus](tests/modules/resources/README.md) passes both
+compilers at `8be685ad`: 336 Reference /1,008 native observations each, exact
+physical handles and cleanup order, located privacy/custody refusals, foreign
+grant refusals and an admitted wrong-owner control. No owner crosses the public
+wrapper contract. The two-direct-owner and one-retained-helper limits remain;
+imported transitions and borrowing require their own future connector.
+
+Next screen linear composition of several independent ordinary outcomes before
+adding syntax. The three-cause tagged example needs an alternative for every
+failure subset, but a typed product or explicit policy may retain separate causes
+without enumerating those subsets. First freeze role identities, zero-valued
+failures, evaluation/cleanup order, early traps and transport expectations. Count
+complete helper/provider/adapter source and compare existing Core conditional
+selection and shared helpers on equal terms. Retain negative results; do not
+claim a shorter result representation is compatible with the existing tagged
+ABI without an explicit, counted conversion. Require independent full-flow
+behavior tests before admitting any new Surface construct.

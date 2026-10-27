@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "bounded-pure-modules-qualified",
+  "phase": "bounded-resource-modules-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -31,7 +31,8 @@
     "loops with ordered retained-owner custody, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
     "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit",
     "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
-    "complete-module-source revisions for root body edits and actual dependency-aware context retrieval"
+    "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
+    "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -208,8 +209,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.31",
-    "contract_revision": 30,
+    "edition": "0.1-draft.32",
+    "contract_revision": 31,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -293,23 +294,21 @@
       "surface/tests/modules/resources",
       "paired specs after qualification"
     ],
-    "step": "Qualify encapsulated resource modules through Core and the unchanged physical-owner oracle",
-    "published_checkpoint": "b28c45cc",
+    "step": "Publish qualified resource modules and paired D32/C31; continue independent composition work",
+    "published_checkpoint": "67259f27",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
-      "211 unit groups before later evidence corruption checks",
-      "65 isolated inference cases at63e68f70:130 Reference/390 native per compiler;22 prior emissions unchanged",
-      "Two select.eq Core controls at63e68f70:384 Reference/1152 native per compiler against original192-case oracle",
-      "All1028 new sanitizer execution logs empty; complete reports recovered after restart",
-      "Stronger six-arm counts at9f580b27:best ratios1.048/.928/.818; source and whole-agent minimum unmet",
-      "213 Surface unit groups, paired specs and221 atlas pages pass"
+      "222 Surface unit groups pass",
+      "42 immutable cases:336 Reference/1008 native observations per Clang/GCC at8be685ad",
+      "672 empty sanitizer execution logs; ten located refusal transforms, missing provider,16 host-grant refusals per compiler and admitted wrong-owner controls",
+      "Six import-free emissions byte-identical to18994e03; no fresh native claim for those examples",
+      "D32/C31 paired checks,16 Chromium scenarios and222 atlas pages/38224 links pass"
     ],
     "remaining": [
-      "Require336 Reference/1008 native observations per compiler, located refusals and grant/wrong-owner controls",
-      "Keep complete source fixed during runs; retain failures rather than relabeling incomplete reports",
-      "Review/update both specifications and compatibility metadata only after qualification"
+      "Fetch/reconcile main, publish focused commits and verify Discord push announcement",
+      "Continue reusable resource-policy work with frozen independent behavior and strongest Core controls; minimum token gate remains unmet"
     ],
-    "paired_files": "D31/C30 assignment correction complete; release on publication",
+    "paired_files": "D32/C31 generated and checked; release after publication",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -981,12 +980,12 @@
     "stronger_counting_source": "9f580b27719e5a7282a7d58c21302b53a6fc5298"
   },
   "resource_modules": {
-    "status": "source-implemented-native-qualification-pending",
+    "status": "qualified",
     "freeze": "b28c45cc",
     "implementation": "5f51004c",
     "harness": "43ee9881",
     "corpus": "surface/tests/modules/resources/corpus.json",
-    "unit_groups": 220,
+    "unit_groups": 222,
     "scope": "One checked Core provider; private unborrowed owners behind public scalar/copyable wrappers; existing owner limits",
     "excluded": [
       "public owner custody",
@@ -994,6 +993,11 @@
       "multiple providers",
       "borrowed/anchored resources"
     ],
-    "native_claimed": false
+    "native_claimed": true,
+    "execution_source": "8be685ad29e6a9e9b5db11341a31abeaea5baa94",
+    "evidence": "docs/spec/results/surface-resource-modules.json",
+    "emission_compatibility": "docs/spec/results/surface-resource-module-emissions.json",
+    "reference_per_compiler": 336,
+    "native_per_compiler": 1008
   }
 }

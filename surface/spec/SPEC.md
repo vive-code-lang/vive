@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.31 / contract 30.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.32 / contract 31.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -22,7 +22,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules and the bounded pure imports in S-MODULE-001 and S-MODULE-002, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -36,7 +36,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 separately admit bounded pure domain/scalar/copyable-outcome imports; resources and Core binding libraries cannot yet be mixed with those imports. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, without public custody or imported owner transitions. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -803,7 +803,8 @@ this same root, not their containing directory. There is no network lookup,
 automatic installation, implicit prelude or runtime module loader.
 
 Imports MUST precede declarations. A qualifier is unique within its module;
-`qualifier.member` may name only a public domain or a direct public function.
+`qualifier.member` may name a public domain, a public named outcome or a direct
+public function.
 Private declarations remain module-local even when another module has the same
 spelling. Public functions MUST have explicit scalar input contracts and an
 explicit scalar, scalar-payload Result or S-MODULE-002 named output. Every
@@ -867,8 +868,9 @@ last check. Compiler versions and external libraries are not bound by that token
 names and single-file behavior. Adding the first import selects the stricter
 module profile: expose domains used in public contracts with `pub`, and expect
 module-qualified nominal IDs in API metadata. S-MODULE-002 adds named outcomes.
-Records, resources, bodyless Core prototypes, generic imports, re-exports and
-cyclic imports remain unsupported here. The existing single-file owner/library path remains separate.
+S-MODULE-003 adds private resources and bodyless Core bindings with an explicit
+checked provider. Records, generic imports, re-exports and cyclic imports remain
+unsupported. Import-free owner/library sources retain their existing profile.
 The [independent module corpus](../tests/modules/README.md) records actual Core,
 reference and native observations; it establishes neither general native
 correctness nor token savings.
@@ -883,8 +885,9 @@ layouts in two modules MUST NOT erase that distinction.
 Every public sum MUST expose only public numeric payload domains or Bool, even
 if no function uses it. A public function returning a sum MUST name a public sum
 with that closed payload contract. Private sums and helpers remain private.
-Public outcome inputs, nested outcome payloads, resource/Core-library imports,
-records and generic imports remain unsupported. Private copyable outcome inputs
+Public outcome inputs, nested outcome payloads, records and generic imports
+remain unsupported. Private resources and Core bindings have the separate
+S-MODULE-003 contract. Private copyable outcome inputs
 retain the existing explicit or monomorphically inferred contracts.
 
 Bare tags are interpreted under a determined outcome contract. Scalar expressions
@@ -927,6 +930,64 @@ The [independent corpus](../tests/modules/outcomes/README.md) and
 both lowering strategies, Reference and native output, refused visibility/type
 cases and an admitted payload-order mutation. This is finite evidence for pure
 module composition, not a general native-correctness proof or resource connector.
+
+<a id="s-module-003"></a>
+**S-MODULE-003 - Encapsulated resource modules.** A bounded module graph may
+contain private resource declarations and private scalar, acquisition, edit and
+consuming-finalizer bindings to one explicitly supplied `--core-library FILE`.
+That provider MUST pass the existing public Core query and binding checks.
+Omitting it rejects the graph. All loaded declarations and bodies are checked,
+including unused bindings. A public module function still accepts only scalar
+or Bool inputs and returns a closed scalar, Result or copyable named outcome.
+Resource types, owner parameters, owner results and provider prototypes MUST NOT
+cross that public boundary.
+
+A resource's Surface identity is its declared module path plus its name.
+`worker.Lease` and `mirror.Lease` remain distinct even when both use Core's
+`Lease` representation. Import aliases MUST NOT alter either identity. The
+original private prototype and resource spellings select the exact public Core
+declarations in the supplied provider; these names are separate from Surface
+qualification. The finalizer resolves in its defining Surface module before
+qualification. Generated cleanup MUST call the validated provider procedure,
+never an importer helper with the same spelling. Surface qualifiers confer
+neither private Core access nor foreign authority. Native export still requires
+the explicit grant for the provider's canonical declaring module.
+
+For example, the [qualified resource fixture](../tests/modules/resources/README.md)
+keeps `Lease`, its acquisitions and `finish` private inside `worker.vive`.
+Its client needs only the public value contracts:
+
+```vive
+module application;
+import worker as w;
+pub run(flow:w.Flow,value:w.Value)->w.Report {
+  return w.run(flow,value);
+}
+```
+
+Linking preserves all existing custody rules: at most two directly acquired
+live owners with strict LIFO consumption, at most one retained owner parameter
+in a private helper, and refusal of a transitive acquiring helper while any
+caller owner is live. Ordinary outcomes retain their explicit finalization
+policy; modeled Surface traps run the selected cleanup continuations. Imported
+owner-transition sums, public custody, borrowed or anchored owners, generic
+providers and multiple Core providers remain unsupported. Arbitrary provider
+faults and cancellation acquire no new guarantee.
+
+Public APIs expose closed value contracts without private owner/provider
+declarations. Read-only context may include private dependency source when
+given an explicit checked provider. The source revision covers the complete
+Surface graph, not the provider identity or its execution authority. The
+root-only edit writer has no provider argument and MUST fail validation rather
+than certify or apply edits to such a graph.
+
+The [retained execution record](../../docs/spec/results/surface-resource-modules.json)
+compares 42 unchanged literal cases across both roots, entries and call strategies:
+336 Reference and 1,008 native observations per compiler, with Clang/GCC
+O0/O2/ASan+UBSan. It retains located refusals, missing/wrong foreign grants and an
+admitted wrong-physical-owner control. Existing Core operations, result transport
+and review pins are unchanged. This is finite connector evidence, not native
+refinement, general resource coverage or a measured token reduction.
 
 Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.
 
@@ -1105,7 +1166,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-pure-modules-and-checked-query | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies | pure-module-copyable-outcome-only |
+| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-value-and-private-resource-modules | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies | closed-values-private-provider-bindings |
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI | scalar-0-only |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |

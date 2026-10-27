@@ -22,16 +22,24 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Resource-module freeze `b28c45cc` is published. Local implementation `5f51004c`
-and replay harness `43ee9881` are committed but await native qualification.
-All220 unit groups pass, including prior nested-owner refusals. The next runs
-must keep source fixed and compare both roots/entries/strategies with the
-unchanged42-case physical-owner oracle:336 Reference /1008 native observations
-per compiler, plus located refusal/grant and admitted wrong-owner controls.
-No native support or paired-spec promotion is claimed until those runs pass.
-Retain older reports/source pins. After qualification, update both specs and
-publish small commits, then continue autonomously.
+Resource-module freeze `b28c45cc`, implementation `5f51004c` and harness
+`43ee9881` are qualified at `8be685ad`. Clang/GCC each pass **336 Reference and
+1,008 native observations** against the unchanged 42-case physical-owner oracle,
+with both roots, entries and call strategies. Ten located source refusals,
+missing-provider and 16 grant refusals per compiler pass. The admitted
+wrong-owner mutation is detected despite correct close counts. All 672 sanitizer
+execution logs are empty. Evidence is retained at `67259f27`; all 222 unit groups
+pass. Six import-free emissions match `18994e03` byte-for-byte (not new native
+execution).
 
+Paired D32/C31 S-MODULE-003 passes generated-document and browser checks. Core review
+`71482339` /266 paths and all 69 existing fixtures stay unchanged; actual Core
+tools are from `a83ac44d`. Public owners, imported owner transitions, borrowing
+and multiple providers remain excluded. Sixteen Chromium theme/viewport cases
+and the 222-page atlas pass. Publish this documentation checkpoint with verified
+board notification, then continue
+reusable resource-policy experiments. Preserve the independent physical oracle
+and compare against strong handwritten Core; no token win is claimed.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
 65 isolated one-entry cases pass 130 Reference /390 native observations per

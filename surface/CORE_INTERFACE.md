@@ -285,3 +285,15 @@ This uses existing typed Core locals/calls/joins; there is no new Core operation
 public owner ABI or automatic ordinary cleanup policy. See the [independent
 full-flow cases](tests/resources/nested/README.md). Core/native/provider faults,
 cancellation, paired dependencies and broader resource graphs remain excluded.
+
+
+### Private resource modules
+
+[S-MODULE-003](spec/SPEC.md#s-module-003) resolves private Surface nominals and
+finalizers before emission. The one explicit checked Core provider supplies the
+original resource/procedure names and declaring-module authority; an import
+alias cannot substitute them. Public wrappers accept scalar inputs and return
+closed copyable values. Both emitters retain ordinary Core admission, exact
+foreign grants and the existing owner bounds. No Core operation or ABI changes.
+See the [physical-owner replay](tests/modules/resources/README.md). Public custody,
+imported owner transitions and borrowed providers remain outside this boundary.

@@ -1,5 +1,30 @@
 # Specification changes
 
+## 0.1-draft.32 - contract revision 31
+
+S-MODULE-003 adds private resource and Core-provider bindings inside bounded
+Surface modules. Public wrappers expose only scalar inputs and closed copyable
+results. Defining-module finalizers, distinct Surface resource nominals and the
+original checked provider identities survive linking and aliases. The existing
+two directly acquired owners, one retained helper parameter and live-caller
+acquisition restrictions remain separate limits. Public custody, imported owner
+transitions, borrowing and multiple providers remain excluded.
+
+At `8be685ad`, both compilers pass 336 Reference /1,008 native observations against
+the unchanged 42-case owner oracle, plus ten located source refusals, a missing
+provider, 16 grant refusals and an admitted wrong-owner mutation. All sanitizer
+execution logs are empty. Six import-free emissions match `18994e03` byte for
+byte; that comparison is not a new native run. The [complete evidence](results/surface-resource-modules.json)
+retains the exact source, Core-tool pin and refusal transformations.
+
+This is additive source admission with no import-free migration. Adding imports
+still requires public value domains in exported contracts. Source-only edit
+tokens do not bind providers; the editor without a provider argument fails
+closed. Core's companion remains compatible: no new operations, ABI, foreign
+grant or native theorem. Preserve the `71482339` reviewed source pin, all 266
+source entries, 69 existing fixtures and VC/SF/RP mappings including SSH. The
+affected Surface connector was executed; unrelated Core fixtures were not rerun.
+
 ## 0.1-draft.31 - contract revision 30
 
 **Assignment-context follow-up.** A scalar literal leaves its inferred numeric
