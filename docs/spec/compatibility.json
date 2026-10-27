@@ -1055,11 +1055,12 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System and callable typed word entries; direct scalar-payload Result returns through named-word callable outputs and identical-contract Result forwarding",
-    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Result locals/parameters and calls outside a complete return, matching, propagation and standalone Result execution",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System and callable typed word entries; direct scalar-payload Result returns through named-word callable outputs and identical-contract Result forwarding; exhaustive direct-call Result matching with scalar arm bindings",
+    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Result locals/parameters and calls outside a complete return or direct match, general matching, propagation and standalone Result execution",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
-    "forwarding_evidence": "docs/spec/results/surface-forwarding.json"
+    "forwarding_evidence": "docs/spec/results/surface-forwarding.json",
+    "matching_evidence": "docs/spec/results/surface-matching.json"
   }
 }

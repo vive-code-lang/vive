@@ -38,7 +38,7 @@ def fail(code, message, token):
 def lex(source):
     if len(source.encode()) > 65536:
         fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
-    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!/%\[\]-]')
+    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!/%\[\]-]')
     tokens, offset, line, column = [], 0, 1, 1
     while offset < len(source):
         match = pattern.match(source, offset)
@@ -245,6 +245,16 @@ class Parser:
         if self.accept('return'):
             value = self.expression(); self.take(';')
             return Node('return', token, children=[value])
+        if self.accept('match'):
+            value = self.expression(); self.take('{'); arms = []
+            while self.token.text != '}':
+                tag = self.name()
+                if tag.text not in ('Ok', 'Err'):
+                    fail('S_MATCH', 'scalar Result match requires Ok and Err arms', tag)
+                self.take('('); payload = self.name(); self.take(')'); self.take('=>')
+                arms.append(Node('arm', tag, value=payload, children=self.block()))
+            self.take('}')
+            return Node('match', token, value=arms, children=[value])
         if self.accept('if'):
             condition = self.expression(); yes = self.block(); no = []
             if self.accept('else'):
@@ -422,7 +432,7 @@ class Checked:
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
                 if isinstance(fn.result, ResultType):
-                    fail('S_UNSUPPORTED', 'Result calls are supported only as a complete return', node.token)
+                    fail('S_UNSUPPORTED', 'Result calls require a complete return or match statement', node.token)
                 self.call_arguments(node, fn)
                 unify(node.type, Type(fn.result), node.token)
 
@@ -484,6 +494,33 @@ class Checked:
                 a = self.statements(yes, scopes, loop_depth)
                 b = self.statements(no, scopes, loop_depth)
                 terminal = a and b
+            elif node.kind == 'match':
+                value = node.children[0]
+                if value.kind != 'call':
+                    fail('S_MATCH', 'match requires a direct Result helper call', value.token)
+                fn = self.functions.get(value.value)
+                if fn is None:
+                    fail('S_NAME', f'unknown function {value.value}', value.token)
+                if not isinstance(fn.result, ResultType):
+                    fail('S_MATCH', 'match requires a Result-returning helper', value.token)
+                for arg in value.children:
+                    self.expression(arg, scopes)
+                self.call_arguments(value, fn)
+                tags, exits = set(), []
+                for arm in node.value:
+                    if arm.token.text in tags:
+                        fail('S_MATCH', 'duplicate Result match arm', arm.token)
+                    tags.add(arm.token.text)
+                    local = {}
+                    if arm.value.text != '_':
+                        kind = fn.result.ok if arm.token.text == 'Ok' else fn.result.err
+                        arm.binding = Binding(arm.value.text, arm.value, Type(kind))
+                        local[arm.value.text] = arm.binding
+                        self.current.bindings.append(arm.binding)
+                    exits.append(self.statements(arm.children, scopes + [local], loop_depth, reuse_scope=True))
+                if tags != {'Ok', 'Err'}:
+                    fail('S_MATCH', 'Result match must handle both Ok and Err', node.token)
+                terminal = all(exits)
             elif node.kind == 'while':
                 condition, body = node.children
                 self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
@@ -670,6 +707,21 @@ class Emitter:
                 self.mark(no); b = self.statements(no_body, env, result, returned, loop)
                 if b: self.emit(f'jump {done}')
                 if a or b: self.mark(done)
+                else: return False
+            elif node.kind == 'match':
+                tag, payload = self.slot(), self.slot()
+                self.call(node.children[0], env, (tag, payload))
+                labels = {'Ok': self.label(), 'Err': self.label()}
+                done = self.label(); falls_through = False
+                self.emit(f'eq {tag} 0 -> {labels["Ok"]} {labels["Err"]}', token)
+                for arm in node.value:
+                    self.mark(labels[arm.token.text])
+                    if arm.binding is not None:
+                        self.emit(f'set {env[arm.binding]} {payload}', arm.value)
+                    if self.statements(arm.children, env, result, returned, loop):
+                        self.emit(f'jump {done}')
+                        falls_through = True
+                if falls_through: self.mark(done)
                 else: return False
             elif node.kind == 'while':
                 header, body, done = self.label(), self.label(), self.label()

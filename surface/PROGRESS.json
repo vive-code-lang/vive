@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "result-matching-in-progress",
+  "phase": "result-matching-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -15,7 +15,8 @@
     "callable scalar word exports through Core admission with runtime inputs",
     "monomorphic private parameter inference and selective closed API retrieval",
     "optional shared scalar procedures with unchanged callable ABI",
-    "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs"
+    "scalar-payload Result constructors and identical-contract direct forwarding through callable named-word outputs",
+    "exhaustive direct-call Result matching with arm-local scalar bindings, callable and standalone scalar clients"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -199,7 +200,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 and scalar Result returns/forwarding implemented; broader S0/resource/host-view/traversal connectors pending",
+    "status": "scalar-0 with bounded scalar Result returns, forwarding and matching implemented; broader S0/resource/host-view/traversal connectors pending",
     "reviewed_core_revision": "2b98052010ceaf22573f4709eefd0fded2b18b48",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -271,8 +272,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
-    "base_commit": "80400ba",
+    "status": "verified",
+    "base_commit": "2b98052",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
@@ -280,20 +281,24 @@
       "surface/tests/test_matching*",
       "paired specifications"
     ],
-    "step": "Freeze 225 callable and 16 standalone match expectations before implementation",
+    "step": "Exhaustive direct-call Result matching verified through reviewed Core and native output",
     "verified_this_checkpoint": [
-      "Two independent oracle anchor/corpus groups passed"
+      "46 unit groups passed",
+      "Clang/GCC each passed 225 inputs x inline/shared: 450 reference and 1350 native observations",
+      "16 standalone matching cases per compiler passed Core reference and native O0/O2",
+      "Earlier 167 forwarding inputs with Clang and 131 constructor inputs with GCC passed all profiles and mutation/edit controls",
+      "391 existing standalone scalar cases with GCC and 393 shared callable scalar cases with Clang passed",
+      "Both paired references, payload-wildcard grammar and atlas links passed; 16 Chromium reader theme/viewport cases passed",
+      "Rebuilt reviewed Core 2b98052 and repeated the complete Clang matching replay successfully"
     ],
     "remaining": [
-      "Implement exhaustive direct-call Result matching with arm-local scalar bindings",
-      "Replay inline/shared callable and standalone Core/reference/native paths",
-      "Preserve earlier constructor, forwarding and scalar controls",
-      "Update paired specs and publish the verified implementation"
+      "Freeze compositional Result/structured-error cases before resource cleanup lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/results/matched.vive",
-      "python3 -m unittest discover -s surface/tests -p test_matching_oracle.py"
+      "cat surface/STATE.md",
+      "python3 -m unittest discover -s surface/tests -p test_*.py",
+      "python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/to/core-pinned/lake --artifacts /tmp/vive-matched-new --report /tmp/vive-matched-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -527,5 +532,17 @@
     "native_observations_per_compiler": 1002,
     "result_locals_parameters_matching_propagation": "pending",
     "resource_cleanup": "pending"
+  },
+  "result_matching": {
+    "status": "implemented-exhaustive-direct-call",
+    "evidence": "docs/spec/results/surface-matching.json",
+    "oracle_freeze_commit": "ac5355c",
+    "callable_inputs": 225,
+    "standalone_scalar_inputs": 16,
+    "reference_observations_per_compiler": 450,
+    "native_observations_per_compiler": 1350,
+    "standalone_reference_observations_per_compiler": 16,
+    "standalone_native_observations_per_compiler": 32,
+    "general_matching_result_locals_propagation_resources": "pending"
   }
 }

@@ -24,6 +24,33 @@ def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
   let live ← visitPC p.code [] 0
   return p.code.toList.zipIdx.filter fun (_,i) => live.contains i
 
+/-- An invocation after substituting its caller's concrete type arguments. -/
+structure ProcInstance where
+  name : String
+  types : List Ty
+  deriving BEq, Inhabited
+
+def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (String × Ty)) : ProcInstance :=
+  ⟨name, args.map (·.subst bindings)⟩
+
+def CheckedProc.calleesAt (proc : CheckedProc) (bindings : List (String × Ty)) : Result (List ProcInstance) := do
+  return (← proc.reachable).filterMap fun (ins, _) => match ins with
+    | .step (.call name args _ _) _ _ => some (.ofCall name args bindings)
+    | _ => none
+
+/-- Visit each concrete procedure once, following callees in the order supplied. -/
+partial def ProcInstance.reachableFrom (root : ProcInstance)
+    (callees : ProcInstance → Result (List ProcInstance)) : Result (List ProcInstance) := do
+  let mut pending := [root]
+  let mut seen := []
+  while true do
+    let at_ :: rest := pending | break
+    pending := rest
+    unless seen.contains at_ do
+      seen := at_ :: seen
+      pending := (← callees at_) ++ pending
+  return seen.reverse
+
 /-- The vertex is a formal parameter of a particular procedure. Each edge
     says where a variable goes, and whether that call wraps it in a constructor. -/
 private abbrev Vertex := String × String

@@ -1,10 +1,10 @@
-# Scalar Result returns and forwarding
+# Scalar Result returns, forwarding and matching
 
 This corpus was frozen at `5358380` before the Surface implementation. `returned.vive` specifies eleven small functions; the independent Python oracle imports no compiler and does not read generated code. Its 131 inputs distinguish ordinary `Ok`/`Err` values from traps, both payload domains, boolean payloads, invalid caller inputs, early loop returns, helper traps, and zero-argument entries.
 
-The implemented bounded slice admits `Result[Scalar, Scalar]` return contracts, direct `return Ok(value)` / `return Err(value)` and `return helper(args);` with an identical nominal Result contract. Both arms are normal returns. The callable experiment transports a tag (`0` for `Ok`, `1` for `Err`) and one word payload through existing Core named outputs. A trap publishes neither output. Existing single-scalar exports retain their ABI.
+The implemented bounded slice admits `Result[Scalar, Scalar]` return contracts, direct `return Ok(value)` / `return Err(value)`, identical-contract forwarding and exhaustive direct-call matching. Both alternatives are normal returns. The callable experiment transports a tag (`0` for `Ok`, `1` for `Err`) and one word payload through existing Core named outputs. A trap publishes neither output. Existing single-scalar exports retain their ABI.
 
-This does not yet implement general sums, Result parameters/locals, calls outside a complete return, matching, propagation, nested/resource payloads or automatic cleanup. It does not choose a production representation. The existing hand-authored [Core control](../outcomes/README.md) remains separate prerequisite evidence.
+This does not yet implement general sums, Result parameters/locals, calls outside a complete return or direct match, general pattern matching, propagation, nested/resource payloads or automatic cleanup. It does not choose a production representation. The existing hand-authored [Core control](../outcomes/README.md) remains separate prerequisite evidence.
 
 ```sh
 ./surface/vive check surface/tests/results/returned.vive
@@ -29,6 +29,16 @@ python3 surface/tests/results/replay.py --suite forwarded --cc clang --lake /pat
 
 The [forwarding run summary](../../../docs/spec/results/surface-forwarding.json) records Clang and GCC runs, each with 334 reference and 1,002 native observations, plus mutation/edit controls. Source-contract tests reject mismatched nominal payloads, arity/type errors, recursion, excess depth, incomplete returns and Result calls in unsupported positions. The combined operation/cleanup policy cases in the [resource corpus](../resources/README.md) remain a separate future connector.
 
-## Matching corpus, frozen before implementation
+## Matching corpus
 
-`matched.vive` and `matching_oracle.py` define 225 callable inputs and 16 standalone scalar cases for exhaustive `match helper(args) { Ok(value) => { ... } Err(error) => { ... } }`. They cover recovery and remapping, selected-arm traps, fallthrough assignment, nesting, loops, Boolean payloads, discarded scalar payloads and a scalar-returning client. Expectations import no compiler and read no generated source. This is a planned bounded extension; the frozen cases alone do not claim compiler support.
+`matched.vive` and `matching_oracle.py`, frozen at `ac5355c` before implementation, define 225 callable inputs and 16 standalone scalar cases for exhaustive `match helper(args) { Ok(value) => { ... } Err(error) => { ... } }`. They cover recovery and remapping, selected-arm/argument/callee traps, fallthrough assignment, nesting, loops, Boolean payloads, discarded scalar payloads and a scalar-returning client. Expectations import no compiler and read no generated source.
+
+```sh
+./surface/vive check surface/tests/results/matched.vive
+./surface/vive emit-core-export surface/tests/results/matched.vive --entry recover --calls shared --output /tmp/recover.vive
+python3 surface/tests/results/replay.py --suite matched --cc clang --lake /path/to/pinned/lake --artifacts /tmp/matched --report /tmp/matched.json
+```
+
+Both alternatives are required exactly once, in either order. Each payload binding belongs to its arm; `_` discards a scalar payload. Traps bypass both arms. Matching may return a scalar or a Result, assign outer scalar bindings, or use the enclosing loop's break/continue. General Result locals and resource payloads remain unsupported. The replay additionally compiles the scalar client through standalone System Core/reference/native output, using the existing independent decoder.
+
+The [matching run summary](../../../docs/spec/results/surface-matching.json) records the compiler runs and their exact source bases; it does not relabel the earlier constructor, forwarding or resource evidence.

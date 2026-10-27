@@ -1,4 +1,4 @@
-import Vive.Frontend
+import Vive.Frontend.Parser
 
 namespace Vive
 

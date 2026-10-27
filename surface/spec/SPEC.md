@@ -32,7 +32,7 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
-The bounded returned-Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries. Both call strategies support scalar helpers inside payloads and direct forwarding with `return helper(args);` when the helper has the identical Result contract. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
+The bounded Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with `return helper(args);` for identical Result contracts, and exhaustive direct-call matching under S-RESULT-003. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
 
 Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, resource/concurrency constructs, host views, traversal, Wasm and modules/import linking are unsupported in this profile. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
@@ -113,7 +113,8 @@ loop = "while", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
 arm = pattern, "=>", block ;
-pattern = "_" | INT | "true" | "false" | path, [ "(", IDENT, { ",", IDENT }, ")" ] ;
+pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
+pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;
 expression = prefix, { binary-op, prefix } ;
 prefix = { "!" | "-" | "await" }, postfix ;
@@ -209,9 +210,19 @@ choose(n:Count) -> Result[Count,Error] {
     return Ok(n);
 }
 pub route(n:Count) -> Result[Count,Error] { return choose(n); }
+pub recover(n:Count) -> Count {
+    match choose(n) {
+        Ok(value) => { return value; }
+        Err(_) => { return 0; }
+    }
+}
 ```
 
-Result-valued parameters, locals and calls outside a complete return, nested/resource payloads, user-defined sums, `match` and postfix `?` remain unsupported by the development compiler. Scalar helper calls in a payload are supported. Direct forwarding adds no unwrapping or cleanup and does not conflate a returned error with a trap.
+**S-RESULT-003 - Exhaustive direct-call matching.** `match helper(args) { Ok(value) => { ... } Err(error) => { ... } }` evaluates a known scalar-Result helper call once and executes only its selected arm. There MUST be exactly one `Ok` and one `Err` arm, in either order. Each pattern has one scalar payload binding, whose nominal type comes from that arm of the helper's contract. The binding exists only inside its arm and may shadow an outer name. `_` discards that scalar payload without binding a name; a catch-all arm is outside this subset. All arms are statically checked even when a particular input selects only one.
+
+The match is a statement. An arm may assign an outer scalar binding, return, continue, break or fall through under the ordinary scope and loop rules. A function still requires a return on every ordinary path. Argument evaluation and helper execution retain their trap behavior: a trap does not enter the `Err` arm. The match may appear in scalar-returning or Result-returning functions and obeys the existing call-depth, expansion and source budgets. It introduces no resource cleanup, error conversion or public ABI change.
+
+Result-valued parameters, locals and calls outside a complete return or direct match, nested/resource payloads, user-defined sums, general pattern matching and postfix `?` remain unsupported by the development compiler. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
 
 Core's typed-storage profile separately accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` and the broader outcome connector remain pending.
 
