@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../seek.vive
+
+private proc mkv_seek_pcm in src:bytes tracks:word limit:word track:word ok = err =
+  locals cursor:word id:word next?:word a?:word b?:word pos?:word start?:word stop?:word number:word delay:word zero:word audio:word codec:word
+  set cursor tracks
+  set zero 0
+  set audio 2
+  set codec 0
+  set number 0
+  set delay 0
+next_track:
+  set id 0xae
+  call mkv_child src cursor limit id next a b ?
+  lt 0 a ?
+  set id 0xd7
+  call ebml_field src a b id zero number ?
+  eq number track -> selected other
+other:
+  set cursor next
+  drop next
+  drop a
+  drop b
+  jump next_track
+selected:
+  set id 0x56aa
+  call ebml_field src a b id zero delay ?
+  eq delay 0 ?
+  set id 0x86
+  call mkv_child src a b id pos start stop ?
+  call mkv_codec src start stop audio codec ?
+  eq codec 2 ?
+  return ok
+end
+
+# Return the first complete, unlaced packet of an indexed PCM track from
+# its cue. The caller lends the source bytes and receives a payload window.
+# Dynamic indexing and codec-delay adjustment belong to the registered path.
+proc mkv_seek_packet in src:bytes seconds:bytes track:word position?:word payload?:word length?:word timestamp?:word ok = position payload length timestamp err =
+  locals us?:word limit?:word tracks?:word trackEnd?:word scale?:word media?:word width?:word bits?:word
+  locals nanos:word ticks:word remainder:word half:word odd:word anchor?:word floor?:word dynamic?:word
+  locals cursor:word bound:word base:word video:word all:word next?:word stop?:word clock?:word tn?:word pts?:word key?:word pos?:word a?:word b?:word duration?:word lace?:word pad?:word
+  call mkv_time_us seconds us ?
+  call mkv_open src limit tracks trackEnd scale media width bits ?
+  call mkv_seek_pcm src tracks trackEnd track ?
+  le us 9223372036854775 ?
+  mul nanos us 1000
+  divmod ticks remainder nanos scale ?
+  shr half scale 1
+  and odd scale 1
+  add half half odd
+  lt remainder half -> select round
+round: add ticks ticks 1
+select:
+  call mkv_seek_cue src media track ticks anchor floor dynamic ?
+  eq dynamic 0 -> ready final_cue
+final_cue:
+  lt 0 floor ?
+  eq ticks floor ?
+ready:
+  set cursor anchor
+  set bound 0
+  set base 0
+  set video 0
+  set all 0
+packet:
+  call mkv_packet_detail src limit cursor bound base video track tracks trackEnd all next stop clock tn pts key pos a b duration lace pad ?
+  eq tn 0 -> absent clocked
+clocked:
+  eq pts 0x8000000000000000 -> advance present
+present:
+  lt pts floor -> advance keyframe
+keyframe:
+  eq key 0 -> advance found
+found:
+  eq lace 0 ?
+  set position pos
+  set payload a
+  sub length b a
+  set timestamp pts
+  return ok
+advance:
+  set cursor next
+  set bound stop
+  set base clock
+  drop next
+  drop stop
+  drop clock
+  drop tn
+  drop pts
+  drop key
+  drop pos
+  drop a
+  drop b
+  drop duration
+  drop lace
+  drop pad
+  jump packet
+absent: return err
+end

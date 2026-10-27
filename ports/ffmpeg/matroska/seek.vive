@@ -1,0 +1,176 @@
+# Seeking is defined over one seekable audio track. Cues carry unadjusted
+# Segment ticks. Packet timestamps have already had CodecDelay removed.
+import sections.vive
+import packet.vive
+
+# FFmpeg takes decimal seconds here. Keep the public CLI profile unambiguous
+# at its microsecond precision, including .125, 1. and whole seconds.
+proc mkv_time_us in text:bytes us?:word ok = us err =
+  locals n:word p:word digit:word value:word part:word scale:word seen:word
+  bytes.len n text
+  set p 0
+  set value 0
+  set seen 0
+whole:
+  eq p n -> seconds read
+read:
+  bytes.load digit text p ?
+  add p p 1
+  eq digit 46 -> fraction integer
+integer:
+  le 48 digit ?
+  le digit 57 ?
+  le value 922337203684 ?
+  mul value value 10
+  sub digit digit 48
+  add value value digit
+  set seen 1
+  jump whole
+fraction:
+  set scale 100000
+  set part 0
+fraction_digit:
+  eq p n -> combine next_digit
+next_digit:
+  lt 0 scale ?
+  bytes.load digit text p ?
+  le 48 digit ?
+  le digit 57 ?
+  sub digit digit 48
+  mul digit digit scale
+  add part part digit
+  divmod scale digit scale 10 ?
+  add p p 1
+  set seen 1
+  jump fraction_digit
+seconds:
+  set part 0
+combine:
+  eq seen 1 ?
+  mul value value 1000000
+  add value value part
+  le value 0x7fffffffffffffff ?
+  set us value
+  return ok
+end
+
+# One CuePoint can carry separate positions for several tracks. Validate the
+# claimed relative offset against the actual Cluster ID before borrowing it.
+private proc mkv_cue_position in src:bytes p:word end:word track:word base:word limit:word found:word offset:word ok = err =
+  locals next:word a:word b:word wanted:word id:word none:word num:word pos:word tag:word body:word stop:word open:word room:word
+  set wanted 0xb7
+  set none 0xffffffffffffffff
+  set num 0
+  set pos 0
+  set tag 0
+  set body 0
+  set stop 0
+  set open 0
+  set found 0
+scan:
+  call mkv_child src p end wanted next a b ?
+  eq a 0 -> done read
+read:
+  set p next
+  set id 0xf7
+  call ebml_field src a b id none num ?
+  eq num track -> position advance
+position:
+  set id 0xf1
+  call ebml_field src a b id none pos ?
+  sub room limit base
+  lt pos room -> validate advance
+validate:
+  add pos pos base
+  call ebml_element src pos limit tag body stop open else advance
+  eq tag 0x1f43b675 -> use advance
+use:
+  set offset pos
+  set found 1
+  jump done
+advance:
+  drop next
+  drop a
+  drop b
+  jump scan
+done:
+  return ok
+end
+
+# Return the eligible CuePoint and whether the remaining physical packets
+# must extend the index (a missing or last cue). FFmpeg indexes clusters by
+# CueTime, even when the first delay-adjusted packet falls before that time.
+proc mkv_seek_cue in src:bytes media:word track:word target:word anchor?:word floor?:word dynamic?:word ok = anchor floor dynamic err =
+  locals n:word at:word tag:word base:word limit:word open:word zero:word one:word wanted:word next:word p:word end:word after:word a:word b:word id:word none:word tick:word found:word offset:word chosen:word cut:word seen:word later:word total:word
+  bytes.len n src
+  set at 0
+  set tag 0
+  set base 0
+  set limit 0
+  set open 0
+  call ebml_element src at n tag base limit open ?
+  eq tag 0x1a45dfa3 ?
+  set at limit
+  call ebml_element src at n tag base limit open ?
+  eq tag 0x18538067 ?
+  set zero 0
+  set one 1
+  set wanted 0x1c53bb6b
+  call mkv_segment_section src zero media one wanted next p end ?
+  set chosen media
+  set cut 0
+  set seen 0
+  set later 0
+  set total 0
+  set none 0xffffffffffffffff
+  set tick 0
+  set found 0
+  set offset 0
+  eq p 0 -> finish scan
+scan:
+  set wanted 0xbb
+  call mkv_child src p end wanted after a b ?
+  eq a 0 -> finish read
+read:
+  set p after
+  add total total 1
+  set id 0xb3
+  call ebml_field src a b id none tick ?
+  le tick 0x7fffffffffffffff ?
+  call mkv_cue_position src a b track base limit found offset ?
+  eq found 0 -> advance check
+check:
+  le tick target -> candidate future
+candidate:
+  eq seen 0 -> choose nearer
+nearer:
+  le cut tick -> choose advance
+choose:
+  set chosen offset
+  set cut tick
+  set seen 1
+  jump advance
+future:
+  set later 1
+advance:
+  drop after
+  drop a
+  drop b
+  jump scan
+finish:
+  # Pinned matroskadec ignores a solitary CuePoint and builds its packet index.
+  lt 1 total -> result no_cues
+no_cues:
+  set seen 0
+result:
+  eq seen 0 -> initial select
+initial:
+  set chosen media
+  set cut 0
+  set later 0
+select:
+  set anchor chosen
+  set floor cut
+  xor dynamic later 1
+  return ok
+end
