@@ -42,13 +42,29 @@ Send, no Sync promise and no runtime type/Send tag.
 The generated safe methods call separate hidden typed entries. Their typed
 locals/references establish positive whole-object size, alignment, valid live
 inputs, distinct writable output storage and appropriate lifetimes. Shared/shared
-aliases are allowed. No slices or empty borrows are admitted. A returned resident
-loan is tied to its exact shared receiver; heap residence permits copying that
+aliases are allowed. Incoming read-only `bytes` formals are synchronous `&[u8]`
+arguments. They remain live on both worker exits and cannot be stored, consumed,
+returned as a new view or retained after the call. The binding passes one `vv_bytes`
+descriptor containing the original slice pointer and byte length; it neither copies
+the payload nor calls across the boundary per byte. Empty and interior slices are
+admitted. Mutable byte views and other slices remain outside this profile. A returned
+resident loan is tied to its exact shared receiver; heap residence permits copying that
 receiver's descriptor, while inline opaque fields remain rejected. No panic-capable
 work occurs between ManuallyDrop detachment and outcome recovery. Worker bounds
 and occupancy checks remain.
 
 Raw entries retain pointer preflight and return status0 before any transfer.
+Every descriptor object passes whole-object range/alignment and exclusive-object
+alias checks before its fields are read. Borrowed payload extents use the existing
+byte-range arithmetic checks and must not overlap any nonshared argument object;
+shared payloads may overlap. Zero-length payloads are not accessed and may be null.
+These arithmetic checks do not establish memory readability or pointer provenance.
+An unsafe caller must supply valid readable, initialized descriptors and payloads
+for the full synchronous call, keep payload bytes unmodified, and keep borrowed
+payloads disjoint from all storage that consumed or mutable owners may mutate or
+release, including their resident allocations. Valid live-object and nominal-type
+obligations also remain with that caller. Safe Rust slice lifetimes and exclusive
+owner borrows establish the corresponding typed-call obligations.
 Worker Err1 and Ok2 each publish their own checked live set. Raw no-transfer must
 never be decoded as ordinary Err; typed wrappers abort on any unexpected status.
 Link one provider/geometry/wrapper instance with its generated native units.

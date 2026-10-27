@@ -89,14 +89,18 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
   for s in d.args do
     if s.ty.isBorrowed then
-      let .ref t := s.ty | throw "first owning profile supports only read-only owner references"
-      discard <| ownerFor owners t
-      if s.live then
-        unless d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
-          throw s!"{d.name}.{s.name}: incoming reference must remain live"
+      if s.ty == .bytes then
+        unless s.live && d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
+          throw s!"{d.name}.{s.name}: borrowed bytes must be incoming and remain live on both exits"
       else
-        unless (t.hostOwnedBinding p.records).isSome && s.loanFrom.isSome do
-          throw s!"{d.name}.{s.name}: returned loan must refer to a nominal host value"
+        let .ref t := s.ty | throw "owning profile supports only read-only owner references and incoming bytes"
+        discard <| ownerFor owners t
+        if s.live then
+          unless d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
+            throw s!"{d.name}.{s.name}: incoming reference must remain live"
+        else
+          unless (t.hostOwnedBinding p.records).isSome && s.loanFrom.isSome do
+            throw s!"{d.name}.{s.name}: returned loan must refer to a nominal host value"
     else if s.ty != .word then
       movable p s.ty
       discard <| ownerFor owners s.ty
@@ -115,14 +119,14 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
 
 /-- One ABI plan determines both entry heads and the Rust caller construction. -/
 inductive ABICaller where
-  | wordInput | hostInput | controlInput | sharedHost | sharedControl
+  | wordInput | hostInput | controlInput | sharedHost | sharedControl | sharedBytes
   | wordOutput | hostOutput | controlOutput | loanOutput
   | mutReceiver | sharedReceiver | moveReceiver
   deriving BEq
 
 private def ABICaller.spelling : ABICaller → String
   | .wordInput => "word_input" | .hostInput => "host_input" | .controlInput => "control_input"
-  | .sharedHost => "shared_host" | .sharedControl => "shared_control"
+  | .sharedHost => "shared_host" | .sharedControl => "shared_control" | .sharedBytes => "shared_bytes"
   | .wordOutput => "word_output" | .hostOutput => "host_output"
   | .controlOutput => "control_output" | .loanOutput => "loan_output"
   | .mutReceiver => "mut_receiver" | .sharedReceiver => "shared_receiver" | .moveReceiver => "move_receiver"
@@ -145,6 +149,7 @@ private def typedSymbol (root : Root) := "vive_typed_" ++ root.method.owner ++ "
 private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : Slot) (i : Nat) : Result ABIArg := do
   let (kind, apiType) ← if s.ty == .word then pure ("word", "u64") else
     match s.ty with
+    | .bytes => pure ("bytes", "bytes")
     | .ref t => pure ("ref", (← ownerFor owners t).name)
     | t => do
       let owner ← ownerFor owners t
@@ -158,7 +163,8 @@ private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : S
     | "move" => pure ABICaller.moveReceiver
     | _ => throw "invalid ABI receiver mode"
   else if shared then
-    pure (if (objectTy.hostOwnedBinding root.program.records).isSome then ABICaller.sharedHost else ABICaller.sharedControl)
+    pure (if s.ty == .bytes then ABICaller.sharedBytes
+      else if (objectTy.hostOwnedBinding root.program.records).isSome then ABICaller.sharedHost else ABICaller.sharedControl)
   else if !s.live then
     pure (if kind == "word" then ABICaller.wordOutput else if kind == "ref" then ABICaller.loanOutput
       else if kind == "host" then ABICaller.hostOutput else ABICaller.controlOutput)
@@ -171,6 +177,7 @@ private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : S
 private def slotJson (d : Proc) (arg : ABIArg) : Lean.Json :=
   let s := arg.slot
   let representation := if !s.live then "uninitialized_output" else if arg.kind == "word" then "valid_scalar"
+    else if arg.kind == "bytes" then "valid_borrowed_bytes_descriptor"
     else if arg.kind == "host" || arg.caller == .sharedHost then "valid_host_maybe_padding" else "valid_control_maybe_padding"
   Lean.Json.mkObj [
     ("index", toJson arg.index), ("name", toJson s.name), ("kind", toJson arg.kind),
@@ -189,6 +196,7 @@ private def wrapperBody (layout : Layout) (args : List ABIArg) : String :=
     let n := toString arg.index
     match arg.caller with
     | .sharedHost => "  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = p" ++ n ++ ";"
+    | .sharedBytes => "  vv_bytes x" ++ n ++ "; memcpy(&x" ++ n ++ ", p" ++ n ++ ", sizeof x" ++ n ++ ");"
     | .sharedControl | .sharedReceiver =>
       "  " ++ arg.objectType ++ " r" ++ n ++ "; memcpy(&r" ++ n ++ ", p" ++ n ++ ", sizeof r" ++ n ++ ");\n  " ++
         layout.ctype s.ty ++ " x" ++ n ++ " = &r" ++ n ++ ";"
@@ -217,11 +225,22 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : Strin
         let y := s!"(uintptr_t)p{b.index}"
         overlap := overlap ++ [s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"]
   let tests := pointers ++ overlap
+  -- Descriptor objects are validated before their payload extents are read.
+  -- Read-only payloads may alias each other and other shared objects.
+  let byteViews := args.filter (·.caller == .sharedBytes)
+  let byteLocals := byteViews.map fun a =>
+    s!"  vv_bytes b{a.index}; memcpy(&b{a.index}, p{a.index}, sizeof b{a.index});"
+  let byteTests := byteViews.flatMap fun a =>
+    s!"!vv_byte_range_valid(b{a.index}.data, b{a.index}.len)" ::
+      (args.filter (!·.shared)).map fun b =>
+        s!"vv_byte_ranges_overlap(b{a.index}.data, b{a.index}.len, p{b.index}, sizeof({b.objectType}))"
+  let byteGuards := String.intercalate "\n" byteLocals ++
+    (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
   let body := wrapperBody layout args
   let head := fun name => "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
   let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
   return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) ++
-    (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ body ++ "}\n" ++
+    (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ byteGuards ++ body ++ "}\n" ++
     "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) ++ body ++ "}\n"
 
 def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
@@ -237,6 +256,8 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     let code ← emitOwningWorker root.program layout (symbol root) (wrapper layout root args)
     return (root.method.owner ++ "_" ++ root.method.name ++ ".c", code)
   let nativeOwners := owners.filter (!·.isHost)
+  let byteGeometry := if plans.any (fun (_,args) => args.any (·.caller == .sharedBytes)) then
+    "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>
     "void vive_host_drop_" ++ owner.name ++ "(void *p) {\n  " ++ layout.ctype owner.ty ++
     " value; memcpy(&value, p, sizeof value);\n  " ++ layout.drop owner.ty "value" ++ "\n}"
@@ -266,7 +287,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     ("owners", toJson ownerJson), ("hosts", toJson hostJson), ("methods", toJson methodJson)]
   return [("own_layout.h", "#include \"values.h\"\n#include <string.h>\n" ++ header ++ "\n"),
     ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
-    ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n  return 0;\n}\n"),
+    ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n" ++ byteGeometry ++ "  return 0;\n}\n"),
     ("manifest.json", manifest.pretty)] ++ units
 
 end Vive.Values.Native.HostOwning

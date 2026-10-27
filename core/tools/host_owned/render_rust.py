@@ -24,7 +24,9 @@ def rust_path(value):
 def generate(manifest, geometry):
     owners = {identifier(o["name"]): o for o in manifest["owners"]}
     native = {name: o for name, o in owners.items() if o["kind"] == "native"}
-    if set(native) != set(geometry) - {"@word", "@loan"}:
+    has_bytes = any(s["kind"] == "bytes" for m in manifest["methods"] for s in m["slots"])
+    scalars = {"@word", "@loan"} | ({"@bytes"} if has_bytes else set())
+    if set(native) != set(geometry) - scalars:
         raise ValueError("native control geometry must cover exactly the generated owners")
     code = ["// Experimental conditional-Send bindings; exact thread-neutral provider/target only.",
             "pub enum Call<O, E, I> { Success(O), Refused(E), NoTransfer(I) }"]
@@ -32,6 +34,13 @@ def generate(manifest, geometry):
         size, align = geometry[key]
         code += ["const _: () = {", f"    assert!(::std::mem::size_of::<{ty}>() == {size} && {size} > 0);",
                  f"    assert!(::std::mem::align_of::<{ty}>() == {align});", "};"]
+    if has_bytes:
+        size, align = geometry["@bytes"]
+        code += ["#[repr(C)]", "struct __ViveBytes { data: *const u8, len: usize }",
+                 "const _: () = {", f"    assert!(::std::mem::size_of::<__ViveBytes>() == {size});",
+                 f"    assert!(::std::mem::align_of::<__ViveBytes>() == {align});",
+                 "    assert!(::std::mem::offset_of!(__ViveBytes, data) == 0);",
+                 "    assert!(::std::mem::offset_of!(__ViveBytes, len) == ::std::mem::size_of::<*const u8>());", "};"]
     for owner, spec in owners.items():
         if spec["kind"] == "host":
             code.append(f"pub type {owner} = {rust_path(spec['rust_type'])};")
@@ -81,13 +90,13 @@ def emit_method(method, owners):
         parameters.append({"mut": "&mut self", "move": "self", "shared": "&'a self" if loans else "&self"}[mode])
     for s in slots:
         if s["live"] and s["index"] != receiver:
-            ty = "u64" if s["kind"] == "word" else ("&" if s["kind"] == "ref" else "") + s["type"]
+            ty = "&[u8]" if s["kind"] == "bytes" else "u64" if s["kind"] == "word" else ("&" if s["kind"] == "ref" else "") + s["type"]
             parameters.append(f"arg{s['index']}: {ty}")
     outcomes = {}
     for outcome in ("ok", "err"):
-        outcomes[outcome] = [s for s in slots if s[outcome] and not (s["kind"] == "ref" and s["live"])
+        outcomes[outcome] = [s for s in slots if s[outcome] and not (s["kind"] in ("ref", "bytes") and s["live"])
                              and not (s["index"] == receiver and mode == "mut")]
-    outcomes["incoming"] = [s for s in slots if s["live"] and s["kind"] != "ref"
+    outcomes["incoming"] = [s for s in slots if s["live"] and s["kind"] not in ("ref", "bytes")
                             and not (s["index"] == receiver and mode == "mut")]
 
     def typ(s):
@@ -102,6 +111,9 @@ def emit_method(method, owners):
         local = f"__vive_s{i}"
         caller = s["abi"]["caller"]
         match caller:
+            case "shared_bytes":
+                lines.append(f"        let {local} = __ViveBytes {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};")
+                pointer = f"(&{local} as *const __ViveBytes).cast()"
             case "shared_receiver":
                 pointer = "self.__vive_storage.as_ptr().cast()"
             case "mut_receiver":
