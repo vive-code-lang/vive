@@ -64,6 +64,17 @@ def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
         shutil.copyfile(HERE / "surface/doc_stream.rs", db / "src/read/autocommit/vive_doc_stream.rs")
         subprocess.run(["git", "apply", HERE / "surface/doc_stream.patch"], cwd=checkout, check=True)
 
+    install_native_archive(db, core, exports)
+
+
+def install_native_storage(checkout: Path, core: Path) -> None:
+    storage = checkout / "crates/storage"
+    (storage / "vive-native").mkdir()
+    install_native_archive(storage, core, [("unique_delete", HERE / "unique_delete/native.vive", "unique_delete")])
+
+
+def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Path, str]]) -> None:
+    native = crate / "vive-native"
     objects = []
     for entry, program, procedure in exports:
         source = native / f"{entry}.c"
@@ -74,11 +85,11 @@ def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
         subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
-    subprocess.run(["ar", "rcs", native / "libvive_db.a", *objects], check=True)
-    shutil.copyfile(HERE / "native_db/build.rs", db / "build.rs")
+    subprocess.run(["ar", "rcs", native / f"libvive_{crate.name}.a", *objects], check=True)
+    shutil.copyfile(HERE / "native_db/build.rs", crate / "build.rs")
 
 
-def install(checkout: Path, compiler: Path) -> None:
+def install(checkout: Path, compiler: Path, native: bool = False) -> None:
     operations = checkout / "crates/query/src/mapper/filter/eval"
     plan = checkout / "crates/query/src/plan"
     crdt = checkout / "crates/crdt/src"
@@ -123,13 +134,16 @@ def install(checkout: Path, compiler: Path) -> None:
         ("head_set/compose.vive", "head_set_compose", head_sets / "vive_head_set_compose_generated.rs"),
         ("upsert/action.vive", "upsert_action", plan / "mutation/vive_upsert_generated.rs"),
         ("stale_unique/action.vive", "stale_unique_action", index / "vive_stale_unique_generated.rs"),
-        ("unique_delete/action.vive", "unique_delete", stored_index / "vive_unique_delete_generated.rs"),
         ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
         code = subprocess.check_output([compiler, "export", HERE / source, procedure])
         target.write_bytes(code)
+
+    if not native:
+        code = subprocess.check_output([compiler, "export", HERE / "unique_delete/action.vive", "unique_delete"])
+        (stored_index / "vive_unique_delete_generated.rs").write_bytes(code)
 
     for source, target in [
         ("like/binding.rs", operations / "vive_like_binding.rs"),
@@ -143,6 +157,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("upsert/binding.rs", plan / "mutation/vive_upsert.rs"),
         ("stale_unique/binding.rs", index / "vive_stale_unique.rs"),
         ("unique_delete/binding.rs", stored_index / "vive_unique_delete.rs"),
+        (f"unique_delete/{'native' if native else 'rust_host'}.rs", stored_index / "vive_unique_delete_policy.rs"),
         ("create_admission/binding.rs", autocommit / "vive_create_admission.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
@@ -229,16 +244,18 @@ def main() -> None:
     shutil.copyfile(HERE / "lww/transactions.rs", checkout / "crates/crdt/tests/vive_lww.rs")
     shutil.copyfile(HERE / "tests/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
     shutil.copyfile(HERE / "tests/uvarint.rs", checkout / "crates/storage/tests/vive_uvarint.rs")
+    shutil.copyfile(HERE / "tests/unique_delete.rs", checkout / "crates/storage/tests/vive_unique_delete.rs")
     shutil.copyfile(HERE / "tests/docid.rs", checkout / "crates/defra-core/tests/vive_docid.rs")
     if args.surface:
         shutil.copyfile(HERE / "tests/doc_stream.rs", checkout / "crates/db/tests/vive_doc_stream.rs")
     if args.check:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
-    install(checkout, args.native_rust.resolve())
+    install(checkout, args.native_rust.resolve(), native=bool(args.native_core))
     if args.native_core:
         core = args.native_core.resolve()
         install_native_query(checkout, core)
         install_native_db(checkout, core, args.surface.resolve() if args.surface else None)
+        install_native_storage(checkout, core)
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")

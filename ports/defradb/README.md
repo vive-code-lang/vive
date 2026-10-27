@@ -16,7 +16,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Head-set operands](head_set/operand.vive) and [composition](head_set/compose.vive) | Select how adding or superseding a head affects a missing, superseded or live head. Select the image when composing two operations on the same name or applying an operand to the current head state. | Rust retains the selected image’s full 64-bit priority, canonicalizes the function, encodes the operand and commits it to Regolith. |
 | [Unique-index conflicts](unique_index/compare.vive) (native Core build) | Compare two public document IDs with the [standard byte-order procedure](../../core/std/byte_order.vive). The smaller ID keeps the conflicting index entry. | Rust resolves the stored holder to its public ID, maintains the index, keeps both live documents and publishes the conflict event. |
 | [Stale unique-index holders](stale_unique/action.vive) | After a unique violation, choose whether to read the holder, its document body or its deletion marker. Reuse the entry for the same holder or a missing or deleted document, and refuse a competing live holder. | Rust performs each selected read or write in the current transaction and reports storage errors. The native two-replica path still resolves a live conflict by comparing public document IDs. |
-| [Unique-index deletion](unique_delete/action.vive) | Delete a document-specific null entry directly. For shared entries, read the stored owner and preserve any nonempty bytes that differ from the deleting document’s encoded short ID. | Rust builds the typed key and uses the current storage transaction. Deleting an unindexed replica document leaves the winning document reachable by its index. |
+| [Unique-index deletion](unique_delete/native.vive) | Delete a document-specific null entry directly. For shared entries, preserve nonempty stored bytes that differ from the deleting document’s encoded short ID. Native Core compares both borrowed slices with the standard byte-order procedure. The default profile uses the [RustHost evaluator](unique_delete/action.vive). | Rust builds the key, encodes the expected owner and performs the selected reads and deletes in the current transaction. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 | [Document-create admission](create_admission/admission.vive) | Order the public-ID and deleted-marker reads after the short-ID lookup, then admit creation or reject a live or tombstoned collision. | Rust reads the transaction’s mappings, formats the errors, and registers the admitted document and its owner. |
 | [Upsert action](upsert/action.vive) | Select create, update, or multiple-match rejection from the number of permitted matches and the input arguments present. | Rust resolves the filter, reads the chosen document, applies prepared writes, and keeps the legacy input iteration. |
@@ -40,14 +40,14 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
-To use native C for limit, backward cursor and unique-index decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build static archives for the query and DB crates. On a refused query call the adapter evaluates the same checked RustHost procedure.
+To use native C for limit, backward cursor and unique-index decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build static archives for the query, DB and storage crates. On a refused query call the adapter evaluates the same checked RustHost procedure.
 
 When concurrent live documents claim the same unique value, pinned Rust assigns the index entry to the smaller public document ID. The DB passes both UTF-8 strings directly to the native comparison. Equality keeps the current holder. A refused native call uses Rust’s original string comparison. Ordinary local duplicate writes still return a unique-constraint error.
 
 ```sh
 (cd core && lake build nativeRust nativeC)
 python3 ports/defradb/tests/borrowed_query.py core
-python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query db
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query storage db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
 ```
 
