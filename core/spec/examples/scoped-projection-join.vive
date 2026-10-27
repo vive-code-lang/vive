@@ -1,0 +1,22 @@
+import storage
+
+private record Leaf value:word
+private record Boxes left:Leaf right:Leaf
+private record Position anchored Leaf value:word
+private record LeftPosition anchored Boxes via left inner:Position
+
+proc wrap in view:ref<Boxes> side:word pos?:LeftPosition@view ok = pos err =
+  locals child:ref<Leaf> inner:Position@child value:word
+  eq side 0 -> left right
+left:
+  ref.field child view left
+  jump joined
+right:
+  ref.field child view right
+joined:
+  set value 1
+  pack inner value
+  pack pos inner
+  drop child
+  return ok
+end
