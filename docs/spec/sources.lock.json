@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7d38b275c97830ac31c45098d4916dced78fe826",
+  "reviewed_commit": "5a8f4540742ced8549b15369ad6bbe88ee6f5fb7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -686,7 +686,43 @@
     },
     {
       "path": "core/std/crc32.vive"
+    },
+    {
+      "path": "core/bench/scalar-inputs/inputs.vive"
+    },
+    {
+      "path": "core/Vive/Values/ByteMoveMemory.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/ByteMoveRuns.lean"
+    },
+    {
+      "path": "core/bench/byte-ranges/ScanReference.lean"
+    },
+    {
+      "path": "core/bench/byte-ranges/scan.vive"
+    },
+    {
+      "path": "core/bench/byte-ranges/scan_host.c"
+    },
+    {
+      "path": "core/Vive/Values/Reference/Operations.lean"
+    },
+    {
+      "path": "core/bench/btree-order/README.md"
+    },
+    {
+      "path": "core/bench/btree-order/check.py"
+    },
+    {
+      "path": "core/bench/btree-order/host.c"
+    },
+    {
+      "path": "core/bench/btree-order/keys.vive"
+    },
+    {
+      "path": "core/bench/btree-order/stock.rs"
     }
   ],
-  "review_reason": "Reviewed all ten byte-range, LSB-first bit-reader and reflected CRC32 source/doc/check postimages in 7d38b275, preserving distinct byte-range and LSB/CRC donor ancestry on public da3702e5. Include the published four-path B-tree child-split median routing change: duplicate refusal and left/right descent retain their contracts. byte_move validates both complete ranges before writing and supports overlap; byte_fill validates its value and slice; bounded LSB reads preserve cursor/output on refusal and CRC32 accepts incremental reflected state. These are ordinary library procedures using existing Core operations, including already-published OR; they add no language admission rule or Surface syntax/lowering. Preserve D24/C23, all 218 prior source-row objects/order, all 65 fixture records and incoming Surface/owner/OR metadata; append only the ten named incoming paths for 228 sources. Historical source-specific qualification stays separate, including the reported byte-move overlap regression of 68-73x; no new performance or compiler-refinement claim. This companion runs metadata refresh, generation and checks only."
+  "review_reason": "Reviewed exact frozen 5a8f4540 over public384e67bd: all six record1ba8 and eight final projected-keyd406 source postimages match their reviewed donors; every other public path is preserved. Retain the published directional byte-scan and Reference/Operations split, plus Shahzad c9fa S-INFER-002 and all incoming Surface metadata. The scalar certificate covers only inputs outside the complete pack/unpack footprint. B-tree K:ord admission preserves payload duties; try_insert returns duplicate inputs and occupied entry still requires a disposer. Directional guards retain scalar propagation/partial-refusal fallback and local memory proof limits. Advance D25/C24 for additive Core admission; no new Surface syntax, lowering or ABI. Preserve all228 prior source-row objects/order and65 fixture records/64 fixture sources; append only12 named paths for240. Source-specific owner qualification remains separate from this metadata-only refresh/write/check; e013 returned-loan and af48 model changes are excluded."
 }
