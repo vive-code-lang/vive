@@ -31,6 +31,8 @@ The observer prints actual provider counts and a per-invocation trace. `B/b` are
 
 A separate native control gives keys `(1, 7)` and `(7, 1)` their own files with opposite outcomes. After one refused observation, the original driver reads the first file and returns its outcome. The altered but well-typed driver reads the second file and puts its outcome in a receipt still labeled `(1, 7)`. Both drivers submit once and observe twice. The replay exercises both possible outcomes with Clang and GCC. [Two-key host](transposed-key.c)
 
+Giving the site and request number separate nominal types makes the ordinary checker reject three argument swaps. The matched release builds emitted identical instructions for the two library interfaces. [Nominal roles and native measurements](roles/README.md)
+
 Run from a checkout with the pinned Core tools built.
 
 ```sh
