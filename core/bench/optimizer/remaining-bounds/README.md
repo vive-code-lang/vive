@@ -4,6 +4,8 @@ A checked loop often measures a view, computes `remaining = length - cursor`, an
 
 The analysis intersects facts at every incoming edge. It establishes `cursor <= length` before interpreting wrapping subtraction as a distance. A successful width test proves the next access fits. An increment by that width preserves cursor order. A call that can change one of these values invalidates the affected facts on both exits. Stores still test whether their value fits the element. The Lean theorem connects every admitted check to the extent of the byte view at the corresponding reference-machine instruction. [Analysis and proof](../../../Vive/Values/RemainingBounds.lean) · [Executable examples](windows.vive)
 
+A limit can also be a copied length or the shorter of a measured length and another unsigned value. Scalar upper bounds relative to the view pass through copies and unsigned comparison edges, then intersect at joins. A known zero cursor survives unrelated assignments, so zero initialization may precede selection of the limit. Replacing a scalar clears its upper bound; a call that may replace the view clears all its bounds on either exit. [Selected and replaced limits](limits.vive) exercise the reads and the refused paths.
+
 ## The existing PNG encoder
 
 The encoder copies each ordinary row eight bytes at a time, then finishes with single bytes. It measures its source. Its destination can be shorter, so each destination store retains its check and a refusal preserves preceding writes. Of 1,655 compiler requests on 252 FFmpeg and DefraDB source files at `d05223aa`, both compilers agreed on all 1,129 refusals and all 526 successful exports. The sole changed C export was `png_encode_row`. [Encoder](../../../../ports/ffmpeg/png_encode.vive)

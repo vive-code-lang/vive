@@ -86,19 +86,31 @@ private def boundedAfter (view : Nat) (bounds : List Nat) (ok : Bool) (op : Op) 
     else (if bounds.contains a then kept.insert b else kept)
   | _ => kept
 
+private def zeroAssigned (index : Nat) : Op → Bool
+  | .set d (.lit w) => d == index && w == 0
+  | _ => false
+
+private def Rule.zeroAfter (r : Rule) (zero ok : Bool) (op : Op) :=
+  zeroAssigned r.index op || (r.cursor.effect ok op).sameIndex && zero
+
 structure Observations where
   remaining : Facts := {}
   bounded : List Nat := []
+  cursorZero : Bool := false
   deriving DecidableEq, Inhabited
 
 private def intersect (x y : Observations) : Observations :=
-  ⟨join x.remaining y.remaining, x.bounded.filter y.bounded.contains⟩
+  ⟨join x.remaining y.remaining, x.bounded.filter y.bounded.contains, x.cursorZero && y.cursorZero⟩
 
 private def Rule.refresh (r : Rule) (f : Observations) : Facts :=
-  { f.remaining with cap := f.remaining.cap || f.bounded.contains r.limit }
+  { f.remaining with cap := f.remaining.cap || f.bounded.contains r.limit,
+                     ordered := f.remaining.ordered || f.cursorZero }
+
+private def Rule.normalize (r : Rule) (f : Observations) : Observations :=
+  { f with remaining := r.refresh f }
 
 private def Rule.advance (r : Rule) (op : Op) (ok : Bool) (f : Observations) : Observations :=
-  ⟨r.transfer op ok (r.refresh f), boundedAfter r.view f.bounded ok op⟩
+  r.normalize ⟨r.transfer op ok (r.refresh f), boundedAfter r.view f.bounded ok op,r.zeroAfter f.cursorZero ok op⟩
 
 private def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Observations) :=
   match p.code[pc]? with
@@ -325,21 +337,64 @@ private theorem bounded_call (h : Bounded view bounds s)
     rw [Range.word_eq (same j untouched),Range.extent_eq (same view stable)]
     exact h j old
 
+private theorem zero_operation {r : Rule} (h : zero = true → Range.word s r.index = 0)
+    (raw : runOp policy s m op = .ok out) :
+    r.zeroAfter zero out.ok op = true → Range.word out.slots r.index = 0 := by
+  intro hit
+  rcases Bool.or_eq_true_iff.mp hit with fresh | kept
+  · cases op <;> simp only [zeroAssigned] at fresh <;> try contradiction
+    case set d a =>
+      cases a with
+      | reg => contradiction
+      | lit w =>
+        obtain ⟨dest,value⟩ := Bool.and_eq_true_iff.mp fresh
+        have dest := beq_iff_eq.mp dest
+        have value := beq_iff_eq.mp value
+        subst d; subst w
+        obtain ⟨v,read,done⟩ := bind_ok raw
+        change Except.ok 0 = _ at read
+        cases read; cases done
+        exact Nat.le_zero.mp (Range.set_word_le (s := s) r.index 0)
+  · obtain ⟨stable,old⟩ := Bool.and_eq_true_iff.mp kept
+    obtain ⟨_,same,_,_,_⟩ := Range.run_permits r.cursor raw
+    simp only [Range.project,Rule.cursor] at same
+    rw [same stable]
+    exact h old
+
+private theorem zero_call {r : Rule} (h : zero = true → Range.word s r.index = 0)
+    (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    r.zeroAfter zero ok (.call name types args windows) = true → Range.word t r.index = 0 := by
+  intro hit
+  have kept : (!args.contains r.index && zero) = true := hit
+  obtain ⟨stable,old⟩ := Bool.and_eq_true_iff.mp kept
+  have untouched : r.index ∉ args := by simpa [List.contains_iff_mem] using stable
+  rw [Range.word_eq (same _ untouched)]
+  exact h old
+
 private structure Observed (r : Rule) (f : Observations) (s : Slots) : Prop where
   remaining : Valid r f.remaining s
   bounded : Bounded r.view f.bounded s
+  cursorZero : f.cursorZero = true → Range.word s r.index = 0
 
 private theorem refresh_sound (h : Observed r f s) : Valid r (r.refresh f) s := by
-  refine ⟨?_,h.remaining.ordered,h.remaining.room,h.remaining.wide,h.remaining.one⟩
-  intro hit
-  rcases Bool.or_eq_true_iff.mp hit with old | fresh
-  · exact h.remaining.cap old
-  · exact h.bounded _ (List.contains_iff_mem.mp fresh)
+  refine ⟨?_,?_,h.remaining.room,h.remaining.wide,h.remaining.one⟩
+  · intro hit
+    rcases Bool.or_eq_true_iff.mp hit with old | fresh
+    · exact h.remaining.cap old
+    · exact h.bounded _ (List.contains_iff_mem.mp fresh)
+  · intro hit
+    rcases Bool.or_eq_true_iff.mp hit with old | zero
+    · exact h.remaining.ordered old
+    · rw [h.cursorZero zero]
+      exact Nat.zero_le _
 
 private theorem intersect_right (h : Observed r b s) : Observed r (intersect a b) s := by
-  refine ⟨join_right h.remaining,?_⟩
+  refine ⟨join_right h.remaining,?_,fun hit => h.cursorZero (Bool.and_eq_true_iff.mp hit).2⟩
   intro j member
   exact h.bounded j (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+
+private theorem normalize_sound (h : Observed r f s) : Observed r (r.normalize f) s :=
+  ⟨refresh_sound h,h.bounded,h.cursorZero⟩
 
 private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.room].Nodup)
     (h : Valid r f s) (which : Action r op ok) (ran : runOp policy s m op = .ok out)
@@ -443,27 +498,33 @@ private theorem call_preserves (h : Valid r f s) (same : ∀ i, i ∉ args → t
   change Valid r (preserve f (r.cursor.writes args) (r.margin.writes args)) t
   exact preserve_sound h (Range.writes same) (Range.writes same)
 
+private theorem advance_operation (distinct : [r.view,r.index,r.limit,r.room].Nodup)
+    (h : Observed r f s) (raw : runOp policy s m op = .ok out) :
+    Observed r (r.advance op out.ok f) out.slots :=
+  normalize_sound ⟨operation distinct (refresh_sound h) raw,bounded_operation h.bounded raw,
+    zero_operation h.cursorZero raw⟩
+
+private theorem advance_call (h : Observed r f s) (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    Observed r (r.advance (.call name types args windows) ok f) t :=
+  normalize_sound ⟨call_preserves (name := name) (types := types) (windows := windows) (ok := ok)
+    (refresh_sound h) same,
+    bounded_call (name := name) (types := types) (windows := windows) (ok := ok) h.bounded same,
+    zero_call (name := name) (types := types) (windows := windows) (ok := ok) h.cursorZero same⟩
+
 private theorem edge_valid (c : Certificate p) (fit : Observed c.rule f s)
     (step : Range.RawStep p policy pc s dst t) :
     ∃ out, (dst,out) ∈ c.rule.edges p pc f ∧ Observed c.rule out t := by
   cases step with
   | jump atPC => exact ⟨f,by simp [Rule.edges,atPC],fit⟩
   | @op m instr out yes no atPC executed =>
-    refine ⟨c.rule.advance instr out.ok f,?_,operation c.distinct (refresh_sound fit) executed,
-      bounded_operation fit.bounded executed⟩
+    refine ⟨c.rule.advance instr out.ok f,?_,advance_operation c.distinct fit executed⟩
     cases h : out.ok <;> simp [Rule.edges,atPC,h]
   | @windowRefused _ name types args w ws yes atPC =>
     exact ⟨c.rule.advance (.call name types args (w :: ws)) false f,by simp [Rule.edges,atPC],
-      call_preserves (name := name) (types := types) (args := args) (windows := w :: ws) (ok := false)
-        (refresh_sound fit) (fun _ _ => rfl),
-      bounded_call (name := name) (types := types) (args := args) (windows := w :: ws) (ok := false)
-        fit.bounded (fun _ _ => rfl)⟩
+      advance_call fit (fun _ _ => rfl)⟩
   | @call yes no args name types windows atPC ok returned =>
     refine ⟨c.rule.advance (.call name types args windows) ok f,?_,
-      call_preserves (name := name) (types := types) (windows := windows) (ok := ok)
-        (refresh_sound fit) (Range.call_other _ returned args),
-      bounded_call (name := name) (types := types) (windows := windows) (ok := ok)
-        fit.bounded (Range.call_other _ returned args)⟩
+      advance_call fit (Range.call_other _ returned args)⟩
     cases ok <;> simp [Rule.edges,atPC]
 
 private theorem history_visit (h : History prog policy proc start pc s) :
@@ -477,7 +538,7 @@ private theorem history_visit (h : History prog policy proc start pc s) :
 
 private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
     (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
-  have init : Observed c.rule {} start := ⟨by constructor <;> simp,by simp [Bounded]⟩
+  have init : Observed c.rule {} start := ⟨by constructor <;> simp,by simp [Bounded],by simp⟩
   obtain ⟨facts,found,h⟩ := Optimize.facts_on_visit c.closed init
     (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (history_visit trace)
   change (c.table[pc]?).join = some facts at found
