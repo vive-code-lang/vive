@@ -22,7 +22,14 @@ fn main() {
             let mut set=BTreeSet::new();
             for i in 0..n {
                 let rank=if reverse {n-1-i} else {i};
-                assert!(set.insert(base.wrapping_add(rank.wrapping_mul(step))));
+                let offset = if flags & 16 == 0 {
+                    rank.wrapping_mul(step)
+                } else if (step >> rank) & 1 != 0 {
+                    rank
+                } else {
+                    continue;
+                };
+                assert!(set.insert(base.wrapping_add(offset)));
             }
             set
         };

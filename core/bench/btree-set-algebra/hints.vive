@@ -1,18 +1,26 @@
 import ../../std/btree_set.vive
 
-private proc make_set in n:word base:word step:word descending:word set?:BTreeSet<word> ok = set err =
-  locals i:word rank:word key:word cap:word
+private proc make_set in n:word base:word step:word descending:word mask:word set?:BTreeSet<word> ok = set err =
+  locals i:word rank:word key:word cap:word bit:word stride:word
   set cap 0
   call btree_set_init<word> set cap ?
+  select.eq stride mask 0 step 1
   set i 0
 fill:
   lt i n else done
   sub rank n i
   sub rank rank 1
   select.eq rank descending 0 i rank
-  mul key rank step
+  eq mask 0 -> insert member
+member:
+  shr bit step rank
+  and bit bit 1
+  eq bit 0 -> advance insert
+insert:
+  mul key rank stride
   add key key base
   call btree_set_try_insert<word> set key else bad
+advance:
   add i i 1
   jump fill
 done:
@@ -82,11 +90,12 @@ bad:
 end
 
 proc hint_probe in n:word m:word base_a:word base_b:word step_a:word step_b:word op:word flags:word prefix:word result?:word ok = result err =
-  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> reverse:word same:word clone:word
+  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> reverse:word same:word clone:word mask:word
+  and mask flags 16
   and reverse flags 1
-  call make_set n base_a step_a reverse left ?
+  call make_set n base_a step_a reverse mask left ?
   and reverse flags 2
-  call make_set m base_b step_b reverse right else bad_left
+  call make_set m base_b step_b reverse mask right else bad_left
   ref.local a left
   ref.local b right
   ref.local alias left
