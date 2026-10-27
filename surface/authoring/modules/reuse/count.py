@@ -29,9 +29,10 @@ def git(*args):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--evidence',type=Path,default=ROOT/'docs/spec/results/surface-module-reuse-lexical.json')
     args=parser.parse_args()
     assert tiktoken.__version__=='0.12.0'
-    evidence_path=ROOT/'docs/spec/results/surface-module-reuse.json'
+    evidence_path=args.evidence.resolve()
     evidence=json.loads(evidence_path.read_text());validate(evidence)
     sources=[p for arm in ARMS for p in sorted((HERE/arm).glob('*.vive'))]
     for path in sources:
@@ -106,6 +107,7 @@ def main():
     assert provenance['commit']==git('rev-parse','HEAD')
     assert subprocess.run(['git','diff','--quiet','HEAD','--',*inputs],cwd=ROOT).returncode==0
     report=dict(status='counted-after-finite-behavior-checks',counting_provenance=provenance,
+        evidence=evidence_path.relative_to(ROOT).as_posix(),
         execution_source=evidence['execution_source'],core_tools_built_from=evidence['core_tools_built_from'],
         tokenizer='tiktoken '+tiktoken.__version__,source_counts=source_counts,context_counts=context_counts,
         exchanges=exchanges,dependency_changes=changes,minimum_gate_established=False,whole_agent_cost='unmeasured',
