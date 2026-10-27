@@ -34,6 +34,15 @@ proc one in value:word out?:word ok = out err =
   return ok
 end
 
+proc copy_pair in src:bytes dst:mutbytes ok = err =
+  locals value:word
+  bytes.load value src 0 ?
+  bytes.store dst 0 value ?
+  bytes.load value src 1 ?
+  bytes.store dst 1 value ?
+  return ok
+end
+
 proc missing in left?:word right?:word ok left err -
   set left 1
   return ok

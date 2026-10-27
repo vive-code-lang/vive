@@ -21,7 +21,7 @@ def main():
     with TemporaryDirectory() as tempdir:
         temp = Path(tempdir)
         units = []
-        for name in ("frame_shape", "three", "one"):
+        for name in ("frame_shape", "three", "one", "copy_pair"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([native, "export", fixture, name, "vive_" + name], stdout=stream, check=True)

@@ -377,6 +377,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
+private def cParameters (parameters : List String) : String :=
+  if parameters.isEmpty then "void" else String.intercalate ", " parameters
+
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
@@ -384,7 +387,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
-    (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+    cParameters params ++ ")"
 
 private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
@@ -396,8 +399,7 @@ def exportHeader (ieee : Bool) : String :=
   "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
 
 private def foreignParams (byValue : List Bool) : String :=
-  let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
-  if args.isEmpty then "void" else String.intercalate ", " args
+  cParameters (byValue.map fun input => if input then "uint64_t" else "uint64_t *")
 
 def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
   s!"extern bool {symbol}({foreignParams byValue});"
@@ -420,7 +422,7 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
   let status := stem ++ "status"
   let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
   let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
-    (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+    cParameters params ++ ")"
   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
@@ -658,7 +660,7 @@ private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target 
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
   let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
-  return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
+  return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
     String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
     "  if (" ++ failed ++ ") return false;\n" ++
     String.intercalate "\n" stores ++ "\n  return true;\n}"
