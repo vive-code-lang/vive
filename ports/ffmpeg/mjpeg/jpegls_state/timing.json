@@ -1,0 +1,299 @@
+{
+  "source": "8d48709eaf2e6ef2cb0b27e2c25b52b4d419e331",
+  "scope": "Clang FFmpeg 8.1.1 on CPU16. Each of six execution orders was admitted six times. Sibling17 had to be at least 90% idle across the group. Each table ratio is the median of paired CPU times. External and caller-local execute the same checked source. Resident times use the original libavcodec decoder and exclude setup. Command times count child CPU through FFmpeg exit.",
+  "exclusion": "CPU2 had a preexisting reservation in a different board topic. All observations from the earlier CPU2 attempt were excluded. CPU16 admission and rows are independent.",
+  "cases": [
+    {
+      "file": "ilv0_rst.jls",
+      "scope": "decoder",
+      "attempts": 39,
+      "accepted": 36,
+      "witness": [
+        1,
+        12,
+        12,
+        405504
+      ],
+      "stock": {
+        "cpu_ns": 9628550.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 9929600.0,
+        "ratio": 1.0327281700352642,
+        "quartiles": [
+          1.013583766194691,
+          1.0327281700352642,
+          1.051354503235245
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 9144600.0,
+        "ratio": 0.9461430436862664,
+        "quartiles": [
+          0.9408351453293018,
+          0.9461430436862664,
+          0.9568638160253577
+        ]
+      }
+    },
+    {
+      "file": "ilv0_rst.jls",
+      "scope": "command",
+      "attempts": 38,
+      "accepted": 36,
+      "witness": [],
+      "stock": {
+        "cpu_ns": 3321500.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 3374000.0,
+        "ratio": 1.006146287691163,
+        "quartiles": [
+          0.9989377871263068,
+          1.006146287691163,
+          1.0299207893429736
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 3207000.0,
+        "ratio": 0.9705072871944416,
+        "quartiles": [
+          0.9419532370693332,
+          0.9705072871944416,
+          0.9979383017715333
+        ]
+      }
+    },
+    {
+      "file": "ilv1_rst.jls",
+      "scope": "decoder",
+      "attempts": 36,
+      "accepted": 36,
+      "witness": [
+        1,
+        12,
+        12,
+        405504
+      ],
+      "stock": {
+        "cpu_ns": 8754300.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 8893150.0,
+        "ratio": 1.01249199061772,
+        "quartiles": [
+          0.9963109592248904,
+          1.01249199061772,
+          1.0328351517496297
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 8595950.0,
+        "ratio": 0.9768093938731545,
+        "quartiles": [
+          0.9724911445832811,
+          0.9768093938731545,
+          0.9839664070023354
+        ]
+      }
+    },
+    {
+      "file": "ilv1_rst.jls",
+      "scope": "command",
+      "attempts": 36,
+      "accepted": 36,
+      "witness": [],
+      "stock": {
+        "cpu_ns": 3114000.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 3140500.0,
+        "ratio": 1.0069311006912562,
+        "quartiles": [
+          0.9935788061606985,
+          1.0069311006912562,
+          1.019092008768772
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 3124000.0,
+        "ratio": 0.9980766807787926,
+        "quartiles": [
+          0.9846662515467802,
+          0.9980766807787926,
+          1.0153353296644005
+        ]
+      }
+    },
+    {
+      "file": "t8c1e0.jls",
+      "scope": "decoder",
+      "attempts": 40,
+      "accepted": 36,
+      "witness": [
+        1,
+        3,
+        3,
+        589824
+      ],
+      "stock": {
+        "cpu_ns": 16813900.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 16724150.0,
+        "ratio": 0.9949780068936789,
+        "quartiles": [
+          0.9875816637977461,
+          0.9949780068936789,
+          1.0053618092331718
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 17046500.0,
+        "ratio": 0.999012566425604,
+        "quartiles": [
+          0.987276468551681,
+          0.999012566425604,
+          1.0097760969388974
+        ]
+      }
+    },
+    {
+      "file": "t8c1e0.jls",
+      "scope": "command",
+      "attempts": 37,
+      "accepted": 36,
+      "witness": [],
+      "stock": {
+        "cpu_ns": 13245000.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 13282000.0,
+        "ratio": 1.000870785330131,
+        "quartiles": [
+          0.9910117276686545,
+          1.000870785330131,
+          1.010658448048591
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 13268500.0,
+        "ratio": 0.9988612379029519,
+        "quartiles": [
+          0.9868906246155873,
+          0.9988612379029519,
+          1.010598778885079
+        ]
+      }
+    },
+    {
+      "file": "t16e0.jls",
+      "scope": "decoder",
+      "attempts": 36,
+      "accepted": 36,
+      "witness": [
+        1,
+        4,
+        4,
+        524288
+      ],
+      "stock": {
+        "cpu_ns": 9621500.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 9637450.0,
+        "ratio": 0.9987837867646692,
+        "quartiles": [
+          0.9879382717897001,
+          0.9987837867646692,
+          1.0124613810667413
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 9644850.0,
+        "ratio": 1.0018331943983232,
+        "quartiles": [
+          0.9924100652923988,
+          1.0018331943983232,
+          1.011278672892646
+        ]
+      }
+    },
+    {
+      "file": "t16e0.jls",
+      "scope": "command",
+      "attempts": 36,
+      "accepted": 36,
+      "witness": [],
+      "stock": {
+        "cpu_ns": 6686000.0,
+        "ratio": 1.0,
+        "quartiles": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "external": {
+        "cpu_ns": 6653000.0,
+        "ratio": 0.9994082127522144,
+        "quartiles": [
+          0.9880221270811385,
+          0.9994082127522144,
+          1.0056089042537206
+        ]
+      },
+      "caller_local": {
+        "cpu_ns": 6664500.0,
+        "ratio": 0.9953111932925951,
+        "quartiles": [
+          0.9826113158700446,
+          0.9953111932925951,
+          1.0055950880194497
+        ]
+      }
+    }
+  ]
+}
