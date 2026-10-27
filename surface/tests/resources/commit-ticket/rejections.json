@@ -1,0 +1,35 @@
+{
+  "status": "frozen-before-provider-and-replay",
+  "cases": [
+    {
+      "id": "consume-helper-ticket",
+      "replace": "  work := known;",
+      "with_text": "  closed := release_ticket(ticket);\n  work := known;",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-helper-ticket",
+      "replace": "  work := known;",
+      "with_text": "  copy := ticket;\n  work := known;",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "abort-old-transaction-after-submit",
+      "replace": "          result := observe(ticket,Ok(v),false,flow == 2);",
+      "with_text": "          closed := abort_transaction(txn);\n          result := observe(ticket,Ok(v),false,flow == 2);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "poll-after-ticket-release",
+      "replace": "          result := observe(ticket,Ok(v),false,flow == 2);",
+      "with_text": "          closed := release_ticket(ticket);\n          result := observe(ticket,Ok(v),false,flow == 2);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "copy-owning-submission",
+      "replace": "      match submit(txn) {",
+      "with_text": "      saved := submit(txn);\n      match saved {",
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}

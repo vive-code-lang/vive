@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-edit-owner-helper-checkpoint",
+  "phase": "commit-ticket-policy-freeze",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -285,31 +285,25 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/resources/helpers/",
-      "surface/tests/resources/owned/replay.py",
+      "surface/tests/resources/commit-ticket/",
+      "surface/authoring/resources/",
       "Surface checkpoint"
     ],
-    "step": "Private edit-owner implementation and paired status qualified; publish then continue source accounting and independent policy composition",
-    "source_freeze_commit": "66c4d35",
-    "diagnostic_correction": "1cc0ba9",
+    "step": "Freeze independent commit-ticket source and twenty cases before provider/replay implementation",
+    "published_helper_checkpoint": "e79d148",
     "core_tools_built_from": "67f4b3b",
     "verified_this_checkpoint": [
-      "Fresh Core lake build vive nativeC through upstream 8e14ec7",
-      "Clang/GCC: original and later mixed-parameter/propagation sources each pass 26 reference/78 native observations per compiler",
-      "Lost-owner admission refusal and admitted swallowed-trap detection repeated with each compiler",
-      "122 unit groups and 50 older emissions/maps unchanged",
-      "Both paired specs pass static validation; 16 Chromium theme/viewport and reader checks pass",
-      "Atlas: 201 pages and 34,590 local links pass before final checkpoint refresh"
+      "Private edit helper checkpoint published and reviewed by Core team",
+      "Complete helper source is 415 versus 329 tokens on both encodings; no cold-source reduction"
     ],
     "remaining": [
-      "Publish qualified checkpoint and release paired files",
-      "Measure complete helper source; freeze a second distinct library policy before extending resource composition"
+      "Implement deterministic provider and independent native observer without changing frozen expectations",
+      "Replay both emission strategies through Core reference and Clang/GCC O0/O2/sanitizers",
+      "Detect admitted uncertainty-loss and external-state-reset controls",
+      "Preserve current paired spec metadata when reconciling upstream; no new semantics required"
     ],
-    "paired_files": "Owned for S-OWNER-004 status; release after publication for Jeff compaction source inventory",
-    "continue_after_checkpoint": true,
-    "implementation_commit": "fd5b956",
-    "evidence": "docs/spec/results/surface-owner-helpers.json"
+    "paired_files": "Released; Jeff published separate cursor inventory update with 186 paths/63 fixtures",
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

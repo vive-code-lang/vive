@@ -176,3 +176,19 @@ complete-source accounting and independent policy composition afterward. Neither
 this capability nor the parked scoped syntax screen establishes the minimum 2x
 source/whole-agent gate. Resource custody and external operation completion are
 separate promises; do not infer rollback or automatic retry from an error exit.
+
+## Active commit-ticket policy corpus
+
+The helper checkpoint was published at `e79d148` with a confirmed board receipt.
+Complete-source accounting at `779367c` records 415 tokens versus 329 for direct
+authoring on both encodings. No compression result follows from helper reuse.
+
+The next corpus is `tests/resources/commit-ticket/`: twenty literal cases and
+five source refusals are frozen before provider/replay implementation. It uses
+existing owner transitions and private edit helpers. Submission, external effect
+and acknowledgement are separate events; releasing a ticket never implies rollback.
+Implement the independent native observer and checked reference provider, then
+replay both emission strategies/compilers without changing expected observations.
+No actual database, asynchronous or distributed recovery guarantee is claimed.
+Core tools remain built at `67f4b3b`; reconcile Jeff's separate 186-path inventory
+update when publishing, preserving S-OWNER-004 and his source review.

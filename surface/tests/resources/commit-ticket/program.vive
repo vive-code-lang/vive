@@ -1,0 +1,49 @@
+module commit_ticket_policy;
+domain Flow = 0..2;
+domain Key = 0..7;
+domain Value = 0..63;
+domain Small = 0..3;
+domain Code = 0..63;
+domain Done = 0..0;
+resource Transaction using abort_transaction;
+resource CommitTicket using release_ticket;
+sum Submitted { Ok(CommitTicket,Value), Err(CommitTicket,Code) }
+sum Report { Confirmed(Value), Unknown(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+begin_transaction(key:Key) -> Result[Transaction,Code];
+submit(take txn:Transaction) -> Submitted;
+poll_ticket(edit ticket:CommitTicket) -> Result[Value,Code];
+abort_transaction(take txn:Transaction) -> Result[Done,Code];
+release_ticket(take ticket:CommitTicket) -> Result[Done,Code];
+
+observe(edit ticket:CommitTicket, known:Result[Value,Code], resolve:Bool, check:Bool) -> Result[Value,Code] {
+  work := known;
+  if resolve { work = poll_ticket(ticket); }
+  match work {
+    Ok(v) => { if check { bounded := Small(v); } return Ok(v); }
+    Err(e) => { return Err(e); }
+  }
+}
+combine(work:Result[Value,Code], final:Result[Done,Code]) -> Report {
+  match final {
+    Ok(_) => { match work { Ok(v) => { return Confirmed(v); } Err(e) => { return Unknown(e); } } }
+    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }
+  }
+}
+pub run(resolve:Bool,flow:Flow,key:Key) -> Report {
+  match begin_transaction(key) {
+    Err(e) => { return Open(e); }
+    Ok(txn) => {
+      if flow == 1 { bounded := Small(key); }
+      match submit(txn) {
+        Ok(ticket,v) => {
+          result := observe(ticket,Ok(v),false,flow == 2);
+          return combine(result,release_ticket(ticket));
+        }
+        Err(ticket,e) => {
+          result := observe(ticket,Err(e),resolve,flow == 2);
+          return combine(result,release_ticket(ticket));
+        }
+      }
+    }
+  }
+}
