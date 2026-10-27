@@ -3,13 +3,16 @@ import Vive.Values.Loans
 
 namespace Vive.Values
 
+private def Record.singleRoot? (r : Record) (args : List Ty) : Option Ty := do
+  return (← r.anchor).subst (r.params.zip args)
+
 /-- A scoped record owns its data, but the exact shared view must stay live.
     Specialization resolves its root type. The anchor occupies no C field. -/
 def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
   match ty with
   | .named name args => do
     let r ← records.find? (·.name == name)
-    return (← r.anchor).subst (r.params.zip args)
+    r.singleRoot? args
   | _ => none
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
@@ -26,10 +29,17 @@ def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Op
   let fields := r.fieldsAt args
   return (← fields[left]!.ty.scopeRoot? records, ← fields[right]!.ty.scopeRoot? records)
 
-def Ty.scopePair? (ty : Ty) (records : List Record) : Option (Ty × Ty) := do
+inductive ScopedRoots where
+  | single (root : Ty)
+  | pair (left right : Ty)
+
+/-- Resolve the exact view roots of a scoped record in their declared order. -/
+def Ty.scopedRoots? (ty : Ty) (records : List Record) : Option ScopedRoots := do
   let .named name args := ty | none
   let r ← records.find? (·.name == name)
-  r.pairRoots? records args
+  if let some (left, right) := r.pairRoots? records args then
+    return .pair left right
+  return .single (← r.singleRoot? args)
 
 /-- Resolve a wrapper's fixed field in the type parameters of its declaration. -/
 def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat × Field) := do
