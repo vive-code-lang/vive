@@ -1,0 +1,74 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "study": "private-owner-helper-source-accounting",
+  "git_base": "e79d148796d6a1c1c0509ce9f6bfcde8bf58c9bd",
+  "tiktoken": "0.12.0",
+  "source_paths": {
+    "direct": "surface/tests/resources/owned/direct.vive",
+    "outcome_helpers": "surface/tests/parameters/owned.vive",
+    "owner_helpers": "surface/tests/resources/helpers/program.vive",
+    "shared_provider": "surface/tests/resources/exit-policy-foreign.vive"
+  },
+  "counts": {
+    "cl100k_base": {
+      "tokens": {
+        "direct": 329,
+        "outcome_helpers": 368,
+        "owner_helpers": 415,
+        "shared_provider": 262
+      },
+      "owner_direct_ratio": 1.2613981762917934,
+      "owner_outcome_helper_ratio": 1.127717391304348,
+      "including_provider": {
+        "direct": 591,
+        "outcome_helpers": 630,
+        "owner_helpers": 677
+      }
+    },
+    "o200k_base": {
+      "tokens": {
+        "direct": 329,
+        "outcome_helpers": 368,
+        "owner_helpers": 415,
+        "shared_provider": 262
+      },
+      "owner_direct_ratio": 1.2613981762917934,
+      "owner_outcome_helper_ratio": 1.127717391304348,
+      "including_provider": {
+        "direct": 591,
+        "outcome_helpers": 630,
+        "owner_helpers": 677
+      }
+    }
+  },
+  "case_ids": [
+    "early-value",
+    "early-value-close-zero-error",
+    "early-error-zero",
+    "early-two-errors",
+    "trap-before-acquisition",
+    "trap-after-acquisition",
+    "trap-with-close-error",
+    "trap-after-read",
+    "read-trap-close-zero-error",
+    "read-error-bypasses-guard",
+    "acquisition-zero-error",
+    "guard-success",
+    "guard-success-close-error"
+  ],
+  "evidence": [
+    "docs/spec/results/surface-owner-direct.json",
+    "docs/spec/results/surface-parameters.json",
+    "docs/spec/results/surface-owner-helpers.json"
+  ],
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "All treatments are implemented Surface clients, not the Surface/Core acceptance comparison.",
+    "The complete source includes every helper body, prototype, domain and comment.",
+    "The common provider is counted once for each treatment; no hidden helper prelude.",
+    "Finite observations agree on thirteen cases; this is not general equivalence or a held-out authoring study.",
+    "Different execution bases remain in the original evidence; counting source is not a new compiler replay.",
+    "No repeated-use, teaching, tool-traffic, repair-cost, runtime or binary-size result is established."
+  ]
+}

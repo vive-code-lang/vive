@@ -123,3 +123,20 @@ remaining terminal-policy bodies. This is neither the Surface/Core acceptance
 ratio nor a whole-agent cost measurement. Repeated declarations and ordinary
 cleanup policy remain compression targets; relocating a body alone does not
 establish a reduction. Keep the explicit clients as controls for scoped syntax.
+
+## Private retained-owner helper cost
+
+The complete owner-helper source uses **415 tokens** on both pinned tokenizers,
+versus 368 for the previous pure policy helpers and 329 for the direct client.
+That is **26.1% more** than the direct form for this single task. Including the
+common provider gives 677 versus 630 and 591. Nested composition preserves the
+thirteen-case behavior but does not itself compress cold source. Every helper
+body, contract and provider remains counted; reuse and whole-agent cost remain
+unmeasured. The minimum 2x gate is still open.
+
+Run `.venv/bin/python surface/authoring/resources/helpers.py --output /tmp/vive-helper-counts.json`.
+The script validates retained independent observations before counting complete
+source. It compares Surface forms only; it does not establish a Surface/Core
+acceptance ratio or general equivalence.
+
+[Count record](../docs/spec/results/surface-owner-helper-source.json).
