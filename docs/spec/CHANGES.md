@@ -2,6 +2,16 @@
 
 ## 0.1-draft.23 - contract revision 22
 
+Surface implementation-status follow-up: S-OWNER-005 admits existing `while`,
+`break` and `continue` forms when every continuing edge preserves entry custody.
+Private `edit` helpers retain their owner on return; an owning caller may consume
+and return, without disabling the zero-iteration path's later trap cleanup.
+Twenty frozen real-file cases and six source refusals pass both emitters and C
+compilers. The old unchanged `while false {}` refusal is explicitly promoted to
+admission; other owner refusals remain. No grammar or Core instruction changes,
+so D23/C22 and the reviewed 190-source/65-fixture inventory remain unchanged.
+Custody checks do not establish termination, cancellation or native refinement.
+
 Core now admits an unrelated literal or repeated read-only scalar across shared
 field/word reads and borrowed equality/comparison when the complete checked
 forwarding closure preserves its value and occupancy on both ordinary exits.

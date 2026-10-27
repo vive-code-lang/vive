@@ -529,6 +529,14 @@ native event/outcome checks from admission: a swallowed trap can admit despite
 returning the wrong result. Core Fault, provider behavior and native correctness
 retain their existing boundaries. No Core instruction, public owner ABI or
 implicit-disposal rule changes.</p>
+<p>Surface's <a href="../../surface/spec/SPEC.html#s-owner-005">S-OWNER-005</a> admits ordinary loops
+whose condition, back edge, break and continue preserve the entry owner bindings.
+Its lowering uses existing checked Core edges and typed calls. A body that
+consumes and returns does not remove custody on the separate zero-iteration exit;
+the owning caller's modeled-trap handler remains active there. Private <code>edit</code>
+helper returns retain their input. The <a href="../../docs/spec/results/surface-owner-loops.json">real-file loop evidence</a>
+keeps exact results, events and cleanup counts separate from Core admission.
+No Core instruction, ABI, owner disposal rule or general loop/native proof changes.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
 <p><code>lake exe nativeRust export FILE PROCEDURE</code> invokes <code>Vive.RustHost.compile</code>. This public route supersedes the benchmark-only <code>HostLeaf</code> entry. Source can declare <code>host Record field:Type ...</code> schema lines; the remaining procedure text uses the shared parser/elaborator with custom host rules.</p>

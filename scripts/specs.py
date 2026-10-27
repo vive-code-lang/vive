@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 import markdown
 from spec_grammar import Grammar
-from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence
+from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
@@ -265,13 +265,16 @@ def check():
                             read_json(ROOT / 'surface/tests/transitions/retained/guard-cases.json')['cases'])
     check_owner_helper_evidence(read_json(ROOT / manifest['surface_development_profile']['owner_helper_evidence']),
                                 owner_cases, read_json(ROOT / 'surface/tests/resources/helpers/rejections.json')['cases'])
+    check_owner_loop_evidence(read_json(ROOT / manifest['surface_development_profile']['owner_loop_evidence']),
+                              read_json(ROOT / 'surface/tests/resources/loops/cases.json')['cases'],
+                              read_json(ROOT / 'surface/tests/resources/loops/rejections.json')['cases'], owner_cases)
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus', 'owner_helper_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus', 'owner_helper_corpus', 'owner_loop_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):

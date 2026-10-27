@@ -553,6 +553,15 @@ returning the wrong result. Core Fault, provider behavior and native correctness
 retain their existing boundaries. No Core instruction, public owner ABI or
 implicit-disposal rule changes.
 
+Surface's [S-OWNER-005](../../surface/spec/SPEC.md#s-owner-005) admits ordinary loops
+whose condition, back edge, break and continue preserve the entry owner bindings.
+Its lowering uses existing checked Core edges and typed calls. A body that
+consumes and returns does not remove custody on the separate zero-iteration exit;
+the owning caller's modeled-trap handler remains active there. Private `edit`
+helper returns retain their input. The [real-file loop evidence](../../docs/spec/results/surface-owner-loops.json)
+keeps exact results, events and cleanup counts separate from Core admission.
+No Core instruction, ABI, owner disposal rule or general loop/native proof changes.
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
