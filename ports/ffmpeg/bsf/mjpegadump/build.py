@@ -20,4 +20,4 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 if __name__ == "__main__":
     annexb_build.registered(annexb_build.options(HERE, __doc__), HERE, FLAGS, library,
-                            unit="mjpega_dump_header", groups=GROUPS)
+                            unit="bsf/mjpega_dump_header", groups=GROUPS)

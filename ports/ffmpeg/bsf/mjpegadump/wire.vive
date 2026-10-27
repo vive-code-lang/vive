@@ -53,10 +53,15 @@ ready: add data scan size
 done: return ok
 end
 
-proc mjpega_write in src:bytes dst:mutbytes quant:word huff:word frame:word scan:word data:word ok = err =
-  locals n:word size:word body:word copied?:word
-  bytes.len n src
+proc mjpega_size in n:word size?:word ok = size err =
   add size n 44
+  return ok
+end
+
+proc mjpega_write in src:bytes dst:mutbytes quant:word huff:word frame:word scan:word data:word ok = err =
+  locals n:word size?:word body:word copied?:word
+  bytes.len n src
+  call mjpega_size n size ?
   bytes.write dst 0 u32be 0xffd8ffe1 ?
   bytes.write dst 4 u16be 42 ?
   bytes.write dst 6 u32be 0 ?

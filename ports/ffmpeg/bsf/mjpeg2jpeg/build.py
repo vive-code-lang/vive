@@ -7,7 +7,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 from bsf import annexb_build
 from bsf.mjpegadump.build import FLAGS
 
-GROUPS = {"wire.vive": ("jfif_shape", "jfif_write"), "filter.vive": ("jfif_filter",)}
+GROUPS = {"wire.vive": ("jfif_shape", "jfif_header", "jfif_write"), "filter.vive": ("jfif_filter",)}
 
 
 def library(out, core, native, cc, cflags=(), local_exports=False):
@@ -17,4 +17,4 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 if __name__ == "__main__":
     annexb_build.registered(annexb_build.options(HERE, __doc__), HERE, FLAGS, library,
-                            unit="mjpeg2jpeg", groups=GROUPS)
+                            unit="bsf/mjpeg2jpeg", groups=GROUPS)

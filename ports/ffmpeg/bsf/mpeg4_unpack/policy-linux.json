@@ -1,0 +1,803 @@
+{
+  "production": "28177385e3138a11c83db25a1a501222199d0a57",
+  "previous": "6ef41fbc12db8c05d3b106702adc38b04012df73",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "profiles": {
+    "ordinary-local": {
+      "compiler": "Clang 18",
+      "unresolved_checked": [],
+      "api": {
+        "contexts": 56,
+        "packets": 121,
+        "packet_bytes": 114412,
+        "held": 121,
+        "callbacks": 124,
+        "physical_enomem": 3,
+        "original_packets": 15,
+        "original_config_bytes": 58
+      },
+      "media_summary": [
+        18,
+        1404,
+        11046962,
+        444159360
+      ],
+      "upstream": [
+        "mpeg4-bsf-unpack-bframes:0::",
+        "mpeg4-packed:0::"
+      ],
+      "controls": {
+        "packed-marker": {
+          "source": [
+            "wire.vive",
+            "eq value 112",
+            "eq value 113"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "second-vop": {
+          "source": [
+            "wire.vive",
+            "eq count 2",
+            "eq count 3"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              14
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              3965,
+              4845
+            ],
+            "first_byte_offset": 3965
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                0,
+                1
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                20
+              ],
+              "first_byte_offset": 10
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            62446
+          ],
+          "avi_first_change": 4
+        },
+        "nvop-limit": {
+          "source": [
+            "filter.vive",
+            "le length 19",
+            "le length 4"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              12,
+              13
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              6427,
+              7
+            ],
+            "first_byte_offset": 4
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                2
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                19
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            51860
+          ],
+          "avi_first_change": 4
+        },
+        "marker-edit": {
+          "source": [
+            "wire.vive",
+            "bytes.store data position 0",
+            "bytes.store data position 46"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "config-edit": {
+          "source": [
+            "filter.vive",
+            "lt marker n -> edit done",
+            "lt marker n -> done done"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [],
+            "packet_counts": [
+              15,
+              15
+            ]
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [],
+              "packet_counts": [
+                1,
+                1
+              ]
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "abandoned_saved_vop": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'item' at join"
+        }
+      }
+    },
+    "ordinary-external": {
+      "compiler": "Clang 18",
+      "unresolved_checked": [
+        "vive_unpack_clear_marker",
+        "vive_unpack_config",
+        "vive_unpack_flush",
+        "vive_unpack_packet",
+        "vive_unpack_scan"
+      ],
+      "api": {
+        "contexts": 56,
+        "packets": 121,
+        "packet_bytes": 114412,
+        "held": 121,
+        "callbacks": 124,
+        "physical_enomem": 3,
+        "original_packets": 15,
+        "original_config_bytes": 58
+      },
+      "media_summary": [
+        18,
+        1404,
+        11046962,
+        444159360
+      ],
+      "upstream": [
+        "mpeg4-bsf-unpack-bframes:0::",
+        "mpeg4-packed:0::"
+      ],
+      "controls": {
+        "packed-marker": {
+          "source": [
+            "wire.vive",
+            "eq value 112",
+            "eq value 113"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "second-vop": {
+          "source": [
+            "wire.vive",
+            "eq count 2",
+            "eq count 3"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              14
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              3965,
+              4845
+            ],
+            "first_byte_offset": 3965
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                0,
+                1
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                20
+              ],
+              "first_byte_offset": 10
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            62446
+          ],
+          "avi_first_change": 4
+        },
+        "nvop-limit": {
+          "source": [
+            "filter.vive",
+            "le length 19",
+            "le length 4"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              12,
+              13
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              6427,
+              7
+            ],
+            "first_byte_offset": 4
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                2
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                19
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            51860
+          ],
+          "avi_first_change": 4
+        },
+        "marker-edit": {
+          "source": [
+            "wire.vive",
+            "bytes.store data position 0",
+            "bytes.store data position 46"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "config-edit": {
+          "source": [
+            "filter.vive",
+            "lt marker n -> edit done",
+            "lt marker n -> done done"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [],
+            "packet_counts": [
+              15,
+              15
+            ]
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [],
+              "packet_counts": [
+                1,
+                1
+              ]
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "abandoned_saved_vop": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'item' at join"
+        }
+      }
+    },
+    "sanitized-local": {
+      "compiler": "GCC 13 with ASan/UBSan",
+      "unresolved_checked": [],
+      "api": {
+        "contexts": 56,
+        "packets": 121,
+        "packet_bytes": 114412,
+        "held": 121,
+        "callbacks": 124,
+        "physical_enomem": 3,
+        "original_packets": 15,
+        "original_config_bytes": 58
+      },
+      "media_summary": [
+        18,
+        1404,
+        11046962,
+        444159360
+      ],
+      "upstream": [
+        "mpeg4-bsf-unpack-bframes:0::",
+        "mpeg4-packed:0::"
+      ],
+      "controls": {
+        "packed-marker": {
+          "source": [
+            "wire.vive",
+            "eq value 112",
+            "eq value 113"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "second-vop": {
+          "source": [
+            "wire.vive",
+            "eq count 2",
+            "eq count 3"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              14
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              3965,
+              4845
+            ],
+            "first_byte_offset": 3965
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                0,
+                1
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                20
+              ],
+              "first_byte_offset": 10
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            62446
+          ],
+          "avi_first_change": 4
+        },
+        "nvop-limit": {
+          "source": [
+            "filter.vive",
+            "le length 19",
+            "le length 4"
+          ],
+          "original_avbsf": {
+            "config_offsets": [],
+            "changed_packet_indices": [
+              12,
+              13
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              6427,
+              7
+            ],
+            "first_byte_offset": 4
+          },
+          "selected_edge": {
+            "swap-19": {
+              "config_offsets": [],
+              "changed_packet_indices": [
+                2
+              ],
+              "packet_counts": [
+                3,
+                3
+              ],
+              "first_packet_sizes": [
+                10,
+                19
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            51860
+          ],
+          "avi_first_change": 4
+        },
+        "marker-edit": {
+          "source": [
+            "wire.vive",
+            "bytes.store data position 0",
+            "bytes.store data position 46"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [
+              0
+            ],
+            "packet_counts": [
+              15,
+              15
+            ],
+            "first_packet_sizes": [
+              9342,
+              9342
+            ],
+            "first_byte_offset": 45
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [
+                0
+              ],
+              "packet_counts": [
+                1,
+                1
+              ],
+              "first_packet_sizes": [
+                9,
+                9
+              ],
+              "first_byte_offset": 4
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "config-edit": {
+          "source": [
+            "filter.vive",
+            "lt marker n -> edit done",
+            "lt marker n -> done done"
+          ],
+          "original_avbsf": {
+            "config_offsets": [
+              45
+            ],
+            "changed_packet_indices": [],
+            "packet_counts": [
+              15,
+              15
+            ]
+          },
+          "selected_edge": {
+            "marker-0": {
+              "config_offsets": [
+                4
+              ],
+              "changed_packet_indices": [],
+              "packet_counts": [
+                1,
+                1
+              ]
+            }
+          },
+          "original_avi_bytes": [
+            61606,
+            61606
+          ],
+          "avi_first_change": 257
+        },
+        "abandoned_saved_vop": {
+          "exit": 1,
+          "diagnostic": "different ownership states for 'item' at join"
+        }
+      }
+    }
+  },
+  "media_summary_order": [
+    "forms",
+    "packets",
+    "elementary_bytes",
+    "decoded_bytes"
+  ],
+  "timing": "This source received a new functional grade. Older timing rows in this directory measure the exact earlier sources named in the README."
+}

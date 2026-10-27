@@ -7,7 +7,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 from bsf import annexb_build
 
 GROUPS = {"wire.vive": ("unpack_scan", "unpack_clear_marker"),
-          "filter.vive": ("unpack_packet", "unpack_flush")}
+          "filter.vive": ("unpack_packet", "unpack_flush", "unpack_config")}
 FLAGS = ["--enable-demuxer=avi,mov,m4v", "--enable-decoder=mpeg4,wrapped_avframe,rawvideo",
          "--enable-parser=mpeg4video", "--enable-bsf=mpeg4_unpack_bframes",
          "--enable-muxer=avi,m4v,md5,framecrc,framemd5,rawvideo,nut"]
@@ -20,4 +20,4 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 if __name__ == "__main__":
     annexb_build.registered(annexb_build.options(HERE, __doc__), HERE, FLAGS, library,
-                            unit="mpeg4_unpack_bframes", groups=GROUPS)
+                            unit="bsf/mpeg4_unpack_bframes", groups=GROUPS)
