@@ -270,3 +270,16 @@ Guard checks select the corresponding terminal handler before observing a scalar
 payload, including `_`. Ordinary error policy stays explicit. The full source
 accounting is slightly larger; preserve that negative result when evaluating
 scoped cleanup syntax. Loaned owners and cancellation need separate contracts.
+
+### Retain a private owner with the existing edit mode
+
+`fd5b956` implements the one-owner helper frozen at `66c4d35`. Use one explicitly
+typed private `edit` parameter; preserve its custody at every return and modeled
+trap edge. The owning caller retains its selected cleanup/error policy. The
+source ban on consuming or replacing the input is stronger than Core's nominal
+live-slot signature; keep native identity/event checks separate.
+
+This adds composition without a scope keyword or a new Core instruction. The
+scoped-syntax screen did not beat the explicit source control, so no compression
+claim or production syntax freeze follows. Private consuming bodies, ownerless
+success, multiple owners and loans remain independently scoped work.

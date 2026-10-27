@@ -303,3 +303,25 @@ already finalizes once without repeating cleanup in each branch. Do not adopt a
 new spelling unless it improves measured authoring cost or independently observed
 error rates while preserving Core admission and runtime behavior. This is a
 bounded experiment, not a universal cleanup wrapper or production syntax freeze.
+
+### Private retained-owner composition
+
+The scoped syntax screen in [the authoring notes](authoring/resources/scoped/README.md)
+parks both new spellings: neither beats the explicit source control. Implementation
+`fd5b956` instead reuses `edit` for one private retained-owner helper, with no new
+keyword. It passes the original resource oracle and later parameter/propagation
+controls; caller-selected finalization remains explicit. See S-OWNER-004.
+
+Next measure complete helper source and test composition on a second resource
+policy before considering shorthand. Freeze separate policy/operation examples
+and refusals first. Evaluate private consuming helpers only with both-exit
+responsibilities, early returns, argument traps and independently observed
+finalization. Do not infer that one retained owner generalizes to loans, multiple
+owners, async completion or automatic error combination. The minimum 2x source
+and whole-agent gates remain unmet.
+
+Resource custody is separate from external completion. A failed submit or wait
+may leave an operation unresolved even when the same owner returns. Model any
+library-specific completion uncertainty explicitly; a retained owner does not
+imply rollback, safe automatic retry or unchanged remote state. Preserve this
+boundary in the next independent policy corpus.

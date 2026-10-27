@@ -144,3 +144,19 @@ the scalar, but its guard must still run after selecting the owner's handler.
 Each compiler must pass 12 reference/36 native observations. These are later
 holdouts, not preimplementation source evidence. Keep failed harness attempts
 private and record any setup corrections without changing literal expectations.
+
+## Private retained-owner helpers
+
+Run `tests/resources/owned/replay.py --binding direct --owner-helpers` with each
+C compiler, the pinned Core Lake and fresh artifact/report paths. All thirteen
+original cases must pass inline/shared reference execution and native O0/O2/
+sanitizers: 26 reference and 78 native observations per compiler. Eight source
+refusals and existing foreign authority refusals remain separate requirements.
+
+Add `--owner-helper-propagation` for the later mixed outcome/owner argument and
+helper-local `?` source; it reuses the unchanged oracle. Run
+`tests/resources/helpers/controls.py` against the actual emitted shared program.
+Lost custody must reject admission; swallowing a trap must admit but fail the
+behavior oracle even though finalization count and event order still agree.
+Retained evidence joins IDs, inputs, outputs and traces, including later and
+post-merge runs. Original evidence is never relabeled as a newer Core build.

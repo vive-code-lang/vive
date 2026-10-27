@@ -151,34 +151,28 @@ wrapper or equate a new keyword with token efficiency. The current 2x gate remai
 unmet, and cancellation/loans/ownerless success remain separate work.
 
 
-## Active private-owner helper work
+## Private-owner helper checkpoint
 
-Retained-input work is published through `3ac4afd` with a verified board receipt.
-The scoped-syntax screen at `361a960` parks both unimplemented spellings: 364/371
-tokens exceed the 329-token explicit control. It adds no keyword or parser rule.
+Implementation `fd5b956` follows source freeze `66c4d35` and diagnostic correction
+`1cc0ba9`. Shared helpers retain one explicit `edit` owner on normal and private
+trap exits; their owning caller selects cleanup. Inline calls alias the same
+owner slot. Private take bodies, public owner inputs, owner returns, multiple
+owners and loans remain unsupported. Core occupancy alone does not establish
+physical instance identity, so source restrictions and native observations remain
+separate requirements.
 
-`66c4d35` freezes a private `edit` owner helper and nested relay against the
-original thirteen-case oracle. `1cc0ba9` preserves the existing S_RESULT diagnostic
-for an attempted non-outcome return. Those source-only commits are published.
-Implementation is currently uncommitted in frontend.py, ownership.py and shared.py;
-its original Clang/GCC replays pass 26 reference/78 native cases each with all
-new and prior refusals. 121 existing unit groups pass. Later mixed outcome/owner
-parameter and helper-local `?` controls are running under `.local/surface-scope/owner-helper-later-*`.
+Fresh Core tools built at merged `67f4b3b` through upstream `8e14ec7` pass original
+and later mixed-parameter/helper-local propagation sources: each has 26 reference
+and 78 native observations per Clang/GCC. Lost-owner rejection and an admitted
+swallowed-trap control pass with both compilers. 122 unit groups and the older
+50 emissions/maps pass. Evidence retains original and post-merge provenance
+separately in `docs/spec/results/surface-owner-helpers.json`.
 
-Shared helpers retain the typed owner on both success and private trap exits;
-only their caller selects finalization. Inline calls alias the same owner slot
-without copying it. Private take bodies, public owner inputs, owner returns,
-multiple owners and loans remain unsupported. Process the later reports, preserve
-old emission comparisons, commit focused implementation/evidence, then coordinate
-paired status files currently held by Jeff for his projected-field/occupancy update.
-
-
-Private helper implementation is now committed at `fd5b956`, with evidence at
-`5bc9db6`. Original and later mixed-parameter/propagation sources each pass
-26 reference/78 native cases per Clang/GCC. Lost-owner admission and swallowed-trap
-mutation controls pass separately. Core and its director reviewed the rule;
-query/live-slot signatures alone do not establish physical identity, so retain
-the source ban on consumption/replacement and the independent native observer.
-Jeff released Core `5e278b4` and paired D22/C21. Merge it, rebuild/replay locally,
-preserve its source inventory and add the bounded helper status before publishing.
-This supersedes the earlier uncommitted/running note above.
+Paired S-OWNER-004 preserves D22/C21, reviewed `8c8a9d89`, 185 source paths and
+63 Core fixtures. Both specs and 16 Chromium reader cases pass; the atlas checks 201 pages and
+34,590 links before the final checkpoint refresh. Publish and release paired
+files to Jeff for his queued compaction module split. Continue
+complete-source accounting and independent policy composition afterward. Neither
+this capability nor the parked scoped syntax screen establishes the minimum 2x
+source/whole-agent gate. Resource custody and external operation completion are
+separate promises; do not infer rollback or automatic retry from an error exit.

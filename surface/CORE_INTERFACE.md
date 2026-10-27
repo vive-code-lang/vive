@@ -218,3 +218,16 @@ on refusal. It does not infer retry or unchanged contents. The complete cold
 source is slightly larger than the preceding wrapper-based client; the evidence
 is a bounded custody/interop result, not a token-efficiency acceptance result.
 Ownerless success, multiple owners, loans and cancellation remain separate work.
+
+## Private retained-owner helpers
+
+[S-OWNER-004](spec/SPEC.md#s-owner-004) uses existing Core typed formals live on
+both exits for one private explicit `edit` input. Nested calls move/restore the
+actual through Core's call machine; inline lowering aliases its slot. The helper
+returns a modeled trap with custody retained, and its owning caller finalizes.
+Ordinary `Err(0)` stays ordinary outcome data. No public ABI or instruction changes.
+
+Surface rejects consumption, copying, replacement and a second acquisition in
+the helper. Occupancy alone does not prove physical instance identity. Native
+observations and an admitted swallowed-trap edit independently test that boundary.
+This does not admit private `take` bodies, public owners, loans or cancellation.

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-edit-owner-helper-qualification",
+  "phase": "private-edit-owner-helper-checkpoint",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -26,7 +26,8 @@
     "unique owner nominal/mode argument mapping without a forwarding adapter",
     "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
     "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
-    "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits"
+    "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
+    "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -289,21 +290,23 @@
       "surface/tests/resources/owned/replay.py",
       "Surface checkpoint"
     ],
-    "step": "Private edit-owner implementation and evidence committed; merge Core5e278b4, rebuild and replay before paired S-OWNER status",
+    "step": "Private edit-owner implementation and paired status qualified; publish then continue source accounting and independent policy composition",
     "source_freeze_commit": "66c4d35",
     "diagnostic_correction": "1cc0ba9",
-    "core_tools_built_from": "0d97415",
+    "core_tools_built_from": "67f4b3b",
     "verified_this_checkpoint": [
-      "Clang/GCC: original13 cases and later mixed-parameter/propagation source each pass26 reference/78 native observations per compiler",
-      "Two generated-Core mutation controls per compiler reject lost custody and detect swallowed traps",
-      "121 unit groups and50 older emissions/maps unchanged"
+      "Fresh Core lake build vive nativeC through upstream 8e14ec7",
+      "Clang/GCC: original and later mixed-parameter/propagation sources each pass 26 reference/78 native observations per compiler",
+      "Lost-owner admission refusal and admitted swallowed-trap detection repeated with each compiler",
+      "122 unit groups and 50 older emissions/maps unchanged",
+      "Both paired specs pass static validation; 16 Chromium theme/viewport and reader checks pass",
+      "Atlas: 201 pages and 34,590 local links pass before final checkpoint refresh"
     ],
     "remaining": [
-      "Merge released Core5e278b4 and rebuild/replay helper source and later controls",
-      "Update paired status preserving incoming D22/C21 and source inventory",
-      "Publish focused commits and notify team, then continue authoring/resource work"
+      "Publish qualified checkpoint and release paired files",
+      "Measure complete helper source; freeze a second distinct library policy before extending resource composition"
     ],
-    "paired_files": "Released by Jeff after5e278b4; claim for private edit-helper status",
+    "paired_files": "Owned for S-OWNER-004 status; release after publication for Jeff compaction source inventory",
     "continue_after_checkpoint": true,
     "implementation_commit": "fd5b956",
     "evidence": "docs/spec/results/surface-owner-helpers.json"
@@ -705,5 +708,13 @@
     "scope": "One owner selected per exit: new output on success, retained input on refusal; no loans/cancellation or ownerless success",
     "post_merge_tools": "0d97415",
     "later_guard_cases": 6
+  },
+  "owner_helpers": {
+    "status": "experimental-implemented",
+    "freeze": "66c4d35",
+    "implementation": "fd5b956",
+    "evidence": "docs/spec/results/surface-owner-helpers.json",
+    "post_merge_tools": "67f4b3b",
+    "scope": "One private explicit edit owner retained on normal/trap exits; no private take bodies, public owners, multiple owners, loans or cancellation"
   }
 }
