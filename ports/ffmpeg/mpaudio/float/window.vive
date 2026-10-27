@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c and x86/mpegaudiodsp.c.
+# Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
+import storage
+
+# DCT32 replaces the first 32 samples in the current circular history segment.
+# Keep it separate until the whole output slot is accepted.
+private proc dot8 in history:bytes dct:bytes win:bytes p:word w:word step:word subtract:word initial:word result?:word ok = result err =
+  locals i:word sample:word weight:word at:word pos:word coeff:word x:f32 y:f32 prod:f32 sum:f32
+  fp.from_bits sum initial ?
+  set pos p
+  set coeff w
+  set i 0
+tap:
+  shl at pos 2
+  lt pos 32 -> current past
+current:
+  bytes.read sample dct at u32le ?
+  jump weight_at
+past:
+  bytes.read sample history at u32le ?
+weight_at:
+  shl at coeff 2
+  bytes.read weight win at u32le ?
+  fp.from_bits x sample ?
+  fp.from_bits y weight ?
+  fp.mul prod x y
+  eq subtract 0 -> plus minus
+plus: fp.add sum sum prod
+  jump advance
+minus: fp.sub sum sum prod
+advance:
+  add i i 1
+  add pos pos 64
+  add coeff coeff step
+  lt i 8 -> tap done
+done:
+  fp.bits result sum
+  return ok
+end
+
+private proc store_sample in pcm:mutbytes sample:word word:word ok = err =
+  locals at:word
+  shl at sample 2
+  bytes.write pcm at u32le word ?
+  return ok
+end
+
+# path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
+# two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
+# in their treatment of signed zero on the first sample.
+proc mp3_float_window in history:bytes dct:bytes win:bytes pcm:mutbytes path:word dither:word produced?:word ok = produced err =
+  locals n:word i:word p:word w:word j:word a:word b:word c:word d:word zero:word
+  locals left:f32 right:f32 out:f32 start:f32
+  locals one:word sixteen:word middle_base:word first_end:word pitch:word
+  locals plus_flag:word acc_empty:word
+  set plus_flag 0
+  set acc_empty 0
+  set one 1
+  set sixteen 16
+  set middle_base 32
+  set first_end 48
+  set pitch 64
+  le path 2 ?
+  bytes.len n history
+  le 2048 n ?
+  bytes.len n dct
+  le 128 n ?
+  bytes.len n win
+  le 3072 n ?
+  bytes.len n pcm
+  le 128 n ?
+  set zero 0
+  eq path 0 -> scalar_first x86_first
+scalar_first:
+  le dither 0xffffffff ?
+  lt dither 0x80000000 -> positive_dither negative_dither
+negative_dither:
+  sub n 0x100000000 dither
+  fp.of_word start n
+  fp.neg start start
+  jump dither_ready
+positive_dither: fp.of_word start dither
+dither_ready:
+  fp.bits n start
+  call dot8 history dct win sixteen zero pitch plus_flag n a ?
+  call dot8 history dct win first_end middle_base pitch one a b ?
+  jump first_ready
+x86_first:
+  call dot8 history dct win sixteen zero pitch one acc_empty a ?
+  call dot8 history dct win first_end middle_base pitch plus_flag a b ?
+  fp.from_bits right b ?
+  eq path 1 -> planar_zero packed_zero
+planar_zero:
+  fp.from_bits left zero ?
+  fp.sub out left right
+  jump zero_ready
+packed_zero: fp.neg out right
+zero_ready: fp.bits b out
+first_ready:
+  call store_sample pcm zero b ?
+  drop a
+  drop b
+  set i 1
+pair:
+  add p 16 i
+  sub j 16 i
+  eq path 0 -> scalar x86
+scalar:
+  call dot8 history dct win p i pitch plus_flag acc_empty a ?
+  sub w 32 i
+  call dot8 history dct win p w pitch one acc_empty c ?
+  sub p 48 i
+  add w 32 i
+  call dot8 history dct win p w pitch one a b ?
+  sub w 64 i
+  call dot8 history dct win p w pitch one c d ?
+  fp.from_bits left zero ?
+  fp.from_bits right d ?
+  fp.add out left right
+  fp.bits d out
+  jump write_pair
+x86:
+  call dot8 history dct win p i pitch one acc_empty a ?
+  add w 512 i
+  call dot8 history dct win p w sixteen one acc_empty c ?
+  add p 32 j
+  add w 48 j
+  call dot8 history dct win p w pitch one acc_empty b ?
+  add w 640 j
+  call dot8 history dct win p w sixteen one acc_empty d ?
+  fp.from_bits left d ?
+  fp.from_bits right a ?
+  fp.sub out left right
+  fp.from_bits left b ?
+  fp.from_bits right c ?
+  fp.bits b out
+  fp.add out left right
+  fp.bits d out
+write_pair:
+  call store_sample pcm i b ?
+  sub j 32 i
+  call store_sample pcm j d ?
+  drop a
+  drop b
+  drop c
+  drop d
+  add i i 1
+  lt i 16 -> pair middle
+middle:
+  call dot8 history dct win middle_base first_end pitch one acc_empty a ?
+  call store_sample pcm sixteen a ?
+  set produced 32
+  return ok
+end

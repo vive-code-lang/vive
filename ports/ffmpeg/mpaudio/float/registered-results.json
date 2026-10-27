@@ -1,0 +1,4030 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "float_core": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "configuration": "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-protocol='file,pipe' --enable-demuxer='mp3,wav,pcm_s16le,pcm_f32le' --enable-muxer='pcm_s16le,pcm_f32le' --enable-decoder='mp3,mp3float,pcm_s16le,pcm_f32le' --enable-encoder='pcm_s16le,pcm_f32le' --enable-parser=mpegaudio --enable-filter='atrim,aresample,aformat,anull' --cc=cc --enable-version3 --enable-libvive-mpaudio --extra-cflags=-I/tmp/vive-mp3float-f89/f48/link/include --extra-ldflags=-L/tmp/vive-mp3float-f89/f48/link",
+  "direct_asan_ubsan": "384 windows 256 antialias granules",
+  "registered_imports": {
+    "stock": [],
+    "checked": [
+      "vive_mp3_antialias_float",
+      "vive_mp3_float_window"
+    ]
+  },
+  "api": [
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 177268,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "40",
+        "40"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 177268,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "40",
+        "40"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 177268,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "80",
+        "80"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 177268,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "80",
+        "80"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 354536,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "40",
+        "40"
+      ],
+      "antialias": [
+        38,
+        0,
+        122
+      ],
+      "window": [
+        0,
+        0,
+        2880
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 354536,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "40",
+        "40"
+      ],
+      "antialias": [
+        38,
+        0,
+        122
+      ],
+      "window": [
+        2880,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 354536,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "80",
+        "80"
+      ],
+      "antialias": [
+        38,
+        0,
+        122
+      ],
+      "window": [
+        0,
+        2880,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 354536,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "40",
+        "40",
+        "80",
+        "80"
+      ],
+      "antialias": [
+        38,
+        0,
+        122
+      ],
+      "window": [
+        2880,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 64434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 64434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 64434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 64434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 128868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        18,
+        0,
+        40
+      ],
+      "window": [
+        0,
+        1044,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 128868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        18,
+        0,
+        40
+      ],
+      "window": [
+        1044,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 128868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        18,
+        0,
+        40
+      ],
+      "window": [
+        0,
+        1044,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 128868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "29",
+        "29",
+        "29",
+        "29"
+      ],
+      "antialias": [
+        18,
+        0,
+        40
+      ],
+      "window": [
+        1044,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 192868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "43",
+        "43"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 192868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "43",
+        "43"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 192868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "86",
+        "86"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 192868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "86",
+        "86"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 385736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "43",
+        "43"
+      ],
+      "antialias": [
+        36,
+        0,
+        136
+      ],
+      "window": [
+        0,
+        0,
+        3096
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 385736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "43",
+        "43"
+      ],
+      "antialias": [
+        36,
+        0,
+        136
+      ],
+      "window": [
+        3096,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 385736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "86",
+        "86"
+      ],
+      "antialias": [
+        36,
+        0,
+        136
+      ],
+      "window": [
+        0,
+        3096,
+        0
+      ]
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 385736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "43",
+        "43",
+        "86",
+        "86"
+      ],
+      "antialias": [
+        36,
+        0,
+        136
+      ],
+      "window": [
+        3096,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 89068,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "41",
+        "41"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 89068,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "41",
+        "41"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 89068,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "82",
+        "82"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 89068,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "82",
+        "82"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 178136,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "41",
+        "41"
+      ],
+      "antialias": [
+        44,
+        0,
+        38
+      ],
+      "window": [
+        0,
+        0,
+        1476
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 178136,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "41",
+        "41"
+      ],
+      "antialias": [
+        44,
+        0,
+        38
+      ],
+      "window": [
+        1476,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 178136,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "82",
+        "82"
+      ],
+      "antialias": [
+        44,
+        0,
+        38
+      ],
+      "window": [
+        0,
+        1476,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 178136,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "41",
+        "40",
+        "82",
+        "82"
+      ],
+      "antialias": [
+        44,
+        0,
+        38
+      ],
+      "window": [
+        1476,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 51840,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 51840,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 51840,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 51840,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 103680,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        16,
+        0,
+        29
+      ],
+      "window": [
+        0,
+        810,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 103680,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        16,
+        0,
+        29
+      ],
+      "window": [
+        810,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 103680,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        16,
+        0,
+        29
+      ],
+      "window": [
+        0,
+        810,
+        0
+      ]
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 103680,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "45",
+        "45",
+        "45",
+        "45"
+      ],
+      "antialias": [
+        16,
+        0,
+        29
+      ],
+      "window": [
+        810,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 44968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "22",
+        "22"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 44968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "22",
+        "22"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 44968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "44",
+        "44"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 44968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "44",
+        "44"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 89936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "22",
+        "22"
+      ],
+      "antialias": [
+        40,
+        0,
+        4
+      ],
+      "window": [
+        0,
+        0,
+        792
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 89936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "22",
+        "22"
+      ],
+      "antialias": [
+        40,
+        0,
+        4
+      ],
+      "window": [
+        792,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 89936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "44",
+        "44"
+      ],
+      "antialias": [
+        40,
+        0,
+        4
+      ],
+      "window": [
+        0,
+        792,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 89936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "22",
+        "21",
+        "44",
+        "44"
+      ],
+      "antialias": [
+        40,
+        0,
+        4
+      ],
+      "window": [
+        792,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 16434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 16434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 16434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 16434,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 32868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        15,
+        0,
+        2
+      ],
+      "window": [
+        0,
+        306,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 32868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        15,
+        0,
+        2
+      ],
+      "window": [
+        306,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 32868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        15,
+        0,
+        2
+      ],
+      "window": [
+        0,
+        306,
+        0
+      ]
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 32868,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "17",
+        "16",
+        "17",
+        "17"
+      ],
+      "antialias": [
+        15,
+        0,
+        2
+      ],
+      "window": [
+        306,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 499968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 499968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 499968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 499968,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 999936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        434
+      ],
+      "window": [
+        0,
+        7812,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 999936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        434
+      ],
+      "window": [
+        7812,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 999936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        434
+      ],
+      "window": [
+        0,
+        7812,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/compl.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 999936,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "217",
+        "217",
+        "217",
+        "217"
+      ],
+      "antialias": [
+        0,
+        0,
+        434
+      ],
+      "window": [
+        7812,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        0,
+        5400,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        5400,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        0,
+        5400,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_32khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        5400,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 944640,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 944640,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 944640,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 944640,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1889280,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        820
+      ],
+      "window": [
+        0,
+        14760,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1889280,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        820
+      ],
+      "window": [
+        14760,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1889280,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        820
+      ],
+      "window": [
+        0,
+        14760,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_44khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1889280,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "410",
+        "410",
+        "410",
+        "410"
+      ],
+      "antialias": [
+        0,
+        0,
+        820
+      ],
+      "window": [
+        14760,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 345600,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        0,
+        5400,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        5400,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        0,
+        5400,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/he_48khz.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 691200,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "150",
+        "150",
+        "150",
+        "150"
+      ],
+      "antialias": [
+        0,
+        0,
+        300
+      ],
+      "window": [
+        5400,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 138240,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "30",
+        "30"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 138240,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "30",
+        "30"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 138240,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "60",
+        "60"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 138240,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "60",
+        "60"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 276480,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "30",
+        "30"
+      ],
+      "antialias": [
+        0,
+        0,
+        120
+      ],
+      "window": [
+        0,
+        0,
+        2160
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 276480,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "30",
+        "30"
+      ],
+      "antialias": [
+        0,
+        0,
+        120
+      ],
+      "window": [
+        2160,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 276480,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "60",
+        "60"
+      ],
+      "antialias": [
+        0,
+        0,
+        120
+      ],
+      "window": [
+        0,
+        2160,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/hecommon.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 276480,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "30",
+        "30",
+        "60",
+        "60"
+      ],
+      "antialias": [
+        0,
+        0,
+        120
+      ],
+      "window": [
+        2160,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 271872,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 271872,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 271872,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 271872,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 543744,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        236
+      ],
+      "window": [
+        0,
+        4248,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 543744,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        236
+      ],
+      "window": [
+        4248,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 543744,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        236
+      ],
+      "window": [
+        0,
+        4248,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 543744,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "118",
+        "118",
+        "118",
+        "118"
+      ],
+      "antialias": [
+        0,
+        0,
+        236
+      ],
+      "window": [
+        4248,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 147456,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 147456,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 147456,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 147456,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 294912,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        13,
+        13,
+        102
+      ],
+      "window": [
+        0,
+        2304,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 294912,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        13,
+        13,
+        102
+      ],
+      "window": [
+        2304,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 294912,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        13,
+        13,
+        102
+      ],
+      "window": [
+        0,
+        2304,
+        0
+      ]
+    },
+    {
+      "input": "mp3-conformance/si_block.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 294912,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "64",
+        "64",
+        "64",
+        "64"
+      ],
+      "antialias": [
+        13,
+        13,
+        102
+      ],
+      "window": [
+        2304,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 882432,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 882432,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 882432,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 882432,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1764864,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        6,
+        0,
+        759
+      ],
+      "window": [
+        0,
+        13788,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1764864,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        6,
+        0,
+        759
+      ],
+      "window": [
+        13788,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1764864,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        6,
+        0,
+        759
+      ],
+      "window": [
+        0,
+        13788,
+        0
+      ]
+    },
+    {
+      "input": "mpegaudio/extra_overread.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1764864,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "383",
+        "383",
+        "383",
+        "383"
+      ],
+      "antialias": [
+        6,
+        0,
+        759
+      ],
+      "window": [
+        13788,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 525312,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "128",
+        "128"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 525312,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "128",
+        "128"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 525312,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "228",
+        "228"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 525312,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "228",
+        "228"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1050624,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "128",
+        "128"
+      ],
+      "antialias": [
+        74,
+        74,
+        308
+      ],
+      "window": [
+        0,
+        1008,
+        7200
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1050624,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "128",
+        "128"
+      ],
+      "antialias": [
+        74,
+        74,
+        308
+      ],
+      "window": [
+        8208,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1050624,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "228",
+        "228"
+      ],
+      "antialias": [
+        74,
+        74,
+        308
+      ],
+      "window": [
+        0,
+        8208,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-he_mode.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1050624,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "128",
+        "128",
+        "228",
+        "228"
+      ],
+      "antialias": [
+        74,
+        74,
+        308
+      ],
+      "window": [
+        8208,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1893888,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "822",
+        "822"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1893888,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "822",
+        "822"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1893888,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "1644",
+        "1644"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1893888,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "1644",
+        "1644"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 3787776,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "822",
+        "822"
+      ],
+      "antialias": [
+        734,
+        0,
+        910
+      ],
+      "window": [
+        0,
+        0,
+        29592
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 3787776,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "822",
+        "822"
+      ],
+      "antialias": [
+        734,
+        0,
+        910
+      ],
+      "window": [
+        29592,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 3787776,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "1644",
+        "1644"
+      ],
+      "antialias": [
+        734,
+        0,
+        910
+      ],
+      "window": [
+        0,
+        29592,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test45.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 3787776,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "822",
+        "822",
+        "1644",
+        "1644"
+      ],
+      "antialias": [
+        734,
+        0,
+        910
+      ],
+      "window": [
+        29592,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 576000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "250",
+        "250"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 576000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "250",
+        "250"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 576000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "500",
+        "500"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 576000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "500",
+        "500"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1152000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "250",
+        "250"
+      ],
+      "antialias": [
+        230,
+        0,
+        270
+      ],
+      "window": [
+        0,
+        0,
+        9000
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1152000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "250",
+        "250"
+      ],
+      "antialias": [
+        230,
+        0,
+        270
+      ],
+      "window": [
+        9000,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 1152000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "500",
+        "500"
+      ],
+      "antialias": [
+        230,
+        0,
+        270
+      ],
+      "window": [
+        0,
+        9000,
+        0
+      ]
+    },
+    {
+      "input": "minimp3/l3-test46.bit",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 1152000,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "250",
+        "250",
+        "500",
+        "500"
+      ],
+      "antialias": [
+        230,
+        0,
+        270
+      ],
+      "window": [
+        9000,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 20736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "9",
+        "9"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3",
+      "format": "s16",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 20736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "9",
+        "9"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 20736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "18",
+        "18"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3",
+      "format": "s16p",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 20736,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "18",
+        "18"
+      ],
+      "antialias": [
+        0,
+        0,
+        0
+      ],
+      "window": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 41472,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "9",
+        "9"
+      ],
+      "antialias": [
+        6,
+        6,
+        6
+      ],
+      "window": [
+        0,
+        0,
+        324
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3float",
+      "format": "flt",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 41472,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "9",
+        "9"
+      ],
+      "antialias": [
+        6,
+        6,
+        6
+      ],
+      "window": [
+        324,
+        0,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "default",
+      "status": 0,
+      "pcm_bytes": 41472,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "18",
+        "18"
+      ],
+      "antialias": [
+        6,
+        6,
+        6
+      ],
+      "window": [
+        0,
+        324,
+        0
+      ]
+    },
+    {
+      "input": "authored/intensity-8khz.mp3",
+      "codec": "mp3float",
+      "format": "fltp",
+      "cpu": "scalar",
+      "status": 0,
+      "pcm_bytes": 41472,
+      "packet_frame_owner_end": [
+        "E",
+        "0",
+        "9",
+        "9",
+        "18",
+        "18"
+      ],
+      "antialias": [
+        6,
+        6,
+        6
+      ],
+      "window": [
+        324,
+        0,
+        0
+      ]
+    }
+  ],
+  "missing_minimp3": [],
+  "cli_comparisons": 76,
+  "refusal": [
+    "first active granule",
+    "first window",
+    "frame allocation"
+  ],
+  "sanitized": [
+    "registered mp3float translation unit",
+    "three DSP exports",
+    "API client",
+    "counter wrappers"
+  ],
+  "fate": [
+    [
+      "mp3-float-conf-compl",
+      "0"
+    ],
+    [
+      "mp3-float-conf-he_32khz",
+      "0"
+    ],
+    [
+      "mp3-float-conf-he_44khz",
+      "0"
+    ],
+    [
+      "mp3-float-conf-he_48khz",
+      "0"
+    ],
+    [
+      "mp3-float-conf-hecommon",
+      "0"
+    ],
+    [
+      "mp3-float-conf-si",
+      "0"
+    ],
+    [
+      "mp3-float-conf-si_block",
+      "0"
+    ],
+    [
+      "mp3-float-extra_overread",
+      "0"
+    ]
+  ],
+  "source_only_mutations": [
+    {
+      "source": "butterfly.vive",
+      "change": "fp.add z p q",
+      "different_pcm_bytes": 625184,
+      "total": 999936
+    },
+    {
+      "source": "window.vive",
+      "change": "fp.add sum sum prod",
+      "different_pcm_bytes": 272256,
+      "total": 999936
+    }
+  ]
+}

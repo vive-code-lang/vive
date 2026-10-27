@@ -2,7 +2,7 @@ import ../../../core/std/byte_io.vive
 
 private map mp3_publish_fixed u32le u32le word_identity
 
-private proc mp3_fixed_u32 in buf:bytes at:word big:word out?:word ok = out err =
+proc mp3_fixed_u32 in buf:bytes at:word big:word out?:word ok = out err =
   eq big 0 -> little native_big
 little:
   bytes.read out buf at u32le ?
@@ -14,7 +14,7 @@ end
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the
 # original fixed decoder returns zero when this shift is outside 0..31.
-private proc mp3_large_value in shifts:bytes mantissas:bytes mag:word exponent:word big:word out?:word ok = out err =
+proc mp3_large_value in shifts:bytes mantissas:bytes mag:word exponent:word big:word out?:word ok = out err =
   locals i:word frac:word shift:word half:word mant:word gain:word
   shl i mag 2
   and frac exponent 3

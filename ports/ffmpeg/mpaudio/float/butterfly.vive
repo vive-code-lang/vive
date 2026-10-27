@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer III antialias butterfly, adapted from FFmpeg 8.1.1 mpegaudiodec_template.c.
+import storage
+
+# GCC's baseline x86-64 object rounds both products before the add/subtract.
+proc mp3_aa_pair_split in upper:word lower:word cosine:word sine:word low?:word high?:word ok = low high err =
+  locals x:f32 y:f32 cs:f32 ca:f32 p:f32 q:f32 z:f32
+  fp.from_bits x upper ?
+  fp.from_bits y lower ?
+  fp.from_bits cs cosine ?
+  fp.from_bits ca sine ?
+  fp.mul p x cs
+  fp.mul q y ca
+  fp.sub z p q
+  fp.bits low z
+  fp.mul p x ca
+  fp.mul q y cs
+  fp.add z p q
+  fp.bits high z
+  return ok
+end
+
+# The recorded Apple arm64 object rounds the right product and fuses the left.
+proc mp3_aa_pair_fused in upper:word lower:word cosine:word sine:word low?:word high?:word ok = low high err =
+  locals x:f32 y:f32 cs:f32 ca:f32 term:f32 z:f32
+  fp.from_bits x upper ?
+  fp.from_bits y lower ?
+  fp.from_bits cs cosine ?
+  fp.from_bits ca sine ?
+  fp.neg term ca
+  fp.mul term y term
+  fp.fma z x cs term
+  fp.bits low z
+  fp.mul term y cs
+  fp.fma z x ca term
+  fp.bits high z
+  return ok
+end

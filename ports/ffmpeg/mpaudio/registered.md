@@ -1,8 +1,23 @@
 # Registered MPEG Layer III decoding
 
+The optional x86-64 float DSP profile additionally executes checked binary32
+requantization, antialias and sample-window procedures in the registered `mp3float` decoder.
+It has separate stock CPU-dispatch, decoded PCM and packet-custody comparisons.
+[Float DSP and build instructions](float/README.md)
+
+## Fixed-point decoding through PCM publication
+
+For admitted standard Layer III packets, the registered fixed decoder also calls checked source for whole-granule requantization, joint stereo, IMDCT and final synthesis. FFmpeg supplies its exact small-magnitude, escape and IMDCT tables, the overlap and synthesis histories, and its allocated AVFrame planes. The checked requantizer consumes the signed spectrum after stock’s count1 recovery and fills all 576 spectral words. The IMDCT runs for decoded and reservoir-concealed granules. The checked synthesis writes its 32 signed samples directly into the caller’s packed or planar buffer and returns the channel’s next history offset and the shared dither residual.
+
+For the original 15 samples, each fixed layout reached 3,681 requantizations, 143 joint-stereo calls, 3,682 IMDCTs and 66,276 synthesis slots, including one concealed granule in `extra_overread.mp3`. The three external intensity vectors reached 2,600 requantizations and IMDCTs, 1,232 stereo calls, 339,458 intensity-derived lines and 46,800 synthesis slots. The authored 8 kHz stream added 18 full granules, nine stereo calls and 324 slots. Full PCM, original packets, frame shape and timing matched pinned stock on all 76 packed/planar fixed and float comparisons. Both release builds passed the eight official FATE references. [Fixed registered receipt](registered-full-fixed-results.json)
+
+The public client repeated the same cases with the original and hybrid release libraries and with an ASan/UBSan build of the registered decoder translation units, checked procedures and guards. Forced requantization, stereo and IMDCT failures included the first naturally concealed granule. A synthesis refusal at slot one or three and impossible offset/dither results all published zero samples and released every plane already allocated by FFmpeg. A third-packet late synthesis refusal preserved the preceding frames and all their PCM. No timing was collected.
+
+The native FFmpeg decoder still selects and switches its reservoir views, owns CRC policy, allocates the output frame and advances public packet timing. The original padded bit reader supplies a genuinely incomplete signed symbol. Physically incomplete side information retains the original whole-frame path. `mp3float` uses checked header/side data, signed Huffman and scalefactor reads, exponents and bytewise reordering, with its numeric sample-domain stages still upstream. The registered tests used little-endian arm64. The underlying fixed procedures also have independent big-endian input tests. [Fixed numeric sources](synthesis.md)
+
 ## Signed Huffman values and exponents
 
-The current registered `mp3` and `mp3float` decoders use ordinary checked source to obtain both signed coefficients in each big-values pair, or all four signed coefficients for a count1 symbol. The operation consumes the entire codeword, including its linbits and signs, and returns the new cursor. Checked scalefactor expansion also produces all 576 signed 16-bit exponents before requantization. FFmpeg retains its numeric requantization tables and operations, reservoir transitions, stereo, IMDCT and synthesis in this checkpoint.
+At `05ab5151d91d6bbf00dd2b7eaf40cbf377d11bf1`, registered `mp3` and `mp3float` used ordinary checked source to obtain both signed coefficients in each big-values pair, or all four signed coefficients for a count1 symbol. The operation consumes the entire codeword, including its linbits and signs, and returns the new cursor. Checked scalefactor expansion also produces all 576 signed 16-bit exponents before requantization. FFmpeg retains its numeric requantization tables and operations, reservoir transitions, stereo, IMDCT and synthesis in this checkpoint.
 
 The original 15 files exercise 330,098 pairs and 113,819 quads per decoder and layout. Every one of these complete symbols reaches the checked signed reader, including all three physically near-end symbols from the prefix checkpoint. All 3,681 decoded granules receive checked exponents. Both release FFmpeg CLIs, all four public packed/planar AVCodec layouts, and both instrumented registered decoder translation units continue to produce stock’s exact PCM, frame and packet metadata. The eight official FATE targets pass in both release builds. [Signed registration receipt](registered-signed-results.json)
 
@@ -42,7 +57,7 @@ Fifteen forced refusal configurations cover the first and later short-block reor
 
 ## Reproduce
 
-Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root at the current signed-component checkpoint, run
+Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root at the current fixed sample-output checkpoint, run
 
 ```sh
 python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate --fetch-minimp3 \
@@ -50,7 +65,7 @@ python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate --fetch-minimp3 \
 python3 ports/ffmpeg/mpaudio/build.py --mode both \
   --archive .research-cache/ffmpeg/n8.1.1.tar.gz --native-c /path/to/nativeC
 python3 ports/ffmpeg/mpaudio/check.py --sanitize \
-  --report ports/ffmpeg/mpaudio/registered-signed-results.json
+  --report ports/ffmpeg/mpaudio/registered-full-fixed-results.json
 ```
 
-The current build uses `.research-cache/ffmpeg/mpaudio-registered/signed/`. The archived prefix run uses `layer3/` at `524b384b`. Reproduce it or the first four-stage receipt at `78bab5fb` from its own Git revision and report path. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)
+The current build uses `.research-cache/ffmpeg/mpaudio-registered/full-fixed/`. The signed-component run at `05ab515` uses `signed/`. The archived prefix run uses `layer3/` at `524b384b`. Reproduce it or the first four-stage receipt at `78bab5fb` from its own Git revision and report path. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)
