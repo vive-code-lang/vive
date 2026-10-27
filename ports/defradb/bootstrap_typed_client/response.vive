@@ -1,0 +1,43 @@
+import storage
+import ../bootstrap_typed_fields/fields.vive
+
+# Return a field in the same type-and-payload format accepted on writes.
+proc emit_value in field:ref<Field> out:mutbytes size?:word ok = size err =
+  locals value:word count:word at:word pos:word
+  call read_null field -> null integer
+null:
+  bytes.store out 2 0 else failed
+  set size 3
+  return ok
+integer:
+  call read_integer field value -> signed boolean
+signed:
+  bytes.store out 2 1 else failed
+  bytes.write out 3 u64be value else failed
+  set size 11
+  return ok
+boolean:
+  call read_boolean field value -> flag text
+flag:
+  bytes.store out 2 2 else failed
+  bytes.store out 3 value else failed
+  set size 4
+  return ok
+text:
+  call text_length field count else failed
+  bytes.store out 2 3 else failed
+  set at 0
+copy:
+  lt at count else done
+  call text_byte field at value else failed
+  add pos at 3
+  bytes.store out pos value else failed
+  drop value
+  add at at 1
+  jump copy
+done:
+  add size count 3
+  return ok
+failed:
+  return err
+end

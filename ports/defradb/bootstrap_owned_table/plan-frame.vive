@@ -1,0 +1,55 @@
+# Plan-pin word-frame version. Two fixed rows, two unsigned fields each.
+proc insert_pair in rows:owner input:owner at:word ok = err =
+  copy rows at input 0 2 else refused
+  return ok
+refused:
+  return err
+end
+
+proc main in rows input at value mask ok mask:word err -
+  alloc rows 4 else failed
+  alloc input 2 else failed_alloc
+  set at 0
+  store input 0 11 else failed_both
+  store input 1 13 else failed_both
+  call insert_pair else failed_both
+  store input 0 29 else failed_both
+  store input 1 31 else failed_both
+  set at 2
+  call insert_pair else failed_both
+  store input 0 253 else failed_both
+  store input 1 254 else failed_both
+  release input
+  clear at
+  set mask 0
+  set value 0
+  load value rows 0 else failed_rows
+  eq value 11 else field_two
+  add mask mask 1
+field_two:
+  load value rows 1 else failed_rows
+  eq value 13 else field_three
+  add mask mask 2
+field_three:
+  load value rows 2 else failed_rows
+  eq value 29 else field_four
+  add mask mask 4
+field_four:
+  load value rows 3 else failed_rows
+  eq value 31 else done
+  add mask mask 8
+done:
+  clear value
+  release rows
+  return ok
+failed_both:
+  cleanup
+  return err
+failed_rows:
+  cleanup
+  return err
+failed_alloc:
+  cleanup
+failed:
+  return err
+end

@@ -1,0 +1,138 @@
+import storage
+import registry.vive
+import ../../../core/std/packed_bytes.vive
+
+private proc receipt_status in out:mutbytes reason:word size?:word ok = size err =
+  bytes.write out 0 u16be reason ?
+  set size 2
+  return ok
+end
+
+private proc receipt_ack in out:mutbytes key:word size?:word ok = size err =
+  bytes.write out 0 u16be 0 ?
+  bytes.write out 2 u16be key ?
+  set size 4
+  return ok
+end
+
+private proc submit_receipt in registry:TypedRegistry receipts:slots<PackedBytes> key:word batch:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals previous:ref<PackedBytes> copy:PackedBytes equal:word n:word version:word op:word cap:word inner:word reason:word zero:word
+  slots.has receipts key -> used fresh
+used:
+  slots.borrow previous receipts key else broken
+  call packed_eq_bytes previous batch equal -> compared unreadable
+compared:
+  drop previous
+  eq equal 1 -> duplicate conflict
+duplicate:
+  call receipt_ack out key size ?
+  set effective 0
+  return ok
+conflict:
+  set reason 18
+  jump refuse
+unreadable:
+  drop previous
+  return err
+fresh:
+  bytes.len n batch
+  le 3 n else malformed
+  bytes.load version batch 0 ?
+  eq version 1 else bad_version
+  bytes.load op batch 1 ?
+  eq op 12 else unsupported
+  set zero 0
+  call packed_from batch zero n copy else unavailable
+  add cap key 1
+  slots.reserve receipts cap else no_capacity
+  call apply_registry registry batch scratch out size inner else failed
+  drop inner
+  bytes.read reason out 0 u16be else invalid
+  eq reason 0 else rejected
+  slots.put receipts key copy else impossible
+  drop size
+  call receipt_ack out key size ?
+  set effective 15
+  return ok
+rejected:
+  drop copy
+  set effective 0
+  return ok
+failed:
+  drop copy
+  return err
+no_capacity:
+  drop copy
+unavailable:
+  set reason 3
+  jump refuse
+malformed:
+  set reason 1
+  jump refuse
+bad_version:
+  set reason 5
+  jump refuse
+unsupported:
+  set reason 6
+refuse:
+  call receipt_status out reason size ?
+  set effective 0
+  return ok
+broken:
+  fault
+impossible:
+  fault
+invalid:
+  fault
+end
+
+# The receipt table belongs to the journal's session, outside collection lifetimes.
+proc apply_client in registry:TypedRegistry receipts:slots<PackedBytes> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals n:word version:word op:word key:word length:word cap:word seen:word reason:word
+  bytes.load version body 0 else ordinary
+  eq version 1 else ordinary
+  bytes.load op body 1 else ordinary
+  eq op 15 -> named check_status
+check_status:
+  eq op 16 -> named ordinary
+ordinary:
+  call apply_registry registry body scratch out size effective ?
+  return ok
+named:
+  bytes.len n body
+  le 4 n else malformed
+  bytes.read key body 2 u16be ?
+  lt key 4096 else outside
+  eq op 16 -> status submit
+status:
+  eq n 4 else malformed
+  slots.has receipts key -> present absent
+present:
+  set seen 1
+  jump answer
+absent:
+  set seen 0
+answer:
+  bytes.write out 0 u16be 0 ?
+  bytes.store out 2 seen ?
+  set size 3
+  set effective 0
+  return ok
+submit:
+  bytes.len cap out
+  le 4 cap else failed
+  sub length n 4
+  call submit_receipt registry receipts key body[4,length] scratch out size effective ?
+  return ok
+malformed:
+  set reason 1
+  jump refuse
+outside:
+  set reason 17
+refuse:
+  call receipt_status out reason size ?
+  set effective 0
+  return ok
+failed:
+  return err
+end

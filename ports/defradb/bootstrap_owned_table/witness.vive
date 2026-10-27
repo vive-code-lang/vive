@@ -1,0 +1,96 @@
+import storage
+import table.vive
+
+# Both inserts borrow the contents of one reusable owner. Drop it before reads.
+private proc populated in a:word b:word c:word d:word table?:Table ok = table err =
+  locals input:owner first:word second:word
+  call table_create table else refused
+  owner.from input a b else drop_table
+  set first 0
+  set second 1
+  call table_insert table first input else drop_both
+  owner.store input 0 c else drop_both
+  owner.store input 1 d else drop_both
+  call table_insert table second input else drop_both
+  owner.store input 0 253 else drop_both
+  owner.store input 1 254 else drop_both
+  drop input
+  return ok
+drop_both:
+  drop input
+drop_table:
+  drop table
+refused:
+  return err
+end
+
+proc observe in a:word b:word c:word d:word handle:word field:word result?:word ok = result err =
+  locals table:Table view:ref<Table>
+  call populated a b c d table else refused
+  ref.local view table
+  call table_get view handle field result else absent
+  drop view
+  drop table
+  return ok
+absent:
+  drop view
+  drop table
+refused:
+  return err
+end
+
+private proc agrees in view:ref<Table> handle:word field:word expected:word bit?:word ok = bit err =
+  locals value:word
+  call table_get view handle field value else absent
+  eq value expected else differs
+  set bit 1
+  return ok
+differs:
+  set bit 0
+  return ok
+absent:
+  return err
+end
+
+# Four independent equalities from one live table; bit 0 corresponds to 0.0.
+proc observe_all in a:word b:word c:word d:word result?:word ok = result err =
+  locals table:Table view:ref<Table> zero:word one:word x:word y:word bit:word acc:word
+  call populated a b c d table else refused
+  ref.local view table
+  set zero 0
+  set one 1
+  set x 0
+  set y 1
+  call agrees view zero x a acc else absent
+  call agrees view zero y b bit else absent
+  shl bit bit 1
+  add acc acc bit
+  drop bit
+  call agrees view one x c bit else absent
+  shl bit bit 2
+  add acc acc bit
+  drop bit
+  call agrees view one y d bit else absent
+  shl bit bit 3
+  add result acc bit
+  drop view
+  drop table
+  return ok
+absent:
+  drop view
+  drop table
+refused:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals a:word b:word c:word d:word
+  set a 11
+  set b 13
+  set c 29
+  set d 31
+  call observe_all a b c d result else refused
+  return ok
+refused:
+  return err
+end

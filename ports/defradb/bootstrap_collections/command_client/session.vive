@@ -1,0 +1,108 @@
+import storage
+import ../collections.vive
+import stdio.vive
+
+private proc write_fields in registry:Registry op:word col:word row:word a:word b:word ok = err =
+  locals input:owner
+  owner.from input a b else failed
+  eq op 2 -> insert update
+insert:
+  call collection_insert registry col row input -> accepted refused
+update:
+  call collection_update registry col row input -> accepted refused
+accepted:
+  drop input
+  return ok
+refused:
+  drop input
+failed:
+  return err
+end
+
+private proc step in registry:Registry more?:word ok registry more err registry
+  locals op:word col:word row:word a:word b:word expected:word code:word value:word present:word projected:word filtered:word view:ref<Registry>
+  call read_request op col row a b expected else failed
+  eq op 0 -> end_input try_create
+try_create:
+  eq op 1 -> create try_insert
+try_insert:
+  eq op 2 -> fields try_update
+try_update:
+  eq op 3 -> fields try_delete
+try_delete:
+  eq op 4 -> remove try_get
+try_get:
+  eq op 5 -> get try_scan
+try_scan:
+  eq op 6 -> scan_all try_equal
+try_equal:
+  eq op 7 -> scan_equal invalid
+create:
+  call collection_create registry col -> accepted refused
+fields:
+  call write_fields registry op col row a b -> accepted refused
+remove:
+  call collection_delete registry col row -> accepted refused
+get:
+  ref.local view registry
+  call collection_get view col row a value else absent
+  drop view
+  set code 1
+  jump scalar
+scan_all:
+  set filtered 0
+  jump scan
+scan_equal:
+  set filtered 1
+scan:
+  ref.local view registry
+  call collection_next view col row a filtered b expected value present projected else absent
+  drop view
+  set code 4
+  jump reply
+absent:
+  drop view
+refused:
+  set code 2
+  jump no_value
+invalid:
+  set code 3
+  jump no_value
+accepted:
+  set code 0
+no_value:
+  set value 0
+scalar:
+  set present 0
+  set projected 0
+reply:
+  call write_answer code value present projected else failed
+  set more 1
+  return ok
+end_input:
+  set more 0
+  return ok
+failed:
+  return err
+end
+
+proc session in result?:word ok result err -
+  locals registry:Registry more:word count:word
+  call registry_create registry else failed
+  set count 0
+next:
+  call step registry more else close
+  eq more 0 -> done again
+again:
+  drop more
+  add count count 1
+  jump next
+done:
+  set result count
+  drop registry
+  return ok
+close:
+  drop registry
+failed:
+  return err
+end

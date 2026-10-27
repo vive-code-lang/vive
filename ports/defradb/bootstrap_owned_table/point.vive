@@ -1,0 +1,118 @@
+import storage
+import table.vive
+
+private proc seeded in target:word sibling:word first:word kept:word table?:Table ok = table err =
+  locals input:owner
+  call table_create table else refused
+  owner.from input first else drop_table
+  call table_insert table target input else drop_both
+  owner.store input 0 kept else drop_both
+  call table_insert table sibling input else drop_both
+  drop input
+  return ok
+drop_both:
+  drop input
+drop_table:
+  drop table
+refused:
+  return err
+end
+
+private proc read_table in table:Table handle:word field:word value?:word ok = value err =
+  locals view:ref<Table>
+  ref.local view table
+  call table_get view handle field value else absent
+  drop view
+  return ok
+absent:
+  drop view
+  return err
+end
+
+# Phase 0 reports update admission. Phases 1, 2, and 4 read after update,
+# delete, and reuse. Phase 3 checks the vacant and out-of-range refusals.
+# Phase 5 returns the updated first field after a full same-table history.
+proc point in target:word which:word field:word phase:word first:word kept:word next:word tail:word reuse:word result?:word ok = result err =
+  locals table:Table input:owner sibling:word zero:word outside:word accepted:word saved:word actual:word
+  set zero 0
+  set outside 2
+  xor sibling target 1
+  call seeded target sibling first kept table else refused
+  owner.from input next tail else drop_table
+  call table_update table target input else rejected
+  set accepted 1
+  jump updated
+rejected:
+  set accepted 0
+updated:
+  eq phase 0 else inspect
+  add result accepted 0
+  jump finish
+inspect:
+  owner.store input 0 reuse else drop_both
+  owner.store input 1 kept else drop_both
+  eq phase 1 else deleting
+  jump read
+deleting:
+  call read_table table target zero saved else drop_both
+  call table_delete table target else drop_both
+  eq phase 2 else vacant
+  jump read
+vacant:
+  call table_delete table target else empty_delete
+  jump drop_both
+empty_delete:
+  call table_update table target input else empty_update
+  jump drop_both
+empty_update:
+  call table_delete table outside else outside_delete
+  jump drop_both
+outside_delete:
+  call table_update table outside input else outside_update
+  jump drop_both
+outside_update:
+  eq phase 3 else reinsert
+  set result 1
+  jump finish
+reinsert:
+  call table_insert table target input else drop_both
+  eq phase 4 else verify
+read:
+  call read_table table which field result else drop_both
+  jump finish
+verify:
+  eq phase 5 else drop_both
+  call read_table table target zero actual else drop_both
+  eq actual reuse else drop_both
+  drop actual
+  call read_table table sibling zero actual else drop_both
+  eq actual kept else drop_both
+  add result saved 0
+finish:
+  drop input
+  drop table
+  return ok
+drop_both:
+  drop input
+drop_table:
+  drop table
+refused:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals target:word which:word field:word phase:word first:word kept:word next:word tail:word reuse:word
+  set target 0
+  set which 0
+  set field 0
+  set phase 5
+  set first 11
+  set kept 29
+  set next 71
+  set tail 73
+  set reuse 89
+  call point target which field phase first kept next tail reuse result else refused
+  return ok
+refused:
+  return err
+end
