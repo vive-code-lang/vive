@@ -16,24 +16,24 @@ parser.add_argument("--out", type=Path)
 parser.add_argument("--lean", default=shutil.which("lean") or "lean")
 args = parser.parse_args()
 core = args.core.resolve()
-out = args.out or Path(tempfile.mkdtemp(prefix="vive-commit-ticket-"))
+out = (args.out or Path(tempfile.mkdtemp(prefix="vive-commit-ticket-"))).resolve()
 out.mkdir(parents=True, exist_ok=True)
 checker = core / ".lake/build/bin/vive"
 native = core / ".lake/build/bin/nativeC"
 records = []
 
 
-def run(label, command, reject=None, env=None):
+def run(label, command, reject=None, env=None, cwd=None):
     command = list(map(str, command))
     start = monotonic_ns()
-    with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env) as proc:
+    with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=cwd) as proc:
         try:
             stdout, stderr = proc.communicate(timeout=60)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.communicate()
             raise
-    records.append(dict(label=label, argv=command, pid=proc.pid, elapsed_ns=monotonic_ns()-start,
+    records.append(dict(label=label, argv=command, cwd=str(cwd or Path.cwd()), pid=proc.pid, elapsed_ns=monotonic_ns()-start,
                         exit=proc.returncode, stdout=stdout, stderr=stderr))
     (out / "commands.json").write_text(json.dumps(records, indent=2) + "\n")
     if reject is None:
@@ -48,18 +48,22 @@ run("check", [checker, "check", here / "client.vive"])
 lean_env = dict(os.environ, LEAN_PATH=str(core / ".lake/build/lib/lean"), LEAN_NUM_THREADS="1")
 proof = run("kernel", [args.lean, "-R", here, here/"CommitTicket.lean"], env=lean_env)
 assert "sorryAx" not in proof and "resolution call closure" in proof
-weak = out / "reissuing-resolver"
-weak.mkdir(exist_ok=True)
-shutil.copy(here / "CommitTicket.lean", weak)
-shutil.copy(here / "client.vive", weak)
 library = (here / "attempt.vive").read_text()
 observe = "  call raw_observe s n applied else waiting"
-assert library.count(observe) == 1
-(weak / "attempt.vive").write_text(library.replace(
-    observe, "  call raw_write s n -> again again\nagain:\n" + observe))
-run("reissuing-resolver-check", [checker, "check", weak/"client.vive"])
-run("reissuing-resolver-proof", [args.lean, "-R", weak, weak/"CommitTicket.lean"],
-    "resolution calls outside its read/receipt family", lean_env)
+key = "  call key view s n -> observe observe"
+for name, instruction, altered, reason in [
+    ("reissuing-resolver", observe, "  call raw_write s n -> again again\nagain:\n" + observe,
+     "resolution calls outside its read/receipt family"),
+    ("transposed-key", key, "  call key view n s -> observe observe", "different observer or refusal"),
+]:
+    altered_source = out / name
+    altered_source.mkdir(exist_ok=True)
+    shutil.copy(here / "CommitTicket.lean", altered_source)
+    shutil.copy(here / "client.vive", altered_source)
+    assert library.count(instruction) == 1
+    (altered_source / "attempt.vive").write_text(library.replace(instruction, altered))
+    run(name + "-check", [checker, "check", altered_source/"client.vive"])
+    run(name + "-proof", [args.lean, "-R", altered_source, altered_source/"CommitTicket.lean"], reason, lean_env)
 rejections = {
     "resubmit": ("in t:CommitTicket next?:CommitTicket r?:Receipt ok r err next",
                  "  call submit t next r ?\n  return ok", "expected Prepared, found CommitTicket"),
@@ -84,6 +88,10 @@ run("no-provider-grant", request, "requires host trust")
 run("wrong-provider-grant", [*request, "--trust-foreign-module", here / "client.vive"], "requires host trust")
 product = out / "drive.c"
 product.write_text(run("emit", [*request, "--trust-foreign-module", here / "attempt.vive"]))
+transposed = out / "transposed-key"
+swapped = out / "transposed.c"
+swapped.write_text(run("transposed-emit", [native, "export", transposed/"client.vive", "drive", "vive_drive_commit",
+                                        "--trust-foreign-module", transposed/"attempt.vive"]))
 host = (here / "journal.c").read_text()
 assert host.count("O_WRONLY | O_CREAT | O_EXCL") == 1
 permissive = out / "permissive.c"
@@ -106,4 +114,12 @@ for profile, cc, flags in [("ordinary", "clang-18", ["-O3"]),
         line = run(profile + "-" + arm + "-claim", [binary,"observe-claim",path,1,7,"control"])
         assert line.strip() == "claim-probe " + expected
         print(arm, line.strip())
+    for name, source, reversed_key in [("original",product,0), ("transposed",swapped,1)]:
+        pair = out / f"{profile}-{name}-pair"
+        run(pair.name + "-build", [cc, "-std=c11", *flags, "-I", core/"runtime",
+                                  source, here/"transposed-key.c", "-o", pair])
+        for applied in (0, 1):
+            case = out / f"{pair.name}-{applied}"
+            case.mkdir(exist_ok=True)
+            print(name, run(case.name, [pair, applied, reversed_key], cwd=case).strip())
 print(out)
