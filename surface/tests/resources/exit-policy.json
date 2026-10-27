@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "status": "frozen-before-exit-control-implementation",
+  "generated_from_surface": false,
+  "policy": "One acquired synchronous owner; consuming cleanup on both ordinary exits. Evaluate an early return value before cleanup. Preserve ordinary operation and cleanup errors together. A modeled Surface trap still runs cleanup but publishes no ordinary output. Actual machine/native faults are outside this policy.",
+  "cases": [
+    {
+      "id": "early-value",
+      "flow": "early-ok",
+      "value": 5,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 5,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "early-value-close-zero-error",
+      "flow": "early-ok",
+      "value": 5,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "early-error-zero",
+      "flow": "early-err",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Operation",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "early-two-errors",
+      "flow": "early-err",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 53
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 53,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-before-acquisition",
+      "flow": "guard-before-open",
+      "value": 7,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 53
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [],
+        "finalizations": 0,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-after-acquisition",
+      "flow": "guard-after-open",
+      "value": 7,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-with-close-error",
+      "flow": "guard-after-open",
+      "value": 7,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 53
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "trap-after-read",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "read-trap-close-zero-error",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 0
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "read:ok:7",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "read-error-bypasses-guard",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "err": 0
+      },
+      "close": {
+        "err": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Both",
+        "primary": 0,
+        "secondary": 0,
+        "events": [
+          "open:ok",
+          "read:err:0",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "acquisition-zero-error",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "err": 0
+      },
+      "read": {
+        "ok": 7
+      },
+      "close": {
+        "err": 53
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Open",
+        "error": 0,
+        "events": [
+          "open:err:0"
+        ],
+        "finalizations": 0,
+        "live": 0
+      }
+    },
+    {
+      "id": "guard-success",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 3
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 3,
+        "events": [
+          "open:ok",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "guard-success-close-error",
+      "flow": "read-then-guard",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 3
+      },
+      "close": {
+        "err": 53
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 53,
+        "events": [
+          "open:ok",
+          "read:ok:3",
+          "close:err:53"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    }
+  ],
+  "guard": {
+    "domain_min": 0,
+    "domain_max": 3,
+    "ordinary_payload_min": 0,
+    "ordinary_payload_max": 63
+  },
+  "required_rejections": [
+    "Abandon a live owner on early return or a modeled trap",
+    "Retry a finalizer that consumed on either ordinary exit",
+    "Use retained-custody refusal as automatic total cleanup without recovery",
+    "Expose or unpack a private resource representation in the importing client"
+  ],
+  "required_mutations": [
+    "Skip close after an ordinary error",
+    "Skip close on the modeled trap path",
+    "Publish an early value before a later cleanup failure",
+    "Lose or swap either ordinary error",
+    "Treat a zero error payload as success",
+    "Read on an early-return path"
+  ],
+  "limits": [
+    "No generated Surface cleanup or query adapter exists for this corpus yet",
+    "The initially planned Core control is separate from source lowering",
+    "Actual machine faults, process death, asynchronous cancellation and remote cooperation are not modeled",
+    "This is one synchronous-owner policy; retained refusal, nested ordering and all 24 resource profiles retain separate contracts/evidence",
+    "On a modeled trap, cleanup outcome remains observable to the test provider but is not returned as an ordinary error"
+  ]
+}

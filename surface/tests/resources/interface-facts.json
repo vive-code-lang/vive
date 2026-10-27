@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "source": "core/examples/resource/cursor.vive",
+  "status": "independent-facts-before-query-adapter",
+  "description": "Expected semantic facts, not a proposed Core JSON schema. Slot lists preserve declaration order; each triple is entry/ordinary-ok/ordinary-err occupancy. Private leaf procedures must not appear in the public projection.",
+  "procedures": {
+    "cursor_open": {"slots":[["start","word",true,true,true],["count","word",true,true,true],["cursor","Cursor",false,true,false]]},
+    "cursor_next": {"slots":[["cursor","Cursor",true,true,true],["item","word",false,true,false]]},
+    "cursor_destroy": {"slots":[["cursor","Cursor",true,false,false]]},
+    "cursor_try_destroy": {"slots":[["cursor","Cursor",true,false,true]]}
+  },
+  "excluded_procedures": ["raw_open","raw_next","raw_destroy","raw_try_destroy"],
+  "limits": ["Neither ordinary-exit mask specifies trap cleanup", "The future Core query owns visibility and authoritative checked declarations", "These facts do not prove external close behavior or establish Surface resource lowering", "A separate private-resource witness must ensure representation opacity without losing nominal identity"]
+}

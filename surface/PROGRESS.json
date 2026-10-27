@@ -274,38 +274,31 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "in-progress",
-    "base_commit": "1181677",
+    "base_commit": "0cab48a",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/structured/",
-      "surface/tests/test_structured*",
-      "Surface plan and checkpoint"
+      "surface/tests/resources/exit-policy*",
+      "surface/tests/resources/interface-facts.json",
+      "surface/tests/test_resource_exit_policy.py",
+      "Surface resource and checkpoint documentation"
     ],
-    "step": "Structured outcomes and audit fixes verified; paired integration pending",
+    "step": "Freeze synchronous resource exits before an opaque Core control",
     "verified_this_checkpoint": [
-      "64 unit groups passed",
-      "624 independent cases per compiler x2 strategies:1248reference and3744native observations",
-      "Six additional late-trap/nullary controls per compiler x2 strategies:12reference and36native observations",
-      "Two standalone scalar clients per compiler passed reference/O0/O2; source-edit control passed",
-      "Three admitted mutations detect swapped/lost errors and stale inactive words",
-      "Earlier constructor/forwarding/matching/local suites pass at their recorded compiler/profile combinations",
-      "Opus5.5max read-only audit completed; two reproduced name-resolution defects fixed",
-      "65 unit groups pass; declaration-only ambiguity rejection preserves exact Core source for122previously replayed programs",
-      "Merged Core rebuilt and624cases repeated percompiler;9late-trap/nullary/conversion holdouts percompiler pass"
+      "13 literal cases and cursor interface facts recorded before control implementation",
+      "Three corpus integrity test groups pass; no new execution evidence yet"
     ],
     "remaining": [
-      "Publish focused code/evidence/prose and coordinate combined draft.14 with Jeff/Vive Sync f89",
-      "Verify/rebuild paired HTML after the final combined publication",
-      "Freeze the resource connector contract/corpus with Core before implementation"
+      "Implement opaque hand-authored Core controls and independent native event replay",
+      "Consume the Core-owned checked interface query once published; do not duplicate ownership analysis",
+      "Fetch the coordinated draft.14 path repair and draft.15 structured-outcome pair; rebuild and verify reader",
+      "Only then implement the admitted Surface resource connector with independent full-flow tests"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/structured/README.md",
-      "python3 -m unittest discover -s surface/tests -p test_structured_oracle.py -v"
+      "cat surface/tests/resources/README.md",
+      "python3 -m unittest discover -s surface/tests -p test_resource_exit_policy.py -v"
     ],
-    "continue_after_checkpoint": true,
-    "implementation_commit": "8afd2be"
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -569,5 +562,15 @@
       "b893ec4",
       "c4e4639"
     ]
+  },
+  "resource_exits": {
+    "status": "independent-corpus-frozen-control-pending",
+    "cases": "surface/tests/resources/exit-policy.json",
+    "interface_facts": "surface/tests/resources/interface-facts.json",
+    "case_count": 13,
+    "generated_surface_cleanup": false,
+    "source_language": "planned hand-authored Core",
+    "query_owner": "Core team",
+    "trap_scope": "Modeled synchronous domain/arithmetic traps only; actual machine faults and asynchronous cancellation excluded"
   }
 }
