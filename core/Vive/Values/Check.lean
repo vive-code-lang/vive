@@ -232,14 +232,17 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     return (yes, no)
 
 private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
-  for (arg, i) in d.args.zipIdx do
+  let mut i := 0
+  for arg in d.args do
     requireState d s i (d.liveOnExit ok arg)
     if let some name := arg.loanFrom then
       let expected ← declaredLoan d arg (← slotIndex d name)
       if d.liveOnExit ok arg && s[i]! != expected then
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" (name :: arg.otherOrigins)}'"
-  for (localSlot, i) in d.locals.zipIdx d.args.length do
+    i := i + 1
+  for localSlot in d.locals do
     unless localSlot.ty.isScalar do requireState d s i false
+    i := i + 1
 
 private def joinLive (slots : Array Slot) (old incoming : Live) : Result Live := do
   let mut result := old
