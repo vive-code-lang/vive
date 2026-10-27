@@ -1,3 +1,4 @@
+import Std.Data.TreeSet.Basic
 import Vive.Values.IR
 
 /-! Conservative placement of a fresh word or nominal opaque output in the
@@ -38,7 +39,11 @@ private structure Key where
 /-- The complete dependency set includes the summarized procedure itself. -/
 private structure Summary where
   exits : Exits
-  dependencies : List String
+  dependencies : Std.TreeSet String
+
+/-- Only membership is observable. Insert the smaller set into the larger tree. -/
+def mergeDependencies (left right : Std.TreeSet String) : Std.TreeSet String :=
+  if left.size < right.size then right.insertMany left.toList else left.insertMany right.toList
 
 private structure Cached where
   key : Key
@@ -141,7 +146,7 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
   let key : Key := ⟨name, selected, initial⟩
   let search ← OptionT.lift (get : StateM Search Search)
   if let some cached := search.cache.find? (·.key == key) then
-    if cached.summary.dependencies.any stack.contains then failure
+    if stack.any cached.summary.dependencies.contains then failure
     return cached.summary
   let proc ← ofOption <| p.procs.find? (·.decl.name == name)
   if proc.decl.foreignSymbol.isSome || !proc.decl.params.isEmpty then failure
@@ -152,7 +157,7 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
   let mut pending : List State := [⟨0, initial⟩]
   let mut seen : List State := []
   let mut exits : Exits := {}
-  let mut dependencies := [name]
+  let mut dependencies : Std.TreeSet String := {name}
   while !pending.isEmpty do
     spend
     let state := pending.head!
@@ -178,7 +183,7 @@ private partial def analyze (p : Checked) (stack : List String) (name : String)
           if actual.ty != formal.ty || formal.live then failure
           position := some j
       let summary ← analyze p stack target position state.full
-      dependencies := (dependencies ++ summary.dependencies).eraseDups
+      dependencies := mergeDependencies dependencies summary.dependencies
       for full in summary.exits.yes do pending := ⟨yes, full⟩ :: pending
       for full in summary.exits.no do pending := ⟨no, full⟩ :: pending
       -- A failed call-window guard has no callee effects.
