@@ -1,34 +1,9 @@
-import storage
+import ../../../core/std/ascii.vive
 
 # Scan one unbroken decimal field into a magnitude no larger than 2^63.
 # Keep its end position so a clock separator, fraction or unit can follow.
 private proc mkv_decimal in text:bytes start:word finish?:word value?:word ok = finish value err =
-  locals size:word i:word n:word ch:word digit:word
-  bytes.len size text
-  set i start
-  set n 0
-next:
-  lt i size -> read done
-read:
-  bytes.load ch text i ?
-  le 48 ch -> upper done
-upper:
-  le ch 57 -> append done
-append:
-  sub digit ch 48
-  lt n 922337203685477580 -> count limit
-limit:
-  eq n 922337203685477580 ?
-  le digit 8 ?
-count:
-  mul n n 10
-  add n n digit
-  add i i 1
-  jump next
-done:
-  lt start i ?
-  set finish i
-  set value n
+  call ascii_uint_exact text start 0x8000000000000000 finish value ?
   return ok
 end
 
