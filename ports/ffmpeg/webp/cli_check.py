@@ -128,7 +128,10 @@ def main():
         with os.fdopen(writefd,'wb') as unavailable:
             command=[str(app),'-f','webp_pipe','-i',str(file),'-f','rawvideo','pipe:1']
             closed=subprocess.run(command,stdout=unavailable,stderr=subprocess.PIPE)
-        assert closed.returncode in (-signal.SIGPIPE,1),closed
+        if closed.returncode == -signal.SIGPIPE:
+            refused(closed,-signal.SIGPIPE,'')
+        else:
+            refused(closed,1,'invalid or unsupported image')
         negative+=['source-output-alias','closed-output-pipe']
     result={'ffmpeg_revision':PIN,'libwebp_revision':LIBWEBP,'core_revision':'fc5d5d5307b5efda65744ae73528238c06740a34',
             'registered_decode_comparisons':len(modes),'decode_rgba_or_native_bytes_total':sum(a['raw_bytes'] for a in modes),

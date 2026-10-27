@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import select
 import shlex
+import signal
 import struct
 import subprocess
 import time
@@ -363,19 +364,27 @@ def streaming(stock,cli,work):
             if cat.poll() is None:cat.kill();cat.wait()
             feeder.join(timeout=5)
     assert captured.read_bytes()==stock_pipe and not feeder.is_alive()
-    with subprocess.Popen(copy(cli,"pipe:0","pipe:1"),stdin=subprocess.PIPE,
-                          stdout=subprocess.PIPE,stderr=subprocess.PIPE) as child:
+    with (work/"closed-output.stderr").open("w+b") as errors, subprocess.Popen(
+            copy(cli,"pipe:0","pipe:1"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=errors) as child:
         try:
             child.stdin.write(src[:pos-8]);child.stdin.flush()
             assert read_exact(child.stdout,outgoing-8)==stock_pipe[:outgoing-8]
             child.stdout.close()
             child.stdin.write(src[pos-8:pos+n]);child.stdin.flush()
-            assert child.wait(timeout=5)!=0 and not child.stdin.closed
+            status=child.wait(timeout=5)
+            errors.seek(0);err=errors.read()
+            assert not child.stdin.closed,(status,err[-2000:])
+            assert status in (1,-signal.SIGPIPE),(status,err[-2000:])
+            assert not any(marker in err for marker in (b"AddressSanitizer",b"UndefinedBehaviorSanitizer",
+                                                        b"LeakSanitizer",b"runtime error:",b"ASan runtime")),err[-2000:]
+            if status==1:
+                assert b"vive-ffmpeg: AVI: packet sink refused" in err,err[-2000:]
         finally:
             if child.poll() is None:child.kill();child.wait()
     return dict(first_input_packet_bytes=n,real_input_writer_open_at_first_extraction=True,
                 real_input_writer_open_at_first_muxed_packet=True,identical_completed_pipe_bytes=len(stock_pipe),
-                named_fifo_input_output_match=True,closed_output_exits_while_input_writer_open=True)
+                named_fifo_input_output_match=True,closed_output_exits_while_input_writer_open=True,
+                closed_output_returncode=status,closed_output_stderr_file="closed-output.stderr")
 
 
 if __name__=="__main__":

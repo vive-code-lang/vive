@@ -19,7 +19,10 @@ int main(int argc,char **argv)
         capacity=(size_t)(w*h*4-1);
     }
     if(!strcmp(argv[1],"alias")) {
+        unsigned char source_saved[sizeof src];
+        memcpy(source_saved,src,n);
         if(webp_decode_argb(src,n,src,n,&written) || written!=9287) return 1;
+        if(memcmp(src,source_saved,n)) return 1;
         if(webp_decode_rgba(src,n,dst,capacity,(uint64_t *)dst)) return 1;
     } else if(webp_decode_argb(src,n,dst,capacity,&written) || written!=9287 ||
               webp_decode_rgba(src,n,dst,capacity,&written) || written!=9287) return 1;

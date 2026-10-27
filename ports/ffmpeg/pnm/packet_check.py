@@ -403,6 +403,8 @@ def check_cli(cli,work,stock):
     mixed_wire=a.wire+b.wire
     r=run(cli_argv(cli,a.family,'rgba'),mixed_wire)
     ref=stock.decode('mixed-rgba',a.family,'rgba',mixed_wire,'pipe',2)
+    require('mixed RGBA stock',(ref.returncode,len(ref.stdout)),
+            (0,4*(a.width*a.height+b.width*b.height)))
     require('mixed pixel families to same-size RGBA',(r.returncode,r.stdout),(0,ref.stdout))
     mixed_rgba_bytes = len(r.stdout)
     small=b'P5\n1 1\n255\n\x7f'

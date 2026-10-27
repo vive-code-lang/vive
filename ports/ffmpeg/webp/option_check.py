@@ -96,6 +96,8 @@ def main():
             re=run(stock,'-v','error','-xerror','-f','rawvideo','-pixel_format','rgba','-video_size',f'{w}x1','-i','pipe:0',
                    '-c:v','libwebp','-lossless','1','-frames:v','1','-f','webp','pipe:1',data=raw,check=False)
             assert (vive.returncode==0)==(re.returncode==0)==(w==16383),(w,re.stderr)
+            if w==16384:
+                refused(vive,1,'invalid lossless WebP input or I/O failure')
             native_edges[str(w)]='accepted' if not vive.returncode else 'refused'
         for fmt,raw in [('rgba',square[:3]),('bgra',square+b'!'),('pal8',b'xx'),('xyz',square)]:
             ours.write_bytes(b'keep')
