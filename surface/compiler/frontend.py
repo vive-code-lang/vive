@@ -258,8 +258,8 @@ class Parser:
                         while self.accept(','):
                             payloads.append(self.type_name())
                         self.take(')')
-                    if len(payloads) > 2:
-                        fail('S_UNSUPPORTED', 'scalar-0 admits at most two payloads per named alternative', tag)
+                    if len(payloads) > 3:
+                        fail('S_UNSUPPORTED', 'scalar-0 admits at most three payloads per named alternative', tag)
                     variants.append((tag.text, tuple(payloads)))
                     if not self.accept(','):
                         break
@@ -420,6 +420,10 @@ class Checked:
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
             if self.owns(kind):
+                # The owner binder transports one scalar beside the owner.
+                # Wider copyable sums must not silently widen that contract.
+                if any(len(fields) > 2 for _, fields in kind.variants()):
+                    fail('S_UNSUPPORTED', 'owner outcomes admit at most one scalar beside the owner', parser.sum_tokens[kind.name])
                 owners = [[p for p in fields if p in self.resources] for _, fields in kind.variants()]
                 if ({tag for tag, _ in kind.variants()} != {'Ok', 'Err'} or
                         any(len(group) != 1 for group in owners)):

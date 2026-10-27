@@ -36,7 +36,6 @@ class StructuredContracts(unittest.TestCase):
             ('sum S {}', 'S_UNSUPPORTED'),
             ('sum S { A, A }', 'S_DUPLICATE'),
             ('sum S { _, A }', 'S_SYNTAX'),
-            ('sum S { A(N,N,N) }', 'S_UNSUPPORTED'),
             ('sum S[T] { A(T) }', 'S_UNSUPPORTED'),
             ('sum S { A(Missing) }', 'S_TYPE'),
             ('sum S { A(S) }', 'S_UNSUPPORTED'),
@@ -45,6 +44,10 @@ class StructuredContracts(unittest.TestCase):
         ]:
             with self.subTest(decl=decl):
                 self.rejected(decl + 'pub f()->N{return 0;}', code)
+
+    def test_previous_three_field_declaration_refusal_is_promoted(self):
+        # Preserve the exact formerly refused source as a positive control.
+        Checked(PREFIX + 'sum S { A(N,N,N) }' + 'pub f()->N{return 0;}')
 
     def test_exact_nominal_and_constructor_contracts(self):
         for body, code in [
