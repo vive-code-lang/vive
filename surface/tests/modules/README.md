@@ -1,8 +1,11 @@
 # Bounded module acceptance corpus
 
-The corpus was frozen before implementation at `b5cb22cf`. The local loader
-now admits the pure graph and rejects the eleven refused sources; full-flow
-qualification is pending. This is not yet a published module language contract.
+The corpus was frozen before implementation at `b5cb22cf`. The initial loader
+passes all 36 cases through both call strategies, Core admission, Reference and
+native O0/O2/ASan+UBSan under Clang and GCC. The
+[retained observations](../../../docs/spec/results/surface-modules.json) identify
+source `4f458f95` and Core tools `9afe4767`. This finite profile is not a production
+module freeze or a general compiler-correctness proof.
 
 The 36 literal cases cover qualified and aliased calls, one shared nominal through
 a diamond, private helper name isolation, equal-range explicit conversions,
@@ -15,22 +18,29 @@ The entry file's parent is the proposed development module root. A dotted import
 resolves to the corresponding relative `.vive` path under that root; its declared
 module name must match. One canonical file is loaded once even through aliases
 or a diamond. Absolute roots do not enter nominal identities or public summaries.
-The initial fixtures use one directory; nested-path and symlink cases follow as
-filesystem holdouts before release. This rule is an experiment, not a package
+The initial fixtures use one directory; independent unit cases also cover nested
+paths and symlink escapes. This rule is an experiment, not a package
 manager, source include or production module freeze.
 
-Before enabling imports, add filesystem and dependency-edit witnesses alongside
-these literal cases: reject escape through symlinks, bound cycles/aggregate work,
-identify dependency diagnostics/source maps, and invalidate stale edit revisions
-after a dependency changes. A private body change can preserve the public contract
-fingerprint while changing execution. The module loader cannot erase that change.
+Filesystem and dependency-edit witnesses accompany these literal cases: they
+reject escape through symlinks, bound cycles/aggregate work, identify dependency
+diagnostics/source maps, and invalidate stale edit revisions after a dependency
+changes. A private body change can preserve the public contract fingerprint while
+changing execution. The module loader cannot erase that change. The six
+[tool contracts](edit-cases.json), frozen at `4f458f95` before tool support, are
+replayed by [the module edit tests](../test_module_edits.py).
 
 For full-flow qualification, submit every generated client to Core, then compare
 Reference and native C at O0/O2 and with ASan/UBSan under both C compilers and both
-call strategies. Public traps must leave output sentinels untouched. A separately
+call strategies. Public traps leave output sentinels untouched. A separately
 admitted wrong private-helper/body mutation must fail the independent oracle.
 No foreign grant is needed by these pure modules; this corpus does not qualify
 resource finalizer imports, borrowed types, host views or cancellation.
+
+`evidence.py` validates every retained observation against the literal corpus,
+including exact native output preservation, dependency diagnostic origins and
+the admitted body mutation. Corruption tests reject a missing sanitizer lane,
+duplicated reference case, wrong result, hidden source change or lost refusal.
 
 Existing single-file examples and APIs remain regression controls. Imported
 public boundaries require explicit public domains and closed signatures; private
