@@ -1,5 +1,5 @@
 import Vive.Values.ByteCalls
-import Vive.Values.Reference.Machine
+import Vive.Values.Reference.Operations
 import Vive.Values.Span
 
 namespace Vive.Values.ByteRanges.Window
