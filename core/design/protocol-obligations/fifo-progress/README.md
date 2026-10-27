@@ -1,4 +1,4 @@
-# Progress for a closed sequential FIFO client
+# Progress for closed FIFO clients
 
 Ownership checking accepts a procedure that holds both ends of a channel, receives before sending and closes both ends on either exit. Its one thread can sleep forever. A caller that needs a bounded return can apply `FifoProgress.check` to its already checked Core executable before launching it. The check runs at admission time and adds no instructions to the native program. [Original FIFO witness](../fifo-wait/README.md)
 
@@ -38,5 +38,24 @@ lake build nativeC Vive.LowLevelRun Vive.SourceFiles Vive.Values.Syntax
 python3 design/protocol-obligations/fifo-progress/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-progress
 LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean 16 design/protocol-obligations/fifo-progress/branch-full.vive
 LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean emit 6 design/protocol-obligations/fifo-wait/send-first.vive > /tmp/bounded-client.c
+```
+
+## Forked groups
+
+The `group` command checks a closed group on the same capacity-one FIFO. At every reachable unfinished state of an admitted group, at least one worker can change the machine or store with reliable I/O, for either branch choice and allocation outcome. Once a schedule makes the supplied number of changes, the whole group has returned on its success or error exit. A scheduler that keeps polling a waiting worker can waste arbitrarily many turns. The existing split sender and receiver demonstrate both properties in one program. [Source theorems](Group.lean) · [Unfair scheduler witness](GroupControls.lean)
+
+The checker follows ordinary calls, tail calls and nested forks and joins. It enumerates finite representatives of arbitrary real scheduler paths and host inputs. Lean proves each representative has the same step on the original interpreter. The search visits each complete machine and store once per depth and is proved equivalent to the recursive judgment. A `stranded` result carries an actual finite trace to an unfinished group in which every later schedule with reliable I/O leaves the entire state unchanged. A busy loop, insufficient bound, transaction grant, or image containing a publication or transaction operation can return `inconclusive`. The search is designed for small closed programs. [Search and witnesses](Group.lean)
+
+| Source | Result |
+| --- | --- |
+| [Split sender and receiver](../../../bench/native/channel-stream.vive) | Admitted at 14 changes. A budget of 13 is inconclusive. |
+| [Ordinary call inside a nested fork](nested-stream.vive) | Admitted at 22 changes. The two words arrive in order. |
+| [Stranded join](stranded-join.vive) | A five-turn prefix parks the worker on receive while its parent waits to join. Four turns are inconclusive. |
+
+An independent two-worker FIFO model agreed with the checker on all 91 source programs, including 77 admitted and 14 stranded. Both admitted examples emit byte-identical C through the ordinary and proof-required paths. Twelve complete native returns matched the interpreter under Clang 18 and GCC 13 with ASan/UBSan. The stranded example parked two native threads in both ordinary and instrumented binaries under both compilers. In the instrumented runs the main thread was inside `pthread_join` and the worker was inside `pthread_cond_wait`. These observations exercise the runtime on Linux. The progress theorem applies to the reference machine. [Independent scheduler and native replay](group_cases.py) · [Emission rule](GroupEmit.lean)
+
+```sh
+python3 design/protocol-obligations/fifo-progress/replay.py --group --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-group
+LEAN_PATH=/tmp/vive-fifo-group:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean group emit 14 bench/native/channel-stream.vive > /tmp/split-stream.c
 ```
 
