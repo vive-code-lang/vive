@@ -93,3 +93,32 @@ The next prerequisite is exact-error `Result` propagation with postfix `?`, alre
 The review's proposed `Scoped[V,E,C]` spelling and universal fixed cleanup wrapper are not adopted as a final language contract. The current scalar outcome ABI can preserve one operation error and one cleanup error, but cannot silently absorb arbitrary nested errors or multiple finalization failures. The source/result policy needs an explicit bounded design and independent examples before implementation. No full-word numeric default is adopted from that advice; semantic numeric domains and checked boundary conversions remain intact. One contradictory proposed negative test for a record-wrapped resource is rejected: that binding is valid when the selected operations and Core admission preserve its obligation, and the independent corpus retains it as positive.
 
 Keep the existing native mutation controls as repeatable tests. A review recommendation is design input, not authority to remove required independent evidence or to claim native-fault/cancellation cleanup. Library costs, import/finalizer syntax and failure repair must remain in the later token-efficiency measurement.
+
+### Checked word-library bridge review
+
+The next experimental connector reuses S0 bodyless private declarations for
+explicit Surface scalar domains, with one CLI-selected checked Core library.
+Input names identify the exact live Core formals; they need not share Core's
+physical argument order. Output roles come only from unambiguous ordinary-exit
+occupancy. Result domains are checked separately on both exits. This preserves
+Surface's existing by-value scalar call semantics: Core may mutate its argument
+snapshots without changing caller locals. Bool uses its existing 0/1 guard; the
+bounded domain limit does not change.
+
+A read-only Opus 5.5 max-effort consultation supported the small declaration
+bridge and identified snapshot, alias, name-collision and domain-guard tests. Its
+recommendation to require ordered input names is not adopted: named mapping is
+unambiguous and the independent reversed-order fixture/mutation checks it.
+Requiring read-only Core inputs is also unnecessary for this explicit value-call
+contract. The suggested System profile is inapplicable: this bridge emits typed
+storage only. Proposed full-word numeric domains remain outside scalar-0.
+
+Do not flatten library text into the generated module to manufacture a snapshot:
+that could change module privacy, import resolution and foreign provenance.
+Ordinary relative imports preserve those boundaries. The checked query and final
+Core admission remain separate operations; emitted artifacts depend on their
+source imports and must be regenerated after dependency edits. No immutable
+snapshot or foreign authorization is claimed. Public declaration metadata does
+not expose every effect or a schema version; do not invent either or infer
+fault-freedom from ordinary exit masks. General module/FFI syntax, an immutable
+linked artifact and automatic resource finalization remain separate work.
