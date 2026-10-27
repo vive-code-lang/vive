@@ -24,7 +24,7 @@ fn lifecycle<C: Default>(
     for r in 0..=rounds {
         h = h.wrapping_mul(33).wrapping_add(len(&tree) as u64);
         if r == rounds { break; }
-        if mode < 8 { clear(&mut tree); } else { tree = C::default(); }
+        if mode / 8 == 1 { tree = C::default(); } else { clear(&mut tree); }
         for i in 0..refill { insert(&mut tree, r * 65537 + refill - i); }
     }
     h

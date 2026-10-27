@@ -19,7 +19,7 @@ def expect(case):
     for r in range(rounds + 1):
         h = (33 * h + len(pending)) & MASK
         order = 1 if r == rounds else pattern
-        if order:
+        if order not in (0, 3):
             i = 0
             while pending:
                 k = pending.pop() if (order - 1) >> (i % 64) & 1 else pending.popleft()
@@ -90,6 +90,8 @@ bad:
   return err
 end''', 'has a live read span or reference'),
     ]
+    negatives += [(name+'-reuse', body.replace('clear<', 'clear_reuse<'), reason)
+                  for name, body, reason in negatives[:2]]
     for label,body,why in negatives:
         path=tmp/(label+'.vive');path.write_text(imported+body+'\n')
         result=sp.run([native.parent/'vive','check',path],capture_output=True,text=True)
@@ -156,7 +158,7 @@ def check(tmp, sanitize):
     stock = tmp/'stock'
     sp.run([os.getenv('RUSTC', 'rustc'), '--edition=2024', '-O', HERE/'clear.rs', '-o', stock], check=True)
     cases = [(n, order, prune, pattern, refill, rounds)
-             for n, order, prune, pattern in product((0,1,4,9,17,65,257), (0,1), (0,1), (0,1,2,0xaaaaaaaaaaaaaaab))
+             for n, order, prune, pattern in product((0,1,4,9,17,65,257), (0,1), (0,1), (0,1,2,3,0xaaaaaaaaaaaaaaab))
              for refill in sorted({0, 1, n//2, n+3, 2*n+1}) for rounds in (1,2)]
     got = outputs(plain, [(*c,-1) for c in cases])
     rust = outputs(stock,cases)

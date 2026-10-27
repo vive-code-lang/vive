@@ -2,7 +2,7 @@ import ../btree-bounds/bounds.vive
 
 # Modes 0–5 build only, clear once, refill once, refill four times, refill a
 # fragmented tree twice, or clear four times with a small refill. Adding 8
-# selects the existing ordered-disposal-plus-fresh-init control.
+# selects ordered disposal plus fresh init. Adding 16 selects capacity reuse.
 private proc clear_plan in n:word mode:word fresh?:word rounds?:word prune?:word refill?:word ok = fresh rounds prune refill err =
   locals kind:word
   divmod fresh kind mode 8 else bad
@@ -60,9 +60,13 @@ round:
   add h h size
   drop size
   lt r rounds else finish
-  eq fresh 0 -> clear reinit
+  eq fresh 0 -> clear policy
+policy:
+  eq fresh 1 -> reinit reuse
 clear:
   call btree_clear<word,owner> tree -> refill_start bad_tree
+reuse:
+  call btree_clear_reuse<word,owner> tree -> refill_start bad_tree
 reinit:
   call map_dispose tree ?
   set cap 4
@@ -115,9 +119,13 @@ round:
   add h h size
   drop size
   lt r rounds else finish
-  eq fresh 0 -> clear reinit
+  eq fresh 0 -> clear policy
+policy:
+  eq fresh 1 -> reinit reuse
 clear:
   call btree_set_clear<word> tree -> refill_start bad_tree
+reuse:
+  call btree_set_clear_reuse<word> tree -> refill_start bad_tree
 reinit:
   call set_dispose tree ?
   set cap 4

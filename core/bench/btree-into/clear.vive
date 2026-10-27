@@ -4,7 +4,11 @@ import ../btree-bounds/bounds.vive
 # leaves the iterator usable. Offset one encodes an all-forward drain.
 private proc clear_map_round in tree:BTreeMap<word,owner> pattern:word h:word ok tree pattern h err pattern h
   locals iter:BTreeIntoIter<word,owner> pair:KeyValue<word,owner> key:word data:owner i:word bits:word side:word
-  eq pattern 0 -> direct open
+  eq pattern 0 -> direct policy
+policy:
+  eq pattern 3 -> reuse open
+reuse:
+  call btree_clear_reuse<word,owner> tree -> done bad_tree
 direct:
   call btree_clear<word,owner> tree -> done bad_tree
 open:
@@ -41,7 +45,11 @@ end
 
 private proc clear_set_round in set:BTreeSet<word> pattern:word h:word ok set pattern h err pattern h
   locals iter:BTreeSetIntoIter<word> key:word i:word bits:word side:word
-  eq pattern 0 -> direct open
+  eq pattern 0 -> direct policy
+policy:
+  eq pattern 3 -> reuse open
+reuse:
+  call btree_set_clear_reuse<word> set -> done bad_set
 direct:
   call btree_set_clear<word> set -> done bad_set
 open:

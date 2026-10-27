@@ -1853,17 +1853,37 @@ retained:
   return err
 end
 
-# Disposal follows the same ascending order as repeated next. The resource
-# declaration requires clients to choose this operation or empty-only release.
-proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -
-  locals pair:KeyValue<K,V> key:K value:V nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
+private proc tree_into_drain<K,V> in iter:BTreeIntoIter<K,V> ok iter err iter
+  locals pair:KeyValue<K,V> key:K value:V
 drain:
-  call btree_into_next<K,V> iter pair else close
+  call btree_into_next<K,V> iter pair else done
   unpack pair key value
   drop key
   drop value
   jump drain
-close:
+done:
+  return ok
+end
+
+# Preserve the original capacity when the caller intends to refill it.
+proc btree_clear_reuse<K,V> in tree:BTreeMap<K,V> ok tree err tree
+  locals iter:BTreeIntoIter<K,V>
+  call btree_into_iter<K,V> tree iter else retained
+drain:
+  call tree_into_drain<K,V> iter -> reuse reuse
+reuse:
+  call btree_into_reuse_empty<K,V> iter tree -> done drain
+done:
+  return ok
+retained:
+  return err
+end
+
+# Disposal follows the same ascending order as repeated next. The resource
+# declaration requires clients to choose this operation or empty-only release.
+proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -
+  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
+  call tree_into_drain<K,V> iter else remaining
   call btree_into_release_empty<K,V> iter -> done remaining
 remaining:
   unpack iter nodes entries path root split front back

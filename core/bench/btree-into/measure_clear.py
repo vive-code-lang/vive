@@ -12,7 +12,7 @@ sys.path.insert(0, str(CORE))
 from bench.algorithms.measure import CLOCK, SIZES, invoke, measure, run
 
 KINDS = ('map_clear','set_clear')
-MODES = (*range(6), *range(8,14))
+MODES = (*range(6), *range(8,14), *range(16,22))
 
 
 @cache
@@ -65,7 +65,7 @@ def main():
         environment.update(cpu=args.cpu,blocks=24,target_ms=args.target_ms)
         measure(out,args.cpu,cohorts,digest,repeats=1,apps=('vive','rust'),target_ms=args.target_ms)
     (out/'environment.json').write_text(json.dumps(environment,indent=2)+'\n')
-    print('Verified 120 native/Rust clear and fresh lifecycles, 72 Reference')
+    print('Verified 180 native/Rust clear, reuse and fresh lifecycles, 108 Reference')
 
 
 if __name__=='__main__':

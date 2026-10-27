@@ -634,6 +634,17 @@ retained:
   return err
 end
 
+proc btree_set_clear_reuse<K> in set:BTreeSet<K> ok set err set
+  locals tree:BTreeMap<K,word>
+  unpack set tree
+  call btree_clear_reuse<K,word> tree else retained
+  pack set tree
+  return ok
+retained:
+  pack set tree
+  return err
+end
+
 proc btree_set_into_drop<K> in iter:BTreeSetIntoIter<K> ok - err -
   locals inner:BTreeIntoIter<K,word>
   unpack iter inner

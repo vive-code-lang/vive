@@ -60,7 +60,7 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
             assert_eq!(answer, drain(set.into_iter(), 1, sh));
             return answer;
         }
-        if pattern == 0 {
+        if pattern == 0 || pattern == 3 {
             map.clear();
             set.clear();
         } else {
