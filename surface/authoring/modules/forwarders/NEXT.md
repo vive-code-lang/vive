@@ -17,7 +17,9 @@ by a contract.
 ## First: dependency delivery with fair controls
 
 The [frozen packet screen](../../context-reuse/README.md) is complete: batching
-wins every multi-client trace, and the best warm Surface/Core ratio is 0.633/0.636.
+wins the warm, shared-edit and context-loss traces; separate cold sessions favor
+flat snapshots, with single-entry segment batches tying them. The best warm
+Surface/Core ratio is 0.633/0.636.
 It does not justify implementing the proposed stateful delta tool for this
 workload. The requirements below remain the controls for broader delivery work.
 
