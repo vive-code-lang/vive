@@ -1,0 +1,289 @@
+{
+  "measured_source": "1162154bc891b13998faf14e6df19abe87513bf7",
+  "clean_source": "95444d13dde7664095b184e12cce4cd8a1ca9e0c",
+  "core": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "toolchain": {
+    "ffmpeg_and_checked_C": "Ubuntu clang 18.1.3",
+    "x86_assembler": "NASM 2.16.01",
+    "nativeC_provider": "Lean 4.19.0, bundled Clang 15.0.1"
+  },
+  "build": {
+    "started_with_empty_candidate_directory": true,
+    "first_attempt_exit_status": 0,
+    "external_archive_fragment": "checked-library.mk",
+    "original_prerequisite_recovery_required": false,
+    "warnings_identical_to_stock": 38
+  },
+  "git_readback": {
+    "verified_object": "95444d13dde7664095b184e12cce4cd8a1ca9e0c",
+    "exact_frozen_files": 39,
+    "supplied_files": 40,
+    "only_difference": "README acquired the link to tile measurements. Every code, Makefile, ABI, test and benchmark input agrees with the Git object.",
+    "runtime_provider": "fc5d5d5307b5efda65744ae73528238c06740a34",
+    "fc5_headers_bytes": {
+      "values.h": 8447,
+      "allocation.h": 442
+    },
+    "main_tree_headers_at_clean_source_bytes": {
+      "values.h": 8830,
+      "allocation.h": 531
+    }
+  },
+  "registered_qa": {
+    "paired_cases_per_arm_per_path": 76,
+    "candidate_only_wide_cases_per_path": 32,
+    "fate": {
+      "stock": {
+        "fate-filter-transpose": "filter-transpose:0::",
+        "fate-filter-pixfmts-transpose": "filter-pixfmts-transpose:0::"
+      },
+      "candidate": {
+        "fate-filter-transpose": "filter-transpose:0::",
+        "fate-filter-pixfmts-transpose": "filter-pixfmts-transpose:0::"
+      }
+    },
+    "modes": [
+      "ordinary",
+      "ASan+UBSan"
+    ],
+    "direct": {
+      "exact_cases": 18816,
+      "atomic_refusals": 15
+    },
+    "avframe_adapter": {
+      "accepted_shared_ref_layouts": 4,
+      "refused_plane_views": 8
+    },
+    "registered_refusals": {
+      "refuse": {
+        "returncode": 183,
+        "output_bytes": 0,
+        "selected_job": [
+          4,
+          8
+        ]
+      },
+      "short-view": {
+        "returncode": 183,
+        "output_bytes": 0,
+        "selected_job": [
+          4,
+          8
+        ]
+      },
+      "short-count": {
+        "returncode": 183,
+        "output_bytes": 0,
+        "selected_job": [
+          4,
+          8
+        ]
+      }
+    },
+    "controlled_source_change": {
+      "format": "gray",
+      "geometry": [
+        17,
+        19
+      ],
+      "direction": "clock",
+      "threads": 4,
+      "changed_pixels": 323,
+      "xor_per_pixel": 1
+    },
+    "stock_unsupported_probes": {
+      "rgbf32le": {
+        "geometry": [
+          3,
+          2
+        ],
+        "returncode": -11,
+        "output_bytes": 0,
+        "stderr": ""
+      },
+      "rgba128le": {
+        "geometry": [
+          3,
+          2
+        ],
+        "returncode": -11,
+        "output_bytes": 0,
+        "stderr": ""
+      }
+    },
+    "original_cli_callback_probes": 24,
+    "untimed_bench_callback_probes": 24
+  },
+  "product_comparisons": {
+    "clean_clients_to_measured_116_clients": {
+      "stock": {
+        "complete_bytes": 2260504,
+        "literal_match_to_timed_client": true
+      },
+      "vive": {
+        "complete_bytes": 2259984,
+        "literal_match_to_timed_client": true
+      }
+    },
+    "native_outputs": [
+      {
+        "path": "link/transpose.c",
+        "bytes116": 51314,
+        "bytes954": 51314,
+        "literal_equal": true
+      },
+      {
+        "path": "link/transpose.o",
+        "bytes116": 7624,
+        "bytes954": 7624,
+        "literal_equal": true
+      },
+      {
+        "path": "link/libvive_transpose.a",
+        "bytes116": 7782,
+        "bytes954": 7782,
+        "literal_equal": true
+      },
+      {
+        "path": "vive/libavfilter/vf_transpose.o",
+        "bytes116": 8904,
+        "bytes954": 8904,
+        "literal_equal": true
+      },
+      {
+        "path": "vive/libavfilter/x86/vf_transpose_init.o",
+        "bytes116": 1408,
+        "bytes954": 1408,
+        "literal_equal": true
+      },
+      {
+        "path": "vive/libavfilter/x86/vf_transpose.o",
+        "bytes116": 1296,
+        "bytes954": 1296,
+        "literal_equal": true
+      },
+      {
+        "path": "vive/libavfilter/libavfilter.a",
+        "bytes116": 389164,
+        "bytes954": 389164,
+        "literal_equal": false
+      },
+      {
+        "path": "vive/libavformat/libavformat.a",
+        "bytes116": 553900,
+        "bytes954": 553900,
+        "literal_equal": false
+      },
+      {
+        "path": "vive/libavcodec/libavcodec.a",
+        "bytes116": 695058,
+        "bytes954": 695058,
+        "literal_equal": false
+      },
+      {
+        "path": "vive/libavutil/libavutil.a",
+        "bytes116": 1335298,
+        "bytes954": 1335298,
+        "literal_equal": false
+      },
+      {
+        "path": "vive/libswscale/libswscale.a",
+        "bytes116": 2277314,
+        "bytes954": 2277314,
+        "literal_equal": false
+      },
+      {
+        "path": "vive/libswresample/libswresample.a",
+        "bytes116": 209922,
+        "bytes954": 209922,
+        "literal_equal": false
+      }
+    ],
+    "release_tools": [
+      {
+        "product": "ffmpeg",
+        "full_file_literal_equal": false,
+        "bytes116": 3120640,
+        "bytes954": 3120640,
+        "text_literal_equal": true,
+        "text_bytes116": 2260386,
+        "text_bytes954": 2260386,
+        "rodata_literal_equal": false,
+        "rodata_equal_after_only_explicit_source_build_path_normalization": true
+      },
+      {
+        "product": "ffmpeg_g",
+        "full_file_literal_equal": false,
+        "bytes116": 3380416,
+        "bytes954": 3380416,
+        "text_literal_equal": true,
+        "text_bytes116": 2260386,
+        "text_bytes954": 2260386,
+        "rodata_literal_equal": false,
+        "rodata_equal_after_only_explicit_source_build_path_normalization": true
+      },
+      {
+        "product": "ffprobe",
+        "full_file_literal_equal": false,
+        "bytes116": 2915672,
+        "bytes954": 2915672,
+        "text_literal_equal": true,
+        "text_bytes116": 2123378,
+        "text_bytes954": 2123378,
+        "rodata_literal_equal": false,
+        "rodata_equal_after_only_explicit_source_build_path_normalization": true
+      }
+    ],
+    "six_ffmpeg_library_scope": "Full library archives differ literally. Explicit source/build-path normalization is compared separately, without claiming whole-file identity. No source hashes.",
+    "six_ffmpeg_library_path_normalizations": [
+      "/tmp/terra-transpose-0cd76e85/maintained{116,954}-source -> $VIVE_SOURCE",
+      "/tmp/terra-transpose-0cd76e85/maintained{116,954}-candidate -> $CANDIDATE_BUILD"
+    ],
+    "six_ffmpeg_archive_checks": [
+      {
+        "library": "vive/libavfilter/libavfilter.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 389164,
+        "bytes954": 389164
+      },
+      {
+        "library": "vive/libavformat/libavformat.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 553900,
+        "bytes954": 553900
+      },
+      {
+        "library": "vive/libavcodec/libavcodec.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 695058,
+        "bytes954": 695058
+      },
+      {
+        "library": "vive/libavutil/libavutil.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 1335298,
+        "bytes954": 1335298
+      },
+      {
+        "library": "vive/libswscale/libswscale.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 2277314,
+        "bytes954": 2277314
+      },
+      {
+        "library": "vive/libswresample/libswresample.a",
+        "literal_equal": false,
+        "equal_after_only_explicit_path_normalization": true,
+        "bytes116": 209922,
+        "bytes954": 209922
+      }
+    ]
+  },
+  "measurement": "No additional timing was performed for the clean builder. Both linked graph clients are whole-file identical to the original pair. The original 288 observations retain their measured 1162154b provenance."
+}

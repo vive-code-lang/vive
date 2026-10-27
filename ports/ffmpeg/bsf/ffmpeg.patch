@@ -20,7 +20,7 @@
  enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
                                 require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
  enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
-+enabled libvive_bsf        && { require libvive_bsf bsf_vive.h "vive_bsf_chomp vive_bsf_prefix vive_bsf_prepend" -lvive_bsf;
++enabled libvive_bsf        && { require libvive_bsf bsf_vive.h "vive_bsf_chomp vive_bsf_prefix vive_bsf_prepend vive_bsf_movtext_slice vive_bsf_textmov_write" -lvive_bsf;
 +                               avcodec_extralibs="$avcodec_extralibs libvive_bsf_extralibs"; }
  enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
  enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
@@ -56,7 +56,7 @@
  static int chomp_filter(AVBSFContext *ctx, AVPacket *pkt)
  {
 +#if CONFIG_LIBVIVE_BSF
-+    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_chomp);
++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_chomp, NULL);
 +#else
      int ret;
  
@@ -88,7 +88,7 @@
  {
      DumpExtradataContext *s = ctx->priv_data;
 +#if CONFIG_LIBVIVE_BSF
-+    return ff_vive_bsf_run(ctx, &s->pkt, out, s->freq == DUMP_FREQ_ALL, vive_bsf_filter_dump);
++    return ff_vive_bsf_run(ctx, &s->pkt, out, s->freq, vive_bsf_filter_dump, NULL);
 +#else
      AVPacket *in = &s->pkt;
      int ret = 0;
@@ -101,3 +101,82 @@
  }
  
  #define OFFSET(x) offsetof(DumpExtradataContext, x)
+--- a/libavcodec/bsf/movsub.c
++++ b/libavcodec/bsf/movsub.c
+@@ -20,11 +20,19 @@
+ 
+ #include "libavutil/common.h"
+ #include "libavutil/intreadwrite.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "bsf_vive.h"
++#endif
++
+ #include "bsf.h"
+ #include "bsf_internal.h"
+ 
+ static int text2movsub(AVBSFContext *ctx, AVPacket *out)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(ctx, NULL, out, 0, vive_bsf_filter_text2mov, NULL);
++#else
+     AVPacket *in;
+     int ret = 0;
+ 
+@@ -55,6 +63,7 @@
+         av_packet_unref(out);
+     av_packet_free(&in);
+     return ret;
++#endif
+ }
+ 
+ const FFBitStreamFilter ff_text2movsub_bsf = {
+@@ -64,6 +73,9 @@
+ 
+ static int mov2textsub(AVBSFContext *ctx, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(ctx, pkt, pkt, 0, vive_bsf_filter_mov2text, NULL);
++#else
+     int ret = 0;
+ 
+     ret = ff_bsf_get_packet_ref(ctx, pkt);
+@@ -79,6 +91,7 @@
+     pkt->data += 2;
+ 
+     return 0;
++#endif
+ }
+ 
+ const FFBitStreamFilter ff_mov2textsub_bsf = {
+--- a/libavcodec/bsf/aac_adtstoasc.c
++++ b/libavcodec/bsf/aac_adtstoasc.c
+@@ -32,12 +32,20 @@
+     int first_frame_done;
+ } AACBSFContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "adts_io.h"
++#endif
++
+ /**
+  * This filter creates an MPEG-4 AudioSpecificConfig from an MPEG-2/4
+  * ADTS header and removes the ADTS header.
+  */
+ static int aac_adtstoasc_filter(AVBSFContext *bsfc, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_BSF
++    return ff_vive_bsf_run(bsfc, pkt, pkt, 0, vive_bsf_filter_transform, vive_adts_packet);
++#else
+     AACBSFContext *ctx = bsfc->priv_data;
+ 
+     PutBitContext pb;
+@@ -125,6 +133,7 @@
+ fail:
+     av_packet_unref(pkt);
+     return ret;
++#endif
+ }
+ 
+ static int aac_adtstoasc_init(AVBSFContext *ctx)

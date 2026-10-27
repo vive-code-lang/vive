@@ -1,0 +1,92 @@
+import storage
+import planar_planes.vive
+import planar_color.vive
+import planar_chroma.vive
+
+# Direct 4:2:0/4:2:2 rows use one chroma pair for each pair of pixels.
+# Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
+private proc planar_direct in yplane:bytes uplane:bytes vplane:bytes dst:mutbytes layout:word matrix:word range:word kind:word sub:word w:word h:word y0:word u0:word v0:word d0:word ys:word us:word vs:word ds:word bpp:word ok = err =
+  locals x:word y:word yr:word ur:word vr:word dr:word l:word u:word v:word pos:word col:word row:word written_w:word cy:word rv:word bu:word gu:word gv:word off:word rgb:word
+  call sws_yuv_matrix matrix range kind cy rv bu gu gv off ?
+  and written_w w 0xfffffffffffffffe
+  select.eq written_w sub 2 w written_w
+  set y 0
+row: lt y h else done
+  mul yr y ys
+  add yr yr y0
+  mul dr y ds
+  add dr dr d0
+  shr row y 1
+  select.eq row sub 0 row y
+  mul ur row us
+  add ur ur u0
+  mul vr row vs
+  add vr vr v0
+  set x 0
+pixel: lt x written_w else next_row
+  add pos yr x
+  bytes.load l yplane pos ?
+  shr col x 1
+  select.eq col sub 2 x col
+  add pos ur col
+  bytes.load u uplane pos ?
+  add pos vr col
+  bytes.load v vplane pos ?
+  eq kind 2 else write
+  shl l l 9
+  sub u u 128
+  shl u u 9
+  sub v v 128
+  shl v v 9
+write:
+  call sws_yuv_rgb kind l u v cy rv bu gu gv off rgb ?
+  mul pos x bpp
+  add pos pos dr
+  call sws_rgb_write dst layout pos rgb ?
+  drop rgb
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+proc sws_planar_rgb in y:bytes u:bytes v:bytes dst:mutbytes sub:word layout:word matrix:word range:word location:word arithmetic:word w:word h:word ys:word us:word vs:word ds:word written?:word ok = written err =
+  locals cw:word ch:word row:word bpp:word n:word y0:word u0:word v0:word d0:word ye:word ue:word ve:word de:word kind:word odd:word
+  call sws_planar_shape w h ?
+  le sub 2 ?
+  le layout 5 ?
+  le location 6 ?
+  le arithmetic 1 ?
+  select.le bpp layout 1 3 4
+  mul row w bpp
+  add cw w 1
+  shr cw cw 1
+  select.eq cw sub 2 w cw
+  add ch h 1
+  shr ch ch 1
+  select.eq ch sub 0 ch h
+  bytes.len n y
+  call sws_plane_extent n ys w h y0 ye ?
+  bytes.len n u
+  call sws_plane_extent n us cw ch u0 ue ?
+  bytes.len n v
+  call sws_plane_extent n vs cw ch v0 ve ?
+  bytes.len n dst
+  call sws_plane_extent n ds row h d0 de ?
+  eq sub 2 -> full select
+full: set kind 2
+  jump direct
+select:
+  and odd h 1
+  eq odd 0 else filter
+  and n w 15
+  select.eq kind n 0 arithmetic 0
+direct:
+  call planar_direct y u v dst layout matrix range kind sub w h y0 u0 v0 d0 ys us vs ds bpp ?
+  jump done
+filter:
+  call sws_chroma_rgb y u v dst layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp ?
+done: set written de
+  return ok
+end

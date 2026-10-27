@@ -1,0 +1,276 @@
+import control.vive
+
+private proc vp8_absdiff in a:word b:word difference?:word ok = difference err =
+  locals high:word low:word
+  select.lt high a b b a
+  select.lt low a b a b
+  sub difference high low
+  return ok
+end
+
+private proc vp8_signed_clip in value:word ok = err =
+  locals max:word
+  add value value 128
+  set max 255
+  call vp8_clip value max ?
+  sub value value 128
+  return ok
+end
+
+private proc vp8_adjust in img:mutbytes at:word delta:word ok = err =
+  locals v:word max:word
+  bytes.load v img at ?
+  add v v delta
+  set max 255
+  call vp8_clip v max ?
+  bytes.store img at v ?
+  return ok
+end
+
+# One filter sample, with q0 at the supplied edge and step normal to it.
+private proc vp8_filter_sample in img:mutbytes edge:word step:word threshold:word interior:word hev:word simple:word outer:word ok = err =
+  locals p0:word p1:word q0:word q1:word at:word off:word dp:word dq:word strength:word i:word pp:word qq:word v:word prediction:word flat:word include:word a:word f1:word f2:word delta:word weight:word
+  sub at edge step
+  bytes.load p0 img at ?
+  sub at at step
+  bytes.load p1 img at ?
+  bytes.load q0 img edge ?
+  add at edge step
+  bytes.load q1 img at ?
+  call vp8_absdiff p0 q0 dp ?
+  call vp8_absdiff p1 q1 dq ?
+  shl strength dp 1
+  shr dq dq 1
+  add strength strength dq
+  le strength threshold -> mask done
+mask:
+  drop dp
+  drop dq
+  set flat 1
+  eq simple 1 -> strong normal
+normal:
+  set pp p0
+  set qq q0
+  set i 1
+  set flat 1
+neighbors:
+  mul off i step
+  sub at edge off
+  sub at at step
+  bytes.load v img at ?
+  call vp8_absdiff v pp dp ?
+  set pp v
+  add at edge off
+  bytes.load v img at ?
+  call vp8_absdiff v qq dq ?
+  set qq v
+  select.lt dp dp dq dq dp
+  le dp interior -> variance done
+variance:
+  eq i 1 -> set_hev next
+set_hev:
+  select.le flat dp hev 1 0
+next:
+  drop dp
+  drop dq
+  add i i 1
+  le i 3 -> neighbors choose
+choose:
+  eq flat 0 -> strong smooth
+strong:
+  set include 1
+  jump adjustment
+smooth:
+  set include outer
+adjustment:
+  sub a q0 p0
+  mul a a 3
+  eq include 0 -> limit delta14
+delta14:
+  sub prediction p1 q1
+  call vp8_signed_clip prediction ?
+  add a a prediction
+limit:
+  call vp8_signed_clip a ?
+  eq simple 1 -> narrow shape
+shape:
+  eq flat 0 -> narrow macro
+macro:
+  eq outer 0 -> narrow wide
+wide:
+  set i 0
+wide_pair:
+  mul weight i 9
+  sub weight 27 weight
+  mul delta weight a
+  add delta delta 63
+  sar delta delta 7 64
+  mul off i step
+  sub at edge off
+  sub at at step
+  call vp8_adjust img at delta ?
+  add at edge off
+  sub delta 0 delta
+  call vp8_adjust img at delta ?
+  add i i 1
+  lt i 3 -> wide_pair done
+narrow:
+  add f1 a 4
+  call vp8_signed_clip f1 ?
+  sar f1 f1 3 64
+  add f2 a 3
+  call vp8_signed_clip f2 ?
+  sar f2 f2 3 64
+  sub at edge step
+  call vp8_adjust img at f2 ?
+  sub delta 0 f1
+  call vp8_adjust img edge delta ?
+  eq include 1 -> done secondary
+secondary:
+  add delta f1 1
+  sar delta delta 1 64
+  sub at at step
+  call vp8_adjust img at delta ?
+  add at edge step
+  sub delta 0 delta
+  call vp8_adjust img at delta ?
+done:
+  return ok
+end
+
+proc vp8_filter_edge in img:mutbytes edge:word normal:word along:word length:word threshold:word interior:word hev:word simple:word outer:word written?:word ok = written err =
+  locals i:word
+  set i 0
+line:
+  eq i length -> done sample
+sample:
+  call vp8_filter_sample img edge normal threshold interior hev simple outer ?
+  add edge edge along
+  add i i 1
+  jump line
+done:
+  set written length
+  return ok
+end
+
+private proc vp8_filter_plane in img:mutbytes stride:word dim:word mx:word my:word level:word interior:word hev:word simple:word inner:word ok = err =
+  locals base:word axis:word normal:word along:word coord:word offset:word at:word done:word edge:word limit:word outer:word
+  mul base my dim
+  mul base base stride
+  mul at mx dim
+  add base base at
+  set axis 0
+direction:
+  select.eq normal axis 0 1 stride
+  select.eq along axis 0 stride 1
+  select.eq coord axis 0 mx my
+  set offset 0
+edge_loop:
+  eq offset 0 -> macro interior_edge
+macro:
+  eq coord 0 -> next enabled
+enabled:
+  set outer 1
+  jump apply
+interior_edge:
+  eq inner 0 -> next subblock
+subblock:
+  set outer 0
+apply:
+  shl limit level 1
+  add limit limit interior
+  shl at outer 2
+  add limit limit at
+  mul edge offset normal
+  add edge edge base
+  call vp8_filter_edge img edge normal along dim limit interior hev simple outer done ?
+  drop done
+next:
+  add offset offset 4
+  lt offset dim -> edge_loop other
+other:
+  add axis axis 1
+  lt axis 2 -> direction done
+done:
+  return ok
+end
+
+proc vp8_filter_mb in cfg:bytes mb:bytes yp:mutbytes up:mutbytes vp:mutbytes mx:word my:word cols:word key:word done?:word ok = done err =
+  locals level:word sharp:word interior:word simple:word inner:word mode:word segment:word delta:word v:word at:word max:word shift:word hev:word stride:word dim:word ref:word
+  bytes.load v cfg 0 ?
+  bytes.load level cfg 4 ?
+  eq v 0 -> loop_deltas segment_level
+segment_level:
+  bytes.load segment mb 0 ?
+  shl at segment 1
+  add at at 24
+  bytes.read delta cfg at u16le ?
+  sext delta delta 16
+  bytes.load v cfg 2 ?
+  select.eq level v 0 level 0
+  add level level delta
+loop_deltas:
+  bytes.load v cfg 6 ?
+  eq v 0 -> clip deltas
+deltas:
+  bytes.load ref mb 21 ?
+  shl at ref 1
+  add at at 36
+  bytes.read delta cfg at u16le ?
+  sext delta delta 16
+  add level level delta
+  bytes.load mode mb 2 ?
+  eq ref 0 -> intra inter
+intra:
+  eq mode 10 -> intra4 clip
+intra4:
+  set at 44
+  jump mode_delta
+inter:
+  bytes.load v mb 22 ?
+  shl at v 1
+  add at at 44
+mode_delta:
+  bytes.read delta cfg at u16le ?
+  sext delta delta 16
+  add level level delta
+clip:
+  set max 63
+  call vp8_clip level max ?
+  eq level 0 -> finish strength
+strength:
+  bytes.load sharp cfg 5 ?
+  set interior level
+  eq sharp 0 -> hev_level sharpen
+sharpen:
+  add shift sharp 3
+  shr shift shift 2
+  shr interior interior shift
+  sub v 9 sharp
+  select.lt interior interior v interior v
+hev_level:
+  select.lt interior interior 1 1 interior
+  select.lt hev level 15 0 1
+  eq key 1 -> key_hev inter_hev
+key_hev:
+  select.le hev 40 level 2 hev
+  jump filter
+inter_hev:
+  select.le hev 20 level 2 hev
+  select.le hev 40 level 3 hev
+filter:
+  bytes.load simple cfg 3 ?
+  bytes.load inner mb 20 ?
+  shl stride cols 4
+  set dim 16
+  call vp8_filter_plane yp stride dim mx my level interior hev simple inner ?
+  eq simple 1 -> finish uv
+uv:
+  shr stride stride 1
+  set dim 8
+  call vp8_filter_plane up stride dim mx my level interior hev simple inner ?
+  call vp8_filter_plane vp stride dim mx my level interior hev simple inner ?
+finish:
+  set done level
+  return ok
+end

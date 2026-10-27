@@ -13,6 +13,26 @@ bool mpa_command_requested(int argc, char **argv)
     return mpa_input_requested(argc, argv);
 }
 
+static int write_audio(struct MpaClient *client, FILE *input, const struct MpaCommandArgs *opts)
+{
+    struct MpaFrame first;
+    int ret = mpa_client_next(client, &first);
+    if (ret < 0) return ret;
+
+    FILE *output = open_output(input, opts->output, opts->overwrite);
+    if (!output) {
+        int error = AVERROR(errno);
+        if (ret > 0) mpa_client_frame_release(&first);
+        return error;
+    }
+    if (ret > 0) {
+        ret = mpa_client_frame_write(&first, output);
+        if (ret >= 0) ret = mpa_client_write(client, output);
+    }
+    if (output != stdout && fclose(output) && ret >= 0) ret = AVERROR(errno);
+    return ret;
+}
+
 int mpa_command(int argc, char **argv)
 {
     struct MpaCommandArgs opts;
@@ -32,12 +52,7 @@ int mpa_command(int argc, char **argv)
     if (ret >= 0) {
         if (opts.log >= MPA_INFO)
             fprintf(stderr, "mp3: %s (%s), libavformat presentation\n", mpa_client_route(client), mpa_client_decoder(client));
-        FILE *output = open_output(input, opts.output, opts.overwrite);
-        if (!output) ret = AVERROR(errno);
-        else {
-            ret = mpa_client_write(client, output);
-            if (output != stdout && fclose(output) && ret >= 0) ret = AVERROR(errno);
-        }
+        ret = write_audio(client, input, &opts);
     }
     mpa_client_close(&client);
     if (input != stdin && fclose(input) && ret >= 0) ret = AVERROR(errno);

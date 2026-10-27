@@ -1,0 +1,179 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "public_api": {
+    "reductions": 21128,
+    "arithmetic_tuples": 12401,
+    "exact_fractions_independently_checked": 247,
+    "seed": 4625223
+  },
+  "production_object_imports": [
+    "vive_av_add_q",
+    "vive_av_div_q",
+    "vive_av_mul_q",
+    "vive_av_reduce",
+    "vive_av_sub_q"
+  ],
+  "commands": [
+    {
+      "rate": "30000:1001",
+      "input": "file",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "30000:1001",
+      "input": "pipe",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "60000:2002",
+      "input": "file",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "60000:2002",
+      "input": "pipe",
+      "r_frame_rate": "30000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/30000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "24000/1001",
+      "input": "file",
+      "r_frame_rate": "24000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/24000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "24000/1001",
+      "input": "pipe",
+      "r_frame_rate": "24000/1001",
+      "avg_frame_rate": "0/0",
+      "time_base": "1001/24000",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "25",
+      "input": "file",
+      "r_frame_rate": "25/1",
+      "avg_frame_rate": "0/0",
+      "time_base": "1/25",
+      "packets": 7,
+      "framecrc_bytes": 517
+    },
+    {
+      "rate": "25",
+      "input": "pipe",
+      "r_frame_rate": "25/1",
+      "avg_frame_rate": "0/0",
+      "time_base": "1/25",
+      "packets": 7,
+      "framecrc_bytes": 517
+    },
+    {
+      "rate": "1001:30000",
+      "input": "file",
+      "r_frame_rate": "1001/30000",
+      "avg_frame_rate": "1001/30000",
+      "time_base": "30000/1001",
+      "packets": 7,
+      "framecrc_bytes": 523
+    },
+    {
+      "rate": "1001:30000",
+      "input": "pipe",
+      "r_frame_rate": "1001/30000",
+      "avg_frame_rate": "1001/30000",
+      "time_base": "30000/1001",
+      "packets": 7,
+      "framecrc_bytes": 523
+    }
+  ],
+  "source_mutation": {
+    "rate": "30000:1001",
+    "stock_time_base": "1001/30000",
+    "mutated_time_base": "1001/30001",
+    "ffprobe_field": "time_base",
+    "ffmpeg_field": "framecrc #tb"
+  },
+  "profiles": [
+    "ordinary",
+    "ASan+UBSan on checked exports, rational.o and direct client"
+  ],
+  "stock_compiler": "gcc 13 (Ubuntu 13.3.0-6ubuntu2~24.04.1)",
+  "configured_build": {
+    "flag": "--enable-libvive-rational",
+    "same_tool_cases": 10,
+    "imports": [
+      "vive_av_add_q",
+      "vive_av_div_q",
+      "vive_av_mul_q",
+      "vive_av_reduce",
+      "vive_av_sub_q"
+    ]
+  },
+  "existing_consumers": {
+    "numeric": {
+      "libavutil": 3938917,
+      "ffmpeg": "8.1.1",
+      "rescale": 266160,
+      "wide_integer_oracle": 266160,
+      "rational": 183060,
+      "compare": 144180,
+      "stable": 66697,
+      "delta": 274993,
+      "refusals": 7
+    },
+    "stable_updates": 13810,
+    "file_pipe_comparisons": 8,
+    "packet_rows": 346
+  },
+  "authored_source": {
+    "tokenizer": "tiktoken 0.13.0+tree.t448be533f7.oaiinternal.os.noble",
+    "consumer_base": "eaed5b23",
+    "counted_separately_per_file_or_function": {
+      "Upstream five public definitions and av_gcd": {
+        "bytes": 2292,
+        "o200k_base": 821,
+        "cl100k_base": 816
+      },
+      "Checked source": {
+        "bytes": 4189,
+        "o200k_base": 1428,
+        "cl100k_base": 1424
+      },
+      "C adapter and declaration": {
+        "bytes": 1433,
+        "o200k_base": 450,
+        "cl100k_base": 447
+      },
+      "Existing two checked consumers": {
+        "bytes": 3051,
+        "o200k_base": 1088,
+        "cl100k_base": 1088
+      },
+      "Shared-reducer wrappers": {
+        "bytes": 707,
+        "o200k_base": 227,
+        "cl100k_base": 231
+      }
+    }
+  }
+}

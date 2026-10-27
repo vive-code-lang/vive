@@ -165,77 +165,25 @@ done:
   return ok
 end
 
-# Nearest reduced rational with both terms <= 30000, the bound used by the
-# Matroska demuxer for its average frame rate. The last partial convergent
-# competes with the previous full one. Large periods round to zero fps.
+# Matroska's ffprobe frame-rate limit is 30000 for both terms. Oversized
+# periods round to zero; an absent period denotes an unknown rate.
 proc probe_video_rate in nanos:word num?:word den?:word ok = num den err =
-  locals n:word d:word pn:word pd:word cn:word cd:word q:word r:word nn:word dd:word lim:word other:word temp:word left:word right:word
-  eq nanos 0 -> missing bounded
-bounded:
-  lt 60000000000000 nanos -> zero init
-init:
-  set n 1000000000
-  set d nanos
-  set pn 0
-  set pd 1
-  set cn 1
-  set cd 0
-loop:
-  eq d 0 -> done step
-step:
-  divmod q r n d ?
-  mul nn q cn
-  add nn nn pn
-  mul dd q cd
-  add dd dd pd
-  lt 30000 nn -> partial denominator
-denominator:
-  lt 30000 dd -> partial advance
-advance:
-  set pn cn
-  set pd cd
-  set cn nn
-  set cd dd
-  set n d
-  set d r
-  jump loop
-partial:
-  set lim q
-  eq cn 0 -> den_limit num_limit
-num_limit:
-  sub temp 30000 pn
-  divmod lim r temp cn ?
-den_limit:
-  eq cd 0 -> candidate nonzero_den
-nonzero_den:
-  sub temp 30000 pd
-  divmod other r temp cd ?
-  lt other lim -> tighten candidate
-tighten:
-  set lim other
-candidate:
-  mul temp lim cd
-  mul temp temp 2
-  add temp temp pd
-  mul left d temp
-  mul right n cd
-  lt right left -> choose done
-choose:
-  mul cn lim cn
-  add cn cn pn
-  mul cd lim cd
-  add cd cd pd
-  jump done
+  locals second:word bound:word exact?:word
+  eq nanos 0 -> missing period
+period:
+  lt 60000000000000 nanos -> zero reduce
+reduce:
+  set second 1000000000
+  set bound 30000
+  call av_reduce second nanos bound num den exact ?
+  return ok
 missing:
-  set cn 0
-  set cd 0
-  jump done
+  set num 0
+  set den 0
+  return ok
 zero:
-  set cn 0
-  set cd 1
-done:
-  set num cn
-  set den cd
+  set num 0
+  set den 1
   return ok
 end
 

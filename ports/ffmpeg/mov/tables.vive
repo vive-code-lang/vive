@@ -1,0 +1,295 @@
+import size_field.vive
+import ../matroska/codecs.vive
+import ../matroska/aac_ffv1.vive
+
+# ISO BMFF sizes include the header. A zero-size top-level mdat extends to EOF.
+proc mov_box in src:bytes left:word type?:word header?:word extent?:word ok = type header extent err =
+  locals n:word tag:word h:word
+  bytes.read n src 0 u32be ?
+  bytes.read tag src 4 u32be ?
+  set h 8
+  eq n 1 -> large zero
+large:
+  bytes.read n src 8 u64be ?
+  set h 16
+  jump fits
+zero:
+  eq n 0 -> to_end fits
+to_end:
+  set n left
+fits:
+  le h n ?
+  le n left ?
+  set type tag
+  set header h
+  set extent n
+  return ok
+end
+
+proc mov_media_header in src:bytes scale?:word duration?:word ok = scale duration err =
+  locals version:word at:word hz:word ticks:word
+  bytes.load version src 0 ?
+  eq version 0 -> narrow wide
+narrow:
+  bytes.read hz src 12 u32be ?
+  bytes.read ticks src 16 u32be ?
+  jump done
+wide:
+  eq version 1 ?
+  bytes.read hz src 20 u32be ?
+  bytes.read ticks src 24 u64be ?
+done:
+  lt 0 hz ?
+  le hz 0x7fffffff ?
+  set scale hz
+  set duration ticks
+  return ok
+end
+
+proc mov_track_id in src:bytes track?:word ok = track err =
+  locals version:word n:word
+  bytes.load version src 0 ?
+  eq version 0 -> narrow wide
+narrow:
+  bytes.read n src 12 u32be ?
+  jump done
+wide:
+  eq version 1 ?
+  bytes.read n src 20 u32be ?
+done:
+  lt 0 n ?
+  set track n
+  return ok
+end
+
+proc mov_full_table in src:bytes width:word count?:word ok = count err =
+  locals size:word n:word need:word
+  bytes.read n src 4 u32be ?
+  bytes.len size src
+  le width 16 ?
+  mul need n width
+  add need need 8
+  eq need size ?
+  set count n
+  return ok
+end
+
+# stsz, stz2 share the count but differ in their per-sample storage.
+proc mov_sizes in src:bytes compact:word count?:word fixed?:word bits?:word ok = count fixed bits err =
+  locals n:word depth:word sample:word bytes:word need:word
+  bytes.len bytes src
+  bytes.read n src 8 u32be ?
+  eq compact 0 -> regular small
+regular:
+  bytes.read sample src 4 u32be ?
+  set depth 32
+  eq sample 0 -> fit scalar
+scalar:
+  eq bytes 12 ?
+  jump done
+small:
+  eq compact 1 ?
+  bytes.load depth src 7 ?
+  eq depth 4 -> permitted eight
+eight:
+  eq depth 8 -> permitted sixteen
+sixteen:
+  eq depth 16 ?
+permitted:
+  set sample 0
+fit:
+  mul need n depth
+  add need need 7
+  shr need need 3
+  add need need 12
+  eq need bytes ?
+done:
+  set count n
+  set fixed sample
+  set bits depth
+  return ok
+end
+
+proc mov_sample_size in src:bytes index:word count:word fixed:word bits:word value?:word ok = value err =
+  locals start:word
+  lt index count ?
+  eq fixed 0 -> read scalar
+scalar:
+  set value fixed
+  return ok
+read:
+  set start 12
+  call mov_size_field src start index bits value ?
+  return ok
+end
+
+proc mov_stsc in src:bytes index:word first?:word samples?:word ok = first samples err =
+  locals at:word a:word n:word desc:word
+  mul at index 12
+  add at at 8
+  bytes.read a src at u32be ?
+  add at at 4
+  bytes.read n src at u32be ?
+  add at at 4
+  bytes.read desc src at u32be ?
+  lt 0 a ?
+  lt 0 n ?
+  eq desc 1 ?
+  set first a
+  set samples n
+  return ok
+end
+
+proc mov_runs in src:bytes index:word count?:word value?:word ok = count value err =
+  locals at:word n:word v:word
+  mul at index 8
+  add at at 8
+  bytes.read n src at u32be ?
+  add at at 4
+  bytes.read v src at u32be ?
+  lt 0 n ?
+  set count n
+  set value v
+  return ok
+end
+
+proc mov_offset in src:bytes index:word wide:word at?:word ok = at err =
+  locals pos:word value:word
+  eq wide 1 -> large small
+large:
+  mul pos index 8
+  add pos pos 8
+  bytes.read value src pos u64be ?
+  le value 0x7fffffffffffffff ?
+  jump done
+small:
+  eq wide 0 ?
+  mul pos index 4
+  add pos pos 8
+  bytes.read value src pos u32be ?
+done:
+  set at value
+  return ok
+end
+
+# Edits use the movie timescale for duration and the track timescale for media_time.
+proc mov_edit in src:bytes index:word duration?:word media_time?:word ok = duration media_time err =
+  locals version:word n:word at:word d:word t:word rate:word size:word need:word
+  bytes.len size src
+  bytes.load version src 0 ?
+  bytes.read n src 4 u32be ?
+  lt index n ?
+  eq version 0 -> narrow wide
+narrow:
+  mul need n 12
+  add need need 8
+  eq size need ?
+  mul at index 12
+  add at at 8
+  bytes.read d src at u32be ?
+  add at at 4
+  bytes.read t src at u32be ?
+  shl t t 32
+  sar t t 32 64
+  add at at 4
+  jump check
+wide:
+  eq version 1 ?
+  mul need n 20
+  add need need 8
+  eq size need ?
+  mul at index 20
+  add at at 8
+  bytes.read d src at u64be ?
+  add at at 8
+  bytes.read t src at u64be ?
+  add at at 8
+check:
+  bytes.read rate src at u32be ?
+  eq rate 0x10000 ?
+  set duration d
+  set media_time t
+  return ok
+end
+
+proc mov_video_desc in src:bytes width?:word height?:word ok = width height err =
+  locals w:word h:word reference:word
+  bytes.read reference src 6 u16be ?
+  eq reference 1 ?
+  bytes.read w src 24 u16be ?
+  bytes.read h src 26 u16be ?
+  lt 0 w ?
+  lt 0 h ?
+  set width w
+  set height h
+  return ok
+end
+
+proc mov_avcc in src:bytes length_size?:word ok = length_size err =
+  locals n:word zero:word field:word
+  bytes.len n src
+  set zero 0
+  call mkv_avc_private src zero n ?
+  bytes.load field src 4 ?
+  and field field 3
+  add length_size field 1
+  return ok
+end
+
+# ES descriptor lengths use 1–4 big-endian seven-bit groups.
+proc mov_descriptor in src:bytes at:word limit:word tag?:word body?:word end?:word ok = tag body end err =
+  locals kind:word pos:word remaining:word n:word digit:word b:word next:word
+  lt at limit ?
+  bytes.load kind src at ?
+  add pos at 1
+  set n 0
+  set remaining 4
+octet:
+  lt pos limit ?
+  bytes.load b src pos ?
+  add pos pos 1
+  and digit b 127
+  shl n n 7
+  add n n digit
+  lt b 128 -> done more
+more:
+  sub remaining remaining 1
+  lt 0 remaining ?
+  jump octet
+done:
+  add next pos n
+  le pos next ?
+  le next limit ?
+  set tag kind
+  set body pos
+  set end next
+  return ok
+end
+
+table mov_aac_rate u32
+  96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
+end
+
+proc mov_aac_config in src:bytes hz?:word channels?:word rate_index?:word layout?:word ok = hz channels rate_index layout err =
+  locals n:word word:word idx:word rate:word ch:word config:word zero:word
+  bytes.len n src
+  bytes.read word src 0 u16be ?
+  shr idx word 7
+  and idx idx 15
+  set rate idx
+  call mov_aac_rate rate ?
+  shr config word 3
+  and config config 15
+  set ch config
+  eq ch 7 -> eight validate
+eight:
+  set ch 8
+validate:
+  set zero 0
+  call mkv_aac_private src zero n rate ch ?
+  set hz rate
+  set channels ch
+  set rate_index idx
+  set layout config
+  return ok
+end

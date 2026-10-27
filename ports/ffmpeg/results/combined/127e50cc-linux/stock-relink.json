@@ -1,0 +1,74 @@
+{
+  "checked": {
+    "avcodec": {
+      "objects": 225,
+      "archive_matches": true
+    },
+    "avformat": {
+      "objects": 103,
+      "archive_matches": true
+    },
+    "avutil": {
+      "objects": 109,
+      "archive_matches": true
+    },
+    "avfilter": {
+      "objects": 41,
+      "archive_matches": true
+    },
+    "avdevice": {
+      "objects": 4,
+      "archive_matches": true
+    },
+    "swscale": {
+      "objects": 41,
+      "archive_matches": true
+    },
+    "swresample": {
+      "objects": 15,
+      "archive_matches": true
+    },
+    "ffmpeg": {
+      "unstripped_relink_matches": true
+    },
+    "ffprobe": {
+      "unstripped_relink_matches": true
+    }
+  },
+  "builtin": {
+    "avcodec": {
+      "objects": 1154,
+      "archive_matches": true
+    },
+    "avformat": {
+      "objects": 539,
+      "archive_matches": true
+    },
+    "avutil": {
+      "objects": 112,
+      "archive_matches": true
+    },
+    "avfilter": {
+      "objects": 438,
+      "archive_matches": true
+    },
+    "avdevice": {
+      "objects": 15,
+      "archive_matches": true
+    },
+    "swscale": {
+      "objects": 41,
+      "archive_matches": true
+    },
+    "swresample": {
+      "objects": 15,
+      "archive_matches": true
+    },
+    "ffmpeg": {
+      "unstripped_relink_matches": true
+    },
+    "ffprobe": {
+      "unstripped_relink_matches": true
+    }
+  }
+}

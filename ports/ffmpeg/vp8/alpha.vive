@@ -1,0 +1,140 @@
+import control.vive
+
+proc vp8_alpha_info in src:bytes w:word h:word compression?:word filter?:word ok = compression filter err =
+  locals header:word mode:word size:word wanted:word v:word
+  bytes.load header src 0 ?
+  shr v header 4
+  le v 1 ?
+  and mode header 3
+  le mode 1 ?
+  bytes.len size src
+  lt 1 size ?
+  eq mode 0 -> plain done
+plain:
+  mul wanted w h
+  add wanted wanted 1
+  eq wanted size ?
+done:
+  set compression mode
+  shr v header 2
+  and filter v 3
+  return ok
+end
+
+# ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
+# for the project's existing VP8L decoder, preserving its checked transforms.
+proc vp8_alpha_image in src:bytes dst:mutbytes w:word h:word written?:word ok = written err =
+  locals cap:word n:word payload:word total:word pad:word v:word field:word i:word at:word
+  bytes.len n src
+  lt 1 n ?
+  sub n n 1
+  add payload n 5
+  and pad payload 1
+  add total payload 20
+  add total total pad
+  bytes.len cap dst
+  le total cap ?
+  bytes.write dst 0 u32be 0x52494646 ?
+  sub v total 8
+  bytes.write dst 4 u32le v ?
+  bytes.write dst 8 u32be 0x57454250 ?
+  bytes.write dst 12 u32be 0x5650384c ?
+  bytes.write dst 16 u32le payload ?
+  bytes.store dst 20 0x2f ?
+  sub field h 1
+  shl field field 14
+  sub v w 1
+  add field field v
+  bytes.write dst 21 u32le field ?
+  set i 0
+copy:
+  add at i 1
+  bytes.load v src at ?
+  add at i 25
+  bytes.store dst at v ?
+  add i i 1
+  lt i n -> copy padding
+padding:
+  eq pad 0 -> done zero
+zero:
+  sub at total 1
+  bytes.store dst at 0 ?
+done:
+  set written total
+  return ok
+end
+
+proc vp8_alpha_restore in src:bytes dst:mutbytes w:word h:word method:word filter:word written?:word ok = written err =
+  locals n:word cap:word size:word required:word at:word x:word y:word offset:word val:word p:word left:word top:word corner:word max:word
+  mul n w h
+  le method 1 ?
+  le filter 3 ?
+  bytes.len cap dst
+  le n cap ?
+  bytes.len size src
+  shl required n 2
+  select.eq required method 0 n required
+  eq required size ?
+  set max 255
+  set y 0
+  set at 0
+row:
+  lt y h -> column done
+column:
+  set x 0
+pixel:
+  lt x w -> source advance
+source:
+  eq method 0 -> plain green
+plain:
+  bytes.load val src at ?
+  jump predictor
+green:
+  shl offset at 2
+  add offset offset 1
+  bytes.load val src offset ?
+predictor:
+  eq filter 0 -> write boundary
+boundary:
+  eq x 0 -> first_col other
+first_col:
+  eq y 0 -> write vertical
+other:
+  eq y 0 -> horizontal mode
+mode:
+  eq filter 1 -> horizontal not_horizontal
+not_horizontal:
+  eq filter 2 -> vertical gradient
+gradient:
+  sub offset at 1
+  bytes.load left dst offset ?
+  sub offset at w
+  bytes.load top dst offset ?
+  sub offset offset 1
+  bytes.load corner dst offset ?
+  add p left top
+  sub p p corner
+  call vp8_clip p max ?
+  jump add
+horizontal:
+  sub offset at 1
+  bytes.load p dst offset ?
+  jump add
+vertical:
+  sub offset at w
+  bytes.load p dst offset ?
+add:
+  add val val p
+  and val val 255
+write:
+  bytes.store dst at val ?
+  add x x 1
+  add at at 1
+  jump pixel
+advance:
+  add y y 1
+  jump row
+done:
+  set written at
+  return ok
+end

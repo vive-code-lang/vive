@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../size_field.vive
+
+# The registered MOV demuxer passes its real native unsigned-int array.
+# FFmpeg owns the allocation. This single call fills all entries and adds their
+# byte sizes to the track total, with the same signed-64 upper bound.
+proc mov_unpack_sizes in src:bytes dst:mutbytes count:word bits:word big:word previous:word total?:word ok = total err =
+  locals i:word zero:word at:word value?:word sum:word room:word
+  set i 0
+  set zero 0
+  set sum previous
+loop:
+  eq i count -> done sample
+sample:
+  call mov_size_field src zero i bits value ?
+  sub room 0x7fffffffffffffff value
+  le sum room ?
+  add sum sum value
+  shl at i 2
+  eq big 0 -> little other
+little:
+  bytes.write dst at u32le value ?
+  jump next
+other:
+  bytes.write dst at u32be value ?
+next:
+  drop value
+  add i i 1
+  jump loop
+done:
+  set total sum
+  return ok
+end

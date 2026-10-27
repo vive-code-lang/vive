@@ -1,11 +1,9 @@
 """Compare real SDL playback with independent samples and the pinned FFplay executable."""
 import argparse
-import ctypes as ct
 import json
 import os
 from pathlib import Path
 import re
-import select
 import struct
 import subprocess
 import sys
@@ -206,7 +204,8 @@ def main():
             HERE/'clock_check.c',*clocks,'-o',direct],check=True)
         clock_run=subprocess.run([direct],capture_output=True,check=True);clean(clock_run.stderr)
         from control_check import refusals,live_pipe,event_controls,flac_seeks,stalled_writer,public_clocks
-        report=dict(stock_revision=STOCK_REV,stock_banner=banner,SDL_version='2.32.10',SDL_revision=SDL_REV,
+        version=subprocess.check_output([ARGS.vive,'-version'],env=shim_env(ARGS.sdl_prefix),text=True).strip()
+        report=dict(player_version=version,stock_revision=STOCK_REV,stock_banner=banner,SDL_version='2.32.10',SDL_revision=SDL_REV,
                     source_input='authored integer PCM, original WAV wrappers and actual stock FLAC encoding',
                     callback_capture='same real SDL dummy callback before audio-backend delivery',audio=rows,
                     clock_abi=clock_run.stdout.decode().strip(),public_clocks=public_clocks(ARGS,work),sanitized_checked_player=ARGS.sanitize,
@@ -215,7 +214,11 @@ def main():
                     stalled_audio_quit=stalled_writer(ARGS,work),physical_audio_device_exercised=False)
         if ARGS.video:
             from video_check import video_checks,video_refusals
-            report['video']=video_checks(ARGS,work)
+            checked='checked planar RGB' in version
+            report['video']=video_checks(ARGS,work,extended=checked)
+            if checked:
+                from color_check import checked_color
+                report['color_route']=checked_color(ARGS,work)
             report['video_refusals']=video_refusals(ARGS,work)
             report['stalled_video_quit']=stalled_writer(ARGS,work,video=True)
             report['physical_display_exercised']=False

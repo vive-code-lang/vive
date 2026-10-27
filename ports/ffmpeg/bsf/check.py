@@ -22,11 +22,11 @@ def output(*command, data=None):
     return subprocess.run(command, capture_output=True, check=True).stdout
 
 
-def client(build, work, *, refuse=None, instrumentation=(), replacements=()):
+def client(build, work, *, refuse=None, instrumentation=(), replacements=(), fixture="probe.c"):
     line = client_link(build)
     pos = line.index("ffprobe_g")
     exe = work / (build.name + "-" + (refuse or ("san" if instrumentation else "api")))
-    inputs = [exe, "-std=c11", "-I", build, "-I", (build / "src").resolve(), "-I", HERE, HERE / "probe.c", *replacements]
+    inputs = [exe, "-std=c11", "-I", build, "-I", (build / "src").resolve(), "-I", HERE, HERE / fixture, *replacements]
     if instrumentation:
         inputs += ["-DCHECK_DIRECT_BOUNDS", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", *instrumentation]
     if refuse:
@@ -46,7 +46,7 @@ def checked_objects(build, work, runtime, cc):
         objs.append(obj)
     # Instrument the same registered callbacks and physical AVPacket leaves as the checked procedures.
     src = (build / "src").resolve()
-    for name in ("bsf", "bsf/chomp", "bsf/dump_extradata"):
+    for name in ("bsf", "bsf/chomp", "bsf/dump_extradata", "bsf/movsub", "bsf/aac_adtstoasc"):
         obj = work / (name.replace("/", "_") + "-ff.o")
         subprocess.run([cc, "-std=c17", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                         "-I", HERE, "-I", build, "-I", src, "-I", src / "libavcodec", "-I", src / "compat/stdbit",

@@ -1,0 +1,314 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_revision": "1162154bc891b13998faf14e6df19abe87513bf7",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "versions": {
+    "stock": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=/usr/bin/clang"
+    ],
+    "vive": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=/usr/bin/clang --enable-libvive-transpose --extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose --extra-ldflags=-L/tmp/terra-transpose-0cd76e85/maintained116-candidate/link"
+    ]
+  },
+  "client_link_argv": {
+    "stock": [
+      "/usr/bin/clang",
+      "-Llibavcodec",
+      "-Llibavdevice",
+      "-Llibavfilter",
+      "-Llibavformat",
+      "-Llibavutil",
+      "-Llibswscale",
+      "-Llibswresample",
+      "-Wl,--as-needed",
+      "-Wl,-z,noexecstack",
+      "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+      "-Qunused-arguments",
+      "-o",
+      "$CLIENTS/stock",
+      "-std=c11",
+      "-O3",
+      "-I",
+      "$STOCK_BUILD",
+      "-I",
+      "/tmp/terra-transpose-0cd76e85/baseline536-stock/src-stock",
+      "$VIVE_ROOT/ports/ffmpeg/transpose/bench.c",
+      "-lavdevice",
+      "-lavfilter",
+      "-lavformat",
+      "-lavcodec",
+      "-lswresample",
+      "-lswscale",
+      "-lavutil",
+      "-lm",
+      "-latomic",
+      "-pthread",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-pthread",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-pthread"
+    ],
+    "vive": [
+      "/usr/bin/clang",
+      "-Llibavcodec",
+      "-Llibavdevice",
+      "-Llibavfilter",
+      "-Llibavformat",
+      "-Llibavutil",
+      "-Llibswscale",
+      "-Llibswresample",
+      "-L/tmp/terra-transpose-0cd76e85/maintained116-candidate/link",
+      "-Wl,--as-needed",
+      "-Wl,-z,noexecstack",
+      "-Wl,-rpath-link=:libswresample:libswscale:libavfilter:libavdevice:libavformat:libavcodec:libavutil",
+      "-Qunused-arguments",
+      "-o",
+      "$CLIENTS/vive",
+      "-std=c11",
+      "-O3",
+      "-I",
+      "$CANDIDATE_BUILD",
+      "-I",
+      "/tmp/terra-transpose-0cd76e85/maintained116-candidate/src-vive",
+      "$VIVE_ROOT/ports/ffmpeg/transpose/bench.c",
+      "-lavdevice",
+      "-lavfilter",
+      "-lavformat",
+      "-lavcodec",
+      "-lswresample",
+      "-lswscale",
+      "-lavutil",
+      "-lm",
+      "-latomic",
+      "-pthread",
+      "-lvive_transpose",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-pthread",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-lm",
+      "-latomic",
+      "-pthread"
+    ]
+  },
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "logical_cpus": 96,
+  "os_cpu_affinity": [
+    68
+  ],
+  "graph_threads": 1,
+  "start_utc": "2026-10-26T22:30:41.559673+00:00",
+  "finish_utc": "2026-10-26T22:30:48.033902+00:00",
+  "load_before": [
+    19.037109375,
+    15.38134765625,
+    12.78759765625
+  ],
+  "load_after": [
+    18.95068359375,
+    15.484375,
+    12.84912109375
+  ],
+  "candidate_only_config": [
+    "--enable-libvive-transpose",
+    "--extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose",
+    "--extra-ldflags=-L/tmp/terra-transpose-0cd76e85/maintained116-candidate/link"
+  ],
+  "seed": 23908,
+  "blocks": 12,
+  "target_pixels_per_sample": 4000000,
+  "raw_rows": 288,
+  "cases": [
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.05449407971014493,
+      "vive_ms_frame": 0.04273117391304347,
+      "vive_over_stock": 0.7700886034293121,
+      "ratio_iqr": [
+        0.7478103351049016,
+        0.7842678519852432
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.054478891304347826,
+      "vive_ms_frame": 0.04350735507246377,
+      "vive_over_stock": 0.7925011509651447,
+      "ratio_iqr": [
+        0.7884272244517809,
+        0.8034956839678735
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.8291703,
+      "vive_ms_frame": 0.7366562,
+      "vive_over_stock": 0.885586579491434,
+      "ratio_iqr": [
+        0.8787781539081724,
+        0.8904028898735775
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.8257733,
+      "vive_ms_frame": 0.7875091,
+      "vive_over_stock": 0.9512994312202914,
+      "ratio_iqr": [
+        0.9352569268654125,
+        0.9692738018873666
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.03306487681159421,
+      "vive_ms_frame": 0.03147589855072464,
+      "vive_over_stock": 0.9476260584126965,
+      "ratio_iqr": [
+        0.8883730960711372,
+        0.9571503184148188
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.033046326086956526,
+      "vive_ms_frame": 0.0319069347826087,
+      "vive_over_stock": 0.9673079989712896,
+      "ratio_iqr": [
+        0.9510888265156838,
+        0.9948569532944254
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.6291514,
+      "vive_ms_frame": 0.7667898000000001,
+      "vive_over_stock": 1.2117750660788262,
+      "ratio_iqr": [
+        1.2024801942971908,
+        1.2604767590916155
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.6347421999999999,
+      "vive_ms_frame": 0.7711975999999999,
+      "vive_over_stock": 1.2214842199132852,
+      "ratio_iqr": [
+        1.2067117181133091,
+        1.2553133625805262
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.03649835507246377,
+      "vive_ms_frame": 0.02456071739130435,
+      "vive_over_stock": 0.6662254486050985,
+      "ratio_iqr": [
+        0.6506691582473957,
+        0.6900667805473493
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.03695222463768116,
+      "vive_ms_frame": 0.025219166666666664,
+      "vive_over_stock": 0.6861878835777462,
+      "ratio_iqr": [
+        0.669912976551971,
+        0.7094137442855101
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.260093,
+      "vive_ms_frame": 0.37602290000000005,
+      "vive_over_stock": 1.4483584937562382,
+      "ratio_iqr": [
+        1.410319342111352,
+        1.4664559011046334
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.2616328,
+      "vive_ms_frame": 0.3967275,
+      "vive_over_stock": 1.5271479588414996,
+      "ratio_iqr": [
+        1.515849760340011,
+        1.5670168774894173
+      ]
+    }
+  ],
+  "timed_work": "CLOCK_MONOTONIC over alternating two preallocated input AVFrames. Each operation adds with KEEP_REF to buffer, pulls a frame from buffersink through registered transpose and unreferences the output. Input creation, graph setup and two full-frame oracle checks on both sides of an interval are outside the timer."
+}

@@ -1,0 +1,199 @@
+import storage
+import weights.vive
+import planar_color.vive
+
+# A 256th-of-sample source position includes a half sample from the ideal edge.
+# FFmpeg defaults an unspecified location to centered in both dimensions.
+proc sws_chroma_position in location:word sub:word horizontal:word position?:word ok = position err =
+  eq sub 0 -> identity choose
+identity: set position 128
+  return ok
+choose: eq horizontal 0 -> vertical h
+h: eq location 1 -> low top_left
+top_left: eq location 3 -> low bottom_left
+bottom_left: eq location 5 -> low identity
+vertical: eq location 3 -> low top
+top: eq location 4 -> low bottom
+bottom: le 5 location -> high identity
+low: set position 64
+  return ok
+high: set position 192
+  return ok
+end
+
+# Keep U and V together in one word, with the signed 15-bit intermediate
+# used by stock's horizontal pass. Zero border taps need no source access.
+private proc chroma_horizontal in u:bytes v:bytes mid:owner plan:owner ch:word dw:word u0:word v0:word us:word vs:word pitch:word taps:word ok = err =
+  locals x:word y:word ru:word rv:word base:word first:word j:word c:word cell:word pos:word a:word b:word su:word sv:word idx:word
+  set idx 0
+  set y 0
+row: lt y ch else done
+  mul ru y us
+  add ru ru u0
+  mul rv y vs
+  add rv rv v0
+  set x 0
+pixel: lt x dw else next_row
+  mul base x pitch
+  owner.load first plan base ?
+  add cell base 1
+  set j 0
+  set su 0
+  set sv 0
+tap: lt j taps else write
+  owner.load c plan cell ?
+  eq c 0 -> advance sample
+sample:
+  add pos first j
+  add a pos ru
+  bytes.load a u a ?
+  add b pos rv
+  bytes.load b v b ?
+  mul a a c
+  add su su a
+  mul b b c
+  add sv sv b
+advance:
+  add j j 1
+  add cell cell 1
+  jump tap
+write:
+  sar su su 7 64
+  sar sv sv 7 64
+  lt su 0x8000000000000000 else cap_v
+  select.le su su 32767 su 32767
+cap_v: lt sv 0x8000000000000000 else store
+  select.le sv sv 32767 sv 32767
+store:
+  and su su 65535
+  and sv sv 65535
+  shl sv sv 16
+  add a su sv
+  owner.store mid idx a ?
+  add idx idx 1
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+private proc chroma_vertical in yplane:bytes dst:mutbytes mid:owner plan:owner layout:word kind:word width:word height:word cw:word y0:word d0:word ys:word ds:word pitch:word taps:word bpp:word cy:word rv:word bu:word gu:word gv:word off:word ok = err =
+  locals x:word y:word yr:word dr:word base:word first:word cell:word j:word c:word pos:word col:word both:word a:word b:word su:word sv:word luma:word rgb:word bias:word
+  set y 0
+row: lt y height else done
+  mul yr y ys
+  add yr yr y0
+  mul dr y ds
+  add dr dr d0
+  mul base y pitch
+  owner.load first plan base ?
+  # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
+  select.le bias taps 2 0 512
+  eq taps 2 else start
+  add cell base 2
+  owner.load c plan cell ?
+  le c 4096 else general
+  add cell base 1
+  owner.load a plan cell ?
+  add a a c
+  eq a 4096 else general
+  jump start
+general: set bias 512
+start: set x 0
+pixel: lt x width else next_row
+  shr col x 1
+  select.eq col kind 2 x col
+  set su 0
+  set sv 0
+  set j 0
+  add cell base 1
+tap: lt j taps else color
+  owner.load c plan cell ?
+  eq c 0 -> advance sample
+sample:
+  add pos first j
+  mul pos pos cw
+  add pos pos col
+  owner.load both mid pos ?
+  sext a both 16
+  shr b both 16
+  sext b b 16
+  mul a a c
+  add su su a
+  mul b b c
+  add sv sv b
+advance:
+  add j j 1
+  add cell cell 1
+  jump tap
+color:
+  add pos yr x
+  bytes.load luma yplane pos ?
+  eq kind 2 -> full lookup
+full:
+  shl luma luma 9
+  sub su su 67108864
+  sub sv sv 67108864
+  add su su bias
+  add sv sv bias
+  sar su su 10 64
+  sar sv sv 10 64
+  jump output
+lookup:
+  add su su 262144
+  add sv sv 262144
+  sar su su 19 64
+  sar sv sv 19 64
+output:
+  call sws_yuv_rgb kind luma su sv cy rv bu gu gv off rgb ?
+  mul pos x bpp
+  add pos pos dr
+  call sws_rgb_write dst layout pos rgb ?
+  drop rgb
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+# The inverse matrix and chroma siting are independent. Each axis carries
+# its physical source phase, including a shifted axis with equal dimensions.
+proc sws_chroma_rgb in y:bytes u:bytes v:bytes dst:mutbytes layout:word matrix:word range:word location:word sub:word w:word h:word cw:word ch:word y0:word u0:word v0:word d0:word ys:word us:word vs:word ds:word bpp:word ok = err =
+  locals dw:word kind:word hs:word vsamp:word direction:word xp:word yp:word xs:word vstep:word phase:word mode:word unit:word n:word px:word nx:word py:word ny:word cy:word rv:word bu:word gu:word gv:word off:word xplan:owner yplan:owner mid:owner
+  and n w 1
+  select.eq dw n 0 cw w
+  select.eq kind n 0 0 2
+  select.eq kind sub 2 2 kind
+  select.eq hs sub 2 0 1
+  select.eq vsamp sub 0 1 0
+  set direction 1
+  call sws_chroma_position location hs direction xp ?
+  set direction 0
+  call sws_chroma_position location vsamp direction yp ?
+  call sws_resize_step cw dw xs ?
+  call sws_resize_step ch h vstep ?
+  call sws_yuv_matrix matrix range kind cy rv bu gu gv off ?
+  set mode 2
+  set unit 16384
+  shl phase xp 9
+  sub phase xs phase
+  call sws_axis_phase cw dw xs mode unit phase xplan px nx ?
+  set unit 4096
+  shl phase yp 9
+  sub phase vstep phase
+  call sws_axis_phase ch h vstep mode unit phase yplan py ny else drop_x
+  mul n ch dw
+  owner.new mid n else drop_y
+  call chroma_horizontal u v mid xplan ch dw u0 v0 us vs px nx else drop_mid
+  call chroma_vertical y dst mid yplan layout kind w h dw y0 d0 ys ds py ny bpp cy rv bu gu gv off else drop_mid
+  drop mid
+  drop yplan
+  drop xplan
+  return ok
+drop_mid: drop mid
+drop_y: drop yplan
+drop_x: drop xplan
+  return err
+end

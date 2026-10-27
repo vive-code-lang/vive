@@ -1,0 +1,717 @@
+{
+  "ffmpeg": "8.1.1",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "host": "Linux x86_64",
+  "callback": "ff_opus_codec.packet",
+  "candidate_imports": [
+    "vive_ogg_opus_ident",
+    "vive_ogg_opus_header",
+    "vive_ogg_opus_kind",
+    "vive_ogg_opus_anchor",
+    "vive_ogg_opus_clock"
+  ],
+  "stock_imports": [],
+  "oggparseopus_instrumentation": {
+    "stock": {
+      "asan": true,
+      "ubsan": true
+    },
+    "checked": {
+      "asan": true,
+      "ubsan": true
+    }
+  },
+  "mutated_pre_skip": null,
+  "cases": [
+    {
+      "case": "grouped-terminal",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "first_pts": -120,
+      "skip": 120,
+      "discard": 599,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 17762,
+      "pcm_exit": 0
+    },
+    {
+      "case": "grouped-terminal",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "first_pts": -120,
+      "skip": 120,
+      "discard": 599,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 17762,
+      "pcm_exit": 0
+    },
+    {
+      "case": "one-per-page",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "seek_pts": [
+        2760,
+        3720,
+        4680,
+        840,
+        1800
+      ],
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "one-per-page",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "continued-lookahead",
+      "transport": "file",
+      "packets": 4,
+      "probe_exit": 0,
+      "copy_bytes": 1604,
+      "copy_exit": 0,
+      "pcm_bytes": 13524,
+      "pcm_exit": 0
+    },
+    {
+      "case": "continued-lookahead",
+      "transport": "pipe",
+      "packets": 4,
+      "probe_exit": 0,
+      "copy_bytes": 1604,
+      "copy_exit": 0,
+      "pcm_bytes": 13524,
+      "pcm_exit": 0
+    },
+    {
+      "case": "offset-origin",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "offset-origin",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "short-anchor",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "short-anchor",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "backward-granule",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "backward-granule",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "no-stamp",
+      "transport": "file",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "no-stamp",
+      "transport": "pipe",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "huge-granule",
+      "transport": "file",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 401,
+      "copy_exit": 0
+    },
+    {
+      "case": "huge-granule",
+      "transport": "pipe",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 401,
+      "copy_exit": 0
+    },
+    {
+      "case": "full-trim",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 1680,
+      "pcm_exit": 0
+    },
+    {
+      "case": "full-trim",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 1680,
+      "pcm_exit": 0
+    },
+    {
+      "case": "long-first-terminal",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 18960,
+      "pcm_exit": 0
+    },
+    {
+      "case": "long-first-terminal",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 18960,
+      "pcm_exit": 0
+    },
+    {
+      "case": "crc-hole",
+      "transport": "file",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 3609,
+      "copy_exit": 0
+    },
+    {
+      "case": "crc-hole",
+      "transport": "pipe",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 3609,
+      "copy_exit": 0
+    },
+    {
+      "case": "truncated-page",
+      "transport": "file",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 3609,
+      "copy_exit": 0
+    },
+    {
+      "case": "truncated-page",
+      "transport": "pipe",
+      "packets": 9,
+      "probe_exit": 0,
+      "copy_bytes": 3609,
+      "copy_exit": 0
+    },
+    {
+      "case": "resync",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "resync",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "continued-comment",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "continued-comment",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "zero-packet",
+      "transport": "file",
+      "packets": 0,
+      "probe_exit": 0,
+      "copy_bytes": 0,
+      "copy_exit": 0
+    },
+    {
+      "case": "zero-packet",
+      "transport": "pipe",
+      "packets": 0,
+      "probe_exit": 0,
+      "copy_bytes": 0,
+      "copy_exit": 0
+    },
+    {
+      "case": "truncated-count",
+      "transport": "file",
+      "packets": 0,
+      "probe_exit": 0,
+      "copy_bytes": 0,
+      "copy_exit": 0
+    },
+    {
+      "case": "truncated-count",
+      "transport": "pipe",
+      "packets": 0,
+      "probe_exit": 0,
+      "copy_bytes": 0,
+      "copy_exit": 0
+    },
+    {
+      "case": "invalid-padding",
+      "transport": "file",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 4,
+      "copy_exit": 0
+    },
+    {
+      "case": "invalid-padding",
+      "transport": "pipe",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 4,
+      "copy_exit": 0
+    },
+    {
+      "case": "zero-frames",
+      "transport": "file",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 2,
+      "copy_exit": 0
+    },
+    {
+      "case": "zero-frames",
+      "transport": "pipe",
+      "packets": 1,
+      "probe_exit": 0,
+      "copy_bytes": 2,
+      "copy_exit": 0
+    },
+    {
+      "case": "corrupt-first-toc",
+      "transport": "file",
+      "packets": 3,
+      "probe_exit": 0,
+      "copy_bytes": 803,
+      "copy_exit": 0
+    },
+    {
+      "case": "corrupt-first-toc",
+      "transport": "pipe",
+      "packets": 3,
+      "probe_exit": 0,
+      "copy_bytes": 803,
+      "copy_exit": 0
+    },
+    {
+      "case": "corrupt-lookahead-toc",
+      "transport": "file",
+      "packets": 4,
+      "probe_exit": 0,
+      "copy_bytes": 1204,
+      "copy_exit": 0
+    },
+    {
+      "case": "corrupt-lookahead-toc",
+      "transport": "pipe",
+      "packets": 4,
+      "probe_exit": 0,
+      "copy_bytes": 1204,
+      "copy_exit": 0
+    },
+    {
+      "case": "future-minor-header",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "future-minor-header",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "unsupported-major-header",
+      "transport": "file",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "unsupported-major-header",
+      "transport": "pipe",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "empty-tags",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "empty-tags",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0
+    },
+    {
+      "case": "wrong-header",
+      "transport": "file",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "wrong-header",
+      "transport": "pipe",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "short-tags",
+      "transport": "file",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "short-tags",
+      "transport": "pipe",
+      "packets": 0,
+      "probe_exit": 1,
+      "copy_bytes": 0,
+      "copy_exit": 183
+    },
+    {
+      "case": "in-band-headers",
+      "transport": "file",
+      "packets": 4,
+      "probe_exit": 0,
+      "side_data": [
+        "Skip Samples",
+        "Skip Samples",
+        "Strings Metadata",
+        "Skip Samples"
+      ],
+      "copy_bytes": 1604,
+      "copy_exit": 0,
+      "pcm_bytes": 13044,
+      "pcm_exit": 0
+    },
+    {
+      "case": "in-band-headers",
+      "transport": "pipe",
+      "packets": 4,
+      "probe_exit": 0,
+      "side_data": [
+        "Skip Samples",
+        "Skip Samples",
+        "Strings Metadata",
+        "Skip Samples"
+      ],
+      "copy_bytes": 1604,
+      "copy_exit": 0,
+      "pcm_bytes": 13044,
+      "pcm_exit": 0
+    },
+    {
+      "case": "multiple-serials",
+      "transport": "file",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "multiple-serials",
+      "transport": "pipe",
+      "packets": 10,
+      "probe_exit": 0,
+      "copy_bytes": 4010,
+      "copy_exit": 0,
+      "pcm_bytes": 36476,
+      "pcm_exit": 0
+    },
+    {
+      "case": "transferred-control",
+      "transport": "file",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-control",
+      "transport": "pipe",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-crc_hole",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2005,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-crc_hole",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2005,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_gp_absent",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_gp_absent",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_terminal_enlarged",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_terminal_enlarged",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_terminal_short",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-first_terminal_short",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-fully_trimmed",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-fully_trimmed",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-group",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-group",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 1205,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-initial_short",
+      "transport": "file",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-initial_short",
+      "transport": "pipe",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-leading",
+      "transport": "file",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-leading",
+      "transport": "pipe",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-negative_regression",
+      "transport": "file",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-negative_regression",
+      "transport": "pipe",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-offset",
+      "transport": "file",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-offset",
+      "transport": "pipe",
+      "packets": 6,
+      "probe_exit": 0,
+      "copy_bytes": 2406,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-truncated_tail",
+      "transport": "file",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2005,
+      "copy_exit": 0
+    },
+    {
+      "case": "transferred-truncated_tail",
+      "transport": "pipe",
+      "packets": 5,
+      "probe_exit": 0,
+      "copy_bytes": 2005,
+      "copy_exit": 0
+    }
+  ],
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7"
+}

@@ -1,0 +1,83 @@
+import storage
+
+# Frame header shared by raw VP8 and container packet readers. The higher two
+# dimension bits are display scale hints; stored YUV geometry is the low 14.
+proc vp8_header in src:bytes key?:word version?:word display?:word width?:word height?:word control?:word size?:word ok = key version display width height control size err =
+  locals cap:word tag:word type:word ver:word show:word part:word at:word w:word h:word n:word sync:word
+  bytes.len cap src
+  bytes.read tag src 0 u24le ?
+  and type tag 1
+  shr ver tag 1
+  and ver ver 7
+  le ver 3 ?
+  shr show tag 4
+  and show show 1
+  shr part tag 5
+  lt 0 part ?
+  eq type 0 -> intra inter
+intra:
+  bytes.read sync src 3 u24be ?
+  eq sync 0x9d012a ?
+  bytes.read w src 6 u16le ?
+  and w w 0x3fff
+  bytes.read h src 8 u16le ?
+  and h h 0x3fff
+  lt 0 w ?
+  lt 0 h ?
+  set at 10
+  jump extent
+inter:
+  set w 0
+  set h 0
+  set at 3
+extent:
+  add n at part
+  lt n cap ?
+  xor key type 1
+  set version ver
+  set display show
+  set width w
+  set height h
+  set control at
+  set size part
+  return ok
+end
+
+# The first N-1 token partition lengths precede all token partitions.
+# Emit N [offset,size] records in little-endian u32 fields.
+proc vp8_partitions in src:bytes dst:mutbytes start:word count:word wrote?:word ok = wrote err =
+  locals cap:word i:word at:word left:word data:word size:word out:word n:word
+  bytes.len cap src
+  lt 0 count ?
+  le count 8 ?
+  sub n count 1
+  and i n count
+  eq i 0 ?
+  mul n n 3
+  add data start n
+  le data cap ?
+  set at start
+  set i 0
+  set out 0
+next:
+  sub left cap data
+  add i i 1
+  eq i count -> last explicit
+explicit:
+  bytes.read size src at u24le ?
+  le size left ?
+  add at at 3
+  jump write
+last:
+  set size left
+write:
+  bytes.write dst out u32le data ?
+  add out out 4
+  bytes.write dst out u32le size ?
+  add out out 4
+  add data data size
+  lt i count -> next done
+done:
+  set wrote out
+  return ok
+end

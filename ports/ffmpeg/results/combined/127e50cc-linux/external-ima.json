@@ -1,0 +1,27 @@
+{
+  "test": "fate-adpcm-ima_wav-stereo",
+  "sample": "qt-surge-suite/surge-2-16-L-ms11.mov",
+  "sample_bytes": 587635,
+  "results": {
+    "checked": {
+      "stock": {
+        "make_status": 0,
+        "fate_report": "adpcm-ima_wav-stereo:0::"
+      },
+      "vive": {
+        "make_status": 0,
+        "fate_report": "adpcm-ima_wav-stereo:0::"
+      }
+    },
+    "builtin": {
+      "stock": {
+        "make_status": 0,
+        "fate_report": "adpcm-ima_wav-stereo:0::"
+      },
+      "vive": {
+        "make_status": 0,
+        "fate_report": "adpcm-ima_wav-stereo:0::"
+      }
+    }
+  }
+}

@@ -1,0 +1,182 @@
+import control.vive
+
+# Nine-node intra 4x4 decision tree; high bit marks a mode leaf.
+private table vp8_btree u8
+  128 1 129 2 130 3 4 6 131 5 132 133 134 7 135 8 136 137
+end
+
+private proc vp8_block_mode in src:bytes state:word top:word left:word mode?:word ok = mode err =
+  locals node:word pos:word base:word p:word bit:word
+  mul base top 10
+  add base base left
+  mul base base 9
+  set node 0
+branch:
+  add p base node
+  call vp8_intra4_probs p ?
+  call vp8_bit src state p bit ?
+  shl pos node 1
+  add pos pos bit
+  call vp8_btree pos ?
+  drop bit
+  set node pos
+  lt node 128 -> branch leaf
+leaf:
+  sub mode node 128
+  return ok
+end
+
+proc vp8_key_modes in src:bytes cfg:bytes modes:mutbytes start:word cols:word rows:word next?:word ok = next err =
+  locals state:word mx:word my:word mb:word at:word v:word a:word b:word p:word mode:word uv:word k:word i:word x:word y:word neighbor:word t:word l:word offset:word
+  set state start
+  set mx 0
+  set my 0
+  set mb 0
+row:
+  lt my rows -> column done
+column:
+  lt mx cols -> block advance
+block:
+  shl at mb 5
+  add offset at 21
+  bytes.write modes offset u16le 0 ?
+  bytes.load v cfg 1 ?
+  eq v 0 -> zero_segment segment
+zero_segment:
+  set a 0
+  jump save_segment
+segment:
+  bytes.load p cfg 32 ?
+  call vp8_bit src state p a ?
+  add offset a 33
+  bytes.load p cfg offset ?
+  call vp8_bit src state p b ?
+  shl a a 1
+  add a a b
+  drop b
+save_segment:
+  bytes.store modes at a ?
+  drop a
+  bytes.load v cfg 7 ?
+  eq v 0 -> no_skip skip
+no_skip:
+  set b 0
+  jump save_skip
+skip:
+  bytes.load p cfg 8 ?
+  call vp8_bit src state p b ?
+save_skip:
+  add offset at 1
+  bytes.store modes offset b ?
+  drop b
+  set p 145
+  call vp8_bit src state p a ?
+  eq a 0 -> small large
+small:
+  set mode 10
+  jump luma
+large:
+  set p 156
+  call vp8_bit src state p b ?
+  select.eq p b 0 163 128
+  drop a
+  call vp8_bit src state p a ?
+  eq b 0 -> dc_vert hor_tm
+dc_vert:
+  select.eq mode a 0 0 2
+  drop b
+  jump luma
+hor_tm:
+  select.eq mode a 0 3 1
+  drop b
+luma:
+  drop a
+  add offset at 2
+  bytes.store modes offset mode ?
+  set i 0
+subblock:
+  eq mode 10 -> neighbors uniform
+uniform:
+  set k mode
+  jump save_mode
+neighbors:
+  and x i 3
+  shr y i 2
+  eq y 0 -> top_mb above
+above:
+  add neighbor at i
+  bytes.load t modes neighbor ?
+  jump left_side
+top_mb:
+  eq my 0 -> top_default top_context
+top_default:
+  set t 0
+  jump left_side
+top_context:
+  shl neighbor cols 5
+  sub neighbor at neighbor
+  add neighbor neighbor 16
+  add neighbor neighbor x
+  bytes.load t modes neighbor ?
+left_side:
+  eq x 0 -> left_mb before
+before:
+  add neighbor at i
+  add neighbor neighbor 3
+  bytes.load l modes neighbor ?
+  jump decide
+left_mb:
+  eq mx 0 -> left_default left_context
+left_default:
+  set l 0
+  jump decide
+left_context:
+  sub neighbor at 32
+  add neighbor neighbor i
+  add neighbor neighbor 7
+  bytes.load l modes neighbor ?
+decide:
+  call vp8_block_mode src state t l k ?
+save_mode:
+  add offset at i
+  add offset offset 4
+  bytes.store modes offset k ?
+  drop k
+  add i i 1
+  lt i 16 -> subblock chroma
+chroma:
+  set p 142
+  call vp8_bit src state p a ?
+  eq a 0 -> uv_dc uv_other
+uv_dc:
+  set uv 0
+  jump save_uv
+uv_other:
+  set p 114
+  call vp8_bit src state p b ?
+  eq b 0 -> uv_vert uv_last
+uv_vert:
+  set uv 2
+  drop b
+  jump save_uv
+uv_last:
+  set p 183
+  drop b
+  call vp8_bit src state p b ?
+  select.eq uv b 0 3 1
+  drop b
+save_uv:
+  drop a
+  add offset at 3
+  bytes.store modes offset uv ?
+  add mx mx 1
+  add mb mb 1
+  jump column
+advance:
+  add my my 1
+  set mx 0
+  jump row
+done:
+  set next state
+  return ok
+end

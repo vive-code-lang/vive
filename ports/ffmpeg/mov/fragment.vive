@@ -1,0 +1,247 @@
+import tables.vive
+
+proc mov_tfhd in src:bytes default_duration:word default_size:word default_flags:word track?:word base_kind?:word base?:word duration?:word size?:word flags?:word ok = track base_kind base duration size flags err =
+  locals mask:word id:word pos:word mode:word off:word d:word n:word f:word bit:word v:word bytes:word
+  bytes.read mask src 0 u32be ?
+  and bit mask 0xfffcffc4
+  eq bit 0 ?
+  bytes.read id src 4 u32be ?
+  lt 0 id ?
+  set pos 8
+  set mode 0
+  set off 0
+  set d default_duration
+  set n default_size
+  set f default_flags
+  and bit mask 1
+  eq bit 0 -> moof explicit
+explicit:
+  bytes.read off src pos u64be ?
+  le off 0x7fffffffffffffff ?
+  add pos pos 8
+  set mode 1
+  jump description
+moof:
+  and bit mask 0x20000
+  eq bit 0 -> description relative
+relative:
+  set mode 2
+description:
+  and bit mask 2
+  eq bit 0 -> time desc
+desc:
+  bytes.read v src pos u32be ?
+  eq v 1 ?
+  add pos pos 4
+time:
+  and bit mask 8
+  eq bit 0 -> length read_duration
+read_duration:
+  bytes.read d src pos u32be ?
+  add pos pos 4
+length:
+  and bit mask 16
+  eq bit 0 -> sample_flags read_size
+read_size:
+  bytes.read n src pos u32be ?
+  add pos pos 4
+sample_flags:
+  and bit mask 32
+  eq bit 0 -> finish read_flags
+read_flags:
+  bytes.read f src pos u32be ?
+  add pos pos 4
+finish:
+  bytes.len bytes src
+  eq pos bytes ?
+  set track id
+  set base_kind mode
+  set base off
+  set duration d
+  set size n
+  set flags f
+  return ok
+end
+
+proc mov_tfdt in src:bytes base?:word ok = base err =
+  locals version:word value:word
+  bytes.read version src 0 u32be ?
+  eq version 0 -> narrow wide
+narrow:
+  bytes.read value src 4 u32be ?
+  jump done
+wide:
+  eq version 0x01000000 ?
+  bytes.read value src 4 u64be ?
+  le value 0x7fffffffffffffff ?
+done:
+  set base value
+  return ok
+end
+
+proc mov_trun in src:bytes mask?:word count?:word offset?:word first_flags?:word start?:word width?:word ok = mask count offset first_flags start width err =
+  locals f:word n:word delta:word first:word pos:word stride:word b:word num:word need:word available:word
+  bytes.read f src 0 u32be ?
+  and b f 0xfefff0fa
+  eq b 0 ?
+  bytes.read n src 4 u32be ?
+  set pos 8
+  set delta 0
+  set first 0
+  and b f 1
+  eq b 0 -> flags data_offset
+data_offset:
+  bytes.read delta src pos u32be ?
+  shl delta delta 32
+  sar delta delta 32 64
+  add pos pos 4
+flags:
+  and b f 4
+  eq b 0 -> shape initial_flags
+initial_flags:
+  and b f 0x400
+  eq b 0 ?
+  bytes.read first src pos u32be ?
+  add pos pos 4
+shape:
+  shr num f 8
+  and num num 15
+  set stride 0
+bits:
+  eq num 0 -> fit bit
+bit:
+  and b num 1
+  shl b b 2
+  add stride stride b
+  shr num num 1
+  jump bits
+fit:
+  mul need stride n
+  add need need pos
+  bytes.len available src
+  eq need available ?
+  set mask f
+  set count n
+  set offset delta
+  set first_flags first
+  set start pos
+  set width stride
+  return ok
+end
+
+proc mov_fragment_sample in src:bytes mask:word pos:word default_duration:word default_size:word default_flags:word duration?:word size?:word flags?:word cts?:word ok = duration size flags cts err =
+  locals at:word d:word n:word f:word t:word b:word
+  set at pos
+  set d default_duration
+  set n default_size
+  set f default_flags
+  set t 0
+  and b mask 0x100
+  eq b 0 -> length sd
+sd:
+  bytes.read d src at u32be ?
+  add at at 4
+length:
+  and b mask 0x200
+  eq b 0 -> status sz
+sz:
+  bytes.read n src at u32be ?
+  add at at 4
+status:
+  and b mask 0x400
+  eq b 0 -> composition fl
+fl:
+  bytes.read f src at u32be ?
+  add at at 4
+composition:
+  and b mask 0x800
+  eq b 0 -> done ct
+ct:
+  bytes.read t src at u32be ?
+  and b mask 0x01000000
+  eq b 0 -> done signed
+signed:
+  shl t t 32
+  sar t t 32 64
+done:
+  set duration d
+  set size n
+  set flags f
+  set cts t
+  return ok
+end
+
+proc mov_adts in dst:mutbytes hz_index:word channels:word payload:word written?:word ok = written err =
+  locals cap:word len:word b:word c:word
+  bytes.len cap dst
+  le 7 cap ?
+  le hz_index 12 ?
+  lt 0 channels ?
+  le channels 7 ?
+  le payload 8184 ?
+  add len payload 7
+  bytes.write dst 0 u16be 0xfff1 ?
+  shl b hz_index 2
+  add b b 0x40
+  shr c channels 2
+  add b b c
+  bytes.store dst 2 b ?
+  and b channels 3
+  shl b b 6
+  shr c len 11
+  add b b c
+  bytes.store dst 3 b ?
+  shr b len 3
+  and b b 255
+  bytes.store dst 4 b ?
+  and b len 7
+  shl b b 5
+  add b b 31
+  bytes.store dst 5 b ?
+  bytes.store dst 6 0xfc ?
+  set written 7
+  return ok
+end
+
+# trun data_offset is signed relative to a nonnegative file position.
+proc mov_data_offset in base:word delta:word result?:word ok = result err =
+  locals n:word
+  le base 0x7fffffffffffffff ?
+  lt delta 0x8000000000000000 -> forward back
+back:
+  sub n 0 delta
+  le n base ?
+  sub result base n
+  return ok
+forward:
+  sub n 0x7fffffffffffffff base
+  le delta n ?
+  add result base delta
+  return ok
+end
+
+# The next sample inherits these clocks and the position immediately after the
+# current compressed packet. A negative composition offset may precede tick 0.
+proc mov_fragment_step in position:word size:word dts:word duration:word cts:word flags:word next_pos?:word next_dts?:word pts?:word key?:word ok = next_pos next_dts pts key err =
+  locals room:word depend:word
+  lt 0 size ?
+  le size 0x7fffffff ?
+  sub room 0x7fffffffffffffff size
+  le position room ?
+  sub room 0x7fffffffffffffff duration
+  le dts room ?
+  lt cts 0x8000000000000000 -> positive finish
+positive:
+  sub room 0x7fffffffffffffff cts
+  le dts room ?
+finish:
+  add next_pos position size
+  add next_dts dts duration
+  add pts dts cts
+  and depend flags 0x1010000
+  eq depend 0 -> sync nonsync
+sync: set key 1
+  return ok
+nonsync: set key 0
+  return ok
+end

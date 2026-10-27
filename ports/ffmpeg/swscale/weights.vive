@@ -112,13 +112,12 @@ end
 
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
-private proc weight_raw in table:owner src:word dst:word step:word mode:word fs:word pitch:word i:word fone:word scale:word cutoff:word used?:word ok = used err =
+private proc weight_raw in table:owner src:word dst:word step:word mode:word fs:word pitch:word phase:word i:word fone:word scale:word cutoff:word used?:word ok = used err =
   locals base:word first:word center:word last:word j:word cell:word v:word diff:word coef:word lo:word tail:word alt:word accumulated:word unused:word maxpos:word
   mul base i pitch
   mul center i step
   shl center center 1
-  add center center step
-  sub center center 65536
+  add center center phase
   sub v fs 2
   shl v v 16
   sub first center v
@@ -270,19 +269,22 @@ quantize:
 done: return ok
 end
 
-private proc sws_weights in table:owner src:word dst:word step:word mode:word fs:word pitch:word one:word taps?:word ok = taps err =
+private proc sws_weights in table:owner src:word dst:word step:word mode:word fs:word pitch:word one:word phase:word taps?:word ok = taps err =
   locals i:word j:word ratio:word rem:word scale:word fone:word cutoff:word count:word largest:word base:word cell:word tmp:word work:owner
-  eq step 65536 -> point choose
+  eq step 65536 else choose
+  eq phase 0 -> point choose
 choose: eq mode 0 else filtered
 point: set i 0
 unit:
   lt i dst else unit_done
   mul base i pitch
   sub tmp src 1
-  shr j step 1
   mul cell i step
-  add cell cell j
-  shr cell cell 16
+  shl cell cell 1
+  add cell cell phase
+  add cell cell 65536
+  sar cell cell 17 64
+  select.lt cell cell 0x8000000000000000 cell 0
   select.le tmp cell tmp cell tmp
   owner.store table base tmp ?
   add cell base 1
@@ -310,7 +312,7 @@ raw:
   eq i 0 -> align previous
 previous:
   sub i i 1
-  call weight_raw table src dst step mode fs pitch i fone scale cutoff count ?
+  call weight_raw table src dst step mode fs pitch phase i fone scale cutoff count ?
   select.lt largest largest count count largest
   drop count
   jump raw
@@ -347,16 +349,23 @@ end
 
 # An axis owns its coefficient table. Allocation or construction refuses
 # before publishing either the table or its dimensions.
-proc sws_axis in src:word dst:word step:word mode:word unit:word plan?:owner pitch?:word taps?:word ok = plan pitch taps err =
+proc sws_axis_phase in src:word dst:word step:word mode:word unit:word phase:word plan?:owner pitch?:word taps?:word ok = plan pitch taps err =
   locals fs:word row:word count:word n:word working:owner
   call sws_weight_shape src dst step mode fs row ?
   mul n dst row
   owner.new working n ?
-  call sws_weights working src dst step mode fs row unit count else release
+  call sws_weights working src dst step mode fs row unit phase count else release
   move working plan
   set pitch row
   set taps count
   return ok
 release: drop working
   return err
+end
+# Centered pixel coordinates, used by the ordinary packed resize.
+proc sws_axis in src:word dst:word step:word mode:word unit:word plan?:owner pitch?:word taps?:word ok = plan pitch taps err =
+  locals phase:word
+  sub phase step 65536
+  call sws_axis_phase src dst step mode unit phase plan pitch taps ?
+  return ok
 end

@@ -128,3 +128,82 @@ failed: set status why
 done: set status 0
   return ok
 end
+
+# Apply each group in argument order. The option registry provides its flags
+# and primitive setter. A failed setter ends the group before the next write.
+private foreign trusted nounwind proc option_flags c ffcli_flags in host:word i:word flags?:word ok = flags err =
+private foreign trusted nounwind proc write_option c ffcli_write in host:word i:word why?:word ok = err = why
+private foreign trusted nounwind proc wrong_group c ffcli_wrong_group in host:word i:word why?:word ok = why err =
+
+proc ff_cli_apply in host:word count:word group:word status?:word ok = status err =
+  locals i:word flags?:word shared:word why?:word
+  set i 0
+next:
+  eq i count -> done entry
+entry:
+  eq group 0 -> write scope
+scope:
+  call option_flags host i flags ?
+  and shared group flags
+  drop flags
+  eq shared 0 -> refuse write
+write:
+  call write_option host i why else failed
+  add i i 1
+  jump next
+refuse:
+  call wrong_group host i status ?
+  return ok
+failed:
+  set status why
+  return ok
+done:
+  set status 0
+  return ok
+end
+
+# ffprobe and ffplay share a flat argv list. Their -- is permanent.
+private foreign trusted nounwind proc flat_head c ffcli_flat_head in host:word i:word a?:word b?:word c?:word ok = a b c err =
+private foreign trusted nounwind proc flat_option c ffcli_flat_option in host:word i:word used?:word why?:word ok = used err = why
+private foreign trusted nounwind proc flat_operand c ffcli_flat_operand in host:word i:word why?:word ok = err = why
+
+proc ff_cli_flat in host:word argc:word status?:word ok = status err =
+  locals i:word literal:word a?:word b?:word c?:word used?:word why?:word
+  set i 1
+  set literal 0
+next:
+  lt i argc -> scan finished
+scan:
+  call flat_head host i a b c ?
+  eq literal 1 -> operand classify
+classify:
+  eq a 45 -> dash operand
+dash:
+  eq b 0 -> operand double
+double:
+  eq b 45 -> marker option
+marker:
+  eq c 0 -> end_options option
+end_options:
+  set literal 1
+  jump advance
+option:
+  call flat_option host i used why else failed
+  add i i used
+  drop used
+  jump advance
+operand:
+  call flat_operand host i why else failed
+advance:
+  drop a
+  drop b
+  drop c
+  add i i 1
+  jump next
+failed:
+  set status why
+  return ok
+finished:
+  set status 0
+  return ok
+end

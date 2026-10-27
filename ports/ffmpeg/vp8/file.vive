@@ -1,0 +1,178 @@
+import ../webp/riff.vive
+import container.vive
+
+# A still WebP has one lossy VP8 chunk. In the extended form it can carry
+# a separate ALPH chunk before the VP8 picture, with an equal canvas size.
+proc vp8_webp_packet in src:bytes offset?:word count?:word alpha?:word alpha_count?:word ok = offset count alpha alpha_count err =
+  locals cap:word tag:word n:word pos:word kind:word size:word data:word next:word ext:word flags:word profile:word exif:word xmp:word ap:word an:word vp:word vn:word w:word h:word key:word ver:word show:word iw:word ih:word body:word first:word at:word v:word
+  bytes.len cap src
+  bytes.read tag src 0 u32be ?
+  eq tag 0x52494646 ?
+  bytes.read n src 4 u32le ?
+  add n n 8
+  eq n cap ?
+  bytes.read tag src 8 u32be ?
+  eq tag 0x57454250 ?
+  set pos 12
+  set ext 0
+  set flags 0
+  set profile 0
+  set exif 0
+  set xmp 0
+  set ap 0
+  set an 0
+  set vp 0
+  set vn 0
+  set w 0
+  set h 0
+chunk:
+  lt pos cap -> read finish
+read:
+  call webp_chunk src pos kind size data next ?
+  eq kind 0x56503858 -> extended image
+extended:
+  eq pos 12 ?
+  eq size 10 ?
+  bytes.load flags src data ?
+  and v flags 0xc3
+  eq v 0 ?
+  add at data 1
+  bytes.read v src at u24le ?
+  eq v 0 ?
+  add at data 4
+  bytes.read w src at u24le ?
+  add w w 1
+  add at data 7
+  bytes.read h src at u24le ?
+  add h h 1
+  set ext 1
+  jump advance
+image:
+  eq kind 0x56503820 -> picture alpha_chunk
+picture:
+  eq vp 0 ?
+  call vp8_header src[data,size] key ver show iw ih body first ?
+  eq key 1 ?
+  eq show 1 ?
+  set vp data
+  set vn size
+  eq ext 0 -> parsed canvas
+canvas:
+  eq iw w ?
+  eq ih h ?
+parsed:
+  drop key
+  drop ver
+  drop show
+  drop iw
+  drop ih
+  drop body
+  drop first
+  jump advance
+alpha_chunk:
+  eq kind 0x414c5048 -> alpha_body ancillary
+alpha_body:
+  eq vp 0 ?
+  eq ap 0 ?
+  lt 0 size ?
+  and v flags 16
+  eq v 16 ?
+  set ap data
+  set an size
+  jump advance
+ancillary:
+  eq kind 0x49434350 -> icc meta
+icc:
+  eq vp 0 ?
+  eq profile 0 ?
+  set profile 32
+  jump advance
+meta:
+  eq kind 0x45584946 -> exif_chunk more
+exif_chunk:
+  eq exif 0 ?
+  set exif 8
+  jump advance
+more:
+  eq kind 0x584d5020 -> xmp_chunk unsupported
+xmp_chunk:
+  eq xmp 0 ?
+  set xmp 4
+  jump advance
+unsupported:
+  eq kind 0x414e494d -> invalid anim_frame
+anim_frame:
+  eq kind 0x414e4d46 -> invalid lossless
+lossless:
+  eq kind 0x5650384c -> invalid advance
+advance:
+  set pos next
+  drop kind
+  drop size
+  drop data
+  drop next
+  jump chunk
+finish:
+  lt 0 vp ?
+  and v flags 44
+  add profile profile exif
+  add profile profile xmp
+  eq profile v ?
+  and v flags 16
+  select.eq tag ap 0 0 16
+  eq tag v ?
+  set offset vp
+  set count vn
+  set alpha ap
+  set alpha_count an
+  return ok
+invalid:
+  return err
+end
+
+# Copy a padded plane into its crop only after computing its full source and
+# destination requirements. The public host commits all three planes together.
+proc vp8_crop in src:bytes dst:mutbytes stride:word w:word h:word written?:word ok = written err =
+  locals cap:word size:word needed:word x:word y:word si:word di:word pixel:word left:word
+  lt 0 w ?
+  lt 0 h ?
+  le w stride ?
+  sub needed h 1
+  mul needed needed stride
+  add needed needed w
+  bytes.len cap src
+  le needed cap ?
+  mul size w h
+  bytes.len cap dst
+  le size cap ?
+  set y 0
+  set di 0
+row:
+  mul si y stride
+  set x 0
+copy:
+  sub left w x
+  le 8 left -> eight tail
+eight:
+  bytes.read pixel src si u64le ?
+  bytes.write dst di u64le pixel ?
+  add si si 8
+  add di di 8
+  add x x 8
+  jump copy
+tail:
+  eq x w -> advance byte
+byte:
+  bytes.load pixel src si ?
+  bytes.store dst di pixel ?
+  add si si 1
+  add di di 1
+  add x x 1
+  jump tail
+advance:
+  add y y 1
+  lt y h -> row done
+done:
+  set written size
+  return ok
+end

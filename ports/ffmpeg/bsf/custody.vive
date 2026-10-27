@@ -1,27 +1,45 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import storage
+import movsub.vive
 
-# Only this module can open these obligations. Each wraps one live AVPacket reference.
-resource BsfInput h:word
+# An inline slot releases its payload. A detached packet must also release its heap shell.
+record BsfInline
+record BsfHeap
+resource BsfPacket<Shell> h:word
+type BsfInput = BsfPacket<BsfInline>
+type BsfDetached = BsfPacket<BsfHeap>
 record BsfDataOnly
 record BsfPropsCopied
 resource BsfOutput<Phase> h:word
 type BsfAllocated = BsfOutput<BsfDataOnly>
 type BsfWithProperties = BsfOutput<BsfPropsCopied>
 
-private foreign trusted nounwind proc io_receive c vbsf_receive in kind:word h?:word why?:word ok = h err = why
+private foreign trusted nounwind proc io_receive c vbsf_receive_inline in kind:word h?:word size?:word why?:word ok = h size err = why
+private foreign trusted nounwind proc io_receive_heap c vbsf_receive_heap in h?:word size?:word why?:word ok h size err why
+private foreign trusted nounwind proc io_transform c vbsf_transform in h:word why?:word ok = err = why
 private foreign trusted nounwind proc io_chomp c vbsf_chomp in h:word why?:word ok = err = why
-private foreign trusted nounwind proc io_prefix c vbsf_prefix in h:word all:word prefix?:word size?:word why?:word ok = prefix size err = why
+private foreign trusted nounwind proc io_movtext c vbsf_movtext in h:word why?:word ok = err = why
+private foreign trusted nounwind proc io_prefix c vbsf_prefix in h:word frequency:word prefix?:word why?:word ok = prefix err = why
 private foreign trusted nounwind proc io_allocate c vbsf_allocate in h:word size:word allocated?:word why?:word ok = allocated err = why
 private foreign trusted nounwind proc io_props c vbsf_props in input:word out:word why?:word ok = err = why
 private foreign trusted nounwind proc io_fill c vbsf_fill in input:word out:word why?:word ok = err = why
+private foreign trusted nounwind proc io_text_fill c vbsf_text_fill in input:word out:word why?:word ok = err = why
 private foreign trusted nounwind proc io_forward c vbsf_forward in h:word ok = err =
 private foreign trusted nounwind proc io_unref_input c vbsf_unref_input in h:word ok = err =
+private foreign trusted nounwind proc io_free_input c vbsf_free_input in h:word ok = err =
 private foreign trusted nounwind proc io_unref_output c vbsf_unref_output in h:word ok = err =
 
-private proc acquire in kind:word input?:BsfInput why?:word ok = input err = why
+private proc acquire_inline in kind:word input?:BsfInput size?:word why?:word ok = input size err = why
   locals h:word
-  call io_receive kind h why else failed
+  call io_receive kind h size why else failed
+  pack input h
+  return ok
+failed: return err
+end
+
+private proc acquire_heap in input?:BsfDetached size?:word why?:word ok input size err why
+  locals h:word
+  call io_receive_heap h size why else failed
   pack input h
   return ok
 failed: return err
@@ -34,19 +52,33 @@ private proc release_input in input:BsfInput ok - err -
   return ok
 end
 
-private proc trim in input:BsfInput why?:word ok - err input why
+private proc free_input in packet:BsfDetached ok - err -
+  locals h:word
+  unpack packet h
+  call io_free_input h ?
+  return ok
+end
+
+private proc trim in input:BsfInput policy:word why?:word ok policy err = why
   locals h:word
   unpack input h
+  eq policy 0 -> chomp other
+other: eq policy 1 -> timed_text transform
+transform: call io_transform h why else retained
+  return ok
+chomp:
   call io_chomp h why else retained
+  return ok
+timed_text: call io_movtext h why else retained
   return ok
 retained: pack input h
   return err
 end
 
-private proc prefix_size in input:BsfInput all:word prefix?:word size?:word why?:word ok = prefix size err = why
+private proc prefix_size in input:BsfInput frequency:word prefix?:word why?:word ok = prefix err = why
   locals h:word
   unpack input h
-  call io_prefix h all prefix size why else retained
+  call io_prefix h frequency prefix why else retained
   pack input h
   return ok
 retained: pack input h
@@ -60,7 +92,7 @@ private proc forward in input:BsfInput ok - err -
   return ok
 end
 
-private proc allocate in input:BsfInput size:word out?:BsfAllocated why?:word ok = out err = why
+private proc allocate<Shell> in input:BsfPacket<Shell> size:word out?:BsfAllocated why?:word ok = out err = why
   locals h:word allocated:word
   unpack input h
   call io_allocate h size allocated why else retained
@@ -71,7 +103,7 @@ retained: pack input h
   return err
 end
 
-private proc copy_props in input:BsfInput out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
+private proc copy_props<Shell> in input:BsfPacket<Shell> out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
   locals i:word o:word
   unpack input i
   unpack out o
@@ -85,11 +117,15 @@ retained: pack input i
 end
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
-private proc fill in input:BsfInput copied:BsfWithProperties why?:word ok input err = why
+private proc fill<Shell> in input:BsfPacket<Shell> copied:BsfWithProperties policy:word why?:word ok input policy err = why
   locals i:word o:word
   unpack input i
   unpack copied o
-  call io_fill i o why else retained
+  eq policy 0 -> extra timed_text
+extra: call io_fill i o why else retained
+  jump published
+timed_text: call io_text_fill i o why else retained
+published:
   pack input i
   return ok
 retained: pack input i
@@ -104,35 +140,78 @@ private proc release_output<Phase> in out:BsfOutput<Phase> ok - err -
   return ok
 end
 
-# FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
-proc bsf_filter_chomp in option:word status?:word ok = status err =
-  locals input:BsfInput kind:word
+private proc slice_packet in policy:word status?:word ok = status err =
+  locals input:BsfInput kind:word size:word
   set kind 0
-  call acquire kind input status else done
-  call trim input status else discard
+  call acquire_inline kind input size status else done
+  call trim input policy status else discard
   set status 0
   return ok
 discard: call release_input input -> done done
 done: return ok
 end
 
-proc bsf_filter_dump in all:word status?:word ok = status err =
-  locals input:BsfInput out:BsfAllocated copied:BsfWithProperties
-  locals kind:word prefix:word size:word
+private proc rewrite_packet<Shell> in input:BsfPacket<Shell> size:word policy:word status?:word ok = err = status
+  locals out:BsfAllocated copied:BsfWithProperties
+  call allocate<Shell> input size out status else failed
+  call copy_props<Shell> input out copied status else discard_allocation
+  call fill<Shell> input copied policy status else discard_copy
+  return ok
+discard_copy: call release_output<BsfPropsCopied> copied -> failed failed
+discard_allocation: call release_output<BsfDataOnly> out -> failed failed
+failed: return err
+end
+
+# FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
+proc bsf_filter_chomp in option:word status?:word ok = status err =
+  locals policy:word
+  set policy 0
+  call slice_packet policy status ?
+  return ok
+end
+
+proc bsf_filter_mov2text in option:word status?:word ok = status err =
+  locals policy:word
+  set policy 1
+  call slice_packet policy status ?
+  return ok
+end
+
+proc bsf_filter_dump in frequency:word status?:word ok = status err =
+  locals input:BsfInput kind:word prefix:word size:word policy:word
   set kind 1
-  call acquire kind input status else done
-  call prefix_size input all prefix size status else discard
+  call acquire_inline kind input size status else done
+  call prefix_size input frequency prefix status else discard
   eq prefix 0 -> reuse rewrite
 reuse: call forward input -> success success
 rewrite: add size size prefix
-  call allocate input size out status else discard
-  call copy_props input out copied status else discard_allocation
-  call fill input copied status else discard_copy
+  set policy 0
+  call rewrite_packet<BsfInline> input size policy status else discard
   call release_input input -> success success
 success: set status 0
   return ok
-discard_copy: call release_output<BsfPropsCopied> copied -> discard discard
-discard_allocation: call release_output<BsfDataOnly> out -> discard discard
 discard: call release_input input -> done done
 done: return ok
+end
+
+# An in-place transform retains the caller-owned shell and releases the payload on error.
+proc bsf_filter_transform in option:word status?:word ok = status err =
+  locals policy:word
+  set policy 2
+  call slice_packet policy status ?
+  return ok
+end
+
+proc bsf_filter_text2mov in option:word status?:word ok = status err =
+  locals input:BsfDetached size:word total:word policy:word
+  call acquire_heap input size status else done
+  call bsf_textmov_size size total else invalid
+  set policy 1
+  call rewrite_packet<BsfHeap> input total policy status else discard
+  call free_input input -> success success
+success: set status 0
+done: return ok
+discard: call free_input input -> done done
+invalid: call free_input input -> rejected rejected
+rejected: return err
 end

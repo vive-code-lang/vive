@@ -14,6 +14,8 @@ The [safety results](safety.json) cover ordinary and ASan/UBSan clients. Per mod
 
 ## Measured registered graph
 
+On a Linux Xeon Platinum 8573C, the maintained filter took 0.666–0.967× stock time in the six 321×183 cases. At 1280×720 it took 0.886–0.951× for RGB24, 1.212–1.221× for RGBA and 1.448–1.527× for YUV420P. The upstream YUV420P worker used SSE2. These are paired medians for a single graph thread. [Linux measurements, callback observations and clean build](results/linux-x86_64/README.md)
+
 On the Apple M5 Max, the maintained filter at 1280×720 took 0.929× stock time clockwise and 1.062× counterclockwise for RGB24, 0.955× and 1.206× for RGBA, and 0.596× and 0.643× for YUV420P. Every 321×183 case took between 0.478× and 0.617× stock time. These paired medians include frame allocation, filter dispatch and output release in a resident single-threaded graph. On the same 1280×720 RGBA pixels, increasing the input pitch from 5,120 to 5,184 bytes raised the counterclockwise ratio from 1.206× to 1.459×. Output pitch remained 2,880 bytes. The quiet comparison used 12 balanced blocks per case on a shared host without processor affinity. [All comparisons, raw observations and paired intervals](experiments/tiles/README.md)
 
 ## Replay

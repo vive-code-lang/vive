@@ -1,0 +1,282 @@
+import storage
+import planar_planes.vive
+import planar_encoding.vive
+import planar_chroma.vive
+import weights.vive
+
+# FFmpeg's unscaled BGR24 → limited 4:2:0 has a separate 2×2 integer
+# conversion. Its scalar tail averages components before applying the matrix.
+private proc bgr_420 in src:bytes uplane:mutbytes vplane:mutbytes w:word h:word s0:word u0:word v0:word ss:word us:word vs:word arithmetic:word uu:word vv:word ok = err =
+  locals x:word y:word i:word j:word col:word row:word pos:word up:word vp:word r:word g:word b:word sr:word sg:word sb:word u:word v:word shift:word accelerated:word last:word layout:word
+  set layout 1
+  and accelerated w 0xfffffffffffffff0
+  select.eq accelerated arithmetic 0 0 accelerated
+  sub last h 1
+  set y 0
+row: lt y h else done
+  shr row y 1
+  mul up row us
+  add up up u0
+  mul vp row vs
+  add vp vp v0
+  set x 0
+pixel: lt x w else next_row
+  set sr 0
+  set sg 0
+  set sb 0
+  set j 0
+block_row: lt j 2 else average
+  add row y j
+  select.le row row last row last
+  mul row row ss
+  add row row s0
+  set i 0
+block_col: lt i 2 else block_next
+  add col x i
+  mul pos col 3
+  add pos pos row
+  call sws_read_rgb src layout pos r g b ?
+  add sr sr r
+  add sg sg g
+  add sb sb b
+  drop r
+  drop g
+  drop b
+  add i i 1
+  jump block_col
+block_next: add j j 1
+  jump block_row
+average: lt x accelerated -> all scalar
+all: set shift 17
+  jump dot
+scalar:
+  shr sr sr 2
+  shr sg sg 2
+  shr sb sb 2
+  set shift 15
+dot:
+  call sws_rgb_dot sr sg sb uu u ?
+  call sws_rgb_dot sr sg sb vv v ?
+  sar u u shift 64
+  sar v v shift 64
+  add u u 128
+  add v v 128
+  call sws_clamp_byte u ?
+  call sws_clamp_byte v ?
+  bytes.store uplane up u ?
+  bytes.store vplane vp v ?
+  drop u
+  drop v
+  add up up 1
+  add vp vp 1
+  add x x 2
+  jump pixel
+next_row: add y y 2
+  jump row
+done: return ok
+end
+
+private proc inverse_horizontal in image:owner mid:owner plan:owner iw:word cw:word h:word pitch:word taps:word range:word ok = err =
+  locals x:word y:word row:word base:word first:word j:word cell:word pos:word w:word both:word a:word b:word su:word sv:word ix:word one:word
+  set one 1
+  set ix 0
+  set y 0
+row: lt y h else done
+  mul row y iw
+  set x 0
+pixel: lt x cw else next_row
+  mul base x pitch
+  owner.load first plan base ?
+  add first first row
+  add cell base 1
+  set j 0
+  set su 0
+  set sv 0
+tap: lt j taps else publish
+  owner.load w plan cell ?
+  eq w 0 -> advance read
+read:
+  add pos first j
+  owner.load both image pos ?
+  sext a both 16
+  shr b both 16
+  sext b b 16
+  mul a a w
+  mul b b w
+  add su su a
+  add sv sv b
+advance: add cell cell 1
+  add j j 1
+  jump tap
+publish:
+  sar su su 13 64
+  sar sv sv 13 64
+  lt su 0x8000000000000000 else cap_v
+  select.le su su 32767 su 32767
+cap_v: lt sv 0x8000000000000000 else expand
+  select.le sv sv 32767 sv 32767
+expand:
+  call sws_expand_range su range one ?
+  call sws_expand_range sv range one ?
+  and su su 65535
+  and sv sv 65535
+  shl sv sv 16
+  add both su sv
+  owner.store mid ix both ?
+  add ix ix 1
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+private proc inverse_vertical in u:mutbytes v:mutbytes mid:owner plan:owner cw:word ch:word u0:word v0:word us:word vs:word pitch:word taps:word ok = err =
+  locals x:word y:word ur:word vr:word base:word first:word j:word cell:word pos:word weight:word both:word a:word b:word su:word sv:word
+  set y 0
+row: lt y ch else done
+  mul ur y us
+  add ur ur u0
+  mul vr y vs
+  add vr vr v0
+  mul base y pitch
+  owner.load first plan base ?
+  set x 0
+pixel: lt x cw else next_row
+  set su 262144
+  set sv 262144
+  set j 0
+  add cell base 1
+tap: lt j taps else publish
+  owner.load weight plan cell ?
+  eq weight 0 -> advance read
+read:
+  add pos first j
+  mul pos pos cw
+  add pos pos x
+  owner.load both mid pos ?
+  sext a both 16
+  shr b both 16
+  sext b b 16
+  mul a a weight
+  mul b b weight
+  add su su a
+  add sv sv b
+advance: add cell cell 1
+  add j j 1
+  jump tap
+publish:
+  sar su su 19 64
+  sar sv sv 19 64
+  call sws_clamp_byte su ?
+  call sws_clamp_byte sv ?
+  bytes.store u ur su ?
+  bytes.store v vr sv ?
+  add ur ur 1
+  add vr vr 1
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+private proc inverse_chroma in src:bytes u:mutbytes v:mutbytes layout:word range:word location:word sub:word w:word h:word cw:word ch:word s0:word u0:word v0:word ss:word us:word vs:word bpp:word uu:word vv:word ok = err =
+  locals iw:word half:word hs:word vsamp:word dir:word target:word step:word phase:word mode:word unit:word n:word px:word py:word nx:word ny:word xp:owner yp:owner image:owner mid:owner
+  set iw w
+  set half 0
+  eq sub 2 -> axes maybe
+maybe: and n w 1
+  eq n 0 else axes
+  set half 1
+  set iw cw
+axes:
+  select.eq hs sub 2 0 1
+  select.eq vsamp sub 0 1 0
+  set mode 2
+  set dir 1
+  call sws_chroma_position location hs dir target ?
+  call sws_resize_step iw cw step ?
+  mul phase target step
+  shr phase phase 7
+  sub phase phase 65536
+  set unit 16384
+  call sws_axis_phase iw cw step mode unit phase xp px nx ?
+  drop target
+  drop step
+  set dir 0
+  call sws_chroma_position location vsamp dir target else release_x
+  call sws_resize_step h ch step else release_x
+  mul phase target step
+  shr phase phase 7
+  sub phase phase 65536
+  set unit 4096
+  call sws_axis_phase h ch step mode unit phase yp py ny else release_x
+  mul n iw h
+  owner.new image n else release_y
+  mul n cw h
+  owner.new mid n else release_image
+  call sws_rgb_samples src image layout iw h s0 ss bpp half uu vv else release_mid
+  call inverse_horizontal image mid xp iw cw h px nx range else release_mid
+  call inverse_vertical u v mid yp cw ch u0 v0 us vs py ny else release_mid
+  drop mid
+  drop image
+  drop yp
+  drop xp
+  return ok
+release_mid: drop mid
+release_image: drop image
+release_y: drop yp
+release_x: drop xp
+  return err
+end
+
+proc sws_rgb_planar in src:bytes y:mutbytes u:mutbytes v:mutbytes sub:word layout:word matrix:word range:word location:word arithmetic:word w:word h:word ss:word ys:word us:word vs:word yw?:word uw?:word vw?:word ok = yw uw vw err =
+  locals cw:word ch:word n:word bpp:word row:word s0:word y0:word u0:word v0:word se:word ye:word ue:word ve:word yy:word uu:word vv:word special:word
+  call sws_planar_shape w h ?
+  le sub 2 ?
+  le layout 5 ?
+  le range 2 ?
+  le location 6 ?
+  le arithmetic 1 ?
+  call sws_rgb_matrix matrix yy uu vv ?
+  select.le bpp layout 1 3 4
+  mul row w bpp
+  add cw w 1
+  shr cw cw 1
+  select.eq cw sub 2 w cw
+  add ch h 1
+  shr ch ch 1
+  select.eq ch sub 0 ch h
+  bytes.len n src
+  call sws_plane_extent n ss row h s0 se ?
+  bytes.len n y
+  call sws_plane_extent n ys w h y0 ye ?
+  bytes.len n u
+  call sws_plane_extent n us cw ch u0 ue ?
+  bytes.len n v
+  call sws_plane_extent n vs cw ch v0 ve ?
+  set special 0
+  eq sub 0 else filter
+  eq layout 1 else filter
+  eq range 2 -> filter width
+width: and n w 1
+  eq n 0 else filter
+  # Native ARM reads a second padded source row for the last vector block.
+  # An input view containing exactly the active odd-height frame cannot supply it.
+  eq arithmetic 0 -> direct vector
+vector: lt w 16 -> direct height
+height: and n h 1
+  eq n 0 ?
+direct:
+  set special 1
+  call bgr_420 src u v w h s0 u0 v0 ss us vs arithmetic uu vv ?
+  jump luma
+filter:
+  call inverse_chroma src u v layout range location sub w h cw ch s0 u0 v0 ss us vs bpp uu vv ?
+luma: call sws_luma_plane src y layout range w h s0 y0 ss ys bpp yy special ?
+  set yw ye
+  set uw ue
+  set vw ve
+  return ok
+end

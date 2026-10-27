@@ -1,0 +1,82 @@
+import container.vive
+import modes.vive
+import coeff.vive
+import reconstruct.vive
+import filter.vive
+
+# Decode all macroblocks to padded 4:2:0 planes. Partition range
+# states continue between rows assigned to the same token partition.
+proc vp8_key_raster in src:bytes cfg:mutbytes modes:mutbytes context:mutbytes coeff:mutbytes edge:mutbytes parts:mutbytes states:mutbytes yp:mutbytes up:mutbytes vp:mutbytes written?:word ok = written err =
+  locals key:word ver:word show:word w:word h:word control:word len:word start:word pos:word count:word cols:word rows:word next:word n:word x:word y:word at:word group:word state:word body:word bytes:word mb:word offset:word inner:word done:word ctxsize:word
+  call vp8_header src key ver show w h control len ?
+  eq key 1 ?
+  add cols w 15
+  shr cols cols 4
+  add rows h 15
+  shr rows rows 4
+  call vp8_key_config src[control,len] cfg pos count ?
+  call vp8_key_modes src[control,len] cfg modes pos cols rows next ?
+  add start control len
+  call vp8_partitions src parts start count n ?
+  set at 0
+token_states:
+  bytes.write states at u64le 0 ?
+  add at at 8
+  lt at n -> token_states contexts
+contexts:
+  add ctxsize cols 1
+  mul ctxsize ctxsize 9
+  set at 0
+clear:
+  bytes.store context at 0 ?
+  add at at 1
+  lt at ctxsize -> clear frame
+frame:
+  set y 0
+  set mb 0
+row:
+  set x 0
+  sub group count 1
+  and group group y
+  shl group group 3
+  bytes.read body parts group u32le ?
+  add at group 4
+  bytes.read bytes parts at u32le ?
+  bytes.read state states group u64le ?
+block:
+  shl offset mb 5
+  drop next
+  call vp8_residual src[body,bytes] cfg modes[offset,32] context coeff state x cols next inner ?
+  set state next
+  add at offset 20
+  bytes.store modes at inner ?
+  drop inner
+  call vp8_intra_reconstruct yp up vp coeff edge modes[offset,32] x y cols done ?
+  drop done
+  add x x 1
+  add mb mb 1
+  lt x cols -> block advance
+advance:
+  bytes.write states group u64le state ?
+  add y y 1
+  lt y rows -> row filter_start
+filter_start:
+  set y 0
+  set mb 0
+filter_row:
+  set x 0
+filter_block:
+  shl offset mb 5
+  call vp8_filter_mb cfg modes[offset,32] yp up vp x y cols key done ?
+  drop done
+  add x x 1
+  add mb mb 1
+  lt x cols -> filter_block filter_next
+filter_next:
+  add y y 1
+  lt y rows -> filter_row finish
+finish:
+  mul written cols rows
+  mul written written 384
+  return ok
+end

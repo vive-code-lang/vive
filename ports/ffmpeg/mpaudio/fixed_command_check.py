@@ -17,6 +17,8 @@ from stereo_registered_check import joint_fixture
 from ports.ffmpeg.mpaudio.check import link_flags
 from ports.ffmpeg.upstream.build import CACHE, PIN
 
+CUSTODY_ROUTES = ((None, "s16le"), ("mp3float", "f32le"), ("mp3", "f32le"), ("mp3", "s16le"))
+
 DISPATCH = '''#include "fixed_command.h"
 #ifdef LINK_HYBRID
 #include "command.h"
@@ -113,16 +115,19 @@ def selection(a, pure, paired, path):
             res = subprocess.run([app, *args], capture_output=True)
             label = f"{route} ({decoder or 'mp3float'})".encode()
             assert res.returncode == 0 and res.stdout == expected.stdout and label in res.stderr
-        solo = subprocess.run([pure, *args], capture_output=True)
-        if route == "standalone-checked":
-            assert (solo.returncode, solo.stdout) == (0, expected.stdout)
-        else:
-            assert solo.returncode == 2 and not solo.stdout
-        rows.append({"input_codec_options":decoder_args,"raw":fmt,"paired_route":route,"fixed_only_status":solo.returncode})
+        row={"input_codec_options":decoder_args,"raw":fmt,"paired_route":route}
+        if pure:
+            solo = subprocess.run([pure, *args], capture_output=True)
+            if route == "standalone-checked":
+                assert (solo.returncode, solo.stdout) == (0, expected.stdout)
+            else:
+                assert solo.returncode == 2 and not solo.stdout
+            row["fixed_only_status"]=solo.returncode
+        rows.append(row)
     return rows
 
 
-def format_precedence(paired, path):
+def format_precedence(paired, path, linked=True):
     records = []
     for before, after, expected in ((["wav", "mp3"], ["f32le", "s16le"], "standalone-checked"),
                                     (["mp3"], ["s16le", "f32le"], "registered-hybrid"),
@@ -130,6 +135,7 @@ def format_precedence(paired, path):
         source = [value for fmt in before for value in ("-f", fmt)]
         output = [value for fmt in after for value in ("-f", fmt)]
         res = subprocess.run([paired, *source, "-c:a", "mp3", "-i", path, *output, "-"], capture_output=True)
+        if not linked and expected == "registered-hybrid": expected = None
         if expected:
             assert res.returncode == 0 and expected.encode() in res.stderr
         else:
@@ -221,7 +227,10 @@ def held_writer(a, app, path):
                 proc.stdin.write(data[:end-1]); assert not events.select(.12)
                 proc.stdin.write(data[end-1:end]); assert events.select(5)
                 first = bytearray()
-                while len(first)<n: first.extend(os.read(proc.stdout.fileno(),n-len(first)))
+                while len(first) < n:
+                    part = os.read(proc.stdout.fileno(), n - len(first))
+                    assert part
+                    first.extend(part)
                 assert first == stock.stdout[:n] and proc.poll() is None
                 proc.stdin.write(data[end:end+8]); proc.stdin.close()
                 assert proc.wait(5) == 1 and not proc.stdout.read()
@@ -230,18 +239,164 @@ def held_writer(a, app, path):
     return {"first_complete_packet_end":end,"presented_pcm_bytes_before_eof":n,"subsequent_truncation_status":1}
 
 
+def report_path(path):
+    return str(path.relative_to(CACHE) if path.is_relative_to(CACHE) else path)
+
+
+def central_fixed(a, app):
+    sources = fixture_list(a)
+    symbols = media_symbols(app)
+    assert not symbols
+    rows=selection(a,app,[],sources[0])
+    for r in rows:
+        r.pop("paired_route")
+        r["observed_app_route"] = "standalone-checked" if not r["fixed_only_status"] else "unavailable"
+    return {"ffmpeg_revision":PIN,"full_app_checked":True,"application":report_path(app),
+            "application_profile":"standalone without linked FFmpeg", "avcodec_format_util_swr_symbols":symbols,
+            "fixed_matches":fixed_inputs(a,[app],sources),"selection":rows,
+            "format_precedence":format_precedence(app,sources[0],linked=False),
+            "custody":custody(a,app,sources[0]),"rate_change":rate_change(a,[app]),
+            "open_writer":held_writer(a,app,sources[0]),
+            "fully_trimmed":fully_trimmed(a,app,sources[0],[("mp3","s16le")])}
+
+
+def hybrid_protection(a, app, path):
+    _, packets, _ = oracle(a.registered, path, False)
+    survivor = b"existing destination"
+    dest = a.out / "protected.pcm"
+    checks = []
+    for number in (1, 3):
+        data = bytearray(path.read_bytes())
+        # The protected stereo fixture has a two-byte CRC before side information.
+        side = packets[number - 1][0] + 6
+        data[side + 4] = 255
+        data[side + 5] |= 128
+        invalid = a.out / f"bad-granule-{number}.mp3"
+        invalid.write_bytes(data)
+        for pipe in (False, True):
+            for decoder, fmt in CUSTODY_ROUTES:
+                codec = ["-c:a", decoder] if decoder else []
+                ref = cli(a.registered / "stock/ffmpeg", invalid, pipe, ["-f", fmt, "pipe:1"],
+                          ["-xerror", *codec])
+                assert ref.returncode and bool(ref.stdout) == (number == 3)
+                args = [app, "-v", "error", "-y", *codec, "-f", "mp3", "-i",
+                        "pipe:0" if pipe else invalid, "-f", fmt]
+                streamed = run_input([*args, "pipe:1"], invalid, pipe)
+                assert streamed.returncode == 1 and streamed.stdout == ref.stdout
+                for existing in (True, False):
+                    if existing:
+                        dest.write_bytes(survivor)
+                    else:
+                        dest.unlink(missing_ok=True)
+                    res = run_input([*args, dest], invalid, pipe)
+                    assert res.returncode == 1 and not res.stdout
+                    actual = dest.read_bytes() if dest.exists() else None
+                    expected = ref.stdout if number == 3 else (survivor if existing else None)
+                    assert actual == expected, (number, pipe, decoder, fmt, existing, actual)
+                    checks.append({"invalid_packet": number, "input": "pipe" if pipe else "file",
+                                   "decoder": decoder or "default", "raw": fmt, "status": res.returncode,
+                                   "destination_existed": existing, "streamed_pcm_bytes": len(ref.stdout),
+                                   "destination_bytes": len(actual) if actual is not None else None})
+    return checks
+
+
+def fully_trimmed(a, app, path, routes):
+    # Retain two complete MPEG-1 frames after the Info header. Its 2,304 samples
+    # are all encoder delay, so a valid stream reaches EOF before emitting PCM.
+    _, packets, _ = oracle(a.registered, path, False)
+    end = packets[1][0] + packets[1][1]
+    data = bytearray(path.read_bytes()[:end])
+    info = data.index(b"Info")
+    lame = data.index(b"LAME", info)
+    data[info + 8:info + 12] = (2).to_bytes(4, "big")
+    data[info + 12:info + 16] = end.to_bytes(4, "big")
+    decoder_delay = 529
+    data[lame + 21:lame + 24] = (((2304 - decoder_delay) << 12) | decoder_delay).to_bytes(3, "big")
+    source = a.out / "fully-trimmed.mp3"
+    source.write_bytes(data)
+    single = a.out / "trimmed-single-packet.mp3"
+    single.write_bytes(data[:packets[0][0] + packets[0][1]])
+    stock = a.registered / "stock/ffmpeg"
+    rows = []
+    for pipe in (False, True):
+        _, clipped, frames = oracle(a.registered, source, pipe)
+        assert len(clipped) == 2 and clipped[0][5] == 2304 and not frames
+        for decoder, fmt in routes:
+            codec = ["-c:a", decoder] if decoder else []
+            for clip, valid in ((source, True), (single, False)):
+                args = ["-v", "error", "-y", *codec, "-f", "mp3", "-i", "pipe:0" if pipe else clip, "-f", fmt]
+                for existing in (True, False):
+                    for binary in (stock, app):
+                        dest = a.out / "trimmed.pcm"
+                        if existing:
+                            dest.write_bytes(b"previous output")
+                        else:
+                            dest.unlink(missing_ok=True)
+                        res = run_input([binary, *args, dest], clip, pipe)
+                        assert (res.returncode == 0) == valid and not res.stdout, (binary, clip, pipe)
+                        actual = dest.read_bytes() if dest.exists() else None
+                        assert actual == (b"" if valid else b"previous output" if existing else None)
+                    rows.append({"input": "pipe" if pipe else "file", "decoder": decoder or "default",
+                                 "raw": fmt, "packets": 2 if valid else 1, "destination_existed": existing,
+                                 "destination_bytes": len(actual) if actual is not None else None})
+    return rows
+
+
+def linked_app(a, app):
+    samples=fixture_list(a)
+    rows=[]
+    for path in samples:
+        row={"input":path.name}
+        for pipe in (False,True):
+            source="pipe:0" if pipe else path
+            clock,packets,frames=oracle(a.registered,path,pipe)
+            assert (clock,packets,frames)==oracle(a.registered,path,pipe,a.linked_libraries/"ffprobe")
+            for decoder in (None,"mp3","mp3float"):
+                for fmt in ("s16le","f32le"):
+                    codec=["-c:a",decoder] if decoder else []
+                    route="standalone-checked" if (decoder,fmt)==("mp3","s16le") else "registered-hybrid"
+                    output=["-c:a","pcm_"+fmt,"-f",fmt,"pipe:1"]
+                    res=run_input([app,"-f","mp3",*codec,"-i",source,*output],path,pipe)
+                    ref=cli(a.registered/"stock/ffmpeg",path,pipe,output,codec)
+                    assert res.returncode==ref.returncode==0 and res.stdout==ref.stdout, (path.name,pipe,decoder,fmt)
+                    assert f"{route} ({decoder or 'mp3float'})".encode() in res.stderr
+            row["pipe" if pipe else "file"]={"packets":len(packets),"frames":len(frames),"s16_bytes":sum(f[0]*f[1]*2 for f in frames),
+                "first_pts":frames[0][3],"last_pts":frames[-1][3],"time_base":clock[:2]}
+        rows.append(row)
+    checks=hybrid_protection(a,app,samples[0])
+    return {"ffmpeg_revision":PIN,"full_app_checked":True,"application":report_path(app),
+            "library_build":report_path(a.linked_libraries),"application_profile":"linked registered and standalone fixed",
+            "source_clock_check":"stock and linked-library ffprobe packet stream and frame records, raw CLI PCM separately verified",
+            "all_decoder_output_pcm_comparisons":len(samples)*2*3*2,"inputs":rows,"selection":selection(a,None,[app],samples[0]),
+            "format_precedence":format_precedence(app,samples[0]),"fixed_custody":custody(a,app,samples[0]),
+            "fixed_rate_change":rate_change(a,[app]),"open_writer":held_writer(a,app,samples[0]),
+            "bad_packet_destinations":checks,
+            "fully_trimmed":fully_trimmed(a,app,samples[0],CUSTODY_ROUTES)}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--registered",type=Path,default=CACHE/"mpaudio-registered/layer3")
     p.add_argument("--samples",type=Path,default=CACHE/"mpaudio-registered/samples")
     p.add_argument("--out",type=Path,default=CACHE/"mpaudio-fixed-command")
     p.add_argument("--native-c",type=Path,default=ROOT/"core/.lake/build/bin/nativeC")
-    p.add_argument("--app",type=Path,help="also check a full linked vive-ffmpeg with both MP3 routes")
+    p.add_argument("--app",type=Path,help="check an existing complete vive-ffmpeg")
+    p.add_argument("--app-only",action="store_true",help="check only the supplied standalone app, without building other commands")
+    p.add_argument("--linked-libraries",type=Path,help="qualify --app-only as a linked application using this exact FFmpeg build")
     p.add_argument("--lame",help="LAME 3.100 shared library for complete rate/channel coverage")
     p.add_argument("--cc",default=os.environ.get("CC","cc"));p.add_argument("--sanitize",action="store_true")
     p.add_argument("--report",type=Path);a=p.parse_args()
     a.out,a.samples,a.registered=a.out.resolve(),a.samples.resolve(),a.registered.resolve()
     a.out.mkdir(parents=True,exist_ok=True)
+    if a.app_only:
+        if not a.app: p.error("--app-only requires --app")
+        if a.linked_libraries: a.linked_libraries=a.linked_libraries.resolve()
+        report=linked_app(a,a.app.resolve()) if a.linked_libraries else central_fixed(a,a.app.resolve())
+        (a.report or a.out/"fixed-command-main.json").write_text(json.dumps(report,indent=2)+"\n")
+        if a.linked_libraries:
+            print("Complete linked app matched",report["all_decoder_output_pcm_comparisons"],"PCM comparisons")
+        else: print("Complete standalone app matched",2*len(report["fixed_matches"]),"file/pipe inputs")
+        return
     pure,paired=commands(a)
     foreign_symbols = media_symbols(pure)
     assert not foreign_symbols
@@ -253,7 +408,9 @@ def main():
             "fixed_matches":fixed_inputs(a,[pure,*paired_apps],sources),
             "selection":selection(a,pure,paired_apps,sources[0]),"format_precedence":format_precedence(paired,sources[0]),
             "rate_change":rate_change(a,[pure,*paired_apps]),"custody":custody(a,paired_apps[-1],sources[0]),
-            "held_writer":held_writer(a,paired_apps[-1],sources[0])}
+            "held_writer":held_writer(a,paired_apps[-1],sources[0]),
+            "bad_packet_destinations":hybrid_protection(a,paired_apps[-1],sources[0]),
+            "fully_trimmed":fully_trimmed(a,paired_apps[-1],sources[0],CUSTODY_ROUTES)}
     (a.report or a.out/"fixed-command.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Matched",2*len(sources),"file/pipe inputs; checked",len(report["selection"]),"decoder/output routes")
 

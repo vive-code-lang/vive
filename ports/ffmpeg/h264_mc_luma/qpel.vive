@@ -1,0 +1,338 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 quarter-pixel interpolation, adapted from FFmpeg's h264qpel_template.c.
+# Copyright (c) 2003-2010 Michael Niedermayer.
+import storage
+
+# Horizontal intermediates keep their signed, unrounded value for the vertical pass.
+private proc sample in data:bytes at:word unit:word v?:word ok = v err =
+  eq unit 1 -> byte wide
+byte: bytes.load v data at ?
+  return ok
+wide: eq unit 2 -> pixel intermediate
+pixel: bytes.read v data at u16le ?
+  return ok
+intermediate: bytes.read v data at u32le ?
+  sext v v 32
+  return ok
+end
+
+private proc put in data:mutbytes at:word unit:word v:word ok = err =
+  eq unit 1 -> byte half
+byte: bytes.store data at v ?
+  return ok
+half: bytes.write data at u16le v ?
+  return ok
+end
+
+# [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
+private proc six in data:bytes at:word step:word unit:word out?:word ok = out err =
+  locals i:word j:word a:word b:word total:word
+  add j at step
+  call sample data at unit a ?
+  call sample data j unit b ?
+  add total a b
+  mul total total 20
+  drop a
+  drop b
+  sub i at step
+  add j j step
+  call sample data i unit a ?
+  call sample data j unit b ?
+  add a a b
+  mul a a 5
+  sub total total a
+  drop a
+  drop b
+  sub i i step
+  add j j step
+  call sample data i unit a ?
+  call sample data j unit b ?
+  add total total a
+  add out total b
+  return ok
+end
+
+private proc clipped in v:word shift:word maximum:word out?:word ok = out err =
+  locals bias:word cap:word
+  sub bias shift 1
+  shl bias 1 bias
+  add v v bias
+  sar v v shift 32
+  select.lt cap v maximum v maximum
+  select.lt out v 0x8000000000000000 cap 0
+  return ok
+end
+
+private proc half in data:bytes at:word step:word unit:word maximum:word v?:word ok = v err =
+  locals raw:word shift:word
+  set shift 5
+  call six data at step unit raw ?
+  call clipped raw shift maximum v ?
+  return ok
+end
+
+private proc axis in data:bytes at:word step:word unit:word maximum:word phase:word out?:word ok = out err =
+  locals a:word b:word near:word
+  call half data at step unit maximum a ?
+  eq phase 2 -> middle quarter
+middle: set out a
+  return ok
+quarter: add near at step
+  select.eq near phase 3 near at
+  call sample data near unit b ?
+  add a a b
+  add a a 1
+  shr out a 1
+  return ok
+end
+
+private proc interpolate in src:bytes sums:bytes at:word mid:word stride:word row:word unit:word maximum:word x:word y:word out?:word ok = out err =
+  locals a:word b:word sy:word sx:word total:word temp_unit:word shift:word column:word
+  set column unit
+  eq x 0 -> vertical horizontal
+vertical: eq y 0 -> integer v_axis
+integer: call sample src at unit out ?
+  return ok
+v_axis: call axis src at stride unit maximum y out ?
+  return ok
+horizontal: eq y 0 -> h_axis both
+h_axis: call axis src at column unit maximum x out ?
+  return ok
+both:
+  add sy at stride
+  select.eq sy y 3 sy at
+  add sx at unit
+  select.eq sx x 3 sx at
+  eq x 2 -> center xodd
+xodd: eq y 2 -> center corner
+corner: call half src sy column unit maximum a ?
+  call half src sx stride unit maximum b ?
+  jump mean
+center: set temp_unit 4
+  set shift 10
+  call six sums mid row temp_unit total ?
+  call clipped total shift maximum a ?
+  eq x 2 -> cross vertical_mix
+cross: eq y 2 -> center_only horizontal_mix
+center_only: set out a
+  return ok
+horizontal_mix: call half src sy column unit maximum b ?
+  jump mean
+vertical_mix: call half src sx stride unit maximum b ?
+mean:
+  add a a b
+  add a a 1
+  shr out a 1
+  return ok
+end
+
+# Describe the active rectangle in a signed-stride view, without overflowing
+# a stride product before the extent is validated.
+private proc origin in plane:bytes stride:word rows:word width_bytes:word top:word left:word out?:word ok = out err =
+  locals size:word pitch:word room:word limit:word rem:word last:word
+  bytes.len size plane
+  lt size width_bytes -> bad extent
+extent:
+  sub room size width_bytes
+  sub last rows 1
+  divmod limit rem room last ?
+  sub pitch 0 stride
+  select.lt pitch stride 0x8000000000000000 stride pitch
+  lt limit pitch -> bad first
+first:
+  sub last last top
+  select.lt top stride 0x8000000000000000 top last
+  mul out top pitch
+  add out out left
+  return ok
+bad: return err
+end
+
+private proc format in side:word depth:word unit?:word ok = unit err =
+  locals mask:word
+  lt 14 depth -> bad bits
+bits: shl mask 1 depth
+  and mask mask 0x5700
+  eq mask 0 -> bad four
+four: eq side 4 -> done eight
+eight: eq side 8 -> done sixteen
+sixteen: eq side 16 -> done bad
+done: select.eq unit depth 8 1 2
+  return ok
+bad: return err
+end
+
+private proc horizontal_sums in src:bytes sums:mutbytes at:word stride:word unit:word side:word ok = err =
+  locals x:word y:word pos:word dst:word v:word rows:word cap:word column:word first:word
+  set column unit
+  add rows side 5
+  mul cap rows side
+  mul cap cap 4
+  bytes.len dst sums
+  lt dst cap -> bad start
+start:
+  set y 0
+  set dst 0
+  sub first at stride
+  sub first first stride
+next_row:
+  set pos first
+  set x 0
+pixel:
+  call six src pos column unit v ?
+  and v v 0xffffffff
+  bytes.write sums dst u32le v ?
+  drop v
+  add dst dst 4
+  add pos pos unit
+  add x x 1
+  lt x side -> pixel advance
+advance:
+  add first first stride
+  add y y 1
+  lt y rows -> next_row done
+done: return ok
+bad: return err
+end
+
+private proc load_chunk in data:bytes at:word chunk:word v?:word ok = v err =
+  eq chunk 4 -> four eight
+four: bytes.read v data at u32le ?
+  return ok
+eight: bytes.read v data at u64le ?
+  return ok
+end
+
+private proc store_chunk in data:mutbytes at:word chunk:word v:word ok = err =
+  eq chunk 4 -> four eight
+four: bytes.write data at u32le v ?
+  return ok
+eight: bytes.write data at u64le v ?
+  return ok
+end
+
+# A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
+# within each lane when shifting right, regardless of the neighboring sample.
+private proc transfer in src:bytes dst:mutbytes so:word doff:word ss:word ds:word side:word unit:word avg:word ok = err =
+  locals width:word chunk:word mask:word row:word col:word si:word di:word a:word b:word mix:word sr:word dr:word
+  mul width side unit
+  select.lt chunk width 8 width 8
+  select.eq mask unit 1 0x7f7f7f7f7f7f7f7f 0x7fff7fff7fff7fff
+  set sr so
+  set dr doff
+  set row 0
+next_row:
+  set col 0
+  set si sr
+  set di dr
+word:
+  call load_chunk src si chunk a ?
+  eq avg 0 -> store blend
+blend:
+  call load_chunk dst di chunk b ?
+  xor mix a b
+  and a a b
+  add a a mix
+  shr mix mix 1
+  and mix mix mask
+  sub a a mix
+  drop b
+store:
+  call store_chunk dst di chunk a ?
+  drop a
+  add si si chunk
+  add di di chunk
+  add col col chunk
+  lt col width -> word advance
+advance:
+  add sr sr ss
+  add dr dr ds
+  add row row 1
+  lt row side -> next_row done
+done: return ok
+end
+
+proc h264_qpel_predict in src:bytes prediction:mutbytes sums:mutbytes stride:word depth:word side:word x:word y:word out?:word ok = out err =
+  locals unit:word cols:word rows:word top:word left:word maximum:word at:word dst:word pos:word i:word j:word mid:word row:word v:word size:word need:word dense:word zero:word op:word
+  call format side depth unit ?
+  lt 3 x -> bad check_y
+check_y: lt 3 y -> bad shape
+shape:
+  select.eq cols x 0 0 5
+  select.eq rows y 0 0 5
+  select.eq left x 0 0 2
+  select.eq top y 0 0 2
+  mul left left unit
+  add cols cols side
+  mul cols cols unit
+  add rows rows side
+  call origin src stride rows cols top left at ?
+  mul need side side
+  mul need need unit
+  bytes.len size prediction
+  lt size need -> bad geometry_ok
+geometry_ok:
+  add dst x y
+  eq dst 0 -> integer fractional
+integer:
+  set zero 0
+  set op 0
+  mul dense side unit
+  call transfer src prediction at zero stride dense side unit op ?
+  jump done
+fractional:
+  mul row side 4
+  mul mid row 2
+  eq x 0 -> start nonzero_x
+nonzero_x: eq y 0 -> start diagonal_x
+diagonal_x: eq x 2 -> prepare diagonal_y
+diagonal_y: eq y 2 -> prepare start
+prepare:
+  call horizontal_sums src sums at stride unit side ?
+start:
+  shl maximum 1 depth
+  sub maximum maximum 1
+  set i 0
+  set dst 0
+next_row:
+  set pos at
+  set j 0
+pixel:
+  call interpolate src sums pos mid stride row unit maximum x y v ?
+  call put prediction dst unit v ?
+  drop v
+  add pos pos unit
+  add dst dst unit
+  add mid mid 4
+  add j j 1
+  lt j side -> pixel advance
+advance:
+  add at at stride
+  add i i 1
+  lt i side -> next_row done
+done: mul out side side
+  return ok
+bad: return err
+end
+
+# Prediction and destination are separate borrows, including when fields
+# of one reference picture share a physical allocation.
+proc h264_qpel_write in prediction:bytes dest:mutbytes stride:word depth:word side:word avg:word out?:word ok = out err =
+  locals unit:word width:word at:word src:word size:word need:word top:word left:word
+  call format side depth unit ?
+  lt 1 avg -> bad extent
+extent:
+  mul width side unit
+  mul need width side
+  bytes.len size prediction
+  lt size need -> bad target
+target:
+  set top 0
+  set left 0
+  call origin dest stride side width top left at ?
+  set src 0
+  call transfer prediction dest src at width stride side unit avg ?
+  mul out side side
+  return ok
+bad: return err
+end

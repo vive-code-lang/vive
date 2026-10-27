@@ -1,0 +1,224 @@
+import range.vive
+import tables.vive
+
+proc vp8_clip in value:word maximum:word ok = err =
+  locals sign:word
+  shr sign value 63
+  select.lt value maximum value maximum value
+  select.eq value sign 0 value 0
+  return ok
+end
+
+# Parse keyframe segmentation, preserving signed values in configuration slots.
+private proc vp8_segments in src:bytes cfg:mutbytes state:word ok = err =
+  locals p:word enabled:word map:word change:word absolute:word width:word i:word value:word at:word flag:word
+  set p 128
+  call vp8_bit src state p enabled ?
+  bytes.store cfg 0 enabled ?
+  eq enabled 0 -> done flags
+flags:
+  call vp8_bit src state p map ?
+  bytes.store cfg 1 map ?
+  call vp8_bit src state p change ?
+  eq change 0 -> tree data
+data:
+  call vp8_bit src state p absolute ?
+  bytes.store cfg 2 absolute ?
+  set i 0
+feature:
+  select.lt width i 4 7 6
+  call vp8_optional_signed src state width value ?
+  and value value 65535
+  shl at i 1
+  add at at 16
+  bytes.write cfg at u16le value ?
+  drop value
+  add i i 1
+  lt i 8 -> feature tree
+tree:
+  eq map 0 -> done probabilities
+probabilities:
+  set i 0
+  set width 8
+prob:
+  call vp8_bit src state p flag ?
+  eq flag 0 -> default custom
+default:
+  set value 255
+  jump store
+custom:
+  call vp8_literal src state width value ?
+store:
+  add at i 32
+  bytes.store cfg at value ?
+  drop value
+  drop flag
+  add i i 1
+  lt i 3 -> prob done
+done:
+  return ok
+end
+
+private proc vp8_filter_header in src:bytes cfg:mutbytes state:word ok = err =
+  locals width:word p:word i:word v:word flag:word at:word
+  set p 128
+  call vp8_bit src state p v ?
+  bytes.store cfg 3 v ?
+  drop v
+  set width 6
+  call vp8_literal src state width v ?
+  bytes.store cfg 4 v ?
+  drop v
+  set width 3
+  call vp8_literal src state width v ?
+  bytes.store cfg 5 v ?
+  drop v
+  call vp8_bit src state p v ?
+  bytes.store cfg 6 v ?
+  eq v 0 -> done update
+update:
+  call vp8_bit src state p flag ?
+  eq flag 0 -> done deltas
+deltas:
+  set i 0
+  set width 6
+read:
+  drop v
+  call vp8_optional_signed src state width v ?
+  and v v 65535
+  shl at i 1
+  add at at 36
+  bytes.write cfg at u16le v ?
+  add i i 1
+  lt i 8 -> read done
+done:
+  return ok
+end
+
+private proc vp8_quantizers in src:bytes cfg:mutbytes state:word ok = err =
+  locals width:word base:word ydc:word y2dc:word y2ac:word uvdc:word uvac:word s:word at:word q:word index:word max:word factor:word absolute:word enabled:word
+  set width 7
+  call vp8_literal src state width base ?
+  set width 4
+  call vp8_optional_signed src state width ydc ?
+  call vp8_optional_signed src state width y2dc ?
+  call vp8_optional_signed src state width y2ac ?
+  call vp8_optional_signed src state width uvdc ?
+  call vp8_optional_signed src state width uvac ?
+  bytes.load enabled cfg 0 ?
+  bytes.load absolute cfg 2 ?
+  set s 0
+segment:
+  shl at s 1
+  add at at 16
+  bytes.read q cfg at u16le ?
+  sext q q 16
+  select.eq index absolute 0 base 0
+  add q q index
+  select.eq q enabled 0 base q
+  mul at s 12
+  add at at 64
+  set max 127
+  add index q ydc
+  call vp8_clip index max ?
+  call vp8_dc_quant index ?
+  bytes.write cfg at u16le index ?
+  add at at 2
+  set index q
+  call vp8_clip index max ?
+  call vp8_ac_quant index ?
+  bytes.write cfg at u16le index ?
+  add at at 2
+  add index q y2dc
+  call vp8_clip index max ?
+  call vp8_dc_quant index ?
+  shl index index 1
+  bytes.write cfg at u16le index ?
+  add at at 2
+  add index q y2ac
+  call vp8_clip index max ?
+  call vp8_ac_quant index ?
+  mul index index 155
+  set factor 100
+  divmod index width index factor ?
+  select.lt index index 8 8 index
+  bytes.write cfg at u16le index ?
+  add at at 2
+  add index q uvdc
+  set max 117
+  call vp8_clip index max ?
+  call vp8_dc_quant index ?
+  bytes.write cfg at u16le index ?
+  add at at 2
+  add index q uvac
+  set max 127
+  call vp8_clip index max ?
+  call vp8_ac_quant index ?
+  bytes.write cfg at u16le index ?
+  add s s 1
+  lt s 4 -> segment done
+done:
+  return ok
+end
+
+# The first 128 bytes hold frame parameters; the next 1056 are token-tree
+# probabilities. The returned packed range state continues at macroblock modes.
+proc vp8_key_config in src:bytes cfg:mutbytes next?:word parts?:word ok = next parts err =
+  locals state:word p:word width:word v:word i:word at:word probability:word flag:word count:word cap:word
+  bytes.len cap cfg
+  le 1184 cap ?
+  set i 0
+clear:
+  bytes.write cfg i u64le 0 ?
+  add i i 8
+  lt i 128 -> clear begin
+begin:
+  bytes.store cfg 2 1 ?
+  bytes.write cfg 32 u24le 0xffffff ?
+  call vp8_start src state ?
+  set width 2
+  call vp8_literal src state width v ?
+  call vp8_segments src cfg state ?
+  call vp8_filter_header src cfg state ?
+  drop v
+  call vp8_literal src state width v ?
+  shl count 1 v
+  bytes.store cfg 9 count ?
+  call vp8_quantizers src cfg state ?
+  set p 128
+  drop v
+  call vp8_bit src state p v ?
+  bytes.store cfg 10 v ?
+  drop v
+  set i 0
+  set width 8
+coefficient:
+  set probability i
+  call vp8_update_coeff probability ?
+  call vp8_bit src state probability flag ?
+  eq flag 0 -> original replace
+original:
+  set v i
+  call vp8_default_coeff v ?
+  jump write
+replace:
+  call vp8_literal src state width v ?
+write:
+  add at i 128
+  bytes.store cfg at v ?
+  drop v
+  drop flag
+  add i i 1
+  lt i 1056 -> coefficient skip
+skip:
+  call vp8_bit src state p flag ?
+  bytes.store cfg 7 flag ?
+  eq flag 0 -> done skip_probability
+skip_probability:
+  call vp8_literal src state width v ?
+  bytes.store cfg 8 v ?
+done:
+  set next state
+  set parts count
+  return ok
+end

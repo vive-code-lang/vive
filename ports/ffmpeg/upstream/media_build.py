@@ -35,6 +35,7 @@ from pcm.disc.build import EXPORTS as DISC_ENTRIES, library as disc_pcm_library
 from pcm.disc.framing.build import library as disc_framing_library
 from pcm.s302m.build import library as s302m_library
 from h264_entropy.build import archive as cavlc_archive
+from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma_library
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library
 from transpose.build import library as transpose_library
@@ -51,7 +52,8 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "disc-pcm": "../pcm/disc/disc-pcm", "swr": "../swresample/ffmpeg",
            "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered",
            "disc-framing": "../pcm/disc/framing/disc-framing", "s302m": "../pcm/s302m/s302m", "ffv1-rice": "../ffv1/ffv1_rice",
-           "ffv1-rows": "../ffv1/rows/ffv1_rows", "fftools": "../fftools/ffmpeg"}
+           "ffv1-rows": "../ffv1/rows/ffv1_rows", "fftools": "../fftools/ffmpeg",
+           "h264-mc-chroma": "../h264_mc_chroma/register"}
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close",)
@@ -73,14 +75,16 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_cavlc", "h264_cavlc_apply"),
+           "libavcodec/h264_slice": CHROMA_NAMES,
            "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": ("flac_encode_frame_bits", "flac_encode_frame_mode",
                *(("flac_pack24_le",) if sys.byteorder == "little" else ("flac_pack24_be", "flac_pack16_be", "flac_pack32_be"))),
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
            "libavcodec/bsf/chomp": ("bsf_filter_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_filter_dump",),
-           "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend"),
+           "libavcodec/bsf/movsub": ("bsf_filter_text2mov", "bsf_filter_mov2text"),
+           "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write"),
            "libavcodec/mpegaudiodec_fixed": (*MP3, "mp3_antialias_fixed"),
-           "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split"),
+           "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split", "ff_cli_apply"),
            "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
@@ -112,13 +116,20 @@ def apply_patches(stock, src, out):
             run("git", "apply", "--include=configure", patch, cwd=directory, env=env)
             result = run("git", "merge-file", "-p", "--union", merged, ancestor, variant, stdout=subprocess.PIPE)
             merged.write_bytes(result.stdout)
+        # A later patch can change the context of an earlier one. Rebuild
+        # their shared files from stock even when resuming a partial build.
+        patches = [HERE / (name + ".patch") for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES)]
+        stats = run("git", "apply", "--numstat", "-z", "--exclude=configure", *patches,
+                    cwd=directory, env=env, stdout=subprocess.PIPE, text=True).stdout
+        paths = {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
+        for path in paths:
+            (directory / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(stock / path, directory / path)
+        for patch in patches:
+            run("git", "apply", "--exclude=configure", patch, cwd=directory, env=env)
+        for path in paths:
+            shutil.copyfile(directory / path, src / path)
         shutil.copyfile(merged, src / "configure")
-    for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES):
-        patch = HERE / (name + ".patch")
-        check = subprocess.run(["git", "apply", "--exclude=configure", "--reverse", "--check", patch],
-                               cwd=src, env=env, capture_output=True)
-        if check.returncode:
-            run("git", "apply", "--exclude=configure", patch, cwd=src, env=env)
 
 
 def libraries(out, compiler, cc):
@@ -128,7 +139,7 @@ def libraries(out, compiler, cc):
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
-                    nal_library, idct_library, pred_library, png_library, qtrle_library, bsf_library, mpaudio_library):
+                    nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library, bsf_library, mpaudio_library):
         library(link, compiler, cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)
@@ -151,7 +162,7 @@ def symbols(target, mode):
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
-        enabled = mode == "vive" and (unit not in ("libavcodec/h264dsp", "libavcodec/h264pred") or sys.byteorder == "little")
+        enabled = mode == "vive" and (unit not in ("libavcodec/h264dsp", "libavcodec/h264pred", "libavcodec/h264_slice") or sys.byteorder == "little")
         wanted = {"vive_" + x for x in expected} if enabled else set()
         if selected != wanted:
             raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
@@ -167,6 +178,15 @@ def registered(exe):
         inventory[kind] = sorted(line.split()[1] for line in table.splitlines() if line.strip())
     bsfs = subprocess.check_output([exe, "-hide_banner", "-bsfs"], text=True).split("Bitstream filters:\n", 1)[1]
     inventory["bsfs"] = sorted(line.strip() for line in bsfs.splitlines() if line.strip())
+    return inventory
+
+
+def tool_registries(target):
+    inventory = registered(target / "ffmpeg")
+    probe = registered(target / "ffprobe")
+    for kind, names in inventory.items():
+        if names != probe[kind]:
+            raise RuntimeError(f"{target}: ffmpeg and ffprobe report different {kind}")
     return inventory
 
 
@@ -194,9 +214,10 @@ def build(args):
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
                      "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim",
-                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata",
-                     "--enable-demuxer=data,mp3,mpegts,matroska", "--enable-muxer=data,mpegts,matroska", "--enable-decoder=mp3,mp3float,s302m,ffv1",
-                     "--enable-encoder=s302m,ffv1", "--enable-parser=mpegaudio"]
+                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub",
+                     "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
+                     "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
+                     "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         if mode == "vive":
             apply_patches(stock, src, out)
@@ -204,20 +225,21 @@ def build(args):
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
             includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
-                        "h264_entropy", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
+                        "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),
                       f"--extra-ldflags=-L{link}"]
         run(src / "configure", *flags, cwd=target, env=env)
         run("make", f"-j{args.jobs}", "ffmpeg", "ffprobe", cwd=target, env=env)
-        registry = registered(target / "ffmpeg")
+        registry = tool_registries(target)
         receipt["builds"][mode] = {"ffmpeg_bytes": (target / "ffmpeg").stat().st_size,
             "ffprobe_bytes": (target / "ffprobe").stat().st_size, "callback_imports": symbols(target, mode),
-            "registered": {key: len(names) for key, names in registry.items()}}
+            "registered": {key: len(names) for key, names in registry.items()},
+            "ffprobe_registered_names_match_ffmpeg": True}
         if mode == "vive":
             receipt["builds"][mode]["upstream_fixes"] = list(UPSTREAM_FIXES)
         if mode == "vive" and (out / "stock/ffmpeg").is_file():
-            if registry != registered(out / "stock/ffmpeg"):
+            if registry != tool_registries(out / "stock"):
                 raise RuntimeError("stock and substituted FFmpeg report different available components")
             receipt["registered_names_match_stock"] = True
     return receipt

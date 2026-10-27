@@ -42,7 +42,10 @@ bool mp3_fixed_next(struct Mp3FixedReader *r, struct Mp3Pcm *frame)
                 VIEW(r->synth),VIEW(r->pcm[next]),groups,s.channels,r->synth_offset[0],r->synth_offset[1],r->dither,
                 &left,&right,&dither)) break;
         r->synth_offset[0]=left;r->synth_offset[1]=right;r->dither=dither;
-        if (!s.samples) continue;
+        if (!s.samples) {
+            ++r->trimmed_packets;
+            continue;
+        }
         struct Mp3Pcm f={.samples=s.samples,.channels=s.channels,.rate=s.rate,.packet_offset=s.offset};
         uint64_t trim;
         if (!vive_mp3_clock(s.first_sample,s.rate,&trim)) break;

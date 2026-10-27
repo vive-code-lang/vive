@@ -21,8 +21,8 @@ end
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word all:word key:word prefix?:word ok = prefix err =
-  locals cap:word room:word i:word p:word q:word a:word b:word
+proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
+  locals cap:word room:word i:word p:word q:word a:word b:word key:word
   bytes.len cap packet
   le at cap ?
   sub room cap at
@@ -31,8 +31,11 @@ proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:
   le start cap ?
   sub room cap start
   le length room ?
-  eq all 1 -> active check_key
+  eq frequency 1 -> active keyframe_mode
+keyframe_mode:
+  eq frequency 0 -> check_key unchanged
 check_key:
+  and key flags 1
   eq key 0 -> unchanged active
 active:
   eq length 0 -> unchanged compare_size

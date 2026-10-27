@@ -1,6 +1,7 @@
 """Build the standalone checked player with a real SDL2 audio device."""
 import argparse
 import os
+import platform
 from pathlib import Path
 import shlex
 import subprocess
@@ -41,7 +42,8 @@ def main():
     ap.add_argument('--native-c',type=Path,default=CORE/'.lake/build/bin/nativeC')
     ap.add_argument('--out',type=Path,default=ROOT/'.research-cache/ffmpeg/vive-play')
     ap.add_argument('--sdl-prefix',type=Path)
-    ap.add_argument('--reference-dir',type=Path,help='enable video with the libswscale and libavutil built by play/reference.py')
+    ap.add_argument('--reference-dir',type=Path,help='FFmpeg reference for native video on hosts without a qualified checked converter')
+    ap.add_argument('--audio-only',action='store_true',help='omit video and all color conversion objects')
     ap.add_argument('--cc',default=os.environ.get('CC','cc'))
     ap.add_argument('--sanitize',action='store_true')
     a=ap.parse_args()
@@ -53,15 +55,22 @@ def main():
     exports=dict(EXPORTS)
     hosts=[HERE/'player.c',HERE/'source.c',HERE/'pull.c',PORT/'flac_stream.c']
     extra=[]
-    if a.reference_dir:
-        ref=a.reference_dir.resolve();stock=ref/'stock'
-        exports.update(VIDEO_EXPORTS);hosts.append(HERE/'video.c')
-        flags+=['-DVIVE_PLAY_VIDEO','-I',str(stock),'-I',str(ref/'ff-src')]
-        cfg=dict(line.split('=',1) for line in (stock/'ffbuild/config.mak').read_text().splitlines() if '=' in line)
-        for lib in ('swscale','avutil'):
-            extra+=[stock/('lib'+lib)/('lib'+lib+'.a')]
-        for lib in ('swscale','avutil'):
-            extra+=shlex.split(cfg['EXTRALIBS-'+lib])
+    checked_color=platform.system()=='Darwin' and platform.machine()=='arm64'
+    mode='audio only'
+    if not a.audio_only and (checked_color or a.reference_dir):
+        exports.update(VIDEO_EXPORTS);hosts.append(HERE/'video.c');flags+=['-DVIVE_PLAY_VIDEO']
+        if checked_color:
+            exports[PORT/'swscale/planar.vive']=('sws_planar_rgb',)
+            hosts.append(HERE/'color_checked.c');flags+=['-DVIVE_PLAY_CHECKED_COLOR']
+            mode='checked planar RGB'
+        else:
+            ref=a.reference_dir.resolve();stock=ref/'stock';hosts.append(HERE/'color_native.c')
+            flags+=['-I',str(stock),'-I',str(ref/'ff-src')]
+            cfg=dict(line.split('=',1) for line in (stock/'ffbuild/config.mak').read_text().splitlines() if '=' in line)
+            libs=('swscale','avutil')
+            extra+=[stock/('lib'+lib)/('lib'+lib+'.a') for lib in libs]
+            for lib in libs:extra+=shlex.split(cfg['EXTRALIBS-'+lib])
+            mode='native libswscale fallback'
     for module,entries in exports.items():
         for entry in entries:
             c=out/(entry+'.c');obj=c.with_suffix('.o')
@@ -71,7 +80,7 @@ def main():
             objects.append(obj)
     exe=out/'vive-ffplay'
     subprocess.run([a.cc,*flags,*hosts,*objects,*extra,*sdl,'-pthread','-lm','-o',exe],check=True)
-    print(f'{exe} (SDL {version})')
+    print(f'{exe} (SDL {version}; {mode})')
 
 
 if __name__=='__main__':

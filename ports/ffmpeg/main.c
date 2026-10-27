@@ -7,6 +7,9 @@
 #include "mpaudio/fixed_command.h"
 #endif
 #include "ogg/command.h"
+#ifdef VIVE_WITH_MPA_CLIENT
+#include "mpaudio/command.h"
+#endif
 #ifdef VIVE_WITH_VIDEO
 #include "apng/command.h"
 #include "avi/avi.h"
@@ -354,6 +357,9 @@ int main(int argc, char **argv) {
     if (mpa_fixed_command_requested(argc, argv)) return mpa_fixed_command(argc, argv);
 #endif
     if (vive_ogg_requested(argc, argv)) return vive_ogg_command(argc, argv);
+#ifdef VIVE_WITH_MPA_CLIENT
+    if (mpa_command_requested(argc, argv)) return mpa_command(argc, argv);
+#endif
     if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
 #ifdef VIVE_WITH_VIDEO
     if (vive_avi_requested(argc, argv)) return vive_avi_command(argc, argv);

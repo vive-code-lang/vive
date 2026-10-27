@@ -30,7 +30,8 @@ static bool write_audio(FILE *input, const struct MpaCommandArgs *o)
     struct Mp3FixedReader reader;
     mp3_fixed_init(&reader, input, known, known ? (uint64_t)st.st_size : 0);
     struct Mp3Pcm first;
-    if (!mp3_fixed_next(&reader, &first) || !first.data) {
+    /* An entirely trimmed stream still needs the MP3 demuxer's two audio headers. */
+    if (!mp3_fixed_next(&reader, &first) || (!first.data && reader.trimmed_packets < 2)) {
         if (o->log >= MPA_ERROR) fputs("mp3: no supported fixed Layer III frame\n", stderr);
         return false;
     }

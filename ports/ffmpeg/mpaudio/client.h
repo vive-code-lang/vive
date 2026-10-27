@@ -46,6 +46,8 @@ void mpa_client_observe(struct MpaClient *c, void (*on_packet)(void *, const str
    its PCM remains live across pulls and even after closing the client. */
 int mpa_client_next(struct MpaClient *c, struct MpaFrame *out);
 void mpa_client_frame_release(struct MpaFrame *frame);
+/* Write and release a transferred frame on success or failure. */
+int mpa_client_frame_write(struct MpaFrame *frame, FILE *output);
 /* Drain presented frames to an already-open raw output. The caller retains
    the stream and its existing overwrite/alias policy. Returns 0 or an error. */
 int mpa_client_write(struct MpaClient *c, FILE *output);

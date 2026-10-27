@@ -1,0 +1,78 @@
+--- a/configure
++++ b/configure
+@@ -251,6 +251,7 @@
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
++  --enable-libvive-mov     use checked Vive MOV sample-size tables [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+   --enable-liboapv         enable APV encoding via liboapv [no]
+   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mov
+     gmp
+     libaribb24
+     liblensfun
+@@ -7340,6 +7342,8 @@
+ enabled libopencv         && { check_pkg_config libopencv opencv4 opencv2/core/core_c.h cvCreateImageHeader ||
+                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
+ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
++enabled libvive_mov        && { require libvive_mov mov_sample_sizes.h vive_mov_unpack_sizes -lvive_mov;
++                               avformat_extralibs="$avformat_extralibs libvive_mov_extralibs"; }
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -3460,12 +3460,21 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_MOV
++#include "mov_sample_sizes.h"
++#endif
++
+ static int mov_read_stsz(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+     AVStream *st;
+     MOVStreamContext *sc;
+-    unsigned int i, entries, sample_size, field_size, num_bytes;
++    unsigned int entries, sample_size, field_size, num_bytes;
++#if CONFIG_LIBVIVE_MOV
++    uint64_t total;
++#else
++    unsigned int i;
+     GetBitContext gb;
++#endif
+     unsigned char* buf;
+     int ret;
+ 
+@@ -3534,6 +3543,17 @@
+         return 0;
+     }
+ 
++#if CONFIG_LIBVIVE_MOV
++    if (!vive_mov_unpack_sizes(buf, num_bytes, (uint8_t *)sc->sample_sizes,
++                               (size_t)entries * sizeof(*sc->sample_sizes),
++                               entries, field_size, HAVE_BIGENDIAN, sc->data_size, &total)) {
++        av_free(buf);
++        av_log(c->fc, AV_LOG_ERROR, "Sample size overflow in STSZ\n");
++        return AVERROR_INVALIDDATA;
++    }
++    sc->data_size = total;
++    sc->sample_count = entries;
++#else
+     init_get_bits(&gb, buf, 8*num_bytes);
+ 
+     for (i = 0; i < entries; i++) {
+@@ -3547,6 +3567,7 @@
+     }
+ 
+     sc->sample_count = i;
++#endif
+ 
+     av_free(buf);
+ 

@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import quant.vive
+import ../rows/footer.vive
+
+# Fixed u32le record: version, micro, coder, colorspace, depth, chroma,
+# hs, vs, alpha, columns-1, rows-1, table count, eight context counts,
+# error detection, intra. Geometry comes from the container.
+private proc ffv3_config_shape in cfg:bytes width:word height:word ok = err =
+  locals v:word x:word y:word
+  bytes.read v cfg 0 u32le ?
+  eq v 3 ?
+  bytes.read v cfg 4 u32le ?
+  le v 65535 ?
+  bytes.read v cfg 8 u32le ?
+  le v 2 ?
+  bytes.read v cfg 12 u32le ?
+  eq v 0 ?
+  bytes.read v cfg 16 u32le ?
+  le 8 v ?
+  le v 16 ?
+  bytes.read v cfg 20 u32le ?
+  eq v 1 ?
+  bytes.read x cfg 24 u32le ?
+  bytes.read y cfg 28 u32le ?
+  le x 2 ?
+  le y 2 ?
+  bytes.read v cfg 32 u32le ?
+  le v 1 ?
+  bytes.read x cfg 36 u32le ?
+  bytes.read y cfg 40 u32le ?
+  lt x width ?
+  lt y height ?
+  add x x 1
+  add y y 1
+  mul v x y
+  le v 1024 ?
+  bytes.read v cfg 44 u32le ?
+  lt 0 v ?
+  le v 8 ?
+  return ok
+end
+
+private proc ffv3_transitions_io in src:bytes dst:mutbytes rc:mutbytes defs:bytes state:mutbytes trans:mutbytes write:word coder:word ok = err =
+  locals i:word at:word prev:word val:word diff:word signed:word bank:word
+  eq coder 2 -> custom done
+custom:
+  set i 1
+  set signed 1
+  set bank 0
+loop:
+  eq i 256 -> reflect step
+step:
+  add at i 256
+  bytes.load prev defs at ?
+  bytes.load val trans at ?
+  sub diff val prev
+  call ffv3_io src dst rc defs state write signed bank diff ?
+  add val diff prev
+  and val val 255
+  bytes.store trans at val ?
+  add i i 1
+  jump loop
+reflect:
+  call ffv3_reflect trans ?
+done:
+  return ok
+end
+
+# The per-state probability banks used when coding nondefault initial states
+# begin at 64, one 32-byte bank per column of a context.
+private proc ffv3_initial_io in src:bytes dst:mutbytes rc:mutbytes defs:bytes state:mutbytes initial:mutbytes write:word off:word size:word ok = err =
+  locals at:word end:word val:word flag:word bank:word kind:word pred:word prev:word diff:word slot:word n:word
+  bytes.len n initial
+  le off n ?
+  sub n n off
+  le size n ?
+  add end off size
+  set at off
+  set flag 0
+  eq write 0 -> flag_bit scan
+scan:
+  eq at end -> flag_bit test
+test:
+  bytes.load val initial at ?
+  eq val 128 -> next found
+next:
+  add at at 1
+  jump scan
+found:
+  set flag 1
+flag_bit:
+  set bank 0
+  set kind 2
+  call ffv3_io src dst rc defs state write kind bank flag ?
+  eq flag 0 -> neutral start
+neutral:
+  set val 128
+  call ffv3_fill initial off size val ?
+  return ok
+start:
+  set at off
+  set kind 1
+components:
+  eq at end -> done component
+component:
+  sub slot at off
+  and bank slot 31
+  shl bank bank 5
+  add bank bank 64
+  lt slot 32 -> first previous
+first:
+  set pred 128
+  jump difference
+previous:
+  sub prev at 32
+  bytes.load pred initial prev ?
+difference:
+  bytes.load val initial at ?
+  sub diff val pred
+  sext diff diff 8
+  call ffv3_io src dst rc defs state write kind bank diff ?
+  add val pred diff
+  and val val 255
+  bytes.store initial at val ?
+  add at at 1
+  jump components
+done:
+  return ok
+end
+
+proc ffv3_config in src:bytes dst:mutbytes rc:mutbytes defs:bytes trans:mutbytes state:mutbytes cfg:mutbytes qs:mutbytes initial:mutbytes write:word width:word height:word used?:word ok = used err =
+  locals n:word limit:word zero:word fill:word size:word off:word kind:word coder:word model:word count:word contexts:word pos:word init_at:word micro:word ec:word seed:word crc:word stop:word
+  le write 1 ?
+  set zero 0
+  set fill 128
+  set size 1088
+  call ffv3_fill state zero size fill ?
+  bytes.len n src
+  eq write 0 -> reading writing
+reading:
+  le 6 n ?
+  sub limit n 4
+  call ffv3_decoder_start src rc zero limit ?
+  call ffv3_default_table trans ?
+  jump prefix
+writing:
+  bytes.len n dst
+  le 6 n ?
+  sub limit n 4
+  call ffv3_encoder_start dst rc zero limit ?
+prefix:
+  set off 0
+fields:
+  eq off 48 -> models field
+field:
+  set kind 0
+  select.eq kind off 20 2 kind
+  select.eq kind off 32 2 kind
+  call ffv3_field src dst rc defs state cfg write kind off ?
+  eq off 8 -> transitions advance
+transitions:
+  bytes.read coder cfg off u32le ?
+  le coder 2 ?
+  call ffv3_transitions_io src dst rc defs state trans write coder ?
+advance:
+  add off off 4
+  jump fields
+models:
+  call ffv3_config_shape cfg width height ?
+  bytes.read count cfg 44 u32le ?
+  set model 0
+quantizers:
+  eq model count -> initialize quant
+quant:
+  call ffv3_quant_io src dst rc defs state qs write model contexts ?
+  shl pos model 2
+  add pos pos 48
+  bytes.write cfg pos u32le contexts ?
+  drop contexts
+  add model model 1
+  jump quantizers
+initialize:
+  set init_at 0
+  set model 0
+initial_models:
+  eq model count -> suffix init_model
+init_model:
+  shl pos model 2
+  add pos pos 48
+  bytes.read size cfg pos u32le ?
+  shl size size 5
+  call ffv3_initial_io src dst rc defs state initial write init_at size ?
+  add init_at init_at size
+  add model model 1
+  jump initial_models
+suffix:
+  set kind 0
+  set off 80
+  call ffv3_field src dst rc defs state cfg write kind off ?
+  bytes.read ec cfg off u32le ?
+  le ec 1 ?
+  set seed 0
+  bytes.read micro cfg 4 u32le ?
+  lt micro 3 -> checksum intra
+intra:
+  set off 84
+  call ffv3_field src dst rc defs state cfg write kind off ?
+  bytes.read fill cfg off u32le ?
+  le fill 1 ?
+checksum:
+  eq write 0 -> verify seal
+verify:
+  call ffv1_slice_crc src n seed crc ?
+  eq crc seed ?
+  set used n
+  return ok
+seal:
+  call ffv3_finish dst rc zero stop ?
+  call ffv1_slice_crc dst stop seed crc ?
+  bytes.write dst stop u32le crc ?
+  add used stop 4
+  return ok
+end

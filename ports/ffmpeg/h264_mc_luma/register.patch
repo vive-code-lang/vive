@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -294,6 +294,7 @@
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-h264-mc-luma  use checked H.264 quarter-pixel motion compensation [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+@@ -2011,6 +2012,7 @@
+     gmp
+     libaribb24
+     liblensfun
++    libvive_h264_mc_luma
+     libopencore_amrnb
+     libopencore_amrwb
+     libvo_amrwbenc
+@@ -7387,6 +7389,12 @@
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
++enabled libvive_h264_mc_luma && {
++    require libvive_h264_mc_luma h264_mc_luma.h vive_h264_qpel_predict -lvive_h264_mc_luma &&
++    require libvive_h264_mc_luma h264_mc_luma.h vive_h264_qpel_write -lvive_h264_mc_luma ||
++        die "ERROR: libvive_h264_mc_luma not found"
++    avcodec_extralibs="$avcodec_extralibs libvive_h264_mc_luma_extralibs"
++}
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -48,6 +48,9 @@
+ #include "libavutil/refstruct.h"
+ #include "thread.h"
+ #include "threadframe.h"
++#if CONFIG_LIBVIVE_H264_MC_LUMA && !HAVE_BIGENDIAN
++#include "h264_mc_luma_adapter.h"
++#endif
+ 
+ static const uint8_t field_scan[16+1] = {
+     0 + 0 * 4, 0 + 1 * 4, 1 + 0 * 4, 0 + 2 * 4,
+@@ -1018,6 +1021,9 @@
+     ff_h264_pred_init(&h->hpc, AV_CODEC_ID_H264, sps->bit_depth_luma,
+                       sps->chroma_format_idc);
+     ff_videodsp_init(&h->vdsp, sps->bit_depth_luma);
++#if CONFIG_LIBVIVE_H264_MC_LUMA && !HAVE_BIGENDIAN
++    vive_qpel_init(&h->h264qpel, sps->bit_depth_luma);
++#endif
+ 
+     if (!HAVE_THREADS || !(h->avctx->active_thread_type & FF_THREAD_SLICE)) {
+         ff_h264_slice_context_init(h, &h->slice_ctx[0]);

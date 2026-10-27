@@ -210,14 +210,21 @@ void mpa_client_frame_release(struct MpaFrame *frame)
     *frame = (struct MpaFrame){0};
 }
 
+int mpa_client_frame_write(struct MpaFrame *frame, FILE *output)
+{
+    int ret = 0;
+    if (fwrite(frame->data, 1, frame->bytes, output) != frame->bytes || fflush(output))
+        ret = AVERROR(errno ? errno : EIO);
+    mpa_client_frame_release(frame);
+    return ret;
+}
+
 int mpa_client_write(struct MpaClient *c, FILE *output)
 {
     struct MpaFrame frame;
     int ret;
     while ((ret = mpa_client_next(c, &frame)) > 0) {
-        if (fwrite(frame.data, 1, frame.bytes, output) != frame.bytes || fflush(output))
-            ret = AVERROR(errno ? errno : EIO);
-        mpa_client_frame_release(&frame);
+        ret = mpa_client_frame_write(&frame, output);
         if (ret < 0) break;
     }
     return ret;

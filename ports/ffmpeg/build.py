@@ -190,6 +190,8 @@ def main():
             flags.append("-DVIVE_RECODE_TESTS")
         host += [transcode / "command.c", transcode / "host.c", remux / "command.c", remux / "host.c"]
         host += [encode / "command.c", encode / "host.c"]
+        host += [PORT / "mpaudio/command.c", PORT / "mpaudio/client.c"]
+        flags.append("-DVIVE_WITH_MPA_CLIENT")
         host += [recode / "host.c", PORT / "media_io.c"]
         link = client_link(ffmpeg)
         link[0] = args.cc

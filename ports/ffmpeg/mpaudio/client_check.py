@@ -189,10 +189,10 @@ def cli(binary, source, pipe, args, prefix=()):
     return run_input([binary, "-v", "error", *prefix, "-f", "mp3", "-i", "pipe:0" if pipe else source, *args], source, pipe)
 
 
-def oracle(root, path, pipe):
+def oracle(root, path, pipe, ffprobe=None):
     keys = ("stream=sample_rate,time_base,start_pts,duration_ts:packet=pts,dts,pos,size,duration:"
             "packet_side_data=skip_samples,discard_padding:frame=pts,pkt_dts,duration,nb_samples,channels")
-    res = cli(root/"stock/ffprobe", path, pipe, ["-show_streams", "-show_packets", "-show_frames",
+    res = cli(ffprobe or root/"stock/ffprobe", path, pipe, ["-show_streams", "-show_packets", "-show_frames",
                                                "-show_entries", keys, "-of", "json"])
     res.check_returncode()
     probe = json.loads(res.stdout)

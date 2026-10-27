@@ -1,0 +1,3530 @@
+{
+  "player_version": "vive-ffplay (SDL 2.32.10; native libswscale fallback)",
+  "stock_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_banner": "ffplay version 8.1.1 Copyright (c) 2003-2026 the FFmpeg developers",
+  "SDL_version": "2.32.10",
+  "SDL_revision": "5d249570393f7a37e037abf22cd6012a4cc56a71",
+  "source_input": "authored integer PCM, original WAV wrappers and actual stock FLAC encoding",
+  "callback_capture": "same real SDL dummy callback before audio-backend delivery",
+  "audio": [
+    {
+      "name": "pcm8-8000-1-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 8,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm8-8000-1-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 8,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm16-8000-1-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm16-8000-1-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm24-8000-2-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 24,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm24-8000-2-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 24,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm32-48000-2-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 32,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        8192
+      ],
+      "stock_decoded": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4096
+        ]
+      ],
+      "stock": {
+        "source_frames": 8192,
+        "matched_frames": 6144,
+        "missing_tail_frames": 2048,
+        "initial_silence_frames": 0,
+        "callback_frames": 6144,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 8192,
+        "matched_frames": 8192,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 12288,
+        "callbacks": 6,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm32-48000-2-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 32,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        8192
+      ],
+      "stock_decoded": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4096
+        ]
+      ],
+      "stock": {
+        "source_frames": 8192,
+        "matched_frames": 6144,
+        "missing_tail_frames": 2048,
+        "initial_silence_frames": 0,
+        "callback_frames": 6144,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 8192,
+        "matched_frames": 8192,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 12288,
+        "callbacks": 6,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm16-44100-3-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        8192
+      ],
+      "stock_decoded": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4096
+        ]
+      ],
+      "stock": {
+        "source_frames": 8192,
+        "matched_frames": 6144,
+        "missing_tail_frames": 2048,
+        "initial_silence_frames": 0,
+        "callback_frames": 6144,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          44100,
+          3,
+          2048,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 8192,
+        "matched_frames": 8192,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 12288,
+        "callbacks": 6,
+        "sdl_spec": [
+          "dummy",
+          44100,
+          3,
+          2048,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "pcm16-44100-3-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        8192
+      ],
+      "stock_decoded": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4096
+        ]
+      ],
+      "stock": {
+        "source_frames": 8192,
+        "matched_frames": 6144,
+        "missing_tail_frames": 2048,
+        "initial_silence_frames": 0,
+        "callback_frames": 6144,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          44100,
+          3,
+          2048,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 8192,
+        "matched_frames": 8192,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 12288,
+        "callbacks": 6,
+        "sdl_spec": [
+          "dummy",
+          44100,
+          3,
+          2048,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-ss",
+        "00:00:00.064"
+      ],
+      "selected_frames": [
+        512,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 3584,
+        "callbacks": 7,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4608,
+        "callbacks": 9,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-ss",
+        "00:00:00.064"
+      ],
+      "selected_frames": [
+        512,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 3584,
+        "callbacks": 7,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4608,
+        "callbacks": 9,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "submicro-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-ss",
+        "0.0001875"
+      ],
+      "selected_frames": [
+        1,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          1,
+          512
+        ],
+        [
+          513,
+          512
+        ],
+        [
+          1025,
+          512
+        ],
+        [
+          1537,
+          512
+        ],
+        [
+          2049,
+          512
+        ],
+        [
+          2561,
+          512
+        ],
+        [
+          3073,
+          512
+        ],
+        [
+          3585,
+          511
+        ]
+      ],
+      "stock": {
+        "source_frames": 4095,
+        "matched_frames": 4095,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4095,
+        "matched_frames": 4095,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "submicro-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-ss",
+        "0.0001875"
+      ],
+      "selected_frames": [
+        1,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          1,
+          512
+        ],
+        [
+          513,
+          512
+        ],
+        [
+          1025,
+          512
+        ],
+        [
+          1537,
+          512
+        ],
+        [
+          2049,
+          512
+        ],
+        [
+          2561,
+          512
+        ],
+        [
+          3073,
+          512
+        ],
+        [
+          3585,
+          511
+        ]
+      ],
+      "stock": {
+        "source_frames": 4095,
+        "matched_frames": 4095,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4095,
+        "matched_frames": 4095,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-zero-window-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-ss",
+        "64000us",
+        "-t",
+        "0"
+      ],
+      "selected_frames": [
+        512,
+        1024
+      ],
+      "stock_decoded": [
+        [
+          512,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 512,
+        "callbacks": 1,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-zero-window-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-ss",
+        "64000us",
+        "-t",
+        "0"
+      ],
+      "selected_frames": [
+        512,
+        1024
+      ],
+      "stock_decoded": [
+        [
+          512,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 512,
+        "callbacks": 1,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "inclusive-packet-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-t",
+        "64ms"
+      ],
+      "selected_frames": [
+        0,
+        1024
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 1024,
+        "matched_frames": 1024,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1024,
+        "callbacks": 2,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 1024,
+        "matched_frames": 1024,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 2048,
+        "callbacks": 4,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "inclusive-packet-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-t",
+        "64ms"
+      ],
+      "selected_frames": [
+        0,
+        1024
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 1024,
+        "matched_frames": 1024,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1024,
+        "callbacks": 2,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 1024,
+        "matched_frames": 1024,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 2048,
+        "callbacks": 4,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-eof-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-ss",
+        "0.512"
+      ],
+      "selected_frames": [
+        4096,
+        4096
+      ],
+      "stock_decoded": [],
+      "stock": {
+        "source_frames": 0,
+        "matched_frames": 0,
+        "missing_tail_frames": 0,
+        "callbacks": 0,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 0,
+        "matched_frames": 0,
+        "missing_tail_frames": 0,
+        "callbacks": 0,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-eof-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-ss",
+        "0.512"
+      ],
+      "selected_frames": [
+        4096,
+        4096
+      ],
+      "stock_decoded": [],
+      "stock": {
+        "source_frames": 0,
+        "matched_frames": 0,
+        "missing_tail_frames": 0,
+        "callbacks": 0,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 0,
+        "matched_frames": 0,
+        "missing_tail_frames": 0,
+        "callbacks": 0,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-beyond-file",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-ss",
+        "1"
+      ],
+      "selected_frames": [
+        3584,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 512,
+        "callbacks": 1,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "seek-beyond-pipe",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [
+        "-ss",
+        "1"
+      ],
+      "selected_frames": [
+        3584,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 512,
+        "callbacks": 1,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 512,
+        "matched_frames": 512,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536,
+        "callbacks": 3,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "unaligned-eof",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        14477
+      ],
+      "stock_decoded": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4096
+        ],
+        [
+          8192,
+          4096
+        ],
+        [
+          12288,
+          2189
+        ]
+      ],
+      "stock": {
+        "source_frames": 14477,
+        "matched_frames": 14336,
+        "missing_tail_frames": 141,
+        "initial_silence_frames": 0,
+        "callback_frames": 14336,
+        "callbacks": 7,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 14477,
+        "matched_frames": 14477,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 20480,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          48000,
+          2,
+          2048,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "volume-50",
+      "input_format": "wav",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [
+        "-volume",
+        "50"
+      ],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "RF64-file",
+      "input_format": "wav",
+      "container": "RF64",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "RF64-pipe",
+      "input_format": "wav",
+      "container": "RF64",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "BW64-file",
+      "input_format": "wav",
+      "container": "BW64",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "BW64-pipe",
+      "input_format": "wav",
+      "container": "BW64",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "RIFX-file",
+      "input_format": "wav",
+      "container": "RIFX",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "RIFX-pipe",
+      "input_format": "wav",
+      "container": "RIFX",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          512
+        ],
+        [
+          512,
+          512
+        ],
+        [
+          1024,
+          512
+        ],
+        [
+          1536,
+          512
+        ],
+        [
+          2048,
+          512
+        ],
+        [
+          2560,
+          512
+        ],
+        [
+          3072,
+          512
+        ],
+        [
+          3584,
+          512
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          1,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "flac2-file",
+      "input_format": "flac",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          576
+        ],
+        [
+          576,
+          576
+        ],
+        [
+          1152,
+          576
+        ],
+        [
+          1728,
+          576
+        ],
+        [
+          2304,
+          576
+        ],
+        [
+          2880,
+          576
+        ],
+        [
+          3456,
+          576
+        ],
+        [
+          4032,
+          64
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "flac2-pipe",
+      "input_format": "flac",
+      "container": "RIFF",
+      "sample_width_bits": 16,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          576
+        ],
+        [
+          576,
+          576
+        ],
+        [
+          1152,
+          576
+        ],
+        [
+          1728,
+          576
+        ],
+        [
+          2304,
+          576
+        ],
+        [
+          2880,
+          576
+        ],
+        [
+          3456,
+          576
+        ],
+        [
+          4032,
+          64
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "flac3-file",
+      "input_format": "flac",
+      "container": "RIFF",
+      "sample_width_bits": 24,
+      "transport": "file",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          576
+        ],
+        [
+          576,
+          576
+        ],
+        [
+          1152,
+          576
+        ],
+        [
+          1728,
+          576
+        ],
+        [
+          2304,
+          576
+        ],
+        [
+          2880,
+          576
+        ],
+        [
+          3456,
+          576
+        ],
+        [
+          4032,
+          64
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    },
+    {
+      "name": "flac3-pipe",
+      "input_format": "flac",
+      "container": "RIFF",
+      "sample_width_bits": 24,
+      "transport": "pipe",
+      "option_args": [],
+      "selected_frames": [
+        0,
+        4096
+      ],
+      "stock_decoded": [
+        [
+          0,
+          576
+        ],
+        [
+          576,
+          576
+        ],
+        [
+          1152,
+          576
+        ],
+        [
+          1728,
+          576
+        ],
+        [
+          2304,
+          576
+        ],
+        [
+          2880,
+          576
+        ],
+        [
+          3456,
+          576
+        ],
+        [
+          4032,
+          64
+        ]
+      ],
+      "stock": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096,
+        "callbacks": 8,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      },
+      "vive": {
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 5120,
+        "callbacks": 10,
+        "sdl_spec": [
+          "dummy",
+          8000,
+          2,
+          512,
+          32784
+        ]
+      }
+    }
+  ],
+  "clock_abi": "62 checked clock, seek, drain, duration and ABI cases",
+  "public_clocks": {
+    "vive_audio_clock_seconds": [
+      -0.128,
+      -0.026645,
+      0.07465,
+      0.176046,
+      0.277352,
+      0.378678,
+      0.480021
+    ],
+    "stock_master_clock_seconds": [
+      -0.04,
+      -0.01,
+      0.02,
+      0.05,
+      0.08,
+      0.11,
+      0.14,
+      0.17,
+      0.2,
+      0.23,
+      0.26,
+      0.29,
+      0.32,
+      0.35,
+      0.38
+    ],
+    "SDL_period_samples": 512,
+    "sample_rate": 8000,
+    "nominal_samples": 4096,
+    "stock_stdout_hex": "0a",
+    "vive_stdout_hex": ""
+  },
+  "sanitized_checked_player": true,
+  "refusals": [
+    {
+      "name": "short-header",
+      "stock": {
+        "status": 0,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "bad-magic",
+      "stock": {
+        "status": 0,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "unsupported-float",
+      "stock": {
+        "status": 0,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "missing-final-sample-byte",
+      "stock": {
+        "status": 0,
+        "device_opened": true,
+        "nonzero_audio": true,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "device_opened": true,
+        "nonzero_audio": true,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "invalid-duration",
+      "stock": {
+        "status": 1,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 2,
+        "device_opened": false,
+        "nonzero_audio": false,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "unavailable-SDL-audio-driver",
+      "stock": {
+        "status": 1,
+        "device_opened": false,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "device_opened": false,
+        "diagnostic": true
+      }
+    }
+  ],
+  "live_pipe": {
+    "stock": {
+      "open_writer": true,
+      "first_half_bytes": 96044,
+      "device_frames_before_EOF": 0,
+      "source_frames": 48000,
+      "matched_frames": 47104,
+      "missing_tail_frames": 896,
+      "initial_silence_frames": 0,
+      "callback_frames": 47104
+    },
+    "vive": {
+      "open_writer": true,
+      "first_half_bytes": 96044,
+      "device_frames_before_EOF": 4096,
+      "source_frames": 48000,
+      "matched_frames": 48000,
+      "missing_tail_frames": 0,
+      "initial_silence_frames": 0,
+      "callback_frames": 53248
+    }
+  },
+  "event_controls": {
+    "stock": {
+      "pause": {
+        "paused_us": 390072,
+        "callbacks_inside": 4,
+        "nonzero_inside": 0,
+        "resumed_nonzero": true,
+        "quit_status": 0
+      },
+      "default_at_eof": {
+        "nominal_audio_us": 64000,
+        "remained_open_until_quit_us": 550108
+      },
+      "relative_left": {
+        "start_seconds": 10,
+        "first_mark": 11000,
+        "postseek_mark": 1000,
+        "quit_status": 0
+      }
+    },
+    "vive": {
+      "pause": {
+        "paused_us": 390070,
+        "callbacks_inside": 0,
+        "nonzero_inside": 0,
+        "resumed_nonzero": true,
+        "quit_status": 0
+      },
+      "default_at_eof": {
+        "nominal_audio_us": 64000,
+        "remained_open_until_quit_us": 550114
+      },
+      "relative_left": {
+        "start_seconds": 10,
+        "first_mark": 11000,
+        "postseek_mark": 1000,
+        "quit_status": 0
+      }
+    }
+  },
+  "compressed_start_seek": [
+    {
+      "transport": "file",
+      "requested_sample": 512,
+      "args": [
+        "-ss",
+        "0.064"
+      ],
+      "stock": {
+        "first_sample": 0,
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096
+      },
+      "vive": {
+        "first_sample": 512,
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4608
+      }
+    },
+    {
+      "transport": "file",
+      "requested_sample": 3920,
+      "args": [
+        "-ss",
+        "0.49"
+      ],
+      "stock": {
+        "first_sample": 3456,
+        "source_frames": 640,
+        "matched_frames": 640,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1024
+      },
+      "vive": {
+        "first_sample": 3920,
+        "source_frames": 176,
+        "matched_frames": 176,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536
+      }
+    },
+    {
+      "transport": "pipe",
+      "requested_sample": 512,
+      "args": [
+        "-ss",
+        "0.064"
+      ],
+      "stock": {
+        "first_sample": 0,
+        "source_frames": 4096,
+        "matched_frames": 4096,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4096
+      },
+      "vive": {
+        "first_sample": 512,
+        "source_frames": 3584,
+        "matched_frames": 3584,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 4608
+      }
+    },
+    {
+      "transport": "pipe",
+      "requested_sample": 3920,
+      "args": [
+        "-ss",
+        "0.49"
+      ],
+      "stock": {
+        "first_sample": 1728,
+        "source_frames": 2368,
+        "matched_frames": 2368,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 2560
+      },
+      "vive": {
+        "first_sample": 3920,
+        "source_frames": 176,
+        "matched_frames": 176,
+        "missing_tail_frames": 0,
+        "initial_silence_frames": 0,
+        "callback_frames": 1536
+      }
+    }
+  ],
+  "stalled_audio_quit": {
+    "wire_bytes": 32044,
+    "submitted_before_stall": 4140,
+    "SDL_callbacks_or_textures": 7,
+    "quit_after_ms": 450,
+    "writer_open_at_player_exit": true,
+    "status": 0
+  },
+  "physical_audio_device_exercised": false,
+  "video": [
+    {
+      "name": "color",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99911,
+        199923,
+        299912,
+        399881,
+        499892
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100783,
+        200492,
+        300214,
+        399924,
+        500813
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 3456,
+      "exact_display_RGBA_bytes": 4608
+    },
+    {
+      "name": "color",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99927,
+        199921,
+        299918,
+        399890,
+        499904
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100740,
+        200482,
+        300150,
+        399805,
+        500408
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 3456,
+      "exact_display_RGBA_bytes": 4608
+    },
+    {
+      "name": "odd-full-range",
+      "width": 17,
+      "height": 13,
+      "fps": [
+        24,
+        1
+      ],
+      "chroma": "420mpeg2",
+      "range": "full",
+      "option_args": [],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        41559,
+        83213,
+        124885,
+        166546,
+        208208,
+        249877
+      ],
+      "stock_presented_size": [
+        16,
+        13
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        41601,
+        83028,
+        125503,
+        166893,
+        208310,
+        249989
+      ],
+      "vive_presented_size": [
+        16,
+        13
+      ],
+      "exact_RGB_bytes": 4641,
+      "exact_display_RGBA_bytes": 5824
+    },
+    {
+      "name": "odd-full-range",
+      "width": 17,
+      "height": 13,
+      "fps": [
+        24,
+        1
+      ],
+      "chroma": "420mpeg2",
+      "range": "full",
+      "option_args": [],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        41575,
+        83237,
+        124916,
+        166578,
+        208236,
+        249914
+      ],
+      "stock_presented_size": [
+        16,
+        13
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        41489,
+        83868,
+        125145,
+        166478,
+        208873,
+        250180
+      ],
+      "vive_presented_size": [
+        16,
+        13
+      ],
+      "exact_RGB_bytes": 4641,
+      "exact_display_RGBA_bytes": 5824
+    },
+    {
+      "name": "rational-rate",
+      "width": 31,
+      "height": 18,
+      "fps": [
+        30000,
+        1001
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        33264,
+        66627,
+        99991,
+        133360,
+        166723,
+        200073,
+        233444
+      ],
+      "stock_presented_size": [
+        30,
+        18
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        34043,
+        66945,
+        100925,
+        133838,
+        166727,
+        200696,
+        233593
+      ],
+      "vive_presented_size": [
+        30,
+        18
+      ],
+      "exact_RGB_bytes": 13392,
+      "exact_display_RGBA_bytes": 17280
+    },
+    {
+      "name": "rational-rate",
+      "width": 31,
+      "height": 18,
+      "fps": [
+        30000,
+        1001
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        33267,
+        66658,
+        100002,
+        133407,
+        166730,
+        200079,
+        233449
+      ],
+      "stock_presented_size": [
+        30,
+        18
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        33988,
+        66775,
+        100649,
+        133498,
+        167399,
+        200248,
+        234147
+      ],
+      "vive_presented_size": [
+        30,
+        18
+      ],
+      "exact_RGB_bytes": 13392,
+      "exact_display_RGBA_bytes": 17280
+    },
+    {
+      "name": "tagged",
+      "width": 12,
+      "height": 7,
+      "fps": [
+        15,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": true,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        66561,
+        133223,
+        199908,
+        266524
+      ],
+      "stock_presented_size": [
+        12,
+        7
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        66810,
+        133600,
+        200385,
+        267191
+      ],
+      "vive_presented_size": [
+        12,
+        7
+      ],
+      "exact_RGB_bytes": 1260,
+      "exact_display_RGBA_bytes": 1680
+    },
+    {
+      "name": "tagged",
+      "width": 12,
+      "height": 7,
+      "fps": [
+        15,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": true,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        66573,
+        133226,
+        199906,
+        266565
+      ],
+      "stock_presented_size": [
+        12,
+        7
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        67064,
+        133739,
+        200449,
+        267179
+      ],
+      "vive_presented_size": [
+        12,
+        7
+      ],
+      "exact_RGB_bytes": 1260,
+      "exact_display_RGBA_bytes": 1680
+    },
+    {
+      "name": "wide-aspect",
+      "width": 19,
+      "height": 12,
+      "fps": [
+        12,
+        1
+      ],
+      "chroma": "420mpeg2",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        83257,
+        166570,
+        249905,
+        333220
+      ],
+      "stock_presented_size": [
+        38,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        83893,
+        166618,
+        250404,
+        333112
+      ],
+      "vive_presented_size": [
+        38,
+        12
+      ],
+      "exact_RGB_bytes": 3420,
+      "exact_display_RGBA_bytes": 9120
+    },
+    {
+      "name": "wide-aspect",
+      "width": 19,
+      "height": 12,
+      "fps": [
+        12,
+        1
+      ],
+      "chroma": "420mpeg2",
+      "range": "unspecified",
+      "option_args": [],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        83221,
+        166548,
+        249884,
+        333208
+      ],
+      "stock_presented_size": [
+        38,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        83894,
+        166550,
+        250267,
+        333976
+      ],
+      "vive_presented_size": [
+        38,
+        12
+      ],
+      "exact_RGB_bytes": 3420,
+      "exact_display_RGBA_bytes": 9120
+    },
+    {
+      "name": "inclusive",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-t",
+        "0.1"
+      ],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99885
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100657
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1152,
+      "exact_display_RGBA_bytes": 1536
+    },
+    {
+      "name": "inclusive",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-t",
+        "0.1"
+      ],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99901
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100586
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1152,
+      "exact_display_RGBA_bytes": 1536
+    },
+    {
+      "name": "binary64-endpoint",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-t",
+        "0.3"
+      ],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        0,
+        1,
+        2
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99901,
+        199903
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100741,
+        200433
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1728,
+      "exact_display_RGBA_bytes": 2304
+    },
+    {
+      "name": "binary64-endpoint",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-t",
+        "0.3"
+      ],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        0,
+        1,
+        2
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99883,
+        199876
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100638,
+        200284
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1728,
+      "exact_display_RGBA_bytes": 2304
+    },
+    {
+      "name": "seek",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "0.2"
+      ],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99881,
+        199887,
+        299885,
+        399902
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100810,
+        200763,
+        300288,
+        399950
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 2880,
+      "exact_display_RGBA_bytes": 3840
+    },
+    {
+      "name": "seek",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "0.2"
+      ],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99930,
+        199914,
+        299924,
+        399903
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100641,
+        200251,
+        299858,
+        400592
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 2880,
+      "exact_display_RGBA_bytes": 3840
+    },
+    {
+      "name": "seek-and-duration",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "0.2",
+        "-t",
+        "0.1"
+      ],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [
+        1,
+        2
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99907
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100031
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1152,
+      "exact_display_RGBA_bytes": 1536
+    },
+    {
+      "name": "seek-and-duration",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "0.2",
+        "-t",
+        "0.1"
+      ],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [
+        1,
+        2
+      ],
+      "stock_texture_offsets_us": [
+        0,
+        99948
+      ],
+      "stock_presented_size": [
+        16,
+        12
+      ],
+      "vive_texture_offsets_us": [
+        0,
+        100304
+      ],
+      "vive_presented_size": [
+        16,
+        12
+      ],
+      "exact_RGB_bytes": 1152,
+      "exact_display_RGBA_bytes": 1536
+    },
+    {
+      "name": "seek-end",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "1.0"
+      ],
+      "tagged": false,
+      "transport": "file",
+      "expected_pts": [],
+      "stock_texture_offsets_us": [],
+      "stock_presented_size": null,
+      "vive_texture_offsets_us": [],
+      "vive_presented_size": null,
+      "exact_RGB_bytes": 0,
+      "exact_display_RGBA_bytes": 0
+    },
+    {
+      "name": "seek-end",
+      "width": 16,
+      "height": 12,
+      "fps": [
+        10,
+        1
+      ],
+      "chroma": "420jpeg",
+      "range": "unspecified",
+      "option_args": [
+        "-ss",
+        "1.0"
+      ],
+      "tagged": false,
+      "transport": "pipe",
+      "expected_pts": [],
+      "stock_texture_offsets_us": [],
+      "stock_presented_size": null,
+      "vive_texture_offsets_us": [],
+      "vive_presented_size": null,
+      "exact_RGB_bytes": 0,
+      "exact_display_RGBA_bytes": 0
+    }
+  ],
+  "video_refusals": [
+    {
+      "name": "interlaced-profile",
+      "stock": {
+        "status": 0,
+        "textures_uploaded": 4,
+        "diagnostic": false
+      },
+      "vive": {
+        "status": 1,
+        "textures_uploaded": 0,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "higher-bit-depth",
+      "stock": {
+        "status": 0,
+        "textures_uploaded": 1,
+        "diagnostic": false
+      },
+      "vive": {
+        "status": 1,
+        "textures_uploaded": 0,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "bad-first-marker",
+      "stock": {
+        "status": 0,
+        "textures_uploaded": 0,
+        "diagnostic": false
+      },
+      "vive": {
+        "status": 1,
+        "textures_uploaded": 0,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "short-last-picture",
+      "stock": {
+        "status": 0,
+        "textures_uploaded": 3,
+        "diagnostic": false
+      },
+      "vive": {
+        "status": 1,
+        "textures_uploaded": 3,
+        "diagnostic": true
+      }
+    },
+    {
+      "name": "missing-header-lf",
+      "stock": {
+        "status": 0,
+        "textures_uploaded": 0,
+        "diagnostic": true
+      },
+      "vive": {
+        "status": 1,
+        "textures_uploaded": 0,
+        "diagnostic": true
+      }
+    }
+  ],
+  "stalled_video_quit": {
+    "wire_bytes": 2393,
+    "submitted_before_stall": 343,
+    "SDL_callbacks_or_textures": 1,
+    "quit_after_ms": 450,
+    "writer_open_at_player_exit": true,
+    "status": 0
+  },
+  "physical_display_exercised": false
+}

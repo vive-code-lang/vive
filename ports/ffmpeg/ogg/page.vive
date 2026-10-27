@@ -1,4 +1,4 @@
-import storage
+import lacing.vive
 
 # RFC 3533 uses the unreflected polynomial, initial register zero, no final xor.
 private proc ogg_crc_entry in v:word ok = err =
@@ -72,7 +72,7 @@ end
 # On a prefix, need is the next exact extent and size is zero. A full page
 # can have at most 255 laces and 65,025 payload bytes.
 proc ogg_page_need in src:bytes need?:word size?:word ok = need size err =
-  locals n:word tag:word count:word head:word total:word p:word lace:word
+  locals n:word tag:word count:word head:word total:word body?:word last?:word
   bytes.len n src
   le 27 n -> header prefix
 prefix:
@@ -90,16 +90,8 @@ more_header:
   set size 0
   return ok
 laces:
-  set total head
-  set p 27
-sum:
-  eq p head -> extent item
-item:
-  bytes.load lace src p ?
-  add total total lace
-  add p p 1
-  jump sum
-extent:
+  call ogg_lace_table src[27,count] body last ?
+  add total head body
   set need total
   le total n -> ready body
 body:
@@ -113,7 +105,7 @@ end
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
 proc ogg_page_info in src:bytes strict:word serial?:word sequence?:word flags?:word granule?:word segments?:word last?:word size?:word ok = serial sequence flags granule segments last size err =
-  locals need:word extent:word version:word f:word gp:word sid:word seq:word crc:word stored:word n:word i:word at:word v:word final:word
+  locals need:word extent:word version:word f:word gp:word sid:word seq:word crc:word stored:word n:word body?:word final?:word
   call ogg_page_need src need extent ?
   lt 0 extent ?
   bytes.load version src 4 ?
@@ -126,19 +118,7 @@ proc ogg_page_info in src:bytes strict:word serial?:word sequence?:word flags?:w
   call ogg_crc src extent crc ?
   eq stored crc ?
   bytes.load n src 26 ?
-  set i 0
-  set final 0
-laces:
-  eq i n -> policy read
-read:
-  add at i 27
-  bytes.load v src at ?
-  add i i 1
-  eq v 255 -> laces terminal
-terminal:
-  set final i
-  jump laces
-policy:
+  call ogg_lace_table src[27,n] body final ?
   eq strict 0 -> done check
 check:
   le f 7 ?
@@ -211,26 +191,16 @@ end
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.
 proc ogg_piece in src:bytes idx:word pos:word last:word gp:word next?:word bytes?:word complete?:word stamp?:word ok = next bytes complete stamp err =
-  locals n:word cap:word i:word at:word lace:word count:word room:word done:word reported:word
+  locals n:word cap:word i?:word count?:word room:word done?:word reported:word
   bytes.load n src 26 ?
   lt idx n ?
   bytes.len cap src
   le pos cap ?
   sub room cap pos
-  set i idx
-  set count 0
-  set done 0
+  call ogg_lace_span src[27,n] idx i count done ?
   set reported 0xffffffffffffffff
-lace:
-  add at i 27
-  bytes.load lace src at ?
-  add count count lace
-  add i i 1
-  eq lace 255 -> more end_packet
-more:
-  lt i n -> lace output
+  eq done 0 -> output end_packet
 end_packet:
-  set done 1
   eq i last -> mark output
 mark:
   set reported gp

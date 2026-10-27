@@ -1,0 +1,264 @@
+import range.vive
+
+private table vp8_bands u8
+  0 1 2 3 6 4 5 6 6 6 6 6 6 6 6 7
+end
+private table vp8_zigzag u8
+  0 1 4 8 5 2 3 6 9 12 13 10 7 11 14 15
+end
+private table vp8_category_probs u8
+  159 165 145 173 148 140 176 155 140 135 180 157 141 134 130
+  254 254 243 230 196 177 153 140 133 130 129
+end
+private table vp8_category_at u8
+  0 1 3 6 10 15 26
+end
+private table vp8_category_base u8
+  5 7 11 19 35 67
+end
+
+# Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
+private proc vp8_magnitude in src:bytes cfg:bytes state:word node:word value?:word ok = value err =
+  locals at:word p:word bit:word branch:word cat:word end:word acc:word
+  add at node 3
+  bytes.load p cfg at ?
+  call vp8_bit src state p bit ?
+  eq bit 0 -> small category
+small:
+  add at node 4
+  bytes.load p cfg at ?
+  drop bit
+  call vp8_bit src state p bit ?
+  eq bit 0 -> two three
+two:
+  set value 2
+  return ok
+three:
+  add at node 5
+  bytes.load p cfg at ?
+  drop bit
+  call vp8_bit src state p bit ?
+  add value bit 3
+  return ok
+category:
+  add at node 6
+  bytes.load p cfg at ?
+  drop bit
+  call vp8_bit src state p bit ?
+  eq bit 0 -> short long
+short:
+  add at node 7
+  bytes.load p cfg at ?
+  call vp8_bit src state p cat ?
+  jump extra
+long:
+  add at node 8
+  bytes.load p cfg at ?
+  call vp8_bit src state p branch ?
+  add at node 9
+  add at at branch
+  bytes.load p cfg at ?
+  call vp8_bit src state p cat ?
+  shl branch branch 1
+  add cat cat branch
+  add cat cat 2
+extra:
+  set at cat
+  call vp8_category_at at ?
+  add end cat 1
+  call vp8_category_at end ?
+  set acc 0
+bits:
+  set p at
+  call vp8_category_probs p ?
+  drop bit
+  call vp8_bit src state p bit ?
+  shl acc acc 1
+  add acc acc bit
+  add at at 1
+  lt at end -> bits finish
+finish:
+  call vp8_category_base cat ?
+  add value cat acc
+  return ok
+end
+
+private proc vp8_coeff_block in src:bytes cfg:bytes coeff:mutbytes state:word type:word context:word first:word quant:word nz?:word ok = nz err =
+  locals n:word band:word node:word typebase:word ctx:word p:word bit:word magnitude:word at:word factor:word negative:word nonzero:word test_eob:word
+  set n first
+  set ctx context
+  mul typebase type 264
+  add typebase typebase 128
+  set nonzero 0
+  set test_eob 1
+position:
+  lt n 16 -> probabilities done
+probabilities:
+  set band n
+  call vp8_bands band ?
+  mul node band 33
+  add node node typebase
+  mul at ctx 11
+  add node node at
+  eq test_eob 0 -> zero_node eob
+eob:
+  bytes.load p cfg node ?
+  call vp8_bit src state p bit ?
+  eq bit 0 -> done more
+more:
+  drop bit
+zero_node:
+  add at node 1
+  bytes.load p cfg at ?
+  call vp8_bit src state p bit ?
+  eq bit 0 -> zero nonzero_node
+zero:
+  set ctx 0
+  set test_eob 0
+  drop bit
+  add n n 1
+  jump position
+nonzero_node:
+  add at node 2
+  bytes.load p cfg at ?
+  drop bit
+  call vp8_bit src state p bit ?
+  eq bit 0 -> one large
+one:
+  set magnitude 1
+  set ctx 1
+  jump sign
+large:
+  call vp8_magnitude src cfg state node magnitude ?
+  set ctx 2
+sign:
+  set p 128
+  drop bit
+  call vp8_bit src state p bit ?
+  set at quant
+  eq n 0 -> read_factor ac
+ac:
+  add at at 2
+read_factor:
+  bytes.read factor cfg at u16le ?
+  mul magnitude magnitude factor
+  sub negative 0 magnitude
+  select.eq magnitude bit 0 magnitude negative
+  and magnitude magnitude 65535
+  set at n
+  call vp8_zigzag at ?
+  shl at at 1
+  bytes.write coeff at u16le magnitude ?
+  set nonzero 1
+  set test_eob 1
+  drop bit
+  drop magnitude
+  add n n 1
+  jump position
+done:
+  set nz nonzero
+  return ok
+end
+
+# Nine top/left context slots: four Y, two U, two V, and a second-order DC
+# slot. An I4 macroblock deliberately preserves its unused Y2 context.
+proc vp8_residual in src:bytes cfg:bytes mb:bytes context:mutbytes coeff:mutbytes start:word mx:word cols:word next?:word inner?:word ok = next inner err =
+  locals state:word top:word left:word at:word pos:word base:word lmode:word segment:word skip:word n:word type:word first:word q:word ta:word la:word a:word b:word sum:word nz:word any:word size:word block:word quant:word k:word
+  set at 0
+clear:
+  bytes.write coeff at u64le 0 ?
+  add at at 8
+  lt at 800 -> clear begin
+begin:
+  mul top mx 9
+  mul left cols 9
+  eq mx 0 -> new_row mode
+new_row:
+  bytes.write context left u64le 0 ?
+  add at left 8
+  bytes.store context at 0 ?
+mode:
+  bytes.load lmode mb 2 ?
+  bytes.load segment mb 0 ?
+  bytes.load skip mb 1 ?
+  mul base segment 12
+  add base base 64
+  set state start
+  set any 0
+  eq skip 0 -> entropy skipped
+skipped:
+  bytes.write context top u64le 0 ?
+  bytes.write context left u64le 0 ?
+  eq lmode 10 -> done reset_y2
+reset_y2:
+  add ta top 8
+  add la left 8
+  bytes.store context ta 0 ?
+  bytes.store context la 0 ?
+  jump done
+entropy:
+  eq state 0 -> init y2
+init:
+  drop state
+  call vp8_start src state ?
+y2:
+  eq lmode 10 -> luma setup_dc
+setup_dc:
+  add ta top 8
+  add la left 8
+  bytes.load a context ta ?
+  bytes.load b context la ?
+  add sum a b
+  set type 1
+  set first 0
+  add quant base 4
+  call vp8_coeff_block src cfg coeff[768,32] state type sum first quant nz ?
+  bytes.store context ta nz ?
+  bytes.store context la nz ?
+  set any nz
+  drop nz
+luma:
+  set block 0
+block_loop:
+  lt block 16 -> y uv
+y:
+  and a block 3
+  shr b block 2
+  select.eq type lmode 10 3 0
+  select.eq first lmode 10 0 1
+  set quant base
+  jump contexts
+uv:
+  sub k block 16
+  shr n k 2
+  shl n n 1
+  add n n 4
+  and a k 1
+  shr b k 1
+  and b b 1
+  add a a n
+  add b b n
+  set type 2
+  set first 0
+  add quant base 8
+contexts:
+  add ta top a
+  add la left b
+  bytes.load a context ta ?
+  bytes.load b context la ?
+  add sum a b
+  shl pos block 5
+  set size 32
+  call vp8_coeff_block src cfg coeff[pos,size] state type sum first quant nz ?
+  bytes.store context ta nz ?
+  bytes.store context la nz ?
+  add any any nz
+  drop nz
+  add block block 1
+  lt block 24 -> block_loop done
+done:
+  select.lt any 0 any 1 0
+  select.eq inner lmode 10 1 any
+  set next state
+  return ok
+end

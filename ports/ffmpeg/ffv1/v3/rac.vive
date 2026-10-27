@@ -1,0 +1,435 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The seven u32 fields are low, range, cursor, deferred byte (0xffffffff if
+# absent), deferred count, virtual zero count, and exclusive physical end.
+proc ffv3_fill in dst:mutbytes at:word size:word value:word ok = err =
+  locals n:word left:word pos:word end:word block:word
+  bytes.len n dst
+  le at n ?
+  sub left n at
+  le size left ?
+  le value 255 ?
+  mul block value 0x0101010101010101
+  set pos at
+  add end at size
+wide:
+  sub left end pos
+  lt left 8 -> tail store8
+store8:
+  bytes.write dst pos u64le block ?
+  add pos pos 8
+  jump wide
+tail:
+  eq pos end -> done store
+store:
+  bytes.store dst pos value ?
+  add pos pos 1
+  jump tail
+done:
+  return ok
+end
+
+# Produce the exact default FFV1 n8.1.1 probability transitions. The table
+# is zero_state[256] followed by one_state[256], as in native RangeCoder.
+proc ffv3_default_table in dst:mutbytes ok = err =
+  locals pos:word n:word p:word p8:word last:word idx:word delta:word next:word
+  set pos 0
+  set n 512
+  set delta 0
+  call ffv3_fill dst pos n delta ?
+  set p 0x80000000
+  set last 0
+  set pos 0
+sample:
+  eq pos 128 -> fill_start round
+round:
+  shl p8 p 8
+  add p8 p8 0x80000000
+  shr p8 p8 32
+  add next last 1
+  select.le p8 p8 last next p8
+  eq last 0 -> step table
+table:
+  le p8 248 -> put step
+put:
+  lt last 256 -> entry step
+entry:
+  add idx last 256
+  bytes.store dst idx p8 ?
+step:
+  sub delta 0x100000000 p
+  mul delta delta 214748364
+  add delta delta 0x80000000
+  shr delta delta 32
+  add p p delta
+  set last p8
+  add pos pos 1
+  jump sample
+fill_start:
+  set pos 8
+fill:
+  lt 248 pos -> mirrored check
+check:
+  add idx pos 256
+  bytes.load n dst idx ?
+  eq n 0 -> missing advance
+missing:
+  shl p pos 32
+  add p p 128
+  shr p p 8
+  sub delta 0x100000000 p
+  mul delta delta 214748364
+  add delta delta 0x80000000
+  shr delta delta 32
+  add p p delta
+  shl p8 p 8
+  add p8 p8 0x80000000
+  shr p8 p8 32
+  add next pos 1
+  select.le p8 p8 pos next p8
+  select.le p8 p8 248 p8 248
+  bytes.store dst idx p8 ?
+advance:
+  add pos pos 1
+  jump fill
+mirrored:
+  set pos 1
+mirror:
+  eq pos 255 -> done reflect
+reflect:
+  sub idx 512 pos
+  bytes.load n dst idx ?
+  sub n 256 n
+  and n n 255
+  bytes.store dst pos n ?
+  add pos pos 1
+  jump mirror
+done:
+  return ok
+end
+
+proc ffv3_encoder_start in dst:mutbytes rc:mutbytes start:word limit:word ok = err =
+  locals n:word
+  bytes.len n dst
+  le limit n ?
+  le start limit ?
+  le limit 0xffffffff ?
+  bytes.len n rc
+  le 28 n ?
+  bytes.write rc 0 u32le 0 ?
+  bytes.write rc 4 u32le 0xff00 ?
+  bytes.write rc 8 u32le start ?
+  bytes.write rc 12 u32le 0xffffffff ?
+  bytes.write rc 16 u32le 0 ?
+  bytes.write rc 20 u32le 0 ?
+  bytes.write rc 24 u32le limit ?
+  return ok
+end
+
+proc ffv3_decoder_start in src:bytes rc:mutbytes start:word limit:word ok = err =
+  locals n:word rem:word low:word pos:word
+  bytes.len n src
+  le limit n ?
+  le start limit ?
+  le limit 0xffffffff ?
+  sub rem limit start
+  le 2 rem ?
+  bytes.len n rc
+  le 28 n ?
+  bytes.read low src start u16be ?
+  lt low 0xff00 ?
+  add pos start 2
+  bytes.write rc 0 u32le low ?
+  bytes.write rc 4 u32le 0xff00 ?
+  bytes.write rc 8 u32le pos ?
+  bytes.write rc 12 u32le 0xffffffff ?
+  bytes.write rc 16 u32le 0 ?
+  bytes.write rc 20 u32le 0 ?
+  bytes.write rc 24 u32le limit ?
+  return ok
+end
+
+# Flush a carry into the deferred byte and its pending 0xff sequence once the
+# interval is unambiguous. No write occurs past the declared end.
+private proc ffv3_emit in dst:mutbytes rc:mutbytes low:word range:word ok = err =
+  locals pos:word deferred:word count:word limit:word carry:word octet:word fill:word left:word needed:word
+  bytes.read pos rc 8 u32le ?
+  bytes.read deferred rc 12 u32le ?
+  bytes.read count rc 16 u32le ?
+  bytes.read limit rc 24 u32le ?
+  lt low 0xff01 -> no_carry overflow
+overflow:
+  lt low 0x10000 -> pending carry_out
+pending:
+  lt count 0xffffffff ?
+  add count count 1
+  bytes.write rc 16 u32le count ?
+  jump shift
+no_carry:
+  set carry 0
+  set fill 255
+  jump publish
+carry_out:
+  set carry 1
+  set fill 0
+publish:
+  le pos limit ?
+  sub left limit pos
+  select.eq needed deferred 0xffffffff 0 1
+  add needed needed count
+  le needed left ?
+  eq deferred 0xffffffff -> outstanding first
+first:
+  add octet deferred carry
+  and octet octet 255
+  bytes.store dst pos octet ?
+  add pos pos 1
+outstanding:
+  call ffv3_fill dst pos count fill ?
+  add pos pos count
+  shr deferred low 8
+  bytes.write rc 8 u32le pos ?
+  bytes.write rc 12 u32le deferred ?
+  bytes.write rc 16 u32le 0 ?
+shift:
+  and low low 255
+  shl low low 8
+  shl range range 8
+  return ok
+end
+
+proc ffv3_put_prob in dst:mutbytes rc:mutbytes probability:word bit:word ok = err =
+  locals low:word range:word one:word
+  lt 0 probability ?
+  le probability 255 ?
+  le bit 1 ?
+  bytes.read low rc 0 u32le ?
+  bytes.read range rc 4 u32le ?
+  mul one range probability
+  shr one one 8
+  lt 0 one ?
+  lt one range ?
+  sub range range one
+  eq bit 0 -> renorm positive
+positive:
+  add low low range
+  set range one
+renorm:
+  lt range 256 -> flush save
+flush:
+  call ffv3_emit dst rc low range ?
+save:
+  bytes.write rc 0 u32le low ?
+  bytes.write rc 4 u32le range ?
+  return ok
+end
+
+proc ffv3_get_prob in src:bytes rc:mutbytes probability:word bit?:word ok = bit err =
+  locals low:word range:word one:word found:word pos:word limit:word byte:word over:word
+  lt 0 probability ?
+  le probability 255 ?
+  bytes.read low rc 0 u32le ?
+  bytes.read range rc 4 u32le ?
+  mul one range probability
+  shr one one 8
+  lt 0 one ?
+  lt one range ?
+  sub range range one
+  lt low range -> zero positive
+zero:
+  set found 0
+  jump renorm
+positive:
+  set found 1
+  sub low low range
+  set range one
+renorm:
+  lt range 256 -> fill save
+fill:
+  shl range range 8
+  shl low low 8
+  bytes.read pos rc 8 u32le ?
+  bytes.read limit rc 24 u32le ?
+  lt pos limit -> actual virtual
+actual:
+  bytes.load byte src pos ?
+  add low low byte
+  add pos pos 1
+  bytes.write rc 8 u32le pos ?
+  jump save
+virtual:
+  bytes.read over rc 20 u32le ?
+  lt over 2 ?
+  add over over 1
+  bytes.write rc 20 u32le over ?
+save:
+  bytes.write rc 0 u32le low ?
+  bytes.write rc 4 u32le range ?
+  set bit found
+  return ok
+end
+
+proc ffv3_put_bit in dst:mutbytes rc:mutbytes table:bytes bank:mutbytes at:word bit:word ok = err =
+  locals p:word i:word next:word
+  bytes.load p bank at ?
+  call ffv3_put_prob dst rc p bit ?
+  shl i bit 8
+  add i i p
+  bytes.load next table i ?
+  bytes.store bank at next ?
+  return ok
+end
+
+proc ffv3_get_bit in src:bytes rc:mutbytes table:bytes bank:mutbytes at:word bit?:word ok = bit err =
+  locals p:word i:word next:word b:word
+  bytes.load p bank at ?
+  call ffv3_get_prob src rc p b ?
+  shl i b 8
+  add i i p
+  bytes.load next table i ?
+  bytes.store bank at next ?
+  set bit b
+  return ok
+end
+
+proc ffv3_finish in dst:mutbytes rc:mutbytes termination:word end?:word ok = end err =
+  locals low:word range:word p:word zero:word
+  le termination 1 ?
+  eq termination 0 -> flush stop
+stop:
+  set p 129
+  set zero 0
+  call ffv3_put_prob dst rc p zero ?
+flush:
+  bytes.read low rc 0 u32le ?
+  add low low 255
+  set range 255
+  call ffv3_emit dst rc low range ?
+  set range 255
+  call ffv3_emit dst rc low range ?
+  bytes.write rc 0 u32le low ?
+  bytes.write rc 4 u32le range ?
+  bytes.read end rc 8 u32le ?
+  return ok
+end
+
+proc ffv3_put_symbol in dst:mutbytes rc:mutbytes table:bytes bank:mutbytes base:word value:word signed:word ok = err =
+  locals abs:word sign:word top:word e:word i:word at:word b:word bit:word
+  le signed 1 ?
+  eq value 0 -> zero nonzero
+zero:
+  set b 1
+  call ffv3_put_bit dst rc table bank base b ?
+  return ok
+nonzero:
+  shr sign value 63
+  eq sign 0 -> magnitude negative
+negative:
+  eq signed 1 ?
+  sub abs 0 value
+  jump exp
+magnitude:
+  set abs value
+exp:
+  le abs 0xffffffff ?
+  set b 0
+  call ffv3_put_bit dst rc table bank base b ?
+  set e 0
+  set top abs
+highest:
+  shr top top 1
+  eq top 0 -> prefix count
+count:
+  add e e 1
+  jump highest
+prefix:
+  set i 0
+ones:
+  select.le at i 9 i 9
+  add at at base
+  add at at 1
+  eq i e -> separator mark
+mark:
+  set bit 1
+  call ffv3_put_bit dst rc table bank at bit ?
+  add i i 1
+  jump ones
+separator:
+  set bit 0
+  call ffv3_put_bit dst rc table bank at bit ?
+  set i e
+digits:
+  eq i 0 -> signedness digit
+digit:
+  sub i i 1
+  select.le at i 9 i 9
+  add at at base
+  add at at 22
+  shr bit abs i
+  and bit bit 1
+  call ffv3_put_bit dst rc table bank at bit ?
+  jump digits
+signedness:
+  eq signed 0 -> done sign_bit
+sign_bit:
+  select.le at e 10 e 10
+  add at at base
+  add at at 11
+  call ffv3_put_bit dst rc table bank at sign ?
+done:
+  return ok
+end
+
+proc ffv3_get_symbol in src:bytes rc:mutbytes table:bytes bank:mutbytes base:word signed:word value?:word ok = value err =
+  locals b:word at:word e:word i:word mag:word
+  le signed 1 ?
+  call ffv3_get_bit src rc table bank base b ?
+  eq b 1 -> zero nonzero
+zero:
+  set value 0
+  return ok
+nonzero:
+  drop b
+  set e 0
+prefix:
+  select.le at e 9 e 9
+  add at at base
+  add at at 1
+  call ffv3_get_bit src rc table bank at b ?
+  eq b 0 -> suffix more
+more:
+  drop b
+  add e e 1
+  le e 31 ?
+  jump prefix
+suffix:
+  drop b
+  set mag 1
+  set i e
+digits:
+  eq i 0 -> signedness digit
+digit:
+  sub i i 1
+  select.le at i 9 i 9
+  add at at base
+  add at at 22
+  call ffv3_get_bit src rc table bank at b ?
+  shl mag mag 1
+  add mag mag b
+  drop b
+  jump digits
+signedness:
+  eq signed 0 -> done signbit
+signbit:
+  select.le at e 10 e 10
+  add at at base
+  add at at 11
+  call ffv3_get_bit src rc table bank at b ?
+  eq b 0 -> done negate
+negate:
+  sub mag 0 mag
+done:
+  sub value mag 0
+  return ok
+end

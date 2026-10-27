@@ -2,6 +2,7 @@
 # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
 # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
 import storage
+import ../rational/reduce.vive
 
 private proc i32 in x:word out?:word ok = out err =
   shl out x 32
@@ -214,94 +215,15 @@ after:
   return ok
 end
 
-# Reduce (signed32 * signed32)/signed32 to the nearest AVRational with both
-# components <= INT_MAX. Its convergents never exceed the original magnitudes.
+# Multiply an AVRational numerator by its step before bounded reduction.
 private proc scaled_fraction in num:word den:word inc:word rn?:word rd?:word ok = rn rd err =
-  locals x:word y:word k:word raw:word n:word d:word s:word p:word q:word rem:word oldN:word oldD:word curN:word curD:word newN:word newD:word cap:word scratch:word bound:word left:word right:word
+  locals x:word y:word k:word raw:word max:word exact?:word
   call i32 num x ?
   call i32 den y ?
   call i32 inc k ?
   mul raw x k
-  xor s raw y
-  shr s s 63
-  call magnitude raw n ?
-  call magnitude y d ?
-  set p n
-  set q d
-gcd:
-  eq q 0 -> normalize gcd_step
-gcd_step:
-  divmod scratch rem p q ?
-  set p q
-  set q rem
-  jump gcd
-normalize:
-  eq p 0 -> bound_check divide
-divide:
-  divmod n rem n p ?
-  divmod d rem d p ?
-bound_check:
-  le n 2147483647 else approximate
-  le d 2147483647 else approximate
-  set rn n
-  set rd d
-  jump sign
-approximate:
-  set oldN 0
-  set oldD 1
-  set curN 1
-  set curD 0
-convergent:
-  eq d 0 -> best step
-step:
-  divmod q rem n d ?
-  mul newN q curN
-  add newN newN oldN
-  mul newD q curD
-  add newD newD oldD
-  le newN 2147483647 else limit
-  le newD 2147483647 else limit
-  set oldN curN
-  set oldD curD
-  set curN newN
-  set curD newD
-  set n d
-  set d rem
-  jump convergent
-limit:
-  set cap q
-  eq curN 0 -> limit_den limit_num
-limit_num:
-  sub scratch 2147483647 oldN
-  divmod cap rem scratch curN ?
-limit_den:
-  eq curD 0 -> choose den_cap
-den_cap:
-  sub scratch 2147483647 oldD
-  divmod bound rem scratch curD ?
-  lt bound cap -> take_cap choose
-take_cap:
-  set cap bound
-choose:
-  mul left cap curD
-  shl left left 1
-  add left left oldD
-  mul left left d
-  mul right n curD
-  le left right -> best truncated
-truncated:
-  mul curN curN cap
-  add curN curN oldN
-  mul curD curD cap
-  add curD curD oldD
-best:
-  set rn curN
-  set rd curD
-sign:
-  eq s 0 -> done negate
-negate:
-  sub rn 0 rn
-done:
+  set max 2147483647
+  call av_reduce raw y max rn rd exact ?
   return ok
 end
 

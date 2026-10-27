@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Sample-size payloads are packed most-significant nibble first.
+proc mov_size_field in src:bytes start:word i:word bits:word value?:word ok = value err =
+  locals byte:word at:word n:word half:word
+  eq bits 4 -> nibble aligned
+nibble:
+  shr byte i 1
+  add at start byte
+  le start at ?
+  bytes.load n src at ?
+  and half i 1
+  eq half 0 -> high low
+high:
+  shr value n 4
+  return ok
+low:
+  and value n 15
+  return ok
+aligned:
+  shr byte bits 3
+  le i 0x3fffffffffffffff ?
+  mul byte byte i
+  add at start byte
+  le start at ?
+  eq bits 8 -> one wider
+one:
+  bytes.load value src at ?
+  return ok
+wider:
+  eq bits 16 -> two four
+two:
+  bytes.read value src at u16be ?
+  return ok
+four:
+  eq bits 32 ?
+  bytes.read value src at u32be ?
+  return ok
+end
+

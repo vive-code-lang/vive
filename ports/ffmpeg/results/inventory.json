@@ -1,7 +1,7 @@
 {
   "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "release": "8.1.1",
-  "vive_coverage_revision": "b4f0c5c836cf846c1fd39babb10172bec95f3920",
+  "vive_coverage_revision": "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b",
   "classification": {
     "source_owned": "The entire named component in this role is implemented in Vive and qualified. Independent public API, tool and equivalence gates still apply.",
     "partial_callback": "A registered upstream path calls a checked Vive payload, helper or supported profile. Remaining native work and fallback are described in its evidence.",
@@ -13,10 +13,10 @@
   "configure_registered": 2304,
   "configure_by_status": {
     "source_owned": 0,
-    "partial_callback": 92,
-    "partial_standalone": 28,
+    "partial_callback": 94,
+    "partial_standalone": 37,
     "foreign_dispatch": 6,
-    "unported": 2178
+    "unported": 2167
   },
   "rows": [
     {
@@ -26,9 +26,9 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 47,
-        "partial_standalone": 5,
+        "partial_standalone": 6,
         "foreign_dispatch": 1,
-        "unported": 554
+        "unported": 553
       },
       "covered": {
         "adpcm_ima_wav": {
@@ -47,7 +47,8 @@
         "ffv1": {
           "status": "partial_callback",
           "evidence": [
-            "ffv1_rice"
+            "ffv1_rice",
+            "ffv1_gray"
           ]
         },
         "flac": {
@@ -62,7 +63,8 @@
             "nal",
             "idct",
             "h264_prediction",
-            "h264_cavlc"
+            "h264_cavlc",
+            "h264_inter_chroma"
           ]
         },
         "hevc": {
@@ -80,7 +82,8 @@
         "mp3": {
           "status": "partial_callback",
           "evidence": [
-            "mpeg_audio"
+            "mpeg_audio",
+            "mp3_fixed_command"
           ]
         },
         "mp3float": {
@@ -353,6 +356,12 @@
           "status": "partial_callback",
           "evidence": [
             "aes3"
+          ]
+        },
+        "webp": {
+          "status": "partial_standalone",
+          "evidence": [
+            "webp_stills"
           ]
         }
       },
@@ -877,7 +886,6 @@
         "wavpack",
         "wbmp",
         "wcmv",
-        "webp",
         "webvtt",
         "wmalossless",
         "wmapro",
@@ -920,9 +928,9 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 36,
-        "partial_standalone": 7,
+        "partial_standalone": 8,
         "foreign_dispatch": 1,
-        "unported": 231
+        "unported": 230
       },
       "covered": {
         "apng": {
@@ -934,7 +942,8 @@
         "ffv1": {
           "status": "partial_callback",
           "evidence": [
-            "ffv1_rice"
+            "ffv1_rice",
+            "ffv1_gray"
           ]
         },
         "flac": {
@@ -946,7 +955,14 @@
         "libwebp": {
           "status": "partial_standalone",
           "evidence": [
-            "webp_lossless"
+            "webp_lossless",
+            "webp_stills"
+          ]
+        },
+        "libwebp_anim": {
+          "status": "partial_standalone",
+          "evidence": [
+            "webp_stills"
           ]
         },
         "mpeg4": {
@@ -1322,7 +1338,6 @@
         "libvpx_vp8",
         "libvpx_vp9",
         "libvvenc",
-        "libwebp_anim",
         "libx262",
         "libx264",
         "libx264rgb",
@@ -1524,9 +1539,9 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 1,
-        "partial_standalone": 8,
+        "partial_standalone": 11,
         "foreign_dispatch": 1,
-        "unported": 356
+        "unported": 353
       },
       "covered": {
         "aiff": {
@@ -1541,6 +1556,12 @@
             "apng"
           ]
         },
+        "avi": {
+          "status": "partial_standalone",
+          "evidence": [
+            "avi"
+          ]
+        },
         "flac": {
           "status": "partial_standalone",
           "evidence": [
@@ -1551,13 +1572,21 @@
           "status": "partial_standalone",
           "evidence": [
             "netpbm_packets",
+            "webp_stills",
             "container_dispatch"
           ]
         },
         "image2pipe": {
           "status": "partial_standalone",
           "evidence": [
-            "netpbm_packets"
+            "netpbm_packets",
+            "webp_stills"
+          ]
+        },
+        "image_webp_pipe": {
+          "status": "partial_standalone",
+          "evidence": [
+            "webp_stills"
           ]
         },
         "matroska": {
@@ -1577,6 +1606,12 @@
           "status": "partial_standalone",
           "evidence": [
             "mpeg_audio_packets"
+          ]
+        },
+        "ogg": {
+          "status": "partial_standalone",
+          "evidence": [
+            "ogg_flac"
           ]
         },
         "wav": {
@@ -1630,7 +1665,6 @@
         "ast",
         "au",
         "av1",
-        "avi",
         "avisynth",
         "avr",
         "avs",
@@ -1753,7 +1787,6 @@
         "image_svg_pipe",
         "image_tiff_pipe",
         "image_vbn_pipe",
-        "image_webp_pipe",
         "image_xbm_pipe",
         "image_xpm_pipe",
         "image_xwd_pipe",
@@ -1822,7 +1855,6 @@
         "nut",
         "nuv",
         "obu",
-        "ogg",
         "oma",
         "osq",
         "paf",
@@ -1958,9 +1990,9 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 1,
-        "partial_standalone": 6,
+        "partial_standalone": 8,
         "foreign_dispatch": 0,
-        "unported": 177
+        "unported": 175
       },
       "covered": {
         "aiff": {
@@ -1973,6 +2005,12 @@
           "status": "partial_standalone",
           "evidence": [
             "apng"
+          ]
+        },
+        "avi": {
+          "status": "partial_standalone",
+          "evidence": [
+            "avi"
           ]
         },
         "flac": {
@@ -1988,6 +2026,12 @@
             "container_dispatch"
           ]
         },
+        "ogg": {
+          "status": "partial_standalone",
+          "evidence": [
+            "ogg_flac"
+          ]
+        },
         "wav": {
           "status": "partial_standalone",
           "evidence": [
@@ -1997,7 +2041,8 @@
         "webp": {
           "status": "partial_standalone",
           "evidence": [
-            "webp_lossless"
+            "webp_lossless",
+            "webp_stills"
           ]
         },
         "yuv4mpegpipe": {
@@ -2028,7 +2073,6 @@
         "ass",
         "ast",
         "au",
-        "avi",
         "avif",
         "avm2",
         "avs2",
@@ -2116,7 +2160,6 @@
         "nut",
         "obu",
         "oga",
-        "ogg",
         "ogv",
         "oma",
         "opus",
@@ -2823,9 +2866,9 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 2,
-        "partial_standalone": 1,
+        "partial_standalone": 3,
         "foreign_dispatch": 0,
-        "unported": 65
+        "unported": 63
       },
       "covered": {
         "h264": {
@@ -2840,10 +2883,22 @@
             "nal"
           ]
         },
+        "opus": {
+          "status": "partial_standalone",
+          "evidence": [
+            "opus_packet"
+          ]
+        },
         "pnm": {
           "status": "partial_standalone",
           "evidence": [
             "netpbm_packets"
+          ]
+        },
+        "webp": {
+          "status": "partial_standalone",
+          "evidence": [
+            "webp_stills"
           ]
         }
       },
@@ -2894,7 +2949,6 @@
         "mpeg4video",
         "mpegaudio",
         "mpegvideo",
-        "opus",
         "png",
         "prores",
         "prores_raw",
@@ -2909,7 +2963,6 @@
         "vp8",
         "vp9",
         "vvc",
-        "webp",
         "xbm",
         "xma",
         "xwd"
@@ -2921,10 +2974,10 @@
       "upstream_registered": 50,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 2,
+        "partial_callback": 4,
         "partial_standalone": 0,
         "foreign_dispatch": 0,
-        "unported": 48
+        "unported": 46
       },
       "covered": {
         "chomp": {
@@ -2938,6 +2991,18 @@
           "evidence": [
             "matroska_dump_extra",
             "packet_bsfs"
+          ]
+        },
+        "mov2textsub": {
+          "status": "partial_callback",
+          "evidence": [
+            "mov_subtitles"
+          ]
+        },
+        "text2movsub": {
+          "status": "partial_callback",
+          "evidence": [
+            "mov_subtitles"
           ]
         }
       },
@@ -2968,7 +3033,6 @@
         "media100_to_mjpegb",
         "mjpeg2jpeg",
         "mjpega_dump_header",
-        "mov2textsub",
         "mpeg2_metadata",
         "mpeg4_unpack_bframes",
         "noise",
@@ -2981,7 +3045,6 @@
         "setts",
         "showinfo",
         "smpte436m_to_eia608",
-        "text2movsub",
         "trace_headers",
         "truehd_core",
         "vp9_metadata",
@@ -3381,19 +3444,47 @@
           "mp3float"
         ]
       },
-      "scope": "Ordinary Layer III header/side information and short-block spectral reordering in both software decoders. Scalar fixed-point decoding also uses checked antialias. Reservoir, Huffman, stereo, IMDCT, synthesis, floating-point/MIPS antialias and the upstream MPEG audio parser stay native. Layer I/II, ADU and MP3-on-4 use their native paths.",
+      "scope": "Ordinary Layer III header/side information and short-block spectral reordering in both software decoders, including signed Huffman symbols and scalefactor exponents. Scalar fixed-point decoding also uses checked antialias. Physically incomplete symbols can use the native reader. Reservoir switches, numeric requantization, stereo, IMDCT, synthesis and the registered parser stay upstream in this AVCodec profile. Layer I/II, ADU and MP3-on-4 use their native paths.",
       "source": [
         "mpaudio/frame.vive",
         "mpaudio/side_info.vive",
         "mpaudio/spectral.vive",
+        "mpaudio/huffman_try.vive",
+        "mpaudio/exponents.vive",
         "mpaudio/registered.patch"
       ],
       "evidence": [
         "mpaudio/registered.md",
-        "mpaudio/registered-results.json"
+        "mpaudio/registered-results.json",
+        "mpaudio/registered-signed-results.json"
       ],
       "source_revisions": [
-        "78bab5fbbc8f24fb7b64ce4ca169014918df2c38"
+        "78bab5fbbc8f24fb7b64ce4ca169014918df2c38",
+        "05ab5151d91d6bbf00dd2b7eaf40cbf377d11bf1"
+      ]
+    },
+    "mp3_fixed_command": {
+      "status": "partial_standalone",
+      "roles": {
+        "decoders": [
+          "mp3"
+        ]
+      },
+      "scope": "Explicit fixed Layer III decoding to S16LE includes the reservoir, requantization, stereo, IMDCT, synthesis and gapless presentation. The full standalone application links no FFmpeg libraries. A midstream sample-rate change refuses after the published prefix. Other decoder selections or F32 output have separate linked-client behavior.",
+      "source": [
+        "mpaudio/fixed_frame.vive",
+        "mpaudio/fixed_granule.vive",
+        "mpaudio/imdct.vive",
+        "mpaudio/synthesis.vive",
+        "mpaudio/fixed_command.c"
+      ],
+      "evidence": [
+        "mpaudio/fixed_command.md",
+        "mpaudio/results/fixed-command-main.json"
+      ],
+      "source_revisions": [
+        "436f694d7a81475550267799c5d7b9d8a59e9ac5",
+        "59b640f8dd55a92d9a7b48f2fa8b62acdf3a6376"
       ]
     },
     "mpeg_audio_packets": {
@@ -3427,18 +3518,48 @@
           "ffv1"
         ]
       },
-      "scope": "The registered software coder and decoder use adaptive signed Golomb\u2013Rice symbols of 1\u201319 bits. FFmpeg retains range-coded headers/streams, prediction, run coding, remapping, slices and frame storage. Some truncated Rice packets are rejected where stock emits incorrect pixels.",
+      "scope": "The registered software encoder and decoder use checked Rice rows for 1\u201319-bit symbols, range-row prediction and reconstruction, and slice footer/CRC processing. FFmpeg retains arithmetic-coder state, headers, plane traversal, remapping and frame allocation. Some damaged Rice packets refuse where stock emits incorrect pixels.",
       "source": [
         "ffv1/rice.vive",
-        "ffv1/ffv1_rice.patch"
+        "ffv1/ffv1_rice.patch",
+        "ffv1/rows/lines.vive",
+        "ffv1/rows/range.vive",
+        "ffv1/rows/footer.vive",
+        "ffv1/rows/ffv1_rows.patch"
       ],
       "evidence": [
         "ffv1/README.md",
         "ffv1/results/registered.json",
-        "ffv1/results/symbols.json"
+        "ffv1/results/symbols.json",
+        "ffv1/rows/README.md",
+        "ffv1/rows/results/media.json"
       ],
       "source_revisions": [
-        "d5ac0561a794cdd249f60d8fb02ae23b6753873d"
+        "d5ac0561a794cdd249f60d8fb02ae23b6753873d",
+        "9c72b9a9152d098600be1129dc2f74b61aa6968a"
+      ]
+    },
+    "ffv1_gray": {
+      "status": "partial_standalone",
+      "roles": {
+        "encoders": [
+          "ffv1"
+        ],
+        "decoders": [
+          "ffv1"
+        ]
+      },
+      "scope": "The standalone program encodes and decodes progressive v0 gray8 keyframes and deltas with the default quantization context and Rice entropy. The host supplies classic AVI I/O and buffers.",
+      "source": [
+        "ffv1/rows/gray.vive",
+        "ffv1/rows/standalone.py"
+      ],
+      "evidence": [
+        "ffv1/rows/README.md",
+        "ffv1/rows/results/media.json"
+      ],
+      "source_revisions": [
+        "9c72b9a9152d098600be1129dc2f74b61aa6968a"
       ]
     },
     "flac_decode": {
@@ -3700,7 +3821,7 @@
           "mjpeg"
         ]
       },
-      "scope": "Standalone Huffman SOF0 8-bit, SOF1/SOF2 8/12-bit, and SOF3 2\u201316-bit decoding, with default Huffman tables, lossless predictors, target-specific IDCT rounding and selected Adobe RGB/CMYK/YCCK layouts. Arithmetic coding, DNL and high-depth four-ink DCT remain outside the profile. The registered MJPEG decoder is native.",
+      "scope": "Standalone Huffman SOF0 8-bit, SOF1/SOF2 8/12-bit, and SOF3 2\u201316-bit decoding, with default Huffman tables, lossless predictors, target-specific IDCT rounding and selected Adobe RGB/CMYK/YCCK layouts, including four-component and subsampled 12-bit alpha. Arithmetic coding, DNL and four-component 4:2:2 remain outside the profile. The registered MJPEG decoder is native.",
       "source": [
         "mjpeg/mjpeg.vive",
         "mjpeg/progressive.vive",
@@ -3715,13 +3836,16 @@
         "mjpeg/sequential-results.json",
         "mjpeg/7029723-macos.json",
         "mjpeg/linux/7029723.json",
-        "mjpeg/adobe_check.py"
+        "mjpeg/adobe_check.py",
+        "mjpeg/linux/ad82.json",
+        "mjpeg/high-alpha-streams.json"
       ],
       "source_revisions": [
         "6beeecfcb90e359a54efb5a029c78a6e26685b72",
         "844bc7e5c186ccf479129a75e58f02bb42404297",
         "9306c028def9d575bb249f8f45f8c03987346b05",
-        "63db15b2ca62b1ca2eb50c0eba71784143a137da"
+        "63db15b2ca62b1ca2eb50c0eba71784143a137da",
+        "5e5a7045995288e79da2567178b31afa2bdd74a3"
       ]
     },
     "webp_lossless": {
@@ -3734,7 +3858,7 @@
           "webp"
         ]
       },
-      "scope": "The separate vive-webp command emits still VP8L and RIFF from RGBA8 or an explicitly supplied palette. Its comparable upstream still encoder is libwebp. Both FFmpeg and external libwebp decoded the output. The RIFF inspector checks structure and dimensions only. Pixel decoding, lossy encoding, animation and external encoder parity remain open.",
+      "scope": "The separate vive-webp command emits still VP8L and RIFF from RGBA8 or an explicitly supplied palette. Its comparable upstream still encoder is libwebp. Both FFmpeg and external libwebp decoded the output. The direct encoder preserves caller-supplied hidden RGB. Lossy encoding, animation and external encoder option parity remain open.",
       "source": [
         "webp/encode.vive",
         "webp/bits.vive",
@@ -3746,6 +3870,47 @@
       ],
       "source_revisions": [
         "60b1593b522b3b8275d1b8738973334eb02bc78e"
+      ]
+    },
+    "webp_stills": {
+      "status": "partial_standalone",
+      "roles": {
+        "decoders": [
+          "webp"
+        ],
+        "encoders": [
+          "libwebp",
+          "libwebp_anim"
+        ],
+        "demuxers": [
+          "image_webp_pipe",
+          "image2",
+          "image2pipe"
+        ],
+        "parsers": [
+          "webp"
+        ],
+        "muxers": [
+          "webp"
+        ]
+      },
+      "scope": "The independent application splits consecutive RIFF packets, decodes static VP8L to pixels, and encodes one lossless image under explicit libwebp or libwebp_anim selection. Its packet-size reader is comparable to the WebP parser on complete RIFF inputs. The stock registrations, incremental parser, lossy payloads and animation remain upstream. Transparent RGB and encoder choices differ on the recorded cases.",
+      "source": [
+        "webp/riff.vive",
+        "webp/entropy.vive",
+        "webp/huffman.vive",
+        "webp/transforms.vive",
+        "webp/stream.c",
+        "webp/output.vive"
+      ],
+      "evidence": [
+        "webp/README.md",
+        "webp/decode-results-macos.json",
+        "webp/cli-results-macos.json",
+        "webp/options-results-macos.json"
+      ],
+      "source_revisions": [
+        "5a0085e3f0f4adb2f693ddac04614bb8a8d8ec5f"
       ]
     },
     "nal": {
@@ -3797,7 +3962,7 @@
           "h264"
         ]
       },
-      "scope": "52 H.264 intra-prediction function pointers, including 4\u00d74/16\u00d716 luma, filtered 8\u00d78 luma, 4:2:0/4:2:2 chroma and lossless predictor-add on little-endian hosts. Twenty streams exercised all 65 supported size/mode combinations on arm64 and x86-64. Inter prediction, deblocking and decoder scheduling remain native.",
+      "scope": "52 H.264 intra-prediction function pointers, including 4\u00d74/16\u00d716 luma, filtered 8\u00d78 luma, 4:2:0/4:2:2 chroma and lossless predictor-add on little-endian hosts. Twenty streams exercised all 65 supported size/mode combinations on arm64 and x86-64. Luma inter prediction, deblocking and decoder scheduling remain native.",
       "source": [
         "h264_pred.vive",
         "upstream/h264_pred.patch",
@@ -3835,6 +4000,27 @@
       ],
       "source_revisions": [
         "157a0d23002d859239394c0c15bccad5c279eb0f"
+      ]
+    },
+    "h264_inter_chroma": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "h264"
+        ]
+      },
+      "scope": "The registered software decoder installs six put/average chroma motion callbacks for widths 2/4/8 at all 64 fractional phases and supported depths 8/9/10/12/14 on little-endian hosts. Luma and 4:4:4 quarter-pixel motion, reference management and scheduling remain native.",
+      "source": [
+        "h264_mc_chroma/chroma.vive",
+        "h264_mc_chroma/register.patch"
+      ],
+      "evidence": [
+        "h264_mc_chroma/README.md",
+        "h264_mc_chroma/arm64.json",
+        "h264_mc_chroma/x86_64.json"
+      ],
+      "source_revisions": [
+        "cfa4153f86f2a081fa1fc166d58515517a72cbe7"
       ]
     },
     "y4m": {
@@ -4020,6 +4206,85 @@
         "results/transcode/hflip/README.md"
       ]
     },
+    "ogg_flac": {
+      "status": "partial_standalone",
+      "roles": {
+        "demuxers": [
+          "ogg"
+        ],
+        "muxers": [
+          "ogg"
+        ]
+      },
+      "scope": "The independent reader and writer implement Ogg pages, laces, granules, stream selection and interleaving for FLAC over files and pipes. Other logical codecs can be skipped. General Ogg codec mappings, seeking and FFmpeg's registered AVFormat implementations remain upstream.",
+      "source": [
+        "ogg/page.vive",
+        "ogg/batch.vive",
+        "ogg/flac.vive",
+        "ogg/selection.vive",
+        "ogg/stream.c"
+      ],
+      "evidence": [
+        "ogg/README.md",
+        "ogg/results.json",
+        "ogg/sanitized.json",
+        "ogg/cli-results.json",
+        "ogg/cli-sanitized.json"
+      ],
+      "source_revisions": [
+        "6774884d170e9f41b247ea26eeabb48440ee3639",
+        "1428b53e98260f101808a25ea192258b80c3bf61"
+      ]
+    },
+    "opus_packet": {
+      "status": "partial_standalone",
+      "roles": {
+        "parsers": [
+          "opus"
+        ]
+      },
+      "scope": "The checked container helper parses family-zero OpusHead and complete packet TOC, lengths, padding and duration. Duration is compared with the registered AVCodecParser with PARSER_FLAG_COMPLETE_FRAMES. Two malformed cases refuse where stock accepts. MPEG-TS framing, the registered parser and waveform coding remain upstream.",
+      "source": [
+        "opus/packet.vive"
+      ],
+      "evidence": [
+        "opus/README.md",
+        "opus/results.json",
+        "matroska/opus-results.json"
+      ],
+      "source_revisions": [
+        "39d37b34cd7d84d91eefc50edeee2cff48fabf6f",
+        "f5f7bb02fb27450bece69fd3ce3e3c57422727c2"
+      ]
+    },
+    "avi": {
+      "status": "partial_standalone",
+      "roles": {
+        "demuxers": [
+          "avi"
+        ],
+        "muxers": [
+          "avi"
+        ]
+      },
+      "scope": "The independent AVI CLI reads and writes RIFF/AVIX with FFV1, MJPEG or I420 video and integer PCM. Checked routines handle chunk geometry, stream clocks and classic/OpenDML index arithmetic. The host owns I/O and storage. General stream formats and native AVFormat registrations remain upstream.",
+      "source": [
+        "avi/riff.vive",
+        "avi/index.vive",
+        "avi/reader.c",
+        "avi/writer.c",
+        "avi/command.c"
+      ],
+      "evidence": [
+        "avi/README.md",
+        "avi/macos-qualification.json",
+        "avi/macos-public.json"
+      ],
+      "source_revisions": [
+        "6026dac2b19fe0fdc0f434d86907b5203c670a94",
+        "4f79ee1b686c29f5bfbf2a13415509b9c6682bbb"
+      ]
+    },
     "matroska_probe": {
       "status": "partial_standalone",
       "roles": {
@@ -4027,7 +4292,7 @@
           "matroska"
         ]
       },
-      "scope": "The standalone reader demuxes MPEG-4 Part 2, AVC, FFV1, PCM16, FLAC and AAC-LC, with physical packet boundaries, laces, timestamps and codec-private data. Pipe-to-stdout publishes complete blocks before EOF. Mapped files and named destinations stage through validation. General seeks, CRCs, codecs and side data remain open. The linked A/V recoder still uses native input demuxing.",
+      "scope": "The standalone reader demuxes MPEG-4 Part 2, AVC, FFV1, PCM16, FLAC, AAC-LC and family-zero Opus, with physical packet boundaries, laces, timestamps, codec-private data and signed discard padding. Matroska and ffprobe share section traversal. Pipe-to-stdout publishes complete blocks before EOF. Mapped files and named destinations stage through validation. General seeks, CRCs, codecs and side data remain open. The linked A/V recoder still uses native input demuxing.",
       "source": [
         "matroska/ebml.vive",
         "matroska/header.vive",
@@ -4035,7 +4300,9 @@
         "matroska/lace.vive",
         "matroska/codecs.vive",
         "matroska/aac_ffv1.vive",
-        "matroska/stream.vive"
+        "matroska/stream.vive",
+        "matroska/sections.vive",
+        "opus/packet.vive"
       ],
       "evidence": [
         "matroska/README.md",
@@ -4043,12 +4310,16 @@
         "matroska/ffv1-aac-results.json",
         "matroska/stream-results.json",
         "matroska/all-tracks-results.json",
+        "matroska/opus-results.json",
+        "matroska/padding-results.json",
         "probe/codec-results.json"
       ],
       "source_revisions": [
         "2dee19ea088b3fc496f2cda878835b5129e442c1",
         "11b830fd41457a5948498c91d901708100458698",
-        "3132a91934b520e6e60fba5a34dc3df073726925"
+        "3132a91934b520e6e60fba5a34dc3df073726925",
+        "f5f7bb02fb27450bece69fd3ce3e3c57422727c2",
+        "2c7d3e72e36ddf48d86e2e73eba9bbdb70cf231a"
       ]
     },
     "matroska_mux": {
@@ -4111,18 +4382,43 @@
           "dump_extradata"
         ]
       },
-      "scope": "The real AVBSF callbacks trim trailing zero bytes or prepend codec extradata to key/all packets while suppressing duplicate prefixes. FFmpeg retains allocations, side data and packet reference transfer. The matched AVBSF, file/pipe and fault checks cover both registered paths. Other bitstream filters have no implied coverage.",
+      "scope": "The real AVBSF callbacks trim trailing zero bytes or prepend codec extradata to key/all packets while suppressing duplicate prefixes. Vive checks packet custody, forwarding and cleanup around native allocation, property copying and reference-counted AVBuffer operations.",
       "source": [
         "bsf/packet.vive",
+        "bsf/custody.vive",
         "bsf/ffmpeg.patch",
         "bsf/bsf_vive.h"
       ],
       "evidence": [
         "bsf/README.md",
-        "bsf/results.json"
+        "bsf/results.json",
+        "bsf/custody-results.json"
       ],
       "source_revisions": [
-        "5b4c763ef5a39c8f8a0c4d707be2f21f184d8081"
+        "5b4c763ef5a39c8f8a0c4d707be2f21f184d8081",
+        "6f0b52d8ab260a21dee03891486743b9911a855d"
+      ]
+    },
+    "mov_subtitles": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "text2movsub",
+          "mov2textsub"
+        ]
+      },
+      "scope": "Both registered filters use checked timed-text envelope lengths and packet custody. The decoder returns a bounded view of the original packet. The encoder owns a detached input through native destination allocation, property copying and release. FFmpeg still supplies AVBSF, allocation and reference primitives. This does not implement the MOV demuxer or subtitle codec.",
+      "source": [
+        "bsf/movsub.vive",
+        "bsf/custody.vive",
+        "bsf/ffmpeg.patch"
+      ],
+      "evidence": [
+        "bsf/README.md",
+        "bsf/movsub-results.json"
+      ],
+      "source_revisions": [
+        "e9344b768e9558168acc580b3589037b9497c057"
       ]
     },
     "mpeg4": {
@@ -4298,19 +4594,23 @@
   ],
   "programs": {
     "ffplay": {
-      "status": "unported",
-      "scope": "No admitted Vive player, sync loop, event handling or renderer at this pin.",
+      "status": "partial_standalone",
+      "scope": "The independent SDL2 player handles integer WAVE/FLAC audio or progressive 8-bit Y4M video, with checked clocks, seeking, pause and drain. The recorded headless SDL audio and video backends were exercised; general A/V sync, protocols, devices and the native upstream program remain outside this profile.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffplay.c",
         "fftools/ffplay_renderer.c",
         "fftools/opt_common.c"
       ],
-      "evidence": null
+      "evidence": [
+        "play/README.md",
+        "play/results/qualification.json",
+        "play/results/sanitize.json"
+      ]
     },
     "ffprobe": {
       "status": "partial_standalone",
-      "scope": "The independent vive-ffprobe reads selected WAVE/Matroska streams, packets, timing and fields with JSON, default, compact and CSV writers. The earlier linked packet-list tool uses native discovery. Other inputs, fields, writers and full command behavior remain open.",
+      "scope": "The independent probe reads selected WAVE, Matroska and AIFF inputs. It reports packets, streams, chapters, formats and errors, with JSON, default, compact, CSV, flat and INI writers. Native discovery still serves the separate linked probe; other inputs, fields and writers remain open.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffprobe.c",
@@ -4327,11 +4627,16 @@
         "fftools/textformat/tw_buffer.c",
         "fftools/textformat/tw_stdout.c"
       ],
-      "evidence": "probe/README.md"
+      "evidence": [
+        "probe/README.md",
+        "probe/aiff-results.json",
+        "probe/hierarchy-results.json",
+        "probe/section-results.json"
+      ]
     },
     "ffmpeg": {
-      "status": "partial_standalone",
-      "scope": "C option handling and I/O plus checked image, audio, container and selected remux/recode profiles. The general CLI parser, filter graphs, protocols, scheduler and unlisted codecs remain upstream.",
+      "status": "partial_callback",
+      "scope": "The actual opt-in ffmpeg groups command-line arguments with checked Vive. FFmpeg owns the option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, audio, container, remux and recode commands.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffmpeg.c",
@@ -4361,7 +4666,11 @@
         "fftools/textformat/tw_stdout.c",
         "fftools/thread_queue.c"
       ],
-      "evidence": "README.md"
+      "evidence": [
+        "fftools/results.json",
+        "fftools/README.md",
+        "README.md"
+      ]
     }
   },
   "frontend_tables": {
@@ -6273,6 +6582,15 @@
         "wma.mak",
         "xvid.mak"
       ]
+    }
+  },
+  "fate": {
+    "full_suite": "unqualified",
+    "scope": "Retained runs select applicable targets from their own configurations. No full matched FATE matrix, sample set or platform sweep has been qualified.",
+    "examples_matched_targets": {
+      "mpaudio/registered-signed-results.json": 8,
+      "ffv1/rows/results/media.json": 7,
+      "swresample/fate.json": 156
     }
   }
 }

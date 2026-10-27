@@ -1,0 +1,100 @@
+import storage
+
+# The range decoder carries its unread bit index, one-byte interval and code
+# value in one word. Normalization occurs when the next symbol is requested.
+proc vp8_start in src:bytes state?:word ok = state err =
+  locals v:word
+  bytes.load v src 0 ?
+  add state 0x8ff00 v
+  return ok
+end
+
+proc vp8_bit in src:bytes state:word prob:word bit?:word ok = bit err =
+  locals pos:word range:word value:word at:word shift:word next:word split:word size:word
+  shr pos state 16
+  shr range state 8
+  and range range 255
+  and value state 255
+normalize:
+  le 128 range -> choose extend
+extend:
+  shr at pos 3
+  bytes.len size src
+  lt at size -> fetch pad
+pad:
+  # Seven zero lookahead bits can resolve the final coded byte. Requesting
+  # another full byte beyond the partition indicates truncated entropy.
+  shl size size 3
+  add size size 7
+  lt pos size ?
+  set next 0
+  jump append
+fetch:
+  bytes.load next src at ?
+  and shift pos 7
+  sub shift 7 shift
+  shr next next shift
+  and next next 1
+append:
+  add pos pos 1
+  shl range range 1
+  shl value value 1
+  add value value next
+  jump normalize
+choose:
+  sub split range 1
+  mul split split prob
+  shr split split 8
+  add split split 1
+  lt value split -> zero one
+zero:
+  set bit 0
+  set range split
+  jump save
+one:
+  set bit 1
+  sub range range split
+  sub value value split
+save:
+  shl state pos 16
+  shl range range 8
+  add state state range
+  add state state value
+  return ok
+end
+
+proc vp8_literal in src:bytes state:word width:word value?:word ok = value err =
+  locals n:word p:word v:word bit:word
+  set v 0
+  set n width
+  set p 128
+next:
+  eq n 0 -> done read
+read:
+  call vp8_bit src state p bit ?
+  shl v v 1
+  add v v bit
+  drop bit
+  sub n n 1
+  jump next
+done:
+  set value v
+  return ok
+end
+
+# Conditional signed integers use a presence bit, magnitude, and sign.
+proc vp8_optional_signed in src:bytes state:word width:word value?:word ok = value err =
+  locals prob:word present:word mag:word sign:word neg:word
+  set prob 128
+  call vp8_bit src state prob present ?
+  eq present 0 -> zero read
+zero:
+  set value 0
+  return ok
+read:
+  call vp8_literal src state width mag ?
+  call vp8_bit src state prob sign ?
+  sub neg 0 mag
+  select.eq value sign 0 mag neg
+  return ok
+end

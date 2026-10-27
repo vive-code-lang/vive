@@ -5,7 +5,7 @@
 
 struct Mp3FixedReader {
     struct Mp3SpectrumReader spectra;
-    uint64_t synth_offset[2], dither;
+    uint64_t synth_offset[2], dither, trimmed_packets;
     unsigned pcm_bank;
     bool failed;
     uint8_t exponents[1152], dequant[2304], hybrid[2][2304], transform[792];

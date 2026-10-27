@@ -1,0 +1,41 @@
+import storage
+
+# Match the checked Y4M/FFmpeg image-size envelope without imposing a
+# per-axis 8192 limit on legal long, narrow pictures.
+proc sws_planar_shape in w:word h:word ok = err =
+  locals a:word b:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 2147483647 ?
+  le h 2147483647 ?
+  add a w 128
+  add b h 128
+  mul a a b
+  le a 268435455 ?
+  return ok
+end
+
+# The three input views and output view each start at their own lowest physical
+# address. A negative stride puts logical row zero at the end of the view.
+proc sws_plane_extent in length:word stride:word row:word h:word first?:word extent?:word ok = first extent err =
+  locals mag:word n:word rem:word rest:word last:word
+  lt 0 h ?
+  lt 0 row ?
+  set mag stride
+  lt stride 0x8000000000000000 else negative
+  jump verify
+negative:
+  lt 0x8000000000000000 stride ?
+  sub mag 0 stride
+verify:
+  le row mag ?
+  le row length ?
+  sub n length row
+  divmod n rem n mag ?
+  sub rest h 1
+  le rest n ?
+  mul last rest mag
+  select.lt first stride 0x8000000000000000 0 last
+  add extent last row
+  return ok
+end

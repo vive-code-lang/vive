@@ -1,0 +1,352 @@
+{
+  "execution": "AArch64 Linux user-mode emulation on x86_64 Linux",
+  "emulator": "qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1)",
+  "cpu": "max",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ffmpeg_version": [
+    "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "built with gcc 13 (Ubuntu 13.2.0-23ubuntu4)",
+    "configuration: --arch=aarch64 --target-os=linux --enable-cross-compile --cross-prefix=aarch64-linux-gnu- --cc=$CROSS/root/usr/bin/aarch64-linux-gnu-gcc-13 --extra-cflags='--sysroot=$CROSS/root' --extra-ldflags='--sysroot=$CROSS/root' --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-programs --enable-ffmpeg --enable-decoder=rawvideo --enable-encoder=rawvideo --enable-demuxer=rawvideo --enable-muxer=rawvideo --enable-protocol='file,pipe' --enable-filter='scale,format'"
+  ],
+  "vive_compiler": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "geometries": [
+    [
+      16,
+      12
+    ],
+    [
+      24,
+      18
+    ],
+    [
+      31,
+      18
+    ],
+    [
+      32,
+      18
+    ],
+    [
+      17,
+      13
+    ],
+    [
+      31,
+      17
+    ],
+    [
+      18,
+      13
+    ],
+    [
+      30,
+      18
+    ],
+    [
+      9,
+      9
+    ],
+    [
+      5,
+      4
+    ],
+    [
+      3,
+      3
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      4,
+      3
+    ],
+    [
+      12,
+      7
+    ],
+    [
+      19,
+      12
+    ],
+    [
+      17,
+      11
+    ],
+    [
+      1,
+      8
+    ],
+    [
+      17,
+      1
+    ],
+    [
+      34,
+      21
+    ],
+    [
+      127,
+      97
+    ]
+  ],
+  "formats": [
+    [
+      "yuv420p",
+      "yuv422p",
+      "yuv444p"
+    ],
+    [
+      "rgb24",
+      "bgr24",
+      "rgb0",
+      "bgr0",
+      "rgba",
+      "bgra"
+    ]
+  ],
+  "matrices": [
+    2,
+    5,
+    6,
+    1,
+    9
+  ],
+  "ranges": [
+    0,
+    1,
+    2
+  ],
+  "locations": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "arithmetic_profiles": [
+    1
+  ],
+  "matched_guarded_frames": {
+    "native_aarch64/yuv_to_rgb": 7560,
+    "native_aarch64/rgb_to_yuv": 7532
+  },
+  "stock_reads_beyond_active_image": {
+    "native_aarch64/rgb_to_yuv": 28
+  },
+  "long_narrow_checks_per_policy": 4,
+  "stock_padding_experiment": [
+    {
+      "geometry": [
+        32,
+        17
+      ],
+      "changed_active_bytes": 32
+    },
+    {
+      "geometry": [
+        34,
+        21
+      ],
+      "changed_active_bytes": 32
+    },
+    {
+      "geometry": [
+        32,
+        18
+      ],
+      "changed_active_bytes": 0
+    }
+  ],
+  "actual_ffmpeg_commands": [
+    {
+      "source": "yuv420p",
+      "destination": "rgb0",
+      "geometry": [
+        16,
+        12
+      ],
+      "matrix": "bt601",
+      "range": 1,
+      "chroma_location": 2,
+      "arithmetic": 1,
+      "bytes": 768
+    },
+    {
+      "source": "rgb0",
+      "destination": "yuv420p",
+      "geometry": [
+        16,
+        12
+      ],
+      "matrix": "bt601",
+      "range": 1,
+      "chroma_location": 2,
+      "arithmetic": 1,
+      "bytes": 288
+    },
+    {
+      "source": "yuv420p",
+      "destination": "rgb24",
+      "geometry": [
+        17,
+        13
+      ],
+      "matrix": "bt709",
+      "range": 2,
+      "chroma_location": 1,
+      "arithmetic": 1,
+      "bytes": 663
+    },
+    {
+      "source": "rgb24",
+      "destination": "yuv420p",
+      "geometry": [
+        17,
+        13
+      ],
+      "matrix": "bt709",
+      "range": 2,
+      "chroma_location": 1,
+      "arithmetic": 1,
+      "bytes": 347
+    },
+    {
+      "source": "yuv422p",
+      "destination": "bgr24",
+      "geometry": [
+        22,
+        9
+      ],
+      "matrix": "bt2020",
+      "range": 1,
+      "chroma_location": 3,
+      "arithmetic": 1,
+      "bytes": 594
+    },
+    {
+      "source": "bgr24",
+      "destination": "yuv422p",
+      "geometry": [
+        22,
+        9
+      ],
+      "matrix": "bt2020",
+      "range": 1,
+      "chroma_location": 3,
+      "arithmetic": 1,
+      "bytes": 396
+    },
+    {
+      "source": "yuv444p",
+      "destination": "bgra",
+      "geometry": [
+        15,
+        11
+      ],
+      "matrix": "bt709",
+      "range": 2,
+      "chroma_location": 2,
+      "arithmetic": 1,
+      "bytes": 660
+    },
+    {
+      "source": "bgra",
+      "destination": "yuv444p",
+      "geometry": [
+        15,
+        11
+      ],
+      "matrix": "bt709",
+      "range": 2,
+      "chroma_location": 2,
+      "arithmetic": 1,
+      "bytes": 495
+    }
+  ],
+  "dispatch_control": {
+    "geometry": [
+      16,
+      12
+    ],
+    "settings": [
+      0,
+      1,
+      1,
+      0,
+      0,
+      1
+    ],
+    "direction": 1,
+    "signs": 5,
+    "outputs": [
+      {
+        "preceded_by_portable": false,
+        "different_bytes": 0,
+        "first_differences": []
+      },
+      {
+        "preceded_by_portable": true,
+        "different_bytes": 10,
+        "first_differences": [
+          [
+            195,
+            151,
+            150
+          ],
+          [
+            196,
+            131,
+            130
+          ],
+          [
+            202,
+            95,
+            96
+          ],
+          [
+            224,
+            135,
+            134
+          ],
+          [
+            226,
+            110,
+            109
+          ],
+          [
+            232,
+            127,
+            126
+          ],
+          [
+            236,
+            119,
+            120
+          ],
+          [
+            252,
+            110,
+            109
+          ],
+          [
+            266,
+            129,
+            130
+          ],
+          [
+            270,
+            117,
+            118
+          ]
+        ]
+      }
+    ]
+  },
+  "output_comparison": "Every supported target stock frame matched the target-compiled Vive export and the guarded host invocation. Refusals were also checked using the target-compiled export.",
+  "sanitizers": "Linux x86-64 portable report only",
+  "original_M5_full_run": "exit 1, physical byte 8, 150 vs 151 at the dispatch-control geometry; no fresh M5 run"
+}

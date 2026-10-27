@@ -29,7 +29,79 @@
  enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
 --- a/fftools/cmdutils.c
 +++ b/fftools/cmdutils.c
-@@ -787,13 +787,22 @@
+@@ -417,15 +417,30 @@
+     return opt_has_arg(po);
+ }
+ 
++#if CONFIG_LIBVIVE_FFTOOLS
++#include "ffcli_flat.h"
++#endif
++
+ int parse_options(void *optctx, int argc, char **argv, const OptionDef *options,
+                   int (*parse_arg_function)(void *, const char*))
+ {
++#if CONFIG_LIBVIVE_FFTOOLS
++    FFCLIFlat host = { .ctx = optctx, .options = options, .operand = parse_arg_function };
++    uint64_t status;
++#else
+     const char *opt;
+     int optindex, handleoptions = 1, ret;
++#endif
+ 
+     /* perform system-dependent conversions for arguments list */
+     prepare_app_arguments(&argc, &argv);
+ 
++#if CONFIG_LIBVIVE_FFTOOLS
++    host.argv = argv;
++    if (!vive_ff_cli_flat((uintptr_t)&host, argc, &status))
++        return AVERROR_BUG;
++    return -(int)status;
++#else
+     /* parse options */
+     optindex = 1;
+     while (optindex < argc) {
+@@ -451,15 +466,31 @@
+     }
+ 
+     return 0;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_FFTOOLS
++#include "ffcli_apply.h"
++#endif
+ 
+ int parse_optgroup(void *optctx, OptionGroup *g, const OptionDef *defs)
+ {
++#if CONFIG_LIBVIVE_FFTOOLS
++    FFCLIApply host = { .options = optctx, .group = g, .defs = defs };
++    uint64_t status;
++#else
+     int i, ret;
++#endif
+ 
+     av_log(NULL, AV_LOG_DEBUG, "Parsing a group of options: %s %s.\n",
+            g->group_def->name, g->arg);
+ 
++#if CONFIG_LIBVIVE_FFTOOLS
++    if (!vive_ff_cli_apply((uintptr_t)&host, g->nb_opts, (unsigned)g->group_def->flags, &status))
++        return AVERROR_BUG;
++    if (status)
++        return -(int)status;
++#else
+     for (i = 0; i < g->nb_opts; i++) {
+         Option *o = &g->opts[i];
+ 
+@@ -480,6 +511,7 @@
+         if (ret < 0)
+             return ret;
+     }
++#endif
+ 
+     av_log(NULL, AV_LOG_DEBUG, "Successfully parsed a group of options.\n");
+ 
+@@ -787,13 +819,22 @@
      uninit_opts();
  }
  
@@ -52,7 +124,7 @@
  
      /* perform system-dependent conversions for arguments list */
      prepare_app_arguments(&argc, &argv);
-@@ -804,6 +813,13 @@
+@@ -804,6 +845,13 @@
  
      av_log(NULL, AV_LOG_DEBUG, "Splitting the commandline.\n");
  
@@ -66,7 +138,7 @@
      while (optindex < argc) {
          const char *opt = argv[optindex++], *arg;
          const OptionDef *po;
-@@ -900,6 +916,8 @@
+@@ -900,6 +948,8 @@
          av_log(NULL, AV_LOG_ERROR, "Unrecognized option '%s'.\n", opt);
          return AVERROR_OPTION_NOT_FOUND;
      }

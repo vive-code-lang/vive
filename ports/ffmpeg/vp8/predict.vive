@@ -1,0 +1,204 @@
+import control.vive
+
+# Directional stencils from the VP8 prediction definitions (libwebp BSD-3).
+# Three nibbles select L,K,J,I,X,A..H; a middle nibble of 15 selects AVG2.
+private table vp8_stencils u16
+  0x456 0x567 0x678 0x789 0x456 0x567 0x678 0x789 0x456 0x567 0x678 0x789 0x456 0x567 0x678 0x789
+  0x432 0x432 0x432 0x432 0x321 0x321 0x321 0x321 0x210 0x210 0x210 0x210 0x100 0x100 0x100 0x100
+  0x543 0x654 0x765 0x876 0x432 0x543 0x654 0x765 0x321 0x432 0x543 0x654 0x210 0x321 0x432 0x543
+  0x4f5 0x5f6 0x6f7 0x7f8 0x345 0x456 0x567 0x678 0x234 0x4f5 0x5f6 0x6f7 0x123 0x345 0x456 0x567
+  0x567 0x678 0x789 0x89a 0x678 0x789 0x89a 0x9ab 0x789 0x89a 0x9ab 0xabc 0x89a 0x9ab 0xabc 0xbcc
+  0x5f6 0x6f7 0x7f8 0x8f9 0x567 0x678 0x789 0x89a 0x6f7 0x7f8 0x8f9 0x9ab 0x678 0x789 0x89a 0xabc
+  0x3f4 0x345 0x456 0x567 0x2f3 0x234 0x3f4 0x345 0x1f2 0x123 0x2f3 0x234 0xf1 0x12 0x1f2 0x123
+  0x3f2 0x321 0x2f1 0x210 0x2f1 0x210 0x1f0 0x100 0x1f0 0x100 0x0 0x0 0x0 0x0 0x0 0x0
+end
+
+# Top samples live at 16 onward, left at 0 onward, corner at 36. A 4x4
+# prediction additionally receives its L,K,J,I,X,A..H edge at 48 onward.
+private proc vp8_edges in img:bytes edge:mutbytes stride:word x:word y:word dim:word ok = err =
+  locals n:word at:word value:word index:word row:word u:word v:word last:word limit:word
+  set n 0
+left:
+  eq x 0 -> missing_left has_left
+missing_left:
+  set value 129
+  jump save_left
+has_left:
+  add row y n
+  mul at row stride
+  add at at x
+  sub at at 1
+  bytes.load value img at ?
+save_left:
+  bytes.store edge n value ?
+  add n n 1
+  lt n dim -> left corner
+corner:
+  eq y 0 -> corner_top corner_row
+corner_top:
+  set value 127
+  jump save_corner
+corner_row:
+  eq x 0 -> corner_left available
+corner_left:
+  set value 129
+  jump save_corner
+available:
+  sub row y 1
+  mul at row stride
+  add at at x
+  sub at at 1
+  bytes.load value img at ?
+save_corner:
+  bytes.store edge 36 value ?
+  set n 0
+  select.eq limit dim 4 8 dim
+top:
+  eq y 0 -> missing_top has_top
+missing_top:
+  set value 127
+  jump save_top
+has_top:
+  sub row y 1
+  add u x n
+  eq dim 4 -> small normal
+small:
+  lt n 4 -> normal extension
+extension:
+  and v x 15
+  eq v 12 -> outer normal
+outer:
+  and row y 0xfffffffffffffff0
+  eq row 0 -> missing_top previous_mb
+previous_mb:
+  sub row row 1
+  sub last stride 1
+  select.lt u last u last u
+normal:
+  mul at row stride
+  add at at u
+  bytes.load value img at ?
+save_top:
+  add index n 16
+  bytes.store edge index value ?
+  add n n 1
+  lt n limit -> top stencil
+stencil:
+  eq dim 4 -> pack done
+pack:
+  bytes.read value edge 0 u32le ?
+  bytes.write edge 48 u32be value ?
+  bytes.load value edge 36 ?
+  bytes.store edge 52 value ?
+  bytes.read value edge 16 u64le ?
+  bytes.write edge 53 u64le value ?
+done:
+  return ok
+end
+
+proc vp8_prediction in img:mutbytes edge:mutbytes stride:word x:word y:word dim:word mode:word ok = err =
+  locals n:word at:word sum:word count:word v:word t:word l:word c:word dc:word px:word py:word plane:word max:word index:word code:word right:word middle:word left:word offset:word
+  call vp8_edges img edge stride x y dim ?
+  set max 255
+  set dc 0
+  eq mode 0 -> dc_mode raster
+dc_mode:
+  set sum 0
+  set count 0
+  set n 0
+dc_sample:
+  eq dim 4 -> add_left check_left
+check_left:
+  eq x 0 -> check_top add_left
+add_left:
+  bytes.load v edge n ?
+  add sum sum v
+  add count count 1
+check_top:
+  eq dim 4 -> add_top has_top
+has_top:
+  eq y 0 -> next_dc add_top
+add_top:
+  add at n 16
+  bytes.load v edge at ?
+  add sum sum v
+  add count count 1
+next_dc:
+  add n n 1
+  lt n dim -> dc_sample mean
+mean:
+  eq count 0 -> neutral divide
+neutral:
+  set dc 128
+  jump raster
+divide:
+  shr v count 1
+  add sum sum v
+  divmod dc v sum count ?
+raster:
+  set py 0
+  bytes.load c edge 36 ?
+row:
+  set px 0
+  add plane py y
+  mul plane plane stride
+  add plane plane x
+  bytes.load l edge py ?
+column:
+  add at px 16
+  bytes.load t edge at ?
+  eq mode 0 -> fixed mixed
+fixed:
+  set v dc
+  jump write
+mixed:
+  eq mode 1 -> motion directional
+motion:
+  add v l t
+  sub v v c
+  call vp8_clip v max ?
+  jump write
+directional:
+  eq dim 4 -> stencil straight
+straight:
+  select.eq v mode 2 t l
+  jump write
+stencil:
+  sub index mode 2
+  shl index index 4
+  shl at py 2
+  add index index at
+  add index index px
+  call vp8_stencils index ?
+  and right index 15
+  shr middle index 4
+  and middle middle 15
+  shr left index 8
+  add left left 48
+  add right right 48
+  bytes.load left edge left ?
+  bytes.load right edge right ?
+  add v left right
+  eq middle 15 -> pair triple
+pair:
+  add v v 1
+  shr v v 1
+  jump write
+triple:
+  add middle middle 48
+  bytes.load middle edge middle ?
+  shl middle middle 1
+  add v v middle
+  add v v 2
+  shr v v 2
+write:
+  add offset plane px
+  bytes.store img offset v ?
+  add px px 1
+  lt px dim -> column advance
+advance:
+  add py py 1
+  lt py dim -> row done
+done:
+  return ok
+end

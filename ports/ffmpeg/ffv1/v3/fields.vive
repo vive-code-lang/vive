@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import rac.vive
+
+# Read and write share the same field order and probability bank. Public entry
+# points always select one direction and keep input and output storage distinct.
+proc ffv3_io in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes write:word kind:word at:word value:word ok = err =
+  locals v:word signed:word
+  eq kind 2 -> single symbol
+symbol:
+  set signed kind
+  eq write 0 -> get put
+get:
+  call ffv3_get_symbol src rc table state at signed v ?
+  set value v
+  return ok
+put:
+  call ffv3_put_symbol dst rc table state at value signed ?
+  return ok
+single:
+  eq write 0 -> get_bit put_bit
+get_bit:
+  call ffv3_get_bit src rc table state at v ?
+  set value v
+  return ok
+put_bit:
+  call ffv3_put_bit dst rc table state at value ?
+  return ok
+end
+
+proc ffv3_field in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes record:mutbytes write:word kind:word off:word ok = err =
+  locals at:word value:word
+  set at 0
+  bytes.read value record off u32le ?
+  call ffv3_io src dst rc table state write kind at value ?
+  bytes.write record off u32le value ?
+  return ok
+end
+
+# Fill both halves of a custom transition table. Its producer supplies one
+# probability for each state; the complementary transitions are fixed by FFV1.
+proc ffv3_reflect in table:mutbytes ok = err =
+  locals i:word at:word value:word
+  set i 1
+loop:
+  eq i 256 -> done set_zero
+set_zero:
+  add at i 256
+  bytes.load value table at ?
+  sub value 256 value
+  and value value 255
+  sub at 256 i
+  bytes.store table at value ?
+  add i i 1
+  jump loop
+done:
+  return ok
+end

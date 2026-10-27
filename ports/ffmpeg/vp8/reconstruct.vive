@@ -1,0 +1,260 @@
+import predict.vive
+
+# One dimension of the inverse Walsh-Hadamard or fixed-point inverse DCT.
+private proc vp8_butterfly in a:word b:word c:word d:word walsh:word ok = err =
+  locals p:word q:word r:word s:word u:word v:word
+  eq walsh 0 -> dct wht
+wht:
+  add p a d
+  add q b c
+  sub r b c
+  sub s a d
+  add a p q
+  add b s r
+  sub c p q
+  sub d s r
+  return ok
+dct:
+  add p a c
+  sub q a c
+  mul r b 35468
+  sar r r 16 64
+  mul u d 20091
+  sar u u 16 64
+  add u u d
+  sub r r u
+  mul s b 20091
+  sar s s 16 64
+  add s s b
+  mul v d 35468
+  sar v v 16 64
+  add s s v
+  add a p s
+  add b q r
+  sub c q r
+  sub d p s
+  return ok
+end
+
+private proc vp8_transform in block:mutbytes walsh:word ok = err =
+  locals pass:word i:word start:word step:word at:word a:word b:word c:word d:word round:word
+  set pass 0
+  select.eq round walsh 0 4 3
+axis:
+  set i 0
+line:
+  eq pass 0 -> column row
+column:
+  shl start i 1
+  set step 8
+  jump read
+row:
+  shl start i 3
+  set step 2
+read:
+  set at start
+  bytes.read a block at u16le ?
+  add at at step
+  bytes.read b block at u16le ?
+  add at at step
+  bytes.read c block at u16le ?
+  add at at step
+  bytes.read d block at u16le ?
+  sext a a 16
+  sext b b 16
+  sext c c 16
+  sext d d 16
+  call vp8_butterfly a b c d walsh ?
+  eq pass 0 -> store divide
+divide:
+  add a a round
+  add b b round
+  add c c round
+  add d d round
+  sar a a 3 64
+  sar b b 3 64
+  sar c c 3 64
+  sar d d 3 64
+store:
+  and a a 65535
+  and b b 65535
+  and c c 65535
+  and d d 65535
+  bytes.write block at u16le d ?
+  sub at at step
+  bytes.write block at u16le c ?
+  sub at at step
+  bytes.write block at u16le b ?
+  bytes.write block start u16le a ?
+  add i i 1
+  lt i 4 -> line advance
+advance:
+  add pass pass 1
+  lt pass 2 -> axis done
+done:
+  return ok
+end
+
+# The DSP callback consumes its coefficients as it adds the residual to the
+# predictor. A DC-only callback consumes just the first coefficient.
+proc vp8_residual_add in image:mutbytes coeff:mutbytes pos:word stride:word dc_only:word written?:word ok = written err =
+  locals n:word at:word xx:word yy:word value:word delta:word max:word type:word
+  eq dc_only 0 -> transform dc
+dc:
+  bytes.read delta coeff 0 u16le ?
+  sext delta delta 16
+  add delta delta 4
+  sar delta delta 3 64
+  bytes.write coeff 0 u16le 0 ?
+  jump start
+transform:
+  set type 0
+  call vp8_transform coeff type ?
+  set delta 0
+start:
+  set n 0
+  set max 255
+pixel:
+  eq dc_only 0 -> coefficient add
+coefficient:
+  shl at n 1
+  bytes.read delta coeff at u16le ?
+  sext delta delta 16
+  bytes.write coeff at u16le 0 ?
+add:
+  and xx n 3
+  shr yy n 2
+  mul at yy stride
+  add at at pos
+  add at at xx
+  bytes.load value image at ?
+  add value value delta
+  call vp8_clip value max ?
+  bytes.store image at value ?
+  add n n 1
+  lt n 16 -> pixel done
+done:
+  set written n
+  return ok
+end
+
+# Skip untouched zero blocks in the standalone raster.
+proc vp8_add_block in image:mutbytes coeff:mutbytes stride:word x:word y:word ok = err =
+  locals at:word val:word pos:word mode:word n:word
+  set at 0
+scan:
+  bytes.read val coeff at u64le ?
+  eq val 0 -> next residual
+next:
+  add at at 8
+  lt at 32 -> scan done
+residual:
+  mul pos y stride
+  add pos pos x
+  set mode 0
+  call vp8_residual_add image coeff pos stride mode n ?
+done:
+  return ok
+end
+
+proc vp8_scatter_dc in blocks:mutbytes dc:mutbytes dc_only:word written?:word ok = written err =
+  locals walsh:word n:word at:word value:word
+  eq dc_only 0 -> transform scalar
+scalar:
+  bytes.read value dc 0 u16le ?
+  sext value value 16
+  add value value 3
+  sar value value 3 64
+  and value value 65535
+  bytes.write dc 0 u16le 0 ?
+  jump begin
+transform:
+  set walsh 1
+  call vp8_transform dc walsh ?
+  set value 0
+begin:
+  set n 0
+scatter:
+  eq dc_only 0 -> load store
+load:
+  shl at n 1
+  bytes.read value dc at u16le ?
+  bytes.write dc at u16le 0 ?
+store:
+  shl at n 5
+  bytes.write blocks at u16le value ?
+  add n n 1
+  lt n 16 -> scatter done
+done:
+  set written n
+  return ok
+end
+
+proc vp8_luma_dc in coeff:mutbytes ok = err =
+  locals mode:word n:word
+  set mode 0
+  call vp8_scatter_dc coeff[0,512] coeff[768,32] mode n ?
+  return ok
+end
+
+# Padded work planes are disjoint for Y/U/V, but each block can read all
+# reconstructed neighbors in its plane. Pixel publication crops these planes.
+proc vp8_intra_reconstruct in yplane:mutbytes uplane:mutbytes vplane:mutbytes coeff:mutbytes edge:mutbytes mb:bytes mx:word my:word cols:word done?:word ok = done err =
+  locals stride:word x:word y:word bx:word by:word dim:word mode:word luma:word k:word offset:word count:word n:word uv:word
+  shl stride cols 4
+  shl x mx 4
+  shl y my 4
+  bytes.load luma mb 2 ?
+  eq luma 10 -> subblocks full_luma
+full_luma:
+  set dim 16
+  call vp8_prediction yplane edge stride x y dim luma ?
+  call vp8_luma_dc coeff ?
+subblocks:
+  set k 0
+  set dim 4
+  set count 32
+luma_block:
+  and bx k 3
+  shr by k 2
+  shl bx bx 2
+  shl by by 2
+  add bx bx x
+  add by by y
+  eq luma 10 -> predict add_y
+predict:
+  add offset k 4
+  bytes.load mode mb offset ?
+  call vp8_prediction yplane edge stride bx by dim mode ?
+add_y:
+  shl offset k 5
+  call vp8_add_block yplane coeff[offset,count] stride bx by ?
+  add k k 1
+  lt k 16 -> luma_block chroma
+chroma:
+  shr stride stride 1
+  shr x x 1
+  shr y y 1
+  set dim 8
+  bytes.load uv mb 3 ?
+  call vp8_prediction uplane edge stride x y dim uv ?
+  call vp8_prediction vplane edge stride x y dim uv ?
+  set k 0
+uv_block:
+  and bx k 1
+  shr by k 1
+  shl bx bx 2
+  shl by by 2
+  add bx bx x
+  add by by y
+  add n k 16
+  shl offset n 5
+  call vp8_add_block uplane coeff[offset,count] stride bx by ?
+  add offset offset 128
+  call vp8_add_block vplane coeff[offset,count] stride bx by ?
+  add k k 1
+  lt k 4 -> uv_block finish
+finish:
+  set done 384
+  return ok
+end

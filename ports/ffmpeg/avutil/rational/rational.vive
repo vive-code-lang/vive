@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+import reduce.vive
+
+proc av_mul_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
+  locals num:word prod:word exact?:word max:word
+  mul num a c
+  mul prod b d
+  set max 2147483647
+  call av_reduce num prod max n den exact ?
+  return ok
+end
+
+proc av_div_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
+  call av_mul_q a b d c n den ?
+  return ok
+end
+
+proc av_add_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
+  locals num:word tmp:word prod:word exact?:word max:word
+  mul num a d
+  mul tmp c b
+  add num num tmp
+  mul prod b d
+  set max 2147483647
+  call av_reduce num prod max n den exact ?
+  return ok
+end
+
+proc av_sub_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
+  locals neg:word
+  sub neg 0 c
+  shl neg neg 32
+  sar neg neg 32 64
+  call av_add_q a b neg d n den ?
+  return ok
+end

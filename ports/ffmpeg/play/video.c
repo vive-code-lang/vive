@@ -4,8 +4,7 @@
 #include "video.h"
 #include "range.h"
 #include "pull.h"
-#include <libavutil/frame.h>
-#include <libswscale/swscale.h>
+#include "color.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -26,10 +25,9 @@ struct Video {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *texture;
-    AVFrame *input, *rgb;
-    SwsContext *scale;
+    struct PlayColor *color;
     uint8_t *packet;
-    uint64_t fn,fd,base,offset,size,planes[3];
+    uint64_t fn,fd,base,offset,size;
     bool seekable;
 };
 
@@ -55,22 +53,12 @@ static bool start_video(struct Video *v,const char *name) {
     int w=(int)field(info),h=(int)field(info+4);
     v->fn=field(info+8);v->fd=field(info+12);v->offset=v->base;
     if(!vive_y4m_size(w,h,&v->size)) return false;
-    for(unsigned p=0;p<3;p++) if(!vive_y4m_plane(w,h,p,&v->planes[p])) return false;
+    uint64_t chroma;
+    if(!vive_y4m_plane(w,h,1,&chroma)) return false;
     v->packet=malloc((size_t)v->size+80);
-    v->input=av_frame_alloc(); v->rgb=av_frame_alloc(); v->scale=sws_alloc_context();
-    if(!v->packet || !v->input || !v->rgb || !v->scale) return false;
-    v->input->width=v->rgb->width=w;v->input->height=v->rgb->height=h;
-    v->input->format=AV_PIX_FMT_YUV420P;v->rgb->format=AV_PIX_FMT_RGB0;
-    v->input->sample_aspect_ratio=(AVRational){(int)field(info+16),(int)field(info+20)};
-    /* ffplay's automatic scale filter clears chroma_location unless its user
-     * set in_chroma_loc. The checked demuxer still validates C420 siting. */
-    v->input->chroma_location=AVCHROMA_LOC_UNSPECIFIED;
-    v->input->color_range=(enum AVColorRange)field(info+28);
-    v->rgb->colorspace=AVCOL_SPC_RGB;v->rgb->color_range=AVCOL_RANGE_JPEG;
-    if(av_frame_get_buffer(v->input,0)<0 || av_frame_get_buffer(v->rgb,0)<0) return false;
-    /* The pinned converter can leave the last RGB pixel of an odd-width row
-     * untouched (e.g. 31x18). Give that readable texture pixel a defined value. */
-    for(int row=0;row<h;row++) memset(v->rgb->data[0]+row*v->rgb->linesize[0],0,(size_t)w*4);
+    if(!v->packet) return false;
+    v->color=play_color_open(w,h,(int)(uint32_t)chroma,(int)(chroma>>32),field(info+28));
+    if(!v->color) return false;
     uint64_t display;
     if(!vive_play_video_window(w,field(info+16),field(info+20),&display)) return false;
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"linear");
@@ -82,16 +70,10 @@ static bool start_video(struct Video *v,const char *name) {
     return v->texture!=NULL;
 }
 
-/* FFplay's software SDL renderer advertises BGR888. Use the same native
- * swscale RGB0 conversion on this display boundary; no media timing or Y4M
- * parsing is delegated to a native demuxer. */
+/* Both display converters supply RGB0 for FFplay's BGR888 SDL texture. */
 static bool present(struct Video *v,const uint8_t *data) {
-    for(unsigned p=0;p<3;p++) {
-        unsigned w=(unsigned)v->planes[p],h=(unsigned)(v->planes[p]>>32);
-        for(unsigned row=0;row<h;row++,data+=w) memcpy(v->input->data[p]+row*v->input->linesize[p],data,w);
-    }
-    if(sws_scale_frame(v->scale,v->rgb,v->input)<0 ||
-       SDL_UpdateTexture(v->texture,NULL,v->rgb->data[0],v->rgb->linesize[0]) ||
+    const uint8_t *rgb;int pitch;
+    if(!play_color_frame(v->color,data,&rgb,&pitch) || SDL_UpdateTexture(v->texture,NULL,rgb,pitch) ||
        SDL_RenderClear(v->renderer) || SDL_RenderCopy(v->renderer,v->texture,NULL,NULL)) return false;
     SDL_RenderPresent(v->renderer);
     return true;
@@ -188,6 +170,6 @@ int play_video(FILE *file,const char *name,uint64_t start,uint64_t duration,
 done:
     play_pull_stop(&pull);
     SDL_DestroyTexture(v.texture);SDL_DestroyRenderer(v.renderer);SDL_DestroyWindow(v.window);
-    av_frame_free(&v.input);av_frame_free(&v.rgb);sws_free_context(&v.scale);free(v.packet);
+    play_color_close(v.color);free(v.packet);
     return status;
 }

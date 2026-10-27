@@ -1,0 +1,211 @@
+{
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "host": "Linux x86_64",
+  "caller": "libavformat/oggdec.o",
+  "candidate_imports": [
+    "vive_ogg_lace_table",
+    "vive_ogg_lace_span"
+  ],
+  "stock_imports": [],
+  "changed_lacing": {
+    "normal_sizes": [
+      254,
+      255,
+      256,
+      401
+    ],
+    "mutated_sizes": [
+      509
+    ],
+    "exit": 0
+  },
+  "cases": [
+    {
+      "case": "254-255-256",
+      "transport": "file",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1166
+        }
+      ]
+    },
+    {
+      "case": "254-255-256",
+      "transport": "pipe",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1166
+        }
+      ]
+    },
+    {
+      "case": "empty-page",
+      "transport": "file",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1166
+        }
+      ]
+    },
+    {
+      "case": "empty-page",
+      "transport": "pipe",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1166
+        }
+      ]
+    },
+    {
+      "case": "discard-continuation",
+      "transport": "file",
+      "packets": 2,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 802,
+          "pcm_bytes": 6800
+        }
+      ]
+    },
+    {
+      "case": "discard-continuation",
+      "transport": "pipe",
+      "packets": 2,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 802,
+          "pcm_bytes": 6800
+        }
+      ]
+    },
+    {
+      "case": "granule-before-partial",
+      "transport": "file",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1604,
+          "pcm_bytes": 14320
+        }
+      ]
+    },
+    {
+      "case": "granule-before-partial",
+      "transport": "pipe",
+      "packets": 4,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 1604,
+          "pcm_bytes": 14320
+        }
+      ]
+    },
+    {
+      "case": "flac",
+      "transport": "file",
+      "packets": 3,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 39013,
+          "pcm_bytes": 38400
+        }
+      ]
+    },
+    {
+      "case": "flac",
+      "transport": "pipe",
+      "packets": 3,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 39013,
+          "pcm_bytes": 38400
+        }
+      ]
+    },
+    {
+      "case": "vorbis",
+      "transport": "file",
+      "packets": 11,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 13455,
+          "pcm_bytes": 38400
+        }
+      ]
+    },
+    {
+      "case": "vorbis",
+      "transport": "pipe",
+      "packets": 11,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 13455,
+          "pcm_bytes": 38400
+        }
+      ]
+    },
+    {
+      "case": "multiplex-flac-vorbis-opus",
+      "transport": "file",
+      "packets": 24,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 39013,
+          "pcm_bytes": 38400
+        },
+        {
+          "stream": 1,
+          "encoded_bytes": 13455,
+          "pcm_bytes": 38400
+        },
+        {
+          "stream": 2,
+          "encoded_bytes": 4010,
+          "pcm_bytes": 36476
+        }
+      ]
+    },
+    {
+      "case": "multiplex-flac-vorbis-opus",
+      "transport": "pipe",
+      "packets": 24,
+      "tracks": [
+        {
+          "stream": 0,
+          "encoded_bytes": 39013,
+          "pcm_bytes": 38400
+        },
+        {
+          "stream": 1,
+          "encoded_bytes": 13455,
+          "pcm_bytes": 38400
+        },
+        {
+          "stream": 2,
+          "encoded_bytes": 4010,
+          "pcm_bytes": 36476
+        }
+      ]
+    }
+  ],
+  "opus_comparisons": 78,
+  "opus_packets": 460,
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7"
+}

@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+# Canonical single-pass quantizers used by n8.1.1. The file format also permits
+# other run lengths. The reader below reconstructs the tables from the wire.
+private proc ffv3_quant_level in depth:word shape:word input:word value?:word ok = value err =
+  locals i:word level:word
+  set i input
+  lt i 128 -> group negative
+negative:
+  sub i 256 i
+group:
+  eq shape 0 -> flat nonflat
+flat:
+  set value 0
+  return ok
+nonflat:
+  eq depth 8 -> narrow wide
+narrow:
+  eq shape 1 -> eleven five
+eleven:
+  set level 5
+  select.le level i 34 4 level
+  select.le level i 11 3 level
+  select.le level i 4 2 level
+  select.le level i 1 1 level
+  select.eq level i 0 0 level
+  jump sign
+five:
+  set level 2
+  select.le level i 3 1 level
+  select.eq level i 0 0 level
+  jump sign
+wide:
+  le 9 depth ?
+  le depth 16 ?
+  eq shape 1 -> nine five_wide
+nine:
+  set level 4
+  select.le level i 55 3 level
+  select.le level i 26 2 level
+  select.le level i 12 1 level
+  select.le level i 4 0 level
+  jump sign
+five_wide:
+  set level 2
+  select.le level i 49 1 level
+  select.le level i 10 0 level
+sign:
+  lt input 128 -> positive negate
+positive:
+  set value level
+  return ok
+negate:
+  sub value 0 level
+  return ok
+end
+
+# One table has five groups of 256 signed little-endian 16-bit entries.
+proc ffv3_quant_defaults in q:mutbytes depth:word model:word ok = err =
+  locals group:word scale:word shape:word i:word val:word at:word levels:word
+  le model 1 ?
+  select.eq levels depth 8 11 9
+  set group 0
+  set at 0
+  set scale 1
+group_loop:
+  eq group 5 -> done choose
+choose:
+  set shape 1
+  lt group 2 -> start later
+later:
+  eq model 1 -> small large
+small:
+  set shape 2
+  jump start
+large:
+  select.eq shape group 2 1 0
+start:
+  set i 0
+entry:
+  eq i 256 -> next value
+value:
+  call ffv3_quant_level depth shape i val ?
+  mul val val scale
+  and val val 65535
+  bytes.write q at u16le val ?
+  drop val
+  add at at 2
+  add i i 1
+  jump entry
+next:
+  eq shape 1 -> grow_large test_small
+grow_large:
+  mul scale scale levels
+  jump advance
+test_small:
+  eq shape 2 -> grow_small advance
+grow_small:
+  mul scale scale 5
+advance:
+  add group group 1
+  jump group_loop
+done:
+  return ok
+end
+
+# The per-group bank occupies [32,64). Quantizer tables for all models are
+# contiguous, but no bitstream-provided length can overwrite the next group.
+proc ffv3_quant_io in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes qs:mutbytes write:word model:word contexts?:word ok = contexts err =
+  locals group:word scale:word gbase:word pos:word last:word ix:word j:word groups:word value:word encoded:word bank:word size:word fill:word zero:word len:word at:word prev:word off:word r:word
+  set scale 1
+  set group 0
+  mul gbase model 2560
+  set bank 32
+  set size 32
+  set fill 128
+  set zero 0
+group_loop:
+  eq group 5 -> done init
+init:
+  call ffv3_fill state bank size fill ?
+  set groups 0
+  set pos 0
+runs:
+  eq pos 128 -> mirror read_or_write
+read_or_write:
+  eq write 0 -> read_run find_run
+read_run:
+  set encoded 0
+  jump wire
+find_run:
+  shl off pos 1
+  add off off gbase
+  bytes.read prev qs off u16le ?
+  add ix pos 1
+scan:
+  eq ix 128 -> found test
+test:
+  shl off ix 1
+  add off off gbase
+  bytes.read value qs off u16le ?
+  eq value prev -> again found
+again:
+  add ix ix 1
+  jump scan
+found:
+  sub encoded ix pos
+  sub encoded encoded 1
+wire:
+  call ffv3_io src dst rc table state write zero bank encoded ?
+  sub r 128 pos
+  lt encoded r ?
+  add len encoded 1
+  add last pos len
+  mul value scale groups
+  le value 32767 ?
+populate:
+  eq pos last -> group_done store
+store:
+  shl off pos 1
+  add off off gbase
+  bytes.write qs off u16le value ?
+  add pos pos 1
+  jump populate
+group_done:
+  add groups groups 1
+  jump runs
+mirror:
+  set j 1
+negatives:
+  eq j 129 -> advance negative
+negative:
+  select.le ix j 127 j 127
+  shl off ix 1
+  add off off gbase
+  bytes.read value qs off u16le ?
+  sub value 0 value
+  and value value 65535
+  sub at 256 j
+  shl at at 1
+  add at at gbase
+  bytes.write qs at u16le value ?
+  add j j 1
+  jump negatives
+advance:
+  shl groups groups 1
+  sub groups groups 1
+  mul scale scale groups
+  le scale 32768 ?
+  add gbase gbase 512
+  add group group 1
+  jump group_loop
+done:
+  add scale scale 1
+  shr contexts scale 1
+  return ok
+end
+
+# FFmpeg n8.1.1 ffv1enc.c ver2_state, the stock single-pass encoder's
+# 256-entry custom probability table, LGPL-2.1-or-later.
+proc ffv3_stock_transitions in table:mutbytes ok = err =
+  call ffv3_default_table table ?
+  bytes.write table 256 u64le 0x1010100a0a0a0a00 ?
+  bytes.write table 264 u64le 0x3114312a1d10101c ?
+  bytes.write table 272 u64le 0x21211f1b1a1a193b ?
+  bytes.write table 280 u64le 0x2727264325222221 ?
+  bytes.write table 288 u64le 0x2d2d2c2b4f292828 ?
+  bytes.write table 296 u64le 0x3458343332403030 ?
+  bytes.write table 304 u64le 0x3c4a3a3a39374a35 ?
+  bytes.write table 312 u64le 0x45444242543e3d65 ?
+  bytes.write table 320 u64le 0x4b52494961475257 ?
+  bytes.write table 328 u64le 0x615351574e5e4d6f ?
+  bytes.write table 336 u64le 0x635a5963565e5355 ?
+  bytes.write table 344 u64le 0x6269625f865d5c6f ?
+  bytes.write table 352 u64le 0x6a6776666c666e69 ?
+  bytes.write table 360 u64le 0x7d747072706d716a ?
+  bytes.write table 368 u64le 0x797d777e75757473 ?
+  bytes.write table 376 u64le 0x817f837e7c917b79 ?
+  bytes.write table 384 u64le 0x889187858a8482a5 ?
+  bytes.write table 392 u64le 0x94908e8f8d928b89 ?
+  bytes.write table 400 u64le 0x9d98969795979b93 ?
+  bytes.write table 408 u64le 0xa0a1a29ea89c9a99 ?
+  bytes.write table 416 u64le 0xaaa7b8a6a4a9a3ac ?
+  bytes.write table 424 u64le 0xb2b4b0b6adabaeb1 ?
+  bytes.write table 432 u64le 0xb9c0b7bab5b3bdaf ?
+  bytes.write table 440 u64le 0xc4c1c5bebcbfbbc8 ?
+  bytes.write table 448 u64le 0xc9c7cac6c4c3c2c5 ?
+  bytes.write table 456 u64le 0xd6d0cecdcccfcbd2 ?
+  bytes.write table 464 u64le 0xd8e0d7d5d4ddd3d1 ?
+  bytes.write table 472 u64le 0xe1dfe4dedcdbdad9 ?
+  bytes.write table 480 u64le 0xe8e7e6f0e5e3e0e2 ?
+  bytes.write table 488 u64le 0xf2edefeeecebeae9 ?
+  bytes.write table 496 u64le 0xf8f7f6f5f4f2f3f1 ?
+  bytes.write table 504 u64le 0xfffefdfcfcfbfaf9 ?
+  call ffv3_reflect table ?
+  return ok
+end

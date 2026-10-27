@@ -1,0 +1,531 @@
+{
+  "ffmpeg": "8.1.1",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "argv_groups": 34,
+  "media_commands": 6,
+  "changed_checked_marker": null,
+  "native_allocation_failures": [],
+  "cases": [
+    {
+      "case": "empty",
+      "argv": [],
+      "exit": 1,
+      "trace_bytes": 280,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "empty filename",
+      "argv": [
+        ""
+      ],
+      "exit": 234,
+      "trace_bytes": 325,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "stdin filename",
+      "argv": [
+        "-"
+      ],
+      "exit": 234,
+      "trace_bytes": 326,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "marker at end",
+      "argv": [
+        "--"
+      ],
+      "exit": 1,
+      "trace_bytes": 303,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "literal option",
+      "argv": [
+        "--",
+        "-missing"
+      ],
+      "exit": 234,
+      "trace_bytes": 356,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "consecutive markers",
+      "argv": [
+        "--",
+        "--",
+        "-missing",
+        "-i"
+      ],
+      "exit": 234,
+      "trace_bytes": 479,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "marker resets",
+      "argv": [
+        "--",
+        "-literal",
+        "-missing"
+      ],
+      "exit": 8,
+      "trace_bytes": 468,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "triple dash",
+      "argv": [
+        "---"
+      ],
+      "exit": 8,
+      "trace_bytes": 382,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "ordinary long option",
+      "argv": [
+        "--no_such_option"
+      ],
+      "exit": 8,
+      "trace_bytes": 408,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "unknown value",
+      "argv": [
+        "-unknown",
+        "-y"
+      ],
+      "exit": 8,
+      "trace_bytes": 392,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "name equals",
+      "argv": [
+        "-threads=1"
+      ],
+      "exit": 8,
+      "trace_bytes": 396,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "negative boolean",
+      "argv": [
+        "-nostdin"
+      ],
+      "exit": 1,
+      "trace_bytes": 403,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "negate nonbool",
+      "argv": [
+        "-nof"
+      ],
+      "exit": 8,
+      "trace_bytes": 384,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "global flag",
+      "argv": [
+        "-y"
+      ],
+      "exit": 1,
+      "trace_bytes": 370,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "required missing",
+      "argv": [
+        "-f"
+      ],
+      "exit": 234,
+      "trace_bytes": 380,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "named separator missing",
+      "argv": [
+        "-i"
+      ],
+      "exit": 234,
+      "trace_bytes": 380,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "input dash name",
+      "argv": [
+        "-i",
+        "-not-an-option"
+      ],
+      "exit": 254,
+      "trace_bytes": 357,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "zero-length group argument",
+      "argv": [
+        "-i",
+        ""
+      ],
+      "exit": 254,
+      "trace_bytes": 343,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "input as option argument",
+      "argv": [
+        "-f",
+        "-i"
+      ],
+      "exit": 1,
+      "trace_bytes": 454,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "no next AVOption",
+      "argv": [
+        "-threads"
+      ],
+      "exit": 8,
+      "trace_bytes": 392,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "registered AVOption",
+      "argv": [
+        "-threads",
+        "1"
+      ],
+      "exit": 1,
+      "trace_bytes": 416,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "invalid AVOption",
+      "argv": [
+        "-sws_flags",
+        "not-a-scaler"
+      ],
+      "exit": 1,
+      "trace_bytes": 374,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "negated AVOption collision",
+      "argv": [
+        "-noauto_conversion_filters",
+        "-y"
+      ],
+      "exit": 1,
+      "trace_bytes": 526,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "refused AVOption",
+      "argv": [
+        "-srcw",
+        "320"
+      ],
+      "exit": 234,
+      "trace_bytes": 504,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "per-file trailing",
+      "argv": [
+        "-map",
+        "0:v"
+      ],
+      "exit": 1,
+      "trace_bytes": 435,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "slash key",
+      "argv": [
+        "-/f",
+        "opt.txt"
+      ],
+      "exit": 1,
+      "trace_bytes": 460,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "slash with stream specifier",
+      "argv": [
+        "-/c:v:0",
+        "opt.txt"
+      ],
+      "exit": 1,
+      "trace_bytes": 481,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "stream suffix",
+      "argv": [
+        "-metadata:s:a:0",
+        "title=a:b",
+        "output.wav"
+      ],
+      "exit": 234,
+      "trace_bytes": 443,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "empty stream suffix",
+      "argv": [
+        "-c:",
+        "copy",
+        "output.wav"
+      ],
+      "exit": 234,
+      "trace_bytes": 472,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "punctuation",
+      "argv": [
+        "-f:",
+        "s16le",
+        "--",
+        "-:a"
+      ],
+      "exit": 234,
+      "trace_bytes": 472,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "exit no argument",
+      "argv": [
+        "-h"
+      ],
+      "exit": 0,
+      "trace_bytes": 362,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "exit optional argument",
+      "argv": [
+        "-h",
+        "encoder=png"
+      ],
+      "exit": 0,
+      "trace_bytes": 367,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "exit consumes apparent flag",
+      "argv": [
+        "-h",
+        "-y"
+      ],
+      "exit": 0,
+      "trace_bytes": 358,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "argument is marker",
+      "argv": [
+        "-f",
+        "--",
+        "-i"
+      ],
+      "exit": 234,
+      "trace_bytes": 497,
+      "stdout_media_bytes": null,
+      "file_bytes": {}
+    },
+    {
+      "case": "file to stdout",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "a.raw",
+        "-map",
+        "0:a:0",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "s16le",
+        "-"
+      ],
+      "exit": 0,
+      "trace_bytes": 1079,
+      "stdout_media_bytes": 2048,
+      "file_bytes": {}
+    },
+    {
+      "case": "stdin",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "pipe:0",
+        "-map",
+        "0:a:0",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "s16le",
+        "-"
+      ],
+      "exit": 0,
+      "trace_bytes": 1080,
+      "stdout_media_bytes": 2048,
+      "file_bytes": {}
+    },
+    {
+      "case": "two independent outputs",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "a.raw",
+        "-map",
+        "0:a",
+        "-f",
+        "s16le",
+        "one.raw",
+        "-map",
+        "0:a",
+        "-f",
+        "s16le",
+        "two.raw"
+      ],
+      "exit": 0,
+      "trace_bytes": 1210,
+      "stdout_media_bytes": 0,
+      "file_bytes": {
+        "one.raw": 2048,
+        "two.raw": 2048
+      }
+    },
+    {
+      "case": "two independent inputs",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "a.raw",
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "b.raw",
+        "-map",
+        "1:a",
+        "-f",
+        "s16le",
+        "-"
+      ],
+      "exit": 0,
+      "trace_bytes": 1324,
+      "stdout_media_bytes": 2048,
+      "file_bytes": {}
+    },
+    {
+      "case": "literal output",
+      "argv": [
+        "-f",
+        "s16le",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "a.raw",
+        "-f",
+        "s16le",
+        "--",
+        "-literal"
+      ],
+      "exit": 0,
+      "trace_bytes": 866,
+      "stdout_media_bytes": 0,
+      "file_bytes": {
+        "-literal": 2048
+      }
+    },
+    {
+      "case": "file option value",
+      "argv": [
+        "-/f",
+        "opt.txt",
+        "-ar",
+        "8000",
+        "-ac",
+        "1",
+        "-i",
+        "a.raw",
+        "-map",
+        "0:a:0",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "s16le",
+        "-"
+      ],
+      "exit": 0,
+      "trace_bytes": 1082,
+      "stdout_media_bytes": 2048,
+      "file_bytes": {}
+    }
+  ]
+}

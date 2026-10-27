@@ -1,0 +1,917 @@
+{
+  "source": "84baa650929f75d306cd068356c7557f4580458a",
+  "compiler_and_runtime": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "lean": "4.19.0",
+  "host": "Linux 6.2.0-1019-azure x86_64",
+  "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "stock_banner": [
+    "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "built with gcc 13 (Ubuntu 13.3.0-6ubuntu2~24.04.1)",
+    "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-protocol='file,pipe' --enable-demuxer='pcm_s16le,pcm_mulaw,pcm_alaw,wav,image2,image2pipe,rawvideo' --enable-muxer='pcm_s16le,pcm_mulaw,pcm_alaw,wav,image2,image2pipe,rawvideo,crc,framecrc,framemd5' --enable-decoder='pcm_s16le,pcm_mulaw,pcm_alaw,qoi,rawvideo,pgmyuv' --enable-encoder='pcm_s16le,pcm_mulaw,pcm_alaw,qoi,rawvideo' --enable-parser=qoi --enable-filter='aformat,aresample,format,scale,anull,null'"
+  ],
+  "profiles": [
+    "optimized",
+    "ASan+UBSan with nonrecovering errors on Vive exports and cmdutils.o"
+  ],
+  "stock_libraries": "normal build",
+  "optimized_and_sanitized_equal": true,
+  "stock_object_imports": [],
+  "checked_object_imports": [
+    "vive_ff_cli_apply",
+    "vive_ff_cli_key",
+    "vive_ff_cli_split"
+  ],
+  "comparison": {
+    "ffmpeg": "8.1.1",
+    "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "argv_groups": 34,
+    "media_commands": 6,
+    "application": {
+      "cases": [
+        {
+          "case": "global and stream specifier",
+          "argv": [
+            "-y",
+            "-nostdin",
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-map",
+            "0:a",
+            "-c:a:0",
+            "pcm_s16le",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 0,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Applying option y (overwrite output files) with argument 1.",
+            "Applying option nostdin (enable or disable interaction on standard input) with argument 0.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Applying option map (set input stream mapping) with argument 0:a.",
+            "Applying option c:a:0 (select encoder/decoder ('copy' to copy stream without reencoding)) with argument pcm_s16le.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Successfully parsed a group of options."
+          ],
+          "stdout_bytes": 2048
+        },
+        {
+          "case": "file-backed format",
+          "argv": [
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-/f",
+            "opt.txt",
+            "pipe:1"
+          ],
+          "exit": 0,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Applying option /f (force container format (auto-detected otherwise)) with argument opt.txt.",
+            "Successfully parsed a group of options."
+          ],
+          "stdout_bytes": 2048
+        },
+        {
+          "case": "duration setter",
+          "argv": [
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-t",
+            "0.002",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 0,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Applying option t (stop transcoding after specified duration) with argument 0.002.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Successfully parsed a group of options."
+          ],
+          "stdout_bytes": 32
+        },
+        {
+          "case": "input option on output",
+          "argv": [
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-re",
+            "-shortest",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 234,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Option re (read input at native frame rate; equivalent to -readrate 1) cannot be applied to output url pipe:1 -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.",
+            "Error parsing options for output file pipe:1."
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "output option on input",
+          "argv": [
+            "-shortest",
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 234,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Option shortest (finish encoding within shortest input) cannot be applied to input url a.raw -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.",
+            "Error parsing options for input file a.raw."
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "failed duration stops writes",
+          "argv": [
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-t",
+            "bad",
+            "-shortest",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 234,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Applying option t (stop transcoding after specified duration) with argument bad.",
+            "Invalid duration for option t: bad",
+            "Error parsing options for output file pipe:1."
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "failed file-backed value preserves destination",
+          "argv": [
+            "-y",
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-/f",
+            "missing",
+            "-shortest",
+            "keep.raw"
+          ],
+          "exit": 234,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Applying option y (overwrite output files) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url keep.raw.",
+            "Applying option /f (force container format (auto-detected otherwise)) with argument missing.",
+            "Error reading the value for option 'f' from file: missing",
+            "Error parsing options for output file keep.raw."
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "failed map callback stops writes",
+          "argv": [
+            "-f",
+            "s16le",
+            "-ar",
+            "8000",
+            "-ac",
+            "1",
+            "-i",
+            "a.raw",
+            "-map",
+            "no:such",
+            "-shortest",
+            "-f",
+            "s16le",
+            "pipe:1"
+          ],
+          "exit": 234,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: input url a.raw.",
+            "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+            "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+            "Applying option ac (set number of audio channels) with argument 1.",
+            "Successfully parsed a group of options.",
+            "Parsing a group of options: output url pipe:1.",
+            "Applying option map (set input stream mapping) with argument no:such.",
+            "Failed to set value 'no:such' for option 'map': Invalid argument",
+            "Error parsing options for output file pipe:1."
+          ],
+          "stdout_bytes": 0
+        },
+        {
+          "case": "successful help stops global writes",
+          "argv": [
+            "-h",
+            "encoder=pcm_s16le",
+            "-y"
+          ],
+          "exit": 0,
+          "trace": [
+            "Parsing a group of options: global .",
+            "Applying option hide_banner (do not show program banner) with argument 1.",
+            "Applying option loglevel (set logging level) with argument debug.",
+            "Applying option h (show help) with argument encoder=pcm_s16le."
+          ],
+          "stdout_bytes": 186
+        }
+      ],
+      "changed_checked_scope": {
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-re",
+          "-shortest",
+          "-f",
+          "s16le",
+          "pipe:1"
+        ],
+        "stock_exit": 234,
+        "changed_exit": 0,
+        "changed_trace": [
+          "Parsing a group of options: global .",
+          "Applying option hide_banner (do not show program banner) with argument 1.",
+          "Applying option loglevel (set logging level) with argument debug.",
+          "Successfully parsed a group of options.",
+          "Parsing a group of options: input url a.raw.",
+          "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+          "Applying option ar (set audio sampling rate (in Hz)) with argument 8000.",
+          "Applying option ac (set number of audio channels) with argument 1.",
+          "Successfully parsed a group of options.",
+          "Parsing a group of options: output url pipe:1.",
+          "Applying option re (read input at native frame rate; equivalent to -readrate 1) with argument 1.",
+          "Applying option shortest (finish encoding within shortest input) with argument 1.",
+          "Applying option f (force container format (auto-detected otherwise)) with argument s16le.",
+          "Successfully parsed a group of options."
+        ],
+        "changed_pcm_bytes": 2048
+      }
+    },
+    "changed_checked_marker": {
+      "argv": [
+        "--",
+        "-missing"
+      ],
+      "stock_trace": "Splitting the commandline.\nReading option '-hide_banner' ... matched as option 'hide_banner' (do not show program banner) with argument '1'.\nReading option '-loglevel' ... matched as option 'loglevel' (set logging level) with argument 'debug'.\nReading option '--' ...Reading option '-missing' ... matched as output url.\nFinished splitting the commandline.\n",
+      "changed_trace": "Splitting the commandline.\nReading option '-hide_banner' ... matched as option 'hide_banner' (do not show program banner) with argument '1'.\nReading option '-loglevel' ... matched as option 'loglevel' (set logging level) with argument 'debug'.\nReading option '--' ... matched as output url.\nReading option '-missing' ...Unrecognized option 'missing'.\nError splitting the argument list: Option not found\n\nExiting with exit code -1414549496\n"
+    },
+    "native_allocation_failures": [
+      {
+        "native_callee": "add_opt",
+        "argv": [
+          "-loglevel",
+          "debug"
+        ],
+        "exit": 244,
+        "trace": "Splitting the commandline.\nReading option '-loglevel' ...Error splitting the argument list: Cannot allocate memory\n\nExiting with exit code -12\n"
+      },
+      {
+        "native_callee": "finish_group",
+        "argv": [
+          "-",
+          "-loglevel",
+          "debug"
+        ],
+        "exit": 244,
+        "trace": "Splitting the commandline.\nReading option '-' ...Error splitting the argument list: Cannot allocate memory\n\nExiting with exit code -12\n"
+      }
+    ],
+    "cases": [
+      {
+        "case": "empty",
+        "argv": [],
+        "exit": 1,
+        "trace_bytes": 280,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "empty filename",
+        "argv": [
+          ""
+        ],
+        "exit": 234,
+        "trace_bytes": 325,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "stdin filename",
+        "argv": [
+          "-"
+        ],
+        "exit": 234,
+        "trace_bytes": 326,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "marker at end",
+        "argv": [
+          "--"
+        ],
+        "exit": 1,
+        "trace_bytes": 303,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "literal option",
+        "argv": [
+          "--",
+          "-missing"
+        ],
+        "exit": 234,
+        "trace_bytes": 356,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "consecutive markers",
+        "argv": [
+          "--",
+          "--",
+          "-missing",
+          "-i"
+        ],
+        "exit": 234,
+        "trace_bytes": 479,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "marker resets",
+        "argv": [
+          "--",
+          "-literal",
+          "-missing"
+        ],
+        "exit": 8,
+        "trace_bytes": 468,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "triple dash",
+        "argv": [
+          "---"
+        ],
+        "exit": 8,
+        "trace_bytes": 382,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "ordinary long option",
+        "argv": [
+          "--no_such_option"
+        ],
+        "exit": 8,
+        "trace_bytes": 408,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "unknown value",
+        "argv": [
+          "-unknown",
+          "-y"
+        ],
+        "exit": 8,
+        "trace_bytes": 392,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "name equals",
+        "argv": [
+          "-threads=1"
+        ],
+        "exit": 8,
+        "trace_bytes": 396,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "negative boolean",
+        "argv": [
+          "-nostdin"
+        ],
+        "exit": 1,
+        "trace_bytes": 403,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "negate nonbool",
+        "argv": [
+          "-nof"
+        ],
+        "exit": 8,
+        "trace_bytes": 384,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "global flag",
+        "argv": [
+          "-y"
+        ],
+        "exit": 1,
+        "trace_bytes": 370,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "required missing",
+        "argv": [
+          "-f"
+        ],
+        "exit": 234,
+        "trace_bytes": 380,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "named separator missing",
+        "argv": [
+          "-i"
+        ],
+        "exit": 234,
+        "trace_bytes": 380,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "input dash name",
+        "argv": [
+          "-i",
+          "-not-an-option"
+        ],
+        "exit": 254,
+        "trace_bytes": 357,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "zero-length group argument",
+        "argv": [
+          "-i",
+          ""
+        ],
+        "exit": 254,
+        "trace_bytes": 343,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "input as option argument",
+        "argv": [
+          "-f",
+          "-i"
+        ],
+        "exit": 1,
+        "trace_bytes": 454,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "no next AVOption",
+        "argv": [
+          "-threads"
+        ],
+        "exit": 8,
+        "trace_bytes": 392,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "registered AVOption",
+        "argv": [
+          "-threads",
+          "1"
+        ],
+        "exit": 1,
+        "trace_bytes": 416,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "invalid AVOption",
+        "argv": [
+          "-sws_flags",
+          "not-a-scaler"
+        ],
+        "exit": 1,
+        "trace_bytes": 374,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "negated AVOption collision",
+        "argv": [
+          "-noauto_conversion_filters",
+          "-y"
+        ],
+        "exit": 1,
+        "trace_bytes": 526,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "refused AVOption",
+        "argv": [
+          "-srcw",
+          "320"
+        ],
+        "exit": 234,
+        "trace_bytes": 504,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "per-file trailing",
+        "argv": [
+          "-map",
+          "0:v"
+        ],
+        "exit": 1,
+        "trace_bytes": 435,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "slash key",
+        "argv": [
+          "-/f",
+          "opt.txt"
+        ],
+        "exit": 1,
+        "trace_bytes": 460,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "slash with stream specifier",
+        "argv": [
+          "-/c:v:0",
+          "opt.txt"
+        ],
+        "exit": 1,
+        "trace_bytes": 481,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "stream suffix",
+        "argv": [
+          "-metadata:s:a:0",
+          "title=a:b",
+          "output.wav"
+        ],
+        "exit": 234,
+        "trace_bytes": 443,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "empty stream suffix",
+        "argv": [
+          "-c:",
+          "copy",
+          "output.wav"
+        ],
+        "exit": 234,
+        "trace_bytes": 472,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "punctuation",
+        "argv": [
+          "-f:",
+          "s16le",
+          "--",
+          "-:a"
+        ],
+        "exit": 234,
+        "trace_bytes": 472,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "exit no argument",
+        "argv": [
+          "-h"
+        ],
+        "exit": 0,
+        "trace_bytes": 362,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "exit optional argument",
+        "argv": [
+          "-h",
+          "encoder=png"
+        ],
+        "exit": 0,
+        "trace_bytes": 367,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "exit consumes apparent flag",
+        "argv": [
+          "-h",
+          "-y"
+        ],
+        "exit": 0,
+        "trace_bytes": 358,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "argument is marker",
+        "argv": [
+          "-f",
+          "--",
+          "-i"
+        ],
+        "exit": 234,
+        "trace_bytes": 497,
+        "stdout_media_bytes": null,
+        "file_bytes": {}
+      },
+      {
+        "case": "file to stdout",
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-map",
+          "0:a:0",
+          "-c:a",
+          "pcm_s16le",
+          "-f",
+          "s16le",
+          "-"
+        ],
+        "exit": 0,
+        "trace_bytes": 1079,
+        "stdout_media_bytes": 2048,
+        "file_bytes": {}
+      },
+      {
+        "case": "stdin",
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "pipe:0",
+          "-map",
+          "0:a:0",
+          "-c:a",
+          "pcm_s16le",
+          "-f",
+          "s16le",
+          "-"
+        ],
+        "exit": 0,
+        "trace_bytes": 1080,
+        "stdout_media_bytes": 2048,
+        "file_bytes": {}
+      },
+      {
+        "case": "two independent outputs",
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-map",
+          "0:a",
+          "-f",
+          "s16le",
+          "one.raw",
+          "-map",
+          "0:a",
+          "-f",
+          "s16le",
+          "two.raw"
+        ],
+        "exit": 0,
+        "trace_bytes": 1210,
+        "stdout_media_bytes": 0,
+        "file_bytes": {
+          "one.raw": 2048,
+          "two.raw": 2048
+        }
+      },
+      {
+        "case": "two independent inputs",
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "b.raw",
+          "-map",
+          "1:a",
+          "-f",
+          "s16le",
+          "-"
+        ],
+        "exit": 0,
+        "trace_bytes": 1324,
+        "stdout_media_bytes": 2048,
+        "file_bytes": {}
+      },
+      {
+        "case": "literal output",
+        "argv": [
+          "-f",
+          "s16le",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-f",
+          "s16le",
+          "--",
+          "-literal"
+        ],
+        "exit": 0,
+        "trace_bytes": 866,
+        "stdout_media_bytes": 0,
+        "file_bytes": {
+          "-literal": 2048
+        }
+      },
+      {
+        "case": "file option value",
+        "argv": [
+          "-/f",
+          "opt.txt",
+          "-ar",
+          "8000",
+          "-ac",
+          "1",
+          "-i",
+          "a.raw",
+          "-map",
+          "0:a:0",
+          "-c:a",
+          "pcm_s16le",
+          "-f",
+          "s16le",
+          "-"
+        ],
+        "exit": 0,
+        "trace_bytes": 1082,
+        "stdout_media_bytes": 2048,
+        "file_bytes": {}
+      }
+    ]
+  }
+}

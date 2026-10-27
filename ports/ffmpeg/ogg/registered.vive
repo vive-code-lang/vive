@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../opus/packet.vive
+
+# The registered reader accepts all 0.x headers with at least 19 bytes.
+# The Opus decoder interprets any multichannel mapping in the extradata.
+proc ogg_opus_ident in packet:bytes channels?:word pre?:word ok = channels pre err =
+  locals size:word version:word ch:word skip:word
+  bytes.len size packet
+  le 19 size ?
+  bytes.load version packet 8 ?
+  lt version 16 ?
+  bytes.load ch packet 9 ?
+  bytes.read skip packet 10 u16le ?
+  set channels ch
+  set pre skip
+  return ok
+end
+
+# BOS carries the identification header. Exactly one comment header follows
+# it, including an eight-byte empty OpusTags marker accepted by libavformat.
+proc ogg_opus_header in packet:bytes bos:word pending:word kind?:word ok = kind err =
+  locals magic:word
+  eq bos 0 -> state head
+state:
+  eq pending 0 -> audio tag
+tag:
+  bytes.read magic packet 0 u64be ?
+  eq magic 0x4f70757354616773 ?
+  set kind 2
+  return ok
+head: set kind 1
+  return ok
+audio: set kind 0
+  return ok
+end
+
+# 0 audio, 1 new identification, 2 new comments, 3 empty, 4 bad granule.
+proc ogg_opus_kind in packet:bytes granule:word kind?:word ok = kind err =
+  locals size:word magic:word
+  bytes.len size packet
+  eq size 0 -> empty stamp
+stamp:
+  le granule 0x4000000000000000 -> inspect huge
+inspect:
+  lt 8 size -> tag audio
+tag:
+  bytes.read magic packet 0 u64be ?
+  eq magic 0x4f70757348656164 -> head tags
+tags:
+  eq magic 0x4f70757354616773 -> comments audio
+audio: set kind 0
+  return ok
+head: set kind 1
+  return ok
+comments: set kind 2
+  return ok
+empty: set kind 3
+  return ok
+huge: set kind 4
+  return ok
+end
+
+# FFmpeg reads ahead over complete laced packets to recover the first PTS.
+# A bad current TOC marks the packet corrupt on that path. Bad later TOCs
+# make no contribution to the page duration. A partial packet belongs to
+# the page on which it finishes.
+proc ogg_opus_anchor in data:bytes size:word laces:bytes granule:word last:word eos:word coded?:word anchor?:word corrupt?:word ok = coded anchor corrupt err =
+  locals scan:word samples?:word extra?:word lace:word i:word n:word start:word pos:word len:word total:word
+  set start 0
+  set scan 0
+  eq eos 0 -> unstamped duration
+unstamped:
+  eq last 0 -> initial unknown
+unknown:
+  eq last 0x8000000000000000 -> initial duration
+initial: set scan 1
+duration:
+  call opus_toc data start size samples else invalid
+  eq scan 0 -> known lacing
+known: set anchor last
+publish:
+  set coded samples
+  set corrupt 0
+  return ok
+lacing:
+  set total samples
+  set pos size
+  set start size
+  set i 0
+  bytes.len n laces
+next:
+  eq i n -> stamp segment
+segment:
+  bytes.load lace laces i ?
+  add i i 1
+  add pos pos lace
+  eq lace 255 -> next packet
+packet:
+  eq start pos -> next toc
+toc:
+  sub len pos start
+  call opus_toc data start len extra else advance
+  add total total extra
+  drop extra
+advance:
+  set start pos
+  jump next
+stamp: sub anchor granule total
+  jump publish
+invalid:
+  eq scan 1 ?
+  set coded 0
+  set anchor last
+  set corrupt 1
+  return ok
+end
+
+# All clocks are signed 64-bit sample counts carried in words. START and
+# LAST can each be AV_NOPTS_VALUE. The demuxer keeps the coded cursor even
+# when the last published packet is shortened.
+proc ogg_opus_clock in anchor:word current:word coded:word granule:word eos:word pre:word start:word pts?:word next?:word visible?:word trim?:word origin?:word ok = pts next visible trim origin err =
+  locals skip:word cursor:word
+  set origin start
+  set pts anchor
+  set cursor current
+  eq anchor 0x8000000000000000 -> advance stamped
+stamped:
+  eq start 0x8000000000000000 -> first preskip
+first: set origin anchor
+preskip:
+  sub cursor anchor pre
+  set pts cursor
+advance:
+  add cursor cursor coded
+  set next cursor
+  set visible coded
+  set trim 0
+  eq eos 0 -> done ending
+ending:
+  sub skip cursor granule
+  add skip skip pre
+  eq skip 0 -> done positive
+positive:
+  lt skip 0x8000000000000000 -> clamp done
+clamp:
+  lt skip coded -> partial full
+partial:
+  set trim skip
+  sub visible coded skip
+  return ok
+full:
+  eq coded 0 -> done discarded
+discarded:
+  set trim coded
+  set visible 1
+done: return ok
+end

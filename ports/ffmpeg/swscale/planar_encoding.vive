@@ -1,0 +1,172 @@
+import storage
+
+# Three signed 16-bit coefficients packed R, G, B from low to high. Each
+# row is the corresponding inverse matrix quantized to FFmpeg's Q15 scale.
+proc sws_rgb_matrix in matrix:word yy?:word uu?:word vv?:word ok = yy uu vv err =
+  eq matrix 1 -> rec709 baseline
+baseline: eq matrix 2 -> rec601 other
+other: eq matrix 5 -> rec601 smpte
+smpte: eq matrix 6 -> rec601 wide
+wide: eq matrix 9 ?
+  set yy 0x06854a881ce1
+  set uu 0x3838d77bf04d
+  set vv 0xfb7acc4d3838
+  return ok
+rec709:
+  set yy 0x07f04e9f175f
+  set uu 0x3838d4aaf31e
+  set vv 0xfad8ccef3838
+  return ok
+rec601:
+  set yy 0x0c88408720de
+  set uu 0x3838dac8ecff
+  set vv 0xf6e4d0e33838
+  return ok
+end
+
+proc sws_read_rgb in src:bytes layout:word pos:word r?:word g?:word b?:word ok = r g b err =
+  locals rgb:word swap:word tmp:word
+  le layout 1 -> three four
+three: bytes.read rgb src pos u24be ?
+  jump split
+four: bytes.read rgb src pos u32be ?
+  shr rgb rgb 8
+split:
+  shr r rgb 16
+  shr g rgb 8
+  and g g 255
+  and b rgb 255
+  and swap layout 1
+  eq swap 0 else reverse
+  return ok
+reverse: set tmp r
+  set r b
+  set b tmp
+  return ok
+end
+
+proc sws_rgb_dot in r:word g:word b:word weights:word value?:word ok = value err =
+  locals weight:word term:word
+  sext weight weights 16
+  mul value r weight
+  shr weight weights 16
+  sext weight weight 16
+  mul term g weight
+  add value value term
+  shr weight weights 32
+  sext weight weight 16
+  mul term b weight
+  add value value term
+  return ok
+end
+
+# Convert the signed 15-bit intermediate from limited to full range. These
+# integer factors map 16..235 luma or 16..240 chroma to 0..255.
+proc sws_expand_range in value:word range:word uv:word ok = err =
+  locals coeff:word offset:word
+  eq range 2 else done
+  select.eq coeff uv 0 19078 18652
+  select.eq offset uv 0 39084288 38207488
+  mul value value coeff
+  sub value value offset
+  sar value value 14 64
+  lt value 0x8000000000000000 else done
+  select.le value value 32767 value 32767
+done: return ok
+end
+
+proc sws_clamp_byte in value:word ok = err =
+  select.lt value value 0x8000000000000000 value 0
+  select.le value value 255 value 255
+  return ok
+end
+
+proc sws_luma_plane in src:bytes dst:mutbytes layout:word range:word w:word h:word s0:word y0:word ss:word ys:word bpp:word yy:word special:word ok = err =
+  locals y:word x:word rp:word wp:word r:word g:word b:word value:word zero:word
+  set zero 0
+  set y 0
+row: lt y h else done
+  mul rp y ss
+  add rp rp s0
+  mul wp y ys
+  add wp wp y0
+  set x 0
+pixel: lt x w else next_row
+  call sws_read_rgb src layout rp r g b ?
+  call sws_rgb_dot r g b yy value ?
+  eq special 0 -> normal direct
+normal:
+  add value value 524544
+  sar value value 9 64
+  shl value value 1
+  call sws_expand_range value range zero ?
+  add value value 64
+  sar value value 7 64
+  jump put
+direct:
+  sar value value 15 64
+  add value value 16
+put: call sws_clamp_byte value ?
+  bytes.store dst wp value ?
+  drop r
+  drop g
+  drop b
+  drop value
+  add x x 1
+  add rp rp bpp
+  add wp wp 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+# Packed RGB reader's effective chroma grid. On even-width 4:2:x inputs the
+# horizontal pair is combined before the Q14 chroma sample is rounded.
+proc sws_rgb_samples in src:bytes image:owner layout:word iw:word h:word s0:word ss:word bpp:word half:word uu:word vv:word ok = err =
+  locals y:word x:word pos:word index:word r:word g:word b:word nr:word ng:word nb:word u:word v:word bias:word shift:word
+  select.eq bias half 0 4194560 8389120
+  select.eq shift half 0 9 10
+  set index 0
+  set y 0
+row: lt y h else done
+  mul pos y ss
+  add pos pos s0
+  set x 0
+pixel: lt x iw else next_row
+  call sws_read_rgb src layout pos r g b ?
+  add pos pos bpp
+  eq half 0 -> convert pair
+pair:
+  call sws_read_rgb src layout pos nr ng nb ?
+  add r r nr
+  add g g ng
+  add b b nb
+  drop nr
+  drop ng
+  drop nb
+  add pos pos bpp
+convert:
+  call sws_rgb_dot r g b uu u ?
+  call sws_rgb_dot r g b vv v ?
+  add u u bias
+  sar u u shift 64
+  add v v bias
+  sar v v shift 64
+  and u u 65535
+  and v v 65535
+  shl v v 16
+  add u u v
+  owner.store image index u ?
+  drop r
+  drop g
+  drop b
+  drop u
+  drop v
+  add index index 1
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end

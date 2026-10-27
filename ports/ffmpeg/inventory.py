@@ -18,7 +18,8 @@ from reference import CACHE, RELEASE, REVISION
 
 OUTPUT = PORT / "results/inventory.json"
 GUIDE = OUTPUT.with_suffix(".md")
-VIVE_BASE = "b4f0c5c836cf846c1fd39babb10172bec95f3920"
+PORTING = PORT / "PORTING.md"
+VIVE_BASE = "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b"
 
 # FFmpeg configure obtains --list-* from these extern declarations.
 REGISTRIES = {
@@ -108,12 +109,23 @@ CLAIMS = {
     "mpeg_audio": claim(
         "partial_callback", {"decoders": "mp3 mp3float"},
         "Ordinary Layer III header/side information and short-block spectral reordering in both software "
-        "decoders. Scalar fixed-point decoding also uses checked antialias. Reservoir, Huffman, stereo, "
-        "IMDCT, synthesis, floating-point/MIPS antialias and the upstream MPEG audio parser stay native. "
-        "Layer I/II, ADU and MP3-on-4 use their native paths.",
-        "mpaudio/frame.vive mpaudio/side_info.vive mpaudio/spectral.vive mpaudio/registered.patch",
-        "mpaudio/registered.md mpaudio/registered-results.json",
-        ("78bab5fbbc8f24fb7b64ce4ca169014918df2c38",)),
+        "decoders, including signed Huffman symbols and scalefactor exponents. Scalar fixed-point decoding "
+        "also uses checked antialias. Physically incomplete symbols can use the native reader. Reservoir "
+        "switches, numeric requantization, stereo, IMDCT, synthesis and the registered parser stay upstream "
+        "in this AVCodec profile. Layer I/II, ADU and MP3-on-4 use their native paths.",
+        "mpaudio/frame.vive mpaudio/side_info.vive mpaudio/spectral.vive mpaudio/huffman_try.vive "
+        "mpaudio/exponents.vive mpaudio/registered.patch",
+        "mpaudio/registered.md mpaudio/registered-results.json mpaudio/registered-signed-results.json",
+        ("78bab5fbbc8f24fb7b64ce4ca169014918df2c38", "05ab5151d91d6bbf00dd2b7eaf40cbf377d11bf1")),
+    "mp3_fixed_command": claim(
+        "partial_standalone", {"decoders": "mp3"},
+        "Explicit fixed Layer III decoding to S16LE includes the reservoir, requantization, stereo, IMDCT, "
+        "synthesis and gapless presentation. The full standalone application links no FFmpeg libraries. "
+        "A midstream sample-rate change refuses after the published prefix. Other decoder selections or "
+        "F32 output have separate linked-client behavior.",
+        "mpaudio/fixed_frame.vive mpaudio/fixed_granule.vive mpaudio/imdct.vive mpaudio/synthesis.vive "
+        "mpaudio/fixed_command.c", "mpaudio/fixed_command.md mpaudio/results/fixed-command-main.json",
+        ("436f694d7a81475550267799c5d7b9d8a59e9ac5", "59b640f8dd55a92d9a7b48f2fa8b62acdf3a6376")),
     "mpeg_audio_packets": claim(
         "partial_standalone", {"demuxers": "mp3"},
         "A separate physical packet reader handles synchronized MPEG audio frames and ID3v1/v2 tags on files "
@@ -125,12 +137,20 @@ CLAIMS = {
         ("78bab5fbbc8f24fb7b64ce4ca169014918df2c38",)),
     "ffv1_rice": claim(
         "partial_callback", {"decoders": "ffv1", "encoders": "ffv1"},
-        "The registered software coder and decoder use adaptive signed Golomb–Rice symbols of 1–19 bits. "
-        "FFmpeg retains range-coded headers/streams, prediction, run coding, remapping, slices and frame "
-        "storage. Some truncated Rice packets are rejected where stock emits incorrect pixels.",
-        "ffv1/rice.vive ffv1/ffv1_rice.patch",
-        "ffv1/README.md ffv1/results/registered.json ffv1/results/symbols.json",
-        ("d5ac0561a794cdd249f60d8fb02ae23b6753873d",)),
+        "The registered software encoder and decoder use checked Rice rows for 1–19-bit symbols, "
+        "range-row prediction and reconstruction, and slice footer/CRC processing. FFmpeg retains "
+        "arithmetic-coder state, headers, plane traversal, remapping and frame allocation. Some damaged "
+        "Rice packets refuse where stock emits incorrect pixels.",
+        "ffv1/rice.vive ffv1/ffv1_rice.patch ffv1/rows/lines.vive ffv1/rows/range.vive ffv1/rows/footer.vive "
+        "ffv1/rows/ffv1_rows.patch", "ffv1/README.md ffv1/results/registered.json ffv1/results/symbols.json "
+        "ffv1/rows/README.md ffv1/rows/results/media.json",
+        ("d5ac0561a794cdd249f60d8fb02ae23b6753873d", "9c72b9a9152d098600be1129dc2f74b61aa6968a")),
+    "ffv1_gray": claim(
+        "partial_standalone", {"encoders": "ffv1", "decoders": "ffv1"},
+        "The standalone program encodes and decodes progressive v0 gray8 keyframes and deltas with the "
+        "default quantization context and Rice entropy. The host supplies classic AVI I/O and buffers.",
+        "ffv1/rows/gray.vive ffv1/rows/standalone.py", "ffv1/rows/README.md ffv1/rows/results/media.json",
+        ("9c72b9a9152d098600be1129dc2f74b61aa6968a",)),
     "flac_decode": claim("partial_callback", {"decoders": "flac"},
                          "Checked full-frame decoding at 4–32 bits and 1–8 channels with a verified STREAMINFO size bound. Headerless input, unverified bounds and the legacy LPC option use stock. FFmpeg owns AVFrame allocation, layout and packet handling.",
                          "flac.vive upstream/flac.patch", "upstream/flac.md results/flac/registered-precision.json",
@@ -200,22 +220,34 @@ CLAIMS = {
         "partial_standalone", {"decoders": "mjpeg"},
         "Standalone Huffman SOF0 8-bit, SOF1/SOF2 8/12-bit, and SOF3 2–16-bit decoding, with default Huffman "
         "tables, lossless predictors, target-specific IDCT rounding and selected Adobe RGB/CMYK/YCCK "
-        "layouts. Arithmetic coding, DNL and high-depth four-ink DCT remain outside the profile. The "
+        "layouts, including four-component and subsampled 12-bit alpha. Arithmetic coding, DNL and "
+        "four-component 4:2:2 remain outside the profile. The "
         "registered MJPEG decoder is native.",
         "mjpeg/mjpeg.vive mjpeg/progressive.vive mjpeg/stock_idct.vive mjpeg/default_huffman.vive "
         "mjpeg/lossless.vive mjpeg/adobe.vive",
         "mjpeg/README.md mjpeg/results.json mjpeg/sequential-results.json mjpeg/7029723-macos.json "
-        "mjpeg/linux/7029723.json mjpeg/adobe_check.py",
-        ("6beeecfcb90e359a54efb5a029c78a6e26685b72", "844bc7e5c186ccf479129a75e58f02bb42404297", "9306c028def9d575bb249f8f45f8c03987346b05", "63db15b2ca62b1ca2eb50c0eba71784143a137da")),
+        "mjpeg/linux/7029723.json mjpeg/adobe_check.py mjpeg/linux/ad82.json mjpeg/high-alpha-streams.json",
+        ("6beeecfcb90e359a54efb5a029c78a6e26685b72", "844bc7e5c186ccf479129a75e58f02bb42404297", "9306c028def9d575bb249f8f45f8c03987346b05", "63db15b2ca62b1ca2eb50c0eba71784143a137da", "5e5a7045995288e79da2567178b31afa2bdd74a3")),
     "webp_lossless": claim(
         "partial_standalone", {"encoders": "libwebp", "muxers": "webp"},
         "The separate vive-webp command emits still VP8L and RIFF from RGBA8 or an explicitly supplied "
         "palette. Its comparable upstream still encoder is libwebp. Both FFmpeg and external libwebp decoded "
-        "the output. The RIFF inspector checks structure and dimensions only. Pixel decoding, lossy "
-        "encoding, animation and external encoder parity remain open.",
+        "the output. The direct encoder preserves caller-supplied hidden RGB. Lossy encoding, animation "
+        "and external encoder option parity remain open.",
         "webp/encode.vive webp/bits.vive webp/riff.vive",
         "webp/README.md webp/results-macos.json",
         ("60b1593b522b3b8275d1b8738973334eb02bc78e",)),
+    "webp_stills": claim(
+        "partial_standalone", {"decoders": "webp", "encoders": "libwebp libwebp_anim",
+                              "demuxers": "image_webp_pipe image2 image2pipe", "parsers": "webp", "muxers": "webp"},
+        "The independent application splits consecutive RIFF packets, decodes static VP8L to pixels, and "
+        "encodes one lossless image under explicit libwebp or libwebp_anim selection. Its packet-size "
+        "reader is comparable to the WebP parser on complete RIFF inputs. The stock registrations, "
+        "incremental parser, lossy payloads and animation remain upstream. Transparent RGB and encoder "
+        "choices differ on the recorded cases.",
+        "webp/riff.vive webp/entropy.vive webp/huffman.vive webp/transforms.vive webp/stream.c webp/output.vive",
+        "webp/README.md webp/decode-results-macos.json webp/cli-results-macos.json webp/options-results-macos.json",
+        ("5a0085e3f0f4adb2f693ddac04614bb8a8d8ec5f",)),
     "nal": claim("partial_callback", {"decoders": "h264 hevc", "parsers": "h264 hevc"},
                  "Shared NAL start-code, RBSP and bit-length helpers. The native parser and decoder call these helpers; frame parsing, syntax and reconstruction are not whole Vive components.",
                  "h264_nal.vive upstream/h264_nal.patch", "h264_nal.md"),
@@ -231,7 +263,7 @@ CLAIMS = {
         "partial_callback", {"decoders": "h264"},
         "52 H.264 intra-prediction function pointers, including 4×4/16×16 luma, filtered 8×8 luma, "
         "4:2:0/4:2:2 chroma and lossless predictor-add on little-endian hosts. Twenty streams exercised all "
-        "65 supported size/mode combinations on arm64 and x86-64. Inter prediction, deblocking and decoder "
+        "65 supported size/mode combinations on arm64 and x86-64. Luma inter prediction, deblocking and decoder "
         "scheduling remain native.",
         "h264_pred.vive upstream/h264_pred.patch upstream/h264_pred_adapter.h",
         "upstream/h264_pred.md upstream/h264_pred_lossless_results.json upstream/h264_pred_lossless_f89.json",
@@ -244,6 +276,14 @@ CLAIMS = {
         "h264_entropy/cavlc.vive h264_entropy/bits.vive h264_entropy/scatter.vive h264_entropy/ffmpeg.patch",
         "h264_entropy/README.md h264_entropy/results.json",
         ("157a0d23002d859239394c0c15bccad5c279eb0f",)),
+    "h264_inter_chroma": claim(
+        "partial_callback", {"decoders": "h264"},
+        "The registered software decoder installs six put/average chroma motion callbacks for widths "
+        "2/4/8 at all 64 fractional phases and supported depths 8/9/10/12/14 on little-endian hosts. "
+        "Luma and 4:4:4 quarter-pixel motion, reference management and scheduling remain native.",
+        "h264_mc_chroma/chroma.vive h264_mc_chroma/register.patch",
+        "h264_mc_chroma/README.md h264_mc_chroma/arm64.json h264_mc_chroma/x86_64.json",
+        ("cfa4153f86f2a081fa1fc166d58515517a72cbe7",)),
     "y4m": claim("partial_callback", {"demuxers": "yuv4mpegpipe", "muxers": "yuv4mpegpipe"},
                  "Progressive planar 4:2:0 with explicit dimensions/rate, rational timing and seek arithmetic. Native format access, frame/packet I/O and other subsampling/interlace profiles remain.",
                  "y4m.vive upstream/y4m.patch", "upstream/y4m.md"),
@@ -299,17 +339,43 @@ CLAIMS = {
     "hflip": claim("partial_standalone", {"filters": "hflip"},
                    "Checked RGB24/YUV420P rows in the linked Vive application. FFmpeg's general vf_hflip filter, pixel formats and graph API remain native.",
                    "hflip.vive", "results/transcode/hflip/README.md"),
+    "ogg_flac": claim(
+        "partial_standalone", {"demuxers": "ogg", "muxers": "ogg"},
+        "The independent reader and writer implement Ogg pages, laces, granules, stream selection and "
+        "interleaving for FLAC over files and pipes. Other logical codecs can be skipped. General Ogg "
+        "codec mappings, seeking and FFmpeg's registered AVFormat implementations remain upstream.",
+        "ogg/page.vive ogg/batch.vive ogg/flac.vive ogg/selection.vive ogg/stream.c",
+        "ogg/README.md ogg/results.json ogg/sanitized.json ogg/cli-results.json ogg/cli-sanitized.json",
+        ("6774884d170e9f41b247ea26eeabb48440ee3639", "1428b53e98260f101808a25ea192258b80c3bf61")),
+    "opus_packet": claim(
+        "partial_standalone", {"parsers": "opus"},
+        "The checked container helper parses family-zero OpusHead and complete packet TOC, lengths, "
+        "padding and duration. Duration is compared with the registered AVCodecParser with "
+        "PARSER_FLAG_COMPLETE_FRAMES. Two malformed cases refuse where stock accepts. MPEG-TS framing, "
+        "the registered parser and waveform coding remain upstream.",
+        "opus/packet.vive", "opus/README.md opus/results.json matroska/opus-results.json",
+        ("39d37b34cd7d84d91eefc50edeee2cff48fabf6f", "f5f7bb02fb27450bece69fd3ce3e3c57422727c2")),
+    "avi": claim(
+        "partial_standalone", {"demuxers": "avi", "muxers": "avi"},
+        "The independent AVI CLI reads and writes RIFF/AVIX with FFV1, MJPEG or I420 video and integer "
+        "PCM. Checked routines handle chunk geometry, stream clocks and classic/OpenDML index arithmetic. "
+        "The host owns I/O and storage. General stream formats and native AVFormat registrations remain upstream.",
+        "avi/riff.vive avi/index.vive avi/reader.c avi/writer.c avi/command.c",
+        "avi/README.md avi/macos-qualification.json avi/macos-public.json",
+        ("6026dac2b19fe0fdc0f434d86907b5203c670a94", "4f79ee1b686c29f5bfbf2a13415509b9c6682bbb")),
     "matroska_probe": claim(
         "partial_standalone", {"demuxers": "matroska"},
-        "The standalone reader demuxes MPEG-4 Part 2, AVC, FFV1, PCM16, FLAC and AAC-LC, with physical "
-        "packet boundaries, laces, timestamps and codec-private data. Pipe-to-stdout publishes complete "
+        "The standalone reader demuxes MPEG-4 Part 2, AVC, FFV1, PCM16, FLAC, AAC-LC and family-zero "
+        "Opus, with physical packet boundaries, laces, timestamps, codec-private data and signed discard "
+        "padding. Matroska and ffprobe share section traversal. Pipe-to-stdout publishes complete "
         "blocks before EOF. Mapped files and named destinations stage through validation. General seeks, "
         "CRCs, codecs and side data remain open. The linked A/V recoder still uses native input demuxing.",
         "matroska/ebml.vive matroska/header.vive matroska/packet.vive matroska/lace.vive "
-        "matroska/codecs.vive matroska/aac_ffv1.vive matroska/stream.vive",
+        "matroska/codecs.vive matroska/aac_ffv1.vive matroska/stream.vive matroska/sections.vive opus/packet.vive",
         "matroska/README.md matroska/codec-results.json matroska/ffv1-aac-results.json "
-        "matroska/stream-results.json matroska/all-tracks-results.json probe/codec-results.json",
-        ("2dee19ea088b3fc496f2cda878835b5129e442c1", "11b830fd41457a5948498c91d901708100458698", "3132a91934b520e6e60fba5a34dc3df073726925")),
+        "matroska/stream-results.json matroska/all-tracks-results.json matroska/opus-results.json "
+        "matroska/padding-results.json probe/codec-results.json",
+        ("2dee19ea088b3fc496f2cda878835b5129e442c1", "11b830fd41457a5948498c91d901708100458698", "3132a91934b520e6e60fba5a34dc3df073726925", "f5f7bb02fb27450bece69fd3ce3e3c57422727c2", "2c7d3e72e36ddf48d86e2e73eba9bbdb70cf231a")),
     "matroska_mux": claim(
         "partial_standalone", {"muxers": "matroska"},
         "Checked Matroska writer in the two-stream A/V recoder for MPEG-4 Part 2 and mono 48-kHz PCM. It "
@@ -332,12 +398,19 @@ CLAIMS = {
     "packet_bsfs": claim(
         "partial_callback", {"bsfs": "chomp dump_extradata"},
         "The real AVBSF callbacks trim trailing zero bytes or prepend codec extradata to key/all packets "
-        "while suppressing duplicate prefixes. FFmpeg retains allocations, side data and packet reference "
-        "transfer. The matched AVBSF, file/pipe and fault checks cover both registered paths. Other "
-        "bitstream filters have no implied coverage.",
-        "bsf/packet.vive bsf/ffmpeg.patch bsf/bsf_vive.h",
-        "bsf/README.md bsf/results.json",
-        ("5b4c763ef5a39c8f8a0c4d707be2f21f184d8081",)),
+        "while suppressing duplicate prefixes. Vive checks packet custody, forwarding and cleanup around "
+        "native allocation, property copying and reference-counted AVBuffer operations.",
+        "bsf/packet.vive bsf/custody.vive bsf/ffmpeg.patch bsf/bsf_vive.h",
+        "bsf/README.md bsf/results.json bsf/custody-results.json",
+        ("5b4c763ef5a39c8f8a0c4d707be2f21f184d8081", "6f0b52d8ab260a21dee03891486743b9911a855d")),
+    "mov_subtitles": claim(
+        "partial_callback", {"bsfs": "text2movsub mov2textsub"},
+        "Both registered filters use checked timed-text envelope lengths and packet custody. The decoder "
+        "returns a bounded view of the original packet. The encoder owns a detached input through native "
+        "destination allocation, property copying and release. FFmpeg still supplies AVBSF, allocation "
+        "and reference primitives. This does not implement the MOV demuxer or subtitle codec.",
+        "bsf/movsub.vive bsf/custody.vive bsf/ffmpeg.patch",
+        "bsf/README.md bsf/movsub-results.json", ("e9344b768e9558168acc580b3589037b9497c057",)),
     "mpeg4": claim("foreign_dispatch", {"decoders": "mpeg4", "encoders": "mpeg4"},
                    "Vive schedules the two-stream pipeline. libavcodec performs MPEG-4 picture decode and encode.",
                    "recode/host.c encode/host.c transcode/host.c", "results/recode/av/README.md"),
@@ -405,13 +478,23 @@ LIBRARY_PROFILES = {
 }
 
 TOOLS = {
-    "ffmpeg": ("partial_standalone",
-               "C option handling and I/O plus checked image, audio, container and selected remux/recode profiles. The general CLI parser, filter graphs, protocols, scheduler and unlisted codecs remain upstream.",
-               "README.md"),
+    "ffmpeg": ("partial_callback",
+               "The actual opt-in ffmpeg groups command-line arguments with checked Vive. FFmpeg owns the "
+               "option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, "
+               "audio, container, remux and recode commands.",
+               ["fftools/results.json", "fftools/README.md", "README.md"]),
     "ffprobe": ("partial_standalone",
-                "The independent vive-ffprobe reads selected WAVE/Matroska streams, packets, timing and fields with JSON, default, compact and CSV writers. The earlier linked packet-list tool uses native discovery. Other inputs, fields, writers and full command behavior remain open.",
-                "probe/README.md"),
-    "ffplay": ("unported", "No admitted Vive player, sync loop, event handling or renderer at this pin.", None),
+                "The independent probe reads selected WAVE, Matroska and AIFF inputs. It reports packets, "
+                "streams, chapters, formats and errors, with JSON, default, compact, CSV, flat and INI "
+                "writers. Native discovery still serves the separate linked probe; other inputs, fields "
+                "and writers remain open.",
+                ["probe/README.md", "probe/aiff-results.json", "probe/hierarchy-results.json", "probe/section-results.json"]),
+    "ffplay": ("partial_standalone",
+               "The independent SDL2 player handles integer WAVE/FLAC audio or progressive 8-bit Y4M "
+               "video, with checked clocks, seeking, pause and drain. The recorded headless SDL audio "
+               "and video backends were exercised; general A/V sync, protocols, devices and the native "
+               "upstream program remain outside this profile.",
+               ["play/README.md", "play/results/qualification.json", "play/results/sanitize.json"]),
 }
 
 
@@ -579,6 +662,23 @@ def pinned_receipt(path):
     return json.loads(content)
 
 
+def fate_scope():
+    mp3 = "mpaudio/registered-signed-results.json"
+    ffv1 = "ffv1/rows/results/media.json"
+    resample = "swresample/fate.json"
+    audio = pinned_receipt(mp3)["fate"]
+    video = pinned_receipt(ffv1)["fate"]
+    conversion = pinned_receipt(resample)
+    if audio["stock"] != audio["vive"] or video["stock"] != video["checked"]:
+        raise ValueError("paired codec FATE targets differ")
+    return {
+        "full_suite": "unqualified",
+        "scope": "Retained runs select applicable targets from their own configurations. No full matched FATE matrix, sample set or platform sweep has been qualified.",
+        "examples_matched_targets": {mp3: len(audio["stock"]), ffv1: len(video["stock"]),
+                                     resample: conversion["matched_targets"]},
+    }
+
+
 def binary_profiles():
     # Executable rosters establish availability at their own build revision.
     # Later feature-specific callback evidence lives in the individual cards.
@@ -613,7 +713,7 @@ def inventory(source, work):
                                          VIVE_BASE], text=True).splitlines())
     profiles = [p for group in LIBRARY_PROFILES.values() for p in group.values()]
     paths = [path for entry in [*CLAIMS.values(), *profiles] for path in entry["source"] + entry["evidence"]]
-    paths.extend(evidence for _, _, evidence in TOOLS.values() if evidence)
+    paths.extend(path for _, _, evidence in TOOLS.values() for path in evidence)
     for path in paths:
         if posixpath.normpath(posixpath.join("ports/ffmpeg", path)) not in files:
             raise ValueError(f"claim file absent from Vive {VIVE_BASE}: {path}")
@@ -645,7 +745,7 @@ def inventory(source, work):
                 complete_payload_claims=["g711", "pcm24", "linear_pcm", "qoi"],
                 programs=programs(source, config), frontend_tables=frontend_tables(source),
                 public_libraries=libraries(source, config),
-                additional_tables=extras)
+                additional_tables=extras, fate=fate_scope())
 
 
 def upstream_source(args, temporary):
@@ -667,10 +767,14 @@ def upstream_source(args, temporary):
     return temporary/prefix
 
 
-def updated_guide(report):
+def replace_summary(path, body):
     begin, end = "<!-- inventory-summary -->", "<!-- /inventory-summary -->"
-    before, middle = GUIDE.read_text().split(begin)
+    before, middle = path.read_text().split(begin)
     _, after = middle.split(end)
+    return before + begin + "\n\n" + body + "\n\n" + end + after
+
+
+def updated_guide(report):
     counts = report["configure_by_status"]
     lines = [
         f"At Vive `{report['vive_coverage_revision'][:8]}`, **{counts['source_owned']:,} of the {report['configure_registered']:,} configurable upstream registry entries have a complete source-owned port**. "
@@ -687,7 +791,20 @@ def updated_guide(report):
         cells = [row["family"], f"{row['upstream_registered']:,}", *(f"{row['by_status'][s]:,}" for s in STATUS)]
         lines.append("| " + " | ".join(cells) + " |")
     lines.append("| **Total** | " + " | ".join(f"**{n:,}**" for n in [report["configure_registered"], *counts.values()]) + " |")
-    return before + begin + "\n\n" + "\n".join(lines) + "\n\n" + end + after
+    return replace_summary(GUIDE, "\n".join(lines))
+
+
+def updated_porting(report):
+    counts = report["configure_by_status"]
+    return replace_summary(
+        PORTING, f"At Vive `{report['vive_coverage_revision'][:8]}`, {counts['source_owned']:,} of FFmpeg's "
+        f"{report['configure_registered']:,} configurable role/name pairs have cleared full-source acceptance. "
+        f"Checked code runs in {counts['partial_callback']:,} registered entries. "
+        f"Another {counts['partial_standalone']:,} have standalone implementations of selected profiles, "
+        f"{counts['foreign_dispatch']:,} have only documented native dispatch, and {counts['unported']:,} remain unported. "
+        "The three commands have partial coverage. All seven public library ABIs, four mandatory buffer filters and "
+        "the full FATE matrix remain open. [Registry, tool, library and FATE inventory](results/inventory.md)"
+    )
 
 
 def main():
@@ -697,8 +814,8 @@ def main():
     source.add_argument("--archive", type=Path, help="pinned codeload tarball (default: reference.py cache)")
     output = p.add_mutually_exclusive_group()
     output.add_argument("--out", type=Path, help="write full JSON (default: stdout)")
-    output.add_argument("--write", action="store_true", help="update the checked-in JSON and its guide's generated table")
-    output.add_argument("--check", action="store_true", help="verify the checked-in JSON and generated guide table")
+    output.add_argument("--write", action="store_true", help="update the checked-in JSON and generated documentation summaries")
+    output.add_argument("--check", action="store_true", help="verify the checked-in JSON and generated documentation summaries")
     output.add_argument("--component", metavar="FAMILY:NAME", help="print the classification and evidence for one registry name")
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
@@ -714,13 +831,13 @@ def main():
         return
     body = json.dumps(report, indent=2) + "\n"
     if args.check:
-        if OUTPUT.read_text() != body or GUIDE.read_text() != updated_guide(report):
+        if OUTPUT.read_text() != body or GUIDE.read_text() != updated_guide(report) or PORTING.read_text() != updated_porting(report):
             raise SystemExit("inventory differs; regenerate with --write")
-        print(f"{report['configure_registered']} configure names in {len(report['rows'])} families match the inventory and guide.")
+        print(f"{report['configure_registered']} configure names in {len(report['rows'])} families match both guides and the inventory.")
     elif args.write:
-        guide = updated_guide(report)
         OUTPUT.write_text(body)
-        GUIDE.write_text(guide)
+        GUIDE.write_text(updated_guide(report))
+        PORTING.write_text(updated_porting(report))
     elif args.out:
         args.out.write_text(body)
     else:

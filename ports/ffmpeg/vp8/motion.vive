@@ -1,0 +1,140 @@
+# VP8 interpolates each axis separately and clips between the two passes.
+# Odd eighth-pixel positions use four taps, even fractional positions use six.
+import control.vive
+
+private table vp8_mc_weights u8
+  0 0 128 0 0 0
+  0 6 123 12 1 0
+  2 11 108 36 8 1
+  0 9 93 50 6 0
+  3 16 77 77 16 3
+  0 6 50 93 9 0
+  1 8 36 108 11 2
+  0 1 12 123 6 0
+end
+
+private proc vp8_subpixel in plane:bytes pos:word step:word phase:word linear:word sample?:word ok = sample err =
+  locals v:word b:word i:word end:word at:word table:word weight:word odd:word acc:word max:word
+  eq phase 0 -> copy interpolate
+copy:
+  bytes.load sample plane pos ?
+  return ok
+interpolate:
+  eq linear 0 -> taps bilinear
+bilinear:
+  bytes.load v plane pos ?
+  add at pos step
+  bytes.load b plane at ?
+  sub weight 8 phase
+  mul v v weight
+  mul b b phase
+  add v v b
+  add v v 4
+  shr sample v 3
+  return ok
+taps:
+  and odd phase 1
+  set i odd
+  sub end 6 odd
+  sub at 2 odd
+  mul at at step
+  sub at pos at
+  mul table phase 6
+  set acc 64
+tap:
+  bytes.load v plane at ?
+  add weight table i
+  call vp8_mc_weights weight ?
+  mul v v weight
+  eq i 1 -> subtract fourth
+fourth:
+  eq i 4 -> subtract add
+subtract:
+  sub acc acc v
+  jump next
+add:
+  add acc acc v
+next:
+  add at at step
+  add i i 1
+  lt i end -> tap clip
+clip:
+  sar acc acc 7 64
+  set max 255
+  call vp8_clip acc max ?
+  set sample acc
+  return ok
+end
+
+# src and dst are strided native plane spans with explicit origins. tmp holds
+# the clipped horizontal pass, including the support of the vertical pass.
+proc vp8_motion in src:bytes tmp:mutbytes dst:mutbytes origin:word ss:word dest:word ds:word w:word h:word mx:word my:word linear:word written?:word ok = written err =
+  locals up:word down:word halo:word rows:word y:word x:word sp:word tp:word dp:word pixel:word one:word cap:word
+  lt 0 w ?
+  le w 16 ?
+  lt 0 h ?
+  le h 16 ?
+  lt mx 8 ?
+  lt my 8 ?
+  le linear 1 ?
+  set up 0
+  set down 0
+  eq my 0 -> layout margins
+margins:
+  eq linear 0 -> support one_row
+support:
+  and halo my 1
+  sub up 2 halo
+  add down up 1
+  jump layout
+one_row:
+  set down 1
+layout:
+  add rows h up
+  add rows rows down
+  mul cap rows w
+  bytes.len halo tmp
+  le cap halo ?
+  mul halo up ss
+  sub sp origin halo
+  set one 1
+  set y 0
+  set tp 0
+horizontal:
+  set x 0
+h_sample:
+  call vp8_subpixel src sp one mx linear pixel ?
+  bytes.store tmp tp pixel ?
+  drop pixel
+  add sp sp 1
+  add tp tp 1
+  add x x 1
+  lt x w -> h_sample h_next
+h_next:
+  sub sp sp w
+  add sp sp ss
+  add y y 1
+  lt y rows -> horizontal vertical
+vertical:
+  mul tp up w
+  set dp dest
+  set y 0
+row:
+  set x 0
+v_sample:
+  call vp8_subpixel tmp tp w my linear pixel ?
+  bytes.store dst dp pixel ?
+  drop pixel
+  add tp tp 1
+  add dp dp 1
+  add x x 1
+  lt x w -> v_sample v_next
+v_next:
+  sub dp dp w
+  add dp dp ds
+  add y y 1
+  lt y h -> row finish
+finish:
+  mul written w h
+  return ok
+end

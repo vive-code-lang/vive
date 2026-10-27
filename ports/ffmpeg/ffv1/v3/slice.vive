@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+# Header words hold sx, sy, (sw-1), (sh-1), two quant-table indices,
+# optional alpha table, picture structure and pixel aspect ratio. Geometry
+# is derived in words 10..13, never taken from an unchecked packet offset.
+proc ffv3_header in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes cfg:bytes header:mutbytes write:word width:word height:word ok = err =
+  locals zero:word size:word fill:word off:word sx:word sy:word sw:word sh:word nx:word ny:word n:word x:word y:word w:word h:word tmp:word rem:word alpha:word
+  set zero 0
+  set size 32
+  set fill 128
+  call ffv3_fill state zero size fill ?
+  bytes.read alpha cfg 32 u32le ?
+  set off 0
+fields:
+  eq off 40 -> validate maybe_alpha
+maybe_alpha:
+  eq off 24 -> alpha_slot field
+alpha_slot:
+  eq alpha 0 -> advance field
+field:
+  call ffv3_field src dst rc table state header write zero off ?
+advance:
+  add off off 4
+  jump fields
+validate:
+  bytes.read nx cfg 36 u32le ?
+  bytes.read ny cfg 40 u32le ?
+  add nx nx 1
+  add ny ny 1
+  bytes.read sx header 0 u32le ?
+  bytes.read sy header 4 u32le ?
+  bytes.read sw header 8 u32le ?
+  bytes.read sh header 12 u32le ?
+  add sw sw 1
+  add sh sh 1
+  add sw sw sx
+  add sh sh sy
+  le sw nx ?
+  le sh ny ?
+  bytes.read n cfg 44 u32le ?
+  bytes.read tmp header 16 u32le ?
+  lt tmp n ?
+  bytes.read tmp header 20 u32le ?
+  lt tmp n ?
+  eq alpha 0 -> picture alpha_index
+alpha_index:
+  bytes.read tmp header 24 u32le ?
+  lt tmp n ?
+picture:
+  bytes.read tmp header 28 u32le ?
+  le tmp 3 ?
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  mul tmp width sx
+  divmod x rem tmp nx ?
+  mul tmp height sy
+  divmod y rem tmp ny ?
+  mul tmp width sw
+  divmod w rem tmp nx ?
+  mul tmp height sh
+  divmod h rem tmp ny ?
+  sub w w x
+  sub h h y
+  lt 0 w ?
+  lt 0 h ?
+  bytes.write header 40 u32le x ?
+  bytes.write header 44 u32le y ?
+  bytes.write header 48 u32le w ?
+  bytes.write header 52 u32le h ?
+  return ok
+end
+
+# The first slice begins with a key bit at fixed probability 128 even when
+# the subsequent header and residuals use a custom transition table.
+proc ffv3_key in src:bytes dst:mutbytes rc:mutbytes write:word key:word actual?:word ok = actual err =
+  locals p:word v:word
+  set p 128
+  eq write 0 -> read send
+read:
+  call ffv3_get_prob src rc p v ?
+  set actual v
+  return ok
+send:
+  call ffv3_put_prob dst rc p key ?
+  set actual key
+  return ok
+end
+
+# The RAC decoder reads one byte beyond the last encoded byte. Version 3
+# puts that lookahead inside the slice size field. Rice starts one byte
+# before the final header cursor; its own last physical bit is bounded here.
+proc ffv3_body_start in src:bytes dst:mutbytes rc:mutbytes cfg:bytes write:word pos?:word ok = pos err =
+  locals coder:word micro:word term:word prob:word bit:word at:word
+  bytes.read coder cfg 8 u32le ?
+  eq coder 0 -> rice arithmetic
+arithmetic:
+  set pos 0
+  return ok
+rice:
+  bytes.read micro cfg 4 u32le ?
+  select.le term micro 1 0 1
+  eq write 0 -> consume emit
+emit:
+  call ffv3_finish dst rc term at ?
+  shl pos at 3
+  return ok
+consume:
+  eq term 0 -> cursor stop
+stop:
+  set prob 129
+  call ffv3_get_prob src rc prob bit ?
+cursor:
+  bytes.read at rc 8 u32le ?
+  le 1 at ?
+  sub at at 1
+  shl pos at 3
+  return ok
+end
+
+proc ffv3_body_end in src:bytes dst:mutbytes rc:mutbytes cfg:bytes write:word bits:word payload:word size?:word ok = size err =
+  locals coder:word term:word prob:word bit:word at:word expected:word over:word used:word rem:word mask:word octet:word
+  bytes.read coder cfg 8 u32le ?
+  eq coder 0 -> rice arithmetic
+arithmetic:
+  eq write 0 -> read_stop emit
+emit:
+  set term 1
+  call ffv3_finish dst rc term used ?
+  set size used
+  return ok
+read_stop:
+  set prob 129
+  call ffv3_get_prob src rc prob bit ?
+  bytes.read at rc 8 u32le ?
+  add expected payload 1
+  eq at expected ?
+  bytes.read over rc 20 u32le ?
+  eq over 0 ?
+  set size payload
+  return ok
+rice:
+  add used bits 7
+  shr used used 3
+  eq write 0 -> padding written
+padding:
+  eq used payload ?
+  and rem bits 7
+  eq rem 0 -> written last
+last:
+  sub at used 1
+  bytes.load octet src at ?
+  sub rem 8 rem
+  set mask 1
+  shl mask mask rem
+  sub mask mask 1
+  and octet octet mask
+  eq octet 0 ?
+written:
+  set size used
+  return ok
+end

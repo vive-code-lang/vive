@@ -1,0 +1,300 @@
+{
+  "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "libwebp_revision": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+  "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "sanitizers": true,
+  "fate_inputs": [],
+  "keyframes": [
+    {
+      "name": "1x1-solid-q9-m0-p0",
+      "width": 1,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 3
+    },
+    {
+      "name": "1x1-gradient-q35-m1-p1",
+      "width": 1,
+      "height": 1,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 4
+    },
+    {
+      "name": "1x1-edges-q61-m4-p2",
+      "width": 1,
+      "height": 1,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 4
+    },
+    {
+      "name": "1x1-diagonal-q81-m5-p3",
+      "width": 1,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 3
+    },
+    {
+      "name": "1x1-noise-q98-m6-p0",
+      "width": 1,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 3
+    },
+    {
+      "name": "1x33-solid-q9-m0-p0",
+      "width": 1,
+      "height": 33,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "1x33-gradient-q35-m1-p1",
+      "width": 1,
+      "height": 33,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 100
+    },
+    {
+      "name": "1x33-edges-q61-m4-p2",
+      "width": 1,
+      "height": 33,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 100
+    },
+    {
+      "name": "1x33-diagonal-q81-m5-p3",
+      "width": 1,
+      "height": 33,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "1x33-noise-q98-m6-p0",
+      "width": 1,
+      "height": 33,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "33x1-solid-q9-m0-p0",
+      "width": 33,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "33x1-gradient-q35-m1-p1",
+      "width": 33,
+      "height": 1,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 100
+    },
+    {
+      "name": "33x1-edges-q61-m4-p2",
+      "width": 33,
+      "height": 1,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 100
+    },
+    {
+      "name": "33x1-diagonal-q81-m5-p3",
+      "width": 33,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "33x1-noise-q98-m6-p0",
+      "width": 33,
+      "height": 1,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 67
+    },
+    {
+      "name": "7x11-solid-q9-m0-p0",
+      "width": 7,
+      "height": 11,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 125
+    },
+    {
+      "name": "7x11-gradient-q35-m1-p1",
+      "width": 7,
+      "height": 11,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 202
+    },
+    {
+      "name": "7x11-edges-q61-m4-p2",
+      "width": 7,
+      "height": 11,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 202
+    },
+    {
+      "name": "7x11-diagonal-q81-m5-p3",
+      "width": 7,
+      "height": 11,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 125
+    },
+    {
+      "name": "7x11-noise-q98-m6-p0",
+      "width": 7,
+      "height": 11,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 125
+    },
+    {
+      "name": "16x16-solid-q9-m0-p0",
+      "width": 16,
+      "height": 16,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 384
+    },
+    {
+      "name": "16x16-gradient-q35-m1-p1",
+      "width": 16,
+      "height": 16,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 640
+    },
+    {
+      "name": "16x16-edges-q61-m4-p2",
+      "width": 16,
+      "height": 16,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 640
+    },
+    {
+      "name": "16x16-diagonal-q81-m5-p3",
+      "width": 16,
+      "height": 16,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 384
+    },
+    {
+      "name": "16x16-noise-q98-m6-p0",
+      "width": 16,
+      "height": 16,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 384
+    },
+    {
+      "name": "17x19-solid-q9-m0-p0",
+      "width": 17,
+      "height": 19,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 503
+    },
+    {
+      "name": "17x19-gradient-q35-m1-p1",
+      "width": 17,
+      "height": 19,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 826
+    },
+    {
+      "name": "17x19-edges-q61-m4-p2",
+      "width": 17,
+      "height": 19,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 826
+    },
+    {
+      "name": "17x19-diagonal-q81-m5-p3",
+      "width": 17,
+      "height": 19,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 503
+    },
+    {
+      "name": "17x19-noise-q98-m6-p0",
+      "width": 17,
+      "height": 19,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 503
+    },
+    {
+      "name": "48x31-solid-q9-m0-p0",
+      "width": 48,
+      "height": 31,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 2256
+    },
+    {
+      "name": "48x31-gradient-q35-m1-p1",
+      "width": 48,
+      "height": 31,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 3744
+    },
+    {
+      "name": "48x31-edges-q61-m4-p2",
+      "width": 48,
+      "height": 31,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 3744
+    },
+    {
+      "name": "48x31-diagonal-q81-m5-p3",
+      "width": 48,
+      "height": 31,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 2256
+    },
+    {
+      "name": "48x31-noise-q98-m6-p0",
+      "width": 48,
+      "height": 31,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 2256
+    },
+    {
+      "name": "79x65-solid-q9-m0-p0",
+      "width": 79,
+      "height": 65,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 7775
+    },
+    {
+      "name": "79x65-gradient-q35-m1-p1",
+      "width": 79,
+      "height": 65,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 12910
+    },
+    {
+      "name": "79x65-edges-q61-m4-p2",
+      "width": 79,
+      "height": 65,
+      "pixel_format": "yuva420p",
+      "raw_bytes": 12910
+    },
+    {
+      "name": "79x65-diagonal-q81-m5-p3",
+      "width": 79,
+      "height": 65,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 7775
+    },
+    {
+      "name": "79x65-noise-q98-m6-p0",
+      "width": 79,
+      "height": 65,
+      "pixel_format": "yuv420p",
+      "raw_bytes": 7775
+    }
+  ],
+  "refused": [
+    "truncated-frame-tag",
+    "invalid-version",
+    "bad-key-signature",
+    "zero-width",
+    "control-outside",
+    "control-truncation",
+    "last-token-truncated"
+  ],
+  "raw_pixels_bytes": 70592
+}

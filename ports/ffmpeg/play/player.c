@@ -215,7 +215,15 @@ int main(int argc, char **argv) {
         if (!strcmp(s,"-h") || !strcmp(s,"-help") || !strcmp(s,"--help")) { show_usage(stdout);return 0; }
         if (!strcmp(s,"-version")) {
             SDL_version v;SDL_GetVersion(&v);
-            printf("vive-ffplay (SDL %u.%u.%u)\n",v.major,v.minor,v.patch);return 0;
+            const char *mode=
+#ifdef VIVE_PLAY_CHECKED_COLOR
+                "checked planar RGB";
+#elif defined(VIVE_PLAY_VIDEO)
+                "native libswscale fallback";
+#else
+                "audio only";
+#endif
+            printf("vive-ffplay (SDL %u.%u.%u; %s)\n",v.major,v.minor,v.patch,mode);return 0;
         }
         if (!strcmp(s,"-nodisp")) o.nodisp=true;
         else if (!strcmp(s,"-autoexit")) o.autoexit=true;
@@ -247,6 +255,8 @@ int main(int argc, char **argv) {
     struct PlaySource source={0};int status=1;
     SDL_Window *window=NULL;
     SDL_SetMainReady();
+    /* The standalone player owns SDL's process-wide D-Bus connection. */
+    SDL_SetHintWithPriority(SDL_HINT_SHUTDOWN_DBUS_ON_QUIT,"1",SDL_HINT_DEFAULT);
     struct sigaction act={0};act.sa_handler=interrupt;sigemptyset(&act.sa_mask);
     sigaction(SIGINT,&act,NULL);sigaction(SIGTERM,&act,NULL);
 #ifdef VIVE_PLAY_VIDEO

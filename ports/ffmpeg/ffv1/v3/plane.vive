@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import rac.vive
+import ../rows/range.vive
+
+# Rice begins each context at {error_sum=4, drift=0, bias=0, count=1}.
+# Range contexts instead copy the particular table's initial probabilities.
+proc ffv3_reset in bank:mutbytes initial:bytes coder:word contexts:word used?:word ok = used err =
+  locals i:word size:word state:word
+  eq coder 0 -> rice arithmetic
+rice:
+  shl size contexts 3
+  set i 0
+rice_loop:
+  eq i size -> done rice_context
+rice_context:
+  bytes.write bank i u64le 0x0100000000000004 ?
+  add i i 8
+  jump rice_loop
+arithmetic:
+  shl size contexts 5
+  set i 0
+range_loop:
+  eq i size -> done copy
+copy:
+  bytes.read state initial i u64le ?
+  bytes.write bank i u64le state ?
+  add i i 8
+  jump range_loop
+done:
+  set used size
+  return ok
+end
+
+# Both directions traverse columns in the same order. For decode, row[x]
+# still contains the second previous line until this column is reconstructed.
+private proc ffv3_range_row in src:bytes dst:mutbytes rc:mutbytes table:bytes q:bytes bank:mutbytes row:mutbytes top:bytes older:bytes w:word bits:word write:word ok = err =
+  locals x:word at:word left:word lt:word t:word rt:word ll:word tt:word pred?:word ctx?:word sign?:word diff?:word val?:word base:word big:word signed:word
+  set x 0
+  set big 0
+  set signed 1
+loop:
+  eq x w -> done pixel
+pixel:
+  shl at x 1
+  bytes.read ll row at u16le ?
+  bytes.read lt top at u16le ?
+  bytes.read tt older at u16le ?
+  add at at 2
+  bytes.read left row at u16le ?
+  bytes.read t top at u16le ?
+  add at at 2
+  bytes.read rt top at u16le ?
+  sext left left 16
+  sext lt lt 16
+  sext t t 16
+  sext rt rt 16
+  sext ll ll 16
+  sext tt tt 16
+  call ffv1_range_predict q big left lt t rt ll tt pred ctx sign ?
+  shl base ctx 5
+  eq write 0 -> decode encode
+decode:
+  call ffv3_get_symbol src rc table bank base signed diff ?
+  call ffv1_range_restore diff pred sign bits val ?
+  bytes.write row at u16le val ?
+  jump advance
+encode:
+  bytes.read val row at u16le ?
+  call ffv1_range_difference val pred sign bits diff ?
+  call ffv3_put_symbol dst rc table bank base diff signed ?
+advance:
+  drop val
+  drop diff
+  drop pred
+  drop sign
+  drop ctx
+  add x x 1
+  jump loop
+done:
+  return ok
+end
+
+# Input and reconstructed planar samples live in caller-owned, little-endian
+# planes. start is the first byte in this slice; stride spans the whole picture.
+proc ffv3_plane in src:bytes dst:mutbytes rc:mutbytes table:bytes q:bytes bank:mutbytes image:mutbytes row:mutbytes top:mutbytes older:mutbytes w:word h:word start:word stride:word bits:word coder:word write:word pos:word stop:word end?:word ok = end err =
+  locals x:word y:word at:word off:word step:word val:word prev:word n:word zero:word size:word cell:word big:word run:word last?:word next?:word syms?:word max:word origin:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x7fffffff ?
+  le h 0x7fffffff ?
+  eq bits 8 -> byte ten
+ten:
+  le 9 bits ?
+  le bits 16 ?
+  set step 2
+  jump setup
+byte:
+  set step 1
+setup:
+  set max 1
+  shl max max bits
+  set zero 0
+  set origin 0
+  set cell 2
+  set big 0
+  set run 0
+  set y 0
+  shl size w 1
+  call ffv3_fill older origin size zero ?
+  add size size 4
+  call ffv3_fill row origin size zero ?
+  call ffv3_fill top origin size zero ?
+  mul size w step
+  le size stride ?
+  sub n h 1
+  mul n n stride
+  add n n size
+  bytes.len size image
+  le start size ?
+  sub size size start
+  le n size ?
+line:
+  eq y h -> done edges
+edges:
+  bytes.read val top 2 u16le ?
+  bytes.write row 2 u16le val ?
+  shl off w 1
+  bytes.read val top off u16le ?
+  add off off 2
+  bytes.write top off u16le val ?
+  eq write 0 -> entropy input
+input:
+  set x 0
+  set at start
+load:
+  eq x w -> entropy sample
+sample:
+  eq step 1 -> load8 load16
+load8:
+  bytes.load val image at ?
+  jump fill
+load16:
+  bytes.read val image at u16le ?
+  lt val max ?
+fill:
+  shl off x 1
+  add off off 4
+  bytes.write row off u16le val ?
+  add at at step
+  add x x 1
+  jump load
+entropy:
+  eq coder 0 -> rice arithmetic
+arithmetic:
+  call ffv3_range_row src dst rc table q bank row top older w bits write ?
+  jump store
+rice:
+  eq write 0 -> rice_get rice_put
+rice_get:
+  call ffv1_line_get row top q bank src w cell big bits pos stop run last next syms ?
+  jump cursor
+rice_put:
+  call ffv1_line_put row top older q bank dst w cell big bits pos run last next syms ?
+cursor:
+  set pos last
+  set run next
+  drop last
+  drop next
+  drop syms
+store:
+  set x 0
+  set at start
+  bytes.read val row 2 u16le ?
+  bytes.write top 0 u16le val ?
+roll:
+  eq x w -> advance pair
+pair:
+  shl off x 1
+  add off off 2
+  bytes.read prev top off u16le ?
+  add off off 2
+  bytes.read val row off u16le ?
+  bytes.write row off u16le prev ?
+  sub off off 2
+  bytes.write top off u16le val ?
+  sub off off 2
+  bytes.write older off u16le prev ?
+  eq write 1 -> next_pixel pack
+pack:
+  eq step 1 -> pack8 pack16
+pack8:
+  bytes.store image at val ?
+  jump next_pixel
+pack16:
+  bytes.write image at u16le val ?
+next_pixel:
+  add at at step
+  add x x 1
+  jump roll
+advance:
+  add start start stride
+  add y y 1
+  jump line
+done:
+  set end pos
+  return ok
+end

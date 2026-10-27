@@ -4,8 +4,9 @@ The checked image converter supports 17 same-size conversions between RGBA and
 `monow`, `monob`, `gray`, `gray16be`, `rgb24`, `rgb48be`, `rgba`, `ya8`
 and `ya16be`. It implements FFmpeg 8.1.1's default treatment of untagged
 packed pixels. The profile accepts positive forward row strides and full
-frames. Resizing, planar formats, tagged color spaces, custom range or dither
-settings and negative strides are outside this profile. [Public ABI](image.h)
+frames. The separate geometry and planar exports handle packed resizing and
+planar YUV/RGB conversion with matrix, range, chroma-siting and signed-plane
+memory layout. [Packed ABI](image.h) · [Geometry](geometry.md) · [Planar conversion](planar.md)
 
 `vive_sws_row_bytes` returns the active row length. `vive_sws_image` requires
 disjoint source and destination buffers and checks both complete extents before
