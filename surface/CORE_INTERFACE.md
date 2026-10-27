@@ -145,3 +145,15 @@ Core remains the final admission authority for every generated procedure. The qu
 The first adapter is query-only. The [independent query replay](tests/interfaces/README.md) covers the existing cursor library and a separate module-private resource, including hidden leaves, consuming error exits, retained refusals and declared loans. Invalid Core programs fail before any usable contract is returned. A postimplementation record-wrapper witness confirms that `resource: false` does not imply disposability. The following source-import/cleanup slice needs its own full-flow tests; a passing query test is not a working `using` implementation.
 
 The [synchronous exit control](tests/resources/README.md#early-returns-and-modeled-traps) already separates early returns, ordinary errors and modeled domain traps. It uses a provider-owned representation and observes native close events independently of the result. The first cleanup policy admits one owner and a consuming finalizer. A modeled trap finalizes once and stays a trap with caller outputs untouched, even if closing reports an error; the provider trace records that error. Actual machine faults, suspension/cancellation, nested dependency ordering and arbitrary resource families remain separate work.
+
+### Experimental checked word-library calls
+
+S-LIBRARY-001 uses private bodyless scalar Result declarations and one
+`--core-library` to bind public Core procedures. Exact input names identify
+ordered Core actuals; arguments are copied under Surface value semantics.
+Unambiguous ordinary-exit output slots become guarded Result payloads. Both
+strategies pass the [independent bridge corpus](tests/libraries/README.md).
+Generated relative imports retain source privacy and foreign authority; final
+Core admission/export remain required. The query is not an immutable dependency
+snapshot. Core Fault bypasses ordinary error mapping. General resource payloads,
+cleanup and standalone System imports remain outside this bridge.

@@ -36,6 +36,8 @@ Callable exports support `Ok`/`Err` returns with scalar payloads through `Result
 
 Inspect an existing checked Core library with `./surface/vive core-api FILE --lake /path/to/pinned/lake`. Add `--within` for the entry module's lexical view. This preserves Core's visibility, typed formals, both ordinary-exit occupancies and returned-loan sources; it does not add Surface imports or cleanup. See the [query guide](tests/interfaces/README.md).
 
+The experimental `--core-library FILE` bridge binds private bodyless `Result` declarations to checked public Core word procedures. It keeps explicit Surface domains, copies input values and checks both output domains. Use `emit-core-export` with `--output`; general module linking and resource arguments remain pending. See the [library guide](tests/libraries/README.md).
+
 | Document | Purpose |
 | --- | --- |
 | [Language specification](spec/SPEC.md) | Candidate grammar, full rule reference and shared Core compatibility contracts |

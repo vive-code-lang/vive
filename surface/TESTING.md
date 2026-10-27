@@ -66,3 +66,12 @@ The [tagged-outcome control](tests/outcomes/README.md) checks the prerequisite b
 The [result corpora](tests/results/README.md) separately test generated Surface `Result[A,B]` returns. Run `replay.py` with Core’s pinned Lake and a C compiler: the default constructor suite has 131 independent inputs, `--suite forwarded` has 167 for direct helper forwarding, and `--suite matched` has 225 for exhaustive direct-call matching plus 16 standalone scalar cases. `--suite locals` adds 225 independently frozen composition inputs, 16 standalone cases and copy/snapshot/zero-error mutation controls. Both callable strategies must pass reference/O0/O2/sanitized, plus wrong-tag and source-edit controls; standalone matching must pass reference/O0/O2. The [propagation corpus](tests/propagation/README.md) adds 337 exact-error `?` cases under both strategies and 24 standalone clients, with independent order/trap/error-zero expectations. General resource cleanup remains pending.
 
 The [combined cleanup control](tests/resources/README.md#operation-and-cleanup-errors) runs the eight frozen operation/finalizer cases through a checked Core provider model and native builds. It must preserve both error payloads, ordinary error value zero, modeled event order and one finalization. It also rejects abandonment/retry and detects admitted payload/count mutations. Keep this hand-authored control separate from the actual-file resource replay and future generated Surface cleanup.
+
+The [checked-library corpus](tests/libraries/README.md) covers 176 independently
+frozen inputs under inline/shared lowering, actual Core admission, reference and
+native O0/O2/sanitizer profiles. It checks named argument placement, isolated
+input mutation, shared payload slots and both returned-domain guards. Nine
+prototype rejections and three provider/order controls accompany it. Later
+literal holdouts distinguish Core Fault from ordinary error, exercise private
+helper collisions and Bool contracts, and refuse ungranted foreign execution.
+Those later cases do not become preimplementation evidence.
