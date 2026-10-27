@@ -3,17 +3,9 @@ import Vive.SystemViewCheck
 
 namespace Vive.System
 
-inductive Kind where | vacant | word | owner
-  deriving DecidableEq, Repr
-
 abbrev Ctx := List Kind
 abbrev State := List Row
 abbrev Cut := Nat
-
-def Val.kind : Val → Kind
-  | .vacant => .vacant
-  | .word _ => .word
-  | .owner .. => .owner
 
 def shape (x : State) : Ctx := x.map (Val.kind ∘ Row.val)
 def banks (x : State) := x.map Row.bank

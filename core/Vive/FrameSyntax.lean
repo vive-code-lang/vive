@@ -1,27 +1,11 @@
 import Vive.FrameCalls
-import Vive.SourceSlots
+import Vive.Frontend.Frames
 
 /-! Library storage descriptions exist only while elaborating source. The
     machine still sees the same word/owner/vacant slots and checked cuts. -/
 namespace Vive.FrameSyntax
 
-abbrev Result := Except String
-
 open SourceSlots (Field)
-
-structure Frame where
-  name : String
-  origin : String
-  fields : List Field
-  exposed : List String := []
-  states : List (String × List String) := []
-  deriving Inhabited, Repr
-
-def declare (origin name : String) (spec : List String) : Result Frame := do
-  let fields ← spec.mapM SourceSlots.parse
-  if fields.isEmpty then throw "a frame needs at least one field"
-  unless (fields.map Field.name).Nodup do throw s!"duplicate field in frame {name}"
-  return ⟨← SourceSlots.identifier name, origin, fields, [], []⟩
 
 /-- Physical slots always occur in their declared order, irrespective of how a
     state spells its live fields. -/
@@ -74,24 +58,6 @@ def Frame.checkLayouts (f : Frame) : Result Unit :=
 theorem Frame.checkLayouts_ok_iff (f : Frame) : f.checkLayouts = .ok () ↔
     (f.states.map fun s => f.layout s.2).Nodup := by
   simp [Frame.checkLayouts, checkStateLayouts_ok_iff, List.map_map, Function.comp_def]
-
-def clause (f : Frame) (words : List String) : Result Frame := do
-  let members := fun (xs : List String) => do
-    unless xs.Nodup && xs.all (fun n => f.fields.any (·.name == n)) do
-      throw s!"unknown or repeated field in frame {f.name}"
-  match words with
-  | "expose" :: names =>
-    let exposed := f.exposed ++ names
-    members exposed
-    unless exposed.all (fun n => f.fields.any (fun s => s.name == n && s.kind == .word)) do
-      throw "only word fields can be exposed as arguments"
-    return {f with exposed}
-  | "state" :: name :: names =>
-    discard <| SourceSlots.identifier name
-    members names
-    if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
-    return {f with states := (name, names) :: f.states}
-  | _ => throw "expected 'expose <fields>', 'state <name> <live fields>' or 'end'"
 
 private structure Use where
   frame : Frame
