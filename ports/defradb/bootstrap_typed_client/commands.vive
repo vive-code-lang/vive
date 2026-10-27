@@ -256,7 +256,7 @@ end
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-proc apply_command_with_query_schema in collection:TypedCollection schema:word query_schema:word body:bytes scratch:mutbytes out:mutbytes size?:word next_schema?:word ok = size next_schema err =
+proc apply_command in collection:TypedCollection schema:word body:bytes scratch:mutbytes out:mutbytes size?:word next_schema?:word ok = size next_schema err =
   locals version:word op:word selector:word slot:word n:word code:word view:ref<TypedCollection>
   set next_schema schema
   bytes.len n body
@@ -286,7 +286,7 @@ batch:
   jump mutation
 query:
   ref.local view collection
-  call apply_query_with_schema view query_schema body selector out code size else drop_view
+  call apply_query_with_schema view schema body selector out code size else drop_view
   drop view
   jump reply
 write:
@@ -329,12 +329,4 @@ release_size:
 failed:
   drop next_schema
   return err
-end
-
-# Unscoped v1 inputs retain the original operand-led query behavior.
-proc apply_command in collection:TypedCollection schema:word body:bytes scratch:mutbytes out:mutbytes size?:word next_schema?:word ok = size next_schema err =
-  locals open:word
-  set open 0
-  call apply_command_with_query_schema collection schema open body scratch out size next_schema ?
-  return ok
 end

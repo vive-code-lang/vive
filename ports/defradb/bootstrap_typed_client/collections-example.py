@@ -32,8 +32,10 @@ with tempfile.TemporaryDirectory() as directory:
     number = b'\x01' + (-7).to_bytes(8, 'big', signed=True)
     flag = b'\x02\x00'
     ok = frame(b'\x00\x00')
-    assert run(exe, store, bytes([1, 9, 1]), schema(1), scoped(1, schema(2)),
-               insert(number), scoped(1, insert(flag))) == ok * 5
+    assert run(exe, store, bytes([1, 9, 1]), schema(1), scoped(1, schema(2))) == ok * 3
+    integer_on_flag = bytes([1, 5, 0, 0, 0, 1, 1, 1]) + number
+    assert run(exe, store, integer_on_flag, scoped(0, integer_on_flag)) == frame(b'\x00\x0b') * 2
+    assert run(exe, store, insert(number), scoped(1, insert(flag))) == ok * 2
     get = bytes([1, 2, 0, 0])
     assert run(exe, store, get, scoped(1, get)) == frame(b'\x00\x00' + number) + frame(b'\x00\x00' + flag)
     print('Row 0 field 0 reopened as -7 in scope 0 and false in scope 1.')

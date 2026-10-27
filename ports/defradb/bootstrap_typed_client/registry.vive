@@ -64,8 +64,8 @@ private proc status_reply in out:mutbytes code:word size?:word ok = size err =
   return ok
 end
 
-private proc apply_to in registry:TypedRegistry scope:word scoped:word body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-  locals entries:slots<CollectionEntry> entry:CollectionEntry data:TypedCollection schema:word query_layout:word next_schema:word code:word
+private proc apply_to in registry:TypedRegistry scope:word body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals entries:slots<CollectionEntry> entry:CollectionEntry data:TypedCollection schema:word next_schema:word code:word
   bytes.load effective body 1 -> select unknown
 unknown:
   set effective 0
@@ -73,12 +73,7 @@ select:
   unpack registry entries
   slots.take entries scope entry else missing
   unpack entry schema data
-  eq scoped 0 -> unscoped explicit
-unscoped:
   call apply_command data schema body scratch out size next_schema -> applied failed
-explicit:
-  set query_layout schema
-  call apply_command_with_query_schema data schema query_layout body scratch out size next_schema -> applied failed
 applied:
   call restore entries scope next_schema data registry else invalid
   return ok
@@ -99,8 +94,7 @@ end
 
 # Return the selected inner opcode for journal settlement. The host retains the full envelope.
 proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-  locals n:word version:word op:word scope:word zero:word inner:word code:word
-  set zero 0
+  locals n:word version:word op:word scope:word inner:word code:word
   bytes.len n body
   le 3 n else implicit
   bytes.load version body 0 else implicit
@@ -111,12 +105,12 @@ check_scoped:
   eq op 10 -> scoped implicit
 implicit:
   set scope 0
-  call apply_to registry scope zero body scratch out size effective ?
+  call apply_to registry scope body scratch out size effective ?
   return ok
 scoped:
   bytes.load scope body 2 ?
   sub inner n 3
-  call apply_to registry scope op body[3,inner] scratch out size effective ?
+  call apply_to registry scope body[3,inner] scratch out size effective ?
   return ok
 create:
   eq n 3 else malformed

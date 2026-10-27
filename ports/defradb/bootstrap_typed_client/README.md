@@ -51,7 +51,7 @@ Scope 0 exists at startup and receives ordinary v1 requests. Scope 1 starts abse
 
 To address either scope explicitly, send `01 0a SCOPE` followed by the complete inherited request body without an inner length prefix. For example, `01 0a 01 01 02 00 00` gets field 0 of row 0 in scope 1. The outer one-byte length includes all three prefix bytes. The reply uses the same format as the inner command. Missing scopes return reason 15. An inner batch belongs to one scope and only accepts data mutations. It cannot create or select further collections.
 
-A scoped equality query checks its non-null operand against the addressed collection's declared slot kind before scanning. A mismatch returns reason 11 even when that collection has no rows. A null operand is permitted for every declared kind. Ordinary unscoped v1 queries retain their original operand-led behavior. Run the [two-collection example](collections-example.py) with the executable to read the same row and field handles as different types after reopening.
+An equality query checks its non-null operand against the addressed collection's declared slot kind before scanning. A mismatch returns reason 11 even when the collection has no rows. A null operand is permitted for every declared kind. Both ways of addressing collection 0 use its declaration. A collection without a declaration uses the kind supplied in the query. Run the [two-collection example](collections-example.py) to read the same row and field handles as different types after reopening.
 
 ## Declare nullable scalar fields
 
