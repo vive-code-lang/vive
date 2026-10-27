@@ -101,10 +101,13 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+  let (anchor, tokens) ← match r.fields with
+    | "anchored" :: root :: fields => do pure (some (← resolve r.params root), fields)
+    | tokens => pure (none, tokens)
   let mut fields := #[]
   let mut readable := #[]
   let mut markers : List String := []
-  for token in r.fields do
+  for token in tokens do
     if token == "read" || token == "order" then
       if markers.contains token then throw s!"'{token}' must precede a field"
       markers := token :: markers
@@ -119,7 +122,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
-           readableFields := readable.toList }
+           readableFields := readable.toList, anchor }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then
