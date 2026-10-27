@@ -139,14 +139,6 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
     return width < n || y + tail - x < width;
 }
 
-/* Clang can leave thin copy wrappers out of line even when their checked
-   lengths and disjoint ranges are already known in the caller. */
-#if defined(__clang__) && defined(__x86_64__)
-#define VV_COPY_INLINE static inline __attribute__((always_inline))
-#else
-#define VV_COPY_INLINE static inline
-#endif
-
 /* The source and destination have disjoint live ranges. Two end copies cover
    small lengths without reading or writing beyond either view. */
 static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {

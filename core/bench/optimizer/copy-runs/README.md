@@ -1,6 +1,8 @@
 # Contiguous copies in ordinary checked programs
 
-The native compiler recognizes two ways to copy bytes. A checked loop can load and store a field, advance its cursor and finish the remaining bytes one at a time. A forward byte map can call a mapper whose checked entry returns its arguments unchanged. Both forms occur in existing programs. Neither needs a special procedure name or an unsafe source annotation.
+The default compiler accelerates forward `u8` identity maps inside their checked loop headers. It no longer replaces a complete copy procedure with an entry-level fast return: ordinary copy procedures retain their source control flow and failure/continuation behavior. The loop recognizer, proofs and measurements below are retained as historical experimental evidence. Their whole-procedure fast path is not enabled in the current compiler, and the recorded copy-loop timings do not describe the current default. The functional reproduction checks still exercise complete buffers, status and output words without requiring that withdrawn lowering.
+
+The experimental compiler measured below recognized two ways to copy bytes. A checked loop can load and store a field, advance its cursor and finish the remaining bytes one at a time. A forward byte map can call a mapper whose checked entry returns its arguments unchanged. Both forms occur in existing programs. Neither needs a special procedure name or an unsafe source annotation.
 
 ## Which bytes may change
 
@@ -12,7 +14,7 @@ The generated fast path checks the complete views for overlap. Internal overlapp
 
 The Lean proofs cover how each field is loaded and stored, including all byte orders, exact prefix length and status, and the final byte memory for backed views with disjoint extents. The views may occupy disjoint slices of the same backing region. The matcher supplies an actual pair of checked instruction sites and a reference-machine read/store result for each recognized field. A separate result covers the identity mapper returning through its saved continuation. The proof boundary is the checked field and schedule. Complete execution through every control-flow and C ABI transition is exercised by the differential checks below. [Field semantics](../../../Vive/Values/CopyBytes.lean) · [Memory](../../../Vive/Values/CopyMemory.lean) · [Loop recognition](../../../Vive/Values/CopyRuns.lean) · [Map recognition](../../../Vive/Values/IdentityMap.lean)
 
-## Native performance
+## Historical native performance
 
 The parent is `2165fc42a65a08314089f25193babc3aa90a4120`, which already removes redundant input bounds checks. The private helper comes from the actual PNG encoder and uses wide fields and a byte tail. Each toolchain uses the same C ABI, workloads, observable result and three linked entry placements. The controls implement the same partial-write refusal behavior. The C and C++ drivers use Clang 18.1.3 or GCC 13.3 at `-O3 -march=x86-64-v3`. The safe Rust control uses rustc 1.95.0 with the same ISA target. The 48 balanced groups per size and placement ran on CPU 94. Cells below are ranges of median ns/call across placements.
 
@@ -27,7 +29,7 @@ The optimized helper beat scalar Vive and Rust in all 24 size/placement cells by
 
 Across eight cases, 18 counterbalanced pairs per case gave geometric means of 0.9997 for Vive emission, 1.0328 for downstream Clang and 1.0388 for downstream GCC wall time. GCC compilation of the private copy rose by 26.7%. The source, C output and compiler phases were timed independently. All compiler children ran on CPU 94. Other agents reported short static-inspection commands eligible for this CPU during the interval. Their actual residency is unknown. [Compiler cells](compiler-cells.tsv)
 
-## Applications
+## Historical application measurements
 
 The independently built FFmpeg audio FIFO uses an ordinary byte map. On the corrected application revision `b2d49672e94e50b778f1a06b6311d41170b6e8c0`, a 1,024-sample packed write/read exchange went from 2,807 ns to 107 ns and a planar exchange from 5,635 ns to 213 ns. Stock remained faster by factors of 1.09 and 1.12. In complete FFmpeg CLI runs the optimized/stock paired ratios were 1.000 [0.994, 1.018] for packed and 1.002 [0.992, 1.016] for planar. The scalar build took 42.22 ms in the packed case versus 50.68 ms for the optimized build. The final compiler regenerated every tested C file and GCC object, eight at the original FIFO revision and nine at the corrected revision. [Independent queue and CLI medians](fifo-cells.tsv)
 

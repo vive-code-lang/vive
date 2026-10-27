@@ -107,8 +107,6 @@ def native(core, source, profiles, fixtures, cc, work):
         file=work/(name+'.c')
         with file.open('w') as out:
             subprocess.run([core/'.lake/build/bin/nativeC','export',source,name,'vive_'+name],stdout=out,check=True)
-        admitted = 'vv_copy_disjoint(' in file.read_text()
-        assert admitted == (name.startswith('copy_')), (name,admitted)
         units.append(file)
     lib=work/'copies.so'
     subprocess.run([cc,'-std=c11','-O3','-fPIC','-shared','-I',core/'runtime',*units,'-o',lib],check=True)
