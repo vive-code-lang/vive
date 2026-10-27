@@ -1,0 +1,14 @@
+{
+  "status": "later-independent-holdouts",
+  "note": "Added after initial implementation; not part of the original thirteen-case freeze.",
+  "cases": [
+    {"id":"invalid-input-before-open","profile":"narrow","flow":"early-ok","value":8,"open":{"ok":null},"read":{"ok":0},"close":{"ok":null},"expected":{"status":"trap","output_unchanged":true,"events":[],"finalizations":0,"live":0}},
+    {"id":"invalid-acquisition-error","profile":"narrow","flow":"early-ok","value":0,"open":{"err":8},"read":{"ok":0},"close":{"ok":null},"expected":{"status":"trap","output_unchanged":true,"events":["open:err:8"],"finalizations":0,"live":0}},
+    {"id":"invalid-read-value","profile":"narrow","flow":"read-then-guard","value":0,"open":{"ok":null},"read":{"ok":8},"close":{"ok":null},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:ok:8","close:ok"],"finalizations":1,"live":0}},
+    {"id":"invalid-read-error","profile":"narrow","flow":"read-then-guard","value":0,"open":{"ok":null},"read":{"err":8},"close":{"ok":null},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:err:8","close:ok"],"finalizations":1,"live":0}},
+    {"id":"invalid-finalizer-error","profile":"narrow","flow":"early-ok","value":0,"open":{"ok":null},"read":{"ok":0},"close":{"err":8},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","close:err:8"],"finalizations":1,"live":0}},
+    {"id":"trap-discards-invalid-finalizer-error","profile":"narrow","flow":"read-then-guard","value":0,"open":{"ok":null},"read":{"ok":7},"close":{"err":8},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:ok:7","close:err:8"],"finalizations":1,"live":0}},
+    {"id":"shared-helper-trap","profile":"helper","flow":"read-then-guard","value":0,"open":{"ok":null},"read":{"ok":7},"close":{"err":0},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","read:ok:7","close:err:0"],"finalizations":1,"live":0}},
+    {"id":"later-close-argument-trap","profile":"argument","flow":"early-ok","value":7,"open":{"ok":null},"read":{"ok":0},"close":{"err":0},"expected":{"status":"trap","output_unchanged":true,"events":["open:ok","close:err:0"],"finalizations":1,"live":0}}
+  ]
+}
