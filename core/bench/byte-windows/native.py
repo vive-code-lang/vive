@@ -44,6 +44,8 @@ def main():
         source = src.read_text(); invalid = tmp/'invalid.vive'
         for text, reason in [
             (UNSAFE, 'window preflight and call refusal'),
+            ((HERE/'split-at.vive').read_text().replace('buf[width,width] width ?', 'buf[0,width] width ?', 1),
+             'cannot prove buf[0,width] and buf[0,width] disjoint'),
             *((source.replace('call lengths src[a,n] dst[b,m]', 'call lengths ' + views), 'duplicate slot in call')
               for views in ('dst[0,2] dst[1,1]', 'dst[a,2] dst[3,2]', 'dst dst[3,2]',
                             'dst[18446744073709551615,2] dst[18446744073709551614,2]')),

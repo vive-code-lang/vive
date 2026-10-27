@@ -1,0 +1,51 @@
+import storage
+
+# Direct single-view control accepted by the parent compiler.
+proc av_backptr in buf:mutbytes back:word count:word written?:word ok = written err =
+  locals size:word room:word from:word to:word left:word octet:word
+  eq back 0 -> empty extent
+extent:
+  bytes.len size buf
+  le back size ?
+  sub room size back
+  le count room ?
+  set from 0
+  set to back
+  set left count
+loop:
+  eq left 0 -> done byte
+byte:
+  bytes.load octet buf from ?
+  bytes.store buf to octet ?
+  add from from 1
+  add to to 1
+  sub left left 1
+  jump loop
+done:
+  set written count
+  return ok
+empty:
+  set written 0
+  return ok
+end
+
+proc swap_adjacent in buf:mutbytes width:word exchanged?:word ok = exchanged err =
+  locals size:word room:word i:word j:word a:word b:word
+  bytes.len size buf
+  le width size ?
+  sub room size width
+  le width room ?
+  set i 0
+loop:
+  lt i width else done
+  add j width i
+  bytes.load a buf i ?
+  bytes.load b buf j ?
+  bytes.store buf i b ?
+  bytes.store buf j a ?
+  add i i 1
+  jump loop
+done:
+  set exchanged width
+  return ok
+end

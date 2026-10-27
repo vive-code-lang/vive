@@ -1,8 +1,9 @@
 import Vive.Values.ByteCalls
+import Vive.Values.Run
 import Vive.Values.Span
 
 namespace Vive.Values.ByteRanges.Window
-open Vive.Memory
+open Vive.Memory Reference
 
 /-- No physical address calculation is needed for an empty child. -/
 def child (p : View) (off n : UInt64) (m : Mode) : View :=
@@ -77,21 +78,59 @@ private theorem child_start {p : View} (valid : p.fits) {off n : UInt64}
   have address : p.base.toNat + off.toNat < UInt64.size := by omega
   simp only [child, hn, if_false, UInt64.toNat_add, Nat.mod_eq_of_lt address]
 
+private theorem before_sound (known : windowBefore start count next = true)
+    (ra : readArg slots start = .ok a) (rn : readArg slots count = .ok n)
+    (rb : readArg slots next = .ok b) : a.toNat + n.toNat ≤ b.toNat := by
+  simp only [windowBefore, Bool.or_eq_true, decide_eq_true_eq] at known
+  rcases known with ⟨rfl, rfl⟩ | literal
+  · have ha : (0 : UInt64) = a := Except.ok.inj ra
+    have hn := Except.ok.inj (rn.symm.trans rb)
+    simp [← ha, hn]
+  · cases start <;> cases count <;> cases next <;>
+      simp_all [readArg, pure, Except.pure]
+
+/-- An omitted prefix preflight is implied by a retained guard on the same
+    actual. Both read their expressions in the untouched caller frame. -/
+theorem supplied_guard {w : CallWindow} {args : List Nat} {windows : List CallWindow}
+    (skip : w.needsBounds args windows = false) :
+    ∃ v ∈ windows, args[v.position]? = args[w.position]? ∧ v.needsBounds args windows = true ∧
+      ∀ {slots : Slots} {start n atPos cap : UInt64},
+        readArg slots w.start = .ok start → readArg slots w.count = .ok n →
+        readArg slots v.start = .ok atPos → atPos ≤ cap → start ≤ cap ∧ n ≤ cap - start := by
+  by_cases zero : w.start = .lit 0
+  · cases parent : args[w.position]? with
+    | none => simp [CallWindow.needsBounds, zero, parent] at skip
+    | some i =>
+      have found := List.any_eq_true.mp (show windows.any (fun v =>
+        args[v.position]? == some i && v.start == w.count && v.start != .lit 0) = true by
+        simpa [CallWindow.needsBounds, zero, parent] using skip)
+      obtain ⟨v, member, matching⟩ := found
+      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at matching
+      obtain ⟨⟨sameParent, sameStart⟩, nonzero⟩ := matching
+      refine ⟨v, member, sameParent, by simp [CallWindow.needsBounds, nonzero], ?_⟩
+      intro slots start n atPos cap rs rn rv bound
+      rw [zero] at rs
+      rw [sameStart, rn] at rv
+      have hs : (0 : UInt64) = start := Except.ok.inj rs
+      simpa [← hs, Except.ok.inj rv] using (show (0 : UInt64) ≤ cap ∧ atPos ≤ cap from ⟨by simp, bound⟩)
+  · simp [CallWindow.needsBounds, zero] at skip
+
 /-- Two positions admitted by the projected-call checker may simultaneously
     reborrow one parent. The descriptor bounds are the emitter's existing
     preflight conditions, checked before either callee can access the bytes. -/
 theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActual}
     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
-    (atA : a.window = some ⟨i, .lit ai, .lit an⟩) (atB : b.window = some ⟨j, .lit bi, .lit bn⟩)
+    (atA : a.window = some wa) (atB : b.window = some wb)
+    (ra : readArg slots wa.start = .ok ai) (rn : readArg slots wa.count = .ok an)
+    (rb : readArg slots wb.start = .ok bi) (rm : readArg slots wb.count = .ok bn)
     (fa : a.formal = byteTy x) (fb : b.formal = byteTy y) {p : View} (valid : p.fits)
     (ab : ai ≤ p.size ∧ an ≤ p.size - ai) (bb : bi ≤ p.size ∧ bn ≤ p.size - bi) :
     (child p ai an x).loan.compatible (child p bi bn y).loan := by
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
-  have policy : (x = .read ∧ y = .read) ∨
-      (an = 0 ∨ bn = 0 ∨ ai.toNat + an.toNat ≤ bi.toNat ∨ bi.toNat + bn.toNat ≤ ai.toNat) := by
+  have policy : (x = .read ∧ y = .read) ∨ windowsApart (some wa) (some wb) = true := by
     cases x <;> cases y <;>
       simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView, Ty.isScalar,
-        atA, atB, literalWindowsApart] at allowed ⊢ <;> assumption
+        atA, atB] at allowed ⊢ <;> assumption
   rcases policy with read | apart
   · exact Or.inr read
   apply Or.inl
@@ -105,10 +144,15 @@ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActu
     (child p ai an x).base.toNat + an.toNat ≤ (child p bi bn y).base.toNat ∨
     (child p bi bn y).base.toNat + bn.toNat ≤ (child p ai an x).base.toNat
   simp only [left, right]
-  rcases apart with zero | zero | order | order
-  · exact (za zero).elim
-  · exact (zb zero).elim
-  · exact Or.inr (Or.inr (Or.inr (Or.inl (by omega))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (by omega))))
+  simp only [windowsApart, Bool.or_eq_true, decide_eq_true_eq] at apart
+  rcases apart with ((zero | zero) | order) | order
+  · rw [zero] at rn
+    exact (za (Except.ok.inj rn).symm).elim
+  · rw [zero] at rm
+    exact (zb (Except.ok.inj rm).symm).elim
+  · have := before_sound order ra rn rb
+    omega
+  · have := before_sound order rb rm ra
+    omega
 
 end Vive.Values.ByteRanges.Window
