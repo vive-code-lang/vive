@@ -1,5 +1,6 @@
 import Vive.Values.Check
 import Lean.Data.Json
+import Vive.Values.Syntax
 
 /-! Caller-visible declarations of a checked source program. No native specialization,
     host layout or cleanup policy participates in this projection. -/

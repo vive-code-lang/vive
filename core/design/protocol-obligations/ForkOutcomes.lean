@@ -1,5 +1,6 @@
 import Vive.Language
 import Vive.Values.Check
+import Vive.Values.Syntax
 
 /-! Separate ordinary worker outcomes on the existing Core fork. The native
     prototype and admitted/rejected source controls are under `fork/`. -/
