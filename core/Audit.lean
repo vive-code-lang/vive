@@ -9,6 +9,7 @@ import Vive.Values.CursorClose
 import Vive.Values.CursorVacancy
 import Vive.Values.WindowReference
 import Vive.Values.RangeReference
+import Vive.Values.CallBounds
 import Vive.Values.RemainingBounds
 import Vive.Values.FixedByteBounds
 import Vive.Values.StoredWordBounds
