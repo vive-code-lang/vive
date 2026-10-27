@@ -1,6 +1,7 @@
 import PendingClose
 import Vive.Values.Check
 import Vive.Values.ForeignWords
+import Vive.Values.Syntax
 
 namespace PermissionStep
 open Vive.Values Vive.Values.Reference
