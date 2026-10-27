@@ -1,0 +1,12 @@
+combine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {
+    return match work {
+        Ok(value) => match first {
+            Ok(_) => match second { Ok(_) => Clean(value), Err(b) => SecondFailed(b) },
+            Err(a) => match second { Ok(_) => FirstFailed(a), Err(b) => Closers(a,b) }
+        },
+        Err(error) => match first {
+            Ok(_) => match second { Ok(_) => Work(error), Err(b) => WorkSecond(error,b) },
+            Err(a) => match second { Ok(_) => WorkFirst(error,a), Err(b) => All(error,a,b) }
+        }
+    };
+}

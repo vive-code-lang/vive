@@ -1,0 +1,5 @@
+policy combine(work,outer,inner) -> Report {
+    Clean(work.ok), Work(work.err), OuterFailed(outer.err), InnerFailed(inner.err),
+    WorkOuter(work.err,outer.err), WorkInner(work.err,inner.err),
+    Closers(outer.err,inner.err), All(work.err,outer.err,inner.err)
+}

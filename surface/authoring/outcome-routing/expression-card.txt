@@ -1,0 +1,8 @@
+Candidate: a match can produce a value. Evaluate its scrutinee once, then only
+the selected arm. Name every alternative exactly once. Each arm is an expression
+with the same exact nominal result contract; use explicit domain conversions.
+Bind payloads within that arm, or discard a payload with _. Separate arms with
+commas. Nested matches produce values too. A trap stops evaluation. This candidate
+does not allow owner-valued matches, guards, wildcard alternatives or implicit
+widening. Ordinary statement matches remain available for multi-statement arms.
+This form is not implemented yet.

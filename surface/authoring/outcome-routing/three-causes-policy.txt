@@ -1,0 +1,5 @@
+policy combine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {
+    Clean(work.ok), Work(work.err), FirstFailed(first.err), SecondFailed(second.err),
+    WorkFirst(work.err,first.err), WorkSecond(work.err,second.err),
+    Closers(first.err,second.err), All(work.err,first.err,second.err)
+}

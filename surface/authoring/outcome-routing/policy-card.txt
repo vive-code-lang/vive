@@ -1,0 +1,10 @@
+Candidate: policy declares a total function over up to three already-computed,
+copyable Results. Its result is an existing named sum. Each row constructs one
+alternative from role.ok or role.err projections. Its err roles define the exact
+failure subset; every unmentioned role must have succeeded. Cover every subset
+once. Include each failed role exactly once, and project ok only from successful
+roles. Names distinguish roles even when their types match. The sum declaration,
+not row order, sets output tags. Private input inference follows existing rules.
+Call the policy explicitly; it runs no operation and installs no cleanup. Owners,
+unknown roles, duplicate/missing subsets and wrong payload types are refused.
+This form is not implemented yet.
