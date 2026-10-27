@@ -34,8 +34,7 @@ def problemAt (loc : String) (r : Result α) : Result α :=
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
-  let vacant := name.endsWith "?"
-  let name ← identifier (if vacant then name.dropRight 1 else name)
+  let (name, vacant) ← SourceSlots.storageSlotName name
   let (spelling, loanFrom) ← match spelling.splitOn "@" with
     | [ty] => pure (ty, none)
     | [ty, src] => do pure (ty, some (← identifier src))

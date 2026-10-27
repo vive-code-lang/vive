@@ -104,7 +104,7 @@ def main():
     sign+=text(VOICE['readme_sign']['headline'][0],110,83,37,C['ink'],weight=700,max_width=500)
     sign+=text(VOICE['readme_sign']['headline'][1],110,126,40,C['ink'],weight=700,max_width=500)
     sign+=text(VOICE['readme_sign']['subline'],110,163,24,C['ink'],family='body',weight=550,max_width=490)
-    save('readme/humans-sign.svg',640,220,sign,'Humans: step away from the code. Your ideas are needed elsewhere.',[('brand/readme/humans-sign.png',640,220)],'A playful citrus-gold warning placard for Vive. Authored vector artwork and outlined lettering.')
+    save('readme/humans-sign.svg',640,220,sign,' '.join(VOICE['readme_sign']['headline'])+' '+VOICE['readme_sign']['subline'],[('brand/readme/humans-sign.png',640,220)],'A playful citrus-gold warning placard for Vive. Authored vector artwork and outlined lettering.')
     variants={'light':(C['ink'],C['red']),'dark':(C['white'],C['coral']),'mono-ink':(C['ink'],C['ink']),'mono-paper':(C['white'],C['white']),'brand':(C['red'],C['red'])}
     for variant,(ink,accent) in variants.items():
         for kind in ['mark','wordmark','horizontal','stacked']:

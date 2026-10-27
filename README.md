@@ -16,7 +16,7 @@ Vive pairs compact source with explicit contracts and compiler checks. You direc
   <a href="surface/PLAN.md">Roadmap</a>
 </p>
 
-<p align="center"><img src="assets/brand/readme/humans-sign.svg" alt="A playful sign: Humans, step away from the code. Your ideas are needed elsewhere." width="480"><br><sub>Our mascots don't read the code either. They're here for the jive.</sub></p>
+<p align="center"><img src="assets/brand/readme/humans-sign.svg" alt="A playful sign: Humans, step away from the code. Big ideas welcome. No semicolon experience required." width="480"><br><sub>Our mascots don't read the code either. They're here for the jive.</sub></p>
 
 ## Let your agent cook.
 
