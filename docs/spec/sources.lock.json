@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2b0de086525f0bc47712ed31982eecf8e249d5ee",
+  "reviewed_commit": "0f3a1722a27fe80e9c5897ac20e5e9ea4289b377",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -389,7 +389,37 @@
     },
     {
       "path": "core/Vive/Values/ScalarForwarding.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScopedRecords.lean"
+    },
+    {
+      "path": "core/std/vector_iter.vive"
+    },
+    {
+      "path": "core/std/btree.vive"
+    },
+    {
+      "path": "core/std/btree_set.vive"
+    },
+    {
+      "path": "core/std/borrowed-iteration.md"
+    },
+    {
+      "path": "core/design/checked-declarations.md"
+    },
+    {
+      "path": "core/bench/btree-bounds/Bounds.lean"
+    },
+    {
+      "path": "core/bench/btree-bounds/Range.lean"
+    },
+    {
+      "path": "core/bench/shared-iteration/Reference.lean"
+    },
+    {
+      "path": "core/bench/packed-bytes/WriteReference.lean"
     }
   ],
-  "review_reason": "Reviewed exact2b0de086 over publicdc277 and standalone46f1346d: all nine forwarding donor postimages and latest Surface bridge/checkpoint preserved. Read ScalarInputs closed formal discovery, Run plain-window preparation, ScalarForwarding actual-history value and occupancy preservation on both ordinary returns, retained WordInputs, and all four new Compaction/ResultRanges/ScalarForwarding modules plus intervening Syntax/Native selectors. Review129 paths retaining all125 prior entries and52 fixtures. Draft18/contract17 records additive Core admission; ABI, foreign grants and current Surface syntax/lowering remain unchanged. Owner qualification retains original exact-source scope; no new Sync runtime, Audit, timing or general native-refinement claim."
+  "review_reason": "Reviewed exact0f3a anchored/scalar/lookup/bounds composition: Check/IR/Syntax/ScopedRecords/Declarations/HostOwnedExport, all seven affected library diffs, remaining-byte plan/proof and owning-worker selection, plus declaration guides and four bounded model/reference files. Exact-view parent identity, both-exit occupancy, nullable nominal anchors, scoped formal sources and freestanding owning-export denial are distinct from ABI/provider/refinement obligations. Preserve129 prior entries/order and52 fixtures, add10 inspected paths and2 focused conformance rows. D19/C18 keeps D18 scalar forwarding and existing Surface bridge/checkpoint; no new broad Sync native, Audit or timing campaign."
 }
