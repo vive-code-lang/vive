@@ -1,3 +1,4 @@
+import Vive.Values.Compaction
 import Vive.Values.CursorBounds
 import Vive.Values.CursorVacancy
 
