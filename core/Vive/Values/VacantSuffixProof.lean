@@ -1,5 +1,6 @@
 import Vive.Values.RangeReference
 import Vive.Values.ReferenceHistory
+import Vive.Values.VacantSuffix
 
 namespace Vive.Values.VacantSuffix
 open Reference
