@@ -80,7 +80,8 @@ end
 """
     foreign = "private foreign trusted nounwind proc choose c vf_reader in a:word b:word out?:word ok = out err =\n"
     for declaration, grants in ((reader + forward, []), (foreign, ["--trust-foreign-module", path])):
-        for actuals, allowed in (("x other", True), ("x x", False), ("0 other", False)):
+        for actuals in ("x other", "x x", "0 other"):
+            allowed = actuals == "x other" or not grants
             path.write_text("import storage\n" + declaration + f"""proc entry in x:word out?:word ok = out err =
   locals other:word
   set other x
@@ -92,4 +93,31 @@ end
             assert result.returncode == (0 if allowed else 1), result.stderr
             if not allowed:
                 assert "'choose.a' may write back" in result.stderr, result.stderr
-print("7 reference outcomes, 6 controls and 13 rejected scalar aliases/literals")
+    recursive = """import storage
+private proc descend in value:word count:word out?:word ok = out err =
+  eq count 0 -> base again
+base: set out value
+  return ok
+again: sub count count 1
+  call relay value count out ?
+  return ok
+end
+private proc relay in value:word count:word out?:word ok = out err =
+  call descend value count out ?
+  return ok
+end
+proc entry in count:word out?:word ok = out err =
+  call relay 29 count out ?
+  return ok
+end
+"""
+    path.write_text(recursive)
+    for depth in (0, 1, 8):
+        answer = json.loads(invoke("reference", path, "entry", str(depth)).stdout)
+        assert answer["status"] == "ok" and answer["result"] == 29, answer
+    for edge in ("ok", "err"):
+        finish = "set out value\n  return ok" if edge == "ok" else "return err"
+        path.write_text(recursive.replace("base: set out value\n  return ok", f"base: set value 7\n  {finish}"))
+        result = invoke("export", path, "entry", "vive_test")
+        assert result.returncode == 1 and "'relay.value' may write back" in result.stderr, result.stderr
+print("Scalar inputs passed reference, native, foreign, and recursive writeback controls")

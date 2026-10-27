@@ -573,9 +573,10 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
 
 private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List CallWindow) :
     ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
-    actual.size = initial.size := by
+    actual.size = initial.size ∧ ∀ j, (∀ w ∈ windows, w.position ≠ j) → (∀ pair ∈ parents, pair.1 ≠ j) →
+      actual[j]? = initial[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j := by
   induction windows with
-  | nil => intro _ _ _ _ done; cases done; rfl
+  | nil => intro _ _ _ _ done; cases done; exact ⟨rfl,fun _ _ outside => ⟨rfl,outside⟩⟩
   | cons w ws ih =>
     intro initial parents actual kept done
     obtain ⟨parent,_,next⟩ := bind_ok done
@@ -586,10 +587,26 @@ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List
     | some child =>
       have step : prepareWindows slots args ws (initial.set! w.position (some (.byteView child)))
           ((w.position,parent)::parents) = .ok (some (actual,kept)) := by simpa [narrowed] using next
-      simpa [Array.set!_eq_setIfInBounds] using ih step
+      obtain ⟨size,stable⟩ := ih step
+      refine ⟨by simpa [Array.set!_eq_setIfInBounds] using size,?_⟩
+      intro j plain outside
+      have different := plain w (by simp)
+      have unchanged := stable j (fun v h => plain v (List.mem_cons_of_mem _ h)) (by
+        intro pair member
+        rcases List.mem_cons.mp member with rfl | h
+        · exact different
+        · exact outside pair h)
+      simpa [Array.set!_eq_setIfInBounds,different] using unchanged
 
 theorem Reference.prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
-    actual.size = args.length := by simpa using prepared_frame windows done
+    actual.size = args.length := by simpa using (prepared_frame windows done).1
+
+/-- A plain actual keeps its complete value on entry and has no window
+    parent to restore at its formal position. -/
+theorem Reference.prepare_plain (done : prepareCall s args windows = .ok (some (actual,kept)))
+    (plain : ∀ w ∈ windows, w.position ≠ j) :
+    actual[j]? = (args.map (fun i => s[i]!)).toArray[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j :=
+  (prepared_frame windows done).2 j plain (by simp)
 
 theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
   clear_size args s

@@ -2,6 +2,8 @@
 
 A call may now pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
 
+When a Vive helper forwards the value, the checker follows each receiving parameter, including through recursion. Each parameter is visited at most once during discovery. The `repeated` example passes one word twice through `forwarded_quotient`; the division may still refuse a zero divisor. A write on either return path requires a named caller slot. [Forwarding proof](../../Vive/Values/ScalarForwarding.lean)
+
 ```vive
 call pcm_packet_size align depth rate channels 0 batch ?
 call aiff_packet_finish request request align unit whole duration ?
