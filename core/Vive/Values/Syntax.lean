@@ -90,6 +90,7 @@ private structure RecordSource where
   fields : List String
   isPrivate : Bool
   isResource : Bool
+  isHostOwned : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate, words) := match ln.words with
@@ -97,9 +98,12 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
     | ws => (false, ws)
   let kind :: raw :: fields := words | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
+  let isHostOwned := kind == "opaque"
   let (name, params) ← declaredName raw
   discard <| typeName name
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource⟩
+  if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
+    throw "an opaque host type is concrete and has no source fields"
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let mut fields := #[]
@@ -119,7 +123,8 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
-           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
+           isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
+           readableFields := readable.toList }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then
@@ -214,7 +219,7 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | ["import", dep] =>
         unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
           throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
-      | "record" :: _ | "resource" :: _ => doc := { doc with records := doc.records ++ [ln] }
+      | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }

@@ -51,6 +51,8 @@ private def checkRecords (p : Program) : Result (List Record) := do
   for r in p.records do
     if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
     checkParams r.params
+    if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
+      throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     for f in r.fields do
       atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params f.ty)
@@ -78,7 +80,7 @@ private partial def eligible (p : Program) (bounded : List String) (ordering : B
     | some r =>
       if r.hasOrderProjection then
         ordering && (r.orderFieldsAt args).all fun f => eligible p bounded true f.ty
-      else !r.isResource && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
+      else !r.isResource && !r.isHostOwned && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
 
 private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
   unless eligible p d.keyParams false t do throw s!"'{t.spelling}' does not satisfy the key bound"
@@ -191,6 +193,7 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   let slot := slotAt d record
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
+  if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
   if (r.isPrivate || r.isResource) && r.origin != d.origin then throw s!"record '{name}' is private to its module"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
@@ -434,6 +437,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let src ← i b
     let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
     let record ← findRecord p name
+    if record.isHostOwned then throw s!"opaque host type '{name}' has no projected fields"
     if (record.isPrivate || record.isResource) && record.origin != d.origin &&
         !record.readableFields.contains field then
       throw s!"record '{name}' is private to its module"

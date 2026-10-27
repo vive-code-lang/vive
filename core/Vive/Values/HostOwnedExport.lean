@@ -1,0 +1,273 @@
+import Vive.Values.Native
+import Vive.Values.HostOwned
+import Lean.Data.Json
+
+namespace Vive.Values.Native.HostOwning
+open Lean
+
+private def lookupProc (p : Checked) (name : String) : Result CheckedProc :=
+  (p.procs.find? (fun q => q.decl.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
+
+structure Owner where
+  name : String
+  ty : Ty
+  isHost : Bool
+
+structure Method where
+  owner : String
+  name : String
+  proc : String
+  receiver : String
+
+structure Root where
+  method : Method
+  program : Checked
+  decl : Proc
+  receiver : Option Nat
+  mode : String
+
+private def identifier (s : String) : Bool :=
+  let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
+  s.toList.head?.any alpha && s.toList.all (fun c => alpha c || ('0' ≤ c && c ≤ '9'))
+
+private def findSlot (p : Proc) (name : String) : Result (Slot × Nat) := do
+  let some pair := p.args.zipIdx.find? (fun (s,_) => s.name == name)
+    | throw s!"{p.name}: no formal '{name}'"
+  return pair
+
+private partial def movable (p : Checked) : Ty → Result Unit
+  | .word | .owner => pure ()
+  | .buf t | .slots t => movable p t
+  | t@(.named ..) => do
+    if (t.hostOwnedBinding p.records).isSome then return ()
+    let some params := t.dropParams p.records
+      | throw s!"{t.spelling}: no implicit disposer; first owning profile requires closed structural disposal"
+    unless params.isEmpty do
+      throw s!"{t.spelling}: first profile requires a closed structural disposer"
+    for f in ← concreteFields p t do movable p f.ty
+  | t => throw s!"{t.spelling}: first profile rejects borrowed, address-dependent, cursor and unresolved storage"
+
+private def ownerFor (owners : List Owner) (ty : Ty) : Result Owner := do
+  let some owner := owners.find? (·.ty == ty)
+    | throw s!"{ty.spelling}: exported ownership type needs one API type declaration"
+  return owner
+
+private def parseConfig (p : Checked) (src : String) : Result (List Owner × List Method) := do
+  let mut owners := []
+  let mut methods := []
+  for line in src.splitOn "\n" do
+    let words := (((line.splitOn "#").head!).split Char.isWhitespace).filter (· != "")
+    match words with
+    | [] => pure ()
+    | ["type", name, proc, slot] =>
+      unless identifier name do throw "API type must be an ASCII identifier"
+      let d := (← lookupProc p proc).decl
+      let (s,_) ← findSlot d slot
+      unless s.ty.owns do throw s!"{name}: API type must own its representation"
+      movable p s.ty
+      if owners.any (fun o => o.name == name || o.ty == s.ty) then throw "duplicate API owner"
+      owners := owners ++ [⟨name,s.ty,(s.ty.hostOwnedBinding p.records).isSome⟩]
+    | ["method", owner, name, proc, receiver] =>
+      unless identifier name && name != "as_ref" do throw "invalid or reserved API method name"
+      if methods.any (fun m => m.owner == owner && m.name == name) then throw "duplicate API method"
+      methods := methods ++ [⟨owner,name,proc,receiver⟩]
+    | _ => throw "expected: type API_NAME PROCEDURE SLOT | method API_NAME METHOD PROCEDURE RECEIVER_OR_-"
+  unless !owners.isEmpty && !methods.isEmpty do throw "expected API types and methods"
+  return (owners, methods)
+
+private def admit (p : Checked) (owners : List Owner) (method : Method) : Result Root := do
+  let some owner := owners.find? (·.name == method.owner) | throw "unknown API owner"
+  if owner.isHost then throw "methods belong to generated native owners; Rust T remains its original type"
+  let lowered ← lowerKeys p method.proc
+  let faulty ← lowered.faultingProcs
+  unless !faulty.contains method.proc do
+    throw s!"{method.proc}: reachable post-lowering Fault path (including callees); owning export refused"
+  for f in lowered.procs do
+    if f.decl.foreignSymbol.isSome then
+      throw s!"{method.proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
+  let d := (← lookupProc lowered method.proc).decl
+  unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
+  for s in d.args do
+    if s.ty.isBorrowed then
+      let .ref t := s.ty | throw "first owning profile supports only read-only owner references"
+      discard <| ownerFor owners t
+      if s.live then
+        unless d.liveOnExit true s && d.liveOnExit false s && s.loanFrom.isNone do
+          throw s!"{d.name}.{s.name}: incoming reference must remain live"
+      else
+        unless (t.hostOwnedBinding p.records).isSome && s.loanFrom.isSome do
+          throw s!"{d.name}.{s.name}: returned loan must refer to a nominal host value"
+    else if s.ty != .word then
+      movable p s.ty
+      discard <| ownerFor owners s.ty
+  let (receiver, mode) ← if method.receiver == "-" then pure (none,"static") else do
+    let (s,i) ← findSlot d method.receiver
+    unless s.live do throw "receiver must be live on entry"
+    if s.ty == .ref owner.ty then pure (some i,"shared") else do
+      unless s.ty == owner.ty do throw "receiver type differs from API owner"
+      pure (some i, if d.liveOnExit true s && d.liveOnExit false s then "mut" else "move")
+  for s in d.args do
+    if s.ty.isBorrowed && !s.live then
+      let some i := receiver | throw "returned loan requires a shared receiver"
+      unless mode == "shared" && s.loanFrom == some d.args[i]!.name do
+        throw "returned loan must derive from the shared receiver"
+  return ⟨method, lowered, d, receiver, mode⟩
+
+/-- One ABI plan determines both entry heads and the Rust caller construction. -/
+inductive ABICaller where
+  | wordInput | hostInput | controlInput | sharedHost | sharedControl
+  | wordOutput | hostOutput | controlOutput | loanOutput
+  | mutReceiver | sharedReceiver | moveReceiver
+  deriving BEq
+
+private def ABICaller.spelling : ABICaller → String
+  | .wordInput => "word_input" | .hostInput => "host_input" | .controlInput => "control_input"
+  | .sharedHost => "shared_host" | .sharedControl => "shared_control"
+  | .wordOutput => "word_output" | .hostOutput => "host_output"
+  | .controlOutput => "control_output" | .loanOutput => "loan_output"
+  | .mutReceiver => "mut_receiver" | .sharedReceiver => "shared_receiver" | .moveReceiver => "move_receiver"
+
+structure ABIArg where
+  slot : Slot
+  index : Nat
+  kind : String
+  apiType : String
+  objectType : String
+  parameterType : String
+  caller : ABICaller
+  shared : Bool
+  writeOk : Bool
+  writeErr : Bool
+
+private def symbol (root : Root) := "vive_host_" ++ root.method.owner ++ "_" ++ root.method.name
+private def typedSymbol (root : Root) := "vive_typed_" ++ root.method.owner ++ "_" ++ root.method.name
+
+private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : Slot) (i : Nat) : Result ABIArg := do
+  let (kind, apiType) ← if s.ty == .word then pure ("word", "u64") else
+    match s.ty with
+    | .ref t => pure ("ref", (← ownerFor owners t).name)
+    | t => do
+      let owner ← ownerFor owners t
+      pure ((if owner.isHost then "host" else "owner"), owner.name)
+  let objectTy := match s.ty with | .ref t => if s.live then t else s.ty | t => t
+  let shared := s.ty.isBorrowed && s.live
+  let caller ← if root.receiver == some i then
+    match root.mode with
+    | "mut" => pure ABICaller.mutReceiver
+    | "shared" => pure ABICaller.sharedReceiver
+    | "move" => pure ABICaller.moveReceiver
+    | _ => throw "invalid ABI receiver mode"
+  else if shared then
+    pure (if (objectTy.hostOwnedBinding root.program.records).isSome then ABICaller.sharedHost else ABICaller.sharedControl)
+  else if !s.live then
+    pure (if kind == "word" then ABICaller.wordOutput else if kind == "ref" then ABICaller.loanOutput
+      else if kind == "host" then ABICaller.hostOutput else ABICaller.controlOutput)
+  else pure (if kind == "word" then ABICaller.wordInput else if kind == "host" then ABICaller.hostInput else ABICaller.controlInput)
+  let parameter := if kind == "word" then "uint64_t *" else if shared then "const void *"
+    else if caller == .loanOutput then "const void **" else "void *"
+  return ⟨s, i, kind, apiType, layout.ctype objectTy, parameter, caller, shared,
+    !shared && root.decl.liveOnExit true s, !shared && root.decl.liveOnExit false s⟩
+
+private def slotJson (d : Proc) (arg : ABIArg) : Lean.Json :=
+  let s := arg.slot
+  let representation := if !s.live then "uninitialized_output" else if arg.kind == "word" then "valid_scalar"
+    else if arg.kind == "host" || arg.caller == .sharedHost then "valid_host_maybe_padding" else "valid_control_maybe_padding"
+  Lean.Json.mkObj [
+    ("index", toJson arg.index), ("name", toJson s.name), ("kind", toJson arg.kind),
+    ("type", toJson arg.apiType), ("vive_type", toJson s.ty.spelling),
+    ("live", toJson s.live), ("ok", toJson (d.liveOnExit true s)),
+    ("err", toJson (d.liveOnExit false s)), ("loan_from", toJson s.loanFrom),
+    ("abi", Lean.Json.mkObj [("caller", toJson arg.caller.spelling),
+      ("object_c_type", toJson arg.objectType), ("parameter_c_type", toJson arg.parameterType),
+      ("shared", toJson arg.shared), ("write_ok", toJson arg.writeOk), ("write_err", toJson arg.writeErr),
+      ("representation", toJson representation)])]
+
+/-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
+private def wrapperBody (layout : Layout) (args : List ABIArg) : String :=
+  let locals := args.map fun arg =>
+    let s := arg.slot
+    let n := toString arg.index
+    match arg.caller with
+    | .sharedHost => "  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = p" ++ n ++ ";"
+    | .sharedControl | .sharedReceiver =>
+      "  " ++ arg.objectType ++ " r" ++ n ++ "; memcpy(&r" ++ n ++ ", p" ++ n ++ ", sizeof r" ++ n ++ ");\n  " ++
+        layout.ctype s.ty ++ " x" ++ n ++ " = &r" ++ n ++ ";"
+    | _ => "  " ++ layout.ctype s.ty ++ " x" ++ n ++ ";" ++
+        (if s.live then " memcpy(&x" ++ n ++ ", p" ++ n ++ ", sizeof x" ++ n ++ ");" else "")
+  let writes := args.filterMap fun arg =>
+    if !arg.writeOk && !arg.writeErr then none else
+      let lead := if arg.writeOk && arg.writeErr then "  " else if arg.writeOk then "  if (ok) " else "  if (!ok) "
+      let n := toString arg.index
+      let write := if arg.caller == .loanOutput then "*p" ++ n ++ " = x" ++ n ++ ";" else
+        "memcpy(p" ++ n ++ ", &x" ++ n ++ ", sizeof x" ++ n ++ ");"
+      some (lead ++ write)
+  String.intercalate "\n" locals ++ "\n  bool ok = vv_p_0(" ++
+    String.intercalate ", " (args.map fun a => "&x" ++ toString a.index) ++ ");\n" ++
+    String.intercalate "\n" writes ++ "\n  return ok ? 2 : 1;\n"
+
+private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
+  let params := args.map fun a => a.parameterType ++ "p" ++ toString a.index
+  let pointers := args.map fun a =>
+    s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
+  let mut overlap := []
+  for a in args do
+    for b in args do
+      if a.index < b.index && !(a.shared && b.shared) then
+        let x := s!"(uintptr_t)p{a.index}"
+        let y := s!"(uintptr_t)p{b.index}"
+        overlap := overlap ++ [s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"]
+  let tests := pointers ++ overlap
+  let body := wrapperBody layout args
+  let head := fun name => "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
+  let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
+  return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) ++
+    (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ body ++ "}\n" ++
+    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) ++ body ++ "}\n"
+
+def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
+  let (owners, methods) ← parseConfig p config
+  let roots ← methods.mapM (admit p owners)
+  let types := owners.map (·.ty) ++ roots.flatMap (fun r => r.program.procs.flatMap (·.decl.slots.map (·.ty)))
+  let layout ← Layout.make p types
+  let header ← layout.emit p
+  let plans ← roots.mapM fun root => do
+    let args ← root.decl.args.zipIdx.mapM fun (s,i) => planArg layout owners root s i
+    return (root, args)
+  let units ← plans.mapM fun (root,args) => do
+    let code ← emitOwningWorker root.program layout (symbol root) (wrapper layout root args)
+    return (root.method.owner ++ "_" ++ root.method.name ++ ".c", code)
+  let nativeOwners := owners.filter (!·.isHost)
+  let dropBodies := nativeOwners.map fun owner =>
+    "void vive_host_drop_" ++ owner.name ++ "(void *p) {\n  " ++ layout.ctype owner.ty ++
+    " value; memcpy(&value, p, sizeof value);\n  " ++ layout.drop owner.ty "value" ++ "\n}"
+  let geometry := nativeOwners.map fun owner =>
+    "  printf(\"" ++ owner.name ++ " %zu %zu\\n\", sizeof(" ++ layout.ctype owner.ty ++ "), _Alignof(" ++ layout.ctype owner.ty ++ "));"
+  let ownerJson ← owners.mapM fun o => do
+    let ownerLayout ← Layout.make p [o.ty]
+    return Lean.Json.mkObj [("name", toJson o.name),
+      ("vive_type", toJson o.ty.spelling), ("kind", toJson (if o.isHost then "host" else "native")),
+      ("host_types", toJson (ownerLayout.hosts.map fun (_,b) => b.typeIdentity)),
+      ("rust_type", toJson ((o.ty.hostOwnedBinding p.records).map (·.typeIdentity)))]
+  let hostJson := layout.hosts.map fun (t,b) => Lean.Json.mkObj [("vive_type", toJson t.spelling),
+    ("rust_type", toJson b.typeIdentity), ("size", toJson b.size), ("alignment", toJson b.alignment),
+    ("drop_symbol", toJson b.dropSymbol)]
+  let methodJson ← plans.mapM fun (root,args) => do
+    let allocationFree := root.program.procs.all fun proc => proc.code.all fun
+      | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.init ..) .. |
+        .step (.reserve ..) .. | .step (.sinit ..) .. => false
+      | _ => true
+    return Lean.Json.mkObj [("owner", toJson root.method.owner), ("name", toJson root.method.name),
+      ("procedure", toJson root.method.proc), ("symbol", toJson (symbol root)),
+      ("typed_symbol", toJson (typedSymbol root)), ("mode", toJson root.mode), ("receiver", toJson root.receiver),
+      ("allocation_free", toJson allocationFree),
+      ("slots", toJson (args.map (slotJson root.decl)))]
+  let manifest := Lean.Json.mkObj [("profile", toJson "experimental-nominal-rust-owned-fault-free-no-send"),
+    ("status", Lean.Json.mkObj [("no_transfer", toJson (0 : Nat)), ("worker_err", toJson (1 : Nat)), ("worker_ok", toJson (2 : Nat))]),
+    ("owners", toJson ownerJson), ("hosts", toJson hostJson), ("methods", toJson methodJson)]
+  return [("own_layout.h", "#include \"values.h\"\n#include <string.h>\n" ++ header ++ "\n"),
+    ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
+    ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n  return 0;\n}\n"),
+    ("manifest.json", manifest.pretty)] ++ units
+
+end Vive.Values.Native.HostOwning
+

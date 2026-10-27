@@ -112,7 +112,7 @@ private def demands (p : Checked) (faulty : List String) (known : Requirements)
 /-- Each pass can only add formal parameters to the finite set of requirements.
     The fixed point checks concrete uses through recursive and generic calls. -/
 def checkDisposal (p : Checked) : Result Unit := do
-  unless p.records.any (·.isResource) do return ()
+  unless p.records.any (fun r => r.isResource || r.isHostOwned) do return ()
   let faulty ← p.faultingProcs
   let bodies ← p.procs.mapM fun proc => do return (proc, ← proc.reachable)
   let step := fun (known : Requirements) =>

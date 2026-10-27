@@ -95,6 +95,16 @@ structure Field where
   location : Option String := none
   isOrderField : Bool := false
   deriving Repr, Inhabited
+
+/-- Geometry and non-unwinding destruction granted by the host's concrete Rust
+    type artifact. Source text cannot supply this capability. -/
+structure HostOwnedBinding where
+  typeIdentity : String
+  size : Nat
+  alignment : Nat
+  dropSymbol : String
+  deriving Repr, Inhabited
+
 structure Record where
   name : String
   fields : List Field
@@ -102,6 +112,8 @@ structure Record where
   origin : String := ""
   isPrivate : Bool := false
   isResource : Bool := false
+  isHostOwned : Bool := false
+  hostBinding : Option HostOwnedBinding := none
   /-- Fields clients may project through a shared reference to a private record. -/
   readableFields : List String := []
   deriving Repr, Inhabited
@@ -123,8 +135,23 @@ partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
   | .buf elem | .slots elem | .compact elem => elem.dropParams rs
   | .named name args => do
     let r ← rs.find? (·.name == name)
-    if r.isResource then none else
+    if r.isResource then none else if r.isHostOwned then do
+      discard r.hostBinding
+      return []
+    else
       return (← (r.fieldsAt args).mapM fun f => f.ty.dropParams rs).flatten.eraseDups
+
+def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
+  | .named name [] => (rs.find? (·.name == name)).bind (·.hostBinding)
+  | _ => none
+
+/-- Store descriptors do not embed their element payload in the descriptor. -/
+partial def Ty.embedsHostOwned (rs : List Record) : Ty → Bool
+  | .named name args =>
+    match rs.find? (·.name == name) with
+    | none => false
+    | some r => r.isHostOwned || (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned rs)
+  | _ => false
 
 structure Slot extends Field where
   live : Bool := false

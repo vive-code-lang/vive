@@ -1,0 +1,10 @@
+type Value queue_push item
+type Queue queue_new queue
+type Pair pair_new pair
+method Queue new queue_new -
+method Queue push queue_push queue
+method Queue pop queue_pop queue
+method Queue front queue_front queue
+method Pair prepare pair_new -
+method Pair fill pair_insert pair
+method Pair take_first pair_take pair
