@@ -34,6 +34,8 @@ The host adapter must also attribute each completion to the operation that issue
 
 When two workers return, the caller may need each outcome to know which resource it holds. The existing fork gives one combined success bit. The join study proves when that bit recovers the exact return states, checks the real read-worker signatures and runs a two-bit alternative through the same native scheduler. [Fork outcomes](fork/README.md)
 
+Two disjoint constructors can still compete for the same allocation. A proof over ordinary Values slot operations shows that each failed constructor returns both inputs. With capacity for one pair, the two possible allocation orders produce the same combined success bit and different ownership results. [Two owned inputs](host-pair/README.md)
+
 A separate SQLite study checks a dependency between two native resources. Finishing a statement can return an error and still consume it. The checked library recovers the issuing connection and prevents a caller from closing it early. [Connections and statements](sqlite/README.md)
 
 The two-stream media client holds its writer and packet in one pending value. Lean checks the underlying rule against the Values reference interpreter. Packing two live fields into a separate vacant slot clears both sources and preserves the other slots. Unpacking restores the entire frame and memory. The application binds the actual native writer during receipt. [Record proof](PacketReceipt.lean) · [Two-stream client](../../../ports/ffmpeg/recode/av/README.md)
