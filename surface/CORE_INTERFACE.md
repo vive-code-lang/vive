@@ -131,7 +131,7 @@ Separate-output packed-byte maps accept `reverse` before the input layout. They 
 
 ## Checked resource declaration query
 
-**Status: query-only Surface adapter implemented and independently replayed; generated Surface resource cleanup remains pending.** The Core team owns the query over its checked program. `./surface/vive core-api FILE [--within] [--lake PATH]` invokes that query through a thin adapter and preserves its JSON projection. It does not reconstruct visibility, resource representation or custody from raw text. The [frozen cursor facts](tests/resources/interface-facts.json) state independent expectations, not a proposed serialization schema.
+**Status: query-only Surface adapter implemented and independently replayed; current Surface resource and cleanup limits are described below.** The Core team owns the query over its checked program. `./surface/vive core-api FILE [--within] [--lake PATH]` invokes that query through a thin adapter and preserves its JSON projection. It does not reconstruct visibility, resource representation or custody from raw text. The [frozen cursor facts](tests/resources/interface-facts.json) state independent expectations, not a proposed serialization schema.
 
 The adapter must preserve:
 

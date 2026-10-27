@@ -60,10 +60,11 @@ and behavior oracles before implementation.
 
 ## Choose the next language capability from real sites
 
-Candidate directions include forwarding public value contracts from private
-resource graphs, concise exhaustive outcome selection, and explicit scoped
-cleanup policies that retain every operation/finalization cause. None is selected
-by the forwarding microbenchmark. Before implementation, identify useful sites
+Forwarding public value contracts from private resource graphs is implemented
+in D35/C34. Remaining candidate directions include concise exhaustive outcome
+selection and explicit scoped cleanup policies that retain every operation and
+finalization cause. Neither is selected by the forwarding microbenchmark. Before
+implementation, identify useful sites
 across diverse programs, estimate the removable repetition, include the teaching
 cost and preserve strong handwritten Core controls. A new scope must not silently
 add an owner or weaken finalization, guard, visibility or trap behavior.
