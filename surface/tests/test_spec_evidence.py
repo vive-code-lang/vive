@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
-from spec_evidence import check_parameter_evidence, check_transition_evidence
+from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -109,6 +109,24 @@ class TransitionEvidence(unittest.TestCase):
                 elif mode == 'grant': run['rejections'][-1]['stdout_empty'] = False
                 else: run['controls'][0]['observed']['words'][0] = 3
                 with self.assertRaises(AssertionError): self.check(changed)
+
+
+class RetainedEvidence(unittest.TestCase):
+    def test_retained_trap_and_case_identity_cannot_be_relabelled(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-retained-owner.json').read_text())
+        base=ROOT/'surface/tests/transitions'
+        cases=json.loads((base/'outcomes/cases.json').read_text())['cases']
+        cases+=json.loads((base/'retained/cases.json').read_text())['additional_cases']
+        refusals=json.loads((base/'retained/rejections.json').read_text())['cases']
+        check_retained_evidence(evidence,cases,refusals)
+        for mode in ('client','missing-retained-case','lost-abort','returned-instead-of-trap'):
+            with self.subTest(mode=mode):
+                changed=copy.deepcopy(evidence);run=changed['runs']['clang']
+                if mode=='client':run['client']='returned'
+                elif mode=='missing-retained-case':run['reference'].pop()
+                elif mode=='lost-abort':run['native']['shared-O2'][-4]['observed']['events'].pop()
+                else:run['native']['inline-sanitized'][-4]['observed']['status']='returned'
+                with self.assertRaises(AssertionError):check_retained_evidence(changed,cases,refusals)
 
 
 if __name__ == '__main__': unittest.main()

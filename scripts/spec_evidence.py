@@ -119,3 +119,14 @@ def check_transition_evidence(evidence, cases, rejections):
         assert set(runs) == {'clang', 'gcc'}
         for run in runs.values():
             check_transition_run(run, cases, rejections)
+
+
+def check_retained_evidence(evidence, cases, rejections):
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    assert evidence['case_count'] == len(cases)
+    assert evidence['reference_per_compiler'] == len(cases) * len(STRATEGIES)
+    assert evidence['native_per_compiler'] == len(cases) * len(STRATEGIES) * len(PROFILES)
+    assert set(evidence['runs']) == {'clang', 'gcc'}
+    for run in evidence['runs'].values():
+        assert run['client'] == 'retained'
+        check_transition_run(run, cases, rejections)
