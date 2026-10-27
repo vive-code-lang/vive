@@ -16,3 +16,11 @@ Import `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live no
 | `list_drop`, `list_release_empty` | Drop a list of disposable elements, or release empty storage after explicitly settling resource elements. |
 
 Cursor steps, pops and removal take constant time. An insertion takes amortized constant time with geometric arena growth. A resize takes time proportional to the backing capacity. Splitting at zero or appending to an empty receiver exchanges arena owners in constant time. A general split moves the shorter of its prefix and suffix. Appending two nonempty lists transfers the shorter list and can resize the larger arena. Rust’s `LinkedList::append` can link independent node chains in constant time. [Behavior and custody checks](../bench/linked-list/README.md)
+
+## Iteration
+
+`list_iter` creates a shared `ListIter<T>` tied to its incoming list view. `list_iter_next` and `list_iter_next_back` return resident references in logical order across arena reuse. Both ends share one remaining count. A caller may keep an item and another iterator live over the same view. Dropping either iterator leaves the resident elements in the list. [Shared iteration source](linked_list.vive) · [Rust order, faults and lifetime checks](../bench/shared-iteration/check.py)
+
+Import `list_into_iter.vive` for `ListIntoIter<T>`. Each successful `list_into_next` or `list_into_next_back` transfers one owned element to the caller, and `list_into_len` gives the exact remainder. `list_into_remaining` returns the original arena and surviving nodes in constant time. `list_into_release_empty` preserves a nonempty iterator on refusal. Elements with an outstanding obligation require explicit settlement or transfer. [Consuming iterator](list_into_iter.vive) · [Allocation, disposal and Rust comparisons](../bench/linked-list/into_check.py)
+
+For setup-only, repeated shared traversal, and consuming workloads, see the [matched Rust and C++ timings](../bench/linked-list/ITERATION.md).

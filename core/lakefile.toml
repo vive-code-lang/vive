@@ -16,6 +16,7 @@ roots = [
   "Vive.Values.WindowReference",
   "Vive.Values.ScalarForwarding",
   "Vive.Values.RemainingBounds",
+  "Vive.Values.FixedByteBounds",
   "Vive.Values.CursorClose",
   "Vive.Values.CursorVacancy",
   "Vive.Values.ResultRanges",

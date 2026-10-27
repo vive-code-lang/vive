@@ -1,4 +1,4 @@
-import Vive.Values.Check
+import Vive.Values.Foreign
 
 namespace Vive.Values.HostOwned
 
@@ -6,10 +6,6 @@ structure Grant where
   declaration : String
   origin : String
   binding : HostOwnedBinding
-
-private def cIdentifier (name : String) : Bool :=
-  let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
-  name.toList.head?.any alpha && name.toList.all (fun c => alpha c || ('0' ≤ c && c ≤ '9'))
 
 /-- Only an explicit host grant for the declaring module attaches drop authority.
     A grant cannot turn a structural record or a resource into an opaque type. -/
@@ -25,7 +21,7 @@ def bind (p : Program) (grants : List Grant) : Result Program := do
     let b := grant.binding
     unless !b.typeIdentity.isEmpty && b.size > 0 && b.alignment > 0 &&
         b.alignment &&& (b.alignment - 1) == 0 && b.size % b.alignment == 0 &&
-        cIdentifier b.dropSymbol do
+        Foreign.isCSymbol b.dropSymbol do
       throw s!"'{grant.declaration}': invalid nonzero Rust geometry or destructor symbol"
     records := records.map fun r => if r.name == grant.declaration then { r with hostBinding := some b } else r
   return { p with records }

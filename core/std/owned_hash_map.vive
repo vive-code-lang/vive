@@ -470,21 +470,22 @@ end
 # A read scan can return several simultaneous views into the same map.
 # Start at bucket zero and retain the updated position between calls.
 proc map_scan_next<K,V> in map:ref<HashMap<K,V>> next:word key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals cells:ref<slots<HmBucket<K,V>>> bound:ref<word> mask:word pos:word bucket:ref<HmBucket<K,V>>
+  locals cells:ref<slots<HmBucket<K,V>>> limit:word pos:word bucket:ref<HmBucket<K,V>>
   ref.field cells map cells
-  ref.field bound map mask
-  ref.word mask bound
-  drop bound
+  slots.capacity limit cells
 scan:
-  le next mask else exhausted
-  set pos next
-  add next next 1
+  lt next limit else exhausted
+  slots.find pos cells next limit
+  lt pos limit else finish
+  add next pos 1
   slots.borrow bucket cells pos else scan
   ref.field key bucket key
   ref.field value bucket value
   drop bucket
   drop cells
   return ok
+finish:
+  set next limit
 exhausted:
   drop cells
   return err

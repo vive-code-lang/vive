@@ -1,0 +1,93 @@
+import storage
+
+# A write before a short-input recovery or oversized store is observable.
+proc fields in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals measured:word saved:word x:word
+  bytes.len measured src
+  set saved measured
+  bytes.store src 0 93 ?
+  eq mode 0 -> left right
+left:
+  le 9 saved -> complete short
+right:
+  lt saved 9 -> short complete
+complete:
+  bytes.read x src 1 u64le ?
+  bytes.write src 2 u16be value ?
+  set out x
+  return ok
+short:
+  set out saved
+  return ok
+end
+
+# The bypass edge reaches the same read without establishing a minimum.
+proc joined in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals n:word
+  bytes.len n src
+  eq mode 0 -> tested use
+tested:
+  le 8 n ?
+use:
+  bytes.read out src 0 u64be ?
+  return ok
+end
+
+private proc replace in n:word mode:word ok = err =
+  set n 64
+  eq mode 0 -> refused accepted
+refused:
+  return err
+accepted:
+  return ok
+end
+
+# The call can replace a measured word on both ordinary exits.
+proc clobbered in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals n:word
+  bytes.len n src
+  call replace n mode -> test test
+test:
+  le 8 n ?
+  bytes.read out src 0 u64le ?
+  return ok
+end
+
+# The strict test establishes eight bytes when seven is the literal.
+proc threshold in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals n:word
+  bytes.len n src
+  eq mode 0 -> left right
+left:
+  lt 7 n -> use short
+right:
+  le n 7 -> short use
+use:
+  bytes.read out src 5 u24be ?
+  return ok
+short:
+  set out value
+  return ok
+end
+
+private proc paint in part:mutbytes value:word ok = err =
+  bytes.store part 0 121 ?
+  bytes.store part 0 value ?
+  return ok
+end
+
+# A short window refuses before entering paint. An oversized byte refuses
+# inside paint after its first write. Both paths return the previously read byte.
+proc projected in src:mutbytes mode:word value:word out?:word ok = out err =
+  locals n:word old:word
+  bytes.len n src
+  eq n 8 ?
+  bytes.load old src 7 ?
+  call paint src[mode,1] value -> changed refused
+changed:
+  bytes.load out src 7 ?
+  return ok
+refused:
+  set out old
+  return ok
+end

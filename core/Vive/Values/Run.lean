@@ -364,6 +364,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (allowed, mem) := request policy mem cap
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.indexed 0 (Array.replicate cap none))), mem⟩
+  | .sfind dst arr start limit => do
+    let (_, cells) ← readIndexed slots arr
+    let i := IndexedBuffer.findOccupied cells (← readArg slots start).toNat (← readArg slots limit).toNat
+    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
   | .scap dst arr => do
     let (_, cells) ← readIndexed slots arr
     return ⟨true, slots.set! dst (.some (.word cells.size.toUInt64)), mem⟩

@@ -284,6 +284,24 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
     return i < s->cap && s->used[i];
 }
 
+/* Return the first occupied index in [start, limit), or the caller's limit.
+   The occupancy bytes are 0 or 1, separate from the element storage. */
+static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
+    uint64_t end = limit < s->cap ? limit : s->cap;
+    if (start >= end) return limit;
+    if (s->used[start]) return start;
+#ifdef VV_LITTLE_WORD
+    while (end - start >= sizeof(uint64_t)) {
+        uint64_t word;
+        memcpy(&word, s->used + start, sizeof(word));
+        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
+        start += sizeof(word);
+    }
+#endif
+    while (start < end && !s->used[start]) ++start;
+    return start < end ? start : limit;
+}
+
 static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
     return i < s->cap && !s->used[i];
 }

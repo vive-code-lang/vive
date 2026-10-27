@@ -12,17 +12,20 @@ private abbrev Resolve := List String → String → Result Ty
 
 private def tokens (s : String) : List String := Id.run do
   let mut words := #[]
-  let mut word := ""
   let mut depth := 0
-  for c in ((s.splitOn "#").headD "").toList do
+  let mut start : String.Pos := 0
+  let mut pos : String.Pos := 0
+  while !s.atEnd pos do
+    let c := s.get pos
+    if c == '#' then break
+    let next := s.next pos
     if c.isWhitespace && depth == 0 then
-      if !word.isEmpty then words := words.push word
-      word := ""
-    else
-      if c == '<' then depth := depth + 1
-      if c == '>' then depth := depth - 1
-      word := word.push c
-  if !word.isEmpty then words := words.push word
+      if start != pos then words := words.push (s.extract start pos)
+      start := next
+    else if c == '<' then depth := depth + 1
+    else if c == '>' then depth := depth - 1
+    pos := next
+  if start != pos then words := words.push (s.extract start pos)
   return words.toList
 
 def problemAt (loc : String) (r : Result α) : Result α :=

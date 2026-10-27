@@ -6,6 +6,7 @@ Call the constructor with a shared view and keep that view until you drop the it
 | --- | --- | --- |
 | `Vector<T>` | `vector_iter` | `next` and `next_back` share a half-open interval and `len` reports the remainder. [Source](vector_iter.vive) |
 | `Deque<T>` | `deque_iter` | Both ends follow logical order across a wrapped ring. `len` tracks the unvisited interval. [Source](owned_deque.vive) |
+| `LinkedList<T>` | `list_iter` | Both ends follow private node links. `len` counts unvisited nodes after mixed traversal. [Source](linked_list.vive) |
 | `HashMap<K,V>` | `map_iter` | `next` returns borrowed key and value. `len` counts remaining occupied entries. Physical order depends on the table. [Source](owned_hash_map.vive) |
 | `HashSet<K>` | `set_iter` | `next` returns a borrowed key and skips vacant cells. `len` counts remaining keys. [Source](owned_hash_set.vive) |
 | `BTreeMap<K,V>` | `btree_range_all`, `btree_range_from`, `btree_range_to`, `btree_range` | `btree_range_next` and `btree_range_next_back` meet once and remain exhausted. Each endpoint selects inclusive or exclusive bounds. [Source](btree.vive) |

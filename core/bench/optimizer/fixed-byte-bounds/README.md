@@ -1,0 +1,7 @@
+# Fixed byte offsets after a length test
+
+A parser often checks that an entire header fits and then reads several fields at fixed offsets. Core uses the minimum length established on each incoming edge. For example, after `le 9 n` succeeds for `n = bytes.len src`, reading a little-endian word at offset one cannot take the short-input exit. The same reasoning applies to a checked field store. A value too large for its field still refuses before writing that field.
+
+The analysis follows copies of the measured word, handles both outcomes of unsigned comparisons, and takes the smaller minimum at a join. A path that bypasses the test keeps the check. An operation that changes a relevant slot discards its fact, including a call returning through its refusal edge. The reference proof covers executions that enter a procedure from a caller. It establishes the actual length at the access and the byte effects of successful stores and oversized refusals. [Analysis](../../../Vive/Values/FixedBytePlan.lean) · [Proof](../../../Vive/Values/FixedByteBounds.lean)
+
+From `core/`, run `lake build` followed by `python3 bench/optimizer/fixed-byte-bounds/check.py --cc clang`. The driver compares the reference machine with independent expected return values and complete memory images. It also runs the native export on three alignments. The fixtures cover two paths that establish the same bound, a bypass, an overwritten length, a strict threshold, a rejected window, and a callee that writes a byte before refusing. [Source fixtures](fields.vive)

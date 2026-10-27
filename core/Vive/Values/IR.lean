@@ -388,6 +388,7 @@ inductive Op where
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
+  | sfind (dst table : Nat) (start limit : Arg)
   | shas (table : Nat) (index : Arg)
   | sput (table : Nat) (index : Arg) (elem : Nat)
   | stake (table : Nat) (index : Arg) (elem : Nat)

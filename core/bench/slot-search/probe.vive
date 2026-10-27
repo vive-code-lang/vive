@@ -1,0 +1,59 @@
+import storage
+
+proc slot_probe in cap:word mode:word target:word start:word limit:word via:word found?:word payload?:word count?:word ok = found payload count err =
+  locals cells:slots<word> view:ref<slots<word>> item:ref<word> i:word low:word phase:word value:word endpos:word
+  slots.init cells cap ?
+  set i 0
+  and phase target 7
+fill:
+  lt i cap else search
+  eq mode 0 -> advance all
+all:
+  eq mode 1 -> store single
+single:
+  eq mode 2 -> same periodic
+same:
+  eq i target -> store advance
+periodic:
+  and low i 7
+  eq low phase else advance
+store:
+  xor value i 90
+  slots.put cells i value else broken
+advance:
+  add i i 1
+  jump fill
+search:
+  eq via 0 -> owned shared
+owned:
+  slots.find found cells start limit
+  jump check
+shared:
+  ref.local view cells
+  eq via 1 -> alias_start alias_end
+alias_start:
+  slots.find start view start limit
+  set found start
+  jump close_view
+alias_end:
+  set endpos limit
+  slots.find endpos view start endpos
+  set found endpos
+close_view:
+  drop view
+check:
+  eq found limit -> none resident
+resident:
+  slots.borrow item cells found else broken
+  ref.word payload item
+  drop item
+  jump done
+none:
+  set payload 0xffffffffffffffff
+done:
+  slots.len count cells
+  drop cells
+  return ok
+broken:
+  fault
+end
