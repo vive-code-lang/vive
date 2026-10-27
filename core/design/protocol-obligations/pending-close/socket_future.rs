@@ -10,21 +10,34 @@ struct Endpoint {
     waiter: Mutex<Option<Waker>>,
 }
 
+#[cfg(vive_native)]
+include!("native_worker.rs");
+
+#[cfg(not(vive_native))]
 struct Close {
     endpoint: Arc<Endpoint>,
     id: u8,
     submitted: bool,
 }
 
+#[cfg(not(vive_native))]
+impl Close {
+    fn new(endpoint: Arc<Endpoint>, id: u8) -> Self {
+        Self { endpoint, id, submitted: false }
+    }
+}
+
 const TICKET: u8 = 19;
 const RELEASE_MARK: u8 = 0x80;
 
+#[cfg(not(vive_native))]
 struct Held {
     endpoint: Arc<Endpoint>,
     id: u8,
     answer: u8,
 }
 
+#[cfg(not(vive_native))]
 impl Held {
     fn release(self) -> u8 {
         assert_eq!(self.endpoint.socket.send(&[self.id | RELEASE_MARK]).unwrap(), 1);
@@ -32,6 +45,7 @@ impl Held {
     }
 }
 
+#[cfg(not(vive_native))]
 impl Future for Close {
     type Output = Held;
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Held> {
@@ -108,7 +122,7 @@ fn retain(stage: Handoff, answer: u8) {
     let (give, accept) = sync_channel(1);
     let old_wake = Arc::new(Wakes::default());
     let new_wake = Arc::new(Wakes::default());
-    let job = Box::pin(Close { endpoint: endpoint.clone(), id: TICKET, submitted: false });
+    let job = Box::pin(Close::new(endpoint.clone(), TICKET));
     let wakes = old_wake.clone();
     let worker = std::thread::spawn(move || {
         let mut job = job;
@@ -150,9 +164,10 @@ fn retain(stage: Handoff, answer: u8) {
     println!("retain {stage:?} answer={answer} submissions=1 releases=1");
 }
 
+#[cfg(not(vive_native))]
 fn restart() {
     let (endpoint, peer) = pair();
-    let new_job = || Box::pin(Close { endpoint: endpoint.clone(), id: TICKET, submitted: false });
+    let new_job = || Box::pin(Close::new(endpoint.clone(), TICKET));
     let wakes = Arc::new(Wakes::default());
     let mut first = new_job();
     assert!(poll(&mut first, &wakes).is_pending());
@@ -169,10 +184,42 @@ fn restart() {
     println!("restart AfterPending submissions=2 releases=1");
 }
 
+fn independent() {
+    let (left, left_peer) = pair();
+    let (right, right_peer) = pair();
+    let left_wake = Arc::new(Wakes::default());
+    let right_wake = Arc::new(Wakes::default());
+    let mut l = Box::pin(Close::new(left.clone(), TICKET));
+    let mut r = Box::pin(Close::new(right.clone(), TICKET));
+    assert!(poll(&mut l, &left_wake).is_pending());
+    assert!(poll(&mut r, &right_wake).is_pending());
+    assert_eq!((take(&left_peer), take(&right_peer)), (Some(TICKET), Some(TICKET)));
+
+    reply(&right, &right_peer, 0);
+    assert!(poll(&mut l, &left_wake).is_pending());
+    assert_eq!(answered(&mut r, &right_wake).release(), 0);
+    assert_eq!((take(&left_peer), take(&right_peer)), (None, Some(TICKET | RELEASE_MARK)));
+    assert_eq!(left_wake.0.load(SeqCst), 0);
+
+    reply(&left, &left_peer, 1);
+    assert_eq!(answered(&mut l, &left_wake).release(), 1);
+    assert_eq!(take(&left_peer), Some(TICKET | RELEASE_MARK));
+    assert_eq!((take(&left_peer), take(&right_peer)), (None, None));
+    assert_eq!((left_wake.0.load(SeqCst), right_wake.0.load(SeqCst)), (1, 1));
+    println!("independent same-id=19 answers=0,1 submissions=2 releases=2");
+}
+
 fn main() {
+    #[cfg(vive_native)]
+    if std::env::args().nth(1).as_deref() == Some("--observe-early-release") {
+        early_release_control();
+        return;
+    }
     for stage in [Handoff::BeforeFirstPoll, Handoff::AfterPending,
                   Handoff::ReplyBeforeTransfer, Handoff::AnswerBeforeTransfer] {
         for answer in [0, 1] { retain(stage, answer); }
     }
+    #[cfg(not(vive_native))]
     restart();
+    independent();
 }
