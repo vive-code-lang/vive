@@ -4,6 +4,11 @@ Library algorithms belong in ordinary checked Vive. The native backend lowers
 those instructions to C, derives concrete layouts and calls the remaining host
 support. The C compiler, allocator and OS adapters remain trusted.
 
+The experimental owning-Rust path uses [host_owned_storage.h](host_owned_storage.h)
+for target-aligned backing allocation and the host's monomorphized drop shims.
+The [owning-host guide](../tools/host_owned/README.md) describes its separate
+admission, generated raw/typed entries and trusted provider contract.
+
 The allocation-result boundary uses an empty volatile assembly input on GNU
 compatible compilers. This keeps the real request observable without replacing
 the allocator's pointer identity. The portable volatile fallback is unchanged.

@@ -1,0 +1,76 @@
+import storage
+
+# A non-queue owner with two independently occupied cells. The allocation is
+# shared by both cells; no value needs Default and no resident has its own box.
+private record Pair<T> cells:slots<T>
+
+# Every fallible backing step finishes before a caller detaches either T.
+proc pair_prepare<T> in pair?:Pair<T> ok pair err -
+  locals cells:slots<T> capacity:word
+  set capacity 2
+  slots.init cells capacity else refused
+  pack pair cells
+  return ok
+refused:
+  return err
+end
+
+# No allocation occurs in commit. Its Err occupancy remains explicit even for
+# an invalid occupied input, rather than inventing recovery of both original T's.
+proc pair_fill<T> in pair:Pair<T> first:T second:T ok pair err pair second
+  locals cells:slots<T>
+  unpack pair cells
+  slots.put cells 0 first else first_occupied
+  slots.put cells 1 second else refused
+  pack pair cells
+  return ok
+first_occupied:
+  drop first
+refused:
+  pack pair cells
+  return err
+end
+
+proc pair_put_first<T> in pair:Pair<T> item:T ok pair err pair item
+  locals cells:slots<T>
+  unpack pair cells
+  slots.put cells 0 item else refused
+  pack pair cells
+  return ok
+refused:
+  pack pair cells
+  return err
+end
+
+proc pair_take_first<T> in pair:Pair<T> item?:T ok pair item err pair
+  locals cells:slots<T>
+  unpack pair cells
+  slots.take cells 0 item else absent
+  pack pair cells
+  return ok
+absent:
+  pack pair cells
+  return err
+end
+
+proc pair_take_second<T> in pair:Pair<T> item?:T ok pair item err pair
+  locals cells:slots<T>
+  unpack pair cells
+  slots.take cells 1 item else absent
+  pack pair cells
+  return ok
+absent:
+  pack pair cells
+  return err
+end
+
+proc pair_first<T> in pair:ref<Pair<T>> item?:ref<T>@pair ok pair item err pair
+  locals cells:ref<slots<T>>
+  ref.field cells pair cells
+  slots.borrow item cells 0 else absent
+  drop cells
+  return ok
+absent:
+  drop cells
+  return err
+end

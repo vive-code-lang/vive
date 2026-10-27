@@ -182,13 +182,15 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let i := r index
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
-  | .move src dst => return success (r dst ++ " = " ++ r src ++ ";")
+  | .move src dst => return success (e.layout.transfer (← e.typeAt src) (r dst) (r src))
   | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
   | .pack dst fields =>
-    let assigns := fields.zipIdx.map fun (i,f) => r dst ++ ".f" ++ toString f ++ " = " ++ r i ++ ";"
+    let assigns ← fields.zipIdx.mapM fun (i,f) => do
+      return e.layout.transfer (← e.typeAt i) (r dst ++ ".f" ++ toString f) (r i)
     return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
   | .unpack src fields =>
-    let assigns := fields.zipIdx.map fun (i,f) => r i ++ " = " ++ r src ++ ".f" ++ toString f ++ ";"
+    let assigns ← fields.zipIdx.mapM fun (i,f) => do
+      return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
     return success (String.intercalate " " assigns)
   | .alloc i n => return cond ("vv_owner_new(&" ++ r i ++ ", " ++ a n ++ ")") yes no
   | .fromWords i words =>
@@ -256,17 +258,17 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .compactNext i dst =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
-    let transfer := r dst ++ " = " ++ cell ++ ";"
+    let transfer := e.layout.transfer (← elemType e i) (r dst) cell
     if e.cursors.admits pc i then return success transfer
     return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
   | .compactNextBack i dst =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") ("--" ++ c ++ ".storage.len")
-    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (e.layout.transfer (← elemType e i) (r dst) cell)
   | .compactKeep i src =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
-    let transfer := cell ++ " = " ++ r src ++ ";"
+    let transfer := e.layout.transfer (← elemType e i) cell (r src)
     if e.vacancies.admits pc i then return success transfer
     return guarded (c ++ ".kept < " ++ c ++ ".read") transfer
   | .compactLast dst i =>
@@ -276,17 +278,18 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then return cond ("vv_owner_grow" ++ args ++ ")") yes no
-    let f := match op, ← e.typeAt i with
-      | .init .., _ => "vv_buffer_init" | _, .slots _ => "vv_slots_reserve" | _, _ => "vv_buffer_reserve"
-    return cond (f ++ args ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
+    let elem ← elemType e i
+    let operation := match op, ← e.typeAt i with
+      | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
+    return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
   | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
-    return guarded (r i ++ ".len < " ++ r i ++ ".cap") (place ++ " = " ++ r elem ++ ";")
+    return guarded (r i ++ ".len < " ++ r i ++ ".cap") (e.layout.transfer (← elemType e i) place (r elem))
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
-    return guarded (r i ++ ".len != 0") (r elem ++ " = " ++ place ++ ";")
+    return guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)
   | .exchange i idx elem =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
@@ -300,27 +303,28 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       (← e.layout.exchange p t x y)
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
-      | .buf _ => pure "vv_buffer_free"
-      | .slots _ => pure "vv_slots_free"
+      | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))
+      | .slots elem => pure (e.layout.storeFree elem true ("&" ++ r i))
       | _ => throw "expected native element storage"
-    return guarded (r i ++ ".len == 0") (free ++ "(&" ++ r i ++ ");")
+    return guarded (r i ++ ".len == 0") free
   | .sinit i n =>
-    return cond ("vv_slots_init(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
+    let elem ← elemType e i
+    return cond (e.layout.storeFunction elem "slots_init" ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
     return cond ("vv_slots_has(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded ("vv_slots_vacant(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (cell ++ " = " ++ r elem ++ "; vv_slots_occupy(&" ++ r i ++ ", " ++ a idx ++ ");")
+      (e.layout.transfer (← elemType e i) cell (r elem) ++ " vv_slots_occupy(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .stake i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (r elem ++ " = " ++ cell ++ "; vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
+      (e.layout.transfer (← elemType e i) (r elem) cell ++ " vv_slots_vacate(&" ++ r i ++ ", " ++ a idx ++ ");")
   | .smove src fromIdx dst toIdx =>
     let t ← elemType e src
     let cell := e.layout.typedCell t
     let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
-    return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
+    return guarded ok (e.layout.transfer t (cell (r dst) (a toIdx)) (cell (r src) (a fromIdx)) ++ " " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
@@ -594,6 +598,29 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
         | (.step (.scalar _ op) .., _) => op.arithmetic
         | _ => false
   return (widths.toList, fixedReads, fpEnvironment)
+
+/-- Shared checked worker emission for the separately admitted owning profile.
+    The wrapper supplies its distinct entry-status protocol. -/
+def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) : Result String := do
+  unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
+  if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
+  let names := p.procs.map (·.decl.name)
+  let (widths, _, fpEnvironment) ← exportUses p
+  let workers := CallBounds.plan p
+  checkForeignSymbols p names widths symbol workers fpEnvironment
+  let direct := CallBounds.directCalls workers
+  let emitters := workers.map fun w =>
+    ({ layout, names, faulty := [], fpEnvironment, proc := w.proc, ranges := w.ranges, stores := w.stores,
+       narrowWords := if Reference.incomingArity p w.proc then WordNarrow.select p w.proc else [],
+       direct := direct.getD w.proc.decl.name [],
+       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
+       vacancies := CursorVacancy.select w.proc } : Emitter)
+  let declarations := emitters.flatMap fun e =>
+    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+  let definitions ← emitters.mapM (·.emit p)
+  return String.intercalate "\n\n"
+    (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map signedHelper ++
+     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper])
 
 end Native
 

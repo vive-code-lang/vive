@@ -54,6 +54,8 @@ private def ByteView.window (parent : ByteView) (start count : Nat) : Option Byt
 
 inductive Value where
   | word (n : UInt64)
+  /-- Model-only identity: no production arena and no interpretation of T bytes. -/
+  | opaque (typeIdentity : String) (token : Nat)
   | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
@@ -110,6 +112,7 @@ structure Memory where
   released : Array Nat := #[]
   held : Nat := 0
   regions : Array ByteArray := #[]
+  hostReleased : Array (String × Nat) := #[]
 
 def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
@@ -135,6 +138,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
   | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+  | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -644,6 +648,30 @@ def exec (p : Checked) (policy : RunPolicy) :
 end Reference.Machine
 
 open Reference.Machine
+
+structure OpaqueRunReport where
+  ok : Bool
+  slots : Reference.Slots
+  dropped : Array (String × Nat)
+  allocationsAttempted : Nat
+  elementsHeld : Nat
+
+/-- Privileged typed model entry. Values are logical custody witnesses supplied
+    by an offline harness, not raw host pointers or serializable Rust payloads. -/
+def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result OpaqueRunReport := do
+  let p ← lowerKeys p name
+  if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
+    throw s!"opaque reference execution does not support foreign leaf '{foreign.decl.name}'"
+  if (← p.faultingProcs).contains name then throw "opaque reference profile rejects reachable Fault"
+  let proc ← findProc p name
+  unless inputs.size == proc.decl.args.length do throw "opaque reference entry arity mismatch"
+  for (slot, i) in proc.decl.args.zipIdx do
+    unless inputs[i]!.isSome == slot.live do throw s!"opaque reference entry occupancy mismatch at {slot.name}"
+  let (stop, mem) ← exec p policy fuel (frame proc inputs) [] {}
+  match stop with
+  | .returned ok slots => return ⟨ok, slots, mem.hostReleased, mem.attempts, mem.held⟩
+  | .fault message => throw message
 
 /-- Run a public entry on host values and return the external byte regions in input
     order (omitting scalar words and word spans). A region outlives all callee frames, so preceding

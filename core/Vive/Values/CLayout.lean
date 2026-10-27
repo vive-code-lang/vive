@@ -5,6 +5,7 @@ namespace Vive.Values.Native
 def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
   let .named name args := t | throw "expected a concrete record instance"
   let some r := p.records.find? (·.name == name) | throw ("unknown value record: " ++ name)
+  if r.isHostOwned then throw s!"opaque host type '{name}' has no concrete fields"
   return r.fieldsAt args
 
 /-- Collect concrete layouts, including owning stores and their element types.
@@ -16,13 +17,27 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .buf e | .slots e | .compact e | .ref e | .slice e => return (← visitType p seen e) ++ [t]
   | .named .. =>
-    return (← (← concreteFields p t).foldlM (fun s f => visitType p s f.ty) seen) ++ [t]
+    let .named name _ := t | throw "expected nominal type"
+    let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+    if record.isHostOwned then
+      unless record.hostBinding.isSome do throw s!"opaque host type '{name}' needs an explicit host grant"
+      return seen ++ [t]
+    let fields ← concreteFields p t
+    if fields.any (fun f => f.ty.embedsHostOwned p.records) then
+      throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
+    return (← fields.foldlM (fun s f => visitType p s f.ty) seen) ++ [t]
 
 structure Layout where
   types : List Ty
+  hosts : List (Ty × HostOwnedBinding) := []
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
-  return ⟨← roots.foldlM (visitType p) []⟩
+  let types ← roots.foldlM (visitType p) []
+  let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
+  return ⟨types, hosts⟩
+
+def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
+  (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
 def Layout.ctype (l : Layout) : Ty → String
   | .fp .binary32 => "uint32_t"
@@ -41,9 +56,30 @@ def Layout.ctype (l : Layout) : Ty → String
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
 
+/-- Only opaque values need a byte transfer. Source/destination vacancy is
+    already checked; this operation never interprets T's possibly uninitialized padding. -/
+def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
+  if (l.hostBinding t).isSome then
+    "memcpy(&(" ++ dst ++ "), &(" ++ src ++ "), sizeof(" ++ l.ctype t ++ "));"
+  else dst ++ " = " ++ src ++ ";"
+
+def Layout.storeArgs (l : Layout) (elem : Ty) : String :=
+  ", sizeof(" ++ l.ctype elem ++ ")" ++
+    (if (l.hostBinding elem).isSome then ", _Alignof(" ++ l.ctype elem ++ ")" else "")
+
+def Layout.storeFunction (l : Layout) (elem : Ty) (operation : String) : String :=
+  (if (l.hostBinding elem).isSome then "vv_host_" else "vv_") ++ operation
+
+def Layout.storeFree (l : Layout) (elem : Ty) (indexed : Bool) (place : String) : String :=
+  l.storeFunction elem (if indexed then "slots_free" else "buffer_free") ++ "(" ++ place ++
+    (if (l.hostBinding elem).isSome then l.storeArgs elem else "") ++ ");"
+
 /-- Exchange record fields individually so a large temporary aggregate does not
     force a memory round trip. This lowers one checked transfer, not a loop. -/
 partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : String) : Result String := do
+  if (l.hostBinding t).isSome then
+    return "if (&(" ++ left ++ ") != &(" ++ right ++ ")) { " ++ l.ctype t ++ " old; " ++
+      l.transfer t "old" left ++ " " ++ l.transfer t left right ++ " " ++ l.transfer t right "old" ++ " }"
   let scalar := fun ty x y =>
     "{ " ++ ty ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }"
   let fields := fun (members : List (String × String)) =>
@@ -72,12 +108,17 @@ private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.id
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
+  if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place ++ "));" else
   match t with
   | .word | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => dropName l t ++ "(&(" ++ place ++ "));"
 
 private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
+  if let some host := l.hostBinding t then
+    let name := l.ctype t
+    return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
+      s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
   let fields := (← concreteFields p t).zipIdx.map fun (f,i) =>
     "  " ++ l.ctype f.ty ++ " f" ++ toString i ++ ";"
   return "typedef struct {\n" ++ String.intercalate "\n"
@@ -93,16 +134,16 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
         if d.isEmpty then none else some d
     | .buf e =>
       let d := l.drop e (l.typedCell e "(*p)" "--p->len")
-      pure <| (if d.isEmpty then [] else ["while (p->len) { " ++ d ++ " }"]) ++ ["vv_buffer_free(p);"]
+      pure <| (if d.isEmpty then [] else ["while (p->len) { " ++ d ++ " }"]) ++ [l.storeFree e false "p"]
     | .compact e =>
       let d := l.drop e (l.typedCell e "p->storage" "i")
       pure <| (if d.isEmpty then [] else
         ["for (size_t i = p->storage.len; i-- > p->read;) { " ++ d ++ " }",
-         "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ ["vv_buffer_free(&p->storage);"]
+         "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ [l.storeFree e false "&p->storage"]
     | .slots e =>
       let d := l.drop e (l.typedCell e "(*p)" "i")
       pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " }"]) ++
-        ["vv_slots_free(p);"]
+        [l.storeFree e true "p"]
     | _ => throw "unexpected native drop type"
   return head ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
 
@@ -113,8 +154,10 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
     | _ => return none
   -- All field and element dependencies precede their referring concrete type.
   let drops ← (l.types.filter fun t => match t with
-    | .named .. | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome
+    | .named .. | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false).mapM (emitDrop p l)
-  return String.intercalate "\n" (declarations ++ drops)
+  let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
+  return String.intercalate "\n" ((if l.hosts.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
+    hostDeclarations ++ declarations ++ drops)
 
 end Vive.Values.Native
