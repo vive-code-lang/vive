@@ -13,6 +13,12 @@ from bench.algorithms.measure import CLOCK, SIZES, invoke, measure, run
 from check import MAX, expected
 from check_clone import expected as expected_clone
 
+WORKLOADS = {
+    'set_algebra': ('set_algebra.vive', 'set_algebra_run', range(30)),
+    'clone_clock': ('clone_clock.vive', 'clone_clock', range(28)),
+    'hint_client': ('algebra.vive', 'hint_client_run', (0,20,5,25,9,29,10,30,13,33,18,38)),
+}
+
 
 @cache
 def digest(kind, n, mode):
@@ -45,9 +51,10 @@ def build(out,kind='set_algebra'):
     flags=['-O3','-march=x86-64-v3','-std=c11']
     rustflags=['--edition=2021','--crate-type=staticlib','--cfg','vive_clock','-Copt-level=3',
                '-Cpanic=abort','-Ctarget-cpu=x86-64-v3']
-    root='set_algebra_run' if kind=='set_algebra' else 'clone_clock'
+    filename,root,_=WORKLOADS[kind]
     if kind=='clone_clock':rustflags+=['--cfg','vive_clone_clock']
-    source=HERE/(kind+'.vive')
+    if kind=='hint_client':rustflags+=['--cfg','vive_hint_clock']
+    source=HERE/filename
     code=run(CORE/'.lake/build/bin/nativeC','export',source,root,'vive_'+kind).stdout
     unit=out/(kind+'.c')
     unit.write_text(code)
@@ -66,25 +73,37 @@ def main():
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--cpu',type=int,help='time on this physical core after checking all digests')
     p.add_argument('--target-ms',type=int,default=200)
-    p.add_argument('--clone',action='store_true',help='measure independently cloned positions')
+    choice=p.add_mutually_exclusive_group()
+    choice.add_argument('--clone',dest='kind',action='store_const',const='clone_clock',help='measure independently cloned positions')
+    choice.add_argument('--size-hints',dest='kind',action='store_const',const='hint_client',help='measure clients reading remaining bounds')
+    p.set_defaults(kind='set_algebra')
     args=p.parse_args()
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
-    kind,root,count=('clone_clock','clone_clock',28) if args.clone else ('set_algebra','set_algebra_run',30)
+    kind=args.kind
+    filename,root,modes=WORKLOADS[kind]
     env=build(out,kind)
-    for mode in range(count):
+    oracle=digest
+    if kind=='hint_client':
+        # The stock iterator supplies the bounds. check_hints.py independently checks
+        # that both implementations bracket the actual suffix.
+        @cache
+        def stock(kind,n,mode):
+            return int(run(out/(kind+'-rust'),str(n),str(mode),'1').stdout.split()[0])
+        oracle=stock
+    for mode in modes:
         for n in (0,4,*SIZES):
             if n<=4:
-                observed=json.loads(run(CORE/'.lake/build/bin/nativeC','reference',HERE/(kind+'.vive'),
+                observed=json.loads(run(CORE/'.lake/build/bin/nativeC','reference',HERE/filename,
                                         root,str(n),str(mode)).stdout)
-                assert observed==dict(status='ok',result=digest(kind,n,mode))
+                assert observed==dict(status='ok',result=oracle(kind,n,mode))
             for app in ('vive','rust'):
-                invoke(out,kind,n,mode,app,oracle=digest)
+                invoke(out,kind,n,mode,app,oracle=oracle)
     if args.cpu is not None:
         env.update(cpu=args.cpu,target_ms=args.target_ms,blocks=24)
-        measure(out,args.cpu,[(kind,mode) for mode in range(count)],digest,
+        measure(out,args.cpu,[(kind,mode) for mode in modes],oracle,
                 repeats=1,apps=('vive','rust'),target_ms=args.target_ms)
     (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
-    print(f'Verified {count} {kind} scenarios against sorted tagged keys, Vive and Rust.')
+    print(f'Verified {len(modes)} {kind} scenarios with Vive Reference, native code and stock Rust.')
 
 
 if __name__=='__main__':

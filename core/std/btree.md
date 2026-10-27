@@ -38,6 +38,8 @@ Open `btree_set_union`, `btree_set_intersection`, `btree_set_difference` or `btr
 
 Union selects the left resident on equal keys. Intersection selects the left resident when merging, the smaller set's resident when searching a much larger set, and the left endpoint when the ranges only touch. Difference returns only left residents. Opening may refuse allocation, with both owners and their contents preserved. Subsequent steps allocate no storage. [Tagged residents and allocation checks](../bench/btree-set-algebra/README.md)
 
+`btree_set_algebra_size_hint` reads finite lower and upper bounds on the number of keys still to be yielded. It takes the same two views and position as `btree_set_algebra_next` and leaves the position in place. A fork starts with the same bounds and then tracks its own advances. When the position is exhausted, both bounds are zero. [Rust comparison and suffix checks](../bench/btree-set-algebra/check_hints.py)
+
 ## Consuming iteration
 
 `btree_into_iter` and `btree_set_into_iter` consume their tree and reuse its backing storage. The first step from each end descends a spine. Further steps advance through the same topology. Conversion, advancement, and disposal allocate nothing. `*_into_len` reads the exact number of unvisited entries. `*_into_next` and `*_into_next_back` transfer each original map entry or set key once, in ascending or descending order. The two ends can alternate. Both stay empty after meeting.
