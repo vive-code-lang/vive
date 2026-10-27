@@ -1,0 +1,34 @@
+module client;
+import outcomes as a;
+import bridge as b;
+import other as c;
+Value(n:a.N) -> a.N { return n; }
+accept(value:a.Report) -> a.Report { return value; }
+pub direct(n:a.N) -> a.Report { return a.compute(n); }
+pub diamond(n:a.N) -> a.Report { return b.forwarded(n); }
+pub copied(n:a.N) -> a.Report {
+    result:a.Report := a.compute(n);
+    saved := result;
+    result = Empty();
+    return saved;
+}
+pub typed(n:a.N) -> a.Report { return accept(Pair(1,0)); }
+pub transform(n:a.N) -> a.Report {
+    match a.compute(n) {
+        Value(value) => { return Value(value); }
+        Fault(error) => { return Fault(error); }
+        Pair(first,last) => { return Pair(last,first); }
+        Empty => { return Empty(); }
+    }
+}
+pub other(n:a.N) -> c.Report { return c.make(c.N(n)); }
+pub audit(n:a.N) -> a.Audit { return Three(0,1,0); }
+pub inferred(n:a.N) -> a.Report { return a.inferred(n); }
+pub to_result(n:a.N) -> Result[a.N,a.Code] {
+    match a.compute(n) {
+        Value(value) => { return Ok(value); }
+        Fault(error) => { return Err(error); }
+        Pair(_,last) => { return Err(last); }
+        Empty => { return Err(0); }
+    }
+}

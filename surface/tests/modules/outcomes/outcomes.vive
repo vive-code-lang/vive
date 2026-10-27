@@ -1,0 +1,16 @@
+module outcomes;
+pub domain N = 0..7;
+pub domain Code = 0..1;
+domain Scratch = 0..15;
+pub sum Report { Value(N), Fault(Code), Pair(Code,Code), Empty }
+pub sum Audit { Three(Code,Code,Code), Silent }
+sum Private { Hidden(Scratch) }
+Value(n:N) -> N { return n + 1; }
+accept(value) -> Report { return value; }
+pub compute(n:N) -> Report {
+    if n == 0 { return Empty(); }
+    if n == 1 { return Fault(0); }
+    if n == 2 { return Pair(0,1); }
+    return Value(Value(n));
+}
+pub inferred(n:N) -> Report { return accept(Value(n)); }

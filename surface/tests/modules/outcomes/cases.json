@@ -1,0 +1,1009 @@
+{
+  "status": "frozen-before-named-module-implementation",
+  "root_variants": [
+    "entry.vive",
+    "clean.vive"
+  ],
+  "dimensions": {
+    "direct": 3,
+    "diamond": 3,
+    "copied": 3,
+    "typed": 3,
+    "transform": 3,
+    "other": 3,
+    "audit": 4,
+    "inferred": 3,
+    "to_result": 2
+  },
+  "cases": [
+    {
+      "id": "direct-0",
+      "entry": "direct",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "direct-1",
+      "entry": "direct",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "direct-2",
+      "entry": "direct",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "direct-3",
+      "entry": "direct",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4,
+          0
+        ]
+      }
+    },
+    {
+      "id": "direct-6",
+      "entry": "direct",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "direct-7",
+      "entry": "direct",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "direct-8",
+      "entry": "direct",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "direct-18446744073709551615",
+      "entry": "direct",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "diamond-0",
+      "entry": "diamond",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diamond-1",
+      "entry": "diamond",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diamond-2",
+      "entry": "diamond",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "diamond-3",
+      "entry": "diamond",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diamond-6",
+      "entry": "diamond",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diamond-7",
+      "entry": "diamond",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "diamond-8",
+      "entry": "diamond",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "diamond-18446744073709551615",
+      "entry": "diamond",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "copied-0",
+      "entry": "copied",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copied-1",
+      "entry": "copied",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copied-2",
+      "entry": "copied",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "id": "copied-3",
+      "entry": "copied",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copied-6",
+      "entry": "copied",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "copied-7",
+      "entry": "copied",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "copied-8",
+      "entry": "copied",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "copied-18446744073709551615",
+      "entry": "copied",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "typed-0",
+      "entry": "typed",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-1",
+      "entry": "typed",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-2",
+      "entry": "typed",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-3",
+      "entry": "typed",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-6",
+      "entry": "typed",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-7",
+      "entry": "typed",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "typed-8",
+      "entry": "typed",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "typed-18446744073709551615",
+      "entry": "typed",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "transform-0",
+      "entry": "transform",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "transform-1",
+      "entry": "transform",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "transform-2",
+      "entry": "transform",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "transform-3",
+      "entry": "transform",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4,
+          0
+        ]
+      }
+    },
+    {
+      "id": "transform-6",
+      "entry": "transform",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "transform-7",
+      "entry": "transform",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "transform-8",
+      "entry": "transform",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "transform-18446744073709551615",
+      "entry": "transform",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "other-0",
+      "entry": "other",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-1",
+      "entry": "other",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-2",
+      "entry": "other",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-3",
+      "entry": "other",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-6",
+      "entry": "other",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-7",
+      "entry": "other",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "other-8",
+      "entry": "other",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "other-18446744073709551615",
+      "entry": "other",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "audit-0",
+      "entry": "audit",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-1",
+      "entry": "audit",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-2",
+      "entry": "audit",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-3",
+      "entry": "audit",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-6",
+      "entry": "audit",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-7",
+      "entry": "audit",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "audit-8",
+      "entry": "audit",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "audit-18446744073709551615",
+      "entry": "audit",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "inferred-0",
+      "entry": "inferred",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-1",
+      "entry": "inferred",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-2",
+      "entry": "inferred",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-3",
+      "entry": "inferred",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-6",
+      "entry": "inferred",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-7",
+      "entry": "inferred",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "inferred-8",
+      "entry": "inferred",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "inferred-18446744073709551615",
+      "entry": "inferred",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "to_result-0",
+      "entry": "to_result",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "to_result-1",
+      "entry": "to_result",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "to_result-2",
+      "entry": "to_result",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "to_result-3",
+      "entry": "to_result",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "id": "to_result-6",
+      "entry": "to_result",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "to_result-7",
+      "entry": "to_result",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "to_result-8",
+      "entry": "to_result",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "to_result-18446744073709551615",
+      "entry": "to_result",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    }
+  ]
+}

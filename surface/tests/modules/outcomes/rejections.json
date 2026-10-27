@@ -1,0 +1,92 @@
+{
+  "status": "frozen-before-named-module-implementation",
+  "cases": [
+    {
+      "id": "private-sum",
+      "source": "module client; import outcomes as a; pub run(n:a.N)->a.Private{return Hidden(0);}",
+      "diagnostic": "S_VISIBILITY",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "public-private-payload",
+      "source": "module client; import bad as b; pub run(n:b.N)->b.N{return n;}",
+      "files": {
+        "bad.vive": "module bad; pub domain N=0..7; domain Secret=0..7; pub sum Leaked { Hidden(Secret) }"
+      },
+      "diagnostic": "S_VISIBILITY",
+      "origin": "bad.vive"
+    },
+    {
+      "id": "public-private-result",
+      "source": "module client; import bad as b; pub run(n:b.N)->b.N{return n;}",
+      "files": {
+        "bad.vive": "module bad; pub domain N=0..7; sum Secret { Value(N) } pub hidden(n:N)->Secret{return Value(n);}"
+      },
+      "diagnostic": "S_VISIBILITY",
+      "origin": "bad.vive"
+    },
+    {
+      "id": "same-layout-nominals",
+      "source": "module client; import outcomes as a; import other as c; pub run(n:a.N)->a.Report{return c.make(c.N(n));}",
+      "diagnostic": "S_TYPE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "private-helper",
+      "source": "module client; import outcomes as a; pub run(n:a.N)->a.N{return a.Value(n);}",
+      "diagnostic": "S_VISIBILITY",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "qualified-tag",
+      "source": "module client; import outcomes as a; pub run(n:a.N)->a.Report{return a.Empty();}",
+      "diagnostic": "S_VISIBILITY",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "missing-arm",
+      "source": "module client; import outcomes as a; pub run(n:a.N)->a.N{match a.compute(n){Value(v)=>{return v;}Fault(e)=>{return a.N(e);}Pair(x,y)=>{return a.N(x);}}}",
+      "diagnostic": "S_MATCH",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "public-outcome-input",
+      "source": "module client; import outcomes as a; pub run(r:a.Report)->a.Report{return r;}",
+      "diagnostic": "S_UNSUPPORTED",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "nested-payload",
+      "source": "module client; import bad as b; pub run(n:b.N)->b.N{return n;}",
+      "files": {
+        "bad.vive": "module bad; pub domain N=0..7; pub sum Inner { Value(N) } pub sum Outer { Box(Inner) }"
+      },
+      "diagnostic": "S_UNSUPPORTED",
+      "origin": "bad.vive"
+    },
+    {
+      "id": "constructor-helper-ambiguity",
+      "source": "module client; import bad as b; pub run(n:b.N)->b.N{return n;}",
+      "files": {
+        "bad.vive": "module bad; pub domain N=0..7; sum Report { Value(N) } Value(n:N)->Report{return Value(n);}"
+      },
+      "diagnostic": "S_DUPLICATE",
+      "origin": "bad.vive"
+    },
+    {
+      "id": "untyped-constructor",
+      "source": "module client; import outcomes as a; pub run(n:a.N)->a.Report{v:=Empty();return v;}",
+      "diagnostic": "S_INFERENCE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "missing-scalar-helper",
+      "source": "module client; import bad as b; Value(n:b.N)->b.N{return n;} pub run(n:b.N)->b.Report{return b.next(n);}",
+      "files": {
+        "bad.vive": "module bad; pub domain N=0..7; pub sum Report { Value(N) } pub next(n:N)->Report{return Value(Value(n));}"
+      },
+      "diagnostic": "S_NAME",
+      "origin": "bad.vive"
+    }
+  ]
+}
