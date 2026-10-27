@@ -509,8 +509,10 @@ private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Gr
   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
   return "if (" ++ test ++ ") { " ++ Statement.join " " (assignments.map Statement.text ++ [go group.finish]) ++ " } " ++ fallback
 
-/-- On a complete run each store succeeds. Let the host compiler vectorize
-    the counted stores, retaining the original instructions for partial runs. -/
+private def fillBytes (dest value count : String) : String :=
+  "(memset)(" ++ dest ++ ", (uint8_t)(" ++ value ++ "), (size_t)(" ++ count ++ "));"
+
+/-- Lower the admitted stores together, retaining the scalar instructions for partial runs. -/
 private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : Statement) : Statement :=
   let view := e.place loop.view
   let index := e.place loop.index
@@ -523,14 +525,18 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
   let fits := if e.storedWords.admits head loop.value loop.layout then [] else
     (oversizedElement loop.layout).toList.map fun test => "!(" ++ test ++ ")"
   let header := "for (uint64_t i = 0; i < count; ++i) {"
-  let stores := if packed then
-    ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
-      [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);"]
-    else [header] ++ writeElement loop.layout address
+  let scalarStores := [header] ++ writeElement loop.layout address ++ ["}"]
+  let stores := if loop.layout == .u8 then
+      ["#if " ++ gccX86Speed ++ " && defined(__SANITIZE_ADDRESS__)",
+        fillBytes (view ++ ".data + start") "value" "count", "#else"] ++ scalarStores ++ ["#endif"]
+    else if packed then
+      ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
+        [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);", "}"]
+    else scalarStores
   let fast := Statement.join "\n" <| (["{",
     "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores).map Statement.text ++
-    (["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
+    ([index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
   (if packed then Statement.whenTarget clangX86Speed fast else fast) ++ "\n" ++ scalar
 
 /-- Cover the complete nonempty interval once. A zero or partial span keeps
@@ -543,7 +549,7 @@ private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (
     (if e.storedWords.admits head loop.value .u8 then [] else [value ++ " <= UINT8_MAX"])
   Statement.join "\n" <| (["{", "const uint64_t first = " ++ index ++ ", stop = " ++ e.arg loop.bound ++ ";",
     "if (" ++ String.intercalate " && " tests ++ ") {",
-    "(memset)(" ++ view ++ ".data + first, (uint8_t)(" ++ value ++ "), (size_t)(stop - first));",
+    fillBytes (view ++ ".data + first") value "stop - first",
     index ++ " = stop;"].map Statement.text) ++ [go loop.finish, "}", "}", scalar]
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
