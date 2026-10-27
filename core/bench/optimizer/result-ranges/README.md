@@ -37,8 +37,10 @@ the timed machine code at both placements.
 Of 1,655 frozen export requests, 91 changed. The combined executable sections
 of those standalone Clang `-O3` products grew from 191,343 to 200,917 bytes.
 The GCC 13 `-O2`/`-O3` and Clang 18 `-O0`/`-Os`/`-Oz` products matched
-the parent's executable sections, relocations and disassembly. These timings
-measure parser entries, not a complete media pipeline or database.
+the parent's executable sections, relocations and disassembly. Across the 91
+exports, 7,644 calls per product matched the parent on return value and complete
+memory, including 3,640 rejected by admission. The timings above measure the
+exported parser entry itself.
 
 From `core`, build the native exporter and run the memory-effect cases with
 each C compiler.
