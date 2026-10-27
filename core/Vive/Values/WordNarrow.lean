@@ -253,16 +253,6 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
     · apply set_preserves old
       rintro rfl
       exact byte_fits view m v.toNat (by simpa [keeps] using known)
-  case byteStore dst idx arg layout =>
-    obtain ⟨view,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact old
-    · obtain ⟨_,_,last⟩ := bind_ok done
-      obtain ⟨_,_,finish⟩ := bind_ok last
-      cases finish; exact old
   case call => contradiction
 
 

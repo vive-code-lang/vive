@@ -80,10 +80,10 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
     observation. A call can replace each of its arguments on either return. -/
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
-  | .scalar d _ | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
+  | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
   | .divmod q r .. => some (if ok then [q,r] else [])
-  | .cmp .. => some []
+  | .cmp .. | .byteStore .. => some []
   | .call _ _ args _ => some args
   | _ => none
 
@@ -91,8 +91,6 @@ def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}
   match op with
   | .store .. => { base with sameLength := true }
-  | .byteStore .. => r.writes []
-  | .byteLoad dst .. => r.writes (if ok then [dst] else [])
   | .cmp fn a b => { base with compared := r.comparison fn a b ok }
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base

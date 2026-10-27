@@ -154,6 +154,23 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     (known : writtenSlots out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
+  case byteLoad dst src idx layout =>
+    obtain ⟨_,_,next⟩ := bind_ok raw
+    obtain ⟨_,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done <;> cases done <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other dst _
+  case byteStore dst idx arg layout =>
+    obtain ⟨_,_,next⟩ := bind_ok raw
+    obtain ⟨_,_,next⟩ := bind_ok next
+    obtain ⟨_,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact fun _ _ => rfl
+    · obtain ⟨_,_,last⟩ := bind_ok done
+      obtain ⟨_,_,finish⟩ := bind_ok last
+      cases finish; exact fun _ _ => rfl
   case set d a =>
     obtain ⟨v,_,done⟩ := bind_ok raw
     cases done; cases known; exact set_other d _
@@ -221,23 +238,6 @@ private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     | none => exact cleared
     | some changed => exact writes (reference_writes raw known)
   cases op <;> try exact ordinary
-  case byteLoad dst src idx layout =>
-    obtain ⟨view,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,done⟩ := bind_ok next
-    dsimp only at done
-    split at done <;> cases done
-    · exact writes (fun _ _ => rfl)
-    · exact writes (set_other dst _)
-  case byteStore dst idx arg layout =>
-    obtain ⟨view,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,next⟩ := bind_ok next
-    obtain ⟨w,_,done⟩ := bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact writes (fun _ _ => rfl)
-    · obtain ⟨_,_,last⟩ := bind_ok done
-      obtain ⟨_,_,finish⟩ := bind_ok last
-      cases finish; exact writes (fun _ _ => rfl)
   case cmp fn a b =>
     obtain ⟨v,left,next⟩ := bind_ok raw
     obtain ⟨w,right,done⟩ := bind_ok next

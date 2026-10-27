@@ -1,0 +1,111 @@
+module locals;
+domain N = 0..10;
+domain Error = 0..2;
+domain Small = 0..3;
+
+choose(n:N) -> Result[N,Error] {
+    if n == 0 { return Err(0); }
+    return Ok(n);
+}
+cleanup(n:N) -> Result[N,Error] {
+    if n == 2 { return Err(2); }
+    return Ok(0);
+}
+flag_choice(b:Bool) -> Result[Bool,Bool] {
+    if b { return Ok(false); }
+    return Err(false);
+}
+trapping(n:N) -> Result[N,Error] { return Ok(n + 1); }
+
+pub route(n:N) -> Result[N,Error] {
+    r := choose(n);
+    return r;
+}
+pub copied(n:N) -> Result[N,Error] {
+    original := choose(n);
+    saved := original;
+    original = Err(2);
+    return saved;
+}
+pub reassigned(n:N) -> Result[N,Error] {
+    r:Result[N,Error] := Ok(0);
+    r = choose(n);
+    r = r;
+    return r;
+}
+pub constructors(n:N) -> Result[N,Error] {
+    r:Result[N,Error] := Err(0);
+    if n > 0 { r = Ok(n); }
+    return r;
+}
+pub arm_snapshot(n:N) -> Result[N,Error] {
+    r := choose(n);
+    match r {
+        Ok(value) => { r = Ok(0); return Ok(value); }
+        Err(error) => { r = Err(2); return Err(error); }
+    }
+}
+pub repeated(n:N) -> Result[N,Error] {
+    r := choose(n);
+    out:N := 0;
+    match r {
+        Ok(value) => { out = value; }
+        Err(_) => { out = 3; }
+    }
+    match r {
+        Err(error) => { return Err(error); }
+        Ok(_) => { return Ok(out); }
+    }
+}
+pub shadowed(n:N) -> Result[N,Error] {
+    r := choose(n);
+    if n > 0 { r:Result[Bool,Bool] := Ok(false); match r {
+        Ok(_) => { n = 0; }
+        Err(_) => { n = 1; }
+    } }
+    return r;
+}
+pub looped(n:N) -> Result[N,Error] {
+    r:Result[N,Error] := Err(0);
+    i:N := 0;
+    while i < n {
+        i = i + 1;
+        r = choose(i);
+        if i == 3 { break; }
+        continue;
+    }
+    return r;
+}
+pub deferred(n:N) -> Result[N,Error] {
+    work := choose(n);
+    final := cleanup(n);
+    match final {
+        Ok(_) => { return work; }
+        Err(error) => { return Err(error); }
+    }
+}
+pub bool_local(b:Bool) -> Result[Bool,Bool] {
+    r := flag_choice(b);
+    saved:Result[Bool,Bool] := r;
+    r = Err(true);
+    return saved;
+}
+pub arg_trap(n:N) -> Result[N,Error] { r := choose(n + 1); return r; }
+pub callee_trap(n:N) -> Result[N,Error] { r := trapping(n); return r; }
+pub selected_trap(n:N) -> Result[N,Error] {
+    r := choose(n);
+    match r {
+        Ok(value) => { r = Ok(N(Small(value))); }
+        Err(_) => { r = Ok(3); }
+    }
+    return r;
+}
+pub scalar(n:N) -> N {
+    r := choose(n);
+    match r {
+        Ok(value) => { return value; }
+        Err(_) => { return 3; }
+    }
+}
+pub scalarwrap(n:N) -> Result[N,Error] { return Ok(scalar(n)); }
+pub constant() -> Result[N,Error] { r:Result[N,Error] := Err(0); return r; }

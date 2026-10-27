@@ -35,7 +35,7 @@ Perceptual equivalents for interpolation (the JSON hex values remain the exact e
 - Dark canvas: `oklch(20.548% 0.00392 286.05)`.
 - Dark primary: `oklch(86.477% 0.15420 91.21)`.
 
-No independently hardcoded panel palettes, inverse forest sections, neon glow, gradients or decorative glass. GitHub's surrounding page chrome belongs to GitHub; our embedded artwork follows this palette. Print uses neutral paper. Demo tiles may explicitly show the opposite approved mode and must be labeled.
+No independently hardcoded panel palettes, inverse forest sections, neon glow, gradients or decorative glass. GitHub's surrounding page chrome belongs to GitHub; our embedded artwork follows this palette. The dark README uses the deeper `readme_canvas` ink #101114 at the owner's request; the page canvas remains the chosen #171719. Light README art retains #FFF9DD. Print uses neutral paper. Demo tiles may explicitly show the opposite approved mode and must be labeled.
 
 ## 4. Typography
 
@@ -76,4 +76,4 @@ The README is intentionally concise: a Golden Swing dance GIF, quick start, curr
 
 ## Approved direction
 
-Golden Swing is the final primary identity; Butter & Ink is the approved interface palette. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF uses eight generated cane-dance poses across three editorial beats: vision, credit and dance. Each line holds for five seconds with short text crossfades; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
+Golden Swing is the final primary identity; Butter & Ink is the approved interface palette. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF uses eight generated cane-dance poses across three editorial beats: vision, credit and dance. Captions hold for 4.75 seconds with 250ms text crossfades while the dancers continue at a steady 8fps pose cadence (120/130ms GIF frames); supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.
