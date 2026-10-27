@@ -1,0 +1,272 @@
+{
+  "status": "passed",
+  "current_source": "feae7597b8159a42d23bb95b23e6e459a08ee71f",
+  "qualified_source": "198104003b14dc3e8a2133256e60f117373b60dd",
+  "comparisons": [
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "direct",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "diamond",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "copied",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "typed",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "transform",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "other",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "audit",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "inferred",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "to_result",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "qualified",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "inline",
+      "entry": "extract",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "direct",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "diamond",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "copied",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "typed",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "transform",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "other",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "audit",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "inferred",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "to_result",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "qualified",
+      "identical": true
+    },
+    {
+      "variant": "entry.vive",
+      "strategy": "shared",
+      "entry": "extract",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "direct",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "diamond",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "copied",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "typed",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "transform",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "other",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "audit",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "inferred",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "to_result",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "qualified",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "inline",
+      "entry": "extract",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "direct",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "diamond",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "copied",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "typed",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "transform",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "other",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "audit",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "inferred",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "to_result",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "qualified",
+      "identical": true
+    },
+    {
+      "variant": "clean.vive",
+      "strategy": "shared",
+      "entry": "extract",
+      "identical": true
+    }
+  ],
+  "scope": "44 fresh emitted Core texts match the retained qualified programs byte for byte; no new native rerun or general proof."
+}
