@@ -41,7 +41,8 @@ theorem remaining (count : UInt64) (j : Nat) (within : j ≤ count.toNat) :
   change count.toNat-j = 0 ↔ j = count.toNat
   omega
 
-private def field (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
+/-- Byte mutation of one complete, representable field in its original region. -/
+def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
   let bytes := CopyBytes.writeBytes m.regions[view.region]! (view.start+i)
     (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
   {m with regions := m.regions.set! view.region bytes}
@@ -54,6 +55,19 @@ private theorem present (h : readArg s (.reg i) = .ok v) : i < s.size := by
   · have miss := Array.getElem?_eq_none (xs := s) (Nat.le_of_not_lt inside)
     simp [readArg,liveAt,miss,bind,Except.bind] at h
 
+/-- The reference store writes exactly the layout's bytes and leaves the slots unchanged. -/
+theorem run_store_field (descriptor : readByteView s dst = .ok view)
+    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
+    (inside : addr.toNat + layout.bytes ≤ view.length) (valueFits : word ≤ layout.maxValue) :
+    runOp policy s m (.byteStore dst cursor value layout) =
+      .ok ⟨true,s,writeField view m addr.toNat word layout⟩ := by
+  have safe : ¬addr.toNat + layout.bytes > view.length := by omega
+  have fitsValue := UInt64.not_lt.mpr valueFits
+  simp only [runOp,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
+    Bool.false_or,Bool.false_eq_true,if_false]
+  cases layout <;> simp [writeField,CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
+    List.range',Id.run,bind,pure,Except.bind,Except.pure]
+
 /-- Each iteration uses the same byte update and lane order as the original
     reference store. All slots, other regions and prior successful writes are
     carried through the actual reference operation. -/
@@ -65,18 +79,14 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
     (read : readArg s loop.value = .ok word) (valueFits : word ≤ loop.layout.maxValue) :
     ∃ inc no, p.code[head]? = some (.step (.byteStore loop.view (.reg loop.index) loop.value loop.layout) inc no) ∧
       runOp policy s m (.byteStore loop.view (.reg loop.index) loop.value loop.layout) =
-        .ok ⟨true,s,field view m addr.toNat word loop.layout⟩ := by
+        .ok ⟨true,s,writeField view m addr.toNat word loop.layout⟩ := by
   obtain ⟨inc,_,_,no,_,_,store,_⟩ := loop.steps
   refine ⟨inc,no,store,?_⟩
   have total := room beginning fits
   have enough := Nat.mul_le_mul_right loop.layout.bytes (Nat.succ_le_of_lt visit)
   rw [Nat.succ_mul] at enough
   have safe : ¬ addr.toNat + loop.layout.bytes > view.length := by omega
-  have fitsValue := UInt64.not_lt.mpr valueFits
-  simp only [runOp,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
-    Bool.false_or,Bool.false_eq_true,if_false]
-  cases loop.layout <;> simp [field,CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
-    List.range',Id.run,bind,pure,Except.bind,Except.pure]
+  exact run_store_field descriptor index read (by omega) valueFits
 
 /-- The other three instructions advance precisely the cursor and count, then
     take the exit iff the new count is zero. They preserve the stored memory. -/
@@ -153,7 +163,7 @@ private theorem Loop.overwrite (loop : Loop proc head) (s : Slots) (i n j k : UI
 def fill (view : ByteView) (word : UInt64) (layout : ByteLayout) :
     Nat → Nat → Memory → Memory
   | 0, _, m => m
-  | n+1, first, m => fill view word layout n (first+layout.bytes) (field view m first word layout)
+  | n+1, first, m => fill view word layout n (first+layout.bytes) (writeField view m first word layout)
 
 open Reference.Machine
 
@@ -167,7 +177,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
     exec program policy (4+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,if left-1 == 0 then loop.finish else head,
         loop.exitSlots s (first+loop.layout.bytes).toUInt64 (left-1)⟩ stack
-        (field view m first value loop.layout) := by
+        (writeField view m first value loop.layout) := by
   have w : 0 < loop.layout.bytes := by cases loop.layout <;> decide
   have encoded : first.toUInt64.toNat = first := by
     rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega : first ≤ view.length) wordSize)]
@@ -177,10 +187,10 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
   rw [encoded] at write
   obtain ⟨inc,dec,latch,no₁,no₂,no₃,store,bump,down,test⟩ := loop.steps
   obtain ⟨incOk,decOk,testOk⟩ := loop.counters index counter (policy := policy)
-    (m := field view m first value loop.layout)
+    (m := writeField view m first value loop.layout)
   let slots := s.set! loop.index (some (.word (first.toUInt64 + loop.layout.bytes.toUInt64)))
   let next := slots.set! loop.count (some (.word (left-1)))
-  let mem := field view m first value loop.layout
+  let mem := writeField view m first value loop.layout
   have cOk : runOp policy slots mem (.bin .sub loop.count (.reg loop.count) (.lit 1)) =
       .ok ⟨true,next,mem⟩ := decOk
   have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) =
@@ -239,7 +249,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
         omega
       let first' := first+loop.layout.bytes
       let slots := loop.exitSlots s first'.toUInt64 (k+1).toUInt64
-      let mem := field view m first value loop.layout
+      let mem := writeField view m first value loop.layout
       have slotsRead := loop.read_exit s first'.toUInt64 (k+1).toUInt64 (present index) (present counter)
       have stable := loop.invariant_reads s first'.toUInt64 (k+1).toUInt64
       have rest := ih slots mem first' (by omega) (by dsimp [first']; omega) slotsRead.1 slotsRead.2

@@ -1,4 +1,4 @@
-"""Compare counted stores with the reference machine, including both exit states."""
+"""Compare countdown and index-bounded stores with the reference machine."""
 import argparse
 import ctypes as C
 import itertools
@@ -43,7 +43,10 @@ def check(work, cc, width, order, changing=False):
     if changing:
         body = body.replace(f"{layout} value else", f"{layout} count else")
     source.write_text(body)
-    rows = list(cases(width, order, changing))
+    return verify(source, cc, list(cases(width, order, changing)))
+
+
+def verify(source, cc, rows):
     def encode(v):
         return (",".join(map(str, v)) or "-") if isinstance(v, bytes) else str(v)
     record = source.with_suffix(".txt")
@@ -68,6 +71,40 @@ def check(work, cc, width, order, changing=False):
     return len(rows) * 2
 
 
+def indexed(work, cc, mode):
+    source = work / f"indexed-{mode}.vive"
+    body = (HERE / "indexed.vive").read_text()
+    if mode == "equal":
+        body = body.replace("lt index stop -> write done", "eq index stop -> done write")
+    if mode == "changing":
+        body = body.replace("index value else", "index index else")
+    if mode == "stride":
+        body = body.replace("add index index 1", "add index index 2")
+    if mode == "alternate":
+        body = body.replace("loop:\n", "  eq value 254 -> write loop\nloop:\n", 1)
+    source.write_text(body)
+    rows = []
+    for size, first, stop, value in itertools.product(
+        (0, 1, 3, 7, 17, 64), (0, 1, 3, 7, MAX), (0, 1, 3, 8, 17, MAX), (0, 113, 254, 255, 256, MAX),
+    ):
+        before = bytes((17 + 31 * i) & 255 for i in range(size))
+        after = bytearray(before)
+        cursor = first
+        enter = mode == "alternate" and value == 254
+        while enter or (cursor != stop if mode == "equal" else cursor < stop):
+            enter = False
+            byte = cursor if mode == "changing" else value
+            if cursor >= size or byte > 255:
+                ok = 0
+                break
+            after[cursor] = byte
+            cursor += 2 if mode == "stride" else 1
+        else:
+            ok = 1
+        rows.append((before, first, stop, value, ok, cursor, stop, bytes(after)))
+    return verify(source, cc, rows)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default="cc")
@@ -77,4 +114,7 @@ if __name__ == "__main__":
         calls = sum(check(work, args.cc, width, order) for width in (1, 2, 3, 4, 8)
                     for order in (("little",) if width == 1 else ("little", "big")))
         calls += check(work, args.cc, 2, "little", changing=True)
+        indexed_calls = sum(indexed(work, args.cc, mode)
+                            for mode in ("below", "equal", "changing", "stride", "alternate"))
     print(f"{calls} full native return, cursor, count and memory comparisons matched")
+    print(f"{indexed_calls} indexed fill return, cursor, bound and memory comparisons matched")

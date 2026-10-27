@@ -24,6 +24,7 @@ roots = [
   "Vive.Values.LowWordBounds",
   "Vive.Values.StripLoopBounds",
   "Vive.Values.RepeatedStoreBounds",
+  "Vive.Values.IndexedFillBounds",
   "Vive.Values.CursorClose",
   "Vive.Values.CursorVacancy",
   "Vive.Values.ResultRanges",
