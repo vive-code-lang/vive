@@ -1,0 +1,70 @@
+import storage
+import ../bootstrap_owned_table/table.vive
+
+private record Registry tables:slots<Table>
+
+proc registry_create in registry?:Registry ok registry err -
+  locals tables:slots<Table>
+  slots.init tables 2 else refused
+  pack registry tables
+  return ok
+refused:
+  return err
+end
+
+proc collection_create in registry:Registry selector:word ok = err =
+  locals tables:slots<Table> table:Table capacity:word
+  unpack registry tables
+  slots.capacity capacity tables
+  lt selector capacity else refused
+  slots.has tables selector -> refused vacant
+vacant:
+  call table_create table else refused
+  slots.put tables selector table else invalid
+  pack registry tables
+  return ok
+refused:
+  pack registry tables
+  return err
+invalid:
+  fault
+end
+
+proc collection_insert in registry:Registry selector:word handle:word input:owner ok = err =
+  locals tables:slots<Table> table:Table inserted:word
+  unpack registry tables
+  slots.take tables selector table else missing
+  call table_insert table handle input -> accepted refused
+accepted:
+  set inserted 1
+  jump restore
+refused:
+  set inserted 0
+restore:
+  # Only the selected table left this slot, on both insert outcomes.
+  slots.put tables selector table else invalid
+  pack registry tables
+  eq inserted 1 else failed
+  return ok
+missing:
+  pack registry tables
+failed:
+  return err
+invalid:
+  fault
+end
+
+proc collection_get in registry:ref<Registry> selector:word handle:word field:word value?:word ok = value err =
+  locals tables:ref<slots<Table>> table:ref<Table>
+  ref.field tables registry tables
+  slots.borrow table tables selector else missing
+  call table_get table handle field value else missing_field
+  drop table
+  drop tables
+  return ok
+missing_field:
+  drop table
+missing:
+  drop tables
+  return err
+end
