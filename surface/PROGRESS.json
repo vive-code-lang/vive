@@ -274,7 +274,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "in-progress",
-    "base_commit": "0cab48a",
+    "base_commit": "7088d5c",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/tests/resources/exit-policy*",
@@ -282,21 +282,25 @@
       "surface/tests/test_resource_exit_policy.py",
       "Surface resource and checkpoint documentation"
     ],
-    "step": "Freeze synchronous resource exits before an opaque Core control",
+    "step": "Opaque resource exit controls verified; prepare checked interface consumption",
     "verified_this_checkpoint": [
-      "13 literal cases and cursor interface facts recorded before control implementation",
-      "Three corpus integrity test groups pass; no new execution evidence yet"
+      "13 frozen cases passed checked Core reference execution per compiler",
+      "Clang and GCC each passed39native observations atO0/O2/ASan+UBSan",
+      "Six custody/privacy and three host/reference rejections pass; six admitted mutants detected per compiler",
+      "70 Surface unit groups pass",
+      "Core tools rebuilt after7088d5c; full exit-control matrices repeated",
+      "Paired draft.14 path/manifest check passes; named outcomes await f89 draft.15"
     ],
     "remaining": [
-      "Implement opaque hand-authored Core controls and independent native event replay",
-      "Consume the Core-owned checked interface query once published; do not duplicate ownership analysis",
-      "Fetch the coordinated draft.14 path repair and draft.15 structured-outcome pair; rebuild and verify reader",
-      "Only then implement the admitted Surface resource connector with independent full-flow tests"
+      "Consume the Core-owned checked interface query when published, preserving visibility and exit occupancy",
+      "Fetch coordinated draft.15 structured-outcome pair; rebuild and verify reader",
+      "Implement the admitted Surface resource connector with independent full-flow tests"
     ],
     "resume_commands": [
       "git status --short",
       "cat surface/tests/resources/README.md",
-      "python3 -m unittest discover -s surface/tests -p test_resource_exit_policy.py -v"
+      "python3 -m unittest discover -s surface/tests -p test_resource_exit_policy.py -v",
+      "python3 surface/tests/resources/exit_policy_replay.py --cc clang --lake /path/to/pinned/lake --artifacts /tmp/resource-exits-new --report /tmp/resource-exits-new.json"
     ],
     "continue_after_checkpoint": true
   },
@@ -564,13 +568,21 @@
     ]
   },
   "resource_exits": {
-    "status": "independent-corpus-frozen-control-pending",
+    "status": "checked-reference-and-native-control",
     "cases": "surface/tests/resources/exit-policy.json",
     "interface_facts": "surface/tests/resources/interface-facts.json",
     "case_count": 13,
     "generated_surface_cleanup": false,
-    "source_language": "planned hand-authored Core",
+    "source_language": "hand-authored Core",
     "query_owner": "Core team",
-    "trap_scope": "Modeled synchronous domain/arithmetic traps only; actual machine faults and asynchronous cancellation excluded"
+    "trap_scope": "Modeled synchronous domain/arithmetic traps only; actual machine faults and asynchronous cancellation excluded",
+    "oracle_freeze_commit": "ee586cc",
+    "implementation_commit": "f2ea5adcbf467a1d11ec0b6d624382bbd6162f9b",
+    "evidence": "docs/spec/results/surface-resource-exits.json",
+    "reference_observations_per_compiler": 13,
+    "native_observations_per_compiler": 39,
+    "admitted_mutations_detected": 6,
+    "custody_privacy_rejections": 6,
+    "host_reference_rejections": 3
   }
 }

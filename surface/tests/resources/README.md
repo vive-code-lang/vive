@@ -58,3 +58,5 @@ python3 surface/tests/resources/exit_policy_replay.py --cc clang --lake /path/to
 ```
 
 Use fresh artifact paths and built Core tools. The literal-integrity tests alone do not establish execution. The earlier nested LIFO controls, retained-refusal contract and all 24 resource profiles remain separate evidence and requirements. Generated Surface cleanup, interface-query consumption and asynchronous cancellation remain pending.
+
+The [resource-exit report](../../../docs/spec/results/surface-resource-exits.json) retains the replay bases, observations and mutations. Core tools were rebuilt after the incoming frontend/optimizer moves at `7088d5c`, and both compiler matrices were repeated.
