@@ -23,6 +23,8 @@ const origin=process.env.VIVE_DOCS_URL||'http://127.0.0.1:8787';
    assert.equal(summary.images.length,1);
    assert(summary.images[0].src.endsWith(`/assets/brand/readme/vive-readme-${scheme}.${motion==='reduce'?'png':'gif'}`));
    assert(!/\bi64\b|ultimate test|The Vive identity|syntax is a control|still yours to choose/i.test(summary.text));
+   assert(summary.text.includes('A programming language for agents.'));
+   assert(!/DefraDB|agent-built systems|agent-assisted systems/i.test(summary.text));
    assert(summary.text.split(/\s+/).length<330,'README should stay concise');
    assert(summary.images.every(image=>image.width>0&&image.renderedWidth<=width));
    const {root:document}=await devtools.send('DOM.getDocument',{depth:0});
@@ -39,7 +41,8 @@ const origin=process.env.VIVE_DOCS_URL||'http://127.0.0.1:8787';
   assert.deepEqual(errors,[]);assert.deepEqual([...origins],[new URL(origin).origin]);
   const source=fs.readFileSync(path.join(root,'README.md'),'utf8');
   assert(!/assets\/mascots|round-0|Clover|Nori|i64|DefraDB|The Vive identity/.test(source));
-  const report={tool:'Chrome DevTools Protocol through a Chromium CDP session',version:browser.version(),url:origin+'/readme.html',scope:'Actual README source in a local GitHub-style renderer; GitHub controls its own page CSS',matrix,errors,requestOrigins:[...origins],checks:['Current Golden Swing GIF in both themes','Static posters selected for reduced motion','No retired theme images or design-history prose','Concise README under 330 rendered words','Mobile/tablet/desktop overflow and loaded-image inspection','DOM and computed-style inspection plus screenshots via CDP'],limitation:'Local rendering cannot guarantee GitHub sanitizer/CDN behavior; remote GitHub review is recorded separately when available'};
+  assert(source.includes('white mobility canes'));
+  const report={tool:'Chrome DevTools Protocol through a Chromium CDP session',version:browser.version(),url:origin+'/readme.html',scope:'Actual README source in a local GitHub-style renderer; GitHub controls its own page CSS',matrix,errors,requestOrigins:[...origins],checks:['Current Golden Swing GIF in both themes','Static posters selected for reduced motion','Agent-first copy and cane-aware image description; no internal benchmark names','No retired theme images or design-history prose','Concise README under 330 rendered words','Mobile/tablet/desktop overflow and loaded-image inspection','DOM and computed-style inspection plus screenshots via CDP'],limitation:'Local rendering cannot guarantee GitHub sanitizer/CDN behavior; remote GitHub review is recorded separately when available'};
   fs.writeFileSync(path.join(root,'docs/vive/results/readme-devtools.json'),JSON.stringify(report,null,2)+'\n');
   console.log(`Chrome DevTools: ${matrix.length} README theme/motion/viewport cases passed`);
  }finally{await browser.close();}

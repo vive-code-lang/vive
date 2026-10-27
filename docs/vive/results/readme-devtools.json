@@ -264,6 +264,7 @@
   "checks": [
     "Current Golden Swing GIF in both themes",
     "Static posters selected for reduced motion",
+    "Agent-first copy and cane-aware image description; no internal benchmark names",
     "No retired theme images or design-history prose",
     "Concise README under 330 rendered words",
     "Mobile/tablet/desktop overflow and loaded-image inspection",

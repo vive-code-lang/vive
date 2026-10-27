@@ -15,6 +15,8 @@ def render_readme():
         if value=='AGENTS.md':value='source/AGENTS.md'
         if value in ('surface/spec/SPEC.md','core/spec/SPEC.md'):
             value=value[:-3]+'.html'
+        elif value.startswith('surface/') and value.endswith('.md'):
+            value='docs/'+value[:-3]+'.html'
         elif value.startswith('core/'):
             value='https://github.com/vive-code-lang/vive/blob/main/'+value
         return 'href="'+value+'"'
