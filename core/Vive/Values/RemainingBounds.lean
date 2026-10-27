@@ -1,0 +1,364 @@
+import Vive.Values.RangeReference
+import Vive.Values.ReferenceHistory
+
+/-! Prove byte extents from checked word subtraction and a bounded cursor.
+    Facts intersect at joins, including ordinary refusals and loop backedges. -/
+namespace Vive.Values.Remaining
+
+structure Rule where
+  view : Nat
+  index : Nat
+  limit : Nat
+  room : Nat
+  width : Nat
+  deriving DecidableEq, Inhabited
+
+structure Facts where
+  cap : Bool := false
+  ordered : Bool := false
+  room : Bool := false
+  wide : Bool := false
+  one : Bool := false
+  deriving DecidableEq, Inhabited
+
+private def join (x y : Facts) : Facts :=
+  ⟨x.cap && y.cap, x.ordered && y.ordered, x.room && y.room, x.wide && y.wide, x.one && y.one⟩
+
+private def Rule.cursor (r : Rule) : Range.Rule := ⟨r.view,r.index,r.limit⟩
+private def Rule.margin (r : Rule) : Range.Rule := ⟨r.view,r.room,r.limit⟩
+
+private def preserve (f : Facts) (i rem : Range.Effect) : Facts :=
+  let stable := i.sameIndex && i.sameLimit
+  ⟨i.measured || (i.sameLength && i.sameLimit && f.cap), stable && f.ordered,
+   stable && rem.sameIndex && f.room, stable && f.wide, i.compared || (stable && f.one)⟩
+
+private inductive Action (r : Rule) : Op → Bool → Type where
+  | zero (ok) : Action r (.set r.index (.lit 0)) ok
+  | difference (ok) : Action r (.bin .sub r.room (.reg r.limit) (.reg r.index)) ok
+  | bump (k ok) : Action r (.bin .add r.index (.reg r.index) (.lit k)) ok
+  | atLeast (k) (width : k.toNat = r.width) : Action r (.cmp .le (.lit k) (.reg r.room)) true
+  | notBelow (k) (width : k.toNat = r.width) : Action r (.cmp .lt (.reg r.room) (.lit k)) false
+  | unequal : Action r (.cmp .eq (.reg r.index) (.reg r.limit)) false
+  | ordered : Action r (.cmp .le (.reg r.index) (.reg r.limit)) true
+  | keep {op ok} : Action r op ok
+
+private def Rule.action (r : Rule) : (op : Op) → (ok : Bool) → Action r op ok
+  | .set d (.lit 0), ok => if h : d = r.index then h ▸ Action.zero ok else .keep
+  | .bin .sub d (.reg n) (.reg i), ok =>
+    if h : d = r.room ∧ n = r.limit ∧ i = r.index then by rcases h with ⟨rfl,rfl,rfl⟩; exact .difference ok else .keep
+  | .bin .add d (.reg i) (.lit k), ok =>
+    if h : d = r.index ∧ i = r.index then by rcases h with ⟨rfl,hs⟩; subst i; exact .bump k ok else .keep
+  | .cmp .le (.lit k) (.reg rem), true =>
+    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .atLeast k hw else .keep
+  | .cmp .lt (.reg rem) (.lit k), false =>
+    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .notBelow k hw else .keep
+  | .cmp .eq (.reg i) (.reg n), false =>
+    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .unequal else .keep
+  | .cmp .le (.reg i) (.reg n), true =>
+    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .ordered else .keep
+  | _, _ => .keep
+
+private def Action.apply (r : Rule) (base f : Facts) {op ok} : Action r op ok → Facts
+  | .zero _ | .ordered => {base with ordered := true}
+  | .difference _ => {base with room := f.ordered}
+  | .bump k _ => {base with ordered := (k.toNat == r.width && f.wide) || (k == 1 && f.one)}
+  | .atLeast .. | .notBelow .. => {base with wide := base.wide || f.room}
+  | .unequal => {base with one := base.one || f.ordered}
+  | .keep => base
+
+private def Rule.transfer (r : Rule) (op : Op) (ok : Bool) (f : Facts) : Facts :=
+  (r.action op ok).apply r (preserve f (r.cursor.effect ok op) (r.margin.effect ok op)) f
+
+private def Rule.edges (r : Rule) (p : CheckedProc) (pc : Nat) (f : Facts) :=
+  match p.code[pc]? with
+  | some (.jump dst) => [(dst,f)]
+  | some (.step op yes no) => [(yes,r.transfer op true f),(no,r.transfer op false f)]
+  | _ => []
+
+structure Certificate (proc : CheckedProc) where
+  rule : Rule
+  distinct : [rule.view,rule.index,rule.limit,rule.room].Nodup
+  table : Array (Option Facts)
+  closed : Optimize.forward proc.code.size {} join (rule.edges proc) = some table
+
+private def Certificate.admits (c : Certificate proc) (pc view index width : Nat) :=
+  view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun f =>
+    f.cap && ((width == c.rule.width && f.wide) || (width == 1 && f.one))
+
+abbrev Plan (proc : CheckedProc) := List (Certificate proc)
+
+def Plan.admits (p : Plan proc) (pc view : Nat) (idx : Arg) (width : Nat) :=
+  match idx with
+  | .reg i => p.any fun c => c.admits pc view i width
+  | _ => false
+
+private def access : Instr → Option (Nat × Nat × Nat)
+  | .step (.byteLoad _ view (.reg i) layout) .. | .step (.byteStore view (.reg i) _ layout) .. =>
+    some (view,i,layout.bytes)
+  | _ => none
+
+def analyze (p : CheckedProc) : Plan p := Id.run do
+  let mut uses := #[]
+  let mut subs : Std.HashMap Nat (List (Nat × Nat)) := {}
+  let mut lengths : Std.HashSet (Nat × Nat) := {}
+  let mut tests : Std.HashSet (Nat × Nat) := {}
+  for pc in [:p.code.size] do
+    let ins := p.code[pc]!
+    if let some (view,i,w) := access ins then uses := uses.push (pc,view,i,w)
+    match ins with
+    | .step (.bin .sub rem (.reg n) (.reg i)) .. =>
+      subs := subs.insert i ((rem,n) :: subs.getD i [])
+    | .step (.len n view) .. => lengths := lengths.insert (n,view)
+    | .step (.cmp .le (.lit k) (.reg rem)) .. | .step (.cmp .lt (.reg rem) (.lit k)) .. =>
+      tests := tests.insert (rem,k.toNat)
+    | _ => pure ()
+  if uses.isEmpty || subs.isEmpty || tests.isEmpty then return []
+  let mut rules : List Rule := []
+  for (_,view,i,width) in uses do
+    if width > 1 then
+      for (rem,n) in subs.getD i [] do
+        if lengths.contains (n,view) && tests.contains (rem,width) then
+          rules := rules.insert ⟨view,i,n,rem,width⟩
+  return rules.filterMap fun r => do
+    if h : [r.view,r.index,r.limit,r.room].Nodup then
+      match closed : Optimize.forward p.code.size {} join (r.edges p) with
+      | some table =>
+        let c : Certificate p := ⟨r,h,table,closed⟩
+        guard <| uses.any fun (pc,v,i,w) => c.admits pc v i w
+        return c
+      | none => none
+    else none
+
+open Reference
+
+private structure Valid (r : Rule) (f : Facts) (s : Slots) : Prop where
+  cap : f.cap = true → Range.word s r.limit ≤ Range.extent s r.view
+  ordered : f.ordered = true → Range.word s r.index ≤ Range.word s r.limit
+  room : f.room = true → Range.word s r.index + Range.word s r.room ≤ Range.word s r.limit
+  wide : f.wide = true → Range.word s r.index + r.width ≤ Range.word s r.limit
+  one : f.one = true → Range.word s r.index < Range.word s r.limit
+
+private theorem join_right (h : Valid r b s) : Valid r (join a b) s :=
+  ⟨fun v => h.cap (Bool.and_eq_true_iff.mp v).2, fun v => h.ordered (Bool.and_eq_true_iff.mp v).2,
+   fun v => h.room (Bool.and_eq_true_iff.mp v).2, fun v => h.wide (Bool.and_eq_true_iff.mp v).2,
+   fun v => h.one (Bool.and_eq_true_iff.mp v).2⟩
+
+private theorem preserve_sound (h : Valid r f s)
+    (hx : i.permits (Range.project r.cursor s) (Range.project r.cursor t))
+    (hm : m.permits (Range.project r.margin s) (Range.project r.margin t)) :
+    Valid r (preserve f i m) t := by
+  obtain ⟨extent,index,limit,compared,measured⟩ := hx
+  obtain ⟨_,margin,_,_,_⟩ := hm
+  simp only [Range.project,Rule.cursor,Rule.margin] at extent index limit compared measured margin
+  constructor
+  · intro v
+    rcases Bool.or_eq_true_iff.mp v with fresh | keep
+    · exact measured fresh
+    · obtain ⟨⟨e,n⟩,old⟩ := (Bool.and_eq_true_iff.mp keep).imp_left Bool.and_eq_true_iff.mp
+      rw [limit n, extent e]
+      exact h.cap old
+  · intro v
+    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
+    rw [index x,limit n]
+    exact h.ordered old
+  · intro v
+    obtain ⟨inner,old⟩ := Bool.and_eq_true_iff.mp v
+    obtain ⟨pair,left⟩ := Bool.and_eq_true_iff.mp inner
+    obtain ⟨x,n⟩ := Bool.and_eq_true_iff.mp pair
+    rw [index x,margin left,limit n]
+    exact h.room old
+  · intro v
+    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
+    rw [index x,limit n]
+    exact h.wide old
+  · intro v
+    rcases Bool.or_eq_true_iff.mp v with fresh | keep
+    · exact compared fresh
+    · obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp keep).imp_left Bool.and_eq_true_iff.mp
+      rw [index x,limit n]
+      exact h.one old
+
+private theorem word_after {s : Slots} (w : UInt64) (different : d ≠ i) :
+    Range.word (s.set! d (some (.word w))) i = Range.word s i :=
+  Range.word_eq (Range.set_other d _ i (by simpa using Ne.symm different))
+
+private theorem comparison (raw : runOp policy s m (.cmp fn a b) = .ok out) :
+    out.slots = s ∧ ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ out.ok = fn.eval x y := by
+  obtain ⟨x,left,more⟩ := bind_ok raw
+  obtain ⟨y,right,done⟩ := bind_ok more
+  cases done
+  exact ⟨rfl,x,y,left,right,rfl⟩
+
+private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.room].Nodup)
+    (h : Valid r f s) (which : Action r op ok) (ran : runOp policy s m op = .ok out)
+    (taken : out.ok = ok) (keep : Valid r base out.slots) : Valid r (which.apply r base f) out.slots := by
+  have ineq : r.index ≠ r.limit := by simp [List.nodup_cons] at distinct; exact distinct.2.1.1
+  have roomIndex : r.room ≠ r.index := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.1.2
+  have roomLimit : r.room ≠ r.limit := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.2
+  cases which with
+  | keep => exact keep
+  | zero =>
+    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
+    obtain ⟨v,read,done⟩ := bind_ok ran
+    change Except.ok 0 = _ at read
+    cases read; cases done
+    exact Nat.le_trans (Range.set_word_le (s := s) r.index 0) (Nat.zero_le _)
+  | difference =>
+    refine ⟨keep.cap,keep.ordered,fun checked => ?_,keep.wide,keep.one⟩
+    obtain ⟨n,rn,more⟩ := bind_ok ran
+    obtain ⟨i,ri,done⟩ := bind_ok more
+    cases done
+    have ordered := h.ordered checked
+    have wi := Range.seen ri; have wn := Range.seen rn
+    rw [wi,wn] at ordered
+    have dv := Range.set_word_le (s := s) r.room (Bin.sub.eval n i)
+    change _ ≤ (n-i).toNat at dv
+    rw [UInt64.toNat_sub_of_le n i (UInt64.le_iff_toNat_le.mpr ordered)] at dv
+    rw [word_after _ roomIndex,word_after _ roomLimit,wi,wn]
+    change i.toNat + Range.word (s.set! r.room (some (.word (Bin.sub.eval n i)))) r.room ≤ n.toNat
+    omega
+  | bump k _ =>
+    refine ⟨keep.cap,fun checked => ?_,keep.room,keep.wide,keep.one⟩
+    obtain ⟨i,ri,more⟩ := bind_ok ran
+    obtain ⟨added,rk,done⟩ := bind_ok more
+    change Except.ok k = _ at rk
+    cases rk; cases done
+    have wi := Range.seen ri
+    have bound : i.toNat + k.toNat ≤ Range.word s r.limit := by
+      rcases Bool.or_eq_true_iff.mp checked with hit | hit
+      · obtain ⟨width,old⟩ := Bool.and_eq_true_iff.mp hit
+        rw [beq_iff_eq.mp width,← wi]
+        exact h.wide old
+      · obtain ⟨one,old⟩ := Bool.and_eq_true_iff.mp hit
+        have same := beq_iff_eq.mp one
+        have lt := h.one old
+        rw [same]
+        change i.toNat + 1 ≤ _
+        omega
+    rw [word_after _ ineq]
+    apply Nat.le_trans (Range.set_word_le (s := s) r.index (Bin.add.eval i k))
+    simp only [Bin.eval,UInt64.toNat_add]
+    exact Nat.le_trans (Nat.mod_le ..) bound
+  | atLeast k eq =>
+    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    change Except.ok k = _ at rx; cases rx
+    have cmp : k.toNat ≤ y.toNat := UInt64.le_iff_toNat_le.mp (of_decide_eq_true (taken ▸ result.symm))
+    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
+    rcases Bool.or_eq_true_iff.mp good with old | enough
+    · exact keep.wide old
+    · rw [same,← eq]
+      have margin := h.room enough
+      rw [Range.seen ry] at margin
+      omega
+  | notBelow k eq =>
+    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    change Except.ok k = _ at ry; cases ry
+    have cmp : ¬x < k := of_decide_eq_false (taken ▸ result.symm)
+    have ord := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp cmp)
+    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
+    rcases Bool.or_eq_true_iff.mp good with old | enough
+    · exact keep.wide old
+    · rw [same,← eq]
+      have margin := h.room enough
+      rw [Range.seen rx] at margin
+      omega
+  | unequal =>
+    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    have test : (x == y) = false := result.symm.trans taken
+    have ne : x.toNat ≠ y.toNat := fun e => (beq_eq_false_iff_ne.mp test) (UInt64.toNat_inj.mp e)
+    refine ⟨keep.cap,keep.ordered,keep.room,keep.wide,fun good => ?_⟩
+    rcases Bool.or_eq_true_iff.mp good with old | order
+    · exact keep.one old
+    · have le := h.ordered order
+      rw [same,Range.seen rx,Range.seen ry]
+      rw [Range.seen rx,Range.seen ry] at le
+      omega
+  | ordered =>
+    obtain ⟨same,x,y,rx,ry,result⟩ := comparison ran
+    have le : x ≤ y := of_decide_eq_true (result.symm.trans taken)
+    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
+    rw [same,Range.seen rx,Range.seen ry]
+    exact UInt64.le_iff_toNat_le.mp le
+
+private theorem operation (distinct : [r.view,r.index,r.limit,r.room].Nodup)
+    (h : Valid r f s) (raw : runOp policy s m op = .ok out) :
+    Valid r (r.transfer op out.ok f) out.slots :=
+  action_sound r distinct h (r.action op out.ok) raw rfl
+    (preserve_sound h (Range.run_permits r.cursor raw) (Range.run_permits r.margin raw))
+
+private theorem call_preserves (h : Valid r f s) (same : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    Valid r (r.transfer (.call name types args windows) ok f) t := by
+  change Valid r (preserve f (r.cursor.writes args) (r.margin.writes args)) t
+  exact preserve_sound h (Range.writes same) (Range.writes same)
+
+private theorem edge_valid (c : Certificate p) (fit : Valid c.rule f s)
+    (step : Range.RawStep p policy pc s dst t) :
+    ∃ out, (dst,out) ∈ c.rule.edges p pc f ∧ Valid c.rule out t := by
+  cases step with
+  | jump atPC => exact ⟨f,by simp [Rule.edges,atPC],fit⟩
+  | @op m instr out yes no atPC executed =>
+    refine ⟨_,?_,operation c.distinct fit executed⟩
+    cases h : out.ok <;> simp [Rule.edges,atPC,h]
+  | @windowRefused _ name types args w ws yes atPC =>
+    exact ⟨c.rule.transfer (.call name types args (w :: ws)) false f,by simp [Rule.edges,atPC],call_preserves fit (fun _ _ => rfl)⟩
+  | @call yes no args name types windows atPC ok returned =>
+    refine ⟨c.rule.transfer (.call name types args windows) ok f,?_,call_preserves fit (Range.call_other _ returned _)⟩
+    cases ok <;> simp [Rule.edges,atPC]
+
+private theorem history_visit (h : History prog policy proc start pc s) :
+    Optimize.Visit (Range.RawStep proc policy) start pc s := by
+  induction h with
+  | entry => exact .entry
+  | jump _ atPC ih => exact .next ih (.jump atPC)
+  | op _ atPC raw ih => exact .next ih (.op atPC raw)
+  | windowRefused _ atPC _ ih => exact .next ih (.windowRefused atPC)
+  | call _ atPC _ _ _ _ ih _ => exact .next ih (.call atPC _ _)
+
+private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
+    (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
+  have init : Valid c.rule {} start := by constructor <;> simp
+  obtain ⟨facts,found,h⟩ := Optimize.facts_on_visit c.closed init
+    (fun eq v => beq_iff_eq.mp eq ▸ join_right v) (fun v e => edge_valid c v e) (history_visit trace)
+  change (c.table[pc]?).join = some facts at found
+  simp only [Certificate.admits,found,Option.any_some,Bool.and_eq_true_iff,Bool.or_eq_true_iff,beq_iff_eq] at admit
+  obtain ⟨⟨rfl,rfl⟩,cap,wide | one⟩ := admit
+  · obtain ⟨rfl,v⟩ := wide
+    exact Nat.le_trans (h.wide v) (h.cap cap)
+  · obtain ⟨rfl,v⟩ := one
+    exact Nat.le_trans (h.one v) (h.cap cap)
+
+/-- Every dynamically indexed read or write admitted by this plan fits the
+    real borrowed byte view at that reference-machine instruction. -/
+theorem Plan.byte_fits {layout : ByteLayout} (p : Plan proc)
+    (reach : Reachable prog policy root args initial proc pc s)
+    (admit : p.admits pc owner index layout.bytes = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
+    v.toNat + layout.bytes ≤ bytes.length := by
+  obtain ⟨_,trace⟩ := reach.history
+  cases index with
+  | lit => contradiction
+  | reg i =>
+    obtain ⟨c,_,hit⟩ := List.any_eq_true.mp admit
+    have bound := c.extent trace hit
+    simpa [Range.seen read,Range.extent,OwnerHeaders.header,OwnerHeaders.tag,view,Except.toOption] using bound
+
+theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
+    (reach : Reachable prog policy root args initial proc pc s)
+    (admit : p.admits pc owner index layout.bytes = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v) :
+    runOp policy s m (.byteLoad dst owner index layout) =
+      .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat layout))),m⟩ := by
+  have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  simp [runOp,get,read,Nat.not_lt.mpr (p.byte_fits reach admit view read),bind,Except.bind,pure,Except.pure]
+
+/-- A value wider than the element still refuses with the exact incoming memory. -/
+theorem Plan.oversized_store {layout : ByteLayout} (p : Plan proc)
+    (reach : Reachable prog policy root args initial proc pc s)
+    (admit : p.admits pc owner index layout.bytes = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (read : readArg s index = .ok v)
+    (value : readArg s a = .ok w) (large : w > layout.maxValue) :
+    runOp policy s m (.byteStore owner index a layout) = .ok ⟨false,s,m⟩ := by
+  have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  simp [runOp,get,read,value,Nat.not_lt.mpr (p.byte_fits reach admit view read),large,bind,Except.bind,pure,Except.pure]
+
+end Vive.Values.Remaining
