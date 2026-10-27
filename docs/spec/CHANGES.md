@@ -2,6 +2,16 @@
 
 ## 0.1-draft.21 - contract revision 20
 
+Surface implementation-status follow-up: S-OWNER-002 admits an immediately
+matched private owning outcome with one consumed input and the same returned
+owner slot on both ordinary exits. The returned binding and terminal handler
+precede scalar guards; error zero retains its error arm. No owning outcome is a
+copyable value or public ABI. The original twenty-case oracle, later arm/payload
+layout checks and rebuilt-Core replays retain distinct provenance. Existing
+candidate syntax already covers the spelling; D21/C20, the reviewed Core pin,
+all 161 inventory paths and 58 Core fixture rows remain unchanged. The companion
+records unchanged Core instruction, custody, foreign-grant and ABI rules.
+
 Core typed C exports now admit zero result words. A status-only entry returns `bool`, uses `(void)` when it has no parameters, and retains ordinary refusal/fault and prior-byte-write behavior. The one-word CLI remains unchanged. Direct trusted C word leaves also admit literals and repeated live words when each selected input survives both ordinary exits. Vive forwarding still requires a checked-body certificate. These additive admissions preserve existing valid signatures and transport; providers retain their declaring-module, ABI, output-initialization and nounwind obligations.
 
 The hidden owning entry can qualify only a classified mutable receiver control pointer. Whole-graph restrictions and disjoint complete inline storage, outputs and live backing remain required. The finite-trace access model assumes correct footprints and C pointer origins; its correspondence to generated C is source review. Raw entry validation, Rust validity and provider behavior remain separate. The reference-machine module extraction preserves its definitions and the public host driver; it adds no execution semantics.

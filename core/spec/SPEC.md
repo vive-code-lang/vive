@@ -128,7 +128,7 @@ The checker infers contexts at instructions from signatures and incoming edges. 
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
 
-Surface's bounded scalar Result connector uses the existing named-word export boundary: both `Ok` and `Err` take Core's ordinary `ok` exit with tag and payload outputs. A private Core `err` exit transports the Surface trap and publishes neither output. Direct `return helper(args);` with identical Result contracts uses either inlining or existing checked procedure calls with two output words. Exhaustive matching of calls or stored Results branches on the ordinary tag and copies the selected scalar payload into an arm-local slot; a private failure bypasses both arms. Copyable scalar-payload Result locals occupy independent tag/payload slots; assigning one local does not change another copied local or an already-bound arm payload. Public and Core-library Result parameters and resource payloads remain unsupported; private copyable inputs follow Surface S-OUTCOME-005. Scalar argument snapshots preserve evaluation order and satisfy Core's distinct-actual rules. A scalar-returning client may also inline this operation through the standalone System route. `runHostObserved` exposes the ordered named results; the word-only reference CLI remains single-result. Core instructions, custody and C ABI rules are unchanged. This connector adds no cleanup, foreign operation or native-refinement theorem; see [S-RESULT-001 through S-RESULT-005](../../surface/spec/SPEC.md#vc-003).
+Surface's bounded scalar Result connector uses the existing named-word export boundary: both `Ok` and `Err` take Core's ordinary `ok` exit with tag and payload outputs. A private Core `err` exit transports the Surface trap and publishes neither output. Direct `return helper(args);` with identical Result contracts uses either inlining or existing checked procedure calls with two output words. Exhaustive matching of calls or stored Results branches on the ordinary tag and copies the selected scalar payload into an arm-local slot; a private failure bypasses both arms. Copyable scalar-payload Result locals occupy independent tag/payload slots; assigning one local does not change another copied local or an already-bound arm payload. Public and Core-library Result parameters remain unsupported; private copyable inputs follow Surface S-OUTCOME-005, and private owning results have the separate immediate-match restrictions in S-OWNER-001/002. Scalar argument snapshots preserve evaluation order and satisfy Core's distinct-actual rules. A scalar-returning client may also inline this operation through the standalone System route. `runHostObserved` exposes the ordered named results; the word-only reference CLI remains single-result. Core instructions, custody and C ABI rules are unchanged. This connector adds no cleanup, foreign operation or native-refinement theorem; see [S-RESULT-001 through S-RESULT-005](../../surface/spec/SPEC.md#vc-003).
 
 Surface scalar postfix `?` now branches on a checked Result tag: success yields a scalar snapshot; error returns the identical nominal error payload from the containing function. Inline and shared helpers preserve their own return continuation, left-to-right evaluation and short circuiting. Error zero remains an error; traps publish no output. This uses existing instructions and adds no cleanup or ABI rule. See [S-RESULT-005](../../surface/spec/SPEC.md#s-result-005) and its [separately based evidence](../../docs/spec/results/surface-propagation.json).
 
@@ -498,6 +498,20 @@ remain outside this connector. This bounded [Surface replay](../../docs/spec/res
 is separate from Core's model theorems and does not establish general native
 refinement or external protocol completion.
 
+
+Surface's [S-OWNER-002](../../surface/spec/SPEC.md#s-owner-002) also uses existing
+checked calls for one consumed opaque input and one returned owner output live
+on both ordinary exits. Both source arms bind that same returned slot and nominal
+before scalar guards. Core's actual exit selects the arm, including error zero;
+Surface's declaration order does not alter the exit. Modeled Surface traps invoke
+the returned owner's selected consuming handler, never the consumed input's old
+handler. Terminal handler admission remains a separate both-exit duty. A held
+cursor can therefore be released and its returned transaction aborted by ordinary
+checked library code without treating close as release. No Core instruction,
+public word ABI, implicit disposer, foreign authority or Core Fault policy
+changes. This first Surface bridge excludes retained-input refusal, differing
+returned slots, loans and cancellation; [finite integration evidence](../../docs/spec/results/surface-owner-outcomes.json)
+is distinct from Core's modeled theorems and native correctness.
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values

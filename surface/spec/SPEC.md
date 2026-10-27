@@ -36,7 +36,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to two scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private explicitly typed copyable outcome parameters follow S-OUTCOME-005. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -239,7 +239,7 @@ pub remember(n:Count) -> Result[Count,Error] {
 
 The compiler represents these locals with internal tag/payload slots and ordinary Core control flow. Calls and constructors can write directly to destination slots; copying requires no heap allocation, hidden runtime object or new Core instruction. Both zero-valued alternatives remain ordinary values, distinct from traps. This rule applies only to copyable scalar payloads and grants no permission to copy resources.
 
-Public and Core-library outcome-valued parameters, nested/resource payloads and general pattern matching remain unsupported by the development compiler. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or explicitly typed private arguments under S-OUTCOME-005; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
+Public and Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Resource payloads are restricted to the immediately matched S-OWNER-001/002 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or explicitly typed private arguments under S-OUTCOME-005; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
 
 <a id="s-result-005"></a>
 **S-RESULT-005 - Exact-error scalar propagation.** For an operand with the complete contract `Result[A,E]`, postfix `?` evaluates that operand once. `Ok(value)` yields a scalar snapshot of `A`. `Err(error)` immediately returns the same error from the containing function, which MUST return `Result[B,E]` with the identical nominal error contract; `A` and `B` may differ. Error zero is an ordinary error. An inlined callee returns to its own continuation, not its caller's enclosing return. A trap bypasses both alternatives and publishes no caller output.
@@ -247,7 +247,7 @@ Public and Core-library outcome-valued parameters, nested/resource payloads and 
 Postfix propagation binds more tightly than unary `!` and binary operators. Existing left-to-right evaluation and Boolean short circuiting apply; a skipped operand is not evaluated. Calls and typed Result locals provide complete operand contracts. A bare `Ok(...)` or `Err(...)` still needs an explicit matching contract and cannot infer its other payload from `?`. Named sums do not acquire Result behavior from similarly named alternatives. Scalar operands, another `?` on the unwrapped scalar and implicit error conversion reject. This bounded rule adds no resource scope or cleanup. The [independent corpus](../tests/propagation/README.md) and [reference/native evidence](../../docs/spec/results/surface-propagation.json) retain their actual freeze, fixture-correction and replay revisions.
 
 <a id="s-outcome-001"></a>
-**S-OUTCOME-001 - Closed nominal scalar outcomes.** The implemented subset admits a nonempty declaration such as `sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }`. Alternative names MUST be unique; each carries zero, one or two payloads, each either Bool or a declared numeric domain. `_` is reserved for discarding individual pattern payloads. Different sum names remain different contracts even when their alternatives and layouts coincide. Generic sums, records, nested outcomes, recursive layouts and resource payloads are outside this profile. Only explicitly typed private copyable outcome parameters are implemented, under S-OUTCOME-005.
+**S-OUTCOME-001 - Closed nominal scalar outcomes.** The implemented subset admits a nonempty declaration such as `sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }`. Alternative names MUST be unique; each carries zero, one or two payloads, each either Bool or a declared numeric domain. `_` is reserved for discarding individual pattern payloads. Different sum names remain different contracts even when their alternatives and layouts coincide. Generic sums, records, nested outcomes and recursive layouts are outside this profile. Resource payloads have the separate S-OWNER-002 direct-match restriction and are never copyable scalar outcomes. Only explicitly typed private copyable outcome parameters are implemented, under S-OUTCOME-005.
 
 A helper MUST NOT have the same name as an alternative of its own outcome return type. Such a declaration rejects with `S_DUPLICATE`; the helper must be renamed. This rule also applies to `Ok`/`Err` helpers returning Result and corrects previously accepted source whose meaning could change after adding a binding annotation. Ordinary scalar helpers and domain conversions retain their contextual call meaning.
 
@@ -377,6 +377,54 @@ and [independent evidence](../../docs/spec/results/surface-owners.json) distingu
 the unchanged thirteen-case oracle from later boundary and mutation holdouts.
 The [direct-owner replay](../../docs/spec/results/surface-owner-direct.json)
 additionally checks wrapper-free binding and mixed scalar/owner order.
+
+<a id="s-owner-002"></a>
+**S-OWNER-002 - Immediately matched owner transitions.** A private Core-call
+prototype may consume one opaque owner and return a named outcome with exactly
+`Ok` and `Err`. Both alternatives MUST carry the same single opaque owner type;
+each may additionally carry one Bool or domain payload. Declaration order and
+owner/scalar payload order do not determine which Core exit selects an arm.
+
+```vive
+sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }
+close_cursor(take live:LiveCursor,outcome:Mode) -> Closed;
+```
+
+Both owner types follow S-OWNER-001's ordinary, nongeneric, opaque and unanchored
+requirements. Checked Core metadata MUST identify one live input consumed on
+both exits and one previously vacant output live on both exits. The returned
+output is the same physical formal and nominal type on both paths. Its type may
+differ from the consumed input's type. Retained-input refusal, different output
+owners on different exits, multiple owners and borrowed/anchored dependencies
+remain unsupported. Metadata establishes occupancy, not a provider's physical
+identity, effect or fault-freedom promise.
+
+The call MUST be the direct scrutinee of an exhaustive match. Each arm MUST bind
+its returned owner and consume it before leaving that arm. The consumed input
+binding is unavailable on both paths. An owning outcome cannot be constructed,
+stored, copied, assigned, passed to a helper, propagated, returned from a Surface
+body or exported publicly. Core's actual ordinary exit chooses `Ok` or `Err`;
+an error payload of zero remains an error. Scalar words MUST have explicit
+payloads; omitted scalar words require the existing singleton reconstruction
+contract when a scalar payload is declared.
+
+Argument evaluation occurs while the input owner is still live. Once the call
+returns, the returned owner and its selected terminal handler MUST be installed
+before guarding any returned scalar or executing user code. A subsequent modeled
+Surface trap invokes that returned owner's handler once, on either close outcome,
+then continues the enclosing trap with caller outputs unpublished. It MUST NOT
+invoke the consumed input's handler again. The handler itself MUST consume the
+returned owner on both ordinary outcomes. Ordinary finalization and error
+combination remain explicit source code. Core Fault, native faults, asynchronous
+cancellation and process death remain outside this synchronous guarantee.
+
+The [frozen transition corpus](../tests/transitions/outcomes/README.md) uses an
+ordinary checked wrapper around Core's live/held cursor example. Its terminal
+handler releases the held cursor, then aborts the returned transaction on both
+release outcomes. Closing and releasing remain distinct operations. The
+[recorded evidence](../../docs/spec/results/surface-owner-outcomes.json) separates
+the twenty original cases from later layout checks and rebuilt-Core replay.
+This adds no Core instruction, host authority or public ownership ABI.
 
 ## Access, dependencies and validity
 
