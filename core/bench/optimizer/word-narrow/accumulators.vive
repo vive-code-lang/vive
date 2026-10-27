@@ -38,3 +38,21 @@ high:
   set out acc
   return ok
 end
+
+# Accumulate overlapping masks. Only the last signed shift observes the result.
+proc union_masks in data:bytes seed:word mode:word out?:word ok = out err =
+  locals mask:word i:word n:word part:word
+  set mask seed
+  set i 0
+  bytes.len n data
+loop:
+  lt i n -> load done
+load:
+  bytes.read part data i u32le ?
+  or mask mask part
+  add i i 4
+  jump loop
+done:
+  sar out mask mode 32
+  return ok
+end

@@ -10,7 +10,7 @@ def names (i : Nat) : Arg → Bool
   | .lit _ => false
 
 def modular : Bin → Bool
-  | .add | .sub | .mul | .xor | .band => true
+  | .add | .sub | .mul | .xor | .band | .bor => true
   | _ => false
 
 def signedLow : Bin → Bool
@@ -43,7 +43,7 @@ private def observes (slot : Option Nat) : Instr → Bool
 private def recurrence : Instr → Option Nat
   | .step (.bin f d a b) .. =>
     match f with
-    | .add | .sub | .mul => if names d a || names d b then some d else none
+    | .add | .sub | .mul | .bor => if names d a || names d b then some d else none
     | _ => none
   | _ => none
 
