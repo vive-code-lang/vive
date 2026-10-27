@@ -2,6 +2,12 @@
 
 ## 0.1-draft.23 - contract revision 22
 
+Core separates typed-storage declaration and instruction resolution into
+`Vive.Values.Check.Resolve`, exposing Lean helpers while retaining full custody
+and admission checks in `withChecked`. Surface contracts, lowering obligations
+and the host ABI are unchanged. The reviewed inventory appends only this module
+to the existing 199 rows; all 65 fixture records and D23/C22 are preserved.
+
 Surface implementation-status follow-up: S-OWNER-005 admits existing `while`,
 `break` and `continue` forms when every continuing edge preserves entry custody.
 Private `edit` helpers retain their owner on return; an owning caller may consume
@@ -467,3 +473,5 @@ Interface review at `9856058ebc36d1fa5ef9694052aebae891a1a1f8`: Reviewed the one
 Interface review at `5408bbe7332372f7794ffa0bd8f4d7100d5866f7`: Reviewed the borrowed ordered-map/set additions in existing rows 132, 133 and 182 at 5408bbe7. Shared extrema, length/empty and set-relation queries use existing read-only loans and ordinary refusal paths; no new Surface syntax, connector or VC contract. Original 2b88 functional/timing qualification remains separately attributed, including the unsanitized map-owner scope. Preserve D23/C22, all 190 source-row objects and their order, 65 fixtures, and every S-OWNER-005 status, evidence and profile field. This checkpoint refreshes the review pin and generated appendices only; no compiler, proof, native, broad suite or timing rerun.
 
 Interface review at `907f86fc31419987f1704a661ccfbb053027a45a`: Reviewed all 15 a640/d2fa source postimages on current public 6d, composed at 907f86fc. Low-word local representation and guarded read-only counted loops are internal backend selections; source words, aliasable read-only views, scalar failed-prefix behavior and Surface support remain unchanged. Per-step representation, selected-load and iteration-schedule theorems remain separate from whole-procedure native and toolchain correctness. Preserve D23/C22, all 190 prior source-row objects and 65 fixtures, S-OWNER-005 and ordered-library metadata; append only the nine named modules and focused fixture/doc files for 199 sources. Original a640/d2fa qualification retains its own source and product scope. This companion adds no compiler, proof, native, broad-suite or timing run.
+
+Interface review at `7b019a3e017e8723083cee1fbb08d8cb3eddb3e6`: Reviewed the exact three 5a791dfe checker-split postimages composed at 7b019a3e on public 248c8e5a. Check.Resolve exposes declaration, call-argument and instruction resolution helpers; complete withChecked custody, scalar-call, finite-instantiation, disposal and table admission remains separate. ByteCalls imports the resolver without the full checker. Ordinary source outcomes, Surface contracts and host ABI remain unchanged. Preserve D23/C22, all 199 previous source-row objects/order, all 65 fixture records and incoming Surface/strip/ordered/S-OWNER metadata; append only core/Vive/Values/Check/Resolve.lean for 200 sources. Prior source/API and qualification evidence remains separately scoped; this companion runs metadata refresh, generation and checks only.

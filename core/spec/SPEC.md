@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.23 / contract 22.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `907f86fc31419987f1704a661ccfbb053027a45a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.23 / contract 22.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7b019a3e017e8723083cee1fbb08d8cb3eddb3e6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -665,6 +665,8 @@ The common abstract instruction forms are primitive-with-two-successors, jump, e
 
 The checker validates instruction contexts and all legal continuations. Elaboration inference returns an independently checked graph whose erased instructions and signatures match the resolved input. Parsing, source-name resolution and the selected library semantics are inputs to these statements.
 
+Typed-storage declaration checks and instruction resolution are available in the Lean [`Vive.Values.Check.Resolve`](../Vive/Values/Check/Resolve.lean) module. Its resolution helpers do not admit a program. `Vive.Values.withChecked` still checks control-flow custody, scalar calls, finite native instantiations, disposal and tables before returning a checked program. The module split changes no ordinary source syntax, outcomes or Surface admission requirements.
+
 For accepted common programs, represented entry states, a valid initial world and the library laws, every finite scheduler/environment choice sequence retains the modeled typing/custody properties. Any completed return has its declared type. This is prefix safety, including executions that wait forever. It is not arbitrary termination, general deadlock freedom or correctness of every foreign runtime.
 
 `LowLevel.checkExecutable` additionally selects `main`, checks exact host-entry admission with no external slots, validates fresh declared grants and requires both exits to discharge them. Plain `check` admits reusable library procedures with inputs/owners; plain acceptance does not imply executable admission. Native C emission consumes the executable certificate or the applicable export admission.
@@ -1041,4 +1043,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/optimizer/strip-loops/check.py](../bench/optimizer/strip-loops/check.py) |
 | [core/bench/optimizer/strip-loops/prefix.vive](../bench/optimizer/strip-loops/prefix.vive) |
 | [core/bench/optimizer/word-narrow/accumulators.vive](../bench/optimizer/word-narrow/accumulators.vive) |
+| [core/Vive/Values/Check/Resolve.lean](../Vive/Values/Check/Resolve.lean) |
 <!-- sources:end -->
