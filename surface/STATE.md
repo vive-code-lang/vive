@@ -36,8 +36,10 @@ O0/O2/sanitizers and an admitted changed-dependency control. Six frozen tool cas
 cover actual imported context, root-only edits and stale dependencies. The
 separate edited-output replay passes 12 reference /36 native observations per
 compiler plus a stale retry after a private dependency change. All 180 unit
-groups and paired static checks pass. Browser/atlas results remain separately
-recorded; do not infer a fresh reader pass from language tests.
+groups, paired static checks and all 69 Core conformance fixtures pass. Chromium
+passes 16 theme/viewport cases plus reader flows; the atlas passes 213 pages /
+36,686 links. Those browser/navigation records remain separate from language
+execution and do not constitute a complete accessibility audit.
 
 Read [the module guide](tests/modules/README.md) and its source-pinned evidence.
 Pure imports exclude named sums, resources, Core prototypes and generics.

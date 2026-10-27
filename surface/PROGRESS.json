@@ -293,17 +293,19 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish qualified module contracts, then execute bounded reuse/context-cost study",
+    "step": "Publish module checkpoint, then freeze the complete-source and retrieval-cost study",
     "published_checkpoint": "9ed714e6e56269fae1b755afdc2bdd92642a182c",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
       "180 unit groups; paired static checks preserve 20 VC, 42 SF, 24 RP and 266 reviewed source entries",
       "Current module corpus: 72 reference / 216 native per compiler; edited corpus: 12 / 36, both lowering strategies and O0/O2/sanitizers",
       "Exact observations, refused stale dependencies and admitted changed-body controls retained separately",
-      "Qualified checked-close Core 638/638 tokens; inferred Surface ratios 0.793/0.779, provider-inclusive 0.862/0.852; minimum gate unmet"
+      "Qualified checked-close Core 638/638 tokens; inferred Surface ratios 0.793/0.779, provider-inclusive 0.862/0.852; minimum gate unmet",
+      "D30/C29 Core conformance: 69 fixtures, 23 bounded oracle inputs, five native storage programs and four native Rust-host inputs",
+      "Chromium: 16 theme/viewport cases plus reader, motion, offline and keyboard flows; atlas: 213 pages / 36,686 links"
     ],
     "remaining": [
-      "Run paired reader/atlas checks, publish focused commits and verify the board receipt",
+      "Push this checkpoint and verify mandatory board receipt; release paired files",
       "Freeze one/two/eight-client complete-source and dependency-context cost comparisons before the next module slice"
     ],
     "paired_files": "D30/C29 composition claimed after CoreOrg handoff; release after publication",
@@ -824,7 +826,18 @@
     "edit_evidence": "docs/spec/results/surface-module-edits.json",
     "source_tools_revision": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "spec_rule": "S-MODULE-001",
-    "next": "Predeclare complete source and retrieval costs for 1/2/8 clients with fair controls; no token saving established"
+    "next": "Predeclare complete source and retrieval costs for 1/2/8 clients with fair controls; no token saving established",
+    "checks": {
+      "unit_groups": 180,
+      "paired_contracts": 20,
+      "features": 42,
+      "resource_profiles": 24,
+      "reviewed_sources": 266,
+      "core_fixtures": 69,
+      "browser_scenarios": 16,
+      "atlas_pages": 213,
+      "atlas_links": 36686
+    }
   },
   "nested_compact_core": {
     "status": "qualified-finite-development-task",

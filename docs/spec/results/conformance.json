@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.11",
-  "contract_revision": 10,
+  "edition": "0.1-draft.30",
+  "contract_revision": 29,
   "passed": true,
-  "git_base": "09780e9c6eed3e48d77e61c908e5b72869180153",
-  "reviewed_core_revision": "09780e9c6eed3e48d77e61c908e5b72869180153",
+  "git_base": "61d2785395ed49278fa19ac52776c83ba58caa8c",
+  "reviewed_core_revision": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -50,7 +50,31 @@
     "core/spec/examples/compact-back-loan.vive",
     "core/bench/borrowed-order/priority.vive",
     "core/spec/examples/ordered-hash-refusal.vive",
-    "core/bench/ieee/boundary.vive"
+    "core/bench/ieee/boundary.vive",
+    "core/bench/scalar-inputs/inputs.vive",
+    "core/spec/examples/owning-floating.vive",
+    "core/spec/examples/owning-floating.vive",
+    "core/bench/optimizer/bit-counts/words.vive",
+    "core/bench/resource/fresh-suffix.vive",
+    "core/bench/byte-windows/split-at.vive",
+    "core/bench/positioned-compaction/probe.vive",
+    "core/bench/scoped-records/walk.vive",
+    "core/bench/scoped-records/host-boundary.vive",
+    "core/bench/slot-search/probe.vive",
+    "core/bench/optimizer/fixed-byte-bounds/fields.vive",
+    "core/bench/linked-list/list_iterate.vive",
+    "core/bench/scalar-inputs/foreign.vive",
+    "core/bench/optimizer/fixed-byte-bounds/words.vive",
+    "core/bench/scoped-records/projected.vive",
+    "core/spec/examples/scoped-projection-join.vive",
+    "core/bench/slot-search/mask.vive",
+    "core/bench/optimizer/word-narrow/words.vive",
+    "core/bench/scalar-inputs/borrowed.vive",
+    "core/spec/examples/scalar-borrowed-write-refusal.vive",
+    "core/bench/ieee/signed64/bits.vive",
+    "core/bench/paired-positions/walk.vive",
+    "core/bench/btree-set-algebra/set_algebra.vive",
+    "core/spec/examples/paired-order-refusal.vive"
   ],
   "fixtures": [
     {
@@ -322,6 +346,150 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "certified-scalar-call-inputs",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "owning-floating-admission",
+      "profile": "owning-rust-host",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "owning-bit-transport",
+      "profile": "owning-rust-host",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "zero-count-words",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "fresh-slot-constructors",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "adjacent-byte-windows",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "positioned-compaction",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scoped-shared-iteration",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scoped-owning-export-refusal",
+      "profile": "owning-rust-host",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "occupied-slot-search",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "fixed-byte-extents",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "linked-list-iteration",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "foreign-retained-word-inputs",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "stored-word-value-bounds",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scoped-projected-field",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scoped-projection-join-refusal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "sparse-occupancy-mask",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "signed-product-word-values",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scalar-borrowed-readonly",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "scalar-borrowed-write-refusal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "signed-i64-to-binary64",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "paired-position-views",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "ordered-set-algebra",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "paired-order-refusal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -364,8 +532,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
-    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "storage_boundary_cases": {
     "scalar": 1,
@@ -380,7 +548,7 @@
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "compaction": "6160 compaction custody histories, 40 ordinary interpreter cases, 8 interpreter faults and 8 static refusals passed",
-  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /tmp/vive-spec-u5r149f5/cursor-vacancy",
+  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /tmp/vive-spec-y9zjdfue/cursor-vacancy",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",
