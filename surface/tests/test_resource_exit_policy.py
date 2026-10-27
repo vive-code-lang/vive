@@ -1,5 +1,6 @@
 """Literal integrity controls; this is not an executable cleanup implementation."""
 import json
+import importlib.util
 from pathlib import Path
 import unittest
 
@@ -33,3 +34,25 @@ class ExitPolicyFreeze(unittest.TestCase):
         self.assertEqual(facts['cursor_destroy']['slots'][0][2:], [True,False,False])
         self.assertEqual(facts['cursor_try_destroy']['slots'][0][2:], [True,False,True])
         self.assertEqual(facts['cursor_open']['slots'][-1][2:], [False,True,False])
+
+
+class ExitProviderIndependence(unittest.TestCase):
+    @staticmethod
+    def provider():
+        spec = importlib.util.spec_from_file_location('exit_policy_model', HERE/'exit_policy_model.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.source
+
+    def test_provider_cannot_read_expected_or_client_flow(self):
+        provider = self.provider()
+        for case in json.loads((HERE/'exit-policy.json').read_text())['cases']:
+            # Supplying only external inputs must produce the same provider.
+            external = {key: case[key] for key in ('open', 'read', 'close')}
+            self.assertEqual(provider(case), provider(external))
+
+    def test_provider_rejects_out_of_profile_payloads(self):
+        provider = self.provider()
+        for invalid in (-1, 64, True, '7', None):
+            with self.subTest(payload=invalid), self.assertRaises(ValueError):
+                provider({'open': {'ok': None}, 'read': {'ok': invalid}, 'close': {'ok': None}})
