@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "nested-owners-qualified",
+  "phase": "nested-transitions-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -287,36 +287,32 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/ownership.py",
-      "surface/compiler/frontend.py",
-      "surface/tests/resources/nested/",
-      "Paired specifications and Surface resource-obligation plan"
+      "surface/tests/resources/nested/transitions/",
+      "surface/authoring/resources/",
+      "Surface recovery checkpoint"
     ],
-    "step": "Publish D29/C28 and release paired files; continue nested-transition and compact authoring work",
-    "published_checkpoint": "4ffbf72",
-    "core_tools_built_from": "6853363f7002855defc86edb9eb5cbccea282990",
+    "step": "Publish nested-transition holdouts; author an independent equivalent Core resource baseline",
+    "published_checkpoint": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+    "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
     "verified_this_checkpoint": [
-      "160 unit groups including independent retained-evidence corruption controls",
-      "Clang and GCC each: 84 Reference /252 native base observations; 12 Reference /36 native later join holdouts; 12 source and four foreign-grant refusals per run; admitted same-nominal wrong-owner control",
-      "Fresh Clang older helper 26/78, loop 40/120 and commit-ticket 40/120 Reference/native observations; original expectations preserved",
-      "Query replay: four views, two holdouts, four refusals and four mutations; actual paired metadata remains visible without Surface lowering",
-      "D29/C28 paired checks, 261 reviewed sources and 69 retained fixtures; 16 Chromium reader cases; 209 atlas pages and 35984 local links"
+      "Four original/reversed-arm Clang/GCC cohorts each: 28 Reference /84 native, fourteen source refusals, four trust refusals and admitted force-success mutation",
+      "Source/compiler unchanged from the D29 implementation; Core tools rebuilt at ffa87a6; later pushes retain separate provenance",
+      "161 unit groups including exact-record corruption checks; D29 paired checks remain required",
+      "Source partition: client 629/619 tokens, shared provider 319/315; no qualified Core baseline or whole-agent ratio yet"
     ],
     "remaining": [
-      "Push focused commits and confirm board receipt; release paired files and continue",
-      "Qualify nested owner transitions and additional arm-order/continuation holdouts before broader authoring changes",
-      "Compare compact resource policy authoring against independent equivalent Core; preserve all causes and the minimum 2x whole-agent target"
+      "Publish focused evidence/guides with verified board receipt",
+      "Author and qualify direct-Core two-owner control with equivalent input/provider guards, effects and ordinary causes",
+      "Compare cold setup and declared reuse; screen checked reusable contracts and factored copyable outcome products before adding syntax"
     ],
-    "paired_files": "Shahzad holds D29/C28 after D28 release. No Core implementation changes; release after verified push.",
+    "paired_files": "D29/C28 files released; this checkpoint supplements existing semantics without changing either spec or manifest.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "c546abb",
-    "join_freeze_commit": "e085eac",
+    "source_freeze_commit": "0a2140c",
     "implementation_commits": [
       "f03bcca",
       "c21cbb8"
     ],
-    "qualified_surface_source": "ee779cedb1f24b7bd4a73c26582d755c009b1e27",
-    "later_upstream_review": "Merged 484ff14: narrow-mask byte-store optimization does not apply to this word-call corpus; heap guards and bootstrap clients are outside its imported provider graph. Native evidence remains pinned to tools built at 6853363; no later-tool execution is claimed."
+    "qualified_surface_source": "04f7550"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -773,5 +769,13 @@
     "freeze": "c546abb",
     "join_freeze": "e085eac",
     "core_tools_built_from": "6853363f7002855defc86edb9eb5cbccea282990"
+  },
+  "nested_transitions": {
+    "status": "qualified-later-holdouts",
+    "freeze": "0a2140c",
+    "source": "04f7550",
+    "core_tools_built_from": "ffa87a6b36f8b267c7cc2cf2375e9ce3ce8d9488",
+    "evidence": "docs/spec/results/surface-nested-transitions.json",
+    "semantic_change": false
   }
 }

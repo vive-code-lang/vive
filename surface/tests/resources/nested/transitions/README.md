@@ -1,7 +1,6 @@
 # Nested transition holdouts
 
-These are later independent holdouts for the D29 two-owner implementation;
-execution is pending. They are not part of the original 42-case freeze.
+These are qualified later independent holdouts for the D29 two-owner implementation. They are not part of the original 42-case freeze.
 
 The inner `Lease` is either moved into an opaque `Held` wrapper or retained on
 refusal under a fresh Surface name. The outer owner stays live throughout.
@@ -17,8 +16,24 @@ then outer on continuing paths before a later checked conversion. The existing
 two-file observer must report exact events/counts/identity and untouched trap
 outputs. A separate checked provider models values and custody only.
 
-Replay the same oracle with both transition-arm orders and both call strategies.
+Both transition-arm orders and both call strategies pass the same independent oracle.
 Core must reject neither correct order, while Surface must still reject consuming
 the outer owner before the selected inner obligation. Ordinary cleanup remains
 explicit. Arbitrary Core/native/provider faults, cancellation and borrowed or
 paired dependencies remain excluded.
+
+## Replay and evidence
+
+Use `../replay.py --transitions`, then repeat with `--reverse`, for each C compiler.
+The ordinary replay arguments and clean-source check are described in the
+[parent guide](../README.md). At Surface `04f7550`, Core tools rebuilt at `ffa87a6`
+pass 28 reference /84 native observations per order/compiler cohort. Every cohort
+also preserves fourteen source refusals, four missing/wrong foreign-module grants
+and an admitted mutation that forces transfer success for a retained refusal.
+The latter wrongly replaces `Work(0)` with `Clean(5)` and attempts a read; both
+value and event oracles detect it despite correct finalization counts.
+
+The [complete record](../../../../../docs/spec/results/surface-nested-transitions.json)
+retains all four cohorts. This adds behavior evidence to S-OWNER-006, not a new
+compiler feature or contract revision. Native/provider trust and the minimum
+2x authoring gate remain unchanged.

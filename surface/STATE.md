@@ -22,39 +22,32 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Two nested synchronous owners are implemented in `f03bcca`, with continuing
-cleanup joins corrected in `c21cbb8`. The original 42-case corpus was frozen at
-`c546abb`; six later join holdouts were frozen at `e085eac`. At Surface `ee779ce`,
-Core tools rebuilt from `6853363` pass both Clang/GCC cohorts: 84 reference /252
-native observations plus 12 reference /36 native join observations per compiler.
-Each run retains twelve source refusals, four missing/wrong foreign-module grants
-and an admitted same-nominal wrong-owner control. Read [the guide](tests/resources/nested/README.md)
-and [retained evidence](../docs/spec/results/surface-nested-owners.json).
+Published D29/C28 checkpoint: `ffa87a6`. Its 42-case nested-owner corpus and six
+join holdouts remain qualified with their original Core tool basis and failed
+attempts kept distinct. Shared paired files are released; neither specification
+nor the compatibility manifest changes in this follow-up.
 
-The earlier D26 runs matched the original matrix but failed the mutation model's
-relative import. They remain failed records. A separate later branch-join probe
-caught stale cleanup after both arms consumed the owners; Core rejected it before
-publication. The fix follows continuing custody rather than lexical nesting.
-No Core implementation, public owner ABI or runtime owner registry was added.
+Fourteen later nested-transition histories were frozen at `0a2140c`. At Surface
+`04f7550`, Core tools rebuilt at `ffa87a6` pass 28 reference /84 native observations
+for each original/reversed-arm and Clang/GCC cohort. Each retains fourteen source
+refusals, four trust refusals and an admitted mutation that wrongly turns retained
+error zero into success. Both selected owner types settle inner before outer;
+post-join and returned-payload traps preserve exact cleanup and unpublished outputs.
+Read [the guide](tests/resources/nested/transitions/README.md) and
+[the complete evidence](../docs/spec/results/surface-nested-transitions.json).
 
-All 160 unit groups pass. Current-source Clang replays retain the old helper
-(26/78), loop (40/120) and transaction-ticket (40/120) reference/native observations.
-The query replay passes, and explicit binding checks reject paired/alternative-
-origin dependencies while `core-api` preserves them for inspection.
+No compiler change was needed for these holdouts. Run the 161 unit groups and
+paired check, refresh the atlas for the new guide, then publish with a verified
+board receipt. Continue the independent direct-Core authoring control afterward;
+a checkpoint does not end autonomous development.
 
-The paired reference is D29/C28, preserving D28's reviewed source pin, 261 source
-entries and 69 fixtures. Sixteen Chromium reader cases and 209 atlas pages /
-35,984 local links pass. Publish with a verified board receipt, then release the
-paired files and continue the next slice.
-Latest previously published Surface checkpoint: `4ffbf72`. Later Core pushes must
-retain their own source/tool attribution; do not relabel this execution cohort.
-
-Next qualify nested transitions and additional continuation/arm-order holdouts,
-then evaluate compact resource authoring against an independent equivalent Core
-baseline. Ordinary finalization and all failure causes remain explicit; traps
-publish no output. Cancellation, arbitrary Core/native/provider faults, borrowed
-connectors and remote completion remain outside this guarantee. Neither wider
-outcomes nor two-owner support establishes the minimum 2x token target.
+The source screen counts 629/619 client tokens and 319/315 provider tokens. It
+has no equivalent two-owner Core baseline or whole-agent result yet. Contracts
+and complete error composition dominate this fixture; screen reusable checked
+contracts and factored copyable outcome products without hiding setup or losing
+causes. Keep the earlier scope-syntax negative result. Broader call shapes such
+as HeapRootEdit plus owning item and the one-task FIFO progress hook have separate
+integration limits recorded in PLAN.md. Neither is admitted automatically here.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.

@@ -86,3 +86,7 @@ The current-source older helper, loop and transaction-ticket corpora also pass
 with Clang (26/78, 40/120 and 40/120 reference/native observations respectively).
 These retain their original sources and expectations. See the [complete evidence](../../../../docs/spec/results/surface-nested-owners.json),
 which preserves actual source/tool bases and initial incomplete attempts.
+
+The [later nested-transition holdouts](transitions/README.md) additionally qualify
+selected new/retained owners with an outer obligation still live, both arm orders
+and post-transition cleanup joins. They preserve separate source/tool provenance.
