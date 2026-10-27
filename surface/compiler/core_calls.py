@@ -79,13 +79,16 @@ class CoreLibrary:
         expected = {'acquire': (False, True, False), 'edit': (True, True, True), 'take': (True, False, False)}[mode]
         if tuple(owner[k] for k in ('entry', 'ok', 'err')) != expected:
             raise ValueError(f'{name}: owner occupancy does not match {mode}')
-        if mode != 'acquire' and owner_input != owner['name']:
-            raise ValueError(f'{name}: owner input must name its exact Core formal')
+        if mode != 'acquire' and parameters.count(owner_input) != 1:
+            raise ValueError(f'{name}: declare the owner input exactly once')
         # Reuse the word-only admission for the remaining scalar formals.
         scalar = {**proc, 'formals': [f for f in proc['formals'] if f is not owner]}
         view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
         words = view.bind(name, [p for p in parameters if p != owner_input], singletons)
-        return OwnerCall(name, tuple(parameters), tuple(f['name'] for f in proc['formals']),
+        # There is exactly one owner formal, already checked by nominal/mode.
+        # Its Surface spelling need not repeat a Core keyword such as resource.
+        mapped = tuple(owner['name'] if p == owner_input else p for p in parameters)
+        return OwnerCall(name, mapped, tuple(f['name'] for f in proc['formals']),
                          words.success, words.error,
                          tuple((f['entry'], f['ok'], f['err']) for f in proc['formals']),
                          words.constants, owner['name'], nominal, mode)

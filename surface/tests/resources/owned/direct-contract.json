@@ -1,0 +1,20 @@
+{
+  "status": "frozen-before-owner-name-relaxation",
+  "source": "surface/tests/resources/owned/direct.vive",
+  "provider": "surface/tests/resources/exit-policy-foreign.vive",
+  "oracle": "surface/tests/resources/exit-policy.json",
+  "case_count": 13,
+  "rule": "Map the single opaque owner by exact nominal and custody mode; scalar formals remain exact by name. Source parameter names and evaluation order do not change Core formal order.",
+  "positive_controls": [
+    "A source owner parameter may have another nonreserved name",
+    "Mixed owner/scalar parameters preserve source evaluation order and Core physical order",
+    "Acquisition output owner needs no source input name"
+  ],
+  "required_rejections": [
+    "Source owner parameter absent from its declared inputs",
+    "Missing or renamed scalar input",
+    "Multiple owner formals or wrong nominal",
+    "Loan or anchored owner",
+    "Retained owner on a consuming exit"
+  ]
+}

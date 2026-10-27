@@ -26,6 +26,7 @@ def main():
     parser.add_argument('--cc', default='cc')
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--binding', choices=('wrapper', 'direct'), default='wrapper')
     args = parser.parse_args()
     # Resolve the C compiler before adding Lake's bundled tools to PATH.
     cc = shutil.which(args.cc)
@@ -36,6 +37,8 @@ def main():
     report = dict(status='running', generated_from_surface=True,
                   oracle_freeze_commit='ee586cc', source_freeze_commit='e8a06d8',
                   reference=[], native={}, rejections=[], controls=[])
+    report['binding'] = args.binding
+    if args.binding == 'direct': report['direct_binding_freeze_commit'] = '40c83ca'
     def save():
         args.report.parent.mkdir(parents=True, exist_ok=True)
         tmp = args.report.with_suffix('.tmp')
@@ -60,10 +63,10 @@ def main():
         report.update(git_base=run('git', ['git','rev-parse','HEAD']).stdout.strip(),
                       compiler=run('compiler', [cc,'--version']).stdout.splitlines()[0],
                       lake=run('lake', [lake,'--version']).stdout.strip())
-        source = (HERE/'program.vive').read_text()
+        source = (HERE/('direct.vive' if args.binding == 'direct' else 'program.vive')).read_text()
         cases = json.loads((HERE.parent/'exit-policy.json').read_text())['cases']
         wrapper = (HERE/'library.vive').read_text()
-        library = HERE/'library.vive'
+        library = PROVIDER if args.binding == 'direct' else HERE/'library.vive'
         for strategy in ('inline','shared'):
             path = generate(source, library, out, strategy)
             run(strategy+'-check', [checker,'check',path])
@@ -83,6 +86,7 @@ def main():
                 (directory/'provider.vive').write_text(model_source(case))
                 model_library = directory/'library.vive'
                 model_library.write_text(wrapper.replace('../exit-policy-foreign.vive','provider.vive'))
+                if args.binding == 'direct': model_library = directory/'provider.vive'
                 model = generate(source, model_library, directory, strategy)
                 observed = json.loads(run(strategy+'-'+case['id']+'-ref',
                     [lake,'env','lean','--run',HERE.parents[1]/'results/Reference.lean',
@@ -105,8 +109,12 @@ def main():
                 report['native'][label]=observations; save()
         interface = query(library,lake=lake)
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            rejected_source = case['source']
+            if args.binding == 'direct':
+                for old, new in (('open_owner','open_resource'),('read_owner','read_resource'),('close_owner','finish_resource')):
+                    rejected_source = rejected_source.replace(old, new)
             try:
-                Checked(case['source'], CoreLibrary(library,interface,out))
+                Checked(rejected_source, CoreLibrary(library,interface,out))
             except Diagnostic as error:
                 assert error.code == case['diagnostic'], (case['id'],error.record())
                 report['rejections'].append(dict(id=case['id'],diagnostic=error.record()))

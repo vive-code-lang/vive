@@ -1,0 +1,64 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "study": "owner-source-diagnostic-1",
+  "git_base": "38e24d1cf0c1c038ef6e68a7ce3ac3713a516c31",
+  "source_paths": {
+    "surface_client": "surface/tests/resources/owned/program.vive",
+    "surface_adapter": "surface/tests/resources/owned/library.vive",
+    "core_client": "surface/tests/resources/exit-policy.vive",
+    "shared_provider": "surface/tests/resources/exit-policy-foreign.vive"
+  },
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "tokens": {
+        "surface_client": 328,
+        "surface_adapter": 132,
+        "core_client": 427,
+        "shared_provider": 262
+      },
+      "task_source_surface_core_ratio": 1.0772833723653397,
+      "including_shared_provider_ratio": 1.0478955007256894,
+      "client_only_ratio_excludes_required_adapter": 0.7681498829039812
+    },
+    "o200k_base": {
+      "tokens": {
+        "surface_client": 328,
+        "surface_adapter": 132,
+        "core_client": 431,
+        "shared_provider": 262
+      },
+      "task_source_surface_core_ratio": 1.0672853828306264,
+      "including_shared_provider_ratio": 1.0418470418470418,
+      "client_only_ratio_excludes_required_adapter": 0.7610208816705336
+    }
+  },
+  "surface_execution_base": "6661d94d7c6d9b7ecd01a23097d982099cf39bfc",
+  "core_control_execution_base": "6661d94d7c6d9b7ecd01a23097d982099cf39bfc",
+  "case_ids": [
+    "early-value",
+    "early-value-close-zero-error",
+    "early-error-zero",
+    "early-two-errors",
+    "trap-before-acquisition",
+    "trap-after-acquisition",
+    "trap-with-close-error",
+    "trap-after-read",
+    "read-trap-close-zero-error",
+    "read-error-bypasses-guard",
+    "acquisition-zero-error",
+    "guard-success",
+    "guard-success-close-error"
+  ],
+  "whole_agent_cost": "unmeasured",
+  "held_out": false,
+  "minimum_gate_established": false,
+  "limitations": [
+    "One development task, not a preregistered multi-family or whole-agent acceptance gate.",
+    "Equivalent observations are qualified only for the frozen thirteen cases and bounded provider/input premise.",
+    "The old Core control has no general out-of-domain provider/input guards; Surface does. Do not claim full public-contract equivalence.",
+    "Counts include complete source and the required Surface forwarding adapter; generated Core is not the baseline.",
+    "The shared provider is shown separately and included once per treatment in the full-source ratio.",
+    "Teaching, query context, tool traffic, repair attempts, runtime and deployed bytes are not measured."
+  ]
+}

@@ -472,7 +472,9 @@ Surface's experimental [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001)
 
 Surface's experimental [S-OWNER-001](../../surface/spec/SPEC.md#s-owner-001)
 additionally binds one opaque unanchored ordinary nominal through explicit
-acquire/edit/take declarations. Ordinary finalization and error policy remain
+acquire/edit/take declarations. The unique nominal owner may have a different
+Surface parameter name; scalar formal names and physical Core call order remain
+exact. This needs no Core forwarding adapter. Ordinary finalization and error policy remain
 Surface source; generated cleanup handles modeled Surface trap continuations
 only. The owner remains a typed Core local, and all generated joins, calls and
 exits require the existing custody checker. Acquisition refusal creates no

@@ -10,6 +10,8 @@ Closed fixed-byte certificates establish minimum live-view extents from measured
 
 The deliberate review targets `1270a56400ef3e03dba6d2a4e765830994253e7a`, including published Surface `38e24d1`. All139 previous inventory objects remain in order;13 reviewed model, certificate, library, guide and fixture paths bring the inventory to152. All54 previous fixture objects remain unchanged; occupied search, fixed byte fields and LinkedList iteration add three admission-only rows. S-OWNER-001, VC-004, singleton reconstruction and their original evidence/corpus/status metadata are preserved. Owner native, allocator, product-correspondence and timing results retain their exact original source and run scope. This companion adds focused admission/export and reader/generator checks, not a broad native campaign or Audit.
 
+The final companion also preserves published Surface `03a453b`: unique owner nominal/mode permits a different Surface owner parameter name while scalar names, evaluation order and physical Core formal order remain exact. Its direct-owner corpus/evidence and bounded stdout/stderr query diagnostic fix retain their original source provenance. These Surface changes leave the reviewed Core source pin at `1270a564`.
+
 ## 0.1-draft.19 - contract revision 18
 
 
@@ -20,7 +22,9 @@ cleanup covers modeled Surface traps only. The clause is additive to candidate
 S0 and reuses the existing reserved word. Existing admitted programs and Core
 contracts/ABI are unchanged, so this bounded status update retains draft19,
 contract18 and the reviewed `0f3a1722`/139-path inventory and 54 Core fixture rows.
-VC-004 now records only the single-owner synchronous connector. Anchored values
+VC-004 now records only the single-owner synchronous connector. A follow-up
+selects its unique owner formal by exact nominal/mode while preserving scalar
+names and argument order; no forwarding adapter or new syntax is required. Anchored values
 and broader resource/loan/concurrency profiles remain pending. The independent
 thirteen-case oracle, later holdouts and replay source bases remain distinct.
 
