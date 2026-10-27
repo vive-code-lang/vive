@@ -1,7 +1,8 @@
 # Bounded module acceptance corpus
 
-Status: frozen before implementation. The current compiler rejects imports;
-these files are not admitted examples or a passing integration report.
+The corpus was frozen before implementation at `b5cb22cf`. The local loader
+now admits the pure graph and rejects the eleven refused sources; full-flow
+qualification is pending. This is not yet a published module language contract.
 
 The 36 literal cases cover qualified and aliased calls, one shared nominal through
 a diamond, private helper name isolation, equal-range explicit conversions,
@@ -36,3 +37,12 @@ public boundaries require explicit public domains and closed signatures; private
 types cannot leak through those interfaces. Keep nominal identity independent of
 range equality or aliases, and keep the root's legacy behavior explicit during
 migration. Read the [experiment plan](../../authoring/modules/README.md).
+
+
+Implementation qualification uses `replay.py` and the independent `observer.c`.
+The six unit groups also exercise alias-neutral API fingerprints, diamond reuse,
+private name isolation, dependency snapshot changes, file-aware maps and in-root
+nested imports. Development loading is bounded to 32 files, depth 16 and 256 KiB
+aggregate source, retaining the individual 64 KiB lexical limit. Filesystem
+escape and graph over-budget refusals are checked independently of code emission.
+Existing single-file behavior remains a separate regression control.

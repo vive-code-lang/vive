@@ -70,7 +70,6 @@ def main(argv=None):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
         if args.calls == 'shared' and args.command != 'emit-core-export':
             raise ValueError('--calls shared is supported only by emit-core-export')
-        source = args.source.read_text(encoding='utf-8')
         library = None
         if args.core_library:
             if args.command == 'emit-core-export' and not args.output:
@@ -79,7 +78,8 @@ def main(argv=None):
             from .core_calls import CoreLibrary
             library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake),
                                   args.output.resolve().parent if args.output else None)
-        checked = Checked(source, library=library)
+        from .modules import load
+        checked = load(args.source, library=library)
         if args.command == 'api':
             print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
         if args.command == 'check':

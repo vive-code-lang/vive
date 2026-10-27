@@ -1,0 +1,210 @@
+"""Bounded pure-module loading and lexical resolution; no textual inclusion."""
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from .frontend import Checked, Node, Parser, ResultType, Token, fail
+
+MAX_MODULES = 32
+MAX_DEPTH = 16
+MAX_BYTES = 256 * 1024
+
+
+@dataclass
+class Module:
+    path: Path
+    text: str
+    parser: Parser
+    name: str
+    domains: dict
+    functions: dict
+    imports: dict
+
+
+@dataclass
+class Linked:
+    module: str
+    domains: dict
+    functions: dict
+    sums: dict
+    resources: dict
+    sum_tokens: dict
+
+    def parse(self):
+        return self.module, self.domains, self.functions
+
+
+class Graph:
+    def __init__(self, entry, source=None):
+        self.entry = Path(entry).resolve()
+        self.root = self.entry.parent
+        self.override = source
+        self.modules, self.names, self.files = {}, {}, {}
+        self.active, self.total = set(), 0
+
+    def read(self, path, token, expected=None, depth=0):
+        logical = Path(path)
+        actual = logical.resolve()
+        if not actual.is_relative_to(self.root):
+            fail('S_IMPORT', 'module path escapes the entry directory', token)
+        if actual in self.active:
+            fail('S_IMPORT', 'cyclic module imports are not supported', token)
+        if actual in self.modules:
+            module = self.modules[actual]
+            if expected is not None and module.name != expected:
+                fail('S_IMPORT', 'import path and declared module name disagree', token)
+            return module
+        if depth > MAX_DEPTH or len(self.modules) >= MAX_MODULES:
+            fail('S_LIMIT', 'module graph budget exceeded', token)
+        try:
+            with actual.open('rb') as stream:
+                data = stream.read(65537)
+            text = data.decode('utf-8')
+        except OSError as error:
+            fail('S_IMPORT', f'cannot read module {logical.relative_to(self.root)}: {error.strerror}', token)
+        except UnicodeError:
+            fail('S_IMPORT', 'module source must be UTF-8', token)
+        self.files[logical] = (actual, data)
+        if actual == self.entry and self.override is not None:
+            text = self.override
+        self.total += len(text.encode('utf-8'))
+        if len(data) > 65536 or self.total > MAX_BYTES:
+            fail('S_LIMIT', 'module source budget exceeded', token)
+        parser = Parser(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix())
+        name, domains, functions = parser.parse()
+        if expected is not None and name != expected:
+            fail('S_IMPORT', 'import path and declared module name disagree', token)
+        if name in self.names:
+            fail('S_IMPORT', 'one module identity cannot name two source files', token)
+        module = Module(actual, text, parser, name, domains, functions, {})
+        self.modules[actual] = module
+        self.names[name] = module
+        self.active.add(actual)
+        for path_token, alias in parser.imports:
+            if alias.text in module.imports:
+                fail('S_IMPORT', 'duplicate import qualifier', alias)
+            dependency = self.root.joinpath(*path_token.text.split('.')).with_suffix('.vive')
+            module.imports[alias.text] = self.read(dependency, path_token, path_token.text, depth + 1)
+        self.active.remove(actual)
+        return module
+
+    def unchanged(self):
+        for logical, (actual, data) in self.files.items():
+            try:
+                if logical.resolve() != actual or actual.read_bytes() != data:
+                    return False
+            except OSError:
+                return False
+        return True
+
+    def link(self, entry):
+        domains, functions, origins, visible = {}, {}, {}, set()
+        for module in self.modules.values():
+            if module.parser.sums or module.parser.resources or any(
+                    fn.body is None for fn in module.functions.values()):
+                fail('S_UNSUPPORTED', 'module imports currently support pure domains and scalar/Result helpers',
+                     next(iter(module.parser.declaration_tokens.values())))
+            for name, bounds in module.domains.items():
+                canonical = module.name + '.' + name
+                domains[canonical] = bounds
+                if name in module.parser.public:
+                    visible.add(canonical)
+        if not entry.functions:
+            fail('S_ENTRY', 'entry module has no function', entry.parser.token)
+
+        def member(module, spelling, token, category):
+            target, name = module, spelling
+            if '.' in spelling:
+                parts = spelling.split('.')
+                if len(parts) != 2 or parts[0] not in module.imports:
+                    fail('S_IMPORT', 'qualified name requires an imported qualifier and member', token)
+                target, name = module.imports[parts[0]], parts[1]
+                if name not in target.parser.public:
+                    fail('S_VISIBILITY', 'imported member is private or unavailable', token)
+            table = target.domains if category == 'domain' else target.functions
+            if name not in table:
+                fail('S_TYPE' if category == 'domain' else 'S_NAME', f'unknown {category} {spelling}', token)
+            return (name if category == 'function' and target is entry else target.name + '.' + name)
+
+        def kind(module, value, token):
+            if value is None or value == 'Bool':
+                return value
+            if isinstance(value, ResultType):
+                return ResultType(kind(module, value.ok, token), kind(module, value.err, token))
+            return member(module, value, token, 'domain')
+
+        def closed(value, token):
+            fields = (value.ok, value.err) if isinstance(value, ResultType) else (value,)
+            if any(field != 'Bool' and field not in visible for field in fields):
+                fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
+
+        def walk(module, value):
+            if isinstance(value, list):
+                for item in value:
+                    walk(module, item)
+            elif isinstance(value, Node):
+                if value.kind == 'bind' and value.value is not None:
+                    value.value = kind(module, value.value, value.token)
+                elif value.kind == 'call' and value.value not in ('Ok', 'Err', 'Bool'):
+                    spelling = value.value
+                    target, name = module, spelling
+                    if '.' in spelling:
+                        parts = spelling.split('.')
+                        if len(parts) != 2 or parts[0] not in module.imports:
+                            fail('S_IMPORT', 'unknown import qualifier', value.token)
+                        target, name = module.imports[parts[0]], parts[1]
+                    category = 'domain' if name in target.domains else 'function'
+                    value.value = member(module, spelling, value.token, category)
+                elif value.kind == 'name' and '.' in value.value:
+                    fail('S_UNSUPPORTED', 'imported members are types or direct calls in this profile', value.token)
+                walk(module, value.children)
+                # Match arms are stored in value; scalar annotations/names are ignored.
+                if value.kind == 'match':
+                    walk(module, value.value)
+
+        for module in self.modules.values():
+            for name, fn in module.functions.items():
+                public = name in module.parser.public
+                fn.result = kind(module, fn.result, fn.token)
+                if isinstance(fn.result, ResultType) and name in ('Ok', 'Err'):
+                    fail('S_DUPLICATE', 'function name also names its result alternative', fn.token)
+                annotations = {n: kind(module, v, fn.token) for n, v in fn.annotations.items()}
+                params = []
+                for param, token in fn.params:
+                    annotation = annotations.get(param.text)
+                    if public:
+                        if isinstance(annotation, ResultType):
+                            fail('S_UNSUPPORTED', 'public module inputs remain scalar', param)
+                        closed(annotation, param)
+                    params.append((param, replace(token, text=str(annotation)) if token else None))
+                if public:
+                    closed(fn.result, fn.token)
+                fn.params, fn.annotations = params, annotations
+                walk(module, fn.body)
+                fn.name = member(module, name, fn.token, 'function')
+                fn.public = public and module is entry
+                functions[fn.name] = fn
+                origins[fn.name] = module.path.relative_to(self.root).as_posix()
+        parsed = Linked(entry.name, domains, functions, {}, {}, {})
+        checked = Checked(entry.text, parsed=parsed)
+        checked.module_sources = {m.path.relative_to(self.root).as_posix(): m.text for m in self.modules.values()}
+        checked.function_sources = origins
+        checked.module_graph = self
+        used = {entry.name + '.' + name for name in entry.domains if name in entry.parser.public}
+        for fn in checked.functions.values():
+            if fn.public:
+                used.update(kind.root().name for kind in fn.parameter_types)
+                used.update((fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,))
+        checked.api_domain_names = used
+        if not self.unchanged():
+            fail('S_STALE', 'module source changed during checking', entry.parser.token)
+        return checked
+
+
+def load(path, library=None, *, source=None):
+    graph = Graph(path, source)
+    entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
+    if not entry.parser.imports:
+        return Checked(entry.text, library=library)
+    if library is not None:
+        fail('S_UNSUPPORTED', 'pure module imports cannot use Core binding libraries yet', entry.parser.token)
+    return graph.link(entry)

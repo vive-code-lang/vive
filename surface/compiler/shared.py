@@ -57,7 +57,8 @@ class ProcedureEmitter(Emitter):
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
         prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.slot_types[slot] == 'word']
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
-        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
+                    **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
         return prefix + body + ['end', ''], mapping
 

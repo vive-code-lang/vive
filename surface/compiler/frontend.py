@@ -19,6 +19,7 @@ class Token:
     text: str
     line: int
     column: int
+    source: str | None = None
 
 
 class Diagnostic(Exception):
@@ -27,8 +28,11 @@ class Diagnostic(Exception):
         super().__init__(f'{token.line}:{token.column}: {code}: {message}')
 
     def record(self):
-        return dict(code=self.code, message=self.message,
-                    line=self.token.line, column=self.token.column)
+        result = dict(code=self.code, message=self.message,
+                      line=self.token.line, column=self.token.column)
+        if self.token.source is not None:
+            result['source'] = self.token.source
+        return result
 
 
 def fail(code, message, token):
@@ -163,8 +167,17 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 
 
 class Parser:
-    def __init__(self, source):
-        self.tokens, self.pos, self.depth = lex(source), 0, 0
+    def __init__(self, source, *, allow_imports=False, source_name=None):
+        try:
+            self.tokens = lex(source)
+        except Diagnostic as error:
+            error.token.source = source_name
+            raise
+        for token in self.tokens:
+            token.source = source_name
+        self.pos, self.depth = 0, 0
+        self.allow_imports = allow_imports
+        self.imports, self.public, self.declaration_tokens = [], set(), {}
         self.sums = {}
         self.sum_tokens = {}
         self.resources = {}
@@ -200,16 +213,25 @@ class Parser:
             fail('S_LIMIT', 'integer literal exceeds the development parsing budget', token)
         return int(token.text.replace('_', ''), 16 if token.text.startswith('0x') else 10)
 
+    def reference(self):
+        token = self.name()
+        if not self.allow_imports or self.token.text != '.':
+            return token
+        text = token.text
+        while self.accept('.'):
+            text += '.' + self.name().text
+        return Token(text, token.line, token.column, token.source)
+
     def type_name(self):
-        kind = self.name().text
+        kind = self.reference().text
         if not self.accept('['):
             return kind
         if kind != 'Result':
             fail('S_UNSUPPORTED', 'only scalar Result contracts are supported', self.token)
-        ok = self.name().text
+        ok = self.reference().text
         if self.token.text == '[':
             fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
-        self.take(','); err = self.name().text
+        self.take(','); err = self.reference().text
         if self.token.text == '[':
             fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
         self.take(']')
@@ -221,8 +243,17 @@ class Parser:
         while self.accept('.'):
             module += '.' + self.name().text
         self.take(';')
+        if self.allow_imports:
+            while self.accept('import'):
+                path = self.reference()
+                alias = self.name() if self.accept('as') else Token(
+                    path.text.rsplit('.', 1)[-1], path.line, path.column, path.source)
+                self.take(';')
+                self.imports.append((path, alias))
         domains, functions, declared = {}, {}, {'Bool'}
         while self.token.text != '<eof>':
+            if self.allow_imports and self.token.text == 'import':
+                fail('S_IMPORT', 'imports must precede declarations', self.token)
             public = self.accept('pub')
             if self.accept('domain'):
                 name = self.name(); self.take('=')
@@ -301,7 +332,10 @@ class Parser:
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
             declared.add(name.text); target[name.text] = obj
-        if not functions:
+            self.declaration_tokens[name.text] = name
+            if public:
+                self.public.add(name.text)
+        if not functions and not self.allow_imports:
             fail('S_ENTRY', 'module has no function', self.token)
         return module, domains, functions
 
@@ -382,7 +416,7 @@ class Parser:
         elif token.text[0:1].isdigit():
             left = Node('int', token, value=self.integer())
         else:
-            name = self.name()
+            name = self.reference()
             if self.accept('('):
                 args = []
                 if self.token.text != ')':
@@ -409,10 +443,10 @@ class Parser:
 
 
 class Checked:
-    def __init__(self, source, library=None):
+    def __init__(self, source, library=None, *, parsed=None):
         self.source = source
         self.library, self.externals = library, {}
-        parser = Parser(source)
+        parser = parsed if parsed is not None else Parser(source)
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
         self.resources = parser.resources
@@ -846,6 +880,8 @@ class Checked:
     def api(self, entry=None):
         functions = {n: f for n, f in self.functions.items() if f.public}
         domains = self.domains
+        if hasattr(self, 'api_domain_names'):
+            domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
         sums = self.sums
         if entry is not None:
             if entry not in functions:
@@ -893,7 +929,7 @@ class Emitter:
         if len(self.lines) >= 8192:
             fail('S_LIMIT', 'generated instruction budget exceeded', token or Token('', 1, 1))
         self.lines.append(line)
-        self.maps.append(None if token is None else [token.line, token.column])
+        self.maps.append(None if token is None else [token.line, token.column, token.source])
 
     def mark(self, label):
         self.emit(label + ':')
@@ -1285,7 +1321,8 @@ class Emitter:
         prefix += [f'  set {slot} 0' for slot in self.slots]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
-        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
+                    **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
         return source, mapping
 
@@ -1319,7 +1356,8 @@ class Emitter:
         prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.slot_types[slot] == 'word']
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
-        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
+                    **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
         return source, mapping
 
