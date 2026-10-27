@@ -1,5 +1,6 @@
 import Vive.Values.Native
 import Vive.Values.HostOwned
+import Vive.Values.OutputPlacement
 import Lean.Data.Json
 
 namespace Vive.Values.Native.HostOwning
@@ -190,8 +191,8 @@ private def slotJson (d : Proc) (arg : ABIArg) : Lean.Json :=
       ("representation", toJson representation)])]
 
 /-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
-private def wrapperBody (layout : Layout) (args : List ABIArg) : String :=
-  let locals := args.map fun arg =>
+private def wrapperBody (layout : Layout) (args : List ABIArg) (placed : List Nat := []) : String :=
+  let locals := (args.filter fun a => !placed.contains a.index).map fun arg =>
     let s := arg.slot
     let n := toString arg.index
     match arg.caller with
@@ -203,14 +204,16 @@ private def wrapperBody (layout : Layout) (args : List ABIArg) : String :=
     | _ => "  " ++ layout.ctype s.ty ++ " x" ++ n ++ ";" ++
         (if s.live then " memcpy(&x" ++ n ++ ", p" ++ n ++ ", sizeof x" ++ n ++ ");" else "")
   let writes := args.filterMap fun arg =>
-    if !arg.writeOk && !arg.writeErr then none else
+    if placed.contains arg.index || (!arg.writeOk && !arg.writeErr) then none else
       let lead := if arg.writeOk && arg.writeErr then "  " else if arg.writeOk then "  if (ok) " else "  if (!ok) "
       let n := toString arg.index
       let write := if arg.caller == .loanOutput then "*p" ++ n ++ " = x" ++ n ++ ";" else
         "memcpy(p" ++ n ++ ", &x" ++ n ++ ", sizeof x" ++ n ++ ");"
       some (lead ++ write)
   String.intercalate "\n" locals ++ "\n  bool ok = vv_p_0(" ++
-    String.intercalate ", " (args.map fun a => "&x" ++ toString a.index) ++ ");\n" ++
+    String.intercalate ", " (args.map fun a =>
+      if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
+      else "&x" ++ toString a.index) ++ ");\n" ++
     String.intercalate "\n" writes ++ "\n  return ok ? 2 : 1;\n"
 
 private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
@@ -237,11 +240,16 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : Strin
   let byteGuards := String.intercalate "\n" byteLocals ++
     (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
   let body := wrapperBody layout args
+  let placed := (OutputPlacement.select root.program root.decl.name).filter fun i =>
+    args.any fun a => a.index == i && (a.caller == .wordOutput || a.caller == .hostOutput) &&
+      !a.slot.live && a.writeOk && !a.writeErr
+  let residentInputs := (args.filter fun a => a.caller == .hostInput).map (·.index)
+  let typedBody := wrapperBody layout args (placed ++ residentInputs)
   let head := fun name => "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
   let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
   return String.intercalate "\n" positive ++ "\n" ++ head (symbol root) ++
     (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ byteGuards ++ body ++ "}\n" ++
-    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) ++ body ++ "}\n"
+    "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol root) ++ typedBody ++ "}\n"
 
 def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
   let (owners, methods) ← parseConfig p config
