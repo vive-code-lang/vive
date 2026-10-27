@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "bounded-resource-modules-qualified",
+  "phase": "bounded-static-forwarding-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -32,7 +32,8 @@
     "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit",
     "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
     "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
-    "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers"
+    "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
+    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; pure graphs only"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -209,8 +210,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.32",
-    "contract_revision": 31,
+    "edition": "0.1-draft.33",
+    "contract_revision": 32,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -295,25 +296,29 @@
       "surface/tests/modules/forwarders",
       "surface/authoring/modules/forwarders"
     ],
-    "step": "Rerun forwarding qualification with empty-input transport repair and asymmetric peer holdouts",
+    "step": "Finish paired forwarding reference, then measure complete authoring/context costs",
     "published_checkpoint": "61b4fed416b425fb88311352990b5323b719f82e",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
-      "231 Surface unit groups pass, including nine forwarding groups against frozen APIs/refusals and source/editor duties",
-      "Forwarding changes are Surface-checked only; full Core/native replay has not completed",
-      "Eleven focused forwarding unit groups pass after zero-input harness repair; full suite previously passed 231 groups"
+      "Clang and GCC each pass 944 Reference and 2832 native observations at 0454add4",
+      "Fourteen located source refusals and six admitted literal/position mutations per compiler pass",
+      "All 176 sanitizer batch stderr logs empty; strict retained-report validator and corruption controls pass",
+      "236 Surface unit groups pass",
+      "Paired static/grammar checks and sixteen Chromium theme/viewport scenarios pass"
     ],
     "remaining": [
-      "Run both compilers: 944 Reference and 2832 native observations each, 14 located refusals and six admitted literal/position controls",
-      "Retain independent evidence, request source review and update paired specs after qualification",
-      "Measure actual context/teaching/edit costs separately; visible source savings are not the whole-agent gate"
+      "Publish D33/C32 and release paired paths; Core Organization follows with its independent val change",
+      "Recount exact qualified source and actual context exchanges; preserve one-client losses",
+      "Choose the next improvement from measured remaining costs; continue beyond the visible 2.15x result without weakening any guarantee"
     ],
-    "paired_files": "D32/C31 published and released",
+    "paired_files": "D33/C32 checked; publish and hand off to Core Organization for its later val edition",
     "continue_after_checkpoint": true,
     "implementation_commit": "4625bde6",
     "harness_commit": "b306b683",
     "asymmetric_freeze": "39b56f0e",
-    "initial_attempt": "53a0a3da: both runs stopped at zero-argument Reference transport; failed artifacts retained, no qualification pass"
+    "initial_attempt": "53a0a3da: both runs stopped at zero-argument Reference transport; failed artifacts retained, no qualification pass",
+    "execution_source": "0454add4740dbddc634be8d5a9bf07d3d1780dd2",
+    "evidence_commit": "1c023dfd"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1017,7 +1022,7 @@
     "candidate_source": "not-written"
   },
   "static_forwarding": {
-    "status": "source-screen-promising-implementation-pending",
+    "status": "qualified-bounded-pure-profile",
     "protocol": "surface/authoring/modules/forwarders/PROTOCOL.md",
     "screen": "docs/spec/results/surface-forwarding-screen.json",
     "screen_source": "cef50d78",
@@ -1031,8 +1036,15 @@
       0.7067307692307693,
       0.46551724137931033
     ],
-    "implementation": "4625bde6: bounded parser/linker/context support; native qualification pending",
+    "implementation": "4625bde6",
     "minimum_gate_established": false,
-    "harness": "surface/tests/modules/forwarders/replay.py"
+    "harness": "surface/tests/modules/forwarders/replay.py",
+    "execution_source": "0454add4740dbddc634be8d5a9bf07d3d1780dd2",
+    "evidence": "docs/spec/results/surface-static-forwarding.json",
+    "asymmetric_holdouts": 11,
+    "asymmetric_freeze": "39b56f0e",
+    "reference_per_compiler": 944,
+    "native_per_compiler": 2832,
+    "mutation_controls_per_compiler": 6
   }
 }

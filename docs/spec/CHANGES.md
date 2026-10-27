@@ -1,5 +1,32 @@
 # Specification changes
 
+## 0.1-draft.33 - contract revision 32
+
+S-MODULE-004 adds bounded static forwarding from an imported public function.
+Named scalar literals bind target formals; the unbound names/order and all nominal
+contracts determine the exposed signature. Public body inference, captures and
+runtime closures are not introduced. Private/missing targets, invalid literals,
+resource/provider graphs and excessive elaboration reject. Context retains the
+actual declaration; the body editor fails closed. Ordinary explicit functions
+retain their contracts and require no migration.
+
+The initial 33-case freeze precedes implementation. Eleven later peer holdouts
+use asymmetric positional weights because a commutative sum could hide actual
+argument swaps. Preserve both corpora and the original 192 policy cases. At
+`0454add4`, Clang/GCC each pass 944 Reference and 2,832 native observations,
+fourteen located refusals and six admitted literal/position mutations. All 176
+sanitizer batch stderr logs are empty. Initial harness transport failures and an
+interrupted integration attempt remain recorded separately; none is a pass.
+See the [complete evidence](results/surface-static-forwarding.json).
+
+The affected boundary is VC-012 public contract closure. Core's companion stays
+compatible through ordinary calls, inlining and word exports. No instruction,
+ABI, grant or theorem changes. Preserve reviewed Core revision `71482339`, its
+266 paths, all 69 existing fixtures and every VC/SF/RP mapping, including SSH.
+The affected connector is executed; unrelated Core fixtures are not rerun.
+This additive syntax remains a development profile, with no whole-agent token
+gate or production syntax freeze.
+
 ## 0.1-draft.32 - contract revision 31
 
 S-MODULE-003 adds private resource and Core-provider bindings inside bounded

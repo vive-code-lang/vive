@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.32 / contract 31.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.33 / contract 32.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -22,7 +22,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003 and static forwarding in S-MODULE-004, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -81,7 +81,7 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | constant | interface-decl | implementation ) ;
+declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | constant | interface-decl | implementation ) ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
@@ -95,6 +95,9 @@ parameter-type = IDENT, [ ":", type, { "+", type } ] ;
 type = path, [ "[", type, { ",", type }, "]" ] | "(", [ type, { ",", type } ], ")" ;
 result-type = type | variant, "|", variant, { "|", variant } ;
 function = IDENT, [ parameters ], "(", [ arguments ], ")", [ "->", result-type ], [ effects ], ( block | ";" ) ;
+forwarding-decl = IDENT, "=", IDENT, ".", IDENT, "(", [ literal-binding, { ",", literal-binding } ], ")", ";" ;
+literal-binding = IDENT, ":", forwarding-literal ;
+forwarding-literal = INT | "true" | "false" | "(", forwarding-literal, ")" ;
 arguments = argument, { ",", argument } ;
 argument = [ mode ], IDENT, [ ":", type ] ;
 mode = "view" | "edit" | "take" ;
@@ -184,7 +187,7 @@ Value duplication depends on its copy contract. Binding, assignment, calls and r
 
 Function declarations omit an introductory `fn` keyword in S0. Public parameters and results MUST be closed; private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements, declared host bindings or explicit checked-library bindings under S-LIBRARY-001, never as missing implementations.
 
-**S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; all public parameters and every function result remain explicit. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
+**S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private outcome inputs.** A private Surface function with a
@@ -806,8 +809,10 @@ Imports MUST precede declarations. A qualifier is unique within its module;
 `qualifier.member` may name a public domain, a public named outcome or a direct
 public function.
 Private declarations remain module-local even when another module has the same
-spelling. Public functions MUST have explicit scalar input contracts and an
-explicit scalar, scalar-payload Result or S-MODULE-002 named output. Every
+spelling. Ordinary public function declarations MUST have explicit scalar input
+contracts and an explicit scalar, scalar-payload Result or S-MODULE-002 named
+output. S-MODULE-004 forwarding declarations derive these closed contracts from
+one imported public target. Every
 nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
 monomorphic inference, including supported copyable Result parameters. All loaded
 bodies are checked, including unused private functions and unused imports.
@@ -869,7 +874,8 @@ names and single-file behavior. Adding the first import selects the stricter
 module profile: expose domains used in public contracts with `pub`, and expect
 module-qualified nominal IDs in API metadata. S-MODULE-002 adds named outcomes.
 S-MODULE-003 adds private resources and bodyless Core bindings with an explicit
-checked provider. Records, generic imports, re-exports and cyclic imports remain
+checked provider. S-MODULE-004 adds literal-bound function forwarding in pure
+graphs. Records, generic imports, general re-exports and cyclic imports remain
 unsupported. Import-free owner/library sources retain their existing profile.
 The [independent module corpus](../tests/modules/README.md) records actual Core,
 reference and native observations; it establishes neither general native
@@ -930,6 +936,63 @@ The [independent corpus](../tests/modules/outcomes/README.md) and
 both lowering strategies, Reference and native output, refused visibility/type
 cases and an admitted payload-order mutation. This is finite evidence for pure
 module composition, not a general native-correctness proof or resource connector.
+
+<a id="s-module-004"></a>
+**S-MODULE-004 - Static imported forwarding.** A pure module may declare a
+private or public forwarding function by selecting one directly imported public
+function and binding zero or more named scalar formals to literals:
+
+```vive
+module client;
+import policy;
+pub run = policy.combine(success:0);
+```
+
+The target MUST have closed scalar or Bool inputs and a supported scalar,
+Result or copyable named-outcome result. It may itself be an imported forwarding
+declaration. Target lookup preserves qualified visibility and canonical nominal
+identity; private, missing, unqualified and non-function targets reject. This
+profile excludes any graph containing resources, Core prototypes or a supplied
+Core provider, even when those declarations are unused.
+
+Each binding names exactly one existing target formal. Duplicate or unknown
+names reject. Values MUST be integer or Bool literals, optionally parenthesized;
+arithmetic expressions, names, calls and captures reject. The literal MUST match
+the formal's scalar kind and domain. Bool and numeric literals are not
+interchangeable. A forwarding name matching an alternative of its own result
+contract rejects under the same rule as an ordinary function.
+
+The derived parameters are exactly the unbound target formals, retaining their
+names, order and nominal contracts. The result contract is unchanged. Bindings
+may appear in any source order; the synthesized call MUST pass every actual in
+the target's declaration order. Binding all formals creates a zero-argument
+function. An unused unbound input still receives its public domain guard.
+An ordinary trap publishes no output, including when a bound Bool selects a
+permanently refused ordinary Result.
+
+Elaboration creates an ordinary checked forwarding body, without a callable
+value, closure allocation or new Core operation. The total work budget is 8,192
+synthetic positions: each declaration contributes its full target argument
+count plus its unbound parameter count. The compiler MUST reject before
+constructing a body that would exceed that total, including unused declarations.
+Existing module, source, acyclic-call and backend budgets remain in force.
+
+The public API MUST equal the equivalent explicit wrapper's closed API. A target
+formal change updates or invalidates that derived API; the compiler MUST NOT
+retain an old copied signature. A target body edit may preserve the API but
+changes the complete source-graph revision. Source maps identify both the
+declaration and target body. Context retrieval shows the actual declaration and
+resolved contract, and includes reached target bodies when requested. A body
+editor MUST refuse the declaration without modifying any source because it has
+no authored block.
+
+The [independent forwarding corpus](../tests/modules/forwarders/README.md)
+preserves the initial 33 cases and adds eleven later asymmetric peer holdouts.
+The unchanged 192-case policy workload exercises both import spellings. At
+`0454add4`, both native compilers pass 944 Reference and 2,832 native observations
+each, both call strategies, located refusals and admitted literal/position
+mutations. This is finite execution evidence; source-size counts and whole-agent
+cost remain separate. No existing explicit wrapper requires migration.
 
 <a id="s-module-003"></a>
 **S-MODULE-003 - Encapsulated resource modules.** A bounded module graph may

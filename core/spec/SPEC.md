@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.32 / contract 31.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.33 / contract 32.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -557,6 +557,18 @@ retains exact values, handle events, LIFO finalizations and refused/mutated
 controls; a well-typed wrong-owner read demonstrates why admission alone is
 insufficient. Core instructions, word transport, trust premises and the reviewed
 source inventory are unchanged. No native-refinement theorem is added.
+
+Surface's [S-MODULE-004](../../surface/spec/SPEC.md#s-module-004) derives a closed
+forwarding function from one imported public scalar-input contract and named
+literal bindings. It emits ordinary calls or the existing bounded inlining path;
+there is no runtime closure, new Core instruction or changed word ABI. Correct
+formal/actual order, literal range checking, public contract derivation and
+source freshness remain Surface obligations. All generated procedures still
+require Core admission. Resource/provider graphs are excluded from this
+forwarding slice; S-MODULE-003 remains separate. The
+[qualified observations](../../docs/spec/results/surface-static-forwarding.json)
+include asymmetric argument-order holdouts and admitted mutations. Core's
+reviewed source inventory and native trust boundary are unchanged.
 
 Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 

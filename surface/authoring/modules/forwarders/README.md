@@ -1,7 +1,8 @@
 # Reuse a checked forwarding contract
 
-**Source screen only: the proposed declaration is not implemented.** The
-current frontend still requires an explicit public signature and function body.
+**Bounded implementation qualified at `0454add4`.** Static declarations derive
+closed imported contracts; ordinary public functions keep explicit signatures.
+See [S-MODULE-004](../../../spec/SPEC.md#s-module-004) for exact admission limits.
 
 The sketch selects an imported public contract and binds a named scalar literal:
 
@@ -11,11 +12,11 @@ import policy;
 pub run = policy.combine(success:0);
 ```
 
-Its proposed meaning is the existing explicit wrapper: retain the target's
+Its meaning is the equivalent explicit wrapper: retain the target's
 unbound formal names/order and nominal types, pass zero in its `success` position,
 and return its exact outcome contract. It creates no runtime closure. All
 loaded bodies, public visibility, guards and graph revisions still matter.
-See the [frozen protocol](PROTOCOL.md) before interpreting the sketch as syntax.
+The [frozen protocol](PROTOCOL.md) retains the pre-implementation proposal.
 
 At counter revision `cef50d78`, both tokenizers give the same complete-source
 counts. The 115-token policy is included in every candidate total; Core retains
@@ -37,8 +38,10 @@ retains exact source qualifications, files, counts and limits.
 
 The eight-client source estimate justifies a bounded prototype. It does not
 establish a language-wide 2x result, behavior, binary savings or whole-agent
-efficiency. The one-client loss remains. Freeze binding/API/refusal holdouts
-before implementation, then run the unchanged 192 behavioral cases through both
-actual lowering strategies and compilers. Teaching, context, edit and repair
+efficiency. The one-client loss remains. The pre-implementation binding/API/refusal holdouts and eleven later asymmetric
+peer cases now pass alongside the unchanged 192-case policy workload: 944
+Reference and 2,832 native observations per compiler, both call strategies.
+Fourteen source refusals and six admitted literal/position mutations pass too.
+See [the execution record](../../../../docs/spec/results/surface-static-forwarding.json). Teaching, context, edit and repair
 costs remain separate gates. Product composition stays an unimplemented option;
 this experiment targets repetition in forwarding declarations.

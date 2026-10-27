@@ -22,6 +22,17 @@ def fixture(root):
 
 
 class Forwarders(unittest.TestCase):
+    def test_paired_grammar_admits_only_literal_binding_forms(self):
+        from scripts.spec_grammar import Grammar
+        grammar = Grammar((HERE.parents[2]/'spec/grammar.ebnf').read_text())
+        for name in ('bindings.vive', 'asymmetric.vive', 'bridge.vive'):
+            with self.subTest(source=name):
+                self.assertTrue(grammar.accepts((HERE/name).read_text()))
+        self.assertTrue(grammar.accepts('module m; import c; pub f=c.g(n:(1));'))
+        for binding in ('1+1', 'value'):
+            with self.assertRaises(ValueError):
+                grammar.accepts(f'module m; import c; pub f=c.g(n:{binding});')
+
     def test_refusal_cli_contract_is_status_two_and_json_on_stderr(self):
         case = json.loads((HERE/'rejections.json').read_text())['cases'][0]
         with tempfile.TemporaryDirectory() as directory:

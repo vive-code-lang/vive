@@ -1,7 +1,7 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | constant | interface-decl | implementation ) ;
+declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | constant | interface-decl | implementation ) ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
@@ -15,6 +15,9 @@ parameter-type = IDENT, [ ":", type, { "+", type } ] ;
 type = path, [ "[", type, { ",", type }, "]" ] | "(", [ type, { ",", type } ], ")" ;
 result-type = type | variant, "|", variant, { "|", variant } ;
 function = IDENT, [ parameters ], "(", [ arguments ], ")", [ "->", result-type ], [ effects ], ( block | ";" ) ;
+forwarding-decl = IDENT, "=", IDENT, ".", IDENT, "(", [ literal-binding, { ",", literal-binding } ], ")", ";" ;
+literal-binding = IDENT, ":", forwarding-literal ;
+forwarding-literal = INT | "true" | "false" | "(", forwarding-literal, ")" ;
 arguments = argument, { ",", argument } ;
 argument = [ mode ], IDENT, [ ":", type ] ;
 mode = "view" | "edit" | "take" ;

@@ -37,27 +37,33 @@ Paired D32/C31 S-MODULE-003 passes generated-document and browser checks. Core r
 tools are from `a83ac44d`. Public owners, imported owner transitions, borrowing
 and multiple providers remain excluded. Sixteen Chromium theme/viewport cases
 and the 222-page atlas pass. Publication `211ca476` and its verified board
-notification are complete; paired files are released. Continue the source-only
-[outcome composition screen](authoring/outcome-products/PROTOCOL.md): the protocol
-and 33 value /6 evaluation-trace cases precede candidate source. The fixed-cost
+notification are complete; paired files are released. The earlier
+[outcome composition screen](authoring/outcome-products/PROTOCOL.md) freezes
+33 value and six evaluation-trace cases before candidate source. The fixed-cost
 ceiling at `374110d0` is 0.598 for eight clients even with a free Surface policy.
-Do not implement product syntax as a solution to that forwarding workload. Next
-implement bounded static forwarding after the [source screen](authoring/modules/forwarders/README.md):
-131/147/243 candidate tokens against104/208/522 Core tokens at1/2/8 clients,
-including shared policy. Source-only ratios1.260/.707/.466 are not runtime or
-whole-agent evidence. The33-case/14-refusal binding freeze is `c3152cf0`, with
-existing explicit wrappers and the original192 policy cases. Missing qualified
-targets preserve S_VISIBILITY; cap synthesized formal/argument work at8192.
-Forwarding checking and static elaboration are implemented at `4625bde6`;
-all 231 unit groups pass, including frozen APIs, refusals, source origins,
-context and fail-closed editing. Harness `b306b683` requires 944 Reference and
-2,832 native observations per compiler, plus located refusals and six admitted
-literal/position controls. The first run at `53a0a3da` failed on empty-input
-Reference transport; that harness issue is repaired. Separate asymmetric peer
-holdouts at `39b56f0e` distinguish argument placement without revising the original oracle. Full qualification and paired-reference promotion are
-pending. Product ABI remains unimplemented; source-only counts do not establish
-the whole-agent gate. Preserve the independent physical oracle and strongest
-handwritten Core controls.
+Do not implement product syntax as a solution to that forwarding workload.
+The bounded static-forwarding work follows the [source screen](authoring/modules/forwarders/README.md):
+131/147/243 candidate tokens against 104/208/522 Core tokens at 1/2/8 clients,
+including shared policy. Source-only ratios 1.260/.707/.466 are not runtime or
+whole-agent evidence. The 33-case/14-refusal binding freeze is `c3152cf0`, with
+existing explicit wrappers and the original 192 policy cases. Missing qualified
+targets preserve S_VISIBILITY; cap synthesized formal/argument work at 8,192.
+Forwarding checking and static elaboration are implemented at `4625bde6`.
+At `0454add4`, Clang and GCC each pass **944 Reference and 2,832 native
+observations**, fourteen located source refusals and six admitted literal/position
+mutations. All 176 sanitizer batch stderr logs are empty. Evidence is retained
+at `1c023dfd`. The original 33-case freeze remains intact; eleven later asymmetric
+peer holdouts at `39b56f0e` distinguish actual argument placement. Failed harness
+transport attempts and the interrupted main integration remain separately recorded.
+
+The paired D33/C32 references, all 236 unit groups and sixteen Chromium reader
+scenarios and the 227-page atlas pass. Publish and hand off the shared spec
+paths, then recount exact executed source and actual context exchanges against
+the strongest Core controls. Choose a
+further improvement from the remaining costs. The owner explicitly requires
+continuing beyond the visible 2.15x source result; whole-agent costs and broader
+language efficiency remain open. Product ABI remains unimplemented. Preserve
+all independent physical-owner oracles and previous evidence.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
 65 isolated one-entry cases pass 130 Reference /390 native observations per

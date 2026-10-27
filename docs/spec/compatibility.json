@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.32",
+  "edition": "0.1-draft.33",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 31,
+  "contract_revision": 32,
   "core_reviewed_commit": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -1383,8 +1383,8 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools",
-    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; public/Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-valued standalone entries; public resource custody and Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, re-exports and cyclic module graphs",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, excluding resource/provider graphs",
+    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; public/Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-valued standalone entries; public resource custody and Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
@@ -1444,6 +1444,7 @@
     "inference_assignment_evidence": "docs/spec/results/surface-inference-assignment.json",
     "resource_module_corpus": "surface/tests/modules/resources/corpus.json",
     "resource_module_evidence": "docs/spec/results/surface-resource-modules.json",
-    "resource_module_emissions": "docs/spec/results/surface-resource-module-emissions.json"
+    "resource_module_emissions": "docs/spec/results/surface-resource-module-emissions.json",
+    "static_forwarding_evidence": "docs/spec/results/surface-static-forwarding.json"
   }
 }

@@ -1,7 +1,7 @@
 # Forwarding declaration holdouts
 
-These declarations are **implemented for Surface checking; native qualification
-is pending**. The literal behavior and refusals were frozen before compiler work
+These declarations are **qualified through Core, Reference and native outputs**
+at `0454add4`. The literal behavior and refusals were frozen before compiler work
 at `c3152cf0`, with the missing-member diagnostic corrected at `61b4fed4`.
 `explicit.vive` is the existing-language
 control; `bindings.vive` and `bridge.vive` use the candidate form. The separate
@@ -33,8 +33,9 @@ graph before building forwarding bodies, including unused declarations.
 Only direct imported public targets are supported; target parameter order and
 contracts determine the resulting signature. Named bindings accept integer and
 Bool literals, checked against the selected nominal domain. No closure, dynamic
-capture or new Core operation is generated. Paired reference promotion follows
-the pending full-flow qualification; this experiment is not a syntax freeze.
+capture or new Core operation is generated. The paired reference is
+[S-MODULE-004](../../../spec/SPEC.md#s-module-004); this development profile is
+not a production syntax freeze.
 
 Run `replay.py --lake PATH --cc clang --core-tools-built-from REVISION
 --artifacts NEW_DIRECTORY --report PRIVATE_JSON`, then repeat with GCC. It
@@ -47,6 +48,15 @@ Native profiles are O0, O2 and ASan+UBSan. Fourteen located source
 refusals and six admitted wrong-literal/argument-position controls are recorded separately.
 Both source snapshots must identify the same clean commit. Raw process logs,
 generated Core/maps/C and executables stay in the private artifact directory.
+
+At `0454add4`, both compilers pass every required row, refusal and mutation.
+All 176 sanitizer batch stderr logs are empty. The
+[retained report](../../../../docs/spec/results/surface-static-forwarding.json)
+contains actual observations and normalized command records; `evidence.py`
+validates them against both independent corpora. Corruption tests reject missing
+lanes, changed values/guards/APIs, incorrect origins and missing controls.
+The raw-log audit remains producer-reported to reviewers without those local
+artifacts. No timing, deployment-size, whole-agent or universal proof claim follows.
 
 Peer review identified that addition in the original `mix` cannot expose a
 same-domain argument swap. `asymmetric.json` and its separate sources were frozen

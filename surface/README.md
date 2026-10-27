@@ -45,6 +45,10 @@ closed public payload contracts. [Private resource modules](tests/modules/resour
 may use one explicit checked Core provider behind public value wrappers; public
 owners, imported owner transitions and generic imports remain unsupported.
 The root-only editor has no provider argument and fails closed for resource graphs.
+Pure graphs also support [static forwarding declarations](spec/SPEC.md#s-module-004):
+`pub run = policy.combine(success:0);` keeps the imported target's unbound names,
+order and nominal contracts. Named literals are checked; no runtime closure is
+created. Resource/provider graphs remain outside this forwarding profile.
 
 Inspect an existing checked Core library with `./surface/vive core-api FILE --lake /path/to/pinned/lake`. Add `--within` for the entry module's lexical view. This preserves Core's visibility, typed formals, both ordinary-exit occupancies and returned-loan sources; it does not add Surface imports or cleanup. See the [query guide](tests/interfaces/README.md).
 
@@ -80,7 +84,7 @@ see the [real-file loop corpus](tests/resources/loops/README.md).
 
 The [first executable checkpoint](PLAN.md#first-executable-checkpoint) now has scalar behavior and real Core/native integration evidence. Broader resource/concurrency cases, richer values, the recovered ordering host entry and scoped traversal remain joint follow-ups. Production syntax and numeric defaults remain subject to the agent authoring experiments.
 
-Private scalar helpers can infer parameter contracts while public signatures and results stay explicit. The [six-task source probe](authoring/README.md) measures the current syntax against handwritten Core; it remains below the required minimum and does not measure whole-agent cost.
+Private scalar helpers can infer parameter contracts. Ordinary public declarations stay explicit; static forwarding reuses one imported closed contract. The [six-task source probe](authoring/README.md) measures the current syntax against handwritten Core; it remains below the required minimum and does not measure whole-agent cost.
 
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 
