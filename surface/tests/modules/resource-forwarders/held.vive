@@ -1,0 +1,16 @@
+module entry;
+import worker as w;
+resource Lease using finish;
+open_inner() -> Result[Lease,w.Open];
+finish(take owner:Lease) -> Result[w.Done,w.Close];
+delegated = w.run();
+pub held(flow:w.Flow,value:w.Value) -> w.Report {
+    match open_inner() {
+        Err(e) => { return OpenInner(e); }
+        Ok(owner) => {
+            result := delegated(flow,value);
+            done := finish(owner);
+            return result;
+        }
+    }
+}

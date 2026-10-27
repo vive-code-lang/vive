@@ -1,0 +1,3 @@
+module bridge;
+import worker as w;
+pub ordinary(value:w.Value) -> w.Report { return w.run(0,value); }

@@ -1,0 +1,12 @@
+module entry;
+import worker as w;
+import mirror as m;
+import bridge as b;
+pub run = w.run();
+pub mirrored = m.run();
+pub ordinary = w.run(flow:0);
+pub inspected = w.run(flow:3);
+pub chained = b.ordinary();
+finish(n:w.Value) -> w.Value { return 0; }
+read(n:w.Value) -> w.Value { return 0; }
+open_outer() -> Result[w.Value,w.Open] { return Err(0); }

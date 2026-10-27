@@ -1,0 +1,12 @@
+{
+  "status":"frozen-before-resource-forwarding-implementation",
+  "cases":[
+    {"id":"private-finalizer","target":"entry.vive","append":"pub denied = w.finish();","diagnostic":"S_VISIBILITY"},
+    {"id":"private-provider","target":"entry.vive","append":"pub denied = w.open_outer();","diagnostic":"S_VISIBILITY"},
+    {"id":"bound-range","target":"entry.vive","replace":["flow:0","flow:5"],"diagnostic":"S_CONSTANT"},
+    {"id":"bound-bool","target":"entry.vive","replace":["flow:0","flow:false"],"diagnostic":"S_TYPE"},
+    {"id":"public-owner","target":"worker.vive","append":"pub owner(take h:Lease)->Result[Done,Close]{return finish(h);}","diagnostic":"S_UNSUPPORTED"},
+    {"id":"nominal-report","target":"entry.vive","append":"pub wrong(flow:w.Flow,value:w.Value)->m.Report{return run(flow,value);}","diagnostic":"S_TYPE"},
+    {"id":"held-caller","target":"entry.vive","template":"held.vive","diagnostic":"S_RESOURCE"}
+  ]
+}

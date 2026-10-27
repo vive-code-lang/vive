@@ -1,0 +1,3 @@
+module bridge;
+import worker as w;
+pub ordinary = w.run(flow:0);

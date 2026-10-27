@@ -1,0 +1,15 @@
+{
+  "status": "frozen-before-resource-forwarding-implementation",
+  "oracle": "surface/tests/resources/nested/cases.json",
+  "dependencies": "surface/tests/modules/resources",
+  "entries": {"run":null,"mirrored":null,"ordinary":0,"inspected":3,"chained":0},
+  "roots": ["alias", "explicit"],
+  "additional_cases": [{
+    "id":"ordinary-value-five",
+    "inputs":[0,5],
+    "provider":{"open_outer":{"ok":null},"open_inner":{"ok":null},"read":{"ok":null},"close_outer":{"ok":0},"close_inner":{"ok":0},"bytes":[5,9]},
+    "expected":{"status":"returned","words":[0,5,0,0],"events":["open:outer:ok","open:inner:ok","read:outer:ok:5","close:inner:ok:0","close:outer:ok:0"],"finalizations":[1,1],"live":[false,false]}
+  }],
+  "mutations": ["ordinary-flow-zero-to-three", "read-other-live-owner"],
+  "expectations": "Original literal cases are unchanged. Bound entries select matching flows and omit that input only at the call boundary; expected behavior never comes from the compiler."
+}

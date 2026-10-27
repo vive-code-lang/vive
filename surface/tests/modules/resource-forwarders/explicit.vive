@@ -1,0 +1,12 @@
+module entry;
+import worker as w;
+import mirror as m;
+import bridge as b;
+pub run(flow:w.Flow,value:w.Value) -> w.Report { return w.run(flow,value); }
+pub mirrored(flow:m.Flow,value:m.Value) -> m.Report { return m.run(flow,value); }
+pub ordinary(value:w.Value) -> w.Report { return w.run(0,value); }
+pub inspected(value:w.Value) -> w.Report { return w.run(3,value); }
+pub chained(value:w.Value) -> w.Report { return b.ordinary(value); }
+finish(n:w.Value) -> w.Value { return 0; }
+read(n:w.Value) -> w.Value { return 0; }
+open_outer() -> Result[w.Value,w.Open] { return Err(0); }
