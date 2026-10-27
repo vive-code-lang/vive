@@ -50,3 +50,12 @@ A third live owner, acquisitions/transitions inside loops, or an acquiring helpe
 called with a live caller owner remain refused. Retained private helpers still
 accept at most one owner. No syntax, generated runtime registry or ordinary
 cleanup policy is added. Final linked Core admission remains mandatory.
+
+The later six-case `joins.vive` holdout, frozen at `e085eac`, closes all live
+owners on every continuing branch before a checked conversion. The original
+nested emitter restored an already-consumed outer owner after rendering an
+acquisition cleanup block; final Core admission rejected the stale join. The
+continuation now follows a continuing arm, whose ordered custody is checked
+against the others. Terminal arms cannot determine the continuation. The same
+rule applies to owner transitions. These later cases remain separate from the
+original 42-case corpus. Use `replay.py --joins` for their actual-flow checks.

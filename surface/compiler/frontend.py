@@ -1023,7 +1023,7 @@ class Emitter:
         outer, cleanup, done = self.trap, self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
         self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
-        falls = False
+        falls, after = False, outer
         for arm in node.value:
             good = arm.token.text == 'Ok'; tag = 0 if good else 1
             self.mark(labels[arm.token.text]); self.trap = cleanup if good else outer
@@ -1036,8 +1036,12 @@ class Emitter:
                 if arm.binding[0] is not None:
                     self.emit(f'set {env[arm.binding[0]]} {value}', arm.token)
             if self.statements(arm.children, env, result, returned, loop):
+                after = self.trap
                 self.emit(f'jump {done}'); falls = True
         self.owner_cleanup(owner, plan.nominal, cleanup, outer, node.token)
+        # Generating the cleanup block must not restore an owner consumed on
+        # every continuing arm. Terminal arms do not determine this join.
+        self.trap = after
         if falls: self.mark(done)
         return falls
 
@@ -1083,7 +1087,7 @@ class Emitter:
         cleanup, done = self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
         self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
-        falls = False
+        falls, after = False, outer
         for arm in node.value:
             tag = 0 if arm.token.text == 'Ok' else 1
             self.mark(labels[arm.token.text])
@@ -1105,8 +1109,10 @@ class Emitter:
                 if binding is not None:
                     self.emit(f'set {branch_env[binding]} {value}', arm.token)
             if self.statements(arm.children, branch_env, result, returned, loop):
+                after = self.trap
                 self.emit(f'jump {done}'); falls = True
         self.owner_cleanup(owner, plan.output_nominal, cleanup, outer, node.token)
+        self.trap = after
         if falls: self.mark(done)
         return falls
 
