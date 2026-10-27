@@ -6,6 +6,7 @@ import subprocess
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
 VP8={'container':('vp8_header',),'file':('vp8_webp_packet','vp8_crop'),
+     'ivf_vp8':('vp8_ivf_info','vp8_ivf_packet','vp8_ivf_count'),
      'keyframe':('vp8_key_raster',),'alpha':('vp8_alpha_info','vp8_alpha_image','vp8_alpha_restore')}
 VP8L={'riff':('webp_info',),'entropy':('webp_entropy_header','webp_meta_count','webp_pixels'),
       'huffman':('webp_bank_info','webp_groups'),'predict':('webp_restore_predict',),
@@ -24,7 +25,7 @@ def build(out,native,cc,sanitize=False,runtime=None):
                     subprocess.run([native,'export',folder/(module+'.vive'),name,'vive_'+name],stdout=f,check=True)
                 units.append(emitted)
     exe=out/'vive-vp8'
-    subprocess.run([cc,*flags,HERE/'tool.c',HERE/'codec.c',HERE.parent/'webp/decode.c',*units,'-o',exe],check=True)
+    subprocess.run([cc,*flags,HERE/'tool.c',HERE/'codec.c',HERE/'ivf_tool.c',HERE.parent/'webp/decode.c',*units,'-o',exe],check=True)
     return exe
 
 

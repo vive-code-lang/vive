@@ -1,0 +1,109 @@
+import ivf.vive
+import container.vive
+
+# IVF stores time base scale/rate and a 64-bit timestamp on every frame.
+# Drivers can count actual packets even when a streaming muxer writes count 0.
+proc vp8_ivf_info in src:bytes width?:word height?:word rate?:word scale?:word declared?:word start?:word ok = width height rate scale declared start err =
+  locals cap:word tag:word w:word h:word r:word s:word n:word pos:word
+  bytes.len cap src
+  bytes.read tag src 0 u32be ?
+  eq tag 0x444b4946 ?
+  bytes.read tag src 4 u16le ?
+  eq tag 0 ?
+  bytes.read pos src 6 u16le ?
+  le 32 pos ?
+  le pos cap ?
+  drop tag
+  call ivf_stream_fields src[8,20] tag w h r s n ?
+  eq tag 0x30385056 ?
+  lt 0 w ?
+  lt 0 h ?
+  lt 0 r ?
+  lt 0 s ?
+  set width w
+  set height h
+  set rate r
+  set scale s
+  set declared n
+  set start pos
+  return ok
+end
+
+proc vp8_ivf_packet in src:bytes pos:word timestamp?:word data?:word size?:word next?:word ok = timestamp data size next err =
+  locals cap:word n:word at:word pts:word left:word
+  bytes.len cap src
+  le pos cap ?
+  sub left cap pos
+  le 12 left ?
+  call ivf_packet_fields src[pos,12] n pts ?
+  lt 0 n ?
+  sub left left 12
+  le n left ?
+  add at pos 12
+  set timestamp pts
+  set data at
+  set size n
+  add next at n
+  return ok
+end
+
+# Inspect all packet headers before exposing any output. Coded dimensions
+# can change at a keyframe and remain inherited by subsequent interframes.
+proc vp8_ivf_count in src:bytes start:word w:word h:word frames?:word keys?:word shown?:word first?:word last?:word pixels?:word ok = frames keys shown first last pixels err =
+  locals pos:word cap:word count:word intra:word visible:word bytes:word first_pts:word last_pts:word pts:word data:word size:word next:word key:word ver:word show:word iw:word ih:word off:word part:word y:word u:word tmp:word
+  set pos start
+  bytes.len cap src
+  set count 0
+  set intra 0
+  set visible 0
+  set bytes 0
+  set first_pts 0
+  set last_pts 0
+packet:
+  eq pos cap -> finish read
+read:
+  call vp8_ivf_packet src pos pts data size next ?
+  call vp8_header src[data,size] key ver show iw ih off part ?
+  select.eq first_pts count 0 pts first_pts
+  set last_pts pts
+  add count count 1
+  add intra intra key
+  add visible visible show
+  select.eq w key 1 iw w
+  select.eq h key 1 ih h
+  eq show 0 -> advance geometry
+geometry:
+  mul y w h
+  add u w 1
+  shr u u 1
+  add tmp h 1
+  shr tmp tmp 1
+  mul u u tmp
+  shl u u 1
+  add y y u
+  add tmp bytes y
+  le bytes tmp ?
+  set bytes tmp
+advance:
+  set pos next
+  drop next
+  drop pts
+  drop data
+  drop size
+  drop key
+  drop ver
+  drop show
+  drop iw
+  drop ih
+  drop off
+  drop part
+  jump packet
+finish:
+  set frames count
+  set keys intra
+  set shown visible
+  set first first_pts
+  set last last_pts
+  set pixels bytes
+  return ok
+end

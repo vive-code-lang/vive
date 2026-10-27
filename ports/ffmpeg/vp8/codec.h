@@ -15,4 +15,5 @@ bool vive_vp8_webp_packet(const uint8_t *src,size_t size,uint64_t *offset,uint64
  * original contents when codec data, capacity, or aliasing requires refusal. */
 bool vp8_decode_key(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,uint64_t *written);
 bool vp8_decode_webp(const uint8_t *src,size_t size,uint8_t *dst,size_t capacity,uint64_t *written);
+bool vp8_ivf_output(const uint8_t *src, size_t size, bool info, uint8_t **out, uint64_t *written);
 #endif

@@ -20,12 +20,10 @@ FLAGS = (
 )
 
 
-def library(link, native, cc, runtime=None, motion=None):
+def export_library(link, native, cc, runtime, archive_name, entries):
     link.mkdir(parents=True, exist_ok=True)
     objects = []
-    sources = (motion or HERE / "motion.vive", HERE / "filter.vive",
-               HERE / "reconstruct.vive", HERE / "reconstruct.vive")
-    for name, source in zip(NAMES, sources):
+    for name, source in entries:
         emitted = link / (name + ".c")
         with emitted.open("w") as stream:
             subprocess.run([native, "export", source, name, "vive_" + name], stdout=stream, check=True)
@@ -33,9 +31,15 @@ def library(link, native, cc, runtime=None, motion=None):
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", runtime or ROOT / "core/runtime",
                         "-c", emitted, "-o", obj], check=True)
         objects.append(obj)
-    archive = link / "libvive_vp8_dsp.a"
+    archive = link / archive_name
     subprocess.run(["ar", "rcs", archive, *objects], check=True)
     return archive
+
+
+def library(link, native, cc, runtime=None):
+    sources = ("motion.vive", "filter.vive", "reconstruct.vive", "reconstruct.vive")
+    return export_library(link, native, cc, runtime, "libvive_vp8_dsp.a",
+                          ((name, HERE / source) for name, source in zip(NAMES, sources)))
 
 
 def build(out, archive, native, cc, jobs, stock=False, runtime=None):

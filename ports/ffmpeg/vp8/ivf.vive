@@ -1,0 +1,93 @@
+import storage
+
+# FFmpeg probes the fixed IVF signature. For an explicitly selected demuxer
+# it skips that signature and accepts the stream fields independently.
+proc ivf_probe in src:bytes matched?:word ok = matched err =
+  locals len:word v:word
+  bytes.len len src
+  lt len 8 -> miss magic
+magic:
+  bytes.read v src 0 u64le ?
+  eq v 0x0020000046494b44 -> hit miss
+hit: set matched 1
+  return ok
+miss: set matched 0
+  return ok
+end
+
+proc ivf_stream_fields in src:bytes codec?:word width?:word height?:word rate?:word scale?:word declared?:word ok = codec width height rate scale declared err =
+  locals tag:word w:word h:word r:word s:word n:word
+  bytes.read tag src 0 u32le ?
+  bytes.read w src 4 u16le ?
+  bytes.read h src 6 u16le ?
+  bytes.read r src 8 u32le ?
+  bytes.read s src 12 u32le ?
+  bytes.read n src 16 u32le ?
+  set codec tag
+  set width w
+  set height h
+  set rate r
+  set scale s
+  set declared n
+  return ok
+end
+
+proc ivf_packet_fields in src:bytes size?:word pts?:word ok = size pts err =
+  locals n:word t:word
+  bytes.read n src 0 u32le ?
+  bytes.read t src 4 u64le ?
+  set size n
+  set pts t
+  return ok
+end
+
+# Select the packet preparation required by the public muxer registry.
+# VP8 is passed through, VP9 merges superframes, AV1 inserts temporal delimiters.
+proc ivf_mux_mode in tag:word mode?:word ok = mode err =
+  eq tag 0x30385056 -> vp8 other
+other:
+  eq tag 0x30395056 -> vp9 last
+last:
+  eq tag 0x31305641 ?
+  set mode 2
+  return ok
+vp9: set mode 1
+  return ok
+vp8: set mode 0
+  return ok
+end
+
+proc ivf_write_header in dst:mutbytes tag:word w:word h:word rate:word scale:word written?:word ok = written err =
+  bytes.write dst 0 u64le 0x0020000046494b44 ?
+  bytes.write dst 8 u32le tag ?
+  and w w 65535
+  and h h 65535
+  bytes.write dst 12 u16le w ?
+  bytes.write dst 14 u16le h ?
+  bytes.write dst 16 u32le rate ?
+  bytes.write dst 20 u32le scale ?
+  bytes.write dst 24 u32le 0xffffffff ?
+  bytes.write dst 28 u32le 0 ?
+  set written 32
+  return ok
+end
+
+proc ivf_write_packet in dst:mutbytes size:word pts:word count:word next?:word ok = next err =
+  bytes.write dst 0 u32le size ?
+  bytes.write dst 4 u64le pts ?
+  add next count 1
+  and next next 0xffffffff
+  return ok
+end
+
+# A seekable trailer replaces the unknown count at byte 24. A pipe keeps
+# the original 0xffffffff field. FFmpeg owns the AVIO position.
+proc ivf_trailer in dst:mutbytes seekable:word count:word written?:word ok = written err =
+  eq seekable 0 -> none patch
+none: set written 0
+  return ok
+patch:
+  bytes.write dst 0 u32le count ?
+  set written 4
+  return ok
+end

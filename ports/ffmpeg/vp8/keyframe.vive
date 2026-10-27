@@ -59,7 +59,10 @@ block:
 advance:
   bytes.write states group u64le state ?
   add y y 1
-  lt y rows -> row filter_start
+  lt y rows -> row filter_enabled
+filter_enabled:
+  bytes.load at cfg 4 ?
+  eq at 0 -> finish filter_start
 filter_start:
   set y 0
   set mb 0
