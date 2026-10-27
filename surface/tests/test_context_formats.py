@@ -48,6 +48,25 @@ class ContextFormats(unittest.TestCase):
                 self.assertEqual(emit(original), emit(replayed))
             self.assertEqual({name:(path.parent/name).read_text() for name in FILES}, FILES)
 
+    def test_in_root_symlink_contents_reconstruct_under_logical_import_names(self):
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as restored:
+            root=Path(directory);path=write_files(root)
+            (root/'units.vive').rename(root/'implementation.vive')
+            (root/'units.vive').symlink_to('implementation.vive')
+            original=load(path)
+            source=context.inspect(path,'run',output_format='source')
+            self.assertEqual(source['files'],FILES)
+            self.assertEqual(source['revision'],edit.inspect(path,'run')['revision'])
+            copied=write_files(Path(restored),source['files']);replayed=load(copied)
+            self.assertEqual(original.api('run'),replayed.api('run'))
+            for strategy in ('inline','shared'):
+                emit=(lambda c:Emitter(c).program_export('run')[0]) if strategy=='inline' else (lambda c:emit_shared(c,'run')[0])
+                self.assertEqual(emit(original),emit(replayed))
+            # The returned revision binds the original checkout, including its
+            # canonical paths; materialized copies need not share that revision.
+            self.assertNotEqual(context.inspect(copied,'run')['revision'],source['revision'])
+            self.assertTrue((root/'units.vive').is_symlink())
+
     def test_default_schema_and_both_auto_choices(self):
         for large in (False, True):
             with self.subTest(large=large), tempfile.TemporaryDirectory() as directory:
