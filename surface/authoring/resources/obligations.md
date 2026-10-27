@@ -14,11 +14,11 @@ custody. A cleanup stack does not make several error payloads representable.
 Freeze a value-only composition with one operation and two finalization Results.
 All eight success/refusal combinations must preserve the selected failure codes,
 including zero. The three-failure alternative needs three independent scalar
-fields. The current two-field named-outcome profile cannot express that report
+fields. The original two-field named-outcome profile could not express that report
 without losing a cause, packing unrelated nominal domains into an integer, or
 introducing a second unsupported feature such as nested outcomes.
 
-The next implementation slice admits a third scalar field in **copyable** closed
+The implemented value slice admits a third scalar field in **copyable** closed
 outcomes, using the existing tag/payload transport. Three is a development support
 envelope sized to this concrete task, not a production language arity limit.
 General records/nesting and a wider profile remain separate decisions. Preserve
