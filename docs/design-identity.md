@@ -27,19 +27,20 @@ Use the supplied light/dark lockup. Keep at least 12% of the mark width clear on
 
 The mascot is generated raster illustration. Portable SVG lockups embed a compact PNG mascot with outlined vector lettering; they are not vector tracings of the illustration. Small favicons use separate authored vector geometry. Full-resolution PNGs drive the main GitHub artwork.
 
-## Yuzu colors
+## Butter & Ink colors
+
+The owner selected **Butter & Carbon light** and **Citrus Ink dark**, together called Butter & Ink. Golden Swing, Jive Club and Soft Shuffle all use these presentation surfaces.
 
 | Role | Light | Dark |
-| --- | --- | --- |
-| Canvas | `#FFF5DD` | `#142B26` |
-| Surface | `#FFFBEE` | `#1B3C34` |
-| Text | `#193733` | `#FFF5DD` |
-| Secondary text | `#47665B` | `#B4CFBE` |
-| Links and controls | `#216452` | `#F4BE59` |
-| Citrus gold | `#F6AD39` | `#F6AD39` |
-| Jade | `#79BA9E` | `#79BA9E` |
+|---|---|---|
+| Canvas | Butter `#FFF9DD` | Ink `#171719` |
+| Surface | `#FFFCED` | `#232222` |
+| Text | `#27231F` | `#F9F4EA` |
+| Secondary text | `#6D695D` | `#ACA9A3` |
+| Links | Ochre `#806000` | Gold `#F8CE46` |
+| Actions | Gold `#F6C84A` | Gold `#F8CE46` |
 
-The full semantic configuration is in [theme.json](../assets/brand/theme.json). Gold decorates cream surfaces; forest and leaf colors carry readable light-mode text. Type: Bricolage Grotesque, Source Sans 3 and Source Code Pro, self-hosted with their OFL licenses.
+[theme.json](../assets/brand/theme.json) supplies every UI and export color; `scripts/build_theme.py` generates the shared CSS. Natural leaves remain green in the approved mascot illustrations. Forest-colored UI panels and old cream backgrounds are retired. Gold decorates butter surfaces; ochre carries readable light-mode links. Self-hosted Bricolage Grotesque, Source Sans 3 and Source Code Pro retain their OFL licenses.
 
 ## Motion
 

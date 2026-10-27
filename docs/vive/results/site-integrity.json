@@ -1,36 +1,310 @@
 {
   "html_pages": 187,
-  "local_links_checked": 31760,
+  "local_links_checked": 32132,
   "selected_text_contrasts": [
     {
-      "background": "#FFF5DD",
-      "text": "#193733",
-      "ratio": 11.83
+      "theme": "light",
+      "surface": "canvas",
+      "role": "text",
+      "background": "#FFF9DD",
+      "text": "#27231F",
+      "ratio": 14.74
     },
     {
-      "background": "#FFF5DD",
-      "text": "#47665B",
-      "ratio": 5.83
+      "theme": "light",
+      "surface": "canvas",
+      "role": "muted",
+      "background": "#FFF9DD",
+      "text": "#6D695D",
+      "ratio": 5.18
     },
     {
-      "background": "#FFF5DD",
-      "text": "#216452",
-      "ratio": 6.43
+      "theme": "light",
+      "surface": "canvas",
+      "role": "accent",
+      "background": "#FFF9DD",
+      "text": "#806000",
+      "ratio": 5.53
     },
     {
-      "background": "#142B26",
-      "text": "#FFF5DD",
-      "ratio": 13.79
+      "theme": "light",
+      "surface": "canvas",
+      "role": "error",
+      "background": "#FFF9DD",
+      "text": "#B13B3D",
+      "ratio": 5.57
     },
     {
-      "background": "#142B26",
-      "text": "#B4CFBE",
-      "ratio": 8.99
+      "theme": "light",
+      "surface": "surface",
+      "role": "text",
+      "background": "#FFFCED",
+      "text": "#27231F",
+      "ratio": 15.15
     },
     {
-      "background": "#142B26",
-      "text": "#F4BE59",
-      "ratio": 8.81
+      "theme": "light",
+      "surface": "surface",
+      "role": "muted",
+      "background": "#FFFCED",
+      "text": "#6D695D",
+      "ratio": 5.33
+    },
+    {
+      "theme": "light",
+      "surface": "surface",
+      "role": "accent",
+      "background": "#FFFCED",
+      "text": "#806000",
+      "ratio": 5.68
+    },
+    {
+      "theme": "light",
+      "surface": "surface",
+      "role": "error",
+      "background": "#FFFCED",
+      "text": "#B13B3D",
+      "ratio": 5.73
+    },
+    {
+      "theme": "light",
+      "surface": "wash",
+      "role": "text",
+      "background": "#F3EDD3",
+      "text": "#27231F",
+      "ratio": 13.27
+    },
+    {
+      "theme": "light",
+      "surface": "wash",
+      "role": "muted",
+      "background": "#F3EDD3",
+      "text": "#6D695D",
+      "ratio": 4.67
+    },
+    {
+      "theme": "light",
+      "surface": "wash",
+      "role": "accent",
+      "background": "#F3EDD3",
+      "text": "#806000",
+      "ratio": 4.98
+    },
+    {
+      "theme": "light",
+      "surface": "wash",
+      "role": "error",
+      "background": "#F3EDD3",
+      "text": "#B13B3D",
+      "ratio": 5.01
+    },
+    {
+      "theme": "light",
+      "surface": "code",
+      "role": "text",
+      "background": "#F5EFD4",
+      "text": "#27231F",
+      "ratio": 13.5
+    },
+    {
+      "theme": "light",
+      "surface": "code",
+      "role": "muted",
+      "background": "#F5EFD4",
+      "text": "#6D695D",
+      "ratio": 4.75
+    },
+    {
+      "theme": "light",
+      "surface": "code",
+      "role": "accent",
+      "background": "#F5EFD4",
+      "text": "#806000",
+      "ratio": 5.06
+    },
+    {
+      "theme": "light",
+      "surface": "code",
+      "role": "error",
+      "background": "#F5EFD4",
+      "text": "#B13B3D",
+      "ratio": 5.1
+    },
+    {
+      "theme": "light",
+      "surface": "button",
+      "role": "button_text",
+      "background": "#F6C84A",
+      "text": "#181819",
+      "ratio": 11.22
+    },
+    {
+      "theme": "light",
+      "surface": "surface",
+      "role": "control",
+      "background": "#FFFCED",
+      "text": "#938873",
+      "ratio": 3.39
+    },
+    {
+      "theme": "light",
+      "surface": "canvas",
+      "role": "scrollbar",
+      "background": "#FFF9DD",
+      "text": "#9B8D5F",
+      "ratio": 3.12
+    },
+    {
+      "theme": "dark",
+      "surface": "canvas",
+      "role": "text",
+      "background": "#171719",
+      "text": "#F9F4EA",
+      "ratio": 16.33
+    },
+    {
+      "theme": "dark",
+      "surface": "canvas",
+      "role": "muted",
+      "background": "#171719",
+      "text": "#ACA9A3",
+      "ratio": 7.64
+    },
+    {
+      "theme": "dark",
+      "surface": "canvas",
+      "role": "accent",
+      "background": "#171719",
+      "text": "#F8CE46",
+      "ratio": 11.86
+    },
+    {
+      "theme": "dark",
+      "surface": "canvas",
+      "role": "error",
+      "background": "#171719",
+      "text": "#DF9290",
+      "ratio": 7.38
+    },
+    {
+      "theme": "dark",
+      "surface": "surface",
+      "role": "text",
+      "background": "#232222",
+      "text": "#F9F4EA",
+      "ratio": 14.48
+    },
+    {
+      "theme": "dark",
+      "surface": "surface",
+      "role": "muted",
+      "background": "#232222",
+      "text": "#ACA9A3",
+      "ratio": 6.77
+    },
+    {
+      "theme": "dark",
+      "surface": "surface",
+      "role": "accent",
+      "background": "#232222",
+      "text": "#F8CE46",
+      "ratio": 10.51
+    },
+    {
+      "theme": "dark",
+      "surface": "surface",
+      "role": "error",
+      "background": "#232222",
+      "text": "#DF9290",
+      "ratio": 6.54
+    },
+    {
+      "theme": "dark",
+      "surface": "wash",
+      "role": "text",
+      "background": "#232324",
+      "text": "#F9F4EA",
+      "ratio": 14.32
+    },
+    {
+      "theme": "dark",
+      "surface": "wash",
+      "role": "muted",
+      "background": "#232324",
+      "text": "#ACA9A3",
+      "ratio": 6.7
+    },
+    {
+      "theme": "dark",
+      "surface": "wash",
+      "role": "accent",
+      "background": "#232324",
+      "text": "#F8CE46",
+      "ratio": 10.4
+    },
+    {
+      "theme": "dark",
+      "surface": "wash",
+      "role": "error",
+      "background": "#232324",
+      "text": "#DF9290",
+      "ratio": 6.47
+    },
+    {
+      "theme": "dark",
+      "surface": "code",
+      "role": "text",
+      "background": "#212122",
+      "text": "#F9F4EA",
+      "ratio": 14.68
+    },
+    {
+      "theme": "dark",
+      "surface": "code",
+      "role": "muted",
+      "background": "#212122",
+      "text": "#ACA9A3",
+      "ratio": 6.86
+    },
+    {
+      "theme": "dark",
+      "surface": "code",
+      "role": "accent",
+      "background": "#212122",
+      "text": "#F8CE46",
+      "ratio": 10.66
+    },
+    {
+      "theme": "dark",
+      "surface": "code",
+      "role": "error",
+      "background": "#212122",
+      "text": "#DF9290",
+      "ratio": 6.63
+    },
+    {
+      "theme": "dark",
+      "surface": "button",
+      "role": "button_text",
+      "background": "#F8CE46",
+      "text": "#181819",
+      "ratio": 11.75
+    },
+    {
+      "theme": "dark",
+      "surface": "surface",
+      "role": "control",
+      "background": "#232222",
+      "text": "#7F7B72",
+      "ratio": 3.76
+    },
+    {
+      "theme": "dark",
+      "surface": "canvas",
+      "role": "scrollbar",
+      "background": "#171719",
+      "text": "#817B6E",
+      "ratio": 4.26
     }
   ],
   "limitation": "Static paths and selected token contrast only; not a complete WCAG audit"

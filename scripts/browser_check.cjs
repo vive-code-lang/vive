@@ -22,7 +22,7 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light' });
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  async function settle() { await page.evaluate(async () => { await document.fonts.ready; await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))); }); }
+  async function settle() { await page.evaluate(async () => { await document.fonts.ready; await Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().iterations)).map(a => a.finished.catch(() => {}))); }); }
   await page.goto(origin); await settle();
   // Screenshot sanity: loud background then restore before any real capture.
   await page.evaluate(() => { document.body.style.background = '#cc2222'; });

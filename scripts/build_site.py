@@ -18,6 +18,7 @@ from build_mascot_motion import build_motion
 from build_yuzu_studio import render_yuzu_studio
 from build_readme_preview import render_readme
 from specs import check as check_specs, render as render_spec
+from build_theme import THEME, build as build_theme
 try:
     import markdown
 except ImportError:
@@ -77,13 +78,15 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} - Vive</title>
 <meta name="description" content="Vive research atlas: the language proposal, 100-language audit, measured experiments and DefraDB acceptance plan.">
-<meta name="theme-color" content="#FFF5DD" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#142B26" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="{THEME['light']['canvas']}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="{THEME['dark']['canvas']}" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Vive - language research"><meta property="og:description" content="Thoughtful language design, measured experiments, and a path to smaller systems."><meta property="og:image" content="{prefix}assets/brand/share/og-dark.png"><meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vive - language research"><meta name="twitter:image" content="{prefix}assets/brand/share/og-dark.png">
 <link rel="icon" href="{prefix}assets/brand/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="{prefix}assets/brand/icons/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="{prefix}assets/brand/icons/apple-touch-icon.png">
 <link rel="manifest" href="{prefix}assets/brand/icons/site.webmanifest">
 <link rel="stylesheet" href="{prefix}assets/site.css"><script src="{prefix}assets/site.js" defer data-base="{prefix}"></script>
 <link rel="stylesheet" href="{prefix}assets/brand.css">{overview_assets}
+<link rel="stylesheet" href="{prefix}assets/interface.css"><script src="{prefix}assets/interface.js" defer></script>
+<script>try{{const t=localStorage.getItem('vive-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 </head><body class="{'reading' if article else 'landing'}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><a class="brand" href="{prefix}index.html" aria-label="Vive research home"><img class="vive-mascot-mark" src="{prefix}assets/brand/logo/mark-light@2x.png" width="128" height="128" alt=""><span class="brand-lockup"><strong class="brand-wordmark">vive</strong><span class="brand-note">Language research</span></span></a>
@@ -102,6 +105,7 @@ def homepage():
 
 
 def build():
+    build_theme(check=True)
     check_specs()
     build_motion()
     package_downloads()

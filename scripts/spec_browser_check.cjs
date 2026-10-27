@@ -22,7 +22,7 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
   await cdp.send('DOM.enable'); await cdp.send('CSS.enable'); await cdp.send('Page.enable'); await cdp.send('Network.enable');
   cdp.on('Network.requestWillBeSent', event => {if(event.request.url.startsWith('http')) origins.add(new URL(event.request.url).origin);});
   async function ready() {
-    await page.evaluate(async () => {await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); await Promise.all(document.getAnimations().map(animation=>animation.finished.catch(()=>{})));});
+    await page.evaluate(async () => {await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode())); await Promise.all(document.getAnimations().filter(animation=>Number.isFinite(animation.effect.getComputedTiming().iterations)).map(animation=>animation.finished.catch(()=>{})));});
   }
   try {
     await page.goto(origin + '/docs/surface/README.html'); await ready();
