@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
+  "reviewed_commit": "2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -800,7 +800,43 @@
     },
     {
       "path": "core/Vive/Values/RepeatedStoreBounds.lean"
+    },
+    {
+      "path": "core/Audit.lean"
+    },
+    {
+      "path": "core/Vive/System/SlotKind.lean"
+    },
+    {
+      "path": "core/Vive/Values/IndexedFillBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Statement.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/IndexedFill.lean"
+    },
+    {
+      "path": "core/Vive/Values/Reference/Host.lean"
+    },
+    {
+      "path": "core/Vive/Values/SlotUseReference.lean"
+    },
+    {
+      "path": "core/Vive/Values/Tabulate.lean"
+    },
+    {
+      "path": "core/Vive/Values/ValueInputs.lean"
+    },
+    {
+      "path": "core/Vive/Values/WordInputs/Select.lean"
+    },
+    {
+      "path": "core/bench/scalar-inputs/ValueBindings.lean"
+    },
+    {
+      "path": "core/bench/scalar-inputs/value-bindings.vive"
     }
   ],
-  "review_reason": "Reviewed procedure scope, primitive slot use, host overlap guards, the repeated-store selector and its field and counter proofs. The recovering B-tree entry returns the candidate on a hit and transfers it to the vacant ticket on a miss. Reviewed editable heap roots and the intervening checker and native changes under the existing Core and Surface contracts."
+  "review_reason": "Reviewed explicit live word inputs, their private copies and both ordinary exits, checked declaration names, generic specialization and scalar call admission. The intervening reference API, indexed-fill proofs and guarded C rendering keep their separate execution and trust boundaries."
 }
