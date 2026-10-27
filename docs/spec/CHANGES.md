@@ -39,6 +39,10 @@ companion and manifest record that boundary. Preserve the separately reviewed
 71482339 / 266-source inventory and all 69 Core fixtures. This Surface edition
 does not claim a newer source review, whole-agent saving or production freeze.
 
+**Later Core scalar admission.** A literal or repeated actual can be checked through a supported primitive whose operands and destinations exclude the selected scalar. The checked call path must preserve that slot on both ordinary outcomes. A capacity operation that writes into it remains ineligible. This change shipped after the separately reviewed 71482339 source inventory. [Core scalar admission](https://github.com/vive-code-lang/vive/commit/b737e2251c2eb592ee456e4ee087a8a959cc37a0)
+
+**Borrowed B-tree cursor copies.** A map reader and a set-algebra cursor can each be copied on their original views. The positions then advance independently. Allocation refusal preserves the original and returns no copy. This ordinary library change also shipped after the 71482339 review. [Core cursor copies](https://github.com/vive-code-lang/vive/commit/e3d87918f1836feac9c0ebe886cdf89fcd0adefb)
+
 ## 0.1-draft.29 - contract revision 28
 
 Surface S-OWNER-006 admits two live opaque synchronous owners with strict LIFO
