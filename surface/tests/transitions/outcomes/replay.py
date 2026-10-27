@@ -38,12 +38,28 @@ def model(case):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake',required=True);parser.add_argument('--cc',default='clang')
+    parser.add_argument('--variant',choices=('base','reversed','scalar-first'),default='base')
     parser.add_argument('--artifacts',type=Path,required=True);parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     cc=shutil.which(args.cc);lake=Path(shutil.which(args.lake) or args.lake).absolute()
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
     cases=json.loads((HERE/'cases.json').read_text())['cases']
+    if args.variant != 'base':
+        selected={'ordinary-success','close-error-zero','close-error-upper-bound','zero-close-and-release-errors',
+                  'trap-after-zero-close-error','returned-cause-guard-needs-held-finalizer','trap-before-close'}
+        cases=[case for case in cases if case['id'] in selected]
+    source_path=HERE/'program.vive'
+    if args.variant != 'base':
+        text=source_path.read_text()
+        if args.variant == 'reversed':
+            text=text.replace('sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }',
+                              'sum Closed { Err(HeldCursor,Code), Ok(HeldCursor) }')
+        else:
+            text=text.replace('Err(HeldCursor,Code)', 'Err(Code,HeldCursor)').replace('Err(held,e)', 'Err(e,held)')
+        source_path=out/'variant.surface.vive';source_path.write_text(text)
     report=dict(status='running',passed=False,freeze_commit='72789ec',generated_from_surface=True,reference=[],native={},rejections=[],controls=[])
+    report['source_variant']=args.variant
+    report['postimplementation_variant']=args.variant != 'base'
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
         temp=args.report.with_suffix('.tmp');temp.write_text(json.dumps(report,indent=2)+'\n');temp.replace(args.report)
@@ -52,7 +68,7 @@ def main():
         (out/(label+'.stdout')).write_text(p.stdout);(out/(label+'.stderr')).write_text(p.stderr)
         if p.returncode!=code:raise RuntimeError(f'{label}: exit {p.returncode}: {p.stderr[-1800:]}')
         return p
-    def emit(label,strategy,library=HERE/'library.vive',directory=out,source=HERE/'program.vive'):
+    def emit(label,strategy,library=HERE/'library.vive',directory=out,source=source_path):
         path=directory/(label+'.vive')
         run(label+'-surface',[ROOT/'surface/vive','emit-core-export',source,'--core-library',library,
             '--lake',lake,'--entry','run','--calls',strategy,'--output',path])
@@ -67,8 +83,9 @@ def main():
     save()
     try:
         report.update(git_base=run('git',['git','rev-parse','HEAD']).stdout.strip(),compiler=run('cc',[cc,'--version']).stdout.splitlines()[0])
-        source=(HERE/'program.vive').read_text()
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+        source=source_path.read_text()
+        refusals=json.loads((HERE/'rejections.json').read_text())['cases'] if args.variant == 'base' else []
+        for case in refusals:
             assert source.count(case['replace'])==1
             path=out/(case['id']+'.surface.vive');path.write_text(source.replace(case['replace'],case['with_text']))
             diagnostic=json.loads(run(case['id'],[ROOT/'surface/vive','check',path,'--core-library',HERE/'library.vive','--lake',lake],2).stderr)['diagnostic']
@@ -112,7 +129,7 @@ def main():
             'No copied/stored/public owning outcomes, retained-input transitions, differing returned owner slots, loans or cancellation.',
             'Instrumented synchronous provider and checked reference model, not actual database/OS execution.',
             'Modeled Surface traps only. Core/native faults and general native correctness remain outside the gate.'])
-        save();print('PASS:40 reference/120 native cases, eight source refusals, four authority refusals, source-edit control');return 0
+        save();print(f'PASS: {len(cases)*2} reference/{len(cases)*6} native cases, {len(refusals)} source refusals, four authority refusals, source-edit control');return 0
     except Exception as error:
         report.update(status='failed',error=str(error));save();print('FAIL:',error);return 1
 

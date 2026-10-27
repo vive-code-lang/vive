@@ -53,6 +53,12 @@ source refusals and four host-grant refusals. A later source edit discards the
 zero close cause while preserving cleanup; the independent oracle detects it.
 115 unit groups pass, including incompatible metadata and both exit masks.
 
+Later layout holdouts reverse the sum's declaration order and put the scalar
+before the owner in the error payload. Each reuses seven original literal cases
+and passes 14 reference/42 native observations with Clang. These are additional
+postimplementation checks, not part of the original frozen source corpus.
+Select them with `--variant reversed` or `--variant scalar-first`.
+
 ```sh
 python3 surface/tests/transitions/outcomes/replay.py --lake /path/to/lake \
   --cc clang --artifacts /tmp/vive-owner-outcomes --report /tmp/vive-owner-outcomes.json
