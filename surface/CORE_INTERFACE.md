@@ -177,8 +177,9 @@ Core's nominal `anchor` names the required referent type. A formal's
 `loanFrom` names its source view or single returned-loan origin;
 `loanFromAny` names every possible origin of a returned reference or slice.
 For paired positions, `pairedFrom` gives ordered formal source names and
-`pairedRoots` gives the nominal's ordered root types. `loanFrom` and
-`loanFromAny` are null in that paired case. `pairedFields` names the role fields
+`pairedRoots` gives the nominal's ordered root types. `loanFrom` is null and
+`loanFromAny` is omitted in that paired case. Alternative-origin results omit
+`pairedFrom`. `pairedFields` names the role fields
 only where the caller may pack or unpack the nominal. These are dependency
 facts, not construction or export grants. A null `anchor` alone does not rule
 out a scoped dependency. This first binding excludes anchored, paired and
