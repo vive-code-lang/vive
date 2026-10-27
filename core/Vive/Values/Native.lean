@@ -1,5 +1,7 @@
 import Vive.Values.CLayout
 import Vive.Values.Foreign
+import Vive.Values.CopyRuns
+import Vive.Values.IdentityMap
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
 import Vive.Values.ByteRanges
@@ -34,6 +36,8 @@ private structure Emitter where
   valueWords : List Nat := []
   narrowWords : List Nat := []
   remaining : Remaining.Plan proc := []
+  byteCopy : Option CopyRuns.Copy := none
+  copyInline : Bool := false
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
@@ -370,7 +374,8 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+  let qualifier := if outlined then "static __attribute__((noinline)) "
+    else if e.copyInline && suffix.isEmpty then "VV_COPY_INLINE " else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
@@ -467,6 +472,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+  let entry := match e.byteCopy with
+    | none => entry
+    | some copy =>
+      let src := e.place copy.source
+      let dst := e.place copy.dest
+      let width := toString copy.width
+      entry ++ [
+        s!"  if (!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)) " ++ "{",
+        s!"    const size_t n = {src}.len, m = {dst}.len;",
+        s!"    const size_t copied = m < n / {width} * {width} ? m / {width} * {width} : (m < n ? m : n);",
+        s!"    vv_copy_disjoint({dst}.data, {src}.data, copied);",
+        "    return n <= m;", "  }"]
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -474,6 +491,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | some extent => "if (" ++ e.place fields.source ++ ".len < UINT64_C(" ++ toString extent ++ ")) "
         | none => ""
       entry ++ ["  " ++ test ++ go fields.failure]
+  let identity := IdentityMap.analyze p e.proc
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -482,6 +500,24 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+    let stmt := match identity with
+      | some map => Id.run do
+        let b := map.body
+        if map.head != i then return stmt
+        let src := e.place b.source
+        let dst := e.place b.dest
+        let index := e.place b.read
+        let written := e.place b.written
+        let length := e.place b.length
+        let mut guards := [index ++ " == 0", written ++ " == 0", length ++ " == " ++ src ++ ".len"]
+        let mut work := []
+        if b.dest != b.source then
+          guards := guards ++ [length ++ " <= " ++ dst ++ ".len",
+            s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"]
+          work := [s!"vv_copy_disjoint({dst}.data, {src}.data, {length});"]
+        work := work ++ [index ++ " = " ++ length ++ ";", written ++ " = " ++ length ++ ";", go b.finish]
+        return "if (" ++ String.intercalate " && " guards ++ ") { " ++ String.intercalate " " work ++ " } " ++ stmt
+      | none => stmt
     let (text, after) ← match ins with
       | .step (.cmp .eq (.reg _) (.lit 0)) .. =>
         match ShiftRuns.find? e.proc i with
@@ -667,9 +703,15 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads fpEnvironment
   let direct := CallBounds.directCalls workers
+  let copies := workers.foldl (init := ({} : Std.HashMap String CopyRuns.Copy)) fun known w =>
+    match CopyRuns.analyze w.proc with
+    | some plan => known.insert w.proc.decl.name plan.copy
+    | none => known
   let emitters := workers.map fun w =>
     let arity := Reference.incomingArity p w.proc
-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
+    let copy := copies[w.proc.decl.name]?
+    ({ layout, names, faulty, fpEnvironment, proc := w.proc, byteCopy := copy,
+       copyInline := copy.isSome || CopyRuns.forwards w.proc copies.contains, remaining := Remaining.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then WordNarrow.select p w.proc else [],
        cursors := if arity then CursorBounds.select w.proc else [],
