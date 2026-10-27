@@ -1,0 +1,85 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "source": "dbac897631bb219932010f62fcdcd217c4e0abb5",
+  "execution_source": "e7eda420c4c68db2bda1164750994a4169f318b5",
+  "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
+  "tokenizer": "tiktoken 0.12.0",
+  "inputs": [
+    "docs/spec/results/surface-resource-forwarding.json",
+    "surface/authoring/modules/resource-forwarders/count.py",
+    "surface/tests/modules/resource-forwarders/alias.vive",
+    "surface/tests/modules/resource-forwarders/bridge-alias.vive",
+    "surface/tests/modules/resource-forwarders/bridge-explicit.vive",
+    "surface/tests/modules/resource-forwarders/explicit.vive",
+    "surface/tests/modules/resources/mirror.vive",
+    "surface/tests/modules/resources/worker.vive",
+    "surface/tests/resources/nested/library.vive"
+  ],
+  "counts": {
+    "cl100k_base": {
+      "arms": {
+        "alias": {
+          "client_and_bridge": 117,
+          "per_file": {
+            "surface/tests/modules/resource-forwarders/alias.vive": 100,
+            "surface/tests/modules/resource-forwarders/bridge-alias.vive": 17
+          },
+          "complete_surface": 1391,
+          "including_provider": 1710
+        },
+        "explicit": {
+          "client_and_bridge": 182,
+          "per_file": {
+            "surface/tests/modules/resource-forwarders/explicit.vive": 156,
+            "surface/tests/modules/resource-forwarders/bridge-explicit.vive": 26
+          },
+          "complete_surface": 1456,
+          "including_provider": 1775
+        }
+      },
+      "shared_surface": 1274,
+      "provider": 319,
+      "ratios": {
+        "client_and_bridge": 0.6428571428571429,
+        "complete_surface": 0.9553571428571429,
+        "including_provider": 0.9633802816901409
+      }
+    },
+    "o200k_base": {
+      "arms": {
+        "alias": {
+          "client_and_bridge": 117,
+          "per_file": {
+            "surface/tests/modules/resource-forwarders/alias.vive": 100,
+            "surface/tests/modules/resource-forwarders/bridge-alias.vive": 17
+          },
+          "complete_surface": 1371,
+          "including_provider": 1686
+        },
+        "explicit": {
+          "client_and_bridge": 182,
+          "per_file": {
+            "surface/tests/modules/resource-forwarders/explicit.vive": 156,
+            "surface/tests/modules/resource-forwarders/bridge-explicit.vive": 26
+          },
+          "complete_surface": 1436,
+          "including_provider": 1751
+        }
+      },
+      "shared_surface": 1254,
+      "provider": 315,
+      "ratios": {
+        "client_and_bridge": 0.6428571428571429,
+        "complete_surface": 0.9547353760445683,
+        "including_provider": 0.9628783552255854
+      }
+    }
+  },
+  "limits": [
+    "Surface alias versus explicit Surface wrappers; no new Core authoring denominator.",
+    "Sum of complete per-file tokens, including private shadow controls and both nominal modules; no minification.",
+    "Provider included once in complete setup; native observer and runtime implementation excluded equally.",
+    "This is a visible development fixture, not an application distribution or whole-agent study.",
+    "No binary-size or runtime performance claim."
+  ]
+}
