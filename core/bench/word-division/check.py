@@ -39,6 +39,38 @@ missing:
 end
 """
 
+PROJECT = """import storage
+proc project in a:word b:word out?:word ok = out err =
+  locals q?:word r?:word
+  divmod q r a b ?
+  set out {value}
+  return ok
+end
+"""
+PROJECT_HOST = r'''
+#include <stdbool.h>
+#include <stdint.h>
+bool vive_project(uint64_t, uint64_t, uint64_t *);
+int main(void) {
+    uint64_t out = UINT64_MAX;
+    if (vive_project(17, 0, &out) || out != UINT64_MAX) return 1;
+    return !(vive_project(17, 5, &out) && out == EXPECTED);
+}
+'''
+
+
+def check_projections(native, work, flags):
+    source, unit = work / "project.vive", work / "project.c"
+    driver, host = work / "project-host.c", work / "project-host"
+    driver.write_text(PROJECT_HOST)
+    for value, expected_result in (("q", 3), ("r", 2), ("37", 37)):
+        source.write_text(PROJECT.format(value=value))
+        unit.write_bytes(subprocess.check_output([native, "export", source, "project", "vive_project"]))
+        subprocess.run([os.getenv("CC", "cc"), "-std=c11", "-O2", *flags, "-Wall",
+                        "-Werror=unused-variable", "-Werror=unused-but-set-variable",
+                        f"-DEXPECTED={expected_result}", "-I", CORE / "runtime", unit, driver, "-o", host], check=True)
+        subprocess.run([host], check=True)
+
 
 def expected(a, b, mode, part):
     if mode == 4:
@@ -77,7 +109,7 @@ def main():
         driver = work / "driver.c"
         driver.write_text(HOST)
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
-        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime",
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-Werror=div-by-zero", "-I", CORE / "runtime",
                         unit, driver, "-o", host], check=True)
         rows = subprocess.check_output([host], text=True, input="".join(" ".join(map(str, row)) + "\n" for row in cases))
         for case, row in zip(cases, rows.splitlines(), strict=True):
@@ -85,6 +117,7 @@ def main():
             assert row == (f"0 {MAX}" if want is None else f"1 {want}"), (case, want, row)
             ref = subprocess.check_output([native, "reference", fixture, "divide", *map(str, case)], text=True)
             assert json.loads(ref) == {"status": "err" if want is None else "ok", "result": want}, (case, ref)
+        check_projections(native, work, flags)
         text = fixture.read_text()
         line = "divmod q r a b else refused"
         invalid = work / "invalid.vive"

@@ -17,6 +17,7 @@ import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
+import Vive.Values.Optimize.DivResults
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorBounds
@@ -183,7 +184,8 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result String := do
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (discarded : List Nat) : Result String := do
   let r := e.place
   let a := e.arg
   let success := fun stmt => stmt ++ " " ++ go yes
@@ -213,8 +215,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         return success (r i ++ " = " ++ expr ++ ";")
     return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
   | .divmod q rem x y =>
+    if y == .lit 0 then return go no
+    let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
+      if discarded.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
+    if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
-      guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
+      guarded "d != 0" (String.intercalate " " writes) ++ " }"
   | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
   | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
       ", " ++ a t ++ ", " ++ a v ++ ");")
@@ -562,11 +568,7 @@ private def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (sc
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
-  let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
-    let i := e.proc.decl.args.length + j
-    let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
-    if e.lowWords.contains i then "#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif"
-    else ordinary
+  let mut discarded : List Nat := []
   let entry := match BytePrefix.entry? e.proc with
     | none => entry
     | some fields =>
@@ -578,6 +580,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
+    if let .step (.divmod q rem ..) .. := ins then
+      for slot in [q,rem] do
+        if !discarded.contains slot && DivResults.discarded e.proc slot then
+          discarded := slot :: discarded
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
@@ -585,7 +591,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         if e.strips.any (fun l => l.finish-1 == i) then
           pure ("\n#if " ++ gccX86Speed ++ "\ngoto " ++ label pc ++ "_scalar;\n#else\n" ++ go pc ++ "\n#endif")
         else pure (go pc)
-      | .step op yes no => emitOp p e plans i op yes no window ranges hot
+      | .step op yes no => emitOp p e plans i op yes no window ranges hot discarded
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match identity with
       | some map => Id.run do
@@ -634,6 +640,12 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
+  let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
+    let i := e.proc.decl.args.length + j
+    if discarded.contains i then none else
+      let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
+      if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
+      else some ordinary
   return declaration ++ " {\n" ++ String.intercalate "\n"
     ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
 
