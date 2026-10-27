@@ -18,6 +18,26 @@ def copy_sources(root):
 
 
 class ModuleOutcomes(unittest.TestCase):
+    def test_scalar_tag_helper_binding_infers_its_outcome_input(self):
+        checked=load(HERE/'entry.vive')
+        self.assertEqual(checked.functions['Fault'].parameter_types[0].root().name,checked.sums['outcomes.Report'])
+        self.assertEqual(checked.calls['extract'],{'Fault','outcomes.inferred'})
+        Emitter(checked).program_export('extract');emit_shared(checked,'extract')
+
+    def test_unknown_constructor_argument_context_stays_order_independent(self):
+        from surface.compiler.frontend import Checked
+        header='module sample; domain N=0..7; sum Report { Value(N), Empty } '
+        functions=[
+            'work(n)->Report{return accept(Value(n));}',
+            'accept(r)->Report{return r;}',
+            'Value(r:Report)->N{match r{Value(n)=>{return n;}Empty=>{return 0;}}}',
+            'pub run(n:N)->Report{return work(n);}',
+        ]
+        for order in (functions,list(reversed(functions))):
+            checked=Checked(header+' '.join(order))
+            self.assertEqual(checked.functions['work'].parameter_types[0].root().name,'N')
+            self.assertEqual(checked.functions['accept'].parameter_types[0].root().name,checked.sums['Report'])
+
     def test_qualified_nominals_and_lexical_payload_calls(self):
         checked=load(HERE/'entry.vive')
         self.assertEqual(checked.functions['direct'].result.name,'outcomes.Report')

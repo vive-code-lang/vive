@@ -26,9 +26,12 @@ def main():
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=Path(shutil.which(args.lake) or args.lake).absolute();cc=shutil.which(args.cc)
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
-    corpus=json.loads((HERE/'cases.json').read_text());cases=corpus['cases']
+    corpus=json.loads((HERE/'cases.json').read_text())
+    holdouts=json.loads((HERE/'binding-holdouts.json').read_text())
+    corpus['dimensions'].update(holdouts['dimensions'])
+    cases=corpus['cases']+holdouts['cases']
     refusals=json.loads((HERE/'rejections.json').read_text())['cases']
-    report=dict(status='running',passed=False,freeze_commit='7e28e146',
+    report=dict(status='running',passed=False,freeze_commit='7e28e146',holdout_freeze_commit='53c5372d',
         core_tools_built_from=args.core_tools_built_from,reference=[],native={},rejections=[],controls=[])
 
     def save():

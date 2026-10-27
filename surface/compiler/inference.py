@@ -63,7 +63,17 @@ def infer_outcome_inputs(checked):
         for node in statements:
             if node.kind == 'bind':
                 kind = annotation(node.value)
-                actual = expression(node.children[0], scopes, kind)
+                initializer = node.children[0]
+                expected = kind
+                if kind is None and initializer.kind == 'call':
+                    fn = checked.functions.get(initializer.value)
+                    if fn is not None and not isinstance(fn.result, OutcomeType):
+                        # The ordinary checker treats this unannotated binding
+                        # as a scalar call. Its known result disambiguates a
+                        # tag spelling without guessing an unknown argument's
+                        # outcome contract elsewhere in the inference pass.
+                        expected = fn.result
+                actual = expression(initializer, scopes, expected)
                 scopes[-1][node.token.text] = Type(kind) if kind is not None else actual
             elif node.kind == 'assign':
                 target = lookup(scopes, node.token.text)
