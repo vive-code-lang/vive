@@ -48,8 +48,14 @@ including shared policy. Source-only ratios1.260/.707/.466 are not runtime or
 whole-agent evidence. The33-case/14-refusal binding freeze is `c3152cf0`, with
 existing explicit wrappers and the original192 policy cases. Missing qualified
 targets preserve S_VISIBILITY; cap synthesized formal/argument work at8192.
-No forwarding syntax or product ABI is implemented yet. Preserve the independent physical oracle
-and compare against strong handwritten Core; no token win is claimed.
+Forwarding checking and static elaboration are implemented at `4625bde6`;
+all 231 unit groups pass, including frozen APIs, refusals, source origins,
+context and fail-closed editing. Harness `717d7b88` requires 900 Reference and
+2,700 native observations per compiler, plus located refusals and admitted
+wrong-literal controls. Full qualification and paired-reference promotion are
+pending. Product ABI remains unimplemented; source-only counts do not establish
+the whole-agent gate. Preserve the independent physical oracle and strongest
+handwritten Core controls.
 
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
 65 isolated one-entry cases pass 130 Reference /390 native observations per

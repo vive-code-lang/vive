@@ -295,23 +295,22 @@
       "surface/tests/modules/forwarders",
       "surface/authoring/modules/forwarders"
     ],
-    "step": "Implement bounded static forwarding against frozen binding and API holdouts",
-    "published_checkpoint": "fdb6824c456d717cd9d08f10956bfe51b4f00374",
+    "step": "Qualify static forwarding through real Core and native outputs",
+    "published_checkpoint": "61b4fed416b425fb88311352990b5323b719f82e",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
-      "222 Surface unit groups pass",
-      "42 immutable cases:336 Reference/1008 native observations per Clang/GCC at8be685ad",
-      "672 empty sanitizer execution logs; ten located refusal transforms, missing provider,16 host-grant refusals per compiler and admitted wrong-owner controls",
-      "Six import-free emissions byte-identical to18994e03; no fresh native claim for those examples",
-      "D32/C31 paired checks,16 Chromium scenarios and222 atlas pages/38224 links pass"
+      "231 Surface unit groups pass, including nine forwarding groups against frozen APIs/refusals and source/editor duties",
+      "Forwarding changes are Surface-checked only; full Core/native replay has not completed"
     ],
     "remaining": [
-      "Lower named literal bindings to ordinary checked forwarding functions, preserving existing module and type rules",
-      "Bound synthesized argument/formal work; expose declarations honestly in context and refuse body editing",
-      "Qualify frozen33-case binding corpus and original192 policy cases under both strategies/compilers before paired-spec promotion"
+      "Run both compilers: 900 Reference and 2700 native observations each, 14 located refusals and two admitted wrong-literal controls",
+      "Retain independent evidence, request source review and update paired specs after qualification",
+      "Measure actual context/teaching/edit costs separately; visible source savings are not the whole-agent gate"
     ],
     "paired_files": "D32/C31 published and released",
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "implementation_commit": "4625bde6",
+    "harness_commit": "717d7b88"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1029,7 +1028,8 @@
       0.7067307692307693,
       0.46551724137931033
     ],
-    "implementation": "not-written",
-    "minimum_gate_established": false
+    "implementation": "4625bde6: bounded parser/linker/context support; native qualification pending",
+    "minimum_gate_established": false,
+    "harness": "surface/tests/modules/forwarders/replay.py"
   }
 }
