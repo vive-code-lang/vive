@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "65f3d55f91a0a756ce27dea7a0ec57a146ee953c",
+  "reviewed_commit": "974aff770686f594026f70981fb2745010ceeda3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -356,7 +356,16 @@
     },
     {
       "path": "core/std/deque_into_iter.vive"
+    },
+    {
+      "path": "core/Vive/Values/CLI/Frontend.lean"
+    },
+    {
+      "path": "core/Vive/Values/OutputPlacement.lean"
+    },
+    {
+      "path": "core/Vive/Values/RemainingBounds.lean"
     }
   ],
-  "review_reason": "Reviewed exact source 65f3d55f, the prepared source-only join over published 0ea258e0. It retains published adjacent-window source 154530a8, fresh-slot/bit-count, owning floating refusal, byte effects, table preparation and proof imports. Both optimizer bodies are unchanged R100 moves; Native differs only in their two import paths, and the current ShiftRuns inventory/link moves with them. All 118 source identities remain represented by one path remap. Draft.14 / contract 13 records structural matching-cut sibling admission, retained non-prefix guard premises, unchanged refusal/restoration boundaries and the existing split source fixture. The qualified dfd09d1d checker accepts its four procedures; retained owner R100 output comparisons cover 18 identical C files, without a new Sync compiler or runtime campaign. Surface Result-local rules and their replay at 6362fac retain their original provenance. The newer named-outcome contract update and CLI extraction are separate checkpoints."
+  "review_reason": "Reviewed exact publisher source 974aff77: complete Core tree equals qualified ea69c881. Reviewed positioned compact.open admission, exact refusal/custody model, ordinary vector_remove and zero-start certificate restriction; private typed output placement, resident opaque inputs, additive Slot occupancy/partial-Err API and provider/address-observer limits; RemainingBounds reachable-reference extent/load/value-refusal results and native guard wiring. Retained all 118 prior paths in order and added CLI/Frontend, OutputPlacement and RemainingBounds for 121. Current CLI split and KeyLower tail traversal preserve their scoped interfaces/owner qualifications. The qualified ea69 tool accepts the positioned fixture (21 procedures including imports); original runtime/product/timing records keep their actual bases. Draft16/contract15 changes no Surface lowering or cleanup, preserves current query fixtures and resource active_work, and excludes SystemOps narrowing and checked-declaration query candidates."
 }
