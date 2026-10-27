@@ -33,10 +33,15 @@ Core review 71482339, its 266 paths and 69 fixtures stay unchanged.
 The four-arm shared error-policy study is already qualified at `74a4d165`:
 1,152 Reference /3,456 native observations per compiler. Its 192 literal cases,
 zero-valued errors, both-cause order and trap sentinels remain independent.
-Next retain those observations, review any stronger peer Core control, commit
-counting inputs, then measure complete source and actual context exchanges.
-No counts or minimum-token-gate result exist for this study yet. Continue after
-publishing the inference repair; no further owner prompt is needed.
+The complete observations and accounting are retained in the
+[study guide](authoring/modules/outcome-reuse/README.md). Counting at `a34c3786`
+gives best Surface/Core ratios 0.773/0.717/0.685; the minimum remains unmet.
+Checked-source/auto costs 1.37/1.38 times plain source at eight clients despite
+improving on structured context. Review stronger peer Core controls before
+replacing any denominator. Next choose a bounded resource/policy composition
+contract from this evidence, freeze independent cases, then implement. The
+inference repair is published at `56f1e95d` and paired files are released.
+Continue autonomously after publishing accounting; no owner prompt is needed.
 
 ### Earlier module checkpoints
 

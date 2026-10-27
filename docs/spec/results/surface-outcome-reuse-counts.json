@@ -1,0 +1,5621 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "counting_provenance": {
+    "commit": "a34c37864c89d18342abea384f691391b01ee0de",
+    "inputs": [
+      "docs/spec/results/surface-outcome-reuse.json",
+      "surface/authoring/modules/outcome-reuse/PROTOCOL.md",
+      "surface/authoring/modules/outcome-reuse/cases.json",
+      "surface/authoring/modules/outcome-reuse/core-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/core-modular/library.vive",
+      "surface/authoring/modules/outcome-reuse/count.py",
+      "surface/authoring/modules/outcome-reuse/evidence.py",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-flat/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client1.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client2.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client3.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client4.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client5.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client6.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client7.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/client8.vive",
+      "surface/authoring/modules/outcome-reuse/surface-modular/policy.vive",
+      "surface/compiler/__init__.py",
+      "surface/compiler/bindings.py",
+      "surface/compiler/cli.py",
+      "surface/compiler/core_calls.py",
+      "surface/compiler/core_interface.py",
+      "surface/compiler/frontend.py",
+      "surface/compiler/inference.py",
+      "surface/compiler/modules.py",
+      "surface/compiler/ownership.py",
+      "surface/compiler/shared.py",
+      "surface/tools/context.py",
+      "surface/tools/edit.py"
+    ],
+    "tracked_inputs_clean": true
+  },
+  "evidence": "docs/spec/results/surface-outcome-reuse.json",
+  "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
+  "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
+  "tokenizer": "tiktoken 0.12.0",
+  "source_counts": {
+    "cl100k_base": [
+      {
+        "clients": 1,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 154,
+            "per_client_cold_tokens": [
+              154
+            ],
+            "uncached_cold_total": 154,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 109,
+            "per_client_cold_tokens": [
+              109
+            ],
+            "uncached_cold_total": 109,
+            "files": [
+              "surface-flat/client1.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 210,
+            "per_client_cold_tokens": [
+              210
+            ],
+            "uncached_cold_total": 210,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 141,
+            "per_client_cold_tokens": [
+              141
+            ],
+            "uncached_cold_total": 141,
+            "files": [
+              "core-flat/client1.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 141,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.7730496453900709,
+          "surface-modular": 1.0921985815602837
+        }
+      },
+      {
+        "clients": 2,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 193,
+            "per_client_cold_tokens": [
+              154,
+              154
+            ],
+            "uncached_cold_total": 308,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 218,
+            "per_client_cold_tokens": [
+              109,
+              109
+            ],
+            "uncached_cold_total": 218,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 269,
+            "per_client_cold_tokens": [
+              210,
+              210
+            ],
+            "uncached_cold_total": 420,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 282,
+            "per_client_cold_tokens": [
+              141,
+              141
+            ],
+            "uncached_cold_total": 282,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 269,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.8104089219330854,
+          "surface-modular": 0.7174721189591078
+        }
+      },
+      {
+        "clients": 8,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 427,
+            "per_client_cold_tokens": [
+              154,
+              154,
+              154,
+              154,
+              154,
+              154,
+              154,
+              154
+            ],
+            "uncached_cold_total": 1232,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive",
+              "surface-modular/client3.vive",
+              "surface-modular/client4.vive",
+              "surface-modular/client5.vive",
+              "surface-modular/client6.vive",
+              "surface-modular/client7.vive",
+              "surface-modular/client8.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 872,
+            "per_client_cold_tokens": [
+              109,
+              109,
+              109,
+              109,
+              109,
+              109,
+              109,
+              109
+            ],
+            "uncached_cold_total": 872,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive",
+              "surface-flat/client3.vive",
+              "surface-flat/client4.vive",
+              "surface-flat/client5.vive",
+              "surface-flat/client6.vive",
+              "surface-flat/client7.vive",
+              "surface-flat/client8.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 623,
+            "per_client_cold_tokens": [
+              210,
+              210,
+              210,
+              210,
+              210,
+              210,
+              210,
+              210
+            ],
+            "uncached_cold_total": 1680,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive",
+              "core-modular/client3.vive",
+              "core-modular/client4.vive",
+              "core-modular/client5.vive",
+              "core-modular/client6.vive",
+              "core-modular/client7.vive",
+              "core-modular/client8.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 1128,
+            "per_client_cold_tokens": [
+              141,
+              141,
+              141,
+              141,
+              141,
+              141,
+              141,
+              141
+            ],
+            "uncached_cold_total": 1128,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive",
+              "core-flat/client3.vive",
+              "core-flat/client4.vive",
+              "core-flat/client5.vive",
+              "core-flat/client6.vive",
+              "core-flat/client7.vive",
+              "core-flat/client8.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 623,
+        "surface_best_core_ratios": {
+          "surface-flat": 1.3996789727126806,
+          "surface-modular": 0.6853932584269663
+        }
+      }
+    ],
+    "o200k_base": [
+      {
+        "clients": 1,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 154,
+            "per_client_cold_tokens": [
+              154
+            ],
+            "uncached_cold_total": 154,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 109,
+            "per_client_cold_tokens": [
+              109
+            ],
+            "uncached_cold_total": 109,
+            "files": [
+              "surface-flat/client1.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 210,
+            "per_client_cold_tokens": [
+              210
+            ],
+            "uncached_cold_total": 210,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 141,
+            "per_client_cold_tokens": [
+              141
+            ],
+            "uncached_cold_total": 141,
+            "files": [
+              "core-flat/client1.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 141,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.7730496453900709,
+          "surface-modular": 1.0921985815602837
+        }
+      },
+      {
+        "clients": 2,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 193,
+            "per_client_cold_tokens": [
+              154,
+              154
+            ],
+            "uncached_cold_total": 308,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 218,
+            "per_client_cold_tokens": [
+              109,
+              109
+            ],
+            "uncached_cold_total": 218,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 269,
+            "per_client_cold_tokens": [
+              210,
+              210
+            ],
+            "uncached_cold_total": 420,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 282,
+            "per_client_cold_tokens": [
+              141,
+              141
+            ],
+            "uncached_cold_total": 282,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 269,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.8104089219330854,
+          "surface-modular": 0.7174721189591078
+        }
+      },
+      {
+        "clients": 8,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 427,
+            "per_client_cold_tokens": [
+              154,
+              154,
+              154,
+              154,
+              154,
+              154,
+              154,
+              154
+            ],
+            "uncached_cold_total": 1232,
+            "files": [
+              "surface-modular/policy.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive",
+              "surface-modular/client3.vive",
+              "surface-modular/client4.vive",
+              "surface-modular/client5.vive",
+              "surface-modular/client6.vive",
+              "surface-modular/client7.vive",
+              "surface-modular/client8.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 872,
+            "per_client_cold_tokens": [
+              109,
+              109,
+              109,
+              109,
+              109,
+              109,
+              109,
+              109
+            ],
+            "uncached_cold_total": 872,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive",
+              "surface-flat/client3.vive",
+              "surface-flat/client4.vive",
+              "surface-flat/client5.vive",
+              "surface-flat/client6.vive",
+              "surface-flat/client7.vive",
+              "surface-flat/client8.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 623,
+            "per_client_cold_tokens": [
+              210,
+              210,
+              210,
+              210,
+              210,
+              210,
+              210,
+              210
+            ],
+            "uncached_cold_total": 1680,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive",
+              "core-modular/client3.vive",
+              "core-modular/client4.vive",
+              "core-modular/client5.vive",
+              "core-modular/client6.vive",
+              "core-modular/client7.vive",
+              "core-modular/client8.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 1128,
+            "per_client_cold_tokens": [
+              141,
+              141,
+              141,
+              141,
+              141,
+              141,
+              141,
+              141
+            ],
+            "uncached_cold_total": 1128,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive",
+              "core-flat/client3.vive",
+              "core-flat/client4.vive",
+              "core-flat/client5.vive",
+              "core-flat/client6.vive",
+              "core-flat/client7.vive",
+              "core-flat/client8.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 623,
+        "surface_best_core_ratios": {
+          "surface-flat": 1.3996789727126806,
+          "surface-modular": 0.6853932584269663
+        }
+      }
+    ]
+  },
+  "context_counts": {
+    "cl100k_base": [
+      {
+        "clients": 1,
+        "uncached_request_response_tokens": {
+          "full_source": 229,
+          "selected_api": 166,
+          "selected_body": 324,
+          "selected_then_expanded": 699,
+          "reachable_body": 375,
+          "source_context": 312,
+          "auto_context": 312
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.052401746724891,
+          "reachable_body": 1.6375545851528384,
+          "source_context": 1.3624454148471616,
+          "auto_context": 1.3624454148471616
+        }
+      },
+      {
+        "clients": 2,
+        "uncached_request_response_tokens": {
+          "full_source": 454,
+          "selected_api": 336,
+          "selected_body": 644,
+          "selected_then_expanded": 1390,
+          "reachable_body": 746,
+          "source_context": 620,
+          "auto_context": 620
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.0616740088105727,
+          "reachable_body": 1.6431718061674008,
+          "source_context": 1.3656387665198237,
+          "auto_context": 1.3656387665198237
+        }
+      },
+      {
+        "clients": 8,
+        "uncached_request_response_tokens": {
+          "full_source": 1813,
+          "selected_api": 1339,
+          "selected_body": 2573,
+          "selected_then_expanded": 5554,
+          "reachable_body": 2981,
+          "source_context": 2477,
+          "auto_context": 2477
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.063430777716492,
+          "reachable_body": 1.6442360728075014,
+          "source_context": 1.3662437948152233,
+          "auto_context": 1.3662437948152233
+        }
+      }
+    ],
+    "o200k_base": [
+      {
+        "clients": 1,
+        "uncached_request_response_tokens": {
+          "full_source": 229,
+          "selected_api": 169,
+          "selected_body": 331,
+          "selected_then_expanded": 712,
+          "reachable_body": 381,
+          "source_context": 315,
+          "auto_context": 315
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.109170305676856,
+          "reachable_body": 1.6637554585152838,
+          "source_context": 1.3755458515283843,
+          "auto_context": 1.3755458515283843
+        }
+      },
+      {
+        "clients": 2,
+        "uncached_request_response_tokens": {
+          "full_source": 454,
+          "selected_api": 342,
+          "selected_body": 658,
+          "selected_then_expanded": 1416,
+          "reachable_body": 758,
+          "source_context": 626,
+          "auto_context": 626
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.118942731277533,
+          "reachable_body": 1.669603524229075,
+          "source_context": 1.3788546255506609,
+          "auto_context": 1.3788546255506609
+        }
+      },
+      {
+        "clients": 8,
+        "uncached_request_response_tokens": {
+          "full_source": 1813,
+          "selected_api": 1358,
+          "selected_body": 2629,
+          "selected_then_expanded": 5658,
+          "reachable_body": 3029,
+          "source_context": 2501,
+          "auto_context": 2501
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.1207942636514066,
+          "reachable_body": 1.670711527854385,
+          "source_context": 1.3794815223386652,
+          "auto_context": 1.3794815223386652
+        }
+      }
+    ]
+  },
+  "exchanges": [
+    {
+      "client": 1,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client1.vive"
+        },
+        {
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "files": {
+            "client1.vive": "module client1;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,0,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client1",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "90cdde9ae8dcaf56f7436fc44a26c9aabb4a731368647b906a20ffb968e3ee65"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,0,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,0,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,0,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,0,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "module": "client1",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client1.vive": "module client1;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,0,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "2b860c63aeb789e3d9d1da27536c0b05a2b024ff",
+          "validation": "surface-check-passed",
+          "module": "client1",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client1.vive": "module client1;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,0,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 2,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client2.vive"
+        },
+        {
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "files": {
+            "client2.vive": "module client2;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,1,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client2",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "3b378ac0d6e3b3fce0bf9144790be812c3e42f547616fb673c3a1ceeb473d5f8"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,1,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,1,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,1,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,1,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "module": "client2",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client2.vive": "module client2;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,1,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bfa4692ddbfce260ebb720047a75c85c4c85f95",
+          "validation": "surface-check-passed",
+          "module": "client2",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client2.vive": "module client2;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,1,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 3,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client3.vive"
+        },
+        {
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "files": {
+            "client3.vive": "module client3;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,2,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client3",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "aafd99b4f104319f636406107a9ae7ed463a42bd3e1a8526b0aafea0b29da3ca"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,2,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,2,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,2,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,2,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "module": "client3",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client3.vive": "module client3;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,2,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "a70a86f8f21290f7463d534d41626d6a80332f07",
+          "validation": "surface-check-passed",
+          "module": "client3",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client3.vive": "module client3;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,2,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 4,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client4.vive"
+        },
+        {
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "files": {
+            "client4.vive": "module client4;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,3,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client4",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "636391d32da28f7b95e84e617b900c0f75e6d696dd006227846d3041ee504b91"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,3,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,3,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,3,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,3,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "module": "client4",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client4.vive": "module client4;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,3,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c05492f90b9d78020a1643659f9ee678c0fa8e98",
+          "validation": "surface-check-passed",
+          "module": "client4",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client4.vive": "module client4;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,3,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 5,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client5.vive"
+        },
+        {
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "files": {
+            "client5.vive": "module client5;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,4,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client5",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "6596a0e741e79093d03340d883a4bfdbda773a35e281dbf5a2f09fe037261646"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,4,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,4,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,4,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,4,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "module": "client5",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client5.vive": "module client5;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,4,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "6cb90cad023f2ad8b54fbc15ff48dd0a8ba72450",
+          "validation": "surface-check-passed",
+          "module": "client5",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client5.vive": "module client5;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,4,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 6,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client6.vive"
+        },
+        {
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "files": {
+            "client6.vive": "module client6;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,5,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client6",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "139f368a9933ddb84a6cf352fa01c9a18602f8b5ff1804c98be518085333fa4f"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,5,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,5,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,5,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,5,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "module": "client6",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client6.vive": "module client6;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,5,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8bbbc26c121690189de618a7ec41c1ea7ed3d5e2",
+          "validation": "surface-check-passed",
+          "module": "client6",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client6.vive": "module client6;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,5,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 7,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client7.vive"
+        },
+        {
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "files": {
+            "client7.vive": "module client7;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,6,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client7",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "3dcab81a7aaa4883f91085374668fed8b362fb0c9ad07d48aff755d52a5d7e39"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,6,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,6,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,6,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,6,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "module": "client7",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client7.vive": "module client7;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,6,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "e7220fc304872b853ec267e9bf4e2dc862093028",
+          "validation": "surface-check-passed",
+          "module": "client7",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client7.vive": "module client7;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,6,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    },
+    {
+      "client": 8,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client8.vive"
+        },
+        {
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "files": {
+            "client8.vive": "module client8;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,7,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client8",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report"
+            }
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "fingerprint": "1c39934dc1cb5e78e08a97d5d0636c0ef3f7168e7b98280968c856feced5e971"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,7,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "omitted; use --expand policy.combine"
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,7,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "expand": [
+            "policy.combine"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,7,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "policy.Code": [
+              0,
+              7
+            ],
+            "policy.Data": [
+              0,
+              7
+            ],
+            "policy.Flags": [
+              0,
+              3
+            ]
+          },
+          "sums": {
+            "policy.Report": [
+              [
+                "Value",
+                [
+                  "policy.Data"
+                ]
+              ],
+              [
+                "Read",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Close",
+                [
+                  "policy.Code"
+                ]
+              ],
+              [
+                "Both",
+                [
+                  "policy.Code",
+                  "policy.Code"
+                ]
+              ]
+            ]
+          },
+          "resources": {},
+          "functions": {
+            "policy.combine": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "success",
+                  "policy.Data"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": false,
+              "source": "policy.vive",
+              "module_public": true,
+              "body": "{\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}",
+              "calls": []
+            },
+            "run": {
+              "parameters": [
+                [
+                  "flags",
+                  "policy.Flags"
+                ],
+                [
+                  "primary",
+                  "policy.Code"
+                ],
+                [
+                  "cleanup",
+                  "policy.Code"
+                ]
+              ],
+              "result": "policy.Report",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{ return p.combine(flags,7,primary,cleanup); }",
+              "calls": [
+                "policy.combine"
+              ]
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "source_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "source"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "module": "client8",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client8.vive": "module client8;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,7,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ],
+      "auto_context": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "dependencies": true,
+          "format": "auto"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "c2115aa4063ebfeb30613a7e50c2f7c7760a2e6d",
+          "validation": "surface-check-passed",
+          "module": "client8",
+          "entry": "run",
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          },
+          "format": "source",
+          "files": {
+            "client8.vive": "module client8;\nimport policy as p;\npub run(flags:p.Flags, primary:p.Code, cleanup:p.Code) -> p.Report { return p.combine(flags,7,primary,cleanup); }\n",
+            "policy.vive": "module policy;\npub domain Flags = 0..3;\npub domain Data = 0..7;\npub domain Code = 0..7;\npub sum Report { Value(Data), Read(Code), Close(Code), Both(Code,Code) }\npub combine(flags:Flags, success:Data, primary:Code, cleanup:Code) -> Report {\n    if flags == 0 { return Value(success); }\n    if flags == 1 { return Read(primary); }\n    if flags == 2 { return Close(cleanup); }\n    return Both(primary,cleanup);\n}\n"
+          },
+          "revision_scope": "complete-module-source-graph"
+        }
+      ]
+    }
+  ],
+  "dependency_changes": {
+    "implementation_revision_changed": true,
+    "implementation_api_unchanged": true,
+    "public_revision_changed": true,
+    "public_api_changed": true,
+    "scope": "Source/API freshness observations only; changed programs are not execution-qualified here."
+  },
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "Visible diagnostic; no held-out agents or first-attempt success measurement.",
+    "All unique authored dependency bodies count; repeated cold totals have no assumed cache.",
+    "Context exchanges use explicit compact JSON envelopes; read-sources is a plain-source control, not a new CLI command.",
+    "Selected API/body alone omit behavior; only complete/retrieved helper workflows receive comparison ratios.",
+    "No Core typed-context service is invented. Retrieval ratios compare Surface workflows, not Surface/Core agent cost.",
+    "Common dimension-only observer is surface/tests/propagation/transport.py; excluded equally from source authoring counts.",
+    "Checked-source replies reconstruct identical APIs; automatic selection minimizes UTF-8 bytes, not model tokens.",
+    "Teaching, model reasoning, repairs, failure-inclusive task cost, actual cache behavior and runtime performance remain unmeasured."
+  ]
+}

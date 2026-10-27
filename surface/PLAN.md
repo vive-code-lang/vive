@@ -437,3 +437,21 @@ measure actual request/reply tokens, and retain any losses. No implicit prelude,
 new source notation, hidden helper or native runtime is justified by this result.
 Named-outcome/resource module composition needs its own frozen behavior and
 admission contract; it is not implied by the pure-module implementation.
+
+## Qualified shared error-policy accounting
+
+The [error-policy reuse study](authoring/modules/outcome-reuse/README.md) is
+qualified across flat/modular Surface and handwritten Core, with 192 independent
+cases and both compilers. Counting at `a34c3786` retains every source/dependency:
+best Surface/Core ratios are 0.773/0.717/0.685 for one/two/eight clients. Core
+sharing is available equally. The minimum 0.50 and whole-agent gates remain unmet.
+Reachable structured context costs 1.64/1.67 times plain source at eight clients;
+checked-source/auto improves it but still costs 1.37/1.38 times. No new shorthand
+or hidden prelude follows from these measurements.
+
+Next assess bounded resource-module composition and ordinary multi-outcome
+policy composition against this evidence. Keep resource identity, nominal roles,
+zero-valued causes and exact finalization duties. A compact product or policy
+form must avoid exponential source/checker growth, specify its own transport,
+and count an explicit adapter when compared with the existing tagged report.
+Freeze independent behavior and rejection cases before any implementation.

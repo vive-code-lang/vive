@@ -293,8 +293,8 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Retain and count the qualified shared error-policy corpus",
-    "published_checkpoint": "2a4a2a761959a93347dd35eecb69ed5c909c89ca",
+    "step": "Publish qualified error-policy accounting, then freeze the next resource/composition contract",
+    "published_checkpoint": "56f1e95d5f890bfe006eaa27c38486d7dcbff420",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "204 Surface unit groups pass",
@@ -304,14 +304,15 @@
       "Definite-context repair at feae7597:110 Reference/330 native per compiler, both strategies, bare constructor refusal and admitted wrong-value control",
       "44 prior named-module Core emissions byte-identical to qualified 19810400 artifacts",
       "Shared error-policy study at74a4d165:1152 Reference/3456 native per compiler; no counts yet",
-      "209 Surface unit groups, paired static checks and 218-page atlas pass"
+      "209 Surface unit groups, paired static checks and 218-page atlas pass",
+      "Shared error-policy counts at a34c3786:best source ratios .773/.717/.685; minimum gate unmet"
     ],
     "remaining": [
-      "Retain completed shared error-policy observations and strict validation",
-      "Review stronger handwritten Core controls before counting",
-      "Commit count code and inputs before measuring complete source and actual context exchanges"
+      "Review stronger peer Core controls, qualify before replacing the denominator",
+      "Choose a bounded composition experiment from measured repetition, then freeze independent cases",
+      "Continue autonomously after publication"
     ],
-    "paired_files": "D31/C30 editorial correction complete; release with this push",
+    "paired_files": "Released after inference publication56f1e95d; no new paired edits in accounting",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -950,13 +951,22 @@
     }
   },
   "named_outcome_reuse": {
-    "status": "four-arms-qualified-counts-pending",
+    "status": "qualified-and-counted-minimum-unmet",
     "protocol": "surface/authoring/modules/outcome-reuse/PROTOCOL.md",
     "cases": "surface/authoring/modules/outcome-reuse/cases.json",
     "case_count": 192,
     "minimum_gate_established": false,
     "execution_source": "74a4d165cf99e0c7a7375d7b05e664799030702b",
     "reference_per_compiler": 1152,
-    "native_per_compiler": 3456
+    "native_per_compiler": 3456,
+    "evidence": "docs/spec/results/surface-outcome-reuse.json",
+    "count_evidence": "docs/spec/results/surface-outcome-reuse-counts.json",
+    "counting_source": "a34c37864c89d18342abea384f691391b01ee0de",
+    "best_source_ratios": [
+      0.7730496453900709,
+      0.7174721189591078,
+      0.6853932584269663
+    ],
+    "whole_agent_cost": "unmeasured"
   }
 }
