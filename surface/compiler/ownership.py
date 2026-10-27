@@ -52,7 +52,7 @@ def check_ownership(checked):
             error('continuing branches disagree about owner custody', node)
         return continuing[0]
 
-    def statements(nodes, live, in_loop=False):
+    def statements(nodes, live, loop_entry=None):
         for node in nodes:
             if node.kind in ('bind', 'assign', 'return'):
                 live = expression(node.children[0], live)
@@ -63,7 +63,7 @@ def check_ownership(checked):
                     return None
             elif node.kind == 'if':
                 live = expression(node.children[0], live)
-                live = join([statements(branch, live, in_loop) for branch in node.children[1:]], node)
+                live = join([statements(branch, live, loop_entry) for branch in node.children[1:]], node)
                 if live is None:
                     return None
             elif node.kind == 'match':
@@ -73,7 +73,7 @@ def check_ownership(checked):
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
                 transition = getattr(checked.externals.get(value.value), 'mode', None) == 'transition'
                 if acquire or transition:
-                    if in_loop:
+                    if loop_entry is not None:
                         error('acquisition inside a loop requires a separate profile', node)
                     node.kind = 'transition_match' if transition else 'owner_match'
                 states = []
@@ -83,7 +83,7 @@ def check_ownership(checked):
                                   binding.type.root().name in checked.resources), None) if acquire or transition else None
                     if owner:
                         arm_live = live | {owner}
-                    state = statements(arm.children, arm_live, in_loop)
+                    state = statements(arm.children, arm_live, loop_entry)
                     if owner and state is not None and owner in state:
                         error('owner must be consumed before leaving its acquisition arm', arm)
                     states.append(state)
@@ -91,13 +91,14 @@ def check_ownership(checked):
                 if live is None:
                     return None
             elif node.kind == 'while':
-                if live:
-                    error('loops with a live owner require a separate profile', node)
-                expression(node.children[0], live)
-                statements(node.children[1], live, True)
+                if expression(node.children[0], live) != live:
+                    error('loop condition must preserve entry owner custody', node)
+                after = statements(node.children[1], live, live)
+                if after is not None and after != live:
+                    error('loop back edge must preserve entry owner custody', node)
             elif node.kind in ('break', 'continue'):
-                if live:
-                    error('loop control cannot abandon a live owner', node)
+                if live != loop_entry:
+                    error('loop control must preserve entry owner custody', node)
                 return None
         return live
 

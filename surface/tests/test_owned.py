@@ -31,9 +31,17 @@ def check(source, data=None):
 class Owned(unittest.TestCase):
     def test_frozen_source_refusals(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
-                check(case['source'])
-            self.assertEqual(caught.exception.code, case['diagnostic'])
+            if case['id'] == 'owner-loop':
+                continue  # Historical unsupported case is explicitly promoted below.
+            with self.subTest(case=case['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    check(case['source'])
+                self.assertEqual(caught.exception.code, case['diagnostic'])
+
+    def test_historical_empty_owner_loop_is_now_admitted(self):
+        case = next(c for c in json.loads((HERE/'rejections.json').read_text())['cases']
+                    if c['id'] == 'owner-loop')
+        check(case['source'])  # Preserve the exact old source and historical refusal record.
 
     def test_short_circuit_cannot_hide_consumption(self):
         source = PREFIX + '''pub run()->Result[Done,Code]{

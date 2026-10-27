@@ -1,0 +1,37 @@
+import storage
+
+# The representation is module-private because this is a resource.
+resource Reader handle:word
+private foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data
+
+proc open_reader in resource?:Reader data?:word ok resource data err data
+  locals handle:word
+  call raw_open handle data else refused
+  pack resource handle
+  return ok
+refused:
+  return err
+end
+
+proc read_reader in resource:Reader data?:word ok resource data err resource data
+  locals handle:word
+  unpack resource handle
+  call raw_read handle data -> read_ok read_error
+read_ok:
+  pack resource handle
+  return ok
+read_error:
+  pack resource handle
+  return err
+end
+
+proc close_reader in resource:Reader data?:word ok data err data
+  locals handle:word
+  unpack resource handle
+  call raw_close handle data else failed
+  return ok
+failed:
+  return err
+end

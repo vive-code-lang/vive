@@ -170,6 +170,17 @@ relay(edit h:ExitResource, seed:Result[Value,Code]) -> Result[Value,Code] {
             if args.binding == 'direct':
                 for old, new in (('open_owner','open_resource'),('read_owner','read_resource'),('close_owner','finish_resource')):
                     rejected_source = rejected_source.replace(old, new)
+            if case['id'] == 'owner-loop':
+                # This unchanged historical unsupported fixture is now admitted.
+                # Its old evidence remains historical; the new loop corpus checks behavior.
+                for strategy in ('inline','shared'):
+                    directory = out/('promoted-owner-loop-'+strategy); directory.mkdir()
+                    promoted = generate(rejected_source, library, directory, strategy)
+                    run('promoted-owner-loop-'+strategy, [checker,'check',promoted])
+                report.setdefault('promoted_sources', []).append(dict(
+                    id=case['id'], previous='S_RESOURCE', current='Core-admitted',
+                    strategies=['inline','shared'], behavior_corpus='surface/tests/resources/loops/'))
+                continue
             try:
                 Checked(rejected_source, CoreLibrary(library,interface,out))
             except Diagnostic as error:

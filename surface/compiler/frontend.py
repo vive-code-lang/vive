@@ -1203,6 +1203,7 @@ class Emitter:
                 if falls_through: self.mark(done)
                 else: return False
             elif node.kind == 'while':
+                before = self.trap
                 header, body, done = self.label(), self.label(), self.label()
                 self.emit(f'jump {header}'); self.mark(header)
                 condition = self.expression(node.children[0], env)
@@ -1210,6 +1211,9 @@ class Emitter:
                 self.mark(body)
                 if self.statements(node.children[1], env, result, returned, (done, header)):
                     self.emit(f'jump {header}')
+                # A returning body may consume its owner. The zero-iteration
+                # path still has entry custody and must retain its cleanup.
+                self.trap = before
                 self.mark(done)
             elif node.kind in ('break', 'continue'):
                 self.emit(f'jump {loop[0 if node.kind == "break" else 1]}', token)
