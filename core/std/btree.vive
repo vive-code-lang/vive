@@ -166,6 +166,7 @@ private proc tree_grow<K,V> in nodes:owner links:owner entries:slots<KeyValue<K,
   locals next:word words:word
   le cap 9223372036854775807 else refused
   add next cap cap
+  select.lt next next 4 4 next
   set words 0
   call tree_words next words else refused
   owner.grow nodes words else refused
@@ -340,9 +341,15 @@ capacity:
   slots.capacity cap entries
   lt top cap -> locate check_duplicate
 check_duplicate:
+  eq root 0 -> grow first_probe
+first_probe:
   call tree_find<K,V> nodes entries needle root node pos slot -> refused_loan grow
 grow:
   call tree_grow<K,V> nodes links entries cap else refused_loan
+  eq root 0 -> first_root locate
+first_root:
+  set root 20
+  set top_node 40
 locate:
   call tree_leaf<K,V> nodes entries needle root top_node free_node node pos else refused_loan
   drop needle
@@ -730,6 +737,7 @@ private proc tree_path in nodes:ref<owner> root:word path?:owner ok nodes root p
   locals node:word words:word at:word count:word
   set node root
   set words 0
+  eq root 0 -> allocate level
 level:
   ref.load count nodes node else refused
   eq count 0 -> allocate frame
@@ -832,6 +840,7 @@ private proc tree_cursor_bound<K:ord,V> in tree:BTreeMap<K,V> query:K exclusive:
   set node root
   set pos 0
   set slot 0
+  eq node 0 -> ready scan
 scan:
   call tree_scan<K,V> nodes entries needle node pos slot -> equal candidate
 equal:
@@ -1341,6 +1350,7 @@ private proc tree_side_bound<K:ord,V> in tree:ref<BTreeMap<K,V>> query:ref<K> st
   ref.field entries tree entries
   set depth 0
   set order 0
+  eq node 0 -> ready level
 level:
   ref.load count nodes node else bad_path
   add base node 1
@@ -1494,7 +1504,7 @@ proc btree_range_to<K:ord,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word
 end
 
 proc btree_range<K:ord,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word order:word nodes:ref<owner> root:word count:word
+  locals front:TreeSide first:word reverse:word order:word count:word
   ref.cmp order lower upper
   eq order 2 -> invalid equal
 equal:
@@ -1510,12 +1520,8 @@ start:
   return ok
 invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  call tree_nodes<K,V> tree nodes root ?
-  ref.load count nodes root else bad_nodes
-  drop nodes
+  call btree_read_len<K,V> tree count ?
   eq count 0 -> start refused
-bad_nodes:
-  drop nodes
 refused:
   return err
 end
@@ -1791,17 +1797,93 @@ occupied:
   return err
 end
 
-# Disposal follows the same ascending order as repeated next. The resource
-# declaration requires clients to choose this operation or empty-only release.
-proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -
-  locals pair:KeyValue<K,V> key:K value:V nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
+# Recover the empty map using its three original allocations. An occupied
+# iterator retains its position on refusal. Allocating a node initializes
+# its count and first child before any stale words are read.
+proc btree_into_reuse_empty<K,V> in iter:BTreeIntoIter<K,V> tree?:BTreeMap<K,V> ok tree err iter
+  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word count:word top_node:word free_node:word top:word free:word
+  unpack iter nodes entries path root split front back
+  slots.len count entries
+  eq count 0 else retained
+  eq root 0 -> unreserved reset
+reset:
+  owner.store nodes 20 0 else retained
+  owner.store nodes 30 0 else retained
+  set root 20
+  set top_node 40
+  jump empty
+unreserved:
+  set top_node 0
+empty:
+  set free_node 0
+  set top 0
+  set free 0
+  pack tree nodes entries path root top_node free_node top free
+  return ok
+retained:
+  pack iter nodes entries path root split front back
+  return err
+end
+
+# A cleared tree has no backing allocations. Its first insertion grows the
+# arenas and installs a root. Empty iterator recovery, above, retains capacity.
+proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
+  locals empty:BTreeMap<K,V> iter:BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  owner.new nodes 0 else retained
+  owner.new links 0 else drop_nodes
+  slots.init entries 0 else drop_links
+  set root 0
+  set top_node 0
+  set free_node 0
+  set top 0
+  set free 0
+  pack empty nodes entries links root top_node free_node top free
+  call btree_into_iter<K,V> tree iter else drop_empty
+  move empty tree
+  call btree_into_drop<K,V> iter else retained
+  return ok
+drop_empty:
+  drop empty
+  return err
+drop_links:
+  drop links
+drop_nodes:
+  drop nodes
+retained:
+  return err
+end
+
+private proc tree_into_drain<K,V> in iter:BTreeIntoIter<K,V> ok iter err iter
+  locals pair:KeyValue<K,V> key:K value:V
 drain:
-  call btree_into_next<K,V> iter pair else close
+  call btree_into_next<K,V> iter pair else done
   unpack pair key value
   drop key
   drop value
   jump drain
-close:
+done:
+  return ok
+end
+
+# Preserve the original capacity when the caller intends to refill it.
+proc btree_clear_reuse<K,V> in tree:BTreeMap<K,V> ok tree err tree
+  locals iter:BTreeIntoIter<K,V>
+  call btree_into_iter<K,V> tree iter else retained
+drain:
+  call tree_into_drain<K,V> iter -> reuse reuse
+reuse:
+  call btree_into_reuse_empty<K,V> iter tree -> done drain
+done:
+  return ok
+retained:
+  return err
+end
+
+# Disposal follows the same ascending order as repeated next. The resource
+# declaration requires clients to choose this operation or empty-only release.
+proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -
+  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
+  call tree_into_drain<K,V> iter else remaining
   call btree_into_release_empty<K,V> iter -> done remaining
 remaining:
   unpack iter nodes entries path root split front back
