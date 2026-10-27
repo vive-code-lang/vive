@@ -13,8 +13,8 @@ import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
 import Vive.Values.CursorBounds
-import Vive.Values.CursorVacancy
-import Vive.Values.CursorClose
+import Vive.Values.Optimize.Compaction.Close
+import Vive.Values.Optimize.Compaction.Vacancy
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth

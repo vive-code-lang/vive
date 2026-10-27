@@ -10,7 +10,14 @@ text = true
 [[lean_lib]]
 name = "Vive"
 # Build the optimizer reference proofs with the full library.
-roots = ["Vive", "Vive.Values.CursorReference", "Vive.Values.WindowReference", "Vive.Values.RemainingBounds"]
+roots = [
+  "Vive",
+  "Vive.Values.CursorReference",
+  "Vive.Values.WindowReference",
+  "Vive.Values.RemainingBounds",
+  "Vive.Values.CursorClose",
+  "Vive.Values.CursorVacancy",
+]
 needs = ["structuralKeys"]
 
 # C generators for the kernel, scanner, pipeline and host benchmark suites.
