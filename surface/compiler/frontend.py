@@ -409,6 +409,8 @@ class Checked:
                     self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
             fn.result = self.named_type(fn.result, fn.token).name
+            if isinstance(fn.result, OutcomeType) and fn.result.payloads(fn.name) is not None:
+                fail('S_DUPLICATE', f'{fn.name} also names an alternative of {fn.result}; rename the helper', fn.token)
             for _, kind in fn.params:
                 fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
         for fn in self.functions.values():

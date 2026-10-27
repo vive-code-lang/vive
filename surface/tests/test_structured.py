@@ -18,6 +18,19 @@ class StructuredContracts(unittest.TestCase):
         self.assertEqual(caught.exception.code, code)
         self.assertGreater(caught.exception.token.column, 0)
 
+    def test_helper_cannot_name_its_own_result_alternative(self):
+        # Before the fix, a returned Count(0) constructed tag1, while storing the
+        # same expression before returning called the helper and produced tag0.
+        source = 'sum Reply {Empty,Count(N)} Count(n:N)->Reply{if n==0{return Empty();}return Count(n);}'
+        for body in ('pub a()->Reply{return Count(0);}',
+                     'pub b()->Reply{r:=Count(0);return r;}',
+                     'pub c()->Reply{r:Reply:=Count(0);return r;}'):
+            with self.subTest(body=body):
+                self.rejected(source + body, 'S_DUPLICATE')
+        self.rejected(SUMS + 'Ready()->S{return One(1);} pub f()->S{return Ready();}', 'S_DUPLICATE')
+        self.rejected('Ok(n:N)->Result[N,E]{return Err(20);} pub f()->Result[N,E]{return Ok(0);}', 'S_DUPLICATE')
+        self.rejected('Err(n:E)->Result[N,E]{return Ok(0);} pub f()->Result[N,E]{return Err(20);}', 'S_DUPLICATE')
+
     def test_declarations_and_payload_limits(self):
         for decl, code in [
             ('sum S {}', 'S_UNSUPPORTED'),
