@@ -13,7 +13,7 @@ from bsf.annexb_build import SAN
 from upstream.avclient import client_link
 
 
-def fixture(product, work, sanitize):
+def fixture(product, work, sanitize, extra_object=None):
     work.mkdir(parents=True)
     filename, objname = "src/libavcodec/mjpegdec.c", "libavcodec/mjpegdec.o"
     # Preserve the original object and its exact configured compile command.
@@ -32,6 +32,8 @@ def fixture(product, work, sanitize):
     link[link.index("ffprobe_g")] = str(exe)
     link[1:1] = [*(SAN if sanitize else ()), "-I.","-Isrc",str(HERE/"restart_client.c")]
     link.insert(link.index("-lavcodec"), str(obj))
+    if extra_object:
+        link.insert(link.index("-lavcodec"), str(extra_object))
     subprocess.run(link,cwd=product,check=True)
     return exe
 
