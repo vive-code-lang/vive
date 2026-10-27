@@ -1,0 +1,57 @@
+module nested;
+domain Flow = 0..4;
+domain Value = 0..63;
+domain Small = 0..3;
+domain Op = 0..63;
+domain Close = 0..63;
+domain Open = 0..63;
+domain Done = 0..0;
+resource Lease using finish;
+open_outer() -> Result[Lease,Open];
+open_inner() -> Result[Lease,Open];
+read(edit owner:Lease) -> Result[Value,Op];
+finish(take owner:Lease) -> Result[Done,Close];
+sum Report {
+    Clean(Value), Work(Op), OuterFailed(Close), InnerFailed(Close),
+    WorkOuter(Op,Close), WorkInner(Op,Close), Closers(Close,Close), All(Op,Close,Close),
+    OpenOuter(Open), OpenInner(Open), OpenAndCleanup(Open,Close)
+}
+
+combine(work:Result[Value,Op], outer:Result[Done,Close], inner:Result[Done,Close]) -> Report {
+    match work {
+        Ok(value) => { match outer {
+            Ok(_) => { match inner { Ok(_) => { return Clean(value); } Err(b) => { return InnerFailed(b); } } }
+            Err(a) => { match inner { Ok(_) => { return OuterFailed(a); } Err(b) => { return Closers(a,b); } } }
+        } }
+        Err(error) => { match outer {
+            Ok(_) => { match inner { Ok(_) => { return Work(error); } Err(b) => { return WorkInner(error,b); } } }
+            Err(a) => { match inner { Ok(_) => { return WorkOuter(error,a); } Err(b) => { return All(error,a,b); } } }
+        } }
+    }
+}
+inspect(edit owner:Lease, value:Value) -> Result[Value,Op] {
+    checked := Small(value);
+    return read(owner);
+}
+pub run(flow:Flow, value:Value) -> Report {
+    match open_outer() {
+        Err(e) => { return OpenOuter(e); }
+        Ok(a) => {
+            report:Report := Clean(0);
+            match open_inner() {
+                Err(e) => { match finish(a) {
+                    Ok(_) => { report = OpenInner(e); }
+                    Err(c) => { report = OpenAndCleanup(e,c); }
+                } }
+                Ok(b) => {
+                    work := read(a);
+                    inner := finish(b);
+                    outer := finish(a);
+                    report = combine(work,outer,inner);
+                }
+            }
+            checked := Small(value);
+            return report;
+        }
+    }
+}

@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "status": "later-holdout-frozen-before-continuation-fix",
+  "cases": [
+    {
+      "id": "ordinary-0-distinct",
+      "inputs": [
+        0,
+        2
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "ok": null
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "ok": 0
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:5",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "join-after-two-closes",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "ok": null
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "ok": 0
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          "open:outer:ok",
+          "open:inner:ok",
+          "read:outer:ok:5",
+          "close:inner:ok:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "join-open-and-close-errors",
+      "inputs": [
+        0,
+        2
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "err": 9
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "err": 11
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          10,
+          9,
+          11,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:err:9",
+          "close:outer:err:11"
+        ],
+        "finalizations": [
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "join-after-open-and-close-errors",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "err": 9
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "err": 11
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          "open:outer:ok",
+          "open:inner:err:9",
+          "close:outer:err:11"
+        ],
+        "finalizations": [
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "join-open-error-zero",
+      "inputs": [
+        0,
+        2
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "err": 0
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "ok": 0
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "returned",
+        "words": [
+          9,
+          0,
+          0,
+          0
+        ],
+        "events": [
+          "open:outer:ok",
+          "open:inner:err:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "join-after-open-error-zero",
+      "inputs": [
+        0,
+        5
+      ],
+      "provider": {
+        "open_outer": {
+          "ok": null
+        },
+        "open_inner": {
+          "err": 0
+        },
+        "read": {
+          "ok": null
+        },
+        "close_outer": {
+          "ok": 0
+        },
+        "close_inner": {
+          "ok": 0
+        },
+        "bytes": [
+          5,
+          9
+        ]
+      },
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "events": [
+          "open:outer:ok",
+          "open:inner:err:0",
+          "close:outer:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}
