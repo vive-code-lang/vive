@@ -121,15 +121,12 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     labels := labels
     body := body }
 
-/-- Key operations are source derivation requests. Runtime code uses only
-    ordinary checked calls, scalar operations, storage access and record moves. -/
-def lowerKeys (p : Checked) (entry : String) : Result Checked := do
+/-- Specialize the entry's reachable instances and derive ordinary checked
+    key procedures. A reference caller can keep executable source bodies. -/
+def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
   let root ← procedure p entry
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
   let all ← instances p entry
-  let stem := freshPrefix entry
-  let instanceName := fun (i : ProcInstance) =>
-    if i == ⟨entry, []⟩ then entry else stem ++ "proc_" ++ toString (all.idxOf i)
   let mut requests := []
   for at_ in all do
     let proc ← procedure p at_.name
@@ -147,6 +144,10 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
           requests ← request p requests (.ofRef relation) t
         | _ => pure ()
+  if keepConcrete && requests.isEmpty && all.all (·.types.isEmpty) then return p
+  let stem := freshPrefix entry
+  let instanceName := fun (i : ProcInstance) =>
+    if i == ⟨entry, []⟩ then entry else stem ++ "proc_" ++ toString (all.idxOf i)
   let types := (requests.map Prod.snd).eraseDups
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← all.mapM (clone p all · instanceName keyName)
