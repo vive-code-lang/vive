@@ -96,3 +96,5 @@ this frontend slice. Rebuild generated spec HTML from Markdown, check the reader
 in a browser, and avoid rebuilding the atlas during browser checks.
 
 Cold policy-helper measurement: 368 tokens versus direct 329 (11.9% more), recorded at `0fde782`. Continue the independent held-cursor transition contract under `surface/tests/transitions/`; no transition source lowering is claimed.
+
+Held-cursor boundary replay now passes both compilers: six query contracts, five source refusals, 18 reference/54 native cases and five mutation controls. See `docs/spec/results/surface-held-cursor-boundary.json`. This is generated begin/abort only; full cursor transitions remain pending. Next harden parameter evidence joins (coordinate the active shared checker), then freeze single-owner transfer cases before implementing resource-valued outcomes.

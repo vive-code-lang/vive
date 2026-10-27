@@ -37,3 +37,23 @@ remote rollback success, actual database execution or cancellation safety.
 Source and oracle are frozen before this replay. Later mutations must be
 identified separately. Keep the original owner-policy and broader RP/SSH cases;
 this concrete example does not replace the general resource plan.
+
+## Replay and limits
+
+```sh
+python3 surface/tests/transitions/held-cursor/replay.py --lake /path/to/lake \
+  --cc clang --artifacts /tmp/vive-held-boundary --report /tmp/vive-held-boundary.json
+```
+
+Both Clang and GCC pass 18 reference and 54 native observations, the six queried
+contracts, five refused Surface mappings and two native authority refusals.
+Three corrupted query records are detected. Two deliberately modified, admitted
+Core libraries skip the provider abort or change the transaction identity; the
+independent observer rejects both. These mutations occur only in temporary
+copies. The original Core library and Surface source remain unchanged.
+
+Core's existing `HeldCursor.lean` theorem was also checked separately. Its
+conditional trace model requires release of the particular holder before the
+original transaction commits; its reported axioms are `propext`,
+`Classical.choice` and `Quot.sound`. This is distinct from the separate
+`proofs/lean/` Turing-model audit and does not prove this Surface/native bridge.

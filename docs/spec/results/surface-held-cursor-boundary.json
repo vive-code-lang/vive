@@ -1,0 +1,3003 @@
+{
+  "status": "passed",
+  "freeze_commit": "8e1189c",
+  "replay_implementation_commit": "bb1625f5bac105637a632fab86406806ace54a53",
+  "core_tools_built_from": "f3ca1a5",
+  "provider_introduction": "47aeb673",
+  "generated_from_surface": true,
+  "generated_cursor_transitions": false,
+  "reference_per_compiler": 18,
+  "native_per_compiler": 54,
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "8e1189c",
+      "generated_from_surface": true,
+      "generated_cursor_transitions": false,
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "begin-and-abort",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "abort-refusal-consumes",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "begin-refusal-no-finalizer",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "checked-body-success",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "body-trap-aborts",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "body-trap-discards-abort-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "invalid-flow-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "invalid-key-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              16
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "zero-transaction-id",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "begin-and-abort",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "abort-refusal-consumes",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "begin-refusal-no-finalizer",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "checked-body-success",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "body-trap-aborts",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "body-trap-discards-abort-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "invalid-flow-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "invalid-key-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              16
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "zero-transaction-id",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-O0": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "inline-O2": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "inline-sanitized": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-O0": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-O2": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-sanitized": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "rejections": [
+        {
+          "id": "close-is-not-terminal",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "close_cursor: requires exactly one unborrowed LiveCursor formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "close-does-not-retain-live",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "close_cursor: requires exactly one unborrowed LiveCursor formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "release-still-returns-transaction",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "release_cursor: requires exactly one unborrowed HeldCursor formal",
+            "line": 1,
+            "column": 98
+          }
+        },
+        {
+          "id": "commit-refusal-retains",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "commit_txn: owner occupancy does not match take",
+            "line": 1,
+            "column": 95
+          }
+        },
+        {
+          "id": "open-is-a-transfer",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "open_cursor: requires exactly one unborrowed Transaction formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "inline-ungranted",
+          "stdout_empty": true
+        },
+        {
+          "id": "shared-ungranted",
+          "stdout_empty": true
+        }
+      ],
+      "controls": [
+        {
+          "id": "close-error-loses-holder",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "release-error-loses-transaction",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "commit-refusal-consumes",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "skip-provider-abort",
+          "kind": "admitted-native-mutation",
+          "detected": true,
+          "observer_exit": 3
+        },
+        {
+          "id": "replace-transaction-id",
+          "kind": "admitted-native-mutation",
+          "detected": true,
+          "observer_exit": 4
+        }
+      ],
+      "git_base": "8e1189c91d91d95359256842bf328f879793870e",
+      "compiler": "clang version 18.1.8",
+      "interface": {
+        "procedures": [
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "begin_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "key",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "txn",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "open_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "LiveCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "live",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "close_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "LiveCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "live",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "outcome",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "HeldCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "held",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": false,
+                "name": "why",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "release_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "HeldCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "held",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "commit_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "abort_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              }
+            ]
+          }
+        ],
+        "nominals": [
+          {
+            "resource": true,
+            "params": [],
+            "name": "Transaction",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          },
+          {
+            "resource": true,
+            "params": [],
+            "name": "LiveCursor",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          },
+          {
+            "resource": true,
+            "params": [],
+            "name": "HeldCursor",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          }
+        ]
+      },
+      "case_count": 9,
+      "limitations": [
+        "Generated Surface begin/abort only; cursor transitions and owned outcomes are still unsupported.",
+        "Query facts describe typed occupancy/privacy, not runtime instance identity or foreign behavior.",
+        "Native provider is an instrumented synchronous model, not a database/OS transaction implementation.",
+        "Modeled Surface traps only. Core/native faults, cancellation and remote rollback remain outside this gate."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "8e1189c",
+      "generated_from_surface": true,
+      "generated_cursor_transitions": false,
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "begin-and-abort",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "abort-refusal-consumes",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "begin-refusal-no-finalizer",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "checked-body-success",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "body-trap-aborts",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "body-trap-discards-abort-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "invalid-flow-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "invalid-key-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              16
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "zero-transaction-id",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "begin-and-abort",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "abort-refusal-consumes",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "begin-refusal-no-finalizer",
+          "observed": {
+            "words": [
+              1,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "checked-body-success",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "body-trap-aborts",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "body-trap-discards-abort-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              1,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "invalid-flow-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "invalid-key-no-begin",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              0,
+              16
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "zero-transaction-id",
+          "observed": {
+            "words": [
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-O0": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "inline-O2": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "inline-sanitized": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-O0": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-O2": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ],
+        "shared-sanitized": [
+          {
+            "id": "begin-and-abort",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "abort-refusal-consumes",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "begin-refusal-no-finalizer",
+            "observed": {
+              "status": "returned",
+              "words": [
+                1,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "checked-body-success",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  2
+                ],
+                [
+                  "abort",
+                  2
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-aborts",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "body-trap-discards-abort-error",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": [
+                [
+                  "begin",
+                  5
+                ],
+                [
+                  "abort",
+                  5
+                ]
+              ]
+            }
+          },
+          {
+            "id": "invalid-flow-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "invalid-key-no-begin",
+            "observed": {
+              "status": "trap",
+              "words": [],
+              "events": []
+            }
+          },
+          {
+            "id": "zero-transaction-id",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                0
+              ],
+              "events": [
+                [
+                  "begin",
+                  0
+                ],
+                [
+                  "abort",
+                  0
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "rejections": [
+        {
+          "id": "close-is-not-terminal",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "close_cursor: requires exactly one unborrowed LiveCursor formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "close-does-not-retain-live",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "close_cursor: requires exactly one unborrowed LiveCursor formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "release-still-returns-transaction",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "release_cursor: requires exactly one unborrowed HeldCursor formal",
+            "line": 1,
+            "column": 98
+          }
+        },
+        {
+          "id": "commit-refusal-retains",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "commit_txn: owner occupancy does not match take",
+            "line": 1,
+            "column": 95
+          }
+        },
+        {
+          "id": "open-is-a-transfer",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "open_cursor: requires exactly one unborrowed Transaction formal",
+            "line": 1,
+            "column": 96
+          }
+        },
+        {
+          "id": "inline-ungranted",
+          "stdout_empty": true
+        },
+        {
+          "id": "shared-ungranted",
+          "stdout_empty": true
+        }
+      ],
+      "controls": [
+        {
+          "id": "close-error-loses-holder",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "release-error-loses-transaction",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "commit-refusal-consumes",
+          "kind": "query-data-mutation",
+          "detected": true
+        },
+        {
+          "id": "skip-provider-abort",
+          "kind": "admitted-native-mutation",
+          "detected": true,
+          "observer_exit": 3
+        },
+        {
+          "id": "replace-transaction-id",
+          "kind": "admitted-native-mutation",
+          "detected": true,
+          "observer_exit": 4
+        }
+      ],
+      "git_base": "8e1189c91d91d95359256842bf328f879793870e",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "interface": {
+        "procedures": [
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "begin_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "key",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "txn",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "open_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "LiveCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "live",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "close_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "LiveCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "live",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "outcome",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "HeldCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "held",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": false,
+                "name": "why",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "release_cursor",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "HeldCursor",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "held",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": true,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "commit_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": true,
+                "entry": true
+              },
+              {
+                "ty": {
+                  "kind": "word"
+                },
+                "ok": true,
+                "name": "receipt",
+                "loanFrom": null,
+                "err": false,
+                "entry": false
+              }
+            ]
+          },
+          {
+            "params": [],
+            "orderParams": [],
+            "name": "abort_txn",
+            "keyParams": [],
+            "formals": [
+              {
+                "ty": {
+                  "name": "Transaction",
+                  "kind": "nominal",
+                  "arguments": []
+                },
+                "ok": false,
+                "name": "txn",
+                "loanFrom": null,
+                "err": false,
+                "entry": true
+              }
+            ]
+          }
+        ],
+        "nominals": [
+          {
+            "resource": true,
+            "params": [],
+            "name": "Transaction",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          },
+          {
+            "resource": true,
+            "params": [],
+            "name": "LiveCursor",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          },
+          {
+            "resource": true,
+            "params": [],
+            "name": "HeldCursor",
+            "hostOwned": false,
+            "fields": [],
+            "constructible": false,
+            "anchor": null
+          }
+        ]
+      },
+      "case_count": 9,
+      "limitations": [
+        "Generated Surface begin/abort only; cursor transitions and owned outcomes are still unsupported.",
+        "Query facts describe typed occupancy/privacy, not runtime instance identity or foreign behavior.",
+        "Native provider is an instrumented synchronous model, not a database/OS transaction implementation.",
+        "Modeled Surface traps only. Core/native faults, cancellation and remote rollback remain outside this gate."
+      ]
+    }
+  },
+  "conditional_trace_model": {
+    "source": "core/design/protocol-obligations/regolith/HeldCursor.lean",
+    "status": "checked",
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "limit": "Conditional library protocol model; no Surface/native correspondence theorem"
+  },
+  "harness_corrections": [
+    "Separate mutation binary files from source directories.",
+    "Use valid three-operand Core add syntax in the identity mutation. Neither correction changes source contracts or expected behavior."
+  ],
+  "limitations": [
+    "Generated begin/abort boundary only; full cursor transitions and resource-valued outcomes remain pending.",
+    "Instrumented synchronous native provider, not actual Regolith or remote rollback.",
+    "Original transaction identity is observed independently; declaration-query occupancy alone does not prove it.",
+    "No Core/native fault or cancellation cleanup; finite cases do not establish general correctness."
+  ]
+}
