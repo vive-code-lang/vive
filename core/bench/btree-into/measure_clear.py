@@ -1,6 +1,7 @@
 """Compare repeated clear/refill of ordered maps and sets with stock Rust."""
 import argparse
 from functools import cache
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,8 @@ import sys
 from check import CORE, HERE, MASK, keys
 
 sys.path.insert(0, str(CORE))
-from bench.algorithms.measure import CLOCK, SIZES, invoke, measure, run
+from bench.algorithms.measure import CLOCK, SIZES, invoke, run
+from sample_clear import LAYOUTS, measure
 
 KINDS = ('map_clear','set_clear')
 MODES = (*range(6), *range(8,14), *range(16,22))
@@ -39,7 +41,9 @@ def build(out):
         for arm,symbol,obj in [('vive','vive_'+kind,kind+'.o'),('rust','run_'+kind,'stock.a')]:
             driver=out/(kind+'-'+arm+'-driver.o')
             run(cc,*cflags,'-DKERNEL='+symbol,'-c',CLOCK/'driver.c','-o',driver)
-            run(cc,driver,out/obj,'-pthread','-lm','-ldl','-o',out/(kind+'-'+arm))
+            for layout, objects in zip(LAYOUTS, ((driver, out/obj), (out/obj, driver)), strict=True):
+                run(cc, '-Wl,-u,'+symbol, *objects, '-pthread', '-lm', '-ldl',
+                    '-o', out/f'{kind}-{arm}-{layout}')
     return dict(source=run('git','-C',CORE,'rev-parse','HEAD').stdout.strip(),
                 cc=run(cc,'--version').stdout.splitlines()[0],rustc=run(rust,'--version','--verbose').stdout,
                 cflags=cflags,rustflags=rflags)
@@ -49,7 +53,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--cpu',type=int)
-    parser.add_argument('--target-ms',type=int,default=200)
+    parser.add_argument('--target-ms',type=int,default=175)
     args=parser.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     environment=build(out)
     cohorts=[(k,m) for k in KINDS for m in MODES]
@@ -60,10 +64,11 @@ def main():
                                       kind+'_run',str(n),str(mode),'--fuel','9000000').stdout)
                 assert result=={'status':'ok','result':digest(kind,n,mode)}
             for arm in ('vive','rust'):
-                invoke(out,kind,n,mode,arm,oracle=digest)
+                for layout in LAYOUTS:
+                    invoke(out, kind, n, mode, arm+'-'+layout, oracle=digest)
     if args.cpu is not None:
-        environment.update(cpu=args.cpu,blocks=24,target_ms=args.target_ms)
-        measure(out,args.cpu,cohorts,digest,repeats=1,apps=('vive','rust'),target_ms=args.target_ms)
+        environment.update(cpu=args.cpu,blocks=8,target_ms=args.target_ms)
+        measure(out, args.cpu, list(product(KINDS, SIZES, range(6), LAYOUTS)), digest, args.target_ms)
     (out/'environment.json').write_text(json.dumps(environment,indent=2)+'\n')
     print('Verified 180 native/Rust clear, reuse and fresh lifecycles, 108 Reference')
 
