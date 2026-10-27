@@ -31,7 +31,9 @@ inspect:
 maybe_update:
   eq op 3 -> mutation maybe_delete
 maybe_delete:
-  eq op 4 -> mutation not_mutation
+  eq op 4 -> mutation maybe_batch
+maybe_batch:
+  eq op 6 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:

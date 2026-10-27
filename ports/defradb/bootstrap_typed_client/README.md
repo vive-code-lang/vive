@@ -4,15 +4,16 @@ This native program holds a two-row typed collection while it reads standard inp
 
 ## Version 1
 
-Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1, an opcode and a local row handle (0 or 1). The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
+Each request starts with an unsigned one-byte body length (0–255). Its body starts with version 1 and an opcode. The next byte selects a local row handle (0 or 1), a query start handle or a batch member count. The four document slots are numbered 0–3. Integer and other field encodings are specified by the [typed-field input library](../bootstrap_typed_input/README.md).
 
-| Opcode | Remaining bytes after the row handle | Effect |
+| Opcode | Remaining bytes after the third byte | Effect |
 | --- | --- | --- |
 | 1 | Zero or more entries | Insert a whole document at an empty handle |
 | 2 | One slot byte | Get the field at that slot |
 | 3 | Zero or more entries | Replace a whole document at an existing handle |
 | 4 | Empty | Delete an existing row |
 | 5 | Query specification below | Read matching local handles and one projected field |
+| 6 | Length-prefixed write bodies | Apply the counted writes atomically |
 
 An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
 
@@ -35,6 +36,14 @@ The reply body begins with a two-byte big-endian reason. Successful writes and d
 
 The client consumes the complete length-delimited body before executing it. A malformed record earns one response and the next record can proceed. EOF partway through a record emits reason 1 and closes the session without applying that record. Each no-argument process starts empty.
 
+## Atomic writes
+
+A batch body starts with `01 06 count`. Each member begins with a one-byte length followed by one complete version-1 insert, update or delete body, including its version, opcode and row handle. A batch contains at least one write. The outer 255-byte body limit fits at most 63 minimal members. All bytes must belong to the declared members.
+
+Writes run in order, so an update can refer to a row inserted earlier in the batch. A refused member returns its ordinary reason and leaves both live rows unchanged. A bad length, a count mismatch or trailing bytes returns reason 1. A failed allocation returns reason 3. Reads and further batches are not valid members.
+
+Run the [batch example](batch-example.py) with the executable built below. It seeds two rows, attempts an update followed by an occupied insert, checks that both previous values survived, then commits a retry and reads the result from a fresh process.
+
 ## Run
 
 Use a built private Core `829cadc5` checkout on x86-64 Linux. The ordinary native C exporter checks the complete session. Only `stdio.vive` receives its foreign-call trust flag.
@@ -49,7 +58,7 @@ The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é�
 
 ## Reopen the collection
 
-Pass `--journal PATH` to reopen accepted inserts, updates and deletes across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
+Pass `--journal PATH` to reopen accepted inserts, updates, deletes and batches across processes. Without arguments the executable keeps its transient session behavior. A writer holds an exclusive nonblocking inode lock until it exits. A fresh reader first applies every complete stored request through the same checked collection code and only then reads standard input.
 
 ```sh
 dir=$(mktemp -d)
@@ -59,7 +68,7 @@ python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("0401020002"))' |
   /tmp/typed-client-build/typed-client --journal "$dir/typed" | od -An -tx1
 ```
 
-These separate processes return `02 00 00` and `05 00 00 03 c3 a9`. The write response is sent after the command’s record has been written and data-synced. GETs and refused commands append nothing. A complete mutation can survive an interrupted acknowledgement.
+These separate processes return `02 00 00` and `05 00 00 03 c3 a9`. The write response is sent after the command’s record has been written and data-synced. An accepted batch appends its original body as one fixed record and is data-synced before its reply. On reopening, the same checked batch procedure applies the record. An older client that does not implement opcode 6 rejects a journal containing a batch. GETs and refused commands append nothing. A complete mutation can survive an interrupted acknowledgement.
 
 The local file begins with the 21 ASCII bytes `VIVE-TYPED-JOURNAL 1\n`, where `\n` is one newline. Each record occupies 256 bytes. Its first byte gives the v1 request body length. The original body follows it, and all remaining bytes must be zero. At most 4,096 complete mutation records fit. A short final suffix is truncated only after all preceding records pass structural and checked replay. Invalid padding, an unsupported command or kind, a stored GET, a refused mutation, or an oversized file prevents startup and preserves the file. The word client uses a separate header and record encoding.
 

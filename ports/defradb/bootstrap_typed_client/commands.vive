@@ -91,6 +91,120 @@ finish:
   return ok
 end
 
+# A batch member uses the same write checks and reason codes as a single write.
+private proc mutate in collection:TypedCollection op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
+  locals n:word
+  lt row 2 else missing
+  eq op 1 -> write check_update
+check_update:
+  eq op 3 -> write check_delete
+check_delete:
+  eq op 4 else bad_opcode
+  bytes.len n body
+  eq n 3 else malformed
+  call typed_collection_delete collection row else missing
+  set code 0
+  return ok
+write:
+  call write_document collection op row body scratch code ?
+  return ok
+malformed:
+  set code 1
+  return ok
+bad_opcode:
+  set code 6
+  return ok
+missing:
+  set code 7
+  return ok
+end
+
+private proc batch_member in staged:TypedCollection body:bytes scratch:mutbytes code?:word ok = code err =
+  locals n:word version:word op:word row:word
+  bytes.len n body
+  le 3 n else malformed
+  bytes.load version body 0 else malformed
+  eq version 1 else bad_version
+  bytes.load op body 1 else malformed
+  bytes.load row body 2 else malformed
+  call mutate staged op row body scratch code ?
+  return ok
+malformed:
+  set code 1
+  return ok
+bad_version:
+  set code 5
+  return ok
+end
+
+# Own both rows independently before applying any member. A refused copy
+# releases all staged fields without changing the live collection.
+private proc copy_collection in source:ref<TypedCollection> scratch:mutbytes staged?:TypedCollection ok = staged err =
+  locals start:word handle:word doc:ref<TypedDocument>
+  call typed_collection_new staged else failed
+  set start 0
+next:
+  call typed_collection_next source start handle doc -> copy done
+copy:
+  call typed_collection_insert staged handle doc scratch else refused
+  drop doc
+  add start handle 1
+  drop handle
+  jump next
+done:
+  return ok
+refused:
+  drop doc
+  drop staged
+failed:
+  return err
+end
+
+private proc apply_batch in collection:TypedCollection body:bytes count:word scratch:mutbytes code?:word ok = code err =
+  locals staged:TypedCollection view:ref<TypedCollection> at:word size:word width:word remaining:word
+  lt 0 count else malformed
+  ref.local view collection
+  call copy_collection view scratch staged -> ready unavailable
+unavailable:
+  drop view
+  set code 3
+  return ok
+ready:
+  drop view
+  bytes.len size body
+  set at 3
+next:
+  eq count 0 -> complete member
+member:
+  bytes.load width body at else bad_frame
+  add at at 1
+  sub remaining size at
+  le width remaining else bad_frame
+  call batch_member staged body[at,width] scratch code else failed
+  eq code 0 else reject
+  drop code
+  add at at width
+  sub count count 1
+  jump next
+complete:
+  eq at size else bad_frame
+  drop collection
+  move staged collection
+  set code 0
+  return ok
+bad_frame:
+  set code 1
+reject:
+  drop staged
+  return ok
+failed:
+  drop staged
+  return err
+malformed:
+  set code 1
+  return ok
+end
+
 private proc get_value in collection:ref<TypedCollection> row:word slot:word out:mutbytes code?:word size?:word ok = code size err =
   locals doc:ref<TypedDocument> field:ref<Field>
   call typed_collection_get collection row doc else missing_row
@@ -118,42 +232,36 @@ end
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
 proc apply_command in collection:TypedCollection body:bytes scratch:mutbytes out:mutbytes size?:word ok = size err =
-  locals version:word op:word row:word slot:word n:word code:word view:ref<TypedCollection>
+  locals version:word op:word selector:word slot:word n:word code:word view:ref<TypedCollection>
   bytes.len n body
   le 3 n else malformed
   bytes.load version body 0 else malformed
   eq version 1 else version_error
   bytes.load op body 1 else malformed
-  bytes.load row body 2 else malformed
-  eq op 5 -> query check_row
-check_row:
-  lt row 2 else missing_row
-  eq op 1 -> write look
-look:
-  eq op 2 -> get update
-update:
-  eq op 3 -> write remove
-remove:
-  eq op 4 else opcode_error
-  eq n 3 else malformed
-  call typed_collection_delete collection row -> deleted missing_row
-deleted:
-  set code 0
+  bytes.load selector body 2 else malformed
+  eq op 5 -> query check_batch
+check_batch:
+  eq op 6 -> batch check_get
+check_get:
+  eq op 2 -> get write
+batch:
+  call apply_batch collection body selector scratch code else failed
   jump status_only
 query:
   ref.local view collection
-  call apply_query view body row out code size else drop_view
+  call apply_query view body selector out code size else drop_view
   drop view
   jump reply
 write:
-  call write_document collection op row body scratch code else failed
+  call mutate collection op selector body scratch code else failed
   jump status_only
 get:
+  lt selector 2 else missing_row
   eq n 4 else malformed
   bytes.load slot body 3 else malformed
   lt slot 4 else missing_field
   ref.local view collection
-  call get_value view row slot out code size else drop_view
+  call get_value view selector slot out code size else drop_view
   drop view
   jump reply
 drop_view:
@@ -164,9 +272,6 @@ malformed:
   jump status_only
 version_error:
   set code 5
-  jump status_only
-opcode_error:
-  set code 6
   jump status_only
 missing_row:
   set code 7
