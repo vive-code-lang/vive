@@ -278,23 +278,23 @@
     "base_commit": "7088d5c",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/resources/exit-policy*",
+      "surface/compiler/core-interface adapter (next)",
+      "surface/tests/interfaces/",
       "surface/tests/resources/interface-facts.json",
-      "surface/tests/test_resource_exit_policy.py",
       "Surface resource and checkpoint documentation"
     ],
-    "step": "Opaque resource exit controls verified; prepare checked interface consumption",
+    "step": "Independent query fixtures frozen; awaiting Core-owned callable interface",
     "verified_this_checkpoint": [
       "13 frozen cases passed checked Core reference execution per compiler",
-      "Clang and GCC each passed39native observations atO0/O2/ASan+UBSan",
+      "Clang and GCC each passed 39 native observations at O0/O2/ASan+UBSan",
       "Six custody/privacy and three host/reference rejections pass; six admitted mutants detected per compiler",
       "70 Surface unit groups pass",
-      "Core tools rebuilt after7088d5c; full exit-control matrices repeated",
-      "Paired draft.14 path/manifest check passes; named outcomes await f89 draft.15"
+      "Core tools rebuilt after 7088d5c; full exit-control matrices repeated",
+      "Paired draft.15/contract14 integrated at cdaed43; 16 Chromium reader cases pass; rebuilt atlas has188pages/32326local links",
+      "Separate module/privacy/loan fixture admits9procedures; abandoned-ticket fixture rejects. Query execution not yet run."
     ],
     "remaining": [
       "Consume the Core-owned checked interface query when published, preserving visibility and exit occupancy",
-      "Fetch coordinated draft.15 structured-outcome pair; rebuild and verify reader",
       "Implement the admitted Surface resource connector with independent full-flow tests"
     ],
     "resume_commands": [
@@ -587,5 +587,17 @@
     "admitted_mutations_detected": 6,
     "custody_privacy_rejections": 6,
     "host_reference_rejections": 3
+  },
+  "resource_query": {
+    "status": "independent-fixtures-frozen-query-adapter-pending",
+    "facts": "surface/tests/interfaces/facts.json",
+    "source": "surface/tests/interfaces/client.vive",
+    "invalid_source": "surface/tests/interfaces/invalid.vive",
+    "declared_procedures": 9,
+    "expected_visible_procedures": 7,
+    "query_owner": "Core team",
+    "source_admission": "positive admitted; invalid ticket lifetime rejected",
+    "query_executed": false,
+    "generated_surface_resources": false
   }
 }
