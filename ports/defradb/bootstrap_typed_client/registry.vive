@@ -32,7 +32,21 @@ invalid:
   fault
 end
 
-# The original v1 collection is always available as scope zero.
+private proc drop_collection in registry:TypedRegistry scope:word code?:word ok = code err =
+  locals entries:slots<CollectionEntry> entry:CollectionEntry
+  unpack registry entries
+  slots.take entries scope entry else missing
+  drop entry
+  set code 0
+  jump finish
+missing:
+  set code 15
+finish:
+  pack registry entries
+  return ok
+end
+
+# A fresh registry starts with the original v1 collection in scope zero.
 proc typed_registry_new in registry?:TypedRegistry ok registry err -
   locals entries:slots<CollectionEntry> zero:word code:word
   slots.init entries 2 else failed
@@ -100,7 +114,9 @@ proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mu
   bytes.load version body 0 else implicit
   eq version 1 else implicit
   bytes.load op body 1 else implicit
-  eq op 9 -> create check_scoped
+  eq op 9 -> lifecycle check_drop
+check_drop:
+  eq op 11 -> lifecycle check_scoped
 check_scoped:
   eq op 10 -> scoped implicit
 implicit:
@@ -112,15 +128,20 @@ scoped:
   sub inner n 3
   call apply_to registry scope body[3,inner] scratch out size effective ?
   return ok
-create:
+lifecycle:
   eq n 3 else malformed
   bytes.load scope body 2 ?
+  eq op 9 -> create remove
+create:
   call create_collection registry scope code ?
+  jump reply
+remove:
+  call drop_collection registry scope code ?
   jump reply
 malformed:
   set code 1
 reply:
   call status_reply out code size ?
-  set effective 9
+  set effective op
   return ok
 end

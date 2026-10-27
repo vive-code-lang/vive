@@ -18,6 +18,7 @@ Each request starts with an unsigned one-byte body length (0–255). Its body st
 | 8 | Four slot/kind pairs | Declare the scalar schema before any accepted write |
 | 9 | Empty | Create an empty collection at the third-byte scope |
 | 10 | One complete v1 schema, data or query body | Run the body in the third-byte scope |
+| 11 | Empty | Drop the collection at the third-byte scope |
 
 An entry is one slot byte, one unsigned field-frame length byte, and that many field-frame bytes. Empty documents and missing slots are representable. Duplicate slots refuse the entire request. A request and reply each have their own one-byte length prefix.
 
@@ -48,6 +49,10 @@ The client consumes the complete length-delimited body before executing it. A ma
 ## Address a collection
 
 Scope 0 exists at startup and receives ordinary v1 requests. Scope 1 starts absent. `01 09 01` creates it. A duplicate creation, including creation of scope 0, returns reason 16. Each scope has its own declaration and its own local row and field handles.
+
+`01 0b SCOPE` drops that local collection, including its declaration and every resident row and field. Both scope handles follow this rule. After dropping scope 0, an ordinary v1 request reports a missing collection until `01 09 00` recreates it. A repeated drop or out-of-range handle returns reason 15. A fresh collection can declare different kinds. Creation and drop are top-level commands and cannot be included in a collection's write batch.
+
+With a journal, a successful drop appends one complete record before the reply. Replay applies the earlier writes, the drop and any later recreation in order. Prior record bytes remain in the journal. The [drop example](drop-example.py) reopens an empty handle, creates a fresh schema and retrieves an unchanged sibling row.
 
 To address either scope explicitly, send `01 0a SCOPE` followed by the complete inherited request body without an inner length prefix. For example, `01 0a 01 01 02 00 00` gets field 0 of row 0 in scope 1. The outer one-byte length includes all three prefix bytes. The reply uses the same format as the inner command. Missing scopes return reason 15. An inner batch belongs to one scope and only accepts data mutations. It cannot create or select further collections.
 

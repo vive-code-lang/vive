@@ -146,7 +146,9 @@ private proc batch_member in staged:TypedCollection schema:word body:bytes scrat
 check_create:
   eq op 9 -> not_member check_scope
 check_scope:
-  eq op 10 -> not_member check_row
+  eq op 10 -> not_member check_drop
+check_drop:
+  eq op 11 -> not_member check_row
 check_row:
   bytes.load row body 2 else malformed
   call mutate staged schema op row body scratch code ?

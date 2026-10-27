@@ -38,7 +38,9 @@ maybe_patch:
 maybe_schema:
   eq op 8 -> mutation maybe_create
 maybe_create:
-  eq op 9 -> mutation not_mutation
+  eq op 9 -> mutation maybe_drop
+maybe_drop:
+  eq op 11 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
