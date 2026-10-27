@@ -1,4 +1,4 @@
-"""Run complete, paired collection lifecycles on one Linux CPU and sample its SMT sibling."""
+"""Time two or four collection arms on one Linux CPU and sample its SMT sibling."""
 from collections import deque
 import json
 import math
@@ -34,7 +34,10 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
         online.update(range(bounds[0], bounds[-1] + 1))
     sibling, = online - {cpu}
     os.sched_setaffinity(0, {cpu})
-    orders = [tuple(arms[(i+s) % 4] for i in (0, 1, 3, 2)) for _ in range(2) for s in range(4)]
+    width = len(arms)
+    sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
+    orders = [tuple(arms[(i+s) % width] for i in sequence)
+              for _ in range(8 // width) for s in range(width)]
     schedule = [(case, block, order) for case in cases for block, order in enumerate(orders)]
     random.Random(seed).shuffle(schedule)
     (out/f'{name}-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
@@ -47,11 +50,13 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
             exe = out/f'{kind}-{arm.split("-")[0]}-{layout}'
             argv = [str(exe), str(n), str(actual), str(repeats)]
             ticks, before = sibling_busy(sibling), child_cpu()
+            start_utc = time.time_ns()
             start = time.monotonic_ns()
             proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             affinity = sorted(os.sched_getaffinity(proc.pid))
             stdout, stderr = proc.communicate()
             wall = time.monotonic_ns() - start
+            end_utc = time.time_ns()
             utilization = (child_cpu() - before) * 1e9 / wall
             delta = sibling_busy(sibling) - ticks
             assert proc.returncode == 0 and not stderr and affinity == [cpu], (argv, stderr, affinity)
@@ -59,7 +64,8 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
             assert value == (digest(kind, n, mode) * repeats) % 2**64, (argv, value)
             row = dict(case=case, arm=arm, phase=phase, block=block, repeats=repeats, pid=proc.pid,
                        argv=argv, status=proc.returncode, affinity=affinity, stdout=stdout, stderr=stderr,
-                       wall_ns=wall, cpu_wall=utilization, sibling_ticks=delta, elapsed_ns=elapsed)
+                       start_utc_ns=start_utc, end_utc_ns=end_utc, wall_ns=wall,
+                       cpu_wall=utilization, sibling_ticks=delta, elapsed_ns=elapsed)
             print(json.dumps(row), file=log, flush=True)
             return row
 

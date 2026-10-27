@@ -1,0 +1,65 @@
+import ../../std/owned_vector.vive
+
+# Apply the public operations, observe the retained allocation, refill it, then
+# pop the surviving owners. Every payload carries its original index.
+proc suffix in n:word boundary:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> item:owner cap:word pos:word tail:word size:word h:word stop:word success:word
+  add cap n 3
+  buffer.init vec cap else refused
+  set pos 0
+  set success 0
+  set h 7
+fill:
+  lt pos n else shorten
+  xor tail pos 90
+  owner.from item pos tail else drain
+  buffer.put vec item else held
+  add pos pos 1
+  jump fill
+shorten:
+  eq mode 1 -> clear truncate
+truncate:
+  call vector_truncate<owner> vec boundary -> again drain
+again:
+  eq mode 2 -> clear repeated
+repeated:
+  eq mode 3 else observe
+  call vector_truncate<owner> vec boundary -> observe drain
+clear:
+  call vector_clear<owner> vec else drain
+observe:
+  buffer.len size vec
+  mul h h 33
+  add h h size
+  buffer.capacity cap vec
+  mul h h 33
+  add h h cap
+  add stop n 2
+refill:
+  lt pos stop else complete
+  xor tail pos 90
+  owner.from item pos tail else drain
+  buffer.put vec item else held
+  add pos pos 1
+  jump refill
+complete:
+  set success 1
+  jump drain
+held:
+  drop item
+drain:
+  buffer.take vec item else empty
+  owner.load pos item 0 else discard
+  mul h h 33
+  add h h pos
+discard:
+  drop item
+  jump drain
+empty:
+  buffer.release_empty vec else drain
+  eq success 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end
