@@ -35,7 +35,8 @@ class OwnerBindings(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
 
     def test_representation_host_and_generic_contracts_refuse(self):
-        for field,value in [('constructible',True),('hostOwned',True),('params',['T'])]:
+        for field,value in [('constructible',True),('hostOwned',True),('params',['T']),
+                            ('anchor',{'kind':'word'})]:
             data=interface();data['nominals'][0][field]=value
             with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
 

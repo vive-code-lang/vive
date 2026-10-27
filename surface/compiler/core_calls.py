@@ -65,7 +65,8 @@ class CoreLibrary:
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""
         declaration = next((n for n in self.interface['nominals'] if n['name'] == nominal), None)
-        if declaration is None or declaration['hostOwned'] or declaration['constructible'] or declaration['params']:
+        if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
+                declaration['params'] or declaration.get('anchor') is not None):
             raise ValueError(f'{nominal}: requires an opaque nongeneric ordinary Core nominal')
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
