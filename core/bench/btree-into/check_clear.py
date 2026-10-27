@@ -148,8 +148,9 @@ def check(tmp, sanitize):
 
     small = [c for c in cases if c[0] <= 17 and c[4] <= 8 and c[5] == 2]
     traces = outputs(traced,[(*c,-1) for c in small])
+    stock_events = outputs(stock,small,'events')
     alloc = {}
-    for c,line in zip(small,traces,strict=True):
+    for c,line,rust_row in zip(small,traces,stock_events,strict=True):
         n,order,prune,pattern,refill,rounds = c
         status,h,count,*events = line.split()
         want,settled = expect(c)
@@ -157,6 +158,7 @@ def check(tmp, sanitize):
         removed = [MASK if i+1==n else 3*i for i in range(1,n,3)] if prune else []
         observed = [int(e.split(',')[2]) for e in events]
         assert (status,int(h),observed) == ('1',want,removed+settled),(c,line,removed,settled)
+        assert list(map(int,rust_row.split())) == [want,*observed],(c,rust_row,observed)
         key = n,order,prune,refill,rounds
         assert int(count)==alloc.setdefault(key,int(count))
     print(f'{len(cases)} Rust/finite-set clear and refill histories, {refs} Reference, {len(small)} allocation and disposal traces')

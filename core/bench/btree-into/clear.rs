@@ -1,5 +1,18 @@
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead};
+
+thread_local! {
+    static DROPS: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
+}
+
+struct Payload(Box<[u64; 2]>);
+
+impl Drop for Payload {
+    fn drop(&mut self) {
+        DROPS.with_borrow_mut(|items| items.push(self.0[0]));
+    }
+}
 
 fn mix(h: u64, word: u64) -> u64 {
     h.wrapping_mul(33).wrapping_add(word)
@@ -24,7 +37,7 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
     for i in 0..n {
         let rank = if order == 0 { i } else if i % 2 == 0 { i / 2 } else { n - 1 - i / 2 };
         let k = key(rank);
-        map.insert(k, Box::new([k, k ^ 90]));
+        map.insert(k, Payload(Box::new([k, k ^ 90])));
         set.insert(k);
     }
     if prune != 0 {
@@ -34,7 +47,7 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
         }
         for i in (1..n).step_by(6) {
             let k = 3 * i + 1;
-            map.insert(k, Box::new([k, k ^ 90]));
+            map.insert(k, Payload(Box::new([k, k ^ 90])));
             set.insert(k);
         }
     }
@@ -57,7 +70,7 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
         assert!(map.is_empty() && set.is_empty());
         for i in 0..refill {
             let k = r * 65537 + refill - i;
-            assert!(map.insert(k, Box::new([k, k ^ 90])).is_none());
+            assert!(map.insert(k, Payload(Box::new([k, k ^ 90]))).is_none());
             assert!(set.insert(k));
         }
     }
@@ -65,8 +78,17 @@ fn history([n, order, prune, pattern, refill, rounds]: [u64; 6]) -> u64 {
 }
 
 fn main() {
+    let events = std::env::args().nth(1).as_deref() == Some("events");
     for line in io::stdin().lock().lines() {
         let words: Vec<_> = line.unwrap().split_whitespace().map(|x| x.parse().unwrap()).collect();
-        println!("{}", history(words.try_into().unwrap()));
+        let result = history(words.try_into().unwrap());
+        print!("{result}");
+        DROPS.with_borrow_mut(|dropped| {
+            if events {
+                for k in dropped.iter() { print!(" {k}"); }
+            }
+            dropped.clear();
+        });
+        println!();
     }
 }
