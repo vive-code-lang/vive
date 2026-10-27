@@ -170,9 +170,17 @@ class Graph:
             elif isinstance(value, Node):
                 if value.kind == 'bind' and value.value is not None:
                     value.value = kind(module, value.value, value.token)
-                elif value.kind == 'call' and value.value not in ('Ok', 'Err', 'Bool'):
+                elif value.kind == 'call':
                     spelling = value.value
                     target, name = module, spelling
+                    if spelling in ('Ok', 'Err'):
+                        value.constructor = spelling
+                        if spelling not in module.domains and spelling not in module.functions:
+                            # This remains a possible contextual constructor, but
+                            # must never capture a same-spelled root declaration.
+                            value.value = module.name + '.' + spelling
+                            walk(module, value.children)
+                            return
                     if '.' in spelling:
                         parts = spelling.split('.')
                         if len(parts) != 2 or parts[0] not in module.imports:

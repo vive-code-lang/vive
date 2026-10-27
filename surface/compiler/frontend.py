@@ -99,6 +99,13 @@ class Node:
     type: Type = field(default_factory=Type)
     binding: object = None
     constant: object = None
+    constructor: str | None = None
+
+    @property
+    def constructor_name(self):
+        # Module resolution preserves a bare contextual tag independently from
+        # its lexical function/domain target. Qualified calls have no such tag.
+        return self.constructor if self.constructor is not None else self.value
 
 
 @dataclass(eq=False)
@@ -693,7 +700,7 @@ class Checked:
                 arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
             else:
                 if expected is None and self.is_result_value(arg, scopes):
-                    if arg.kind == 'call' and arg.value in self.constructor_names and arg.value not in self.functions:
+                    if arg.kind == 'call' and arg.constructor_name in self.constructor_names and arg.value not in self.functions:
                         fail('S_INFERENCE', 'constructor needs a determined private outcome contract; add an annotation', arg.token)
                     fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
                 self.expression(arg, scopes, depth)
@@ -709,19 +716,20 @@ class Checked:
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
-        elif node.kind == 'call' and expected is not None and expected.payloads(node.value) is not None:
-            payloads = expected.payloads(node.value)
+        elif node.kind == 'call' and expected is not None and expected.payloads(node.constructor_name) is not None:
+            payloads = expected.payloads(node.constructor_name)
             if len(node.children) != len(payloads):
                 fail('S_ARITY', f'{node.value} expects {len(payloads)} payloads', node.token)
             for payload, kind in zip(node.children, payloads):
                 self.expression(payload, scopes)
                 unify(payload.type, Type(kind), payload.token)
                 self.stored.append(payload)
+            node.value = node.constructor_name
             node.kind = 'result'; kind = expected
         elif node.kind == 'call':
             fn = self.functions.get(node.value)
             if fn is None:
-                if node.value in self.constructor_names:
+                if node.constructor_name in self.constructor_names:
                     if expected is not None:
                         fail('S_TYPE', f'{node.value} is not an alternative of {expected}', node.token)
                     fail('S_INFERENCE', 'outcome constructor needs an explicit matching contract', node.token)
@@ -747,7 +755,7 @@ class Checked:
             if node.value in self.domains:
                 return False
             fn = self.functions.get(node.value)
-            return isinstance(fn.result, OutcomeType) if fn else node.value in self.constructor_names
+            return isinstance(fn.result, OutcomeType) if fn else node.constructor_name in self.constructor_names
         return False
 
     def statements(self, statements, scopes, loop_depth, reuse_scope=False):
@@ -795,7 +803,7 @@ class Checked:
                 terminal = a and b
             elif node.kind == 'match':
                 value = node.children[0]
-                if value.kind == 'call' and value.value not in self.functions and value.value not in self.constructor_names:
+                if value.kind == 'call' and value.value not in self.functions and value.constructor_name not in self.constructor_names:
                     fail('S_NAME', f'unknown function {value.value}', value.token)
                 if not self.is_result_value(value, scopes):
                     fail('S_MATCH', 'match requires a Result local or helper call', value.token)

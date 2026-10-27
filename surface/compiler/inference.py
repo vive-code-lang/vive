@@ -31,8 +31,8 @@ def infer_outcome_inputs(checked):
             learn(kind, expected, node.token)
             return kind
         if node.kind == 'call':
-            if isinstance(expected, OutcomeType) and expected.payloads(node.value) is not None:
-                for arg, kind in zip(node.children, expected.payloads(node.value)):
+            if isinstance(expected, OutcomeType) and expected.payloads(node.constructor_name) is not None:
+                for arg, kind in zip(node.children, expected.payloads(node.constructor_name)):
                     expression(arg, scopes, kind)
                 return Type(expected)
             if node.value in checked.domains:
@@ -40,7 +40,7 @@ def infer_outcome_inputs(checked):
                 return Type(node.value)
             # An unresolved constructor/function collision needs a determined
             # context; choosing the function here could invent a nominal type.
-            if expected is None and node.value in checked.constructor_names:
+            if expected is None and node.constructor_name in checked.constructor_names:
                 return Type()
             fn = checked.functions.get(node.value)
             if fn is not None:
