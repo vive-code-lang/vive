@@ -1,0 +1,55 @@
+{
+  "status": "frozen-before-module-edit-support",
+  "scope": "root function body edits with a complete pure-module source revision",
+  "cases": [
+    {
+      "id": "unchanged-graph-accepts",
+      "entry": "run",
+      "replacement": "{ return u.bump(u.N(0)); }",
+      "expected": "applied-with-new-revision",
+      "public_contract": "unchanged"
+    },
+    {
+      "id": "private-dependency-change-refuses-stale-edit",
+      "file": "units.vive",
+      "replace": ["n + 1", "n + 2"],
+      "expected": "E_STALE",
+      "root_published": false,
+      "public_contract": "unchanged"
+    },
+    {
+      "id": "domain-dependency-change-refuses-stale-edit",
+      "file": "units.vive",
+      "replace": ["N = 0..7", "N = 0..8"],
+      "expected": "E_STALE",
+      "root_published": false,
+      "public_contract": "changed"
+    },
+    {
+      "id": "dependency-change-during-validation",
+      "file": "units.vive",
+      "replace": ["n + 1", "n + 2"],
+      "when": "after checking updated body, before publication",
+      "expected": "E_STALE",
+      "root_published": false
+    },
+    {
+      "id": "context-expansion-uses-actual-dependency-file",
+      "entry": "run",
+      "reachable": ["run", "units.bump", "units.step"],
+      "private_helper_body": "{ return n + 1; }",
+      "revision_scope": "complete-module-source-graph"
+    },
+    {
+      "id": "root-editor-cannot-select-imported-body",
+      "entry": "units.step",
+      "expected": "E_ENTRY",
+      "root_published": false
+    }
+  ],
+  "limitations": [
+    "Only the entry file is atomically replaced; the dependency graph is not a multi-file transaction.",
+    "Cooperating tool writers share the checkout edit lock. Uncooperative writers can race after the last check.",
+    "Contract fingerprints and source revisions remain distinct. An unchanged API does not authorize a stale edit."
+  ]
+}
