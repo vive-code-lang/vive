@@ -97,4 +97,21 @@ theorem reset_header {ownerId : Nat} {cells : Array UInt64} (owner : liveAt s ar
       .ok ⟨true,s.set! arr (some (.owner ownerId (cells.set! i.toNat 0))),mem⟩ := by
   simp [runOp, readArg, owner, Nat.not_le_of_lt inside, bind, Except.bind, pure, Except.pure]
 
+/-- The unreserved representation succeeds under any allocator-denial policy.
+    The reference machine issues an identity for a zero-length owner but leaves
+    both allocation attempts and held capacity unchanged. -/
+theorem zero_owner : runOp policy s mem (.alloc dst (.lit 0)) =
+    .ok ⟨true,s.set! dst (some (.owner mem.owners #[])),{ mem with owners := mem.owners+1 }⟩ := by
+  rfl
+
+theorem zero_indexed : runOp policy s mem (.sinit dst (.lit 0)) =
+    .ok ⟨true,s.set! dst (some (.indexed 0 #[])),mem⟩ := by
+  rfl
+
+theorem release_drained {cells : Array (Option Value)}
+    (empty : liveAt s arr = .ok (.indexed 0 cells)) :
+    runOp policy s mem (.releaseEmpty arr) =
+      .ok ⟨true,s.set! arr none,{ mem with held := mem.held - cells.size }⟩ := by
+  simp [runOp, empty, bind, Except.bind, pure, Except.pure]
+
 end Vive.Std.BTreeInto
