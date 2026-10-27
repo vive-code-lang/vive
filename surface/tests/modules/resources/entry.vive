@@ -1,0 +1,8 @@
+module entry;
+import worker as w;
+import mirror as m;
+pub run(flow:w.Flow, value:w.Value) -> w.Report { return w.run(flow,value); }
+pub mirrored(flow:m.Flow, value:m.Value) -> m.Report { return m.run(flow,value); }
+finish(n:w.Value) -> w.Value { return 0; }
+read(n:w.Value) -> w.Value { return 0; }
+open_outer() -> Result[w.Value,w.Open] { return Err(0); }

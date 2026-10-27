@@ -1,0 +1,19 @@
+{
+  "status": "frozen-before-resource-module-implementation",
+  "oracle": "surface/tests/resources/nested/cases.json",
+  "case_count": 42,
+  "provider": "surface/tests/resources/nested/library.vive",
+  "observer": "surface/tests/resources/nested/observer.c",
+  "model": "surface/tests/resources/nested/model.py",
+  "roots": [
+    "entry.vive",
+    "clean.vive"
+  ],
+  "entries": [
+    "run",
+    "mirrored"
+  ],
+  "word_width": 4,
+  "source_scope": "Private acquisition/edit/consuming-finalizer prototypes; no public owners, imported owner-transition sums or multiple Core providers.",
+  "expectation_rule": "Each root/entry preserves every literal result and physical event of the unchanged nested-owner oracle; no expected value is derived from the compiler."
+}

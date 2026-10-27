@@ -1,0 +1,83 @@
+{
+  "status": "frozen-before-implementation",
+  "cases": [
+    {
+      "id": "private-finalizer",
+      "target": "entry.vive",
+      "append": "pub leak(n:w.Value)->Result[w.Done,w.Close]{return w.finish(n);}",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "private-owner-type",
+      "target": "entry.vive",
+      "append": "pub leak(edit h:w.Lease)->w.Value{return 0;}",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "public-owner-input",
+      "target": "worker.vive",
+      "replace": [
+        "inspect(edit",
+        "pub inspect(edit"
+      ],
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "public-prototype",
+      "target": "worker.vive",
+      "replace": [
+        "open_outer() ->",
+        "pub open_outer() ->"
+      ],
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "public-owner-output",
+      "target": "worker.vive",
+      "append": "pub leak()->Result[Lease,Open]{return open_outer();}",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "same-layout-not-identity",
+      "target": "entry.vive",
+      "replace": [
+        "return w.run(flow,value);",
+        "return m.run(m.Flow(flow),m.Value(value));"
+      ],
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "unused-invalid-helper",
+      "target": "worker.vive",
+      "append": "unused(n:Value)->Open{return n;}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "missing-provider-procedure",
+      "target": "worker.vive",
+      "replace": [
+        "finish",
+        "absent_finish"
+      ],
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "public-resource",
+      "target": "worker.vive",
+      "replace": [
+        "resource Lease",
+        "pub resource Lease"
+      ],
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "outer-before-inner",
+      "target": "worker.vive",
+      "replace": [
+        "inner := finish(b);",
+        "outer_early := finish(a);\n                inner := finish(b);"
+      ],
+      "diagnostic": "S_RESOURCE"
+    }
+  ]
+}
