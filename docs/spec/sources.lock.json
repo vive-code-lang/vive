@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0f3a1722a27fe80e9c5897ac20e5e9ea4289b377",
+  "reviewed_commit": "1270a56400ef3e03dba6d2a4e765830994253e7a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -419,7 +419,46 @@
     },
     {
       "path": "core/bench/packed-bytes/WriteReference.lean"
+    },
+    {
+      "path": "core/Vive/Std/Model.lean"
+    },
+    {
+      "path": "core/Vive/Values/FixedBytePlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/FixedByteBounds.lean"
+    },
+    {
+      "path": "core/std/bit_count.vive"
+    },
+    {
+      "path": "core/std/list_into_iter.vive"
+    },
+    {
+      "path": "core/std/linked-list.md"
+    },
+    {
+      "path": "core/bench/slot-search/README.md"
+    },
+    {
+      "path": "core/bench/slot-search/Reference.lean"
+    },
+    {
+      "path": "core/bench/slot-search/probe.vive"
+    },
+    {
+      "path": "core/bench/optimizer/fixed-byte-bounds/README.md"
+    },
+    {
+      "path": "core/bench/optimizer/fixed-byte-bounds/Reference.lean"
+    },
+    {
+      "path": "core/bench/optimizer/fixed-byte-bounds/fields.vive"
+    },
+    {
+      "path": "core/bench/linked-list/list_iterate.vive"
     }
   ],
-  "review_reason": "Reviewed exact0f3a anchored/scalar/lookup/bounds composition: Check/IR/Syntax/ScopedRecords/Declarations/HostOwnedExport, all seven affected library diffs, remaining-byte plan/proof and owning-worker selection, plus declaration guides and four bounded model/reference files. Exact-view parent identity, both-exit occupancy, nullable nominal anchors, scoped formal sources and freestanding owning-export denial are distinct from ABI/provider/refinement obligations. Preserve129 prior entries/order and52 fixtures, add10 inspected paths and2 focused conformance rows. D19/C18 keeps D18 scalar forwarding and existing Surface bridge/checkpoint; no new broad Sync native, Audit or timing campaign."
+  "review_reason": "Reviewed exact1270 source: Std.Model extraction, token slicing, bounded slots.find with exact provider reservation, C11 destructor symbols, fixed-byte extent certificates, ordinary population count and shared/consuming LinkedList iteration; preserved139 prior paths,54 fixtures and38e Surface owner/singleton scope."
 }
