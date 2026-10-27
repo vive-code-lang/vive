@@ -219,6 +219,16 @@ def check():
     structured = read_json(ROOT / manifest['surface_development_profile']['structured_outcome_evidence'])
     assert structured['passed'] and structured['status'] == 'passed' and structured['profile'] == 'scalar-0-named-outcomes'
     assert structured['merged_core_replay']['runs'] and all(run['status'] == 'passed' for run in structured['merged_core_replay']['runs'])
+    for key in ('propagation_evidence', 'core_library_evidence'):
+        data = read_json(ROOT / manifest['surface_development_profile'][key])
+        assert data['status'] == 'passed' and len(data['cases']) == data['case_count']
+        assert data['generated_from_surface'] and data['strategies'] == ['inline', 'shared']
+        for run in data['runs'].values():
+            assert run['passed'] and run['status'] == 'passed'
+            assert sum(case['cases'] for case in run['runs']) == data['case_count'] * 2
+            assert all(case['reference'] == 'passed' and
+                       case['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
+                       for case in run['runs'])
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
@@ -226,6 +236,8 @@ def check():
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
+    for key in ('propagation_corpus', 'core_library_corpus'):
+        grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
         syntax[example.name] = grammar.accepts(example.read_text())
