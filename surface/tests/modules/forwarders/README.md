@@ -35,3 +35,14 @@ contracts determine the resulting signature. Named bindings accept integer and
 Bool literals, checked against the selected nominal domain. No closure, dynamic
 capture or new Core operation is generated. Paired reference promotion follows
 the pending full-flow qualification; this experiment is not a syntax freeze.
+
+Run `replay.py --lake PATH --cc clang --core-tools-built-from REVISION
+--artifacts NEW_DIRECTORY --report PRIVATE_JSON`, then repeat with GCC. It
+materializes the exact frozen `.txt` sketches as source in the artifact directory,
+including the original shared policy. Per compiler, the required totals are
+900 Reference and 2,700 native observations: the two 192-case policy spellings
+and both 33-case declaration/explicit-control sources, each under both call
+strategies. Native profiles are O0, O2 and ASan+UBSan. Fourteen located source
+refusals and two admitted wrong-literal controls are recorded separately.
+Both source snapshots must identify the same clean commit. Raw process logs,
+generated Core/maps/C and executables stay in the private artifact directory.
