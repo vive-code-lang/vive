@@ -1,0 +1,117 @@
+import ../../std/btree_set.vive
+
+record IntoKey rank:word tag:owner
+
+private proc tagged_key in rank:word key?:IntoKey ok = key err =
+  locals tag:owner id:word resident:word
+  mul id rank 2
+  owner.from tag id else bad
+  set resident rank
+  pack key resident tag
+  return ok
+bad:
+  return err
+end
+
+# Both the resident key and value own a distinguishable allocation. Reserve may
+# be odd, smaller than the input (grow), or larger than the actual occupancy.
+proc tagged_map in n:word cap:word mask:word limit:word result?:word ok = result err =
+  locals tree:BTreeMap<IntoKey,owner> iter:BTreeIntoIter<IntoKey,owner> key:IntoKey value:owner pair:KeyValue<IntoKey,owner> id:word rank:word i:word count:word shift:word side:word h:word tag:owner
+  call btree_init<IntoKey,owner> tree cap ?
+  set i 0
+fill:
+  lt i n else convert
+  sub rank n i
+  sub rank rank 1
+  call tagged_key rank key else bad_tree
+  mul id rank 2
+  add id id 1
+  owner.from value id else bad_key
+  call btree_try_insert<IntoKey,owner> tree key value else bad_value
+  add i i 1
+  jump fill
+convert:
+  call btree_into_iter<IntoKey,owner> tree iter else bad_tree
+  set count 0
+  set h 7
+next:
+  eq count limit -> close choose
+choose:
+  and shift count 63
+  shr side mask shift
+  and side side 1
+  eq side 0 -> first last
+first:
+  call btree_into_next<IntoKey,owner> iter pair else close
+  jump visit
+last:
+  call btree_into_next_back<IntoKey,owner> iter pair else close
+visit:
+  unpack pair key value
+  unpack key rank tag
+  mul h h 33
+  add h h rank
+  drop tag
+  drop value
+  add count count 1
+  jump next
+close:
+  call btree_into_drop<IntoKey,owner> iter else failed
+  set result h
+  return ok
+bad_value:
+  drop value
+bad_key:
+  drop key
+bad_tree:
+  drop tree
+failed:
+  return err
+end
+
+proc tagged_set in n:word cap:word mask:word limit:word result?:word ok = result err =
+  locals tree:BTreeSet<IntoKey> iter:BTreeSetIntoIter<IntoKey> key:IntoKey rank:word i:word count:word shift:word side:word h:word tag:owner
+  call btree_set_init<IntoKey> tree cap ?
+  set i 0
+fill:
+  lt i n else convert
+  sub rank n i
+  sub rank rank 1
+  call tagged_key rank key else bad_tree
+  call btree_set_try_insert<IntoKey> tree key else bad_key
+  add i i 1
+  jump fill
+convert:
+  call btree_set_into_iter<IntoKey> tree iter else bad_tree
+  set count 0
+  set h 7
+next:
+  eq count limit -> close choose
+choose:
+  and shift count 63
+  shr side mask shift
+  and side side 1
+  eq side 0 -> first last
+first:
+  call btree_set_into_next<IntoKey> iter key else close
+  jump visit
+last:
+  call btree_set_into_next_back<IntoKey> iter key else close
+visit:
+  unpack key rank tag
+  mul h h 33
+  add h h rank
+  drop tag
+  add count count 1
+  jump next
+close:
+  call btree_set_into_drop<IntoKey> iter else failed
+  set result h
+  return ok
+bad_key:
+  drop key
+bad_tree:
+  drop tree
+failed:
+  return err
+end

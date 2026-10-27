@@ -1,0 +1,15 @@
+import workload.vive
+
+proc set_into_run in n:word mode:word result?:word ok = result err =
+  locals order:word prune:word pattern:word limit:word retry:word
+  set order 1
+  call into_workload n mode prune pattern limit ?
+  eq mode 0 -> base consume
+base:
+  call set_build_only n order prune result ?
+  return ok
+consume:
+  set retry 0
+  call set_into_history n order prune pattern limit retry result ?
+  return ok
+end

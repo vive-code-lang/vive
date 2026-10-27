@@ -1,0 +1,61 @@
+import ../../std/btree.vive
+
+resource IntoParcel contents:owner
+
+private proc settle in pair:KeyValue<word,IntoParcel> h:word ok h err h
+  locals key:word parcel:IntoParcel data:owner id:word
+  unpack pair key parcel
+  unpack parcel data
+  owner.load id data 0 else done
+  mul h h 33
+  add h h key
+  mul h h 33
+  add h h id
+done:
+  drop data
+  return ok
+end
+
+# Empty-only close refuses until every obligation has moved to the caller.
+proc pending in n:word reverse:word result?:word ok = result err =
+  locals tree:BTreeMap<word,IntoParcel> iter:BTreeIntoIter<word,IntoParcel> pair:KeyValue<word,IntoParcel> parcel:IntoParcel data:owner cap:word i:word key:word id:word h:word
+  set cap 4
+  call btree_init<word,IntoParcel> tree cap ?
+  set i 0
+  set h 7
+fill:
+  lt i n else consume
+  sub key n i
+  add id key 100
+  owner.from data id else clear_tree
+  pack parcel data
+  call btree_try_insert<word,IntoParcel> tree key parcel else retained
+  add i i 1
+  jump fill
+retained:
+  unpack parcel data
+  drop data
+clear_tree:
+  call btree_release_empty<word,IntoParcel> tree -> refused clear_pair
+clear_pair:
+  call btree_pop_first<word,IntoParcel> tree pair else clear_tree
+  call settle pair h -> clear_tree clear_tree
+consume:
+  call btree_into_iter<word,IntoParcel> tree iter else clear_tree
+next:
+  call btree_into_release_empty<word,IntoParcel> iter -> done held
+held:
+  eq reverse 0 -> forward backward
+forward:
+  call btree_into_next<word,IntoParcel> iter pair else next
+  jump visit
+backward:
+  call btree_into_next_back<word,IntoParcel> iter pair else next
+visit:
+  call settle pair h -> next next
+done:
+  set result h
+  return ok
+refused:
+  return err
+end
