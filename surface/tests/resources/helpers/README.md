@@ -1,6 +1,6 @@
 # Private helpers with a retained owner
 
-This is a **preimplementation source contract**. Reuse the existing `edit`
+This is an **experimental implemented** slice, frozen at `66c4d35` before lowering. Reuse the existing `edit`
 parameter mode for one explicitly typed opaque owner in a private Surface body:
 
 ```vive
@@ -27,9 +27,37 @@ ordinary error zero, combined causes, acquisition refusal and caller cleanup
 after a checked conversion traps inside the helper. Native order, liveness,
 finalization counts and untouched trap outputs remain independently observed.
 Eight source edits reject unsupported custody operations and caller use after
-consumption. Freeze these cases before changing admission or either emitter.
+consumption. Both Clang/GCC pass 26 reference/78 native observations each against
+the unchanged oracle. Private `take` bodies and loops with a live owner remain
+outside this slice.
 
 This adds no new keyword or implicit cleanup/error policy. It is a compositional
 capability, not an established token reduction. Core admission and actual
 reference/native execution remain required. Future `take` helpers need a separate
 both-exit cleanup and caller-error contract; do not infer them from this profile.
+
+
+Later mixed copyable-outcome/owner parameter-order and helper-local `?` controls
+pass the same thirteen cases with both compilers. Private error propagation
+retains the helper input; the caller still owns ordinary finalization. The
+parameter seed deliberately distinguishes tag/payload swaps. These source
+variants are later qualification, not part of the original source freeze.
+
+Two edits to actual generated shared Core provide independent controls: dropping
+the retained owner rejects admission; routing the relay's trap edge to success
+still admits, but the frozen behavior oracle detects the false ordinary result.
+The latter still closes once and preserves event order, so a cleanup-count-only
+check would miss it. C/native faults remain outside this modeled-trap contract.
+
+```sh
+python3 surface/tests/resources/owned/replay.py --binding direct --owner-helpers \
+  --lake /path/to/lake --cc clang --artifacts /tmp/vive-owner-helpers \
+  --report /tmp/vive-owner-helpers.json
+python3 surface/tests/resources/helpers/controls.py \
+  --generated /tmp/vive-owner-helpers/shared.vive --cc clang \
+  --artifacts /tmp/vive-owner-controls --report /tmp/vive-owner-controls.json
+```
+
+Add `--owner-helper-propagation` to replay the later mixed-parameter/propagation
+source. Reports keep their actual Core tool and Git bases; rebuild and rerun after
+relevant incoming compiler changes before claiming current compatibility.

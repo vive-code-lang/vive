@@ -13,6 +13,8 @@ class ProcedureEmitter(Emitter):
         actuals = []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
+            if child.type.root().name in self.checked.resources:
+                actuals.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
@@ -30,7 +32,8 @@ class ProcedureEmitter(Emitter):
     def procedure(self, fn, entry):
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
-                     if isinstance(kind.root().name, OutcomeType) else self.slot()
+                     if isinstance(kind.root().name, OutcomeType) else
+                     self.slot(kind.root().name if kind.root().name in self.checked.resources else 'word')
                      for kind in fn.parameter_types]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
@@ -46,7 +49,7 @@ class ProcedureEmitter(Emitter):
             for slot in outputs:
                 self.emit(f'drop {slot}')
         self.emit('return err')
-        formal = [*[f'{slot}:word' for slot in values], *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
+        formal = [*[f'{slot}:{self.slot_types[slot]}' for slot in values], *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
         success = ' '.join([*values, *outputs])
         failure = ' '.join(values if entry else [*values, *outputs]) or '-'
         prefix = [f'proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']

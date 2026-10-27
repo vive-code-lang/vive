@@ -34,7 +34,13 @@ def check_ownership(checked):
                     live = live - {arg.binding}
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)
-        if node.kind == 'propagate' and live:
+            else:
+                fn = checked.functions.get(node.value)
+                if fn is not None and fn.body is not None:
+                    for arg, kind in zip(node.children, fn.parameter_types):
+                        if kind.root().name in checked.resources and arg.binding not in live:
+                            error('helper owner is unavailable or already consumed', arg)
+        if node.kind == 'propagate' and live != expected_exit:
             error('propagation can abandon a live owner; finalize explicitly first', node)
         return live
 
@@ -51,8 +57,9 @@ def check_ownership(checked):
             if node.kind in ('bind', 'assign', 'return'):
                 live = expression(node.children[0], live)
                 if node.kind == 'return':
-                    if live:
-                        error('ordinary return must consume the live owner', node)
+                    if live != expected_exit:
+                        error('ordinary return must retain the helper input owner' if expected_exit else
+                              'ordinary return must consume the live owner', node)
                     return None
             elif node.kind == 'if':
                 live = expression(node.children[0], live)
@@ -96,4 +103,6 @@ def check_ownership(checked):
 
     for fn in checked.functions.values():
         if fn.body is not None:
-            statements(fn.body, set())
+            expected_exit = {binding for binding in fn.bindings[:len(fn.params)]
+                             if binding.type.root().name in checked.resources}
+            statements(fn.body, set(expected_exit))

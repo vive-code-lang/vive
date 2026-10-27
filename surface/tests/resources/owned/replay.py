@@ -28,9 +28,15 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--binding', choices=('wrapper', 'direct'), default='wrapper')
     parser.add_argument('--outcome-helpers', action='store_true')
+    parser.add_argument('--owner-helpers', action='store_true')
+    parser.add_argument('--owner-helper-propagation', action='store_true')
     args = parser.parse_args()
     if args.outcome_helpers and args.binding != 'direct':
         parser.error('--outcome-helpers requires --binding direct')
+    if args.owner_helpers and (args.binding != 'direct' or args.outcome_helpers):
+        parser.error('--owner-helpers requires direct binding without --outcome-helpers')
+    if args.owner_helper_propagation and not args.owner_helpers:
+        parser.error('--owner-helper-propagation requires --owner-helpers')
     # Resolve the C compiler before adding Lake's bundled tools to PATH.
     cc = shutil.which(args.cc)
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
@@ -72,6 +78,38 @@ def main():
             report['source_variant'] = 'later-private-outcome-helpers'
             report.pop('source_freeze_commit')
             report.pop('direct_binding_freeze_commit', None)
+        if args.owner_helpers:
+            source = (HERE.parent/'helpers/program.vive').read_text()
+            report['source_variant'] = 'private-retained-owner-helpers'
+            report['source_freeze_commit'] = '66c4d35'
+            report['diagnostic_correction_commit'] = '1cc0ba9'
+            report.pop('direct_binding_freeze_commit', None)
+        if args.owner_helper_propagation:
+            original = '''inspect(edit h:ExitResource) -> Result[Value,Code] {
+  work := read_resource(h);
+  checked := checked_work(work);
+  return work;
+}
+relay(edit h:ExitResource) -> Result[Value,Code] {
+  return inspect(h);
+}'''
+            replacement = '''inspect(seed:Result[Value,Code], edit h:ExitResource) -> Result[Value,Code] {
+  match seed {
+    Ok(v) => { checked := Small(v+1); }
+    Err(e) => { checked := Small(e-3); }
+  }
+  value := read_resource(h)?;
+  checked := Small(value);
+  return Ok(value);
+}
+relay(edit h:ExitResource, seed:Result[Value,Code]) -> Result[Value,Code] {
+  return inspect(seed,h);
+}'''
+            assert source.count(original) == 1
+            source = source.replace(original, replacement).replace('work = relay(h);','work = relay(h,Err(3));')
+            (out/'later-owner-helper.surface.vive').write_text(source)
+            report['source_variant'] = 'later-private-owner-helper-propagation'
+            report['postimplementation_variant'] = True
         cases = json.loads((HERE.parent/'exit-policy.json').read_text())['cases']
         wrapper = (HERE/'library.vive').read_text()
         library = PROVIDER if args.binding == 'direct' else HERE/'library.vive'
@@ -116,6 +154,17 @@ def main():
                     observations.append(dict(id=case['id'],observed=observed))
                 report['native'][label]=observations; save()
         interface = query(library,lake=lake)
+        if args.owner_helpers and not args.owner_helper_propagation:
+            for case in json.loads((HERE.parent/'helpers/rejections.json').read_text())['cases']:
+                assert source.count(case['replace']) == 1, case['id']
+                rejected_source = source.replace(case['replace'], case['with_text'])
+                try:
+                    Checked(rejected_source, CoreLibrary(library,interface,out))
+                except Diagnostic as error:
+                    assert error.code == case['diagnostic'], (case['id'], error.record())
+                    report['rejections'].append(dict(id=case['id'],diagnostic=error.record()))
+                else:
+                    raise AssertionError((case['id'],'unexpected acceptance'))
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
             rejected_source = case['source']
             if args.binding == 'direct':

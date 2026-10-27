@@ -454,14 +454,16 @@ class Checked:
                         fail('S_UNSUPPORTED', 'outcome inputs require an explicitly typed private Surface helper', param)
                     fn.parameter_types.append(self.named_type(annotation, kind))
                 elif kind and kind.text in self.resources:
-                    if fn.body is not None or fn.public or mode not in ('edit', 'take'):
-                        fail('S_RESOURCE', 'owner inputs require edit/take on a private Core prototype', param)
+                    if fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
+                        fail('S_RESOURCE', 'private owner inputs require edit/take; Surface bodies support edit only', param)
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))
                 else:
                     if mode:
                         fail('S_RESOURCE', 'access modes require an opaque owner input', param)
                     fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
+            if fn.body is not None and len(owners) > 1:
+                fail('S_RESOURCE', 'a Surface helper supports at most one retained owner', fn.token)
             if fn.body is None:
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
@@ -1218,10 +1220,14 @@ class Emitter:
         self.expansions += 1
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
-        env = {binding: tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
+        parameters = dict(zip(fn.bindings, args))
+        env = {binding: parameters[binding] if binding in parameters and binding.type.root().name in self.checked.resources
+               else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
-            if isinstance(binding.type.root().name, OutcomeType):
+            if binding.type.root().name in self.checked.resources:
+                continue
+            elif isinstance(binding.type.root().name, OutcomeType):
                 self.copy_result(env[binding], value, binding.token)
             else:
                 self.emit(f'set {env[binding]} {value}', binding.token)
