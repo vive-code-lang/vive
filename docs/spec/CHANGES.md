@@ -1,5 +1,32 @@
 # Specification changes
 
+## 0.1-draft.28 - contract revision 27
+
+Core private paired positions retain two ordered exact views through packing,
+unpacking, movement, calls and returns. Named role fields determine the roots
+independently of physical field order. Returned references with alternative
+origins remain distinct and may outlive the position while their roots stay
+live. Lazy ordered-set algebra uses these ordinary library contracts. The
+checked query reports `pairedFrom`, `pairedRoots` and lexically visible
+`pairedFields`; a null `anchor` alone does not mean an unscoped nominal.
+
+Ordinary scalar forwarding may terminate at retained by-value word inputs of a
+trusted foreign leaf without gaining a new lexical grant. The ordinary
+`i64_to_f64` helper rounds full signed words to binary64 nearest-even; the
+unsigned instruction and Surface numeric defaults remain unchanged. Paired
+positions retain the freestanding owning-host export refusal. Existing source
+remains admitted; the new pair annotation cannot replace an origin union.
+
+This companion preserves the complete incoming Surface D27/C26 three-cause
+outcome and declaration-query refresh release, including its separately based
+execution evidence. Broader Surface borrowed-position lowering remains
+pending. The closed-jobs and FIFO studies retain their finite model and
+execution scope; they do not establish a general scheduler or native proof.
+The inventory retains 247 prior rows and adds 14 source paths. All 65 prior
+fixture records remain in order; four admission fixtures are appended. The
+retained foreign-word fixture intentionally advances with its reviewed source.
+
+
 ## 0.1-draft.27 - contract revision 26
 
 Surface S-OUTCOME-001 now admits up to three scalar fields in a copyable named
@@ -595,3 +622,5 @@ Interface review at `7d38b275c97830ac31c45098d4916dced78fe826`: Reviewed all ten
 Interface review at `5a8f4540742ced8549b15369ad6bbe88ee6f5fb7`: Reviewed exact frozen 5a8f4540 over public384e67bd: all six record1ba8 and eight final projected-keyd406 source postimages match their reviewed donors; every other public path is preserved. Retain the published directional byte-scan and Reference/Operations split, plus Shahzad c9fa S-INFER-002 and all incoming Surface metadata. The scalar certificate covers only inputs outside the complete pack/unpack footprint. B-tree K:ord admission preserves payload duties; try_insert returns duplicate inputs and occupied entry still requires a disposer. Directional guards retain scalar propagation/partial-refusal fallback and local memory proof limits. Advance D25/C24 for additive Core admission; no new Surface syntax, lowering or ABI. Preserve all228 prior source-row objects/order and65 fixture records/64 fixture sources; append only12 named paths for240. Source-specific owner qualification remains separate from this metadata-only refresh/write/check; e013 returned-loan and af48 model changes are excluded.
 
 Interface review at `6a8907ce722e111e021beb52926bf29f26b9111e`: Reviewed the exact 14 e013 returned-loan postimages on public D25, composed at 6a8907ce. D26/C25 specifies multiple shared reference/slice origins, universal forwarding coverage and local read-loan joins; declaration query loanFromAny retains single-origin loanFrom, exact scoped-view and single-receiver owning-host limits. Preserve all 240 prior source-row objects/order, all 65 fixture records and 64 source bodies, S-INFER-002 and incoming Surface state; append only seven borrow-origins paths for 247. Local loan-state proofs retain slot-table and native/provider limits; the committed native ordered client observes status/value, while separate owner pointer-origin qualification retains its own scope. Exclude separate cursor algebra and model work. This companion runs metadata refresh, generation and checks only.
+
+Interface review at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`: Reviewed the exact 58-path c1da Core union on released Surface 4ff, composed at 3db1b3, plus the scoped paired-order fixture a2ceedc3. D28/C27 specifies exact ordered paired views, distinct alternative-origin loans, paired declaration metadata, retained by-value foreign-word forwarding and ordinary signed i64_to_f64. Preserve all incoming D27 three-cause and query-refresh source/evidence/checkpoint fields, all 247 prior inventory rows and 65 fixture records; append 14 reviewed paths and four admission cases. Existing selected source bodies advance deliberately, including the retained foreign-word fixture. The original c1da executable passes the four new admissions; model, pointer, native, Surface replay and publication gates retain their separately recorded scope.
