@@ -4,6 +4,8 @@ import Vive.Values.IndexedBuffer
 import Vive.Values.Native
 import Vive.Values.Loans
 import Vive.Values.CursorReference
+import Vive.Values.CursorClose
+import Vive.Values.CursorVacancy
 import Vive.Values.WindowReference
 import Vive.Values.RangeReference
 import Vive.Values.RemainingBounds
