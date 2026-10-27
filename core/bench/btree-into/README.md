@@ -2,7 +2,7 @@
 
 The map transfers its original key/value record. The set transfers its original key. The consuming representation owns an arena of entries and an immutable tree topology. Each end walks a separate stack in the original free-slot buffer. The live slot count determines when they meet. This avoids a second tree, a traversal allocation, and deletion rebalancing. [Map](../../std/btree.vive) · [Set](../../std/btree_set.vive)
 
-Both iterator types are opaque resources. Use the named `btree_into_drop` or `btree_set_into_drop` to dispose of a partially consumed iterator. They release remaining entries in ascending order. For maps, the key is released before its value. A plain `drop iter` is rejected. If an element requires explicit settlement, the named disposer is also rejected. Move out and settle each item, then use `*_into_release_empty`. This makes the choice explicit at the call site.
+Both iterator types are opaque resources. Use the named `btree_into_drop` or `btree_set_into_drop` to dispose of a partially consumed iterator. They release remaining entries in ascending order. For maps, the key is released before its value. A plain `drop iter` is rejected. If an element requires explicit settlement, the named disposer is also rejected. Move out and settle each item, then use `*_into_release_empty` or recover the empty collection with `*_into_reuse_empty`. This makes the choice explicit at the call site.
 
 The functional runner compares actual Rust `BTreeMap::into_iter` and `BTreeSet::into_iter` with a sorted deque and generated C. Cases vary insertion order, holes, tree height, forward/backward patterns, abandonment, and refused close followed by a complete drain. The allocator moves every successful resize and can deny each individual allocation. The tests compare the original allocation identity, size, first payload word and release chronology, and verify that the iterator makes no allocation beyond construction. The resource client explicitly settles each transferred value and a separate program is rejected for abandoning a resource iterator. [Vive clients](into.vive) · [Rust control](oracle.rs) · [Mandatory resources](pending.vive) · [Runner](check.py)
 
@@ -51,3 +51,31 @@ A split promotes the child's median into the parent. The incoming key has alread
 At 65,536 interleaved inserts, the selected code used 0.881 and 0.892 times the prior set build/drop time in two independent link layouts. The same setup followed by alternating traversal took 0.885 and 0.902 times as long. With erasure and reinsertion, the ratios were 0.920 and 0.909. For map build/drop the two layouts gave 1.021 and 0.988. On the separate mixed ordered-map workload the ratios were 0.998 and 0.996.
 
 Both source versions ran at 4,096 and 65,536 keys. Each pair used the same compiler, link order, CPU and repeat count. For each layout and workload, three accepted pairs ran with each source first. Acceptance required zero recorded sibling busy ticks and at least 98% process CPU time relative to wall for both processes. Of 470 attempts across 40 workload/layout combinations, 240 qualified. The 480 accepted processes ran for 290–422 ms each. [All paired ratios](results/split-routing.tsv) · [Owning workloads](measure.py) · [Ordered insert, lookup and erase workloads](../ordered/measure.py)
+
+## Clearing and refilling
+
+`btree_clear` and `btree_set_clear` release the tree's backing storage. The first insert materializes a new root. `*_clear_reuse` keeps the three backing allocations when the caller expects to refill the tree. Disposal follows ascending key order for both, including the key before its value in a map. Clients with obligations can alternate consuming endpoints and call `*_into_reuse_empty` only after the last resident has transferred to them. The checker permits a yielded resource to remain live while its now-empty tree is recovered. [Map and set clients](clear.vive) · [Resource client](pending.vive) · [Rust control](clear.rs)
+
+On GCC 13 and Clang 18, the sanitizer suite checks 1,280 Rust-matched clear/refill histories per compiler, 340 observed release traces and 239 allocator-denial histories. First insertion and vacant entry insertion after `clear` cover 128 additional histories and 16 Reference runs. They include refusal after zero, one or two successful backing resizes, followed by another empty lookup, range, iterator recovery and retry. Six programs are rejected for disposing an unsettled resource or mutating a borrowed owner. The Lean file proves facts about the actual reference operations for count, take, release, header reset and zero-capacity allocation. The complete collection and compiler are exercised separately. [First insertion](unreserved.vive) · [Runner](check_clear.py) · [Lean proofs](Shape.lean)
+
+At 65,536 keys, both stock Rust `clear` and Vive `clear` returned to zero heap blocks before final disposal. Vive `clear_reuse` retained three blocks, totaling 4,796,368 bytes for the map with two-word heap values or 4,272,080 for the set of words. The independent Linux/glibc probe measured allocator-usable bytes of live workload allocations at the tree-length boundary. All policies ended with zero blocks and zero bytes after disposal. [Live blocks and usable bytes](results/clear-memory.tsv) · [Allocation counts by lifecycle](results/clear-allocations.tsv)
+
+```sh
+CC=clang-18 RUSTC=rustc python3 bench/btree-into/check_clear.py --sanitize
+CC=clang-18 RUSTC=rustc python3 bench/btree-into/measure_clear.py --out /tmp/btree-clear
+# Add --cpu "$BENCH_CPU" to run the paired timing protocol on a reserved SMT pair.
+lake env lean bench/btree-into/Shape.lean
+```
+
+### Complete lifecycle timings
+
+The clock includes construction, optional erasure and reinsertion, every clear and refill, and final disposal. The same Vive executable selects each policy by argument. We used Clang 18.1.3, Rust 1.88.0 and x86-64-v3, 4,096 and 65,536 original keys, and both driver/kernel link orders. Each of 48 cells has eight accepted, order-balanced blocks with one child per arm. We accepted 384 of 511 blocks. All 1,536 accepted children used at least 98.29% CPU time relative to wall time with zero sampled busy ticks on the sibling. Values below are paired median time ratios. Each pair lists driver-first then kernel-first. [All ratios, quartiles and absolute times](results/clear-ratios.tsv)
+
+| Lifecycle at 65,536 | Map clear / Rust | Map clear / reuse | Set clear / Rust | Set clear / reuse |
+|---|---:|---:|---:|---:|
+| Clear once, no refill | 1.468 / 1.441 | 1.005 / 1.011 | 1.933 / 1.945 | 0.997 / 1.000 |
+| One full refill | 1.320 / 1.323 | 1.105 / 1.117 | 2.141 / 2.179 | 1.169 / 1.178 |
+| Four full refills | 1.289 / 1.296 | 1.243 / 1.288 | 2.346 / 2.389 | 1.389 / 1.414 |
+| Fragmented tree, two full refills | 1.309 / 1.278 | 1.165 / 1.137 | 2.076 / 2.049 | 1.235 / 1.230 |
+
+With four full refills, `clear_reuse` took 1.031 / 1.015 times Rust's map time and 1.674 / 1.693 times Rust's set time. Mode 0 constructs and disposes without clearing. Mode 5 refills only one sixteenth of the original size. The clock table includes both controls. The Rust comparisons cover full collection lifecycles. They do not isolate the cost of clearing alone.

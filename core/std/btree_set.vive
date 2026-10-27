@@ -53,6 +53,44 @@ retained:
   return err
 end
 
+# A returned key is either the old equal resident or the incoming candidate
+# after allocation refusal. A successful new insertion returns no key.
+private record BTreeSetReturned<K> replaced:word key:K
+
+proc btree_set_replace<K:ord> in set:BTreeSet<K> key:K returned?:BTreeSetReturned<K> ok set err set returned
+  locals map:BTreeMap<K,word> vacant:BTreeVacant<K,word> old:K unit:word replaced:word
+  unpack set map
+  call btree_replace_or_vacant<K,word> map key old vacant else insert
+  set replaced 1
+  pack returned replaced old
+  jump returned_key
+insert:
+  set unit 0
+  call btree_vacant_insert<K,word> vacant unit map else refused
+  pack set map
+  return ok
+refused:
+  call btree_vacant_close<K,word> vacant map key -> incoming refused
+incoming:
+  set replaced 0
+  pack returned replaced key
+returned_key:
+  pack set map
+  return err
+end
+
+# The ordinary exit transfers a displaced resident. The refusal exit returns
+# the same candidate the caller supplied. Either exit transfers exactly one K.
+proc btree_set_replace_result<K> in returned:BTreeSetReturned<K> key?:K ok key err key
+  locals replaced:word
+  unpack returned replaced key
+  eq replaced 0 -> refused displaced
+displaced:
+  return ok
+refused:
+  return err
+end
+
 proc btree_set_contains<K:ord> in set:BTreeSet<K> query:K found?:word ok set query found err set query
   locals map:BTreeMap<K,word>
   unpack set map
@@ -612,6 +650,39 @@ occupied:
   return err
 end
 
+proc btree_set_into_reuse_empty<K> in iter:BTreeSetIntoIter<K> set?:BTreeSet<K> ok set err iter
+  locals inner:BTreeIntoIter<K,word> tree:BTreeMap<K,word>
+  unpack iter inner
+  call btree_into_reuse_empty<K,word> inner tree else retained
+  pack set tree
+  return ok
+retained:
+  pack iter inner
+  return err
+end
+
+proc btree_set_clear<K> in set:BTreeSet<K> ok set err set
+  locals tree:BTreeMap<K,word>
+  unpack set tree
+  call btree_clear<K,word> tree else retained
+  pack set tree
+  return ok
+retained:
+  pack set tree
+  return err
+end
+
+proc btree_set_clear_reuse<K> in set:BTreeSet<K> ok set err set
+  locals tree:BTreeMap<K,word>
+  unpack set tree
+  call btree_clear_reuse<K,word> tree else retained
+  pack set tree
+  return ok
+retained:
+  pack set tree
+  return err
+end
+
 proc btree_set_into_drop<K> in iter:BTreeSetIntoIter<K> ok - err -
   locals inner:BTreeIntoIter<K,word>
   unpack iter inner
@@ -622,7 +693,7 @@ end
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.
 private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
-private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word
+private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word n:word m:word
 
 private proc set_side_open<K> in set:ref<BTreeSet<K>> active:word side?:SetAlgebraSide<K>@set ok = side err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map direction:word
@@ -682,7 +753,8 @@ end
 
 # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
-# 7 is exhausted, 8/9 emit a single left endpoint, and 10 drains just the left.
+# 7 is exhausted, 8/9 emit one left endpoint, and 10 drains the left.
+# 11/12 drain the left except its first/last key, shared with the other set.
 private proc set_algebra_mode<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
   locals n:word m:word lo:word hi:word cutoff:word left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>>
   eq request 0 -> ordinary not_union
@@ -705,7 +777,17 @@ endpoints:
 upper:
   eq hi 0 -> separated touched
 touched:
-  eq request 1 -> intersection skew
+  eq request 1 -> intersection difference
+difference:
+  eq lo 1 -> omit_first other_end
+other_end:
+  eq hi 1 -> omit_last skew
+omit_first:
+  set mode 11
+  return ok
+omit_last:
+  set mode 12
+  return ok
 intersection:
   eq lo 1 -> first maximum
 maximum:
@@ -748,7 +830,9 @@ bad:
 end
 
 private proc set_algebra_open<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word left_active:word right_active:word
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word left_active:word right_active:word n:word m:word
+  call btree_set_read_len<K> a n ?
+  call btree_set_read_len<K> b m ?
   call set_algebra_mode<K> a b request mode ?
   lt mode 4 -> both filtered
 both:
@@ -760,11 +844,11 @@ filtered:
   select.eq left_active mode 5 0 1
   lt mode 7 -> start special
 special:
-  select.eq left_active mode 10 1 0
+  select.lt left_active mode 10 0 1
 start:
   call set_side_open<K> a left_active left ?
   call set_side_open<K> b right_active right else bad_left
-  pack cursor left right mode
+  pack cursor left right mode n m
   return ok
 bad_left:
   drop left
@@ -800,8 +884,8 @@ proc btree_set_symmetric_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<
 end
 
 proc btree_set_algebra_try_clone<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b copy?:BTreeSetAlgebra<K>@a&b ok = copy err =
-  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b l:SetAlgebraSide<K>@a r:SetAlgebraSide<K>@b mode:word kind:word inactive:word
-  unpack cursor left right mode
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b l:SetAlgebraSide<K>@a r:SetAlgebraSide<K>@b mode:word kind:word inactive:word n:word m:word x:word y:word
+  unpack cursor left right mode n m
   eq mode 7 -> exhausted active
 exhausted:
   set inactive 0
@@ -813,14 +897,84 @@ active:
   call set_side_try_clone<K> b right r else bad_left
 copied:
   set kind mode
-  pack copy l r kind
-  pack cursor left right mode
+  set x n
+  set y m
+  pack copy l r kind x y
+  pack cursor left right mode n m
   return ok
 bad_left:
   drop l
 refused:
-  pack cursor left right mode
+  pack cursor left right mode n m
   return err
+end
+
+# Both finite bounds describe the remaining sequence, without advancing it.
+proc btree_set_algebra_size_hint<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b lower?:word upper?:word ok = lower upper err =
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word
+  unpack cursor left right mode n m
+  eq mode 7 -> exhausted endpoint
+endpoint:
+  eq mode 8 -> single last
+last:
+  eq mode 9 -> single counts
+counts:
+  eq mode 0 -> union intersection
+intersection:
+  eq mode 1 -> common difference
+difference:
+  eq mode 2 -> subtract symmetric
+symmetric:
+  eq mode 3 -> either search_left
+search_left:
+  eq mode 4 -> left_bound search_right
+search_right:
+  eq mode 5 -> right_bound search_difference
+search_difference:
+  eq mode 6 -> subtract only_left
+union:
+  select.lt lower n m m n
+  jump total
+either:
+  set lower 0
+total:
+  add upper n m
+  jump done
+common:
+  set lower 0
+  select.lt upper n m n m
+  jump done
+subtract:
+  sub lower n m
+  select.lt lower n m 0 lower
+  set upper n
+  jump done
+left_bound:
+  set lower 0
+  set upper n
+  jump done
+right_bound:
+  set lower 0
+  set upper m
+  jump done
+only_left:
+  set lower n
+  eq mode 10 -> remaining omit_endpoint
+omit_endpoint:
+  sub lower lower 1
+remaining:
+  set upper lower
+  jump done
+single:
+  set lower 1
+  set upper 1
+  jump done
+exhausted:
+  set lower 0
+  set upper 0
+done:
+  pack cursor left right mode n m
+  return ok
 end
 
 # Compare the pending residents without consuming either. 0/1/2 are the
@@ -845,18 +999,24 @@ right_only:
   return ok
 end
 
-private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set ok = err =
-  locals discarded:ref<K> next:word
+private proc set_take<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set remaining:word key?:ref<K>@set ok = key err =
+  locals next:word
   set next 1
-  call set_side_key<K> set side next discarded ?
+  call set_side_key<K> set side next key ?
+  sub remaining remaining 1
+  return ok
+end
+
+private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set remaining:word ok = err =
+  locals discarded:ref<K>
+  call set_take<K> set side remaining discarded ?
   drop discarded
   return ok
 end
 
-private proc set_merge_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word item?:ref<K>@a|b ok = item err =
-  locals order:word next:word
+private proc set_merge_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word item?:ref<K>@a|b ok = item err =
+  locals order:word
   set order 0
-  set next 1
 compare:
   call set_head_order<K> a b left right order ?
   eq order 0 -> left_first equal_test
@@ -867,7 +1027,7 @@ right_test:
 tail_test:
   eq order 3 -> left_tail right_tail
 equal:
-  call set_skip<K> b right ?
+  call set_skip<K> b right m ?
   le mode 1 -> emit_left skip_left
 left_first:
   eq mode 1 -> skip_left emit_left
@@ -882,16 +1042,16 @@ right_tail:
 right_tail_filter:
   eq mode 3 -> emit_right done
 skip_left:
-  call set_skip<K> a left ?
+  call set_skip<K> a left n ?
   jump compare
 skip_right:
-  call set_skip<K> b right ?
+  call set_skip<K> b right m ?
   jump compare
 emit_left:
-  call set_side_key<K> a left next item ?
+  call set_take<K> a left n item ?
   return ok
 emit_right:
-  call set_side_key<K> b right next item ?
+  call set_take<K> b right m item ?
   return ok
 done:
   return err
@@ -899,10 +1059,9 @@ end
 
 # Scan one ordered stream and look its residents up in the larger set. A hit
 # returns the small stream's original key, including a right-side intersection.
-private proc set_probe_next<K:ord> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word item?:ref<K>@small ok = item err =
-  locals x:ref<K> resident:ref<K> found:word peek:word next:word
+private proc set_probe_next<K:ord> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word remaining:word item?:ref<K>@small ok = item err =
+  locals x:ref<K> resident:ref<K> found:word peek:word
   set peek 0
-  set next 1
 scan:
   call set_side_key<K> small side peek x ?
   call btree_set_get<K> other x resident -> found missing
@@ -916,34 +1075,34 @@ decide:
   drop x
   eq found want -> emit skip
 emit:
-  call set_side_key<K> small side next item ?
+  call set_take<K> small side remaining item ?
   return ok
 skip:
-  call set_skip<K> small side ?
+  call set_skip<K> small side remaining ?
   jump scan
 end
 
 proc btree_set_algebra_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
-  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word next:word
-  unpack cursor left right mode
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word n:word m:word
+  unpack cursor left right mode n m
   lt mode 4 -> merge search_left
 merge:
-  call set_merge_next<K> a b left right mode item -> held empty
+  call set_merge_next<K> a b left right mode n m item -> held empty
 search_left:
   eq mode 4 -> left_hit search_right
 left_hit:
   set want 1
-  call set_probe_next<K> a b left want item -> held empty
+  call set_probe_next<K> a b left want n item -> held empty
 search_right:
   eq mode 5 -> right_hit difference
 right_hit:
   set want 1
-  call set_probe_next<K> b a right want item -> held empty
+  call set_probe_next<K> b a right want m item -> held empty
 difference:
   eq mode 6 -> left_miss exhausted
 left_miss:
   set want 0
-  call set_probe_next<K> a b left want item -> held empty
+  call set_probe_next<K> a b left want n item -> held empty
 exhausted:
   eq mode 7 -> empty minimum
 minimum:
@@ -951,19 +1110,28 @@ minimum:
 first:
   call btree_set_first<K> a item -> single empty
 maximum:
-  eq mode 9 -> last tail
+  eq mode 9 -> last left_mode
 last:
   call btree_set_last<K> a item -> single empty
+left_mode:
+  eq mode 11 -> omit_first last_test
+omit_first:
+  call set_skip<K> a left n else empty
+  set mode 10
+  jump tail
+last_test:
+  eq mode 12 -> omit_last tail
+omit_last:
+  le n 1 -> empty tail
 tail:
-  set next 1
-  call set_side_key<K> a left next item -> held empty
+  call set_take<K> a left n item -> held empty
 single:
   set mode 7
 held:
-  pack cursor left right mode
+  pack cursor left right mode n m
   return ok
 empty:
   set mode 7
-  pack cursor left right mode
+  pack cursor left right mode n m
   return err
 end

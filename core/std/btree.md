@@ -10,6 +10,7 @@ Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. 
 | `btree_get_key_value`, `btree_get` | Borrow the resident key/value pair or its value from a shared map. A miss leaves the output vacant. |
 | `btree_contains`, `btree_get_word` | Read membership or a word-valued binding. The caller keeps the search key on either exit. |
 | `btree_take`, `btree_pop_first`, `btree_pop_last` | Transfer the resident `KeyValue<K,V>` matching the query, the least key, or the greatest key. Failure returns the map. |
+| `btree_clear`, `btree_clear_reuse` | Remove all entries in ascending key order. `clear` releases the backing storage. `clear_reuse` retains it for a subsequent fill. |
 | `btree_drop`, `btree_release_empty` | Drop a map of disposable contents, or release the now-empty storage after draining values that require explicit settlement. |
 
 The set wraps the same tree. Its operations are `btree_set_init`, `btree_set_len`, `btree_set_try_insert`, `btree_set_contains`, `btree_set_take`, `btree_set_pop_first`, `btree_set_pop_last` and `btree_set_drop`. Taking or popping transfers the original key. A set cursor opens at an end with `btree_set_cursor`, or at a bound with `btree_set_cursor_bound`. A nonzero reverse flag traverses toward smaller keys. Read the original key from the visit through its read-only `entry.key` projection, then close the visit to advance. `btree_set_cursor_close` returns the set.
@@ -38,11 +39,19 @@ Open `btree_set_union`, `btree_set_intersection`, `btree_set_difference` or `btr
 
 Union selects the left resident on equal keys. Intersection selects the left resident when merging, the smaller set's resident when searching a much larger set, and the left endpoint when the ranges only touch. Difference returns only left residents. Opening may refuse allocation, with both owners and their contents preserved. Subsequent steps allocate no storage. [Tagged residents and allocation checks](../bench/btree-set-algebra/README.md)
 
+`btree_set_algebra_size_hint` reads finite lower and upper bounds on the number of keys still to be yielded. It takes the same two views and position as `btree_set_algebra_next` and leaves the position in place. A fork starts with the same bounds and then tracks its own advances. When the position is exhausted, both bounds are zero. [Rust comparison and suffix checks](../bench/btree-set-algebra/check_hints.py)
+
 ## Consuming iteration
 
 `btree_into_iter` and `btree_set_into_iter` consume their tree and reuse its backing storage. The first step from each end descends a spine. Further steps advance through the same topology. Conversion, advancement, and disposal allocate nothing. `*_into_len` reads the exact number of unvisited entries. `*_into_next` and `*_into_next_back` transfer each original map entry or set key once, in ascending or descending order. The two ends can alternate. Both stay empty after meeting.
 
 The iterators are opaque resources. Use `*_into_drop` to dispose of the remainder in ascending order. If the keys or values require explicit settlement, transfer them all and call `*_into_release_empty`. A premature empty-only release returns the same iterator for retry. The checker rejects silently abandoning the iterator. [Ownership and Rust comparison](../bench/btree-into/README.md)
+
+## Clearing a tree
+
+`btree_clear` and `btree_set_clear` dispose of the entries in ascending order. For a map, the key is disposed of before its value. The empty tree holds no backing allocation. If its first insertion is refused, the caller still owns the empty tree and the incoming key and value. An empty tree supports the same lookups, cursors and ranges as one initialized with a reservation.
+
+Use `btree_clear_reuse` or `btree_set_clear_reuse` when the tree will be refilled and its existing storage should be kept. Both clear policies require keys and values that can be disposed of implicitly. For entries that require explicit settlement, drain an owning iterator and settle or transfer each yielded entry. `btree_into_reuse_empty` or `btree_set_into_reuse_empty` returns the empty collection with its original backing storage. A premature request returns the same iterator at the same position. [Clear and refill checks](../bench/btree-into/README.md#clearing-and-refilling)
 
 ## Occupied and vacant entries
 
@@ -53,6 +62,12 @@ The iterators are opaque resources. Use `*_into_drop` to dispose of the remainde
 On a miss, the caller receives a `BTreeVacant<K,V>` containing the incoming key. `btree_vacant_close` returns the map and that key. `btree_vacant_insert` accepts a value and returns the map on success. If allocation is refused, the caller recovers the ticket and the value and may retry or cancel. Both ticket types expose the key through a read-only `key` field. Its borrow must end before closing the ticket or inserting.
 
 A vacant ticket saves the leaf and insertion position. When there is room in that leaf and an entry slot is available, insertion uses the saved position directly. A full leaf or full backing allocation takes the normal splitting and growth path. After a refused insertion, retry searches again because a backing arena may have grown. [Entry custody examples](../bench/ordered/custody.vive)
+
+## Replacing an equal key
+
+`btree_set_replace` stores the incoming key even when it compares equal to a resident. If the key is new, the ordinary exit returns the set. The other exit returns the set and a `BTreeSetReturned<K>`. Pass this result to `btree_set_replace_result`. Its ordinary exit transfers the former resident after a successful replacement. Its refusal exit transfers the original incoming key after a failed insertion. The caller may edit the set before consuming the result. A key that requires explicit settlement remains the caller's responsibility on either exit. [Resource-key example](../bench/btree-order/keys.vive)
+
+For maps, `btree_replace_or_vacant` replaces an equal key in its existing entry slot, preserves its value and returns the former key. This path needs no allocation. On a miss, the caller receives a vacant ticket holding the map and the incoming key, and can insert a value or recover both through `btree_vacant_close`. [Replacement checks and timings](../bench/btree-order/README.md#replacing-a-resident-set-key)
 
 ## Ordered cursors
 
