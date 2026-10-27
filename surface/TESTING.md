@@ -126,3 +126,21 @@ outputs, traces and refusals, with corruption controls in the unit suite.
 Rebuild Core tools after relevant merges and retain the new replay separately;
 do not relabel historical tool bases. This gate covers synchronous modeled
 Surface traps, not OS faults, cancellation or all resource families.
+
+
+## Retained-input refusal
+
+Run the same transition replay with `--client retained`. It reuses the twenty
+previous literal cases and four new preimplementation cases. Each compiler must
+pass 48 reference/144 native observations, seven source refusals, four grant
+refusals and the original cause-discard control. The old source binding is dead
+on both exits; on refusal the new binding refers to Core's retained input slot.
+
+Later `--client retained --variant retained-guard` checks an ordinary wrapper
+that returns a scalar beside that retained owner. Six literal cases distinguish
+error zero, the upper valid payload, the first invalid payload, a refusing
+terminal handler and success with an inactive error word. The pattern discards
+the scalar, but its guard must still run after selecting the owner's handler.
+Each compiler must pass 12 reference/36 native observations. These are later
+holdouts, not preimplementation source evidence. Keep failed harness attempts
+private and record any setup corrections without changing literal expectations.

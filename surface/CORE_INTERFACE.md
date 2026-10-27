@@ -203,3 +203,18 @@ declaring module. Query occupancy does not prove a provider's physical identity
 or external effects. Retained-input refusal, differing returned slots, multiple
 owners, loans and cancellation need separate profiles and independent tests.
 See the [transition guide](tests/transitions/outcomes/README.md).
+
+
+## Retained-input refusal
+
+[S-OWNER-003](spec/SPEC.md#s-owner-003) admits the existing Core shape with an
+input consumed on success and retained on refusal, plus one new output produced
+only on success. The old Surface name ends on both edges; the selected arm binds
+one actual owner slot. A retained slot is renamed, never copied. Its terminal
+handler is active before any scalar guard, including a discarded cause.
+
+The [direct-open corpus](tests/transitions/retained/README.md) explicitly aborts
+on refusal. It does not infer retry or unchanged contents. The complete cold
+source is slightly larger than the preceding wrapper-based client; the evidence
+is a bounded custody/interop result, not a token-efficiency acceptance result.
+Ownerless success, multiple owners, loans and cancellation remain separate work.

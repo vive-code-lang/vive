@@ -118,22 +118,34 @@ Rebuild spec HTML from Markdown; check the reader in a real browser and avoid
 rebuilding the atlas during browser checks.
 
 
-## Active retained-input follow-up
+## Retained-input follow-up and next work
 
-`163cf63` freezes the direct open/refusal source, the unchanged prior twenty-case
-oracle, four additional retained-transaction cases and seven source refusals.
-Core's director reviewed the mapping: end the old source binding on both paths;
-success binds the new cursor slot, refusal binds the retained transaction slot.
-No integer error, copy or implicit retry is invented. Implementation `5fa23cf` passes both Clang/GCC: 48 reference/144 native
-observations each, seven source refusals, four grant refusals and the cause edit.
-121 units pass; both older transition emissions and the earlier fifty
-emissions/maps remain unchanged. Evidence is retained separately with tools
-built from `4290d59`.
+`163cf63` freezes the direct-open/refusal source, the unchanged prior twenty-case
+oracle, four new retained-transaction cases and seven source refusals.
+Implementation `5fa23cf` passes Clang/GCC: 48 reference/144 native observations
+per compiler, seven source refusals, four grant refusals and a cause-discard
+control. Both full suites pass again after Core through `e03806b` was merged and
+rebuilt at `0d97415`. Original reports retain their earlier tool/source bases.
 
-The complete source cost is 912/917 tokens versus 896/898 under cl100k/o200k,
-including the remaining wrapper. This is a small increase, not a token win.
-Jeff published `4a694b4` and released the paired files; merge that Core work,
-rebuild and replay before the next S-OWNER status update. Preserve its 167-path
-inventory. Add later returned-payload guard controls without relabeling them as
-preimplementation evidence. Current S-OWNER-002 text still excludes this new
-profile until its separate rule is written.
+Later discarded-scalar guard checks at `c334446` pass another 12 reference/36
+native observations per compiler. An initial unsupported absolute import in that
+harness was corrected to a relative path without changing expectations. The
+selected retained owner is protected before guarding even an unused payload.
+121 unit groups pass; older fifty emissions/maps and both same-output-owner
+transition emissions remain unchanged. Both paired specs, sixteen Chromium
+reader cases and 199 atlas pages/34,244 links pass. Preserve D21/C20, reviewed
+`b899412c`, all167 reviewed paths and59 fixture rows.
+
+Complete source is 912/917 tokens versus 896/898 under cl100k/o200k, including
+remaining wrapper bodies. No compression or whole-agent acceptance claim follows.
+Evidence is in `docs/spec/results/surface-retained-owner.json`; source accounting
+is in `surface-retained-source.json`. Publish the focused checkpoint, reconcile
+incoming independent libraries/ports without relabeling execution provenance,
+notify the board and return paired-file ownership.
+
+Continue the scoped ordinary-finalization experiment in `PLAN.md`: preserve the
+explicit owner clients and library-specific error policy, freeze early-return,
+refusal, cleanup, trap and combiner-failure behavior, then compare complete source
+candidates before extending the parser. Do not invent a universal cleanup-error
+wrapper or equate a new keyword with token efficiency. The current 2x gate remains
+unmet, and cancellation/loans/ownerless success remain separate work.

@@ -105,3 +105,21 @@ cost. Repeated-use benefits and whole-agent cost remain unmeasured. Do not hide
 helpers in a prelude or add them only to one treatment. The next authoring
 experiment must remove repeated obligations through a checked reusable contract
 or simpler source form, then count cold setup and declared reuse independently.
+
+
+### Retained-input source accounting
+
+The direct retained-transaction client removes an ordinary forwarding wrapper,
+but its complete authored source costs **912/917 tokens**, versus **896/898**
+for the preceding client (cl100k/o200k). That is about 1.8%/2.1% more. Including
+the common provider once per treatment gives 1,428/1,435 versus 1,412/1,416.
+See [the reproducible accounting](authoring/resources/transitions.py) and
+[record](../docs/spec/results/surface-retained-source.json).
+
+Both sides are Surface clients. Their twenty common literal observations agree;
+four added refusal cases are new behavior coverage, not a full-contract
+comparison to the older client. The counts include declarations, comments and
+remaining terminal-policy bodies. This is neither the Surface/Core acceptance
+ratio nor a whole-agent cost measurement. Repeated declarations and ordinary
+cleanup policy remain compression targets; relocating a body alone does not
+establish a reduction. Keep the explicit clients as controls for scoped syntax.

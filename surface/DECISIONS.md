@@ -257,3 +257,16 @@ and native identity/event observations remain distinct evidence. The terminal
 wrapper releases a held cursor and then aborts its returned transaction on both
 release outcomes. This establishes neither cancellation handling nor general
 remote protocol completion. See S-OWNER-002 and the transition evidence.
+
+
+### Retained input is a new source binding
+
+`5fa23cf` extends the immediate-match boundary after freeze `163cf63`. Source
+`take` transfers the input's responsibility into the selected outcome, so its
+old name ends even when Core retains that physical slot on refusal. The error
+arm gets a fresh name for the exact retained nominal; success gets the new
+output. No copy, scalar cause, retry or unchanged-content promise is inferred.
+Guard checks select the corresponding terminal handler before observing a scalar
+payload, including `_`. Ordinary error policy stays explicit. The full source
+accounting is slightly larger; preserve that negative result when evaluating
+scoped cleanup syntax. Loaned owners and cancellation need separate contracts.

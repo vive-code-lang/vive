@@ -278,3 +278,28 @@ any scoped shorthand. Extend to retained-input refusal or different returned
 owners only after freezing independent identity, refusal, trap and cleanup cases
 and reviewing Core occupancy. Async pending-close evidence remains a separate
 research input, not permission to infer retries or cancellation cleanup.
+
+
+### Retained-input checkpoint and next compression experiment
+
+`5fa23cf` maps a refused Core call's retained input to a fresh Surface arm binding,
+with the old source name unavailable on both exits. The original twenty cases
+plus four independent retained-transaction cases pass Clang/GCC; later discarded
+scalar guards preserve cleanup before validation. The ordinary terminal policy
+remains explicit. See [S-OWNER-003](spec/SPEC.md#s-owner-003).
+
+Complete source costs 912/917 tokens versus 896/898 for the preceding Surface
+client. Removing a forwarding wrapper alone did not reduce the task's source.
+Next evaluate ordinary scoped finalization with a library-selected, typed error
+combiner against the existing explicit clients. Freeze behavior before adding
+syntax: ordinary success/error and early returns, acquisition refusal, argument
+and body traps, cleanup refusal, simultaneous causes including zero, and a trap
+in the combiner after the owner has already been consumed. A scope must not hide
+an unconsumed retry owner, overwrite a primary error or finalize twice.
+
+Keep the explicit form and full policy/declaration bodies in both source counts.
+Compare more than a single tail-return example; the current explicit helper
+already finalizes once without repeating cleanup in each branch. Do not adopt a
+new spelling unless it improves measured authoring cost or independently observed
+error rates while preserving Core admission and runtime behavior. This is a
+bounded experiment, not a universal cleanup wrapper or production syntax freeze.

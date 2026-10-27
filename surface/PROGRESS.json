@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "retained-input-transition-qualification",
+  "phase": "retained-input-transition-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -25,7 +25,8 @@
     "one opaque synchronous owner with explicit ordinary finalization and generated modeled Surface-trap cleanup",
     "unique owner nominal/mode argument mapping without a forwarding adapter",
     "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
-    "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits"
+    "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
+    "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -288,18 +289,19 @@
       "surface/tests/transitions/outcomes/replay.py",
       "Surface checkpoint"
     ],
-    "step": "Retained-input transfer committed and qualified; merge new Core main and extend returned-payload guard holdouts",
+    "step": "Retained-input implementation, rebuilt-Core replay and paired readers verified; publish checkpoint then execute the scoped-policy experiment",
     "source_freeze_commit": "163cf63",
-    "core_tools_built_from": "4290d59",
+    "core_tools_built_from": "0d97415",
     "verified_this_checkpoint": [
-      "Both Clang/GCC pass 48 reference/144 native observations, seven source refusals, four grant refusals and cause-discard control",
-      "121 unit groups; earlier 50 emissions/maps and both same-output-owner transition emissions unchanged",
-      "Complete source count is 912/917 tokens versus896/898; no compression claim"
+      "Clang/GCC full replay: 48 reference/144 native observations per compiler after rebuild",
+      "Later discarded-scalar guard holdouts: 12 reference/36 native per compiler",
+      "121 unit groups; older emissions unchanged",
+      "Both specs preserve D21/C20, 167 reviewed sources and59 Core fixture rows",
+      "16 Chromium reader scenarios and199 atlas pages/34244 local links pass"
     ],
     "remaining": [
-      "Merge Core4a694b4 and rebuild/replay affected path",
-      "Qualify retained-owner returned-payload guards and preserve later status",
-      "Update paired S-OWNER status preserving D21/C20 and167 reviewed sources, then publish and notify"
+      "Publish focused checkpoint with verified board receipt and release shared spec files",
+      "Freeze scoped ordinary-finalization behavior and compare complete source candidates before implementing syntax"
     ],
     "paired_files": "Released by Jeff after4a694b4 for retained-input status update",
     "continue_after_checkpoint": true,
@@ -699,6 +701,8 @@
     "implementation": "5fa23cf",
     "evidence": "docs/spec/results/surface-retained-owner.json",
     "source_cost": "docs/spec/results/surface-retained-source.json",
-    "scope": "One owner selected per exit: new output on success, retained input on refusal; no loans/cancellation or ownerless success"
+    "scope": "One owner selected per exit: new output on success, retained input on refusal; no loans/cancellation or ownerless success",
+    "post_merge_tools": "0d97415",
+    "later_guard_cases": 6
   }
 }

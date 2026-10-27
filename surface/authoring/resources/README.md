@@ -75,3 +75,14 @@ cost. Repeated-use benefits and whole-agent cost remain unmeasured. Do not hide
 helpers in a prelude or add them only to one treatment. The next authoring
 experiment must remove repeated obligations through a checked reusable contract
 or simpler source form, then count cold setup and declared reuse independently.
+
+
+## Retained-input source accounting
+
+`transitions.py --output /tmp/vive-transition-counts.json` compares the previous
+and retained-input Surface clients after validating their recorded finite
+behavior. Use the pinned research environment with tiktoken 0.12.0. Complete
+source plus remaining wrapper is 896/898 tokens before and 912/917 after; both
+encodings therefore show a small increase. The provider-inclusive totals and
+limitations are in [the retained report](../../../docs/spec/results/surface-retained-source.json).
+This is a comparison between two Surface clients, not the minimum 2x Core gate.
