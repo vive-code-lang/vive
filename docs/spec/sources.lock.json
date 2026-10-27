@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7a19ccbd7decb5da5a29138df4809650a6aff026",
+  "reviewed_commit": "bed41a498b4e28f0fb16295306db35940dd38336",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -562,5 +562,5 @@
       "path": "core/Vive/Values/Compaction/Cursor.lean"
     }
   ],
-  "review_reason": "Reviewed the six-path a905 cursor split on public e79, composed at 7a19ccbd. The state and eight operations move unchanged into Compaction/Cursor; the existing module retains all laws and the checked finishing loop, with explicit imports for proof clients and the Vive umbrella. Register one source path for186 sources/63 unchanged fixtures. Preserve all185 prior inventory objects, all S-OWNER004 text, helper profile/evidence metadata and D22/C21. Existing26 API declarations, four C units and16 reference outcomes per arm retain their original8c8a/6233 qualification scope. No new compiler build, Audit, broad suite or timing."
+  "review_reason": "Reviewed the one-file df7 named-slot resolver change on public32ee, composed at bed41a49. The selected-slot continuation preserves first-match indices, types, floating precision and unknown-name/type diagnostics; numeric-index transfers retain their existing slotAt path. Read the three equivalence statements and recorded Lean output; full qualification accepted in14440 retains its original373b/df7 source and compiler-timing scope. Same D22/C21, all186 source-row objects and63 fixtures unchanged, with all S-OWNER004 text/profile/evidence data preserved. No new compiler build, Audit, native, broad suite or timing run."
 }
