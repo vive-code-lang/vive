@@ -59,3 +59,18 @@ python3 design/protocol-obligations/fifo-progress/replay.py --group --core . --l
 LEAN_PATH=/tmp/vive-fifo-group:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean group emit 14 bench/native/channel-stream.vive > /tmp/split-stream.c
 ```
 
+## Scheduling in rounds
+
+An admitted group with a bound of `N` returns within `N` rounds under the following scheduler policy. At the start of a round, list the worker paths in the current machine. Offer each path one reliable I/O turn with a common pair of branch and allocation choices. The policy can choose a different pair each round, visit the paths in any order, and include any finite number of other turns, including I/O failures. The next round lists any newly forked workers that are still present. [Round definition and theorems](Rounds.lean)
+
+The proof uses the existing change bound. If an unfinished machine stayed fixed through an entire round, the round would have offered a turn already proved to change it. Each unfinished round therefore spends at least one change. The scheduler records the turns it actually passed to the original interpreter. Replaying their concatenation reaches the same final machine and store. This gives a sufficient scheduling policy for the reference machine. The native pthread scheduler has its own behavior.
+
+| Program | Policy | First return, in raw turns | State changes at return |
+| --- | --- | ---: | ---: |
+| Split sender and receiver | Forward order | 15 | 14 |
+| Split sender and receiver | 32 extra right-side polls per round | 171 | 14 |
+| Nested fork and call | Forward order | 30 | 22 |
+| Nested fork and call | 32 extra right-side polls per round | 174 | 22 |
+
+With injected I/O errors the examples return on their error exits, on turns 11 and 24. The separate stranded program stays unfinished through 22 rounds and 42 turns. Its five state changes lead to the previously certified wait. The group replay writes the full 11-case table to `round-policies.tsv`. It distinguishes the first turn at which a result exists from the end of the last round. [Executable examples](RoundControls.lean)
+

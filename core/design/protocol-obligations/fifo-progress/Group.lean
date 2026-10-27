@@ -217,9 +217,9 @@ theorem wave_exact (p : Image Op Cut) (n : Nat) (cs : List Config) :
 private theorem of_any {o : Option α} {test : α → Bool} (h : o.any test = true) :
     ∃ x, o = some x ∧ test x = true := by cases o <;> simp_all
 
-theorem ready_worker {p : Image Op Cut} {c : Config} {n : Nat}
+theorem ready_path {p : Image Op Cut} {c : Config} {n : Nat}
     (cert : live p n c = true) (unfinished : c.1.result? = none) (branch alloc : Bool) :
-    ∃ path d, tick p c (sample path branch alloc true) = some d ∧ d ≠ c := by
+    ∃ path ∈ paths c.1, ∃ d, tick p c (sample path branch alloc true) = some d ∧ d ≠ c := by
   cases n with
   | zero => simp [live,unfinished] at cert
   | succ n =>
@@ -227,9 +227,15 @@ theorem ready_worker {p : Image Op Cut} {c : Config} {n : Nat}
     have readyH := (Bool.and_eq_true_iff.mp cert).1
     have a := List.all_eq_true.mp readyH branch (bit_mem branch)
     have b := List.all_eq_true.mp a alloc (bit_mem alloc)
-    obtain ⟨path,_,hp⟩ := List.any_eq_true.mp b
+    obtain ⟨path,mem,hp⟩ := List.any_eq_true.mp b
     obtain ⟨d,hd,hc⟩ := of_any hp
-    exact ⟨path,d,hd,by simpa using hc⟩
+    exact ⟨path,mem,d,hd,by simpa using hc⟩
+
+theorem ready_worker {p : Image Op Cut} {c : Config} {n : Nat}
+    (cert : live p n c = true) (unfinished : c.1.result? = none) (branch alloc : Bool) :
+    ∃ path d, tick p c (sample path branch alloc true) = some d ∧ d ≠ c := by
+  obtain ⟨path,_,d,changed⟩ := ready_path cert unfinished branch alloc
+  exact ⟨path,d,changed⟩
 
 private theorem next {p : Image Op Cut} {c : Config} {n : Nat} (ok : supported p = true)
     (cert : live p (n+1) c = true) (unfinished : c.1.result? = none) (t : Turn Event) :
@@ -364,7 +370,7 @@ theorem countRun_agrees (p : Image Op Cut) (c : Config) (ts : List (Turn Event))
       | none => simp [countRun,st,tail]
       | some pair => rcases pair with ⟨z,k⟩; simp [countRun,st,tail]
 
-private theorem residual {p : Image Op Cut} (sup : supported p = true) {c z : Config} {n k : Nat}
+theorem residual_budget {p : Image Op Cut} (sup : supported p = true) {c z : Config} {n k : Nat}
     (cert : live p n c = true) {ts : List (Turn Event)} (hr : countRun p c ts = some (z,k)) :
     ∃ left, live p left z = true ∧ k+left ≤ n := by
   induction ts generalizing c n k with
@@ -403,7 +409,7 @@ private theorem residual {p : Image Op Cut} (sup : supported p = true) {c z : Co
 theorem changes_finish {p : Image Op Cut} (sup : supported p = true) {c z : Config} {n k : Nat}
     (cert : live p n c = true) {ts : List (Turn Event)} (hr : countRun p c ts = some (z,k))
     (spent : n ≤ k) : z.1.result?.isSome = true := by
-  obtain ⟨left,hl,le⟩ := residual sup cert hr
+  obtain ⟨left,hl,le⟩ := residual_budget sup cert hr
   have zero : left = 0 := by omega
   subst left
   exact hl
@@ -537,7 +543,7 @@ def check (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Verdict
       | some ts => .stranded ts
       | none => .inconclusive
 
-private theorem admitted_facts {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
+theorem admitted_facts {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
     (h : check p e n = .admitted) (id : Nat) :
     supported p.image = true ∧ live p.image n (initial e id) = true := by
   cases txn : e.grants.transaction with

@@ -80,7 +80,9 @@ def suite(core, here, out, lean, record):
         path.write_text(workers_source(("left_task", "right_task"), (l, r), (xs, ys)))
         expected[str(path)] = "stranded" if may_strand((l, r), (xs, ys)) else "deadlock-free"
     stdout, _ = record("group-corpus", [*screen, "24", *expected], timeout=300)
-    rows = dict(line.split("\t", 1) for line in stdout.splitlines())
+    lines = stdout.splitlines()
+    assert len(lines) == len(expected)
+    rows = dict(line.split("\t", 1) for line in lines)
     assert rows.keys() == expected.keys()
     for name, want in expected.items():
         assert rows[name].startswith(want), (name, want, rows[name])
