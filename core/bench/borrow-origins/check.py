@@ -118,6 +118,24 @@ def joined_inputs(tmp, flags):
     return len(cases)
 
 
+def slice_inputs(tmp, flags):
+    source = HERE/'joins.vive'
+    exe = scalar_native(tmp,source,'read_windows',5,flags)
+    limit = (1<<64)-1
+    cases = [(x,y,side,arg,joined) for x,y in [(0,0),(11,29),(limit,0)]
+             for side in (0,1,limit) for arg in (0,1,2,3,limit) for joined in (0,1)]
+    for i,(case,row) in enumerate(zip(cases,outputs(exe,cases),strict=True)):
+        x,y,side,arg,joined = case
+        base = y if side else x
+        ok = arg < 2 if not joined else 0 < arg <= 2
+        value = (base + (0 if joined else arg)) & limit if ok else 0
+        assert row == (ok,value), (case,row)
+        if i % 11 == 0:
+            ref = sp.check_output([BINS/'nativeC','reference',source,'read_windows',*map(str,case)])
+            assert json.loads(ref)==dict(status='ok' if ok else 'err',result=value if ok else None)
+    return len(cases)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--sanitize', action='store_true')
@@ -153,6 +171,7 @@ def main():
         flags = ['-fsanitize=address,undefined','-fno-sanitize-recover=all'] if opts.sanitize else []
         ordered_count = ordered_union(tmp, flags)
         join_count = joined_inputs(tmp, flags)
+        slice_count = slice_inputs(tmp, flags)
         exe = scalar_native(tmp, source, 'observe', 3, flags)
         cases = [(a,b,side) for a in (0,11,1<<63,2**64-1) for b in (0,a,22,2**64-1)
                 for side in (0,1,2,2**64-1)]
@@ -162,7 +181,7 @@ def main():
             r=sp.check_output([BINS/'nativeC','reference',source,'observe',str(a),str(b),str(side)])
             assert json.loads(r)==dict(status='ok',result=want)
     print(f'{len(cases)} native/reference nested projections, six wrong-lifetime refusals, '
-          f'slice forwarding, declaration and host boundary; {ordered_count} ordered-set/Rust minima, ' 
+          f'{slice_count} slice histories, declaration and host boundary; {ordered_count} ordered-set/Rust minima, '
           f'{join_count} three-input reference joins and three rejected joins')
 
 

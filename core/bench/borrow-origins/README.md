@@ -6,6 +6,8 @@ The checker follows field and slice projections. If a helper forwards a result w
 
 The proof covers each retained immediate parent and the checker's universal origin test. A single-parent chain takes the direct path. When shared paths meet, a bounded fixed point marks positions whose parents are already covered. This rejects an unlisted origin without enumerating all paths. [Loan model](../../Vive/Values/Loans.lean)
 
+Separate owned buffers exercise both a returned subrange and a local slice chosen at a join, including empty, overflowing and out-of-range inputs.
+
 The ordered client borrows the rank field of the first member of a two-set union, including shared aliases of one set, equal residents in separately allocated trees, and empty inputs. Rust’s `BTreeSet::union().next()` supplies the stock comparison. [Ordered client](ordered.vive) · [Rust control](union.rs)
 
 From `core/`, build `vive`, `nativeC`, `nativeOwn` and `Vive.Values.Declarations`, then run `python3 bench/borrow-origins/check.py --sanitize`. The runner exercises success and refusal forwarding, early release, narrowing a choice to one root, declaration metadata and the owning host boundary.
