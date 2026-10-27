@@ -20,6 +20,7 @@ import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
 import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores
+import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds
@@ -532,6 +533,19 @@ private def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p he
     (["}", index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
   (if packed then Statement.whenTarget clangX86Speed fast else fast) ++ "\n" ++ scalar
 
+/-- Cover the complete nonempty interval once. A zero or partial span keeps
+    the source guard and all its original successors. -/
+private def Emitter.indexedFill (e : Emitter) (loop : IndexedFill.Loop p head) (scalar : Statement) : Statement :=
+  let view := e.place loop.view
+  let index := e.place loop.index
+  let value := e.arg loop.value
+  let tests := ["first < stop", "stop <= " ++ view ++ ".len"] ++
+    (if e.storedWords.admits head loop.value .u8 then [] else [value ++ " <= UINT8_MAX"])
+  Statement.join "\n" <| (["{", "const uint64_t first = " ++ index ++ ", stop = " ++ e.arg loop.bound ++ ";",
+    "if (" ++ String.intercalate " && " tests ++ ") {",
+    "(memset)(" ++ view ++ ".data + first, (uint8_t)(" ++ value ++ "), (size_t)(stop - first));",
+    index ++ " = stop;"].map Statement.text) ++ [go loop.finish, "}", "}", scalar]
+
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
   | .bin f d a b => e.place d ++ " = " ++ binExpr e.layout.namePrefix f (e.arg a) (e.arg b) ++ ";"
@@ -601,6 +615,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         else pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
+    let stmt := match ins with
+      | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
+        (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
+      | _ => stmt
     let stmt := match identity with
       | some map => Id.run do
         let b := map.body
