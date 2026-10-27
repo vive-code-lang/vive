@@ -179,6 +179,9 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     cases result <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other d _
+  case countZeros side d a =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    cases done; cases known; exact set_other d _
   case bin fn d a b =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨w,_,done⟩ := bind_ok next

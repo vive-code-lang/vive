@@ -3,6 +3,7 @@ import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
 import Vive.Values.Loans
+import Vive.Values.VacantSuffix
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -408,6 +409,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
+  | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+  | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
   | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
   | ["sar", x, a, count, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
   | ["divmod", q, r, a, b] =>
@@ -633,7 +636,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
-  | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+  | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
   | .divmod q r a b => unchanged do
     fresh q; fresh r; word a; word b; pure (mark (mark s q true) r true)
@@ -725,6 +728,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
   let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
+  let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
     let (pc, incoming) := work.head!
     work := work.tail!
@@ -747,7 +751,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
             (fun e => "window preflight and call refusal: " ++ e))
         | _ => pure onNo
       work := (yes, onYes) :: work
-      if op.canTakeFailure then
+      if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
         work := (no, onNo) :: work

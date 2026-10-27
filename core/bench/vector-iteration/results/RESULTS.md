@@ -30,3 +30,5 @@ Run `python3 core/bench/vector-iteration/results/reconcile.py` to check every or
 ## Instruction counts
 
 A single untimed Callgrind run of each original word binary at 65,536 elements counted guest instructions within the exported lifecycle. Front-only versus back-only used 2,493,895 versus 2,559,431 in Vive, 2,820,200 versus 1,837,174 in Rust, and 2,001,667 versus 1,772,285 in C++. Rust’s back-only lifecycle executed 983,026 fewer instructions than its front-only one. Vive’s executed 65,536 more. These totals motivate comparing the two generated loops and do not measure cycles or isolate the iterator body. [Profile commands and raw counts](profile)
+
+The [fixed-back control](back-only/RESULTS.md) compares the original dynamic Vive binary with statically backward clients in all three languages. On this workload Clang emits identical code for the public iterator, raw cursor and ordinary Vec pop.
