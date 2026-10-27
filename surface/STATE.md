@@ -1,57 +1,96 @@
 # Resume Surface development
 
-`surface/PROGRESS.json` is the authoritative durable status. This short file gives the recovery procedure; successful commands and evidence are recorded there after each logical checkpoint.
+`surface/PROGRESS.json` is the durable checkpoint. A published checkpoint is a
+recovery point, not an instruction to stop autonomous development.
 
-1. Read the root/Surface agent instructions and private local collaboration context. Inspect `git status`, the current branch and recent commits before touching files. Everyone works on `main`; preserve unfinished work and incoming commits.
-2. Read `surface/PROGRESS.json`, especially `active_work` and `next_checkpoint`. A crash does not turn an in-progress step into a pass.
-3. Review `surface/TESTING.md`, the relevant Surface/Core VC contracts, and any retained test failure before resuming implementation. The initial compiler is a bounded development profile, not all of S0.
-4. Re-run the checkpoint's listed checks after edits. Keep native tools, reports and build products in ignored locations. Never claim generated Surface integration from handwritten Core fixtures.
-5. Update the checkpoint with implemented scope, verification commands/results and exact remaining work, commit a verified logical step, fetch/reconcile and push. Record any unavailable collaboration notification privately.
+## Resume safely
 
-Current checkpoint: scalar-0 is implemented and has independent Core/reference/native integration evidence. A Python standard-library frontend is the development implementation choice; this does not settle the production compiler language or add a Python runtime dependency to generated programs. The root numeric prototype remains separate. Broader S1/S2 work and the agent study remain open.
+1. Read root/Surface agent instructions and `.local/LOCAL_AGENTS.md`. Catch up on
+   the authorized project board before choosing scope. Inspect `git status`, the
+   current branch and recent commits; preserve unfinished work and peer commits.
+2. Read `active_work` in `PROGRESS.json`. A crashed `running` report is incomplete;
+   it does not become a pass. Inspect retained failure logs before retrying.
+3. Read the affected tests and Surface/Core VC contracts. Preserve independent
+   expectations, all resource profiles including SSH, and explicit unsupported
+   cases. Never refresh an oracle merely to accept new implementation behavior.
+4. Run the actual affected Surface → Core → reference/native path into a fresh
+   ignored artifact directory. Record the tool/source bases. Core and the
+   independent Turing-model proof project use different pinned Lean toolchains.
+5. Save the checkpoint after material work, commit focused tested changes, fetch
+   and reconcile `main`, then push and verify the mandatory board notification.
+   Continue the next authorized slice after publication.
 
-Published inference checkpoint `55facdc` adds monomorphic private-parameter inference, selective API retrieval and the fixed six-task source probe. Sharing checkpoint `c7d3bd5` adds optional shared scalar procedures with independent native checks and mixed size evidence. The checked-body editor adds stale/invalid/concurrent publication controls and a separate native before/after replay; it remains experimental. Its source ratio is below the minimum efficiency floor; retain that negative result. Use `PROGRESS.json` to distinguish verified inference/sharing work from the next revision-checked edit or resource experiment. A published checkpoint is a recovery point, not an instruction to stop autonomous development.
+## Current implementation
 
-Scalar Result constructors and direct `return helper(args);` forwarding have independent inline/shared Core/reference/native evidence, published in `c0846cf`. Forwarding requires identical nominal payload contracts. Exhaustive direct-call matching now has independent callable and standalone evidence in `docs/spec/results/surface-matching.json`; copyable Result locals now have their own evidence; structured payloads now have separate evidence; propagation remains pending. Read `tests/results/README.md` and `docs/spec/results/surface-forwarding.json`. The eight combined operation/cleanup cases frozen in `tests/resources/cleanup-policy.json` now have a hand-authored Core/native control: preserve both errors, including zero, and finalize exactly once in the modeled client. This is prerequisite evidence, not generated Surface cleanup. Result locals and named scalar outcomes now supply composition; the explicit resource cleanup connector remains next, without weakening custody or error preservation.
+The Python development frontend at `./surface/vive` emits checked Core; generated
+programs do not require Python. This does not settle the production compiler
+language. Root `./vive` remains the independent numeric control.
+
+Implemented pieces include bounded scalar domains/Bool, local and monomorphic
+private scalar inference, checked control flow, direct word exports, optional
+shared helpers, selected API retrieval and revision-checked body edits. Scalar
+Results and named outcomes support independent locals, matching, forwarding,
+exact-error `?`, and now explicit private copyable outcome parameters.
+
+The checked Core library bridge supports scalar words and explicit singleton
+reconstruction. The experimental opaque-owner bridge supports one unanchored
+synchronous owner: direct acquisition matching, edit/take calls, explicit
+ordinary finalization, and selected cleanup on modeled Surface trap edges.
+Unique nominal/mode mapping eliminates the old forwarding adapter. Core/native
+faults, cancellation, general loans, nested obligations and resource-valued
+outcome parameters remain outside this profile.
+
+Public outcome inputs, general generics, signed/wide domains, host views,
+traversal and broad concurrency/resource integration remain open. S1 and S2 are
+not complete. The six-task source probe misses the minimum 2x target; whole-agent
+cost remains unmeasured. Direct owner source costs 329 tokens versus the prior
+460 including its adapter, with only the recorded finite-case comparability.
+
+## Latest work and evidence
+
+Private outcome parameters were frozen at `3d04356`; `738ffa6` preserves the
+existing unannotated-parameter diagnostic. Implementation `05ed358` and retained
+evidence `d9c2f42` provide:
+
+- 176 frozen cases: 352 reference/1,056 native observations per Clang/GCC,
+  both call strategies, O0/O2/sanitizers, nine refusals and two admitted mutations.
+- The unchanged thirteen-case owner oracle through ordinary policy helpers:
+  26 reference/78 native observations per compiler, including one cleanup when
+  an outcome-accepting helper traps while its caller owns the resource.
+- Later mixed-width, duplicate-argument and helper-local propagation cases:
+  24 reference/72 native observations and six standalone System clients per compiler.
+- 106 unit groups; 50 earlier word-library/singleton/propagation/owner emissions
+  and source maps unchanged from `03a453b`.
+
+Read [the parameter guide](tests/parameters/README.md) and
+[recorded evidence](../docs/spec/results/surface-parameters.json). Historical
+reports keep their actual execution bases; they are not relabeled after a merge.
+The compiler, C renderer/toolchain and foreign adapters retain their trust limits.
+
+Core `47aeb673`, including D20/C19 and the held-cursor protocol example, is merged
+at `f3ca1a5`. Both Core tools were rebuilt, and the full Clang parameter/owner suites plus
+GCC later holdouts passed. Paired update `385bc55` adds S-OUTCOME-005;
+static checks and 16 Chromium reader cases pass. Publication is the next step. Preserve
+the reviewed `1270a564`/152-path inventory and 57 Core fixture rows. Hand back the
+paired files after publication so Jeff's next inventory update can proceed.
+
+Private run/review logs are under `.local/surface-scope/`. An optional read-only
+Opus owner review was launched earlier; process actual findings if it completes,
+but it is not an implementation dependency. Broader next work is the measured
+policy-composition cost and an independently frozen transition/retained-obligation
+contract, informed by Core's closed-but-held cursor. Do not equate close with release.
+
+## Verification entrypoints
 
 ```sh
-python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
-python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json
+python3 -m unittest discover -s surface/tests -p 'test_*.py'
+python3 surface/tests/parameters/replay.py --lake /path/to/pinned/lake --cc clang \
+  --artifacts /tmp/vive-parameters --report /tmp/vive-parameters.json
 .venv/bin/python scripts/specs.py --check
 ```
 
-The integration command requires Core's pinned Lake on `PATH`, or `--lake /path/to/pinned/lake`, plus a system C compiler. The runner builds Core tools and atomically records `running`, `failed` or `passed` progress; a crashed `running` report is incomplete and must be rerun. The committed successful report is `docs/spec/results/surface-scalar.json`. Update it only after running the actual gate against the current compiler/oracle inputs.
-
-Start by inspecting `git status --short`, `surface/PROGRESS.json`, `surface/TESTING.md` and any files already present under `surface/compiler/` or `surface/tests/`. Follow the exact resume commands recorded in `active_work`; do not discard partially implemented files or assume an absent report means success.
-
-Active continuation: structured outcomes and audit corrections are published through `0cab48a`. Read `docs/spec/results/surface-structured.json` for the exact replay bases: each compiler passed the 624-case matrix under both call strategies, nine postimplementation holdouts and two standalone clients. Both name-resolution defects found during review are fixed; 65 unit groups and exact Core emission carry for 122 earlier programs passed. No generated resource cleanup is claimed.
-
-Paired draft.15/contract14 is integrated from Jeff/Vive Sync f89's `cdaed43` handoff. It covers the named-outcome rules and helper-name migration. Both references, the maintained checks and 16 Chromium theme/viewport/reader cases pass. The rebuilt atlas includes the structured-outcome guide; 188 pages and 32,326 local links pass integrity checking. Core review pin remains `65f3d55f`; later Core refactors retain their own replay/review scope. Follow current board claims before the next shared spec edit.
-
-Next active slice: `tests/resources/exit-policy.json` freezes 13 one-owner early-return, ordinary-error and modeled-trap observations. `interface-facts.json` freezes cursor occupancy facts independently of the upcoming query. The opaque hand-authored control now passes 13 reference and 39 native observations per compiler, six custody/privacy rejections, three host/reference rejections and six admitted mutations. See `docs/spec/results/surface-resource-exits.json`; 70 unit groups pass. These are control results, not generated cleanup. The Core team owns the checked declaration query; Surface consumes it through a thin adapter. Cancellation/suspension and actual machine faults are separate future witnesses. Continue autonomously after each recovery checkpoint.
-
-Query adapter: `./surface/vive core-api` is implemented in `f131255`, preserving Core's public or lexical declaration projection without a second custody analysis. The original interface facts at `bfe19d5` are retained; `f9273eb` records the director-approved entry-first order correction separately. Four views, two later wrapper/source-edit holdouts, invalid-program/option controls and four corrupted-data checks pass. All 74 unit groups pass. Query inspection is not resource lowering. Read `docs/spec/results/surface-query.json` for exact bases; the linked-source loader change `45c9e1d` was rebuilt and the query replay repeated at `434fe24`. The existing Linux import-replacement, thread-creation-failure and allocator-refusal checks also passed. The query-only paired editorial update retains draft.17/contract16 and the feaf source pin; 16 Chromium cases and 189-page/32,507-link checks passed.
-
-Core query is now available. Next freeze the library-binding and generated cleanup contracts, using explicit finalizer selection and complete Core admission. An ordinary private record may contain an owner even with `resource: false`; never infer disposal from that flag. The 13-case synchronous cleanup control is already available as independent behavior. Continue autonomously after publication; no additional authorization is needed.
-
-Active cleanup binding: `tests/bindings/` freezes 17 policy-eligibility cases before implementation. All 19 Core procedures admit; 18 are public. Six profiles are eligible, including record-wrapped owners and shared/status word outputs. Eleven are intentionally outside the bounded profile. JSON roles are test inputs, not finalized library syntax. The internal validator now passes all17cases and three later call-order/immutability controls. The Opus5.5max read-only design review is complete; accepted/rejected recommendations are recorded in DECISIONS.md. Next freeze exact-error scalar Result postfix propagation, then settle the bounded scope/error-policy form before generating cleanup. Private resume details are under `.local/surface-binding/`.
-
-Active propagation freeze: `tests/propagation/` specifies 337 callable cases, 28 scalar clients and eight negative contracts before implementation. Error zero, exact nominal errors, short circuiting, argument order, traps and callee-local return targets are independent expectations. Continue through actual Core/reference/native replay; no result is claimed from this freeze.
-
-Propagation is implemented in `ff41453`: both compiler replays pass 337 callable cases under inline/shared emission (674 reference and 2,022 native observations per compiler), plus 24 standalone clients, mutation/source-edit controls and 77 unit groups. `ec887f4` is the original oracle freeze; `23c8596` corrects the constant-overflow fixture without changing expectations. See `docs/spec/results/surface-propagation.json`. Merged Core stdlib `6d4b7d5` changes no compiler/tool sources used by this replay. Paired implementation-status text waits for the coordinated export-local writer; no automatic cleanup is claimed. Continue with the explicit Core word-call boundary and generated synchronous cleanup.
-
-Active library-call freeze: `tests/libraries/` retains 176 independent inputs and nine negative source contracts before implementation. Existing S0 bodyless private declarations provide explicit domains; `--core-library` binds checked public Core procedures with exact input names and unambiguous scalar outputs. Five fixture procedures are public; private `hidden` is absent. This bridge is callable typed-storage only and does not freeze the general module/FFI syntax. Query/dependency and foreign-authority limits remain explicit.
-
-Library bridge `b815aa1` passes 176 inputs under both strategies with Clang/GCC (352 reference and 1,056 native observations per compiler), nine negative contracts and three edit/order controls. Later privacy/Bool/Fault/foreign-refusal holdouts in `1f02dfb` pass 14 reference and 28 native observations. 83 unit groups pass; 26 previous propagation programs emit identical Core. Merged `d356e23` at `28e7919`; current Core rebuild and post-merge replay are in progress under `.local/surface-library/`. Paired files are handed back by Jeff; in-progress text retains draft17/contract16 and the 546bcb0b/125-path review. Finish replay, generate/check both editions, then continue to the one-owner cleanup freeze.
-
-Post-merge library qualification is complete at `28e7919`: rebuilt Core after `d356e23`, repeated the full Clang library matrix and all later holdouts. Earlier Clang/GCC results retain their own source base. Both paired references now describe S-RESULT-005 and S-LIBRARY-001; static checks and 16 Chromium reader cases pass. The 192-page atlas passes integrity checks. Preserve draft17/contract16 and the 546bcb0b/125-path review. Next freeze the composable finalizer/error policy for one-owner synchronous scopes, then generate and replay cleanup; do not stop after publishing this recovery point.
-
-Active singleton bridge: `ffe921a` freezes twelve literal cases and four rejections before implementation. Clang and GCC now pass both strategies, O0/O2/sanitizers, ten later present-word reference/native holdouts and an admitted wrong-constant mutation. 85 unit groups pass; twelve earlier word-library programs emit identical Core. Reports are private under `.local/surface-singleton/` until summarized. Ordinary resource finalization remains explicit in the next proposed owner slice; generated cleanup initially covers modeled Surface trap edges, not a universal error wrapper. Resource syntax is not yet implemented.
-
-Opaque-owner implementation is active after the published `e8a06d8` source freeze. The source now lowers private opaque bindings, direct acquisition matching, edit/take calls, explicit ordinary finalization and generated modeled-trap cleanup. Clang passes the unchanged 13-case oracle in both strategies (26 reference/78 native observations); GCC and later invalid-payload/helper-trap/mutation holdouts are running. Core tools were rebuilt after merging `c6a601a` at `5210dd2`. Private reports live under `.local/surface-scope/`. Finish qualification and paired spec review before claiming the connector complete; continue after publication.
-
-Opaque-owner implementation `c30373b` is qualified against the frozen thirteen cases on Clang/GCC (26 reference/78 native observations each). Later holdouts pass16 reference/96 native observations; three admitted semantic mutations differ, and Core rejects both skipped-finalizer mutations. 98 unit groups pass;48 prior word-library/singleton/propagation outputs remain identical. Evidence: `docs/spec/results/surface-owners.json`. A read-only Opus implementation review runs privately; the paired files are awaiting the Core team's shared-view handoff. Ordinary finalization stays explicit; Core/native faults and cancellation remain excluded.
-
-Post-merge qualification also passes after the Core rebuild at `ea14fb5` (including `0dd4d4b`): full Clang owner replay and all later Clang/GCC holdouts. Paired draft19/contract18 adds S-OWNER-001 while retaining `0f3a1722`/139 paths/54 fixtures. Both spec readers pass16 Chromium cases; the194-page atlas passes33,360 links. First counted resource source is not a token win:328 Surface client tokens plus132 adapter versus427/431 hand-Core tokens (cl100k/o200k), before shared-provider costs. A matched-control rerun and retained engineering probe are in progress; do not call this a held-out 2x result.
-
-Direct-owner follow-up: `40c83ca` freezes the no-wrapper source before relaxing owner-name mapping. Both compilers now pass26 reference/78 native observations directly against the original provider;101 unit groups pass. Mixed owner/scalar cases pass, with a final admitted argument-swap mutation replay running under `.local/surface-scope/mapping-final`. Direct source329 tokens versus original460 including adapter; target2x remains unmet. Finalize evidence/paired clarification and process the outstanding read-only Opus review before the next compositional policy slice.
+The [test plan](TESTING.md) and individual corpus guides contain the complete
+commands for each profile. Missing required tools fail a gate; skipped native
+stages are never passes. Do not rerun unrelated expensive database baselines for
+this frontend slice. Rebuild generated spec HTML from Markdown, check the reader
+in a browser, and avoid rebuilding the atlas during browser checks.

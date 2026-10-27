@@ -2,6 +2,19 @@
 
 ## 0.1-draft.20 - contract revision 19
 
+Surface implementation-status follow-up: S-OUTCOME-005 admits explicitly typed
+private copyable Result and named-outcome inputs. Calls snapshot complete values
+left to right, preserve exact nominal contracts and isolate parameter assignment.
+Public and Core-library inputs remain unchanged; resource payloads are excluded.
+Both strategies reuse existing Core words/calls and retain the modeled-trap
+finalizer when a helper traps while an owner is live. The candidate grammar
+already admits these annotations, so this additive subset update retains
+D20/C19 and the reviewed `1270a564`/152-path inventory and 57 Core fixture rows.
+The companion Core text records the unchanged instruction/admission/ABI boundary.
+The 176-case frozen oracle, later holdouts, six standalone clients and original
+thirteen-case owner integration retain their own recorded revisions.
+
+
 Core adds infallible `slots.find` with first-hit/original-limit semantics over owned or shared sparse storage. It reads both bounds before an aliased destination and moves no resident. Native emission reserves exactly `vv_slots_find`, while foreign and host destructor symbols share ASCII identifier/C11-keyword admission. Existing valid names and host transport remain unchanged. A keyword destructor must be renamed in both its grant and provider. The added source operation and explicit admission boundary advance the paired contract to19; no Surface collection or foreign connector is implied.
 
 LinkedList gains anchored shared and ordinary consuming double-ended iterators with exact remaining length, original-arena recovery and empty-only release. Outstanding resource duties remain explicit. The map reader uses bounded occupancy search; the set retains its existing scan. `bits_count_ones` is an ordinary word library, and moving the linked standard model to `Vive.Std.Model` preserves its `Vive.Standard` namespace and existing service entry. Source-slice tokenization changes no lexical rule.

@@ -27,7 +27,10 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--binding', choices=('wrapper', 'direct'), default='wrapper')
+    parser.add_argument('--outcome-helpers', action='store_true')
     args = parser.parse_args()
+    if args.outcome_helpers and args.binding != 'direct':
+        parser.error('--outcome-helpers requires --binding direct')
     # Resolve the C compiler before adding Lake's bundled tools to PATH.
     cc = shutil.which(args.cc)
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
@@ -64,6 +67,11 @@ def main():
                       compiler=run('compiler', [cc,'--version']).stdout.splitlines()[0],
                       lake=run('lake', [lake,'--version']).stdout.strip())
         source = (HERE/('direct.vive' if args.binding == 'direct' else 'program.vive')).read_text()
+        if args.outcome_helpers:
+            source = (HERE.parents[1]/'parameters/owned.vive').read_text()
+            report['source_variant'] = 'later-private-outcome-helpers'
+            report.pop('source_freeze_commit')
+            report.pop('direct_binding_freeze_commit', None)
         cases = json.loads((HERE.parent/'exit-policy.json').read_text())['cases']
         wrapper = (HERE/'library.vive').read_text()
         library = PROVIDER if args.binding == 'direct' else HERE/'library.vive'

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "structured-outcomes-verified",
+  "phase": "private-outcome-parameters-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -20,7 +20,11 @@
     "copyable scalar-payload Result locals: inferred calls/copies, contextual constructors, exact-contract assignment, local return and repeated matching",
     "closed nominal named outcomes with zero to two scalar payloads, contextual construction, independent copies, whole-value assignment and exhaustive matching",
     "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior",
-    "experimental callable Core word-library bindings with named argument mapping and guarded scalar Result outputs"
+    "experimental callable Core word-library bindings with named argument mapping and guarded scalar Result outputs",
+    "explicit singleton reconstruction for omitted Core word results",
+    "one opaque synchronous owner with explicit ordinary finalization and generated modeled Surface-trap cleanup",
+    "unique owner nominal/mode argument mapping without a forwarding adapter",
+    "explicit private copyable Result and named-outcome parameters with isolated value snapshots"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -28,7 +32,7 @@
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "1270a56400ef3e03dba6d2a4e765830994253e7a",
-  "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Core also has a separate experimental nominal owning-host path with synchronous shared bytes; its Surface connector, richer typed-storage values, Rust-host views and traversal connectors remain pending. No general native-refinement claim.",
+  "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
     {
@@ -278,22 +282,24 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/core_calls.py",
-      "surface/tests/resources/owned/",
-      "resource source-cost evidence"
+      "surface/compiler/",
+      "surface/tests/parameters/",
+      "Surface checkpoint"
     ],
-    "step": "Direct unique-owner mapping passes both compilers; finalize mutation evidence and paired clarification",
-    "source_freeze_commit": "e8a06d8",
-    "core_tools_built_from": "5210dd2",
+    "step": "Private outcome parameters and merged-Core qualification complete; publish and continue policy-cost/transition work",
+    "source_freeze_commit": "3d04356",
+    "core_tools_built_from": "f3ca1a5",
     "verified_this_checkpoint": [
-      "Direct provider:26 reference/78 native outcomes per Clang/GCC",
-      "101 unit groups",
-      "Direct client329 tokens; original460 including adapter; minimum2x gate still unmet"
+      "176 frozen cases under both strategies: 352 reference/1056 native observations per Clang/GCC",
+      "Live-owner policy refactor: 26 reference/78 native observations per Clang/GCC against unchanged thirteen-case oracle",
+      "106 unit groups; 50 earlier emissions and maps unchanged from 03a453b",
+      "Later holdouts per compiler: 24 reference/72 native observations and six standalone clients",
+      "Post-merge Core rebuild: full Clang matrix/owner replay and GCC later holdouts; paired D20/C19 static and16 Chromium reader cases pass"
     ],
     "remaining": [
-      "Finish mixed argument-order mutation control and retain evidence",
-      "Process outstanding read-only implementation review",
-      "Publish direct binding and continue compositional policy work"
+      "Publish checkpoint and hand back paired files",
+      "Measure complete policy-helper source cost; freeze next transition contract",
+      "Process optional owner-review findings if available"
     ],
     "continue_after_checkpoint": true
   },
@@ -655,5 +661,13 @@
     "ordinary_finalization": "explicit",
     "generated_cleanup": "modeled Surface traps only",
     "scope": "one opaque synchronous owner; no Core Fault/native fault/cancellation cleanup"
+  },
+  "outcome_parameters": {
+    "status": "experimental-verified",
+    "implementation_commit": "05ed358",
+    "source_freeze_commit": "3d04356",
+    "evidence": "docs/spec/results/surface-parameters.json",
+    "scope": "private explicit scalar-payload Results and named outcomes; public input ABI unchanged",
+    "post_merge_replay_base": "385bc55"
   }
 }

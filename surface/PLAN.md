@@ -9,8 +9,8 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Area | State | What that means |
 | --- | --- | --- |
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
-| Semantic baseline, S1 | Scalar corpus verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
-| Surface checker and automatic lowering, S2 | First scalar path implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
+| Semantic baseline, S1 | Scalar and one-owner corpora verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
+| Surface checker and automatic lowering, S2 | Scalar and opaque-owner paths implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
 | Agent efficiency, S3 | Whole-task study unrun; source probe below floor | Six scalar tasks measure a median source ratio of 0.670; at least 2x remains the minimum, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
 
@@ -18,9 +18,9 @@ The first path is executable through `./surface/vive`, with 391 independent inpu
 
 The owner approved this sequence and explicitly requires [independent behavior and full-flow integration tests](TESTING.md). Every supported slice must run real Surface source through generated, admitted Core and native output against independent expectations. [STATE.md](STATE.md) documents crash recovery; `PROGRESS.json` retains the resumable implementation checkpoint.
 
-The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Revision-checked body edits now have independent crash/concurrency/native controls; their six-task format replay saves about 6.6% on counted context/request/reply tokens, with whole-agent cost still unmeasured. Optional shared procedures reduce emitted source but did not shrink complete test executables, so inline remains the default. Scalar Result constructors, identical-contract forwarding, copyable locals and exhaustive matching are implemented. Named outcomes now carry zero to two scalar payloads, preserving both ordinary error causes. The independently frozen [structured-outcome matrix](tests/structured/README.md) and [resource-exit controls](tests/resources/README.md#early-returns-and-modeled-traps) have reference/native evidence. The resource controls remain hand-authored Core: generated cleanup is not implemented. The checked declaration query and bounded binding validator now pass their independent fixtures. Exact-error `?` propagation and explicit checked word-library calls are implemented; next connect the first bounded `using` policy. Preserve ordinary errors, modeled traps, both cleanup-error payloads and every custody obligation. Optional module/declaration forms remain an authoring experiment, with nominal distinctions and explicit public boundaries intact. None of these experiments may redefine the minimum gate around the current result.
+The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Revision-checked body edits now have independent crash/concurrency/native controls; their six-task format replay saves about 6.6% on counted context/request/reply tokens, with whole-agent cost still unmeasured. Optional shared procedures reduce emitted source but did not shrink complete test executables, so inline remains the default. Scalar Result constructors, identical-contract forwarding, copyable locals and exhaustive matching are implemented. Named outcomes now carry zero to two scalar payloads, preserving both ordinary error causes. The independently frozen [structured-outcome matrix](tests/structured/README.md) and [resource-exit controls](tests/resources/README.md#early-returns-and-modeled-traps) have reference/native evidence. The opaque-owner connector now lowers actual Surface clients and matches the original thirteen-case control; generated cleanup covers modeled Surface traps only. The checked declaration query and bounded binding validator now pass their independent fixtures. Exact-error `?`, explicit checked word-library calls, selected one-owner finalizers and private copyable outcome parameters are implemented. Reusable policy helpers preserve caller values and both ordinary error causes; next measure their complete authoring cost and freeze the next resource transition contract. Preserve ordinary errors, modeled traps, both cleanup-error payloads and every custody obligation. Optional module/declaration forms remain an authoring experiment, with nominal distinctions and explicit public boundaries intact. None of these experiments may redefine the minimum gate around the current result.
 
-### Next resource connector gate
+### Resource connector sequence
 
 1. **Read checked contracts.** Consume the Core-owned query through a thin Surface adapter. Compare its visible procedures, nominal types, formal order, entry/exit occupancy and declared loan sources against independent fixtures. Reject unsupported shapes explicitly. Reading a contract grants no host execution authority.
 2. **Bind one bounded policy.** Select an existing checked library and a synchronous finalizer that consumes on both ordinary exits. Keep acquisition/refusal and operation errors explicit. A retained refusal requires an explicit recovery path; it cannot be silently treated as completed cleanup. Do not implement a cursor-specific compiler shortcut or duplicate Core custody analysis.
@@ -29,7 +29,7 @@ The [source probe](authoring/README.md) supplies the next decision input: declar
 
 The [interface guide](CORE_INTERFACE.md#checked-resource-declaration-query) defines the next adapter boundary. The paired-reference writer retains final shared spec composition; implementation evidence and a planned interface are distinct from an integrated public language rule.
 
-Exact-error scalar Result propagation now passes its independent full-flow corpus. The explicit checked Core word-library boundary now has independent integration evidence; resource binding eligibility remains internal tooling. Generated synchronous cleanup must then match the retained 13-case control, with explicit finalizer selection and both ordinary errors preserved.
+Exact-error scalar Result propagation, the checked word-library boundary and one-owner source lowering now have independent integration evidence. The original thirteen-case control remains the oracle for generated modeled-trap cleanup and the private outcome-helper refactor. Broader transition/loan/cancellation profiles still need separate admission and behavior contracts.
 
 ### First executable checkpoint
 
@@ -243,3 +243,22 @@ source admission. Anchored views/loans, generic owners and asynchronous cleanup
 require their own Core interface review and full-flow cases. Keep the explicit
 form as a semantic control for any future shorthand, and count the binding
 adapter and error policy in token comparisons.
+
+### Private policy composition checkpoint
+
+`05ed358` admits explicit private copyable outcome inputs, with independent
+argument snapshots and exact nominal contracts. The frozen 176-case corpus and
+later alias/width/propagation controls run through both lowering strategies and
+both C compilers. Refactoring the resource client into ordinary helpers retains
+the original thirteen-case oracle, including one cleanup on a helper trap. See
+[the corpus](tests/parameters/README.md) and
+[evidence](../docs/spec/results/surface-parameters.json).
+
+Measure complete cold source before treating reuse as a token reduction. A
+helper shared by several tasks must have its declaration/setup cost allocated
+fairly to both treatments. Next separate operation completion from ownership
+release: Core's [held-cursor example](../core/design/protocol-obligations/regolith/README.md)
+shows that both close outcomes can retain a resource and its original
+transaction. Do not map that close to S-OWNER-001's consuming trap finalizer.
+Freeze acceptance/refusal, identity, retained-obligation and trap-exit behavior
+before choosing a broader Surface contract.

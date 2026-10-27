@@ -1,0 +1,51 @@
+module parameters;
+domain N = 0..3;
+domain Mode = 0..3;
+sum Report { Ok(N), Operation(N), Cleanup(N), Both(N,N) }
+sum Event { Empty, Good(N), Bad(N,N) }
+sum Switch { On, Off }
+
+join(work:Result[N,N], final:Result[N,N]) -> Report {
+  match final {
+    Ok(_) => { match work { Ok(v) => { return Ok(v); } Err(e) => { return Operation(e); } } }
+    Err(c) => { match work { Ok(_) => { return Cleanup(c); } Err(e) => { return Both(e,c); } } }
+  }
+}
+replace(work:Result[N,N]) -> Result[N,N] { work = Err(3); return work; }
+pass(work:Result[N,N]) -> Result[N,N] { return work; }
+project_event(event:Event) -> N {
+  match event {
+    Empty => { return 0; }
+    Good(v) => { return v; }
+    Bad(a,b) => { return a+b; }
+  }
+}
+turn(state:Switch) -> Bool {
+  match state { On => { return true; } Off => { return false; } }
+}
+
+pub combine(mode:Mode, a:N, b:N) -> Report {
+  work:Result[N,N] := Ok(a);
+  final:Result[N,N] := Ok(b);
+  if mode >= 2 { work = Err(a); }
+  if mode == 1 || mode == 3 { final = Err(b); }
+  return join(work,final);
+}
+pub copy(mode:Mode, a:N) -> Report {
+  work:Result[N,N] := Ok(a);
+  if mode >= 2 { work = Err(a); }
+  changed := replace(work);
+  return join(work,changed);
+}
+pub nested(a:N,b:N) -> Report { return join(pass(Err(a)),pass(Err(b))); }
+pub project(mode:Mode,a:N,b:N) -> N {
+  event:Event := Empty();
+  if mode == 1 { event = Good(a); }
+  else if mode >= 2 { event = Bad(a,b); }
+  return project_event(event);
+}
+pub flip(flag:Bool) -> Bool {
+  state:Switch := On();
+  if flag { state = Off(); }
+  return turn(state);
+}

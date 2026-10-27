@@ -13,6 +13,11 @@ class ProcedureEmitter(Emitter):
         actuals = []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
+            if isinstance(child.type.root().name, OutcomeType):
+                values = self.result_value(child, env)
+                snapshots = tuple(self.slot() for _ in values)
+                self.copy_result(snapshots, values, child.token)
+                actuals.extend(snapshots); continue
             value = self.expression(child, env)
             snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token)
@@ -24,8 +29,11 @@ class ProcedureEmitter(Emitter):
 
     def procedure(self, fn, entry):
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
-        values = [self.slot() for _ in fn.params]
-        self.function(fn, values, outputs if isinstance(fn.result, OutcomeType) else self.result)
+        arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
+                     if isinstance(kind.root().name, OutcomeType) else self.slot()
+                     for kind in fn.parameter_types]
+        values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
+        self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if self.slot_types[slot] == 'word':
