@@ -43,7 +43,9 @@ private def blockName (pc : Nat) := "block_" ++ toString pc
 private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     (instanceName : ProcInstance → String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
   let proc ← procedure p at_.name
-  let d := proc.decl
+  -- The checked instructions already initialize private copies. Clone the
+  -- body's actual bindings so the ordinary recheck does not copy them twice.
+  let d := ValueInputs.bodyScope proc.decl
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.foreignSymbol.isSome then
@@ -118,6 +120,7 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     params := []
     keyParams := []
     orderParams := []
+    valueInputs := []
     args := d.args.map concrete
     locals := locals
     labels := labels.reverse
@@ -165,6 +168,14 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
     for op in readOps do
       if faulty.contains op then throw "borrowed key operation can fault"
   let used ← instances checked entry
-  return { checked with procs := ← used.mapM (procedure checked ·.name) }
+  let procs ← used.mapM (procedure checked ·.name)
+  let values := p.procs.filter fun proc => !proc.decl.valueInputs.isEmpty
+  if values.isEmpty then return { checked with procs }
+  let sources := all.filterMap fun i =>
+    (values.find? (·.decl.name == i.name)).map fun src => (instanceName i, src.decl)
+  return { checked with procs := procs.map fun proc =>
+    match sources.lookup proc.decl.name with
+    | some source => { proc with decl := ValueInputs.publicScope proc.decl source }
+    | none => proc }
 
 end Vive.Values
