@@ -9,7 +9,7 @@ import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
-import Vive.Values.WordInputs
+import Vive.Values.WordInputs.Select
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
