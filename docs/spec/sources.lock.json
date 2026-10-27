@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5a8f4540742ced8549b15369ad6bbe88ee6f5fb7",
+  "reviewed_commit": "6a8907ce722e111e021beb52926bf29f26b9111e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -722,7 +722,28 @@
     },
     {
       "path": "core/bench/btree-order/stock.rs"
+    },
+    {
+      "path": "core/bench/borrow-origins/README.md"
+    },
+    {
+      "path": "core/bench/borrow-origins/check.py"
+    },
+    {
+      "path": "core/bench/borrow-origins/choose.vive"
+    },
+    {
+      "path": "core/bench/borrow-origins/joins.vive"
+    },
+    {
+      "path": "core/bench/borrow-origins/ordered.vive"
+    },
+    {
+      "path": "core/bench/borrow-origins/slices.vive"
+    },
+    {
+      "path": "core/bench/borrow-origins/union.rs"
     }
   ],
-  "review_reason": "Reviewed exact frozen 5a8f4540 over public384e67bd: all six record1ba8 and eight final projected-keyd406 source postimages match their reviewed donors; every other public path is preserved. Retain the published directional byte-scan and Reference/Operations split, plus Shahzad c9fa S-INFER-002 and all incoming Surface metadata. The scalar certificate covers only inputs outside the complete pack/unpack footprint. B-tree K:ord admission preserves payload duties; try_insert returns duplicate inputs and occupied entry still requires a disposer. Directional guards retain scalar propagation/partial-refusal fallback and local memory proof limits. Advance D25/C24 for additive Core admission; no new Surface syntax, lowering or ABI. Preserve all228 prior source-row objects/order and65 fixture records/64 fixture sources; append only12 named paths for240. Source-specific owner qualification remains separate from this metadata-only refresh/write/check; e013 returned-loan and af48 model changes are excluded."
+  "review_reason": "Reviewed the exact 14 e013 returned-loan postimages on public D25, composed at 6a8907ce. D26/C25 specifies multiple shared reference/slice origins, universal forwarding coverage and local read-loan joins; declaration query loanFromAny retains single-origin loanFrom, exact scoped-view and single-receiver owning-host limits. Preserve all 240 prior source-row objects/order, all 65 fixture records and 64 source bodies, S-INFER-002 and incoming Surface state; append only seven borrow-origins paths for 247. Local loan-state proofs retain slot-table and native/provider limits; the committed native ordered client observes status/value, while separate owner pointer-origin qualification retains its own scope. Exclude separate cursor algebra and model work. This companion runs metadata refresh, generation and checks only."
 }

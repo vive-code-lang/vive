@@ -32,6 +32,7 @@ structure Formal where
   ok : Bool
   err : Bool
   loanFrom : Option String
+  loanFromAny? : Option (List String) := none
   deriving Repr, ToJson
 
 structure Procedure where
@@ -69,7 +70,9 @@ structure Interface where
 private def procedure (name : String) (d : Proc) : Procedure :=
   { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
     formals := d.args.map fun a =>
-      ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a, a.loanFrom⟩ }
+      let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
+      ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a,
+       if choices.isSome then none else a.loanFrom, choices⟩ }
 
 private def nominal (origin : Option String) (r : Record) : Nominal :=
   let fields := r.fields.filterMap fun f =>

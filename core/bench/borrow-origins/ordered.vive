@@ -1,0 +1,85 @@
+import ../../std/btree_set.vive
+
+record OriginKey rank:word
+
+# Borrow the rank field of the first union member. On equality Rust's union
+# returns the left resident, even when the two keys live in distinct trees.
+proc union_first_rank in a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> rank?:ref<word>@a|b ok = rank err =
+  locals x:ref<OriginKey> y:ref<OriginKey> order:word
+  call btree_set_first<OriginKey> a x else right_only
+  call btree_set_first<OriginKey> b y else left_only
+  ref.cmp order x y
+  eq order 2 -> right left
+left:
+  drop y
+left_only:
+  ref.field rank x rank
+  drop x
+  return ok
+right:
+  drop x
+  jump right_rank
+right_only:
+  call btree_set_first<OriginKey> b y ?
+right_rank:
+  ref.field rank y rank
+  drop y
+  return ok
+end
+
+private proc make in n:word base:word tree?:BTreeSet<OriginKey> ok = tree err =
+  locals i:word rank:word key:OriginKey
+  call btree_set_init<OriginKey> tree n ?
+  set i n
+fill:
+  eq i 0 -> done put
+put:
+  sub i i 1
+  add rank base i
+  pack key rank
+  call btree_set_try_insert<OriginKey> tree key else bad
+  jump fill
+done:
+  return ok
+bad:
+  drop key
+  drop tree
+  return err
+end
+
+private proc minimum in a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> result?:word ok = result err =
+  locals item:ref<word>
+  call union_first_rank a b item ?
+  ref.word result item
+  drop item
+  return ok
+end
+
+proc ordered_min in n:word m:word x:word y:word alias:word result?:word ok = result err =
+  locals left:BTreeSet<OriginKey> right:BTreeSet<OriginKey> a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> second_a:ref<BTreeSet<OriginKey>>
+  call make n x left ?
+  call make m y right else bad_left
+  ref.local a left
+  ref.local b right
+  ref.local second_a left
+  eq alias 0 -> distinct same
+distinct:
+  call minimum a b result -> ok empty
+same:
+  call minimum a second_a result -> ok empty
+ok:
+  drop second_a
+  drop b
+  drop a
+  drop right
+  drop left
+  return ok
+empty:
+  drop second_a
+  drop b
+  drop a
+  drop right
+bad_left:
+  drop left
+  return err
+end

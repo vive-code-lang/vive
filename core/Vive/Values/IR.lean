@@ -169,6 +169,8 @@ partial def Ty.embedsHostOwned (rs : List Record) : Ty → Bool
 structure Slot extends Field where
   live : Bool := false
   loanFrom : Option String := none
+  /-- Further possible origins of a returned shared loan. Each stays live. -/
+  otherOrigins : List String := []
   deriving Repr, Inhabited
 
 /-- Width of a scalar operation or of a table element. -/

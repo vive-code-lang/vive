@@ -107,6 +107,7 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   unique "slot name" (d.slots.map (·.name))
   for s in d.slots do
     if let some root := s.ty.scopeRoot? p.records then
+      unless s.otherOrigins.isEmpty do throw "a scoped record requires one exact shared view"
       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
       let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
       unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
@@ -118,9 +119,10 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     if let some src := a.loanFrom then
       unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
-      let some parent := d.args.find? (·.name == src) | throw s!"unknown borrow source '{src}'"
-      unless parent.live && (parent.ty matches .ref _ | .slice _) && d.yes.contains src && d.no.contains src do
-        throw s!"borrow source '{src}' must be an incoming reference or slice on both exits"
+      for origin in src :: a.otherOrigins do
+        let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
+        unless parent.live && (parent.ty matches .ref _ | .slice _) && d.yes.contains origin && d.no.contains origin do
+          throw s!"borrow source '{origin}' must be an incoming reference or slice on both exits"
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
