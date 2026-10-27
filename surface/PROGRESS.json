@@ -289,12 +289,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/",
-      "paired specs and manifest",
-      "module evidence"
+      "surface/compiler",
+      "surface/tests/modules/resources",
+      "paired specs after qualification"
     ],
-    "step": "Publish isolated assignment repair and stronger Core comparison, then freeze encapsulated resource-module contracts",
-    "published_checkpoint": "b412c2833de5c92fe47c6b7bf841b21f1c83a9c8",
+    "step": "Qualify encapsulated resource modules through Core and the unchanged physical-owner oracle",
+    "published_checkpoint": "b28c45cc",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "211 unit groups before later evidence corruption checks",
@@ -305,9 +305,9 @@
       "213 Surface unit groups, paired specs and221 atlas pages pass"
     ],
     "remaining": [
-      "Review stronger peer Core controls, qualify before replacing the denominator",
-      "Choose a bounded composition experiment from measured repetition, then freeze independent cases",
-      "Continue autonomously after publication"
+      "Require336 Reference/1008 native observations per compiler, located refusals and grant/wrong-owner controls",
+      "Keep complete source fixed during runs; retain failures rather than relabeling incomplete reports",
+      "Review/update both specifications and compatibility metadata only after qualification"
     ],
     "paired_files": "D31/C30 assignment correction complete; release on publication",
     "continue_after_checkpoint": true
@@ -979,5 +979,21 @@
     "stronger_core_evidence": "docs/spec/results/surface-outcome-reuse-selected.json",
     "stronger_count_evidence": "docs/spec/results/surface-outcome-reuse-selected-counts.json",
     "stronger_counting_source": "9f580b27719e5a7282a7d58c21302b53a6fc5298"
+  },
+  "resource_modules": {
+    "status": "source-implemented-native-qualification-pending",
+    "freeze": "b28c45cc",
+    "implementation": "5f51004c",
+    "harness": "43ee9881",
+    "corpus": "surface/tests/modules/resources/corpus.json",
+    "unit_groups": 220,
+    "scope": "One checked Core provider; private unborrowed owners behind public scalar/copyable wrappers; existing owner limits",
+    "excluded": [
+      "public owner custody",
+      "imported owner transitions",
+      "multiple providers",
+      "borrowed/anchored resources"
+    ],
+    "native_claimed": false
   }
 }

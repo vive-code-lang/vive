@@ -22,6 +22,17 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Resource-module freeze `b28c45cc` is published. Local implementation `5f51004c`
+and replay harness `43ee9881` are committed but await native qualification.
+All220 unit groups pass, including prior nested-owner refusals. The next runs
+must keep source fixed and compare both roots/entries/strategies with the
+unchanged42-case physical-owner oracle:336 Reference /1008 native observations
+per compiler, plus located refusal/grant and admitted wrong-owner controls.
+No native support or paired-spec promotion is claimed until those runs pass.
+Retain older reports/source pins. After qualification, update both specs and
+publish small commits, then continue autonomously.
+
+
 The latest assignment inference repair is `1542309c`, qualified at `63e68f70`:
 65 isolated one-entry cases pass 130 Reference /390 native observations per
 Clang and GCC, both strategies and O0/O2/sanitizers. Refusal and admitted mutation
