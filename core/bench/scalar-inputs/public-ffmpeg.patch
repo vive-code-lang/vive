@@ -1,0 +1,52 @@
+--- a/ports/ffmpeg/probe/probe.vive
++++ b/ports/ffmpeg/probe/probe.vive
+@@ -119,7 +119,7 @@
+ # reference picture has no preceding reference PTS; use one packet duration.
+ # INT64_MIN is AV_NOPTS_VALUE. All arithmetic on timestamps uses signed bits.
+ proc probe_mkv_clock in video:word picture:word reorder:word anchors:word pts:word previous:word dt:word size:word rate:word channels:word scale:word dts?:word duration?:word reference?:word ok = dts duration reference err =
+-  locals clock:word span:word last:word divisor:word samples:word rem:word max:word mode:word scaled:word
++  locals clock:word span:word last:word divisor:word samples:word rem:word max:word scaled:word
+   set clock pts
+   set span dt
+   set last previous
+@@ -133,9 +133,8 @@
+   divmod max rem 0xffffffffffffffff rate ?
+   le scale max ?
+   mul divisor scale rate
+-  set mode 0
+   set max 1000000000
+-  call av_rescale_rnd samples max divisor mode scaled ?
++  call av_rescale_rnd samples max divisor 0 scaled ?
+   le scaled 0x7fffffffffffffff ?
+   set span scaled
+   jump done
+@@ -168,14 +167,12 @@
+ # Matroska's ffprobe frame-rate limit is 30000 for both terms. Oversized
+ # periods round to zero; an absent period denotes an unknown rate.
+ proc probe_video_rate in nanos:word num?:word den?:word ok = num den err =
+-  locals second:word bound:word exact?:word
++  locals exact?:word
+   eq nanos 0 -> missing period
+ period:
+   lt 60000000000000 nanos -> zero reduce
+ reduce:
+-  set second 1000000000
+-  set bound 30000
+-  call av_reduce second nanos bound num den exact ?
++  call av_reduce 1000000000 nanos 30000 num den exact ?
+   return ok
+ missing:
+   set num 0
+@@ -216,10 +213,9 @@
+ # Positive container sizes and sample timestamps must fit signed presentation
+ # time. Share the checked libavutil rounding used by the native CLI.
+ proc probe_rescale in value:word factor:word divisor:word out?:word ok = out err =
+-  locals nearest:word scaled:word
++  locals scaled:word
+   le value 0x7fffffffffffffff ?
+-  set nearest 5
+-  call av_rescale_rnd value factor divisor nearest scaled ?
++  call av_rescale_rnd value factor divisor 5 scaled ?
+   le scaled 0x7fffffffffffffff ?
+   set out scaled
+   return ok

@@ -1,0 +1,44 @@
+[
+  [
+    "aiff/container.vive",
+    "aiff_packet",
+    {
+      "parent": {
+        "o200k_base": 156,
+        "cl100k_base": 156
+      },
+      "candidate": {
+        "o200k_base": 148,
+        "cl100k_base": 148
+      }
+    }
+  ],
+  [
+    "probe/aiff.vive",
+    "probe_aiff_packet",
+    {
+      "parent": {
+        "o200k_base": 181,
+        "cl100k_base": 181
+      },
+      "candidate": {
+        "o200k_base": 173,
+        "cl100k_base": 173
+      }
+    }
+  ],
+  [
+    "probe/probe.vive",
+    "probe_wave_stream",
+    {
+      "parent": {
+        "o200k_base": 248,
+        "cl100k_base": 248
+      },
+      "candidate": {
+        "o200k_base": 240,
+        "cl100k_base": 240
+      }
+    }
+  ]
+]
