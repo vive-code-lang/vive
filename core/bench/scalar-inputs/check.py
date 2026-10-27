@@ -35,6 +35,12 @@ with tempfile.TemporaryDirectory() as scratch:
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)
         units.append(unit)
+    foreign_source = HERE / "foreign.vive"
+    unit = temp / "foreign.c"
+    with unit.open("w") as output:
+        subprocess.run([TOOL, "export", foreign_source, "foreign_inputs", "vive_foreign_inputs",
+                        "--trust-foreign-module", foreign_source], stdout=output, check=True)
+    units.append(unit)
     executable = temp / "caller"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", *shlex.split(os.environ.get("CFLAGS", "-O2")),
                     "-I", HERE.parents[1] / "runtime", HERE / "native.c", *units, "-lm", "-o", executable], check=True)
@@ -81,7 +87,6 @@ end
     foreign = "private foreign trusted nounwind proc choose c vf_reader in a:word b:word out?:word ok = out err =\n"
     for declaration, grants in ((reader + forward, []), (foreign, ["--trust-foreign-module", path])):
         for actuals in ("x other", "x x", "0 other"):
-            allowed = actuals == "x other" or not grants
             path.write_text("import storage\n" + declaration + f"""proc entry in x:word out?:word ok = out err =
   locals other:word
   set other x
@@ -90,9 +95,19 @@ end
 end
 """)
             result = invoke("export", path, "entry", "vive_test", *grants)
-            assert result.returncode == (0 if allowed else 1), result.stderr
-            if not allowed:
-                assert "'choose.a' may write back" in result.stderr, result.stderr
+            assert result.returncode == 0, result.stderr
+    for operands, consumed, other in (("0 x", "a", "b"), ("held held", "b", "a")):
+        caller = f"""proc entry in x:word out?:word ok = out err =
+  locals held:word
+  set held x
+  call choose {operands} out ?
+  return ok
+end
+"""
+        for exits in (f"ok {other} out err =", f"ok = out err {other}"):
+            path.write_text("import storage\n" + foreign.replace("ok = out err =", exits) + caller)
+            result = invoke("export", path, "entry", "vive_test", "--trust-foreign-module", path)
+            assert result.returncode == 1 and f"'choose.{consumed}' may write back" in result.stderr, result.stderr
     recursive = """import storage
 private proc descend in value:word count:word out?:word ok = out err =
   eq count 0 -> base again

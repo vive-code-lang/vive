@@ -46,7 +46,7 @@ private theorem folded_slot (s returned : Slots) (pairs : List (Nat × Nat)) (in
       · right
         exact ⟨j,(List.mem_cons.mp member).resolve_left (by simp [hit])⟩
 
-private theorem on_return (s returned : Slots) (args : List Nat)
+theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
     (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
     (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
   by_cases passed : i ∈ args
@@ -81,7 +81,7 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
       _ atPC prepared found _ _ prior child =>
     intro i row
     apply Eq.trans _ (prior i row)
-    apply on_return
+    apply restoreArgs_preserves_slot
     intro j pair
     have passed := List.all_eq_true.mp (permitted_at row atPC) (i,j) pair
     have both : formals.contains (name,j) = true ∧ windows.any (·.position == j) = false := by

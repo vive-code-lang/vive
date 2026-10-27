@@ -1,5 +1,6 @@
 import Vive.Values.Syntax
 import Vive.Values.RangeFacts
+import Vive.Values.Foreign
 
 namespace Vive.Values.ScalarInputs
 
@@ -93,7 +94,9 @@ def expandLiterals (d : Proc) : Result Proc := do
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
-  if preserves p target position then .ok ()
+  let accepted := if target.decl.foreignSymbol.isSome then Foreign.retainedInput target.decl position
+    else preserves p target position
+  if accepted then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
 
 /-- Repeated positions and literals have no separate caller places available

@@ -41,6 +41,11 @@ theorem writeIndices_nodup (d : Proc) (ok : Bool) :
     ((exitWrites d (vacantParams d.args.zipIdx) ok).map Prod.snd).Nodup :=
   (writeIndices_sublist d ok).nodup List.nodup_range
 
+/-- A word passed to a trusted leaf by value and kept live on either ordinary exit. -/
+def retainedInput (d : Proc) (i : Nat) : Bool :=
+  d.foreignSymbol.isSome && (d.args[i]?).any fun s =>
+    s.live && s.ty == .word && d.liveOnExit true s && d.liveOnExit false s
+
 end Foreign
 
 private def untrustedBinding (trusted : List String) (leaf : CheckedProc) : Option (String × String) :=
