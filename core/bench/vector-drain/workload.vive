@@ -1,0 +1,226 @@
+import ../../std/vector_into_iter.vive
+
+private proc endpoints in n:word mode:word first?:word end?:word ok = first end err =
+  shr first n 1
+  set end first
+  eq mode 1 -> full suffix
+full:
+  set first 0
+  set end n
+  return ok
+suffix:
+  eq mode 2 -> half middle
+half:
+  set end n
+  return ok
+middle:
+  eq mode 3 -> interior back
+back:
+  eq mode 6 -> interior single
+interior:
+  shr first n 2
+  sub end n first
+  return ok
+single:
+  eq mode 4 -> one prefix_case
+one:
+  lt first n else done
+  add end first 1
+  return ok
+prefix_case:
+  eq mode 5 else done
+  set first 0
+  shr end n 2
+done:
+  return ok
+end
+
+private proc drain_size<T> in drain:VectorDrain<T> n?:word ok = n err =
+  locals view:ref<VectorDrain<T>>
+  ref.local view drain
+  call vector_drain_len<T> view n else bad
+  drop view
+  return ok
+bad:
+  drop view
+  return err
+end
+
+private proc drain_step<T> in drain:VectorDrain<T> mode:word step:word item?:T ok = item err =
+  locals side:word
+  eq mode 6 -> back other
+other:
+  eq mode 1 -> front alternate
+alternate:
+  and side step 1
+  eq side 0 -> front back
+front:
+  call vector_drain_next<T> drain item -> done empty
+back:
+  call vector_drain_next_back<T> drain item -> done empty
+done:
+  return ok
+empty:
+  return err
+end
+
+proc drain_word in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<word> drain:VectorDrain<word> item:word h:word i:word step:word size:word first:word end:word tag:word
+  call vector_init<word> vec n else refused
+  set i 0
+  set h 7
+fill:
+  lt i n else snapshot
+  mul tag i 2654435761
+  add tag tag 97
+  set item tag
+  call vector_push<word> vec item else bad_item
+  add i i 1
+  jump fill
+snapshot:
+  call vector_len<word> vec size else bad_vec
+  mul h h 33
+  add h h size
+  drop size
+  call vector_pop<word> vec item else choose
+  set tag item
+  mul h h 33
+  add h h tag
+  call vector_push<word> vec item else bad_item
+choose:
+  eq mode 0 -> final open
+open:
+  call endpoints n mode first end else bad_vec
+  call vector_drain<word> vec first end drain else bad_vec
+  set step 0
+next:
+  call drain_size<word> drain size else bad_drain
+  mul h h 33
+  add h h size
+  eq size 0 -> finish live
+live:
+  drop size
+  eq mode 5 -> close once
+once:
+  eq mode 6 -> early yield
+early:
+  eq step 1 -> close yield
+yield:
+  call drain_step<word> drain mode step item else bad_drain
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump next
+finish:
+  drop size
+  call vector_drain_finish_empty<word> drain vec -> final bad_drain
+close:
+  call vector_drain_close<word> drain vec -> final bad_drain
+final:
+  call vector_len<word> vec size else bad_vec
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<word> vec item else empty
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+empty:
+  call vector_release_empty<word> vec else bad_vec
+  set result h
+  return ok
+bad_drain:
+  call vector_drain_close<word> drain vec -> bad_vec bad_drain
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end
+
+proc drain_owner in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> drain:VectorDrain<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
+  call vector_init<owner> vec n else refused
+  set i 0
+  set h 7
+fill:
+  lt i n else snapshot
+  mul tag i 2654435761
+  add tag tag 97
+  xor tail tag 90
+  owner.from item tag tail else bad_vec
+  call vector_push<owner> vec item else bad_item
+  add i i 1
+  jump fill
+snapshot:
+  call vector_len<owner> vec size else bad_vec
+  mul h h 33
+  add h h size
+  drop size
+  call vector_pop<owner> vec item else choose
+  owner.load tag item 0 else bad_item
+  mul h h 33
+  add h h tag
+  call vector_push<owner> vec item else bad_item
+choose:
+  eq mode 0 -> final open
+open:
+  call endpoints n mode first end else bad_vec
+  call vector_drain<owner> vec first end drain else bad_vec
+  set step 0
+next:
+  call drain_size<owner> drain size else bad_drain
+  mul h h 33
+  add h h size
+  eq size 0 -> finish live
+live:
+  drop size
+  eq mode 5 -> close once
+once:
+  eq mode 6 -> early yield
+early:
+  eq step 1 -> close yield
+yield:
+  call drain_step<owner> drain mode step item else bad_drain
+  owner.load tag item 0 else bad_yield
+  mul h h 33
+  add h h tag
+  drop item
+  add step step 1
+  jump next
+finish:
+  drop size
+  call vector_drain_finish_empty<owner> drain vec -> final bad_drain
+close:
+  call vector_drain_close<owner> drain vec -> final bad_drain
+final:
+  call vector_len<owner> vec size else bad_vec
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<owner> vec item else empty
+  owner.load tag item 0 else bad_item
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+empty:
+  call vector_release_empty<owner> vec else bad_vec
+  set result h
+  return ok
+bad_yield:
+  drop item
+bad_drain:
+  call vector_drain_close<owner> drain vec -> bad_vec bad_drain
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end
