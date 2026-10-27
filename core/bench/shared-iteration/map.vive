@@ -1,0 +1,122 @@
+import ../../std/owned_hash_map.vive
+import rows.vive
+
+private proc map_read in view:ref<HashMap<word,owner>> limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+  locals iter:HashMapIter<word,owner>@view second:HashMapIter<word,owner>@view first:ref<owner> item:ref<owner> pos:word key:ref<word> k:word v:word
+  call map_iter<word,owner> view iter else bad_iter
+  call map_iter<word,owner> view second else bad_iter2
+  set rows 0
+  set pos 0
+  call map_iter_next<word,owner> view second key first else empty
+  drop key
+  eq mode 2 -> bad_fault step
+step:
+  lt rows limit else close
+  call map_iter_next<word,owner> view iter key item -> visit endcheck
+visit:
+  ref.word k key
+  ref.load v item 0 else bad_ref_load
+  drop key
+  eq k v else bad_mismatch
+  call map_iter_len<word,owner> view iter left else bad_len
+  call write_owner out pos item left else bad_write_owner
+  drop left
+  drop item
+  add rows rows 1
+  jump step
+endcheck:
+  call map_iter_next<word,owner> view iter key item -> bad_next close
+close:
+  call map_iter_len<word,owner> view iter left else bad_len2
+  drop iter
+  drop second
+  ref.load held first 0 else bad_ref_load2
+  drop first
+  return ok
+empty:
+  call map_iter_next<word,owner> view iter key item -> bad_next2 none
+none:
+  call map_iter_len<word,owner> view iter left else bad_len3
+  drop iter
+  drop second
+  set held 0xffffffffffffffff
+  return ok
+bad_iter:
+  fault
+bad_iter2:
+  fault
+bad_fault:
+  fault
+bad_ref_load:
+  fault
+bad_mismatch:
+  fault
+bad_len:
+  fault
+bad_write_owner:
+  fault
+bad_next:
+  fault
+bad_len2:
+  fault
+bad_ref_load2:
+  fault
+bad_next2:
+  fault
+bad_len3:
+  fault
+end
+
+proc map_history in n:word reserve:word prune:word unused:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+  locals table:HashMap<word,owner> view:ref<HashMap<word,owner>> data:owner i:word rank:word flag:word
+  call map_init<word,owner> table reserve ?
+  set i 0
+fill:
+  lt i n else prepared
+  mul rank i 17
+  add rank rank 3
+  call make_item rank data else bad_make_item
+  call map_put<word,owner> table rank data else bad_put
+  add i i 1
+  jump fill
+prepared:
+  eq prune 0 -> open holes
+holes:
+  set i 0
+remove:
+  lt i n else open
+  and flag i 3
+  eq flag 0 -> advance erase
+erase:
+  mul rank i 17
+  add rank rank 3
+  call map_remove<word,owner> table rank data else bad_remove
+  drop data
+advance:
+  add i i 1
+  jump remove
+open:
+  eq mode 1 -> baseline read
+baseline:
+  set rows 0
+  call map_len<word,owner> table left else bad_len
+  set held 0xffffffffffffffff
+  jump done
+read:
+  ref.local view table
+  call map_read view limit mode out rows left held else bad_read
+  drop view
+done:
+  drop table
+  return ok
+bad_make_item:
+  fault
+bad_put:
+  fault
+bad_remove:
+  fault
+bad_len:
+  fault
+bad_read:
+  fault
+end

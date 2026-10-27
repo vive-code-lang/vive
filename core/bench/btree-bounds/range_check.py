@@ -1,0 +1,133 @@
+"""Compare complete double-ended range histories and allocation-failure recovery."""
+import argparse
+from collections import deque
+import itertools
+import json
+import os
+from pathlib import Path
+import random
+import subprocess
+import tempfile
+
+from check import CORE, HERE, NATIVE, MASK, build, keys
+
+
+def fold(h, key):
+    return (((h * 33 + key) * 33 + key) * 33 + (key ^ 90)) & MASK
+
+
+def oracle(c):
+    n, _, prune, lo, hi, flags, mask, limit, crash = c
+    both = flags & 3 == 3
+    if both and keys(n,prune) and (lo > hi or (lo == hi and flags & 12 == 12)):
+        return 'invalid', 0
+    data = deque(k for k in keys(n,prune)
+                 if (flags & 1 == 0 or (k > lo if flags & 4 else k >= lo))
+                 and (flags & 2 == 0 or (k < hi if flags & 8 else k <= hi)))
+    h = 7
+    first = None
+    for i in range(min(limit,len(data))):
+        k = data.pop() if (mask >> (i % 64)) & 1 else data.popleft()
+        if first is None:
+            if crash == 1:
+                return 'fault', 0
+            first = k
+        h = fold(h,k)
+    return 'ok', (fold(h,first) if first is not None else h)
+
+
+def corpus():
+    rng = random.Random(761013)
+    result = []
+    for n in (0,1,4,9,10,23,64,97,257):
+        points = (0,1,3,n,max(0,3*n-6),3*n+2,MASK-1,MASK)
+        ends = [(a,b) for a in points for b in points]
+        for mode, prune, flags in itertools.product(range(2),range(2),range(16)):
+            for j,(lo,hi) in enumerate(rng.sample(ends,9)):
+                mask = (0,MASK,0xaaaaaaaaaaaaaaaa,rng.getrandbits(64))[j%4]
+                limit = (0,1,2,n//2,n,n+2,MASK)[(j+flags)%7]
+                result.append((n,mode,prune,lo,hi,flags,mask,limit,int(j==8 and flags%2==1)))
+            # Every shape through exhaustion and both roots of a split tree.
+            result.append((n,mode,prune,0,MASK,flags,0xa5a5a5a5a5a5a5a5,MASK,0))
+    return result
+
+
+def compile_range(tmp, sanitize, trace, entry):
+    (tmp/'unit.c').write_bytes(subprocess.check_output([NATIVE,'export',HERE/'bounds.vive',entry,'vive_range']))
+    flags = ['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if sanitize else []
+    if trace:flags.append('-DTRACE')
+    binary = tmp/('trace' if trace else 'range')
+    subprocess.run([os.getenv('CC','cc'),'-std=c11','-O2',*flags,'-I',tmp,'-I',CORE/'runtime',HERE/'range_host.c','-o',binary],check=True)
+    return binary
+
+
+def outputs(exe, inputs):
+    return subprocess.check_output([exe],text=True,input=''.join(' '.join(map(str,c))+'\n' for c in inputs)).splitlines()
+
+
+def trace_histories(tmp,sanitize,directional,entry):
+    exe = compile_range(tmp,sanitize,True,entry)
+    baseline = build(tmp,'build_only',sanitize,True)
+    histories = 0
+    for n,mode,prune in itertools.product((0,1,9,23,35),range(2),range(2)):
+        count_line = outputs(baseline,[(n,mode,prune,0,0,-1)])[0].split()
+        builds = int(count_line[2])
+        resident = keys(n,prune)
+        for shape in range(3 if directional else 4):
+            mask = (MASK if shape==2 else 0) if directional else 0xa35
+            c = (n,mode,prune,0,MASK,shape,mask,4,0)
+            expected = oracle(c)[1]
+            denials = [-1,*range(builds+4)]
+            base = outputs(baseline,[(n,mode,prune,0,0,d) for d in denials])
+            normal = outputs(exe,[(*c,d) for d in denials])
+            retry = outputs(exe,[(*c[:-1],2,d) for d in denials])
+            extra = (1 if directional else 2) if resident else 0
+            for d,a,b,r in zip(denials,base,normal,retry,strict=True):
+                build_ok,_,attempts,*release=a.split()
+                for repeat,view in enumerate((b,r)):
+                    ok,h,calls,*observed=view.split()
+                    path_failure = builds <= d < builds+extra
+                    assert int(ok)==(int(build_ok) and (not path_failure or repeat==1)),(c,d,view,a)
+                    assert int(h)==(expected if int(ok) else 0)
+                    if not int(build_ok):
+                        assert calls==attempts and observed==release
+                    else:
+                        expected_calls = (d+1+(extra if repeat else 0)) if path_failure else builds+extra
+                        assert int(calls)==expected_calls and observed==release,(c,d,view,a)
+                    histories += 1
+    return histories
+
+
+def check(sanitize,directional):
+    with tempfile.TemporaryDirectory() as dest:
+        tmp=Path(dest);cs=corpus();rs=tmp/'rust'
+        entry='directional_history' if directional else 'range_history'
+        if directional:
+            cs=[(*c[:6],mask,*c[7:]) for c in cs if c[5]&3!=3
+                for mask in ((0,MASK) if c[5]&3==0 else ((0,) if c[5]&3==1 else (MASK,)))]
+            cs=list(dict.fromkeys(cs))
+        subprocess.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'range_oracle.rs','-o',rs],check=True)
+        wants = list(map(oracle,cs))
+        native = outputs(compile_range(tmp,sanitize,False,entry),[(*c,-1) for c in cs])
+        rust = outputs(rs,cs)
+        empty_invalid = 0;ref_count = 0
+        for i,(c,(kind,h),v,r) in enumerate(zip(cs,wants,native,rust,strict=True)):
+            assert v==f'{int(kind=="ok")} {h}',(c,v,(kind,h))
+            assert r==(f'ok {h}' if kind=='ok' else kind),(c,r,kind,h)
+            if not keys(c[0],c[2]) and c[5]&3==3 and (c[3]>c[4] or (c[3]==c[4] and c[5]&12==12)):
+                empty_invalid += 1
+            if i%113==0:
+                ref=subprocess.run([NATIVE,'reference',HERE/'bounds.vive',entry,*map(str,c),'--fuel','2000000'],text=True,capture_output=True)
+                if kind=='fault':assert ref.returncode and 'fault in value procedure' in ref.stderr
+                else:assert ref.returncode==0 and json.loads(ref.stdout)==dict(status='ok' if kind=='ok' else 'err',result=h if kind=='ok' else None),(c,ref.stdout,ref.stderr)
+                ref_count+=1
+        traces=trace_histories(tmp,sanitize,directional,entry)
+        print(f'{len(cs)} complete range histories matched sorted bindings and Rust BTreeMap, including {empty_invalid} '
+              f'otherwise-invalid bounds on empty trees; {ref_count} Reference; {traces} resource, refusal and retry traces')
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--sanitize',action='store_true')
+    p.add_argument('--directional',action='store_true')
+    args=p.parse_args();check(args.sanitize,args.directional)
