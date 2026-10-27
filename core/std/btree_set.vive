@@ -618,3 +618,313 @@ proc btree_set_into_drop<K> in iter:BTreeSetIntoIter<K> ok - err -
   call btree_into_drop<K,word> inner ?
   return ok
 end
+
+# Each side carries the exact map-field position of its own set. The pair
+# retains both views after exhaustion until the caller releases it.
+private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
+private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word
+
+private proc set_side_open<K> in set:ref<BTreeSet<K>> active:word side?:SetAlgebraSide<K>@set ok = side err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map direction:word
+  ref.field map set map
+  eq active 0 -> empty start
+start:
+  set direction 0
+  call btree_read_start<K,word> map direction inner else refused
+  jump ready
+empty:
+  call btree_read_empty<K,word> map inner else refused
+ready:
+  pack side inner
+  drop map
+  return ok
+refused:
+  drop map
+  return err
+end
+
+private proc set_side_key<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set advance:word key?:ref<K>@set ok = key err =
+  locals map:ref<BTreeMap<K,word>> inner:BTreeReadCursor<K,word>@map pair:ref<KeyValue<K,word>>
+  ref.field map set map
+  unpack side inner
+  eq advance 0 -> peek step
+peek:
+  call btree_read_peek<K,word> map inner pair else empty
+  jump resident
+step:
+  call btree_read_next<K,word> map inner pair else empty
+resident:
+  ref.field key pair key
+  drop pair
+  pack side inner
+  drop map
+  return ok
+empty:
+  pack side inner
+  drop map
+  return err
+end
+
+# 0 union, 1 intersection, 2 difference, 3 symmetric difference.
+# 4/5 search the left/right intersection side, 6 searches the difference's left.
+# 7 is exhausted, 8/9 emit a single left endpoint, and 10 drains just the left.
+private proc set_algebra_mode<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
+  locals n:word m:word lo:word hi:word cutoff:word left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>>
+  eq request 0 -> ordinary not_union
+not_union:
+  eq request 3 -> ordinary filtered
+filtered:
+  call btree_set_read_len<K> a n ?
+  call btree_set_read_len<K> b m ?
+  eq n 0 -> empty right_size
+right_size:
+  eq m 0 -> separated endpoints
+endpoints:
+  ref.field left a map
+  ref.field right b map
+  call set_edge_order<K> left 0 right 1 lo else bad
+  call set_edge_order<K> left 1 right 0 hi else bad
+  drop right
+  drop left
+  eq lo 2 -> separated upper
+upper:
+  eq hi 0 -> separated touched
+touched:
+  eq request 1 -> intersection skew
+intersection:
+  eq lo 1 -> first maximum
+maximum:
+  eq hi 1 -> last skew
+first:
+  set mode 8
+  return ok
+last:
+  set mode 9
+  return ok
+skew:
+  shr cutoff m 4
+  le n cutoff -> search_left other_size
+search_left:
+  select.eq mode request 1 4 6
+  return ok
+other_size:
+  eq request 1 -> skew_right ordinary
+skew_right:
+  shr cutoff n 4
+  le m cutoff -> search_right ordinary
+search_right:
+  set mode 5
+  return ok
+separated:
+  eq request 2 -> only_left empty
+only_left:
+  set mode 10
+  return ok
+empty:
+  set mode 7
+  return ok
+ordinary:
+  set mode request
+  return ok
+bad:
+  drop right
+  drop left
+  return err
+end
+
+private proc set_algebra_open<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word left_active:word right_active:word
+  call set_algebra_mode<K> a b request mode ?
+  lt mode 4 -> both filtered
+both:
+  set left_active 1
+  set right_active 1
+  jump start
+filtered:
+  select.eq right_active mode 5 1 0
+  select.eq left_active mode 5 0 1
+  lt mode 7 -> start special
+special:
+  select.eq left_active mode 10 1 0
+start:
+  call set_side_open<K> a left_active left ?
+  call set_side_open<K> b right_active right else bad_left
+  pack cursor left right mode
+  return ok
+bad_left:
+  drop left
+  return err
+end
+
+proc btree_set_union<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+  locals request:word
+  set request 0
+  call set_algebra_open<K> a b request cursor ?
+  return ok
+end
+
+proc btree_set_intersection<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+  locals request:word
+  set request 1
+  call set_algebra_open<K> a b request cursor ?
+  return ok
+end
+
+proc btree_set_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+  locals request:word
+  set request 2
+  call set_algebra_open<K> a b request cursor ?
+  return ok
+end
+
+proc btree_set_symmetric_difference<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
+  locals request:word
+  set request 3
+  call set_algebra_open<K> a b request cursor ?
+  return ok
+end
+
+# Compare the pending residents without consuming either. 0/1/2 are the
+# ordinary order results; 3 and 4 mean only left or only right remains.
+private proc set_head_order<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b order:word ok = err =
+  locals x:ref<K> y:ref<K> peek:word
+  set peek 0
+  call set_side_key<K> a left peek x else right_only
+  call set_side_key<K> b right peek y else left_only
+  ref.cmp order x y
+  drop y
+  drop x
+  return ok
+left_only:
+  drop x
+  set order 3
+  return ok
+right_only:
+  call set_side_key<K> b right peek y ?
+  drop y
+  set order 4
+  return ok
+end
+
+private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set ok = err =
+  locals discarded:ref<K> next:word
+  set next 1
+  call set_side_key<K> set side next discarded ?
+  drop discarded
+  return ok
+end
+
+private proc set_merge_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word item?:ref<K>@a|b ok = item err =
+  locals order:word next:word
+  set order 0
+  set next 1
+compare:
+  call set_head_order<K> a b left right order ?
+  eq order 0 -> left_first equal_test
+equal_test:
+  eq order 1 -> equal right_test
+right_test:
+  eq order 2 -> right_first tail_test
+tail_test:
+  eq order 3 -> left_tail right_tail
+equal:
+  call set_skip<K> b right ?
+  le mode 1 -> emit_left skip_left
+left_first:
+  eq mode 1 -> skip_left emit_left
+right_first:
+  eq mode 0 -> emit_right right_filter
+right_filter:
+  eq mode 3 -> emit_right skip_right
+left_tail:
+  eq mode 1 -> done emit_left
+right_tail:
+  eq mode 0 -> emit_right right_tail_filter
+right_tail_filter:
+  eq mode 3 -> emit_right done
+skip_left:
+  call set_skip<K> a left ?
+  jump compare
+skip_right:
+  call set_skip<K> b right ?
+  jump compare
+emit_left:
+  call set_side_key<K> a left next item ?
+  return ok
+emit_right:
+  call set_side_key<K> b right next item ?
+  return ok
+done:
+  return err
+end
+
+# Scan one ordered stream and look its residents up in the larger set. A hit
+# returns the small stream's original key, including a right-side intersection.
+private proc set_probe_next<K:ord> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word item?:ref<K>@small ok = item err =
+  locals x:ref<K> resident:ref<K> found:word peek:word next:word
+  set peek 0
+  set next 1
+scan:
+  call set_side_key<K> small side peek x ?
+  call btree_set_get<K> other x resident -> found missing
+found:
+  drop resident
+  set found 1
+  jump decide
+missing:
+  set found 0
+decide:
+  drop x
+  eq found want -> emit skip
+emit:
+  call set_side_key<K> small side next item ?
+  return ok
+skip:
+  call set_skip<K> small side ?
+  jump scan
+end
+
+proc btree_set_algebra_next<K:ord> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
+  locals left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word want:word next:word
+  unpack cursor left right mode
+  lt mode 4 -> merge search_left
+merge:
+  call set_merge_next<K> a b left right mode item -> held empty
+search_left:
+  eq mode 4 -> left_hit search_right
+left_hit:
+  set want 1
+  call set_probe_next<K> a b left want item -> held empty
+search_right:
+  eq mode 5 -> right_hit difference
+right_hit:
+  set want 1
+  call set_probe_next<K> b a right want item -> held empty
+difference:
+  eq mode 6 -> left_miss exhausted
+left_miss:
+  set want 0
+  call set_probe_next<K> a b left want item -> held empty
+exhausted:
+  eq mode 7 -> empty minimum
+minimum:
+  eq mode 8 -> first maximum
+first:
+  call btree_set_first<K> a item -> single empty
+maximum:
+  eq mode 9 -> last tail
+last:
+  call btree_set_last<K> a item -> single empty
+tail:
+  set next 1
+  call set_side_key<K> a left next item -> held empty
+single:
+  set mode 7
+held:
+  pack cursor left right mode
+  return ok
+empty:
+  set mode 7
+  pack cursor left right mode
+  return err
+end

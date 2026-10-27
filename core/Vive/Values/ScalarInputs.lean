@@ -21,8 +21,8 @@ def keeps (i : Nat) : Instr → Bool
   | _ => true
 
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
-  callee.decl.foreignSymbol.isNone &&
-    (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
+  if callee.decl.foreignSymbol.isSome then Foreign.retainedInput callee.decl i
+  else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)

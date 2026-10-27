@@ -10,3 +10,13 @@ accepted: add result staged value
 refused: set result value
   return ok
 end
+
+private proc checked_probe in first:word second:word tag:word staged?:word ok = staged err =
+  call probe first second tag staged ?
+  return ok
+end
+
+proc forwarded_inputs in value:word result?:word ok = result err =
+  call checked_probe value value 43 result ?
+  return ok
+end

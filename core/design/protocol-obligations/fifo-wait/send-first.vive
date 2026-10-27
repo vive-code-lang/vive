@@ -1,0 +1,14 @@
+import channel
+
+proc main in value @tx @rx ok value:word err value:word
+  set value 11
+  channel.send value else failed
+  channel.recv value else failed
+  channel.close-tx
+  channel.close-rx
+  return ok
+failed:
+  channel.close-tx
+  channel.close-rx
+  return err
+end

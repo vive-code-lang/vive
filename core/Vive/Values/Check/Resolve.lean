@@ -35,7 +35,7 @@ private partial def validTy (p : Program) (params : List String) (scopedSlot : B
   | .named n args => do
     let r ← findRecord p n
     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
-    if r.anchor.isSome && !scopedSlot then
+    if r.isScoped && !scopedSlot then
       throw s!"scoped record '{n}' cannot be stored or used as a type argument"
     args.forM (validTy p params false)
   | .buf e | .slots e | .compact e => validTy p params false e
@@ -65,8 +65,14 @@ private def checkRecords (p : Program) : Result (List Record) := do
       let some (_, field) := r.rootProjection? p.records | throw "unknown or private scoped projection"
       unless inner.ty.scopeRoot? p.records == some field.ty do
         throw "nested position must be scoped to the declared field type"
+    if r.pairedFields.isSome then
+      unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
+        throw "a paired position must be private with unexposed fields"
+      unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
+        throw "a paired record requires two distinct fields with single scoped roots"
     for f in r.fields do
-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params r.anchorField.isSome f.ty)
+      let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
+      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params (r.anchorField.isSome || role) f.ty)
   let mut sorted : List Record := []
   let mut pending := p.records
   for _ in [:p.records.length] do
@@ -99,6 +105,13 @@ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
 private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
   unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
 
+private def checkView (d : Proc) (s : Slot) (name : String) (root : Ty) : Result Unit := do
+  let some parent := d.slots.find? (·.name == name) | throw s!"unknown scoped view '{name}'"
+  unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+  if d.args.any (·.name == s.name) then
+    unless d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name do
+      throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
@@ -106,16 +119,19 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
   for s in d.slots do
-    if let some root := s.ty.scopeRoot? p.records then
-      unless s.otherOrigins.isEmpty do throw "a scoped record requires one exact shared view"
+    if let some (left, right) := s.ty.scopePair? p.records then
+      let some first := s.loanFrom | throw s!"paired position '{s.name}' must name both exact views"
+      let some second := s.secondView | throw s!"paired position '{s.name}' must name both exact views"
+      unless s.otherOrigins.isEmpty do throw "a paired position must name both exact views"
+      checkView d s first left
+      checkView d s second right
+    else if let some root := s.ty.scopeRoot? p.records then
+      unless s.otherOrigins.isEmpty && s.secondView.isNone do throw "a scoped record requires one exact shared view"
       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
-      let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
-      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
-      if d.args.any (·.name == s.name) then
-        unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
-          throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+      checkView d s src root
+    else if s.secondView.isSome then throw "an ordered pair of exact views requires a paired position"
   for a in d.args do
-    if (a.ty.scopeRoot? p.records).isSome then continue
+    if (a.ty.scopeRoot? p.records).isSome || (a.ty.scopePair? p.records).isSome then continue
     if let some src := a.loanFrom then
       unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
@@ -126,7 +142,7 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
-    if s.loanFrom.isSome && (s.ty.scopeRoot? p.records).isNone then
+    if s.loanFrom.isSome && (s.ty.scopeRoot? p.records).isNone && (s.ty.scopePair? p.records).isNone then
       throw "only borrowed results or scoped records can declare a borrow source"
     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
     if s.live then throw s!"local '{s.name}' must start vacant"
@@ -147,16 +163,33 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   else if d.body.isEmpty then throw "empty procedure"
 
 private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
-  search d.slots 0
+  search d.args 0 fun i => search d.locals i fun _ => throw s!"unknown slot '{name}'"
 where
-  search : List Slot → Nat → Result α
-    | [], _ => throw s!"unknown slot '{name}'"
-    | slot :: rest, i => if slot.name == name then found i slot else search rest (i + 1)
+  search (slots : List Slot) (i : Nat) (missing : Nat → Result α) : Result α :=
+    match slots with
+    | [] => missing i
+    | slot :: rest => if slot.name == name then found i slot else search rest (i + 1) missing
 
 def Check.slotIndex (d : Proc) (name : String) : Result Nat :=
   withNamedSlot d name fun i _ => pure i
 
-def Check.slotAt (d : Proc) (i : Nat) : Slot := d.slots[i]!
+def Check.slotAt (d : Proc) (i : Nat) : Slot := search d.args i
+where
+  search : List Slot → Nat → Slot
+    | [], i => d.locals[i]!
+    | slot :: _, 0 => slot
+    | _ :: rest, i + 1 => search rest i
+
+private theorem slotAt_spec (d : Proc) (i : Nat) : Check.slotAt d i = d.slots[i]! := by
+  have search_eq (xs : List Slot) (j : Nat) :
+      Check.slotAt.search d xs j = (xs ++ d.locals)[j]! := by
+    induction xs generalizing j with
+    | nil => rfl
+    | cons slot xs ih =>
+      cases j with
+      | zero => simp [Check.slotAt.search]
+      | succ j => simpa [Check.slotAt.search] using ih j
+  exact search_eq d.args i
 
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
@@ -253,11 +286,11 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     (ok : checkCallArg d indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, slotAt] at ok
+  simp only [checkCallArg, checkCallType, slotAt_spec] at ok
   split at ok
   · cases ok
   · split at ok
-    · simp_all [slotAt]
+    · simp_all [slotAt_spec]
     · cases ok
 
 /-- Pair each actual slot with its formal type after substitution. -/

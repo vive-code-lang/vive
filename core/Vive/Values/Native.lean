@@ -1,10 +1,11 @@
 import Vive.Values.Run
 import Vive.Values.CLayout
+import Vive.Values.Native.HostABI
+import Vive.Values.Native.Target
 import Vive.Values.Foreign
 import Vive.Values.IdentityMap
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
-import Vive.Values.ByteRanges
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
@@ -28,6 +29,9 @@ container policy here: buffers provide checked storage, while calls, growth
 calculations and element construction come from the compiled source. -/
 namespace Vive.Values
 namespace Native
+
+open HostABI (cParameters)
+open Target (clangX86Speed gccX86Speed)
 
 private def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
@@ -116,12 +120,6 @@ private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
 
 private def signedHalf (x : String) :=
   "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
-
-private def clangX86Speed :=
-  "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
-
-private def gccX86Speed :=
-  "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
@@ -406,9 +404,6 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
-private def cParameters (parameters : List String) : String :=
-  if parameters.isEmpty then "void" else String.intercalate ", " parameters
-
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
@@ -424,18 +419,6 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
   let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
   return ["  " ++ tableDeclaration words spec.width,
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
-
-def exportHeader (ieee : Bool) : String :=
-  "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
-
-private def foreignParams (byValue : List Bool) : String :=
-  cParameters (byValue.map fun input => if input then "uint64_t" else "uint64_t *")
-
-def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
-  s!"extern bool {symbol}({foreignParams byValue});"
-
-def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 /-- Definition locals cannot capture the external function being called. -/
 private def foreignLocalPrefix (symbol : String) : String := Id.run do
@@ -665,90 +648,6 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
     bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
-private def isSymbol (s : String) : Bool :=
-  s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
-    ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '_'
-
-private def hostParam (s : Slot) (i : Nat) : List String :=
-  let n := toString i
-  if !s.live then [] else if s.ty == .span then ["const uint64_t *p" ++ n, "size_t n" ++ n]
-  else if s.ty.isByteView then
-    [(if s.ty == .bytes then "const " else "") ++ "uint8_t *p" ++ n, "size_t n" ++ n]
-  else ["uint64_t x" ++ n]
-
-/-- The caller owns the supplied storage. Each result is a writable word,
-    so it must be disjoint from every other result and every nonempty view. -/
-private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
-    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) : List String := Id.run do
-  if views.isEmpty && results.length == 1 then return []
-  let wordRange := fun n => n ++ ", sizeof *" ++ n
-  let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
-  let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
-  let reject := fun test => "  if (" ++ test ++ ") return false;"
-  let resultRows := ByteRanges.guardRows (fun _ => true) results
-  let guards := resultRows.flatMap fun (n, rest) =>
-    reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
-  let spanSizes := views.flatMap fun (s, i) =>
-    if s.ty != .span then [] else
-      let n := toString i
-      let (helper, bound) := match minimum.filter (·.source == i) with
-        | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
-        | none => ("vv_word_span_size", "")
-      ["  size_t b" ++ n ++ ";", reject ("!" ++ helper ++ "(p" ++ n ++ ", n" ++ n ++ bound ++ ", &b" ++ n ++ ")")]
-  let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
-  let viewRange := fun (s : Slot) i => "p" ++ toString i ++ ", " ++
-    (if s.ty == .span then "b" else "n") ++ toString i
-  let viewGuards := fun (outRanges : List String) => Id.run do
-    let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
-      let r := viewRange s i
-      let bounds := invalid r :: outRanges.map (overlaps r)
-      reject (String.intercalate " || " bounds) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
-    if fixedReads && minimum.isNone then
-      if let [(arg, i)] := views then
-        if arg.ty == .span then
-          return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
-    return checks
-  let separate := guards ++ viewGuards (results.map wordRange)
-  let [_] := views | return separate
-  if results.length < 3 then return separate
-  let some bytes := byteExtent? (8 * results.length) | return separate
-  let contiguous := fun (first : String) (rest : List String) =>
-    String.intercalate " && " <| rest.zipIdx.map fun (ptr, i) =>
-      s!"(uintptr_t){ptr} == (uintptr_t){first} + UINT64_C({8 * (i+1)})"
-  let first :: rest := results | return separate
-  let last :: prior := results.reverse | return separate
-  let group := s!"result_group, UINT64_C({bytes})"
-  return ["#if " ++ clangX86Speed,
-          "  const uint64_t *result_group = NULL;",
-          s!"  if ({contiguous first rest}) result_group = {first};",
-          s!"  else if ({contiguous last prior}) result_group = {last};",
-          "  if (vv_byte_range_valid(" ++ group ++ ")) {"] ++
-    (viewGuards [group]).map ("  " ++ ·) ++ ["  } else", "#endif", "  {"] ++
-    separate.map ("  " ++ ·) ++ ["  }"]
-
-private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads fpEnvironment : Bool) : Result String := do
-  let entry := proc.decl
-  unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
-  let outputs ← entry.hostEntryResults
-  let single := outputs.length == 1
-  let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
-  let args := entry.args.zipIdx
-  let inputs := args.flatMap fun (s,i) => hostParam s i
-  let views := args.filter fun (s,_) => s.ty.isHostView
-  let descriptors := views.map fun (s,i) =>
-    let n := toString i
-    "  " ++ layout.ctype s.ty ++
-      " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };"
-  let passed := args.map fun (_,i) => "&x" ++ toString i
-  let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
-  let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
-  let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
-  let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
-  return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
-    String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
-    "  if (" ++ failed ++ ") return false;\n" ++
-    String.intercalate "\n" stores ++ "\n  return true;\n}"
-
 /-- Collect the symbol widths and fixed-read policy in the same pass over the
     specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
 private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
@@ -826,7 +725,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout := { layout with namePrefix }
-  let wrapper ← Native.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
+  let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
     (faulty.contains proc) fixedReads fpEnvironment
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>

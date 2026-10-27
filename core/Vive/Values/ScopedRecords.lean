@@ -12,6 +12,25 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
     return (← r.anchor).subst (r.params.zip args)
   | _ => none
 
+def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
+
+/-- Field positions in a paired record retain the roles named in its declaration,
+    even if their types and the types of their views are equal. -/
+def Record.pairIndices? (r : Record) : Option (Nat × Nat) := do
+  let (left, right) ← r.pairedFields
+  guard (left != right)
+  return (← r.fields.findIdx? (·.name == left), ← r.fields.findIdx? (·.name == right))
+
+def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Option (Ty × Ty) := do
+  let (left, right) ← r.pairIndices?
+  let fields := r.fieldsAt args
+  return (← fields[left]!.ty.scopeRoot? records, ← fields[right]!.ty.scopeRoot? records)
+
+def Ty.scopePair? (ty : Ty) (records : List Record) : Option (Ty × Ty) := do
+  let .named name args := ty | none
+  let r ← records.find? (·.name == name)
+  r.pairRoots? records args
+
 /-- Resolve a wrapper's fixed field in the type parameters of its declaration. -/
 def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat × Field) := do
   let field ← r.anchorField
@@ -42,6 +61,23 @@ theorem live_protects {slots : Array SlotState} {i root : Nat} (live : slots[i]?
 theorem cannot_switch {held : SlotState} (first : checkSource held a = .ok ())
     (second : checkSource held b = .ok ()) : a = b := by
   exact (SlotState.borrowed.inj ((checkSource_ok.mp first).symm.trans (checkSource_ok.mp second))).1
+
+def checkPair (held : SlotState) (left right : Nat) : Result Unit :=
+  if held = .paired left right then .ok () else .error "paired position belongs to a different ordered pair of views"
+
+@[simp] theorem checkPair_ok : checkPair held left right = .ok () ↔ held = .paired left right := by
+  unfold checkPair
+  split <;> simp_all
+
+theorem cannot_switch_pair (a : checkPair held l r = .ok ()) (b : checkPair held x y = .ok ()) :
+    l = x ∧ r = y :=
+  SlotState.paired.inj ((checkPair_ok.mp a).symm.trans (checkPair_ok.mp b))
+
+theorem pair_protects_both {slots : Array SlotState} {i left right : Nat}
+    (held : slots[i]? = some (.paired left right)) :
+    SlotState.hasLoan slots left = true ∧ SlotState.hasLoan slots right = true := by
+  constructor <;> apply Array.any_eq_true'.mpr <;>
+    exact ⟨_, Array.mem_of_getElem? held, by simp [SlotState.retains]⟩
 
 /-- Packing and unpacking a nested position both require a direct projection
     of the same field from the same outer view. A shared ancestor is insufficient. -/
