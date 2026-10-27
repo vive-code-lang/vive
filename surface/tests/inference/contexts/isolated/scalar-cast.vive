@@ -1,0 +1,9 @@
+module client;
+import shapes as s;
+Value(report) -> s.N {
+    match report {
+        Value(n) => { return n; }
+        Empty => { return 0; }
+    }
+}
+pub cast(n:s.N) -> s.N { return s.N(Value(s.make(n))); }

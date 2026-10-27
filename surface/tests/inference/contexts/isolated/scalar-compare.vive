@@ -1,0 +1,9 @@
+module client;
+import shapes as s;
+Value(report) -> s.N {
+    match report {
+        Value(n) => { return n; }
+        Empty => { return 0; }
+    }
+}
+pub compare(n:s.N) -> Bool { return Value(s.make(n)) == n; }

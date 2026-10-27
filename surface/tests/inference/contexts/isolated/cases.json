@@ -1,0 +1,935 @@
+{
+  "entries": [
+    {
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "width": 1
+    },
+    {
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "width": 1
+    },
+    {
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "width": 1
+    },
+    {
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "width": 1
+    },
+    {
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "width": 1
+    },
+    {
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "width": 1
+    },
+    {
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "width": 2
+    },
+    {
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "width": 1
+    },
+    {
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "width": 2
+    },
+    {
+      "source": "assign.vive",
+      "entry": "run",
+      "width": 1
+    },
+    {
+      "source": "branch.vive",
+      "entry": "run",
+      "width": 1
+    },
+    {
+      "source": "loop.vive",
+      "entry": "run",
+      "width": 1
+    },
+    {
+      "source": "parameter.vive",
+      "entry": "run",
+      "width": 1
+    }
+  ],
+  "cases": [
+    {
+      "id": "scalar-direct-0",
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "scalar-direct-2",
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "scalar-direct-7",
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "scalar-direct-8",
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-direct-18446744073709551615",
+      "source": "scalar-direct.vive",
+      "entry": "direct",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-plus-0",
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "scalar-plus-2",
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "scalar-plus-7",
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "scalar-plus-8",
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-plus-18446744073709551615",
+      "source": "scalar-plus.vive",
+      "entry": "plus",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-compare-0",
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "scalar-compare-2",
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "scalar-compare-7",
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "scalar-compare-8",
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-compare-18446744073709551615",
+      "source": "scalar-compare.vive",
+      "entry": "compare",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-cast-0",
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "scalar-cast-2",
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "scalar-cast-7",
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "scalar-cast-8",
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-cast-18446744073709551615",
+      "source": "scalar-cast.vive",
+      "entry": "cast",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-condition-0",
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "scalar-condition-2",
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "scalar-condition-7",
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "scalar-condition-8",
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-condition-18446744073709551615",
+      "source": "scalar-condition.vive",
+      "entry": "condition",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-nested-0",
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "scalar-nested-2",
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "scalar-nested-7",
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "scalar-nested-8",
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "scalar-nested-18446744073709551615",
+      "source": "scalar-nested.vive",
+      "entry": "nested",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "boxed-bound-0",
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "boxed-bound-2",
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "boxed-bound-7",
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "boxed-bound-8",
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "boxed-bound-18446744073709551615",
+      "source": "boxed-bound.vive",
+      "entry": "bound",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "boxed-matched-0",
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "boxed-matched-2",
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "boxed-matched-7",
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "boxed-matched-8",
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "boxed-matched-18446744073709551615",
+      "source": "boxed-matched.vive",
+      "entry": "matched",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "propagated-run-0",
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "propagated-run-2",
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "id": "propagated-run-7",
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "id": "propagated-run-8",
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "propagated-run-18446744073709551615",
+      "source": "propagated-run.vive",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "assign-0",
+      "source": "assign.vive",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "assign-2",
+      "source": "assign.vive",
+      "entry": "run",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "assign-7",
+      "source": "assign.vive",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "assign-8",
+      "source": "assign.vive",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "assign-18446744073709551615",
+      "source": "assign.vive",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "branch-0",
+      "source": "branch.vive",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "branch-2",
+      "source": "branch.vive",
+      "entry": "run",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "branch-7",
+      "source": "branch.vive",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "branch-8",
+      "source": "branch.vive",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "branch-18446744073709551615",
+      "source": "branch.vive",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "loop-0",
+      "source": "loop.vive",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "loop-2",
+      "source": "loop.vive",
+      "entry": "run",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "loop-7",
+      "source": "loop.vive",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "loop-8",
+      "source": "loop.vive",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "loop-18446744073709551615",
+      "source": "loop.vive",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "parameter-0",
+      "source": "parameter.vive",
+      "entry": "run",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "parameter-2",
+      "source": "parameter.vive",
+      "entry": "run",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "parameter-7",
+      "source": "parameter.vive",
+      "entry": "run",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "parameter-8",
+      "source": "parameter.vive",
+      "entry": "run",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    },
+    {
+      "id": "parameter-18446744073709551615",
+      "source": "parameter.vive",
+      "entry": "run",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trapped",
+        "words": []
+      }
+    }
+  ]
+}

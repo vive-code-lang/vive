@@ -1,0 +1,9 @@
+module client;
+import shapes as s;
+Value(report) -> Result[s.N,s.N] {
+    match report {
+        Value(n) => { return Ok(n); }
+        Empty => { return Err(0); }
+    }
+}
+pub run(n:s.N) -> Result[s.N,s.N] { saved := Value(s.make(n))?; return Ok(saved); }
