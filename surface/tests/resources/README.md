@@ -1,6 +1,6 @@
 # Synchronous resource contract controls
 
-This directory starts the independent S1 resource corpus. `pair.vive` is **hand-authored Core**, not Surface source or generated output. It uses Core's existing opaque cursor library without changing its implementation. The Surface `using`, imported resource and `Result` connectors remain unimplemented.
+This directory starts the independent S1 resource corpus. `pair.vive` is **hand-authored Core**, not Surface source or generated output. It uses Core's existing opaque cursor library without changing its implementation. Surface now supports bounded copyable scalar outcomes. Imported resources and generated `using` cleanup remain unimplemented.
 
 The paired client opens two cursors, reads one byte from each and closes in reverse acquisition order. An unsuccessful second acquisition closes only the first cursor. EOF or either close error still discharges every acquired cursor once. The exported result is published only when the reads and both closes succeed.
 
@@ -39,4 +39,14 @@ python3 surface/tests/resources/cleanup_replay.py --cc clang --lake /path/to/pin
 
 The control exports five words: variant tag, primary payload, secondary payload, modeled event trace and finalization count. Tags are `0=Ok`, `1=Read`, `2=Cleanup`, `3=ReadAndCleanup`; only the last has two payloads. The decimal trace records `1=acquire`, `2=read-ok`, `3=read-error`, `4=close-ok`, `5=close-error`. This checks modeled outcome order, not every payload event or external OS effects. The earlier actual-file adapter traces remain separate evidence. See the [verified summary](../../../docs/spec/results/surface-cleanup-policy.json).
 
-This is a prerequisite for generated cleanup, not a Surface implementation or production error representation. Core's structural resource fields permit raw unpacking, so these checks do not establish a general obligation to invoke a particular finalizer. General Result locals, matching, records and generated cleanup remain separate work. Actual machine faults are outside this ordinary-result policy. The earlier acquisition/refusal/custody controls and other resource profiles, including SSH, remain intact.
+This is a prerequisite for generated cleanup, not a Surface implementation or production error representation. Core's structural resource fields permit raw unpacking, so these checks do not establish a general obligation to invoke a particular finalizer. Scalar Result locals and exhaustive matching now have separate generated Surface evidence. Records and generated cleanup remain pending. Actual machine faults are outside this ordinary-result policy. The earlier acquisition/refusal/custody controls and other resource profiles, including SSH, remain intact.
+
+## Early returns and modeled traps
+
+[`exit-policy.json`](exit-policy.json) freezes 13 independent observations before the next control implementation. It separates early success/error returns, acquisition refusal, and modeled domain traps before acquisition, after acquisition and after a read. These are planned **hand-authored Core controls**, not generated Surface cleanup. The selected policy admits one synchronous owner and a finalizer that consumes on both ordinary exits.
+
+An early return evaluates its value before cleanup; cleanup failure can replace success or pair with an ordinary operation error. A modeled trap still finalizes an acquired owner once, then propagates as a trap with caller outputs unpublished. A close failure remains observable in the provider event trace; it is not silently converted into an ordinary result. Zero remains a valid error payload. Actual machine faults, process death, suspension, cancellation and remote cooperation require separate witnesses and are outside this synchronous control.
+
+[`interface-facts.json`](interface-facts.json) records independent expectations for the existing cursor library: formal declaration order, resolved types, entry occupancy, and each ordinary exit's occupancy. It is not a proposed query schema. The Core team owns the checked declaration projection and import visibility; Surface will consume that query without duplicating ownership analysis. A private resource identity must remain usable in a public signature without exposing its representation. Neither ordinary exit mask specifies trap cleanup.
+
+The literal-integrity tests validate corpus consistency only. Reference/native controls, opaque-provider rejection checks, and generated cleanup are still pending. The earlier nested LIFO controls, retained-refusal contract and all 24 resource profiles remain separate evidence and requirements.
