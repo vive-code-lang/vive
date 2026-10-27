@@ -45,7 +45,7 @@ The full semantic configuration is in [theme.json](../assets/brand/theme.json). 
 
 The README uses eight generated Golden Swing dance poses across three copy beats: vision, credit and dance. Each beat stays fully readable for five seconds while the pair dances briefly and rests; 240ms text crossfades connect the beats. The loop lasts about 15.7 seconds. Reduced motion selects a static poster with the owner's chosen headline and supporting line. Downloaded GIFs play independently.
 
-A native vector [warning placard](../assets/brand/readme/humans-sign.svg) adds a small joke between the introduction and quick start: "Humans: step away from the code. Your ideas are needed elsewhere." Its lettering is outlined, and the citrus-gold design works in both themes.
+A native vector [warning placard](../assets/brand/readme/humans-sign.svg) adds a small joke between the introduction and quick start: "Humans: step away from the code. Big ideas welcome. No semicolon experience required." Its lettering is outlined, and the citrus-gold design works in both themes.
 
 The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are not articulated rigs. The [generation record](../assets/brand/mascot/dance-source.json) and [export record](../assets/brand/github-export.json) retain the animation source and method.
 
