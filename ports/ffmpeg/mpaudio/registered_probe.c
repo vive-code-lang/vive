@@ -12,7 +12,15 @@
 #define vive_mp3_scalefactors real_vive_mp3_scalefactors
 #define vive_mp3_huff_try real_vive_mp3_huff_try
 #define vive_mp3_exponents real_vive_mp3_exponents
+#define vive_mp3_requant_fixed real_vive_mp3_requant_fixed
+#define vive_mp3_stereo_fixed real_vive_mp3_stereo_fixed
+#define vive_mp3_imdct_fixed real_vive_mp3_imdct_fixed
+#define vive_mp3_synth_fixed real_vive_mp3_synth_fixed
 #include "adapter_vive.h"
+#undef vive_mp3_synth_fixed
+#undef vive_mp3_requant_fixed
+#undef vive_mp3_stereo_fixed
+#undef vive_mp3_imdct_fixed
 #undef vive_mp3_scalefactor_bits
 #undef vive_mp3_scalefactors
 #undef vive_mp3_huff_try
@@ -22,7 +30,8 @@
 #undef vive_mp3_reorder
 #undef vive_mp3_antialias_fixed
 
-static int active, frame_number, fault_frame;
+static int active, frame_number, fault_frame, frame_exponents, frame_slots;
+static uint64_t synth_strides[3];
 static const char *failure;
 static uint64_t books[34], native_books[34], native_scales;
 void mpa_probe_begin(void) {
@@ -37,6 +46,8 @@ void mpa_probe_fallback(int book) {
     else ++native_books[book];
 }
 void mpa_probe_end(void) {
+    if (synth_strides[1] || synth_strides[2])
+        fprintf(stderr,"SYNTH %llu %llu\n",(unsigned long long)synth_strides[1],(unsigned long long)synth_strides[2]);
     if (native_scales) fprintf(stderr,"NATIVE_SCALE %llu\n",(unsigned long long)native_scales);
     for (int b=0;b<34;++b)
         if (books[b] || native_books[b])
@@ -48,7 +59,7 @@ static int fault(const char *name) {
 }
 
 bool vive_mpa_header(const uint8_t *p, size_t n, uint8_t *i, size_t cap, uint64_t *bytes) {
-    if (active) { ++frame_number; fprintf(stderr,"CALL H\n"); }
+    if (active) { ++frame_number; frame_exponents=frame_slots=0; fprintf(stderr,"CALL H\n"); }
     if (fault("header")) return false;
     bool ok = real_vive_mpa_header(p,n,i,cap,bytes);
     if (ok && active) fprintf(stderr,"HEADER %zu %llu\n",n,(unsigned long long)*bytes);
@@ -120,9 +131,50 @@ bool vive_mp3_huff_try(const uint8_t *src,size_t n,uint64_t pos,uint64_t limit,u
 bool vive_mp3_exponents(const uint8_t *sf,size_t sf_n,uint8_t *dst,size_t n,uint64_t rate,
                         uint64_t block,uint64_t mixed,uint64_t gain,uint64_t scale,uint64_t pre,
                         uint64_t g0,uint64_t g1,uint64_t g2,uint64_t big,uint64_t *written) {
-    if (active) fprintf(stderr,"CALL E\n");
+    if (active) { ++frame_exponents; fprintf(stderr,"CALL E\n"); }
     if (fault("exponents")) return false;
     bool ok=real_vive_mp3_exponents(sf,sf_n,dst,n,rate,block,mixed,gain,scale,pre,g0,g1,g2,big,written);
     if (ok && fault("exponents-count")) *written = UINT64_MAX;
+    return ok;
+}
+
+bool vive_mp3_requant_fixed(const uint8_t *q,size_t nq,const uint8_t *ex,size_t ne,const uint8_t *small,size_t ns,
+                            const uint8_t *shifts,size_t nh,const uint8_t *mant,size_t nm,uint8_t *work,size_t nw,
+                            uint8_t *out,size_t no,uint64_t pairs,uint64_t endian,uint64_t *count) {
+    if (active) fprintf(stderr,"CALL Q\n");
+    if (fault("requant")) return false;
+    bool ok=real_vive_mp3_requant_fixed(q,nq,ex,ne,small,ns,shifts,nh,mant,nm,work,nw,out,no,pairs,endian,count);
+    if (ok && fault("requant-count")) *count=575;
+    return ok;
+}
+bool vive_mp3_stereo_fixed(uint8_t *l,size_t nl,uint8_t *r,size_t nr,const uint8_t *sf,size_t nf,
+                           uint64_t rate,uint64_t block,uint64_t mix,uint64_t lsf,uint64_t comp,uint64_t mode,
+                           uint64_t big,uint64_t *lines) {
+    if (active) fprintf(stderr,"CALL T\n");
+    if (fault("stereo")) return false;
+    bool ok=real_vive_mp3_stereo_fixed(l,nl,r,nr,sf,nf,rate,block,mix,lsf,comp,mode,big,lines);
+    if (ok && active) fprintf(stderr,"STEREO %llu %llu\n",(unsigned long long)mode,(unsigned long long)*lines);
+    if (ok && fault("stereo-lines")) *lines=577;
+    return ok;
+}
+bool vive_mp3_imdct_fixed(uint8_t *h,size_t nh,uint8_t *overlap,size_t nv,uint8_t *out,size_t no,
+                          const uint8_t *wins,size_t ns,uint8_t *temp,size_t nt,uint64_t block,
+                          uint64_t mix,uint64_t big,uint64_t *bands) {
+    if (active) fprintf(stderr,"CALL I\n");
+    if (fault("imdct") || (!frame_exponents && fault("imdct-concealed"))) return false;
+    bool ok=real_vive_mp3_imdct_fixed(h,nh,overlap,nv,out,no,wins,ns,temp,nt,block,mix,big,bands);
+    if (ok && active) fprintf(stderr,"IMDCT %llu %u\n",(unsigned long long)*bands,!frame_exponents);
+    if (ok && fault("imdct-bands")) *bands=33;
+    return ok;
+}
+
+bool vive_mp3_synth_fixed(const uint8_t *band,size_t nb,uint8_t *history,size_t nh,uint8_t *scratch,size_t nt,
+                          uint8_t *pcm,size_t np,uint64_t offset,uint64_t dither,uint64_t stride,uint64_t big,
+                          uint64_t *next,uint64_t *residual) {
+    if (active) { ++synth_strides[stride]; ++frame_slots; }
+    if (fault("synthesis") || (frame_slots==3 && fault("synthesis-late"))) return false;
+    bool ok=real_vive_mp3_synth_fixed(band,nb,history,nh,scratch,nt,pcm,np,offset,dither,stride,big,next,residual);
+    if (ok && fault("synthesis-offset")) *next=1;
+    if (ok && fault("synthesis-residual")) *residual=UINT64_C(1)<<40;
     return ok;
 }

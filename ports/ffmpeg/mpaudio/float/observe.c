@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include <assert.h>
+#include <fenv.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "libavutil/cpu.h"
+
+__attribute__((constructor)) static void select_cpu(void)
+{
+    if (getenv("VIVE_FLOAT_PORTABLE")) av_force_cpu_flags(0);
+}
+
+#ifndef VIVE_FLOAT_CPU_ONLY
+static unsigned alias_calls[3], window_calls[3], denied[3], requant_calls, positive_escapes, negative_escapes;
+static bool active;
+
+void mpa_probe_begin(void) { active = true; }
+void mpa_probe_end(void)
+{
+    fprintf(stderr, "DSP %u %u %u %u %u %u %u %u\n", alias_calls[0], alias_calls[1],
+            alias_calls[2], window_calls[0], window_calls[1], window_calls[2], denied[0], denied[1]);
+    fprintf(stderr, "REQUANT %u %u %u %u\n", requant_calls, positive_escapes, negative_escapes, denied[2]);
+    active = false;
+}
+
+bool __real_vive_mp3_requant_float(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                                   const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint8_t *,
+                                   size_t, uint64_t, uint64_t, uint64_t *);
+bool __wrap_vive_mp3_requant_float(const uint8_t *quant, size_t nq, const uint8_t *exp, size_t ne,
+                                   const uint8_t *small, size_t ns, const uint8_t *shifts, size_t nshift,
+                                   const uint8_t *mant, size_t nm, uint8_t *scratch, size_t nwork,
+                                   uint8_t *out, size_t no, uint64_t pairs, uint64_t endian, uint64_t *count)
+{
+    const bool attempt = active && !denied[2] && getenv("VIVE_FLOAT_REFUSE");
+    uint8_t saved[576 * sizeof(float)];
+    if (attempt) {
+        assert(no == sizeof(saved));
+        memcpy(saved, out, no);
+        *count = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_requant_float(quant, nq, exp, ne, small, ns, shifts, nshift, mant, nm,
+                                            scratch, nwork, out, no, pairs, endian, count);
+    if (attempt) assert(!fesetround(FE_TONEAREST));
+    if (active) {
+        if (!ok) {
+            assert(attempt && *count == 107 && !memcmp(saved, out, no));
+            denied[2]++;
+        } else {
+            assert(*count == 576);
+            requant_calls++;
+            for (size_t i = 0; i < nq; i += 2) {
+                int sample = (int16_t)(quant[i] | (unsigned)quant[i + 1] << 8);
+                positive_escapes += sample >= 15;
+                negative_escapes += sample <= -15;
+            }
+        }
+    }
+    return ok;
+}
+
+bool __real_vive_mp3_antialias_float(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool __wrap_vive_mp3_antialias_float(uint8_t *plane, size_t len, uint8_t *scratch, size_t capacity,
+                                     uint64_t block, uint64_t mixed, uint64_t big, uint64_t *count)
+{
+    const int reject = active && !denied[0] && (block != 2 || mixed) && getenv("VIVE_FLOAT_REFUSE");
+    uint8_t saved[2304];
+    if (reject) {
+        assert(len == sizeof(saved));
+        memcpy(saved, plane, len);
+        *count = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_antialias_float(plane, len, scratch, capacity, block, mixed, big, count);
+    if (reject) {
+        assert(!fesetround(FE_TONEAREST));
+        assert(!ok && *count == 107 && !memcmp(saved, plane, len));
+        denied[0]++;
+    } else if (active) {
+        assert(ok);
+        alias_calls[*count == 0 ? 0 : *count == 1 ? 1 : 2]++;
+    }
+    return ok;
+}
+
+bool __real_vive_mp3_float_window(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *,
+                                  size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+bool __wrap_vive_mp3_float_window(const uint8_t *hist, size_t nh, const uint8_t *dct, size_t nd,
+                                  const uint8_t *window, size_t nw, uint8_t *out, size_t no,
+                                  uint64_t path, uint64_t dither, uint64_t *count)
+{
+    const int reject = active && !denied[1] && getenv("VIVE_FLOAT_REFUSE");
+    if (reject) {
+        memset(out, 0x5c, no);
+        *count = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_float_window(hist, nh, dct, nd, window, nw, out, no, path, dither, count);
+    if (reject) {
+        assert(!fesetround(FE_TONEAREST));
+        assert(!ok && *count == 107);
+        for (size_t i = 0; i < no; i++) assert(out[i] == 0x5c);
+        denied[1]++;
+    } else if (active) {
+        assert(ok && path <= 2 && *count == 32);
+        window_calls[path]++;
+    }
+    return ok;
+}
+#endif

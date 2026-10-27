@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 mpegaudiodec_float.c csa_table columns 0 and 1, and
+# mpegaudiodec_template.c compute_antialias. Copyright (c) 2001, 2002
+# Fabrice Bellard, (c) 2010 Michael Niedermayer and the FFmpeg contributors.
+# GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+private table aa_float_coeff u32
+  0x3f5b84a8 0xbf03b5ff  0x3f61b9d8 0xbef186db
+  0x3f731add 0xbea07303  0x3f7bba81 0xbe3a4774
+  0x3f7eda41 0xbdc1b01d  0x3f7fc8fd 0xbd27cb87
+  0x3f7ff965 0xbc68a11d  0x3f7fff8d 0xbb727b46
+end
+
+# The numeric seam accepts only raw words. Its source is the typed pair
+# in antialias_regions.vive and it admits the current thread's FP state.
+private foreign trusted nounwind proc aa_float_pair c vive_mp3_aa_pair in x:word y:word cs:word ca:word lo?:word hi?:word ok = lo hi err =
+
+private proc aa_float_read in data:bytes at:word big:word value?:word ok = value err =
+  eq big 0 -> little large
+little:
+  bytes.read value data at u32le ?
+  return ok
+large:
+  bytes.read value data at u32be ?
+  return ok
+end
+
+private proc aa_float_write in data:mutbytes at:word big:word value:word ok = err =
+  eq big 0 -> little large
+little:
+  bytes.write data at u32le value ?
+  return ok
+large:
+  bytes.write data at u32be value ?
+  return ok
+end
+
+# Eight pairs straddle each active boundary. Stage every numerical result
+# before publishing so a refused leaf cannot partially change the hybrid.
+# Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
+proc mp3_antialias_float in hybrid:mutbytes scratch:mutbytes block:word mixed:word big:word boundaries?:word ok = boundaries err =
+  locals n:word count:word bound:word band:word base:word j:word left:word right:word
+  locals at:word cs:word ca:word x:word y:word lo:word hi:word
+  le block 3 ?
+  le mixed 1 ?
+  le big 1 ?
+  bytes.len n hybrid
+  le 2304 n ?
+  select.eq count block 2 mixed 31
+  eq count 0 -> done prepare
+prepare:
+  shl bound count 6
+  bytes.len n scratch
+  le bound n ?
+  set band 0
+  set base 72
+  set at 0
+stage_band:
+  sub left base 4
+  set right base
+  set j 0
+stage_pair:
+  call aa_float_read hybrid left big x ?
+  call aa_float_read hybrid right big y ?
+  shl cs j 1
+  add ca cs 1
+  call aa_float_coeff cs ?
+  call aa_float_coeff ca ?
+  call aa_float_pair x y cs ca lo hi ?
+  bytes.write scratch at u32le lo ?
+  add at at 4
+  bytes.write scratch at u32le hi ?
+  add at at 4
+  drop x
+  drop y
+  drop lo
+  drop hi
+  sub left left 4
+  add right right 4
+  add j j 1
+  lt j 8 -> stage_pair staged
+staged:
+  add base base 72
+  add band band 1
+  lt band count -> stage_band rewind
+rewind:
+  set band 0
+  set base 72
+  set at 0
+publish_band:
+  sub left base 4
+  set right base
+  set j 0
+publish_pair:
+  bytes.read lo scratch at u32le ?
+  add at at 4
+  bytes.read hi scratch at u32le ?
+  add at at 4
+  call aa_float_write hybrid left big lo ?
+  call aa_float_write hybrid right big hi ?
+  drop lo
+  drop hi
+  sub left left 4
+  add right right 4
+  add j j 1
+  lt j 8 -> publish_pair published
+published:
+  add base base 72
+  add band band 1
+  lt band count -> publish_band done
+done:
+  set boundaries count
+  return ok
+end

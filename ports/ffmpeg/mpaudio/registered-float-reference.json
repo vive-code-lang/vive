@@ -1,0 +1,1002 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "minimp3_fixture_revision": "ea99364f61c14656440e8d77e9c233ccf3124633",
+  "cpu_flags": {
+    "auto": 62304,
+    "scalar": 0,
+    "auto-nofma": 62304,
+    "scalar-nofma": 0
+  },
+  "profiles": {
+    "auto": {
+      "force_zero_cpu_features": false,
+      "float_decoder_tu_contraction_off": false
+    },
+    "scalar": {
+      "force_zero_cpu_features": true,
+      "float_decoder_tu_contraction_off": false
+    },
+    "auto-nofma": {
+      "force_zero_cpu_features": false,
+      "float_decoder_tu_contraction_off": true
+    },
+    "scalar-nofma": {
+      "force_zero_cpu_features": true,
+      "float_decoder_tu_contraction_off": true
+    }
+  },
+  "comparisons": {
+    "auto vs scalar": {
+      "word_count": {
+        "pre_stereo": 3628224,
+        "post_stereo": 3628224,
+        "post_reorder": 3628224,
+        "post_antialias": 3628224,
+        "post_imdct": 3628224,
+        "concealed_bypass": 576
+      },
+      "different_words": {
+        "pre_stereo": 0,
+        "post_stereo": 0,
+        "post_reorder": 0,
+        "post_antialias": 0,
+        "post_imdct": 0,
+        "concealed_bypass": 0
+      },
+      "pcm_words": 3614312,
+      "different_pcm_words": 2034455,
+      "aa_seed": null,
+      "files": [
+        {
+          "input": "mp3-conformance/compl.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 134981
+        },
+        {
+          "input": "mpegaudio/extra_overread.mp3",
+          "changed": {
+            "concealed_bypass": 0,
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 250367
+        },
+        {
+          "input": "mp3-conformance/he_32khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 99129
+        },
+        {
+          "input": "mp3-conformance/he_44khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 271249
+        },
+        {
+          "input": "mp3-conformance/he_48khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 99129
+        },
+        {
+          "input": "mp3-conformance/hecommon.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 37082
+        },
+        {
+          "input": "authored/intensity-8khz.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 5352
+        },
+        {
+          "input": "minimp3/l3-he_mode.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 141011
+        },
+        {
+          "input": "minimp3/l3-test45.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 545696
+        },
+        {
+          "input": "minimp3/l3-test46.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 164855
+        },
+        {
+          "input": "mpeg1-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 46592
+        },
+        {
+          "input": "mpeg1-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 17436
+        },
+        {
+          "input": "mpeg1-stereo-vbr.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 51571
+        },
+        {
+          "input": "mpeg2-joint.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 23711
+        },
+        {
+          "input": "mpeg2-mono-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 13738
+        },
+        {
+          "input": "mpeg25-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 13221
+        },
+        {
+          "input": "mpeg25-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 5074
+        },
+        {
+          "input": "mp3-conformance/si.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 73964
+        },
+        {
+          "input": "mp3-conformance/si_block.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 40297
+        }
+      ]
+    },
+    "auto vs auto-nofma": {
+      "word_count": {
+        "pre_stereo": 3628224,
+        "post_stereo": 3628224,
+        "post_reorder": 3628224,
+        "post_antialias": 3628224,
+        "post_imdct": 3628224,
+        "concealed_bypass": 576
+      },
+      "different_words": {
+        "pre_stereo": 0,
+        "post_stereo": 0,
+        "post_reorder": 0,
+        "post_antialias": 142428,
+        "post_imdct": 581142,
+        "concealed_bypass": 0
+      },
+      "pcm_words": 3614312,
+      "different_pcm_words": 1487593,
+      "aa_seed": {
+        "input": "mp3-conformance/compl.bit",
+        "offset": 0,
+        "gr": 0,
+        "ch": 0,
+        "block": 0,
+        "mixed": 0,
+        "bin": 10,
+        "first_bits": "c3c56f64",
+        "second_bits": "c3c56f63",
+        "butterfly": 1,
+        "coefficient_index": 7,
+        "output": "left",
+        "left_f32": "c3c58000",
+        "right_f32": "42095e6e",
+        "cos_f32": "3f7fff8d",
+        "antialias_f32": "bb727b46",
+        "left_fused_f32": "c3c56f64",
+        "right_fused_f32": "c3c56f63",
+        "separate_f32": "c3c56f63"
+      },
+      "files": [
+        {
+          "input": "mp3-conformance/compl.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 6121,
+            "post_imdct": 25980
+          },
+          "different_pcm_words": 47681
+        },
+        {
+          "input": "mpegaudio/extra_overread.mp3",
+          "changed": {
+            "concealed_bypass": 0,
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 51562,
+            "post_imdct": 159465
+          },
+          "different_pcm_words": 331154
+        },
+        {
+          "input": "mp3-conformance/he_32khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/he_44khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/he_48khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/hecommon.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "authored/intensity-8khz.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "minimp3/l3-he_mode.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 64,
+            "post_imdct": 2861
+          },
+          "different_pcm_words": 36339
+        },
+        {
+          "input": "minimp3/l3-test45.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 59043,
+            "post_imdct": 267145
+          },
+          "different_pcm_words": 714740
+        },
+        {
+          "input": "minimp3/l3-test46.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 20229,
+            "post_imdct": 93661
+          },
+          "different_pcm_words": 212780
+        },
+        {
+          "input": "mpeg1-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 1668,
+            "post_imdct": 7618
+          },
+          "different_pcm_words": 23152
+        },
+        {
+          "input": "mpeg1-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 936,
+            "post_imdct": 4810
+          },
+          "different_pcm_words": 16200
+        },
+        {
+          "input": "mpeg1-stereo-vbr.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 989,
+            "post_imdct": 5189
+          },
+          "different_pcm_words": 31104
+        },
+        {
+          "input": "mpeg2-joint.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 864,
+            "post_imdct": 4968
+          },
+          "different_pcm_words": 22002
+        },
+        {
+          "input": "mpeg2-mono-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 483,
+            "post_imdct": 3305
+          },
+          "different_pcm_words": 13796
+        },
+        {
+          "input": "mpeg25-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 199,
+            "post_imdct": 2857
+          },
+          "different_pcm_words": 10463
+        },
+        {
+          "input": "mpeg25-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 75,
+            "post_imdct": 1810
+          },
+          "different_pcm_words": 5043
+        },
+        {
+          "input": "mp3-conformance/si.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 195,
+            "post_imdct": 1147
+          },
+          "different_pcm_words": 19780
+        },
+        {
+          "input": "mp3-conformance/si_block.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 326
+          },
+          "different_pcm_words": 3359
+        }
+      ]
+    },
+    "scalar vs scalar-nofma": {
+      "word_count": {
+        "pre_stereo": 3628224,
+        "post_stereo": 3628224,
+        "post_reorder": 3628224,
+        "post_antialias": 3628224,
+        "post_imdct": 3628224,
+        "concealed_bypass": 576
+      },
+      "different_words": {
+        "pre_stereo": 0,
+        "post_stereo": 0,
+        "post_reorder": 0,
+        "post_antialias": 142428,
+        "post_imdct": 581142,
+        "concealed_bypass": 0
+      },
+      "pcm_words": 3614312,
+      "different_pcm_words": 1481918,
+      "aa_seed": {
+        "input": "mp3-conformance/compl.bit",
+        "offset": 0,
+        "gr": 0,
+        "ch": 0,
+        "block": 0,
+        "mixed": 0,
+        "bin": 10,
+        "first_bits": "c3c56f64",
+        "second_bits": "c3c56f63",
+        "butterfly": 1,
+        "coefficient_index": 7,
+        "output": "left",
+        "left_f32": "c3c58000",
+        "right_f32": "42095e6e",
+        "cos_f32": "3f7fff8d",
+        "antialias_f32": "bb727b46",
+        "left_fused_f32": "c3c56f64",
+        "right_fused_f32": "c3c56f63",
+        "separate_f32": "c3c56f63"
+      },
+      "files": [
+        {
+          "input": "mp3-conformance/compl.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 6121,
+            "post_imdct": 25980
+          },
+          "different_pcm_words": 47447
+        },
+        {
+          "input": "mpegaudio/extra_overread.mp3",
+          "changed": {
+            "concealed_bypass": 0,
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 51562,
+            "post_imdct": 159465
+          },
+          "different_pcm_words": 330479
+        },
+        {
+          "input": "mp3-conformance/he_32khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/he_44khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/he_48khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "mp3-conformance/hecommon.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "authored/intensity-8khz.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 0
+        },
+        {
+          "input": "minimp3/l3-he_mode.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 64,
+            "post_imdct": 2861
+          },
+          "different_pcm_words": 36053
+        },
+        {
+          "input": "minimp3/l3-test45.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 59043,
+            "post_imdct": 267145
+          },
+          "different_pcm_words": 712864
+        },
+        {
+          "input": "minimp3/l3-test46.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 20229,
+            "post_imdct": 93661
+          },
+          "different_pcm_words": 212217
+        },
+        {
+          "input": "mpeg1-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 1668,
+            "post_imdct": 7618
+          },
+          "different_pcm_words": 22694
+        },
+        {
+          "input": "mpeg1-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 936,
+            "post_imdct": 4810
+          },
+          "different_pcm_words": 16078
+        },
+        {
+          "input": "mpeg1-stereo-vbr.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 989,
+            "post_imdct": 5189
+          },
+          "different_pcm_words": 30545
+        },
+        {
+          "input": "mpeg2-joint.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 864,
+            "post_imdct": 4968
+          },
+          "different_pcm_words": 21770
+        },
+        {
+          "input": "mpeg2-mono-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 483,
+            "post_imdct": 3305
+          },
+          "different_pcm_words": 13790
+        },
+        {
+          "input": "mpeg25-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 199,
+            "post_imdct": 2857
+          },
+          "different_pcm_words": 10287
+        },
+        {
+          "input": "mpeg25-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 75,
+            "post_imdct": 1810
+          },
+          "different_pcm_words": 4911
+        },
+        {
+          "input": "mp3-conformance/si.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 195,
+            "post_imdct": 1147
+          },
+          "different_pcm_words": 19557
+        },
+        {
+          "input": "mp3-conformance/si_block.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 326
+          },
+          "different_pcm_words": 3226
+        }
+      ]
+    },
+    "auto-nofma vs scalar-nofma": {
+      "word_count": {
+        "pre_stereo": 3628224,
+        "post_stereo": 3628224,
+        "post_reorder": 3628224,
+        "post_antialias": 3628224,
+        "post_imdct": 3628224,
+        "concealed_bypass": 576
+      },
+      "different_words": {
+        "pre_stereo": 0,
+        "post_stereo": 0,
+        "post_reorder": 0,
+        "post_antialias": 0,
+        "post_imdct": 0,
+        "concealed_bypass": 0
+      },
+      "pcm_words": 3614312,
+      "different_pcm_words": 2035318,
+      "aa_seed": null,
+      "files": [
+        {
+          "input": "mp3-conformance/compl.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 135043
+        },
+        {
+          "input": "mpegaudio/extra_overread.mp3",
+          "changed": {
+            "concealed_bypass": 0,
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 250548
+        },
+        {
+          "input": "mp3-conformance/he_32khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 99129
+        },
+        {
+          "input": "mp3-conformance/he_44khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 271249
+        },
+        {
+          "input": "mp3-conformance/he_48khz.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 99129
+        },
+        {
+          "input": "mp3-conformance/hecommon.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 37082
+        },
+        {
+          "input": "authored/intensity-8khz.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 5352
+        },
+        {
+          "input": "minimp3/l3-he_mode.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 141130
+        },
+        {
+          "input": "minimp3/l3-test45.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 546005
+        },
+        {
+          "input": "minimp3/l3-test46.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 164924
+        },
+        {
+          "input": "mpeg1-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 46659
+        },
+        {
+          "input": "mpeg1-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 17410
+        },
+        {
+          "input": "mpeg1-stereo-vbr.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 51645
+        },
+        {
+          "input": "mpeg2-joint.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 23672
+        },
+        {
+          "input": "mpeg2-mono-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 13773
+        },
+        {
+          "input": "mpeg25-joint-crc.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 13202
+        },
+        {
+          "input": "mpeg25-mono.mp3",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 5116
+        },
+        {
+          "input": "mp3-conformance/si.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 73935
+        },
+        {
+          "input": "mp3-conformance/si_block.bit",
+          "changed": {
+            "pre_stereo": 0,
+            "post_stereo": 0,
+            "post_reorder": 0,
+            "post_antialias": 0,
+            "post_imdct": 0
+          },
+          "different_pcm_words": 40315
+        }
+      ]
+    }
+  }
+}

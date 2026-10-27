@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Float Layer III butterfly adapted from FFmpeg libavcodec/mpegaudiodec_template.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# GNU LGPL 2.1 or any later version. See ../../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+# The qualified arm64 FFmpeg object negates ca for the low right-hand
+# product, rounds that product, then accumulates x*cs with one FMA.
+proc mp3_aa_arm_low in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
+  locals nca:f32 right:f32
+  fp.neg nca ca
+  fp.mul right y nca
+  fp.fma out x cs right
+  return ok
+end
+
+proc mp3_aa_arm_high in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
+  locals right:f32
+  fp.mul right y cs
+  fp.fma out x ca right
+  return ok
+end
+
+# The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
+proc mp3_aa_split_low in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
+  locals left:f32 right:f32
+  fp.mul left x cs
+  fp.mul right y ca
+  fp.sub out left right
+  return ok
+end
+
+proc mp3_aa_split_high in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
+  locals left:f32 right:f32
+  fp.mul left x ca
+  fp.mul right y cs
+  fp.add out left right
+  return ok
+end

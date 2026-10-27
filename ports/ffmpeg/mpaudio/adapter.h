@@ -32,6 +32,12 @@ static int vive_mp3_side_bytes(const MPADecodeContext *s)
     return s->lsf ? (s->nb_channels == 1 ? 9 : 17) : (s->nb_channels == 1 ? 17 : 32);
 }
 
+static int vive_mp3_admitted(const MPADecodeContext *s, int payload_bytes)
+{
+    return s->layer == 3 && s->avctx->codec_id == AV_CODEC_ID_MP3 && !s->adu_mode &&
+           payload_bytes >= 2 * s->error_protection + vive_mp3_side_bytes(s);
+}
+
 static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
 {
     uint8_t rows[4 * 32];
@@ -150,15 +156,11 @@ static int vive_mp3_signed(MPADecodeContext *s, int pos, int end, int book, uint
     return 1;
 }
 
+#if USE_FLOATS
 static void vive_mp3_small(INTFLOAT *dest, const void *magnitude, int negative)
 {
     uint32_t bits = AV_RN32A(magnitude);
-#if USE_FLOATS
     bits ^= (uint32_t)negative << 31;
-#else
-    if (negative)
-        bits = 0U - bits;
-#endif
     AV_WN32A(dest, bits);
 }
 
@@ -174,6 +176,98 @@ static void vive_mp3_pair_value(INTFLOAT *dest, int sample, int exponent)
         *dest = sample < 0 ? -value : value;
     }
 }
+
+#endif
+
+#if !USE_FLOATS || defined(VIVE_FLOAT_REQUANT)
+/* The classified reader can leave a symbol to FFmpeg when its physical input
+ * ends early. These two operations retain FFmpeg's padded GetBitContext. */
+static int vive_mp3_padded_value(MPADecodeContext *s, int magnitude, int linbits)
+{
+    if (magnitude == 15)
+        magnitude += get_bitsz(&s->gb, linbits);
+    return magnitude && get_bits1(&s->gb) ? -magnitude : magnitude;
+}
+static uint32_t vive_mp3_padded_pair(MPADecodeContext *s, const VLCElem *table, int linbits)
+{
+    int code = get_vlc2(&s->gb, table, 7, 3);
+    uint16_t x = vive_mp3_padded_value(s, code >> 5, linbits);
+    uint16_t y = vive_mp3_padded_value(s, code & 15, linbits);
+    return x | (uint32_t)y << 16;
+}
+static uint32_t vive_mp3_padded_quad(MPADecodeContext *s, const VLC *vlc)
+{
+    int code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
+    uint32_t values = 0;
+    for (int j = 0; j < 4; ++j) {
+        if (code & (8 >> j)) {
+            uint8_t value = get_bits1(&s->gb) ? -1 : 1;
+            values |= (uint32_t)value << (8 * j);
+        }
+    }
+    return values;
+}
+
+#endif
+
+#if !USE_FLOATS
+static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *exponents, int pairs)
+{
+    uint8_t work[576 * 4];
+    uint64_t written;
+    if (!vive_mp3_requant_fixed(quant, 576 * 2, (const uint8_t *)exponents, 576 * 2,
+                                (const uint8_t *)expval_table_fixed, sizeof(expval_table_fixed),
+                                (const uint8_t *)ff_table_4_3_exp, sizeof(ff_table_4_3_exp),
+                                (const uint8_t *)ff_table_4_3_value, sizeof(ff_table_4_3_value),
+                                work, sizeof(work), (uint8_t *)g->sb_hybrid, sizeof(g->sb_hybrid),
+                                pairs, HAVE_BIGENDIAN, &written))
+        return AVERROR_INVALIDDATA;
+    return written == 576 ? 0 : AVERROR_EXTERNAL;
+}
+
+static int vive_mp3_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *right)
+{
+    uint64_t lines;
+    if (!vive_mp3_stereo_fixed((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
+                               (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
+                               right->scale_factors, sizeof(right->scale_factors), s->sample_rate_index,
+                               right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
+                               s->mode_ext, HAVE_BIGENDIAN, &lines))
+        return AVERROR_INVALIDDATA;
+    return lines <= 576 ? 0 : AVERROR_EXTERNAL;
+}
+
+static int vive_mp3_imdct(GranuleDef *g, INTFLOAT *samples, INTFLOAT *overlap)
+{
+    uint8_t scratch[18 * 4];
+    uint64_t bands;
+    if (!vive_mp3_imdct_fixed((uint8_t *)g->sb_hybrid, sizeof(g->sb_hybrid),
+                              (uint8_t *)overlap, 576 * sizeof(*overlap),
+                              (uint8_t *)samples, 576 * sizeof(*samples),
+                              (const uint8_t *)ff_mdct_win_fixed, sizeof(ff_mdct_win_fixed),
+                              scratch, sizeof(scratch), g->block_type, g->switch_point, HAVE_BIGENDIAN, &bands))
+        return AVERROR_INVALIDDATA;
+    return bands && bands <= 32 ? 0 : AVERROR_EXTERNAL;
+}
+
+static int vive_mp3_synthesis(MPADecodeContext *s, int ch, int slot, OUT_INT *samples, int stride)
+{
+    uint8_t scratch[32 * 4];
+    uint64_t next, residual;
+    /* A packed channel begins at its own sample and ends at the 32nd. */
+    size_t extent = sizeof(*samples) * (31 * stride + 1);
+    if (!vive_mp3_synth_fixed((const uint8_t *)s->sb_samples[ch][slot], sizeof(s->sb_samples[ch][slot]),
+                              (uint8_t *)s->synth_buf[ch], sizeof(s->synth_buf[ch]), scratch, sizeof(scratch),
+                              (uint8_t *)samples, extent, s->synth_buf_offset[ch], (uint32_t)s->dither_state,
+                              stride, HAVE_BIGENDIAN, &next, &residual))
+        return AVERROR_INVALIDDATA;
+    if (next >= 512 || (next & 31) || residual > UINT32_MAX)
+        return AVERROR_EXTERNAL;
+    s->synth_buf_offset[ch] = next;
+    s->dither_state = (int32_t)(uint32_t)residual;
+    return 0;
+}
+#endif
 
 static int vive_mp3_spectral(MPADecodeContext *s, GranuleDef *g)
 {
