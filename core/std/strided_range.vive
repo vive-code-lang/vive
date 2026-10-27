@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Check all nonempty rows against one allocation. Stride is a signed word.
+proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+  locals last:word room:word magnitude:word travel:word steps:word rem:word
+  eq count 0 -> fits row
+row: eq width 0 -> fits beginning
+beginning: le offset capacity else invalid
+  sub room capacity offset
+  le width room else invalid
+  sub room room width
+  eq count 1 -> fits step
+step: eq stride 0 -> fits distance
+distance: sub last count 1
+  lt stride 0x8000000000000000 -> forward backward
+forward: set magnitude stride
+  jump product
+backward: sub magnitude 0 stride
+  set room offset
+product: le last 0xffffffff else wide
+  le magnitude 0xffffffff else wide
+  mul travel last magnitude
+  le travel room -> fits invalid
+wide: divmod steps rem room magnitude ?
+  le last steps -> fits invalid
+fits: set valid 1
+  return ok
+invalid: set valid 0
+  return ok
+end
