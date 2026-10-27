@@ -22,7 +22,7 @@ private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
 
-private theorem on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
+theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
     ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed := by
   cases op <;> cases ok <;> simp_all [untouched,Range.writtenSlots,List.contains_iff_mem]
 
@@ -38,7 +38,7 @@ private theorem reference_kept (all : proc.code.all (keeps i) = true)
     cases edge with
     | jump | windowRefused => rfl
     | op atPC raw =>
-      obtain ⟨changed,known,outside⟩ := on_edge (kept_at all atPC) _
+      obtain ⟨changed,known,outside⟩ := untouched_on_edge (kept_at all atPC) _
       exact Range.reference_writes raw known i outside
     | call atPC _ returned =>
       apply Range.call_other
@@ -48,8 +48,8 @@ theorem reference_slot (selected : i ∈ select proc)
     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
   reference_kept (selected_keeps selected) trace
 
-/-- The predicate used to admit a literal or repeated call input preserves the
-    complete caller-supplied scalar at every visit in the callee, on either edge. -/
+/-- An input kept by local instructions preserves the complete caller-supplied
+    scalar at every visit in the callee, on either edge. -/
 theorem readOnly_reference_slot (certified : readOnly proc i = true)
     (trace : Optimize.Visit (Range.RawStep proc policy) start pc s) : s[i]? = start[i]? :=
   reference_kept (Bool.and_eq_true_iff.mp certified).2 trace

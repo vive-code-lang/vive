@@ -8,7 +8,12 @@ private proc quotient in divisor:word numerator:word out?:word ok = out err =
 end
 
 proc repeated in value:word out?:word ok = out err =
-  call quotient value value out ?
+  call forwarded_quotient value value out ?
+  return ok
+end
+
+private proc forwarded_quotient in a:word b:word out?:word ok = out err =
+  call quotient a b out ?
   return ok
 end
 
@@ -66,7 +71,12 @@ private proc measure in span:bytes a:word b:word out?:word ok = out err =
 end
 
 proc windowed in span:bytes count:word out?:word ok = out err =
-  call measure span[0,count] count count out ?
+  call forwarded_window span count count out ?
+  return ok
+end
+
+private proc forwarded_window in span:bytes a:word b:word out?:word ok = out err =
+  call measure span[0,a] a b out ?
   return ok
 end
 
