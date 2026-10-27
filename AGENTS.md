@@ -69,6 +69,7 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 
 ## Source map and measured state
 
+- `docs/future-research.md`: deferred owner-requested leads. Revisit FR-001 (ra-jit-style incremental compilation and live updates) after feature completion and the required performance/size gates; it is not an active backend commitment.
 - `./surface/vive`, `surface/compiler/`, `surface/TESTING.md`, `surface/STATE.md`: scalar-0 development frontend, independent tests and crash recovery. It emits checked Core for bounded nonnegative domains, Bool, local inference, control flow and acyclic calls. `surface/tests/integration.py` requires real Core/reference/native execution; `docs/spec/results/surface-scalar.json` records finite evidence. Broader S0/resources/concurrency/host/traversal and agent-token gates remain open. Root `./vive` remains the separate numeric control. Read the profile limits before running candidate examples.
 
 - `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
