@@ -1,5 +1,30 @@
 # Specification changes
 
+## 0.1-draft.31 - contract revision 30
+
+S-MODULE-002 admits reusable pure named-outcome contracts with closed public
+scalar payloads. Declared module/type identity survives aliases and diamonds;
+equal layouts do not erase nominal distinctions. Contextual tags preserve lexical
+payload calls and qualified helper targets. Public API responses include root
+exports and their closed outcome/domain contracts while excluding private or
+unused imported types. Existing tag/payload word transport is unchanged.
+
+The original eighty literal cases precede implementation. Eight later holdouts
+repair inference for a definitively scalar helper initializing an unannotated
+local; unknown constructor arguments remain conservative. The final cohort at
+19810400 passes 352 Reference /1,056 native observations per compiler, both roots
+and call strategies, Clang/GCC O0/O2/sanitizers, thirteen located refusals and an
+admitted swapped-payload control. Initial a83ac44d observations retain their
+separate source pin. This is finite evidence, not native refinement or a token win.
+
+This adds accepted pure-module sources without changing existing scalar/Result
+ABI or Core instructions. Public outcome inputs, nested/resource/generic imports
+and Core-library composition remain excluded. No migration is required for the
+prior pure profile; newly exported sums require public scalar payload contracts.
+Preserve e7b4298e's scalar/B-tree companion text, the 71482339 reviewed Core pin,
+all 266 source entries, 69 fixtures and VC/SF/RP mappings including SSH. This
+edition neither refreshes that review nor reruns the unrelated Core fixtures.
+
 ## 0.1-draft.30 - contract revision 29
 
 **Lexical-resolution correction.** The module resolver preserves the distinction

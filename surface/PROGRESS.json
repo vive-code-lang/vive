@@ -208,8 +208,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.30",
-    "contract_revision": 29,
+    "edition": "0.1-draft.31",
+    "contract_revision": 30,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -293,21 +293,20 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Qualify named-outcome module sources through rebuilt Core/reference/native tools",
+    "step": "Verify and publish paired D31/C30, then measure named-outcome reuse before resource-module design",
     "published_checkpoint": "e6629e3654cff9951412509c55eda814fb9e8308",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
-      "200 Surface unit groups pass before latest Core merge",
-      "80 preimplementation literal cases, two root variants and 13 refusals; both strategies emit",
-      "Context symlink reconstruction repair published at e6629e36; peer laptop/source review confirmed",
-      "Seventeen-task context costs remain pinned to cef2ef14; nine plain-source losses retained"
+      "204 Surface unit groups pass",
+      "Final named-module cohort:352 Reference/1056 native per compiler at19810400 with Core tools a83ac44d; both roots/strategies and O0/O2/sanitizers",
+      "Thirteen located refusals, admitted payload-swap control, exact zero/trap output checks; sanitizer execution stderr empty",
+      "CoreOrg scalar/cursor documentation at e7b4298e preserved; review71482339 remains separate"
     ],
     "remaining": [
-      "Build Core tools at a recorded current source revision, run Clang/GCC O0/O2/sanitizer cohorts without changing tracked source",
-      "Request paired-file window after full-flow qualification, update D31 contracts and evidence, then publish",
-      "Preserve ongoing Core scalar/B-tree companion work and reviewed source pin"
+      "Generate/check both specs and browser/atlas routes; publish focused commits and verify board receipt",
+      "Measure reuse of named error policies with equally capable flat/modular Core controls before widening resource composition"
     ],
-    "paired_files": "CoreOrg owns current documentation window; Surface implementation/test scope only",
+    "paired_files": "Explicitly handed off by CoreOrg after public e7b4298e; release after D31 publication",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -924,13 +923,19 @@
     "whole_agent_cost": "unmeasured"
   },
   "named_module_outcomes": {
-    "status": "surface-checked-native-qualification-pending",
+    "status": "qualified-finite-development-profile",
     "freeze_commit": "7e28e146",
     "implementation": "a92a6750",
     "harness": "85037019",
     "cases": 80,
     "refusals": 13,
     "corpus": "surface/tests/modules/outcomes/cases.json",
-    "scope": "Pure nominal sums with scalar payloads; no public outcome input, nested/resource/generic imports or new Core ABI"
+    "scope": "Pure nominal sums with scalar payloads; no public outcome input, nested/resource/generic imports or new Core ABI",
+    "evidence": "docs/spec/results/surface-module-outcomes.json",
+    "execution_source": "198104003b14dc3e8a2133256e60f117373b60dd",
+    "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
+    "holdout_freeze": "53c5372d",
+    "case_count_with_holdouts": 88,
+    "spec_rule": "S-MODULE-002"
   }
 }

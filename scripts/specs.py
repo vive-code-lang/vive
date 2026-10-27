@@ -187,7 +187,7 @@ def check():
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         elif rule['id'] == 'VC-012':
             assert rule['surface_status'] == 'bounded-pure-modules-and-checked-query'
-            assert rule['connector_status'] == 'pure-module-scalar-result-only'
+            assert rule['connector_status'] == 'pure-module-copyable-outcome-only'
             assert rule['evidence'] == manifest['surface_development_profile']['module_evidence']
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
@@ -207,6 +207,8 @@ def check():
     check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_edit_evidence']), edited=True)
     from surface.tests.modules.lexical.evidence import validate as check_module_lexical_evidence
     check_module_lexical_evidence(read_json(ROOT / manifest['surface_development_profile']['module_lexical_evidence']))
+    from surface.tests.modules.outcomes.evidence import validate as check_module_outcome_evidence
+    check_module_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['module_outcome_evidence']))
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
     assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'

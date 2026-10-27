@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.30",
+  "edition": "0.1-draft.31",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 29,
+  "contract_revision": 30,
   "core_reviewed_commit": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -167,7 +167,7 @@
       "title": "Public contracts are closed",
       "surface_status": "bounded-pure-modules-and-checked-query",
       "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies",
-      "connector_status": "pure-module-scalar-result-only",
+      "connector_status": "pure-module-copyable-outcome-only",
       "profiles": [
         "system",
         "storage",
@@ -1432,10 +1432,13 @@
     "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
     "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
-    "module_scope": "Entry-directory root, explicit qualified public members, 32 files, 16 dependency edges, 256 KiB source; no runtime loader, separate compilation, new Core ABI or host grant",
+    "module_scope": "Entry-directory root, qualified public domain and copyable-outcome contracts, 32 files, 16 dependency edges, 256 KiB source; no public outcome inputs, nested/resource imports, runtime loader, separate compilation, new Core ABI or host grant",
     "module_tool_corpus": "surface/tests/modules/edit-cases.json",
     "module_edit_evidence": "docs/spec/results/surface-module-edits.json",
     "module_lexical_evidence": "docs/spec/results/surface-module-lexical.json",
-    "module_lexical_corpus": "surface/tests/modules/lexical/cases.json"
+    "module_lexical_corpus": "surface/tests/modules/lexical/cases.json",
+    "module_outcome_evidence": "docs/spec/results/surface-module-outcomes.json",
+    "module_outcome_corpus": "surface/tests/modules/outcomes/cases.json",
+    "module_outcome_holdouts": "surface/tests/modules/outcomes/binding-holdouts.json"
   }
 }

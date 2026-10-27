@@ -78,15 +78,20 @@ contract for reusable named outcomes across pure modules. Use the strongest qual
 modules nor selected signatures alone establish token savings. Continue after
 publication without waiting for another user prompt.
 
-Named-outcome module source is implemented at `a92a6750`; 200 unit groups pass.
-The 80-case/two-root and 13-refusal freeze is `7e28e146`; its full-flow harness is
-`surface/tests/modules/outcomes/replay.py`. Core updates through `cb396449` are
-merged, including cursor cloning and proven indexed fills. Next build current
-Core tools, record their exact build source, and run both compiler cohorts while
-keeping tracked source/HEAD fixed. A running/failed report is not a pass. Ask for
-the paired-file window only after actual execution closes; CoreOrg currently owns
-it. Do not update the deliberate Core review pin automatically. The intended
-module slice excludes public outcome inputs, nested payloads and resources.
+Named-outcome modules are qualified: initial `a83ac44d` passes 320 Reference /
+960 native observations per compiler; follow-up `19810400` passes 352 /1,056,
+including eight later scalar-binding inference holdouts. Both use Core tools from
+`a83ac44d`, both roots/strategies, Clang/GCC O0/O2/sanitizers, thirteen located
+refusals and an admitted payload swap. Exact evidence and corruption checks are
+committed; all 204 unit groups pass. No broad native-proof or token claim follows.
+
+Core changes through `cb396449` and the scalar/cursor companion text at
+`e7b4298e` are merged. CoreOrg explicitly handed over the paired files. D31/C30
+S-MODULE-002 is being generated and checked, preserving the separate 71482339 /
+266-source review and all 69 existing fixtures. Next finish browser/atlas checks,
+fetch/reconcile and publish, verify the board notification, and release the window.
+Then measure reusable named error policies with fair Core controls before adding
+resource modules. Continue autonomously after publication.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
