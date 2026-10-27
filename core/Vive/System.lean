@@ -1,5 +1,5 @@
-import Vive.SystemPrimitive
-import Vive.SystemHistory
+import Vive.System.Primitive
+import Vive.System.History
 
 /-!
 The concrete instance of the common source language. A type lists occupied words,
