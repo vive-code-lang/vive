@@ -12,7 +12,7 @@ lake env lean --run tools/declarations.lean -- --within ../surface/tests/resourc
 
 The command writes the library's public interface as one JSON object to stdout. Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
 
-Procedures and nominals appear in linked source order within their respective lists. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
+The file query lists the entry module first and visits its imports depth first in source order. A shared or cyclically imported file appears once, at its first visit. Procedures and nominals each retain textual order within a module. Each procedure exposes its source name, type parameters and their key or ordering bounds, and its formals in declaration order. A formal has a resolved Core type, three occupancy bits (`entry`, `ok`, `err`), and the optional source formal of a returned loan (`loanFrom`). JSON types distinguish type parameters from nominal names and encode their type arguments recursively. Source aliases resolve to the types they denote.
 
 For the imported cursor library the resulting cursor formal has these values.
 

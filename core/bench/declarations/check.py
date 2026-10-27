@@ -118,6 +118,16 @@ end
         refused = run(client)
         assert refused.returncode == 1 and not refused.stdout
         assert "'t' must be vacant" in refused.stderr, refused.stderr
+
+        # A diamond shares one module; its back edge reaches the entry again.
+        imports = {"entry": ["left", "right"], "left": ["shared"],
+                   "right": ["shared"], "shared": ["entry"]}
+        for name, deps in imports.items():
+            lines = "".join(f"import order-{dep}.vive\n" for dep in deps)
+            (directory / f"order-{name}.vive").write_text(
+                f"{lines}proc {name} in - ok - err -\n  return ok\nend\n")
+        ordered = query(directory / "order-entry.vive")["procedures"]
+        assert [p["name"] for p in ordered] == ["entry", "left", "shared", "right"]
     print("Checked cursor custody, paired errors, borrowed origins, visibility and import refusal.")
 
 
