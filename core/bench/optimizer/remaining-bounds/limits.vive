@@ -1,0 +1,74 @@
+import storage
+
+# A branch-selected limit fits even when the external limit is larger.
+proc limited in src:bytes cap:word out?:word ok = out err =
+  locals size:word limit:word at:word room:word value:word sum:word
+  bytes.len size src
+  lt size cap -> measured requested
+measured:
+  set limit size
+  jump start
+requested:
+  set limit cap
+start:
+  set at 0
+  set sum 0
+words:
+  sub room limit at
+  lt room 8 -> tail word
+word:
+  bytes.read value src at u64be ?
+  xor sum sum value
+  add at at 8
+  jump words
+tail:
+  eq at limit -> done byte
+byte:
+  bytes.load value src at ?
+  xor sum sum value
+  add at at 1
+  jump tail
+done:
+  set out sum
+  return ok
+end
+
+private proc replace_limit in limit:word new:word ok = err =
+  locals low:word
+  set limit new
+  and low new 1
+  eq low 1 -> refuse accept
+refuse:
+  return err
+accept:
+  return ok
+end
+
+# Both call outcomes replace a previously bounded limit.
+proc changed_limit in src:bytes new:word out?:word ok = out err =
+  locals size:word limit:word at:word room:word value:word sum:word
+  bytes.len size src
+  set limit size
+  call replace_limit limit new -> start start
+start:
+  set at 0
+  set sum 0
+words:
+  sub room limit at
+  lt room 8 -> tail word
+word:
+  bytes.read value src at u64be ?
+  xor sum sum value
+  add at at 8
+  jump words
+tail:
+  eq at limit -> done byte
+byte:
+  bytes.load value src at ?
+  xor sum sum value
+  add at at 1
+  jump tail
+done:
+  set out sum
+  return ok
+end
