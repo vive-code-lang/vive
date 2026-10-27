@@ -2,6 +2,16 @@
 
 ## 0.1-draft.30 - contract revision 29
 
+**Lexical-resolution correction.** The module resolver preserves the distinction
+between a contextual constructor and its lexical payload calls, including nested
+`Ok(Ok(n))`. An imported scalar `Ok`/`Err` previously could capture a same-named
+entry helper; explicit qualified calls retain their named target. The independent
+60-case regression runs with and without those entry helpers, both lowering
+strategies and Clang/GCC O0/O2/sanitizers. Original module and four-arm reuse
+controls also pass after the repair. Existing evidence keeps its original pins.
+This restores the intended defining-module contract; D30/C29, the Core ABI and
+the reviewed Core source pin remain unchanged.
+
 Surface S-MODULE-001 admits bounded pure domain/scalar/Result module graphs.
 Imports resolve below the entry directory, public members remain qualified,
 nominal identity follows declared module paths, and private bodies are checked

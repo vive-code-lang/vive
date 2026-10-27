@@ -205,6 +205,8 @@ def check():
     from surface.tests.modules.evidence import validate as check_module_evidence
     check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_evidence']))
     check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_edit_evidence']), edited=True)
+    from surface.tests.modules.lexical.evidence import validate as check_module_lexical_evidence
+    check_module_lexical_evidence(read_json(ROOT / manifest['surface_development_profile']['module_lexical_evidence']))
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
     assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'

@@ -53,12 +53,23 @@ and whole-agent gates remain unmet. Count provenance is pinned separately from
 execution; all earlier baselines remain distinct records in the
 [authoring comparison](authoring/resources/nested/README.md).
 
-Next publish this cohesive checkpoint after spec/browser/atlas checks and a
-verified board receipt, then continue the [module reuse study](authoring/modules/README.md).
-Freeze one/two/eight-client complete-source and context retrieval expectations,
-retain flat Surface and idiomatic handwritten Core controls, and count all shared
-bodies. Use results to choose the next qualified named-outcome/resource module
-boundary. Do not stop at publication or wait for a new user prompt.
+The module checkpoint was published at `4eb49d5c`. Peer review then found a
+lexical-capture defect when imported scalar helpers used `Ok` or `Err`. The
+repair preserves contextual constructors while resolving payload calls in their
+defining module. The pre-repair 60-case freeze runs with and without root helpers:
+240 reference /720 native observations per compiler at `faaeaf2e`, with Core
+tools from `9a2dd5ea`. The original module and four reuse arms also pass after the
+repair. Separate sanitizer execution logs are empty; all 186 unit groups pass.
+Read [the lexical regression](tests/modules/lexical/README.md) for exact scope.
+
+The [reuse protocol](authoring/modules/reuse/PROTOCOL.md) and 96 literal cases
+were frozen at `e51f8c6f`. All four authored arms pass 576 reference /1728 native
+observations per compiler after the repair. Their first Core move-operand failure
+remains in history. Next publish this repair and release the paired-file window,
+then count one/two/eight-client complete source and actual retrieval exchanges
+against this qualified evidence. Use the strongest qualified Core control; neither
+modules nor selected signatures alone establish token savings. Continue after
+publication without waiting for another user prompt.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.

@@ -502,6 +502,10 @@ emission to Core admission. The Surface graph's private/public checks and source
 freshness token belong to that frontend; a Core check alone does not certify them.
 The <a href="../../docs/spec/results/surface-modules.json">module evidence</a> retains
 finite reference/native behavior and an admitted changed-dependency control.
+The <a href="../../docs/spec/results/surface-module-lexical.json">lexical-name repair</a>
+separately checks contextual Result constructors and defining-module scalar
+calls. This frontend correction preserves the same Core operations and ABI;
+Core admission alone cannot detect a well-typed call to the wrong lexical helper.
 Resource modules, named-sum imports, Core-library composition and borrowed
 connectors remain outside this Surface profile.</p>
 <p>Named frames are elaboration-time storage descriptions. <code>frame Name fields...</code> declares physical fields; <code>expose</code> permits selected word fields as arguments; <code>state Name fields...</code> identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. <code>%Name</code> expands all declared fields; <code>%Name.state</code> selects a declared live state; <code>%Name.empty</code> selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.</p>

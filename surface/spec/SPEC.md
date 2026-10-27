@@ -811,6 +811,14 @@ public signature MUST itself be public. Private helpers retain bounded exact
 monomorphic inference, including supported copyable Result parameters. All loaded
 bodies are checked, including unused private functions and unused imports.
 
+In a determined Result context, bare `Ok(x)` or `Err(x)` denotes the
+corresponding constructor. Names in its scalar payload resolve in the defining
+module, including functions or domains named `Ok` or `Err`. Explicitly qualified
+calls retain their named target. An absent local scalar target MUST NOT capture
+a same-named entry-module declaration. The [lexical regression corpus](../../docs/spec/results/surface-module-lexical.json)
+checks these distinctions, including nested `Ok(Ok(n))`, with and without
+unrelated entry helpers.
+
 A domain's identity is its declared module path plus its name. Aliases, diamond
 imports and moving the project directory MUST NOT change that identity. Equal
 ranges in different modules remain distinct; crossing them requires the existing

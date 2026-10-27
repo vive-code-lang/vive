@@ -293,22 +293,21 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish module checkpoint, then freeze the complete-source and retrieval-cost study",
-    "published_checkpoint": "9ed714e6e56269fae1b755afdc2bdd92642a182c",
+    "step": "Publish lexical module repair, then count qualified reuse and context exchanges",
+    "published_checkpoint": "4eb49d5c29d7bf4036190ac45f6adc4e91385896",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
-      "180 unit groups; paired static checks preserve 20 VC, 42 SF, 24 RP and 266 reviewed source entries",
-      "Current module corpus: 72 reference / 216 native per compiler; edited corpus: 12 / 36, both lowering strategies and O0/O2/sanitizers",
-      "Exact observations, refused stale dependencies and admitted changed-body controls retained separately",
-      "Qualified checked-close Core 638/638 tokens; inferred Surface ratios 0.793/0.779, provider-inclusive 0.862/0.852; minimum gate unmet",
-      "D30/C29 Core conformance: 69 fixtures, 23 bounded oracle inputs, five native storage programs and four native Rust-host inputs",
-      "Chromium: 16 theme/viewport cases plus reader, motion, offline and keyboard flows; atlas: 213 pages / 36,686 links"
+      "186 unit groups; paired static checks preserve D30/C29, 20 VC, 42 SF, 24 RP and the 266-source Core review",
+      "Lexical corpus at faaeaf2e: 240 Reference /720 native per compiler across both roots and strategies; two refusals and admitted wrong-helper control",
+      "Original module follow-up: 72 Reference /216 native per compiler; reuse follow-up: 576 /1728 per compiler",
+      "All Clang/GCC cohorts include O0/O2/ASan+UBSan; separate retained sanitizer execution stderr is empty",
+      "Earlier D30/C29 69-fixture Core conformance and 16-case reader evidence retain their own run scope"
     ],
     "remaining": [
-      "Push this checkpoint and verify mandatory board receipt; release paired files",
-      "Freeze one/two/eight-client complete-source and dependency-context cost comparisons before the next module slice"
+      "Publish the lexical repair and verify mandatory board receipt; release paired files",
+      "Count the qualified one/two/eight-client source and retrieval study; no whole-agent or minimum gate claim"
     ],
-    "paired_files": "D30/C29 composition claimed after CoreOrg handoff; release after publication",
+    "paired_files": "Short D30/C29 lexical clarification window granted by CoreOrg; release after repair publication",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -879,5 +878,16 @@
       0.8520461699895068
     ],
     "minimum_gate_established": false
+  },
+  "module_lexical_repair": {
+    "status": "passed-finite-regressions",
+    "freeze_commit": "ae4cbf56",
+    "implementation": "892d0d9e",
+    "execution_source": "faaeaf2e779f284a159e629cea50d770e8589216",
+    "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+    "evidence": "docs/spec/results/surface-module-lexical.json",
+    "module_followup": "docs/spec/results/surface-modules-after-lexical.json",
+    "reuse_followup": "docs/spec/results/surface-module-reuse-lexical.json",
+    "intended_contract_unchanged": true
   }
 }

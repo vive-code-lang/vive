@@ -13,3 +13,11 @@ inside its scalar payload, the same spelling resolves lexically again. A missing
 local helper must not capture a root function, and a qualified scalar helper does
 not turn into a Result constructor. Run both lowering strategies and actual
 Reference/native outputs; emitted text inspection alone is insufficient.
+
+The repair in `892d0d9e` passes [the retained full-flow replay](../../../../docs/spec/results/surface-module-lexical.json)
+at source `faaeaf2e`, using Core tools built from `9a2dd5ea`. Each compiler runs
+240 Reference and 720 native observations across both roots and strategies,
+with O0/O2 and ASan/UBSan. Two source refusals and an admitted wrong-private-helper
+mutation remain independent controls. All 240 sanitizer case-run stderr files
+per compiler are empty; compiler/export streams are separate. These are finite
+regressions, not a general native-correctness proof.

@@ -520,6 +520,10 @@ emission to Core admission. The Surface graph's private/public checks and source
 freshness token belong to that frontend; a Core check alone does not certify them.
 The [module evidence](../../docs/spec/results/surface-modules.json) retains
 finite reference/native behavior and an admitted changed-dependency control.
+The [lexical-name repair](../../docs/spec/results/surface-module-lexical.json)
+separately checks contextual Result constructors and defining-module scalar
+calls. This frontend correction preserves the same Core operations and ABI;
+Core admission alone cannot detect a well-typed call to the wrong lexical helper.
 Resource modules, named-sum imports, Core-library composition and borrowed
 connectors remain outside this Surface profile.
 

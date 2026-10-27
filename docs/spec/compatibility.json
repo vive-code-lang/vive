@@ -175,7 +175,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-012",
       "core": "core/spec/SPEC.md#vc-012",
-      "evidence": "docs/spec/results/surface-modules-current.json"
+      "evidence": "docs/spec/results/surface-modules-after-lexical.json"
     },
     {
       "id": "VC-013",
@@ -1431,9 +1431,11 @@
     "nested_owner_evidence": "docs/spec/results/surface-nested-owners.json",
     "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
-    "module_evidence": "docs/spec/results/surface-modules-current.json",
+    "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
     "module_scope": "Entry-directory root, explicit qualified public members, 32 files, 16 dependency edges, 256 KiB source; no runtime loader, separate compilation, new Core ABI or host grant",
     "module_tool_corpus": "surface/tests/modules/edit-cases.json",
-    "module_edit_evidence": "docs/spec/results/surface-module-edits.json"
+    "module_edit_evidence": "docs/spec/results/surface-module-edits.json",
+    "module_lexical_evidence": "docs/spec/results/surface-module-lexical.json",
+    "module_lexical_corpus": "surface/tests/modules/lexical/cases.json"
   }
 }
