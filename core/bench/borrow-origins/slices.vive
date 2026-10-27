@@ -1,0 +1,24 @@
+import ../../std/slice.vive
+
+proc choose_window in a:slice<word> b:slice<word> side:word start:word end:word window?:slice<word>@a|b ok = window err =
+  eq side 0 -> left right
+left:
+  call slice_sub<word> a start end window ?
+  return ok
+right:
+  call slice_sub<word> b start end window ?
+  return ok
+end
+
+proc window_item in a:slice<word> b:slice<word> side:word index:word item?:ref<word>@a|b ok = item err =
+  locals window:slice<word> start:word end:word
+  set start 0
+  add end index 1
+  call choose_window a b side start end window ?
+  slice.get item window index else bad
+  drop window
+  return ok
+bad:
+  drop window
+  return err
+end

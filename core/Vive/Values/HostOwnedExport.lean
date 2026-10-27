@@ -116,7 +116,7 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
   for s in d.args do
     if s.ty.isBorrowed && !s.live then
       let some i := receiver | throw "returned loan requires a shared receiver"
-      unless mode == "shared" && s.loanFrom == some d.args[i]!.name do
+      unless mode == "shared" && s.otherOrigins.isEmpty && s.loanFrom == some d.args[i]!.name do
         throw "returned loan must derive from the shared receiver"
   return ⟨method, lowered, d, receiver, mode⟩
 

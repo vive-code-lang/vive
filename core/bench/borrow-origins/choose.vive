@@ -1,0 +1,59 @@
+import storage
+
+record OriginItem value:word
+record OriginBox item:OriginItem
+
+proc choose_inner in a:ref<OriginBox> b:ref<OriginBox> side:word inner?:ref<OriginItem>@a|b ok = inner err =
+  eq side 0 -> left right
+left:
+  ref.field inner a item
+  return ok
+right:
+  ref.field inner b item
+  return ok
+end
+
+# The intermediate is a choice. Its field can outlive it while both original
+# views remain live.
+proc choose in a:ref<OriginBox> b:ref<OriginBox> side:word item?:ref<word>@a|b ok = item err =
+  locals inner:ref<OriginItem>
+  call choose_inner a b side inner ?
+  ref.field item inner value
+  drop inner
+  return ok
+end
+
+proc on_error in a:ref<OriginBox> b:ref<OriginBox> side:word item?:ref<word>@b|a ok = err = item
+  call choose a b side item -> held empty
+held:
+  return err
+empty:
+  return ok
+end
+
+proc observe in x:word y:word side:word result?:word ok = result err =
+  locals first:OriginItem second:OriginItem left:OriginBox right:OriginBox a:ref<OriginBox> b:ref<OriginBox> item:ref<word> l:word r:word
+  set l x
+  set r y
+  pack first l
+  pack second r
+  pack left first
+  pack right second
+  ref.local a left
+  ref.local b right
+  call on_error a b side item -> empty held
+held:
+  ref.word result item
+  drop item
+  drop a
+  drop b
+  drop left
+  drop right
+  return ok
+empty:
+  drop a
+  drop b
+  drop left
+  drop right
+  return err
+end
