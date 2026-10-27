@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "scalar-writeback-isolation-qualified",
+  "phase": "three-cause-values-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -287,30 +287,30 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/libraries/writeback/",
-      "surface/SYNTAX.md",
-      "Surface resource-composition planning"
+      "surface/compiler/frontend.py",
+      "surface/tests/structured/three-causes/",
+      "Paired specifications and Surface resource-obligation plan"
     ],
-    "step": "Publish qualified scalar isolation holdouts; continue independent resource-obligation design",
-    "published_checkpoint": "c9fa666",
-    "core_tools_built_from": "c9fa666",
+    "step": "Publish qualified three-cause values and release paired files; freeze two-owner cleanup corpus next",
+    "published_checkpoint": "be2e5e6",
+    "core_tools_built_from": "3e20636",
     "verified_this_checkpoint": [
-      "146 unit groups including exact writeback evidence and corruption controls",
-      "Clang and GCC each pass64 Surface Reference /192 native observations across both call strategies and O0/O2/ASan+UBSan",
-      "Separate direct Core witness:3 Reference /9 native observations per compiler; ordinary writeback preserved",
-      "Snapshot-bypass mutation admitted and detected on success/refusal; repeated writing formal rejects for writeback",
-      "Actual Core build c9fa666; subsequent source review does not relabel native provenance",
-      "D25/C24 checks:240 reviewed sources/65 fixtures;16 browser cases and206 atlas pages/35466 local links"
+      "154 unit groups including exact-record and corruption checks",
+      "Original and rebuilt D26 Clang/GCC cohorts each: 68 Reference /204 native; 10 refusals, 2 admitted wrong-code controls, 2 standalone System cases",
+      "Original Core tools at 1cb2deb; separate rebuilt tools at 3e20636; evidence preserves both",
+      "94 earlier emissions/maps unchanged after the refreshed declaration dependency",
+      "D27/C26 paired checks pass with 247 reviewed sources /65 fixtures; 16 browser cases and 208 atlas pages /35808 local links",
+      "Query refresh at d7b59cc: 4 public/lexical views, 2 holdouts, 4 refusals and 4 mutations; failed dependency build publishes no facts"
     ],
     "remaining": [
-      "Publish qualified test checkpoint and verify mandatory board notification",
-      "Design independent multi-resource obligations before relaxing one-owner limits",
-      "Preserve every operation/finalization cause; assess payload-width changes separately from ownership"
+      "Publish focused commits and verify push notification; release paired files",
+      "Freeze independent two-owner cleanup events, causes and refusal cases before changing ownership admission",
+      "Start with explicit ordinary finalization and modeled-trap behavior; preserve original owner oracles and broader fault limits"
     ],
-    "paired_files": "D25/C24 integrated at6a76d4d; Jeff now owns D26/C25 paired update. Preserve his version/review pins when reconciling; local active_work checkpoint is separately announced.",
+    "paired_files": "Shahzad holds D27/C26 bounded update after D26 handoff. Preserve 247 reviewed source rows/65 fixtures; no Core implementation/source-lock change. Release after verified push.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "32516c0",
-    "implementation_commit": "11f4c74"
+    "source_freeze_commit": "1cb2deb",
+    "implementation_commit": "8e15f99"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -757,5 +757,7 @@
     "core_tools_built_from": "6b6ee9f",
     "scope": "Exact private copyable contracts only; no constructor guessing, owner/mode/public/Core-signature inference or polymorphism"
   },
-  "writeback_evidence": "docs/spec/results/surface-writeback.json"
+  "writeback_evidence": "docs/spec/results/surface-writeback.json",
+  "three_cause_evidence": "docs/spec/results/surface-three-causes.json",
+  "query_refresh_evidence": "docs/spec/results/surface-query-refresh.json"
 }

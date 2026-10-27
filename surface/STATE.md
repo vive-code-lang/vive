@@ -22,42 +22,41 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Private copyable-outcome input inference is qualified at `48d14d7`, optimized at
-`252d370`, with frozen sources/cases at `c4eb1e2` and exact evidence at `db14ae6`.
-Both initial and optimized Clang/GCC cohorts pass 384 reference/1,152 native
-observations each, sixteen refusals, two admitted wrong-code controls and ten
-explicit/inferred Core comparisons. 143 unit groups and fifty earlier emission/map
-comparisons pass. Actual Core tools were built at `6b6ee9f`; do not relabel those
-runs after merging later Core changes. Read [the inference guide](tests/inference/outcomes/README.md).
+The three-cause copyable outcome extension is implemented at `8e15f99`, with
+32 frozen value cases and ten refusals at `1cb2deb`, replay at `28b812a` and
+original evidence at `f27cd22`. Both initial and rebuilt D26 Clang/GCC cohorts
+pass 68 reference /204 native observations each, two admitted wrong-code controls
+and two standalone System cases. Original tools were built at `1cb2deb`; the
+separate current-source tools were built at `3e20636`. Preserve both records.
 
-Complete source saves about 4% (488→469 / 490→470 tokens); warm checking CPU costs
-more than the explicit control. Both are recorded as development costs, not a
-2x Surface/Core or whole-agent win. The new read-only context tool also retains
-its negative twelve-task results: one-request helpers improve the median from
-1.59 to 1.24, while tiny files remain cheaper to read directly. See
-[EDITING.md](EDITING.md) and [the context costs](authoring/context-cost.md).
+All 154 unit groups pass. 94 older emissions/maps are identical before and after
+this extension, including word libraries, singleton, propagation, structured,
+parameter/inference and one-owner sources. This is source comparison, not a new
+native run of every older corpus. Read [the new guide](tests/structured/three-causes/README.md).
 
-The inference checkpoint was published at `c9fa666`. Shared files were released
-and Jeff's D25/C24 companion is integrated at `6a76d4d` (240 reviewed sources,
-65 fixtures), preserving S-INFER-002 and all earlier replay provenance.
+The paired reference is D27/C26, retaining D26's 247 reviewed Core source entries
+and all 65 fixtures. Sixteen Chromium reader cases and 208 atlas pages /35,808
+local links pass. Publish and explicitly release the paired-file claim; the
+previous published Surface checkpoint is `be2e5e6`. Keep incoming Core changes
+and their tool attribution separate from these executions.
 
-Later scalar writeback holdouts are frozen at `32516c0`, replayed by `11f4c74`
-and retained at `58cd3c5`. Clang and GCC each pass 64 Surface reference /192 native
-observations, plus three direct Core reference /nine native observations. The
-admitted snapshot-bypass mutation changes success/refusal results; aliased writing
-formals reject specifically for writeback. All 146 unit groups pass. Actual Core
-tools were built at `c9fa666`; incoming source review is separate from execution.
-Read [the corpus and commands](tests/libraries/writeback/README.md).
+The separate query fix at `d7b59cc` refreshes `Vive.Values.Declarations` before
+reading facts, preventing stale compiled projections after partial Core rebuilds.
+Its independent query replay passes; failed builds publish no interface.
 
-D25/C24 reader checks pass (sixteen cases), with 206 atlas pages /35,466 local
-links. Publish; Jeff owns the next D26/C25 paired update, so preserve his version
-and review pins on reconciliation. Then continue independent resource-
-obligation composition. The current trap-cleanup chain assumes its enclosing
-owner stays live; removing the one-owner rejection alone would be unsafe when
-finalization order differs. Preserve all operation and finalization causes before
-expanding this profile. Broader borrowed view/edit admission remains pending.
-Keep original single-owner oracles, explicit policies and complete-source costs;
-no next syntax or resource guarantee is frozen by this direction.
+Next freeze two-owner cleanup fixtures from [the obligation plan](authoring/resources/obligations.md).
+The current compiler still admits one owner. Wider copyable outcomes preserve
+ordinary operation/finalization causes but do not repair cleanup liveness.
+A gate-only admission probe rejected outer-first consumption followed by a trap;
+Core caught the inconsistent generated custody. Start the ownership extension
+with explicit finalization order, exactly-once event checks and complete causes,
+retaining existing modeled-trap and Core/native Fault limits. No automatic
+rollback/retry/cancellation policy or broad borrowed connector is implied.
+
+Private outcome inference and read-only context remain qualified separately.
+Their source/retrieval costs do not establish the minimum 2x Surface/Core or
+whole-agent target. Preserve the negative results in [TOKENS.md](TOKENS.md) and
+[the context costs](authoring/context-cost.md).
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
