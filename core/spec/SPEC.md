@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.16 / contract 15.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `974aff770686f594026f70981fb2745010ceeda3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.17 / contract 16.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `feaf33a6c9f008394dba0b200e967c630f9ee4bb`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -433,6 +433,12 @@ Typed private records and resources use their own defining-module boundary. Fore
 
 An opaque host declaration has no packable or projectable source representation, even in its defining file. `pack`, `unpack` and `ref.field` reject it. Only a host grant naming its exact canonical declaring module may attach its nominal Rust binding; importing the declaration does not grant authority to rebind it.
 
+The typed-storage [checked declaration query](../design/checked-declarations.md) uses the compiler's source loader, checker and procedure-name scope. `Vive.Values.Declarations.fromFile` selects the public view; `withinFile` selects the entry file's lexical view, including its local private procedures and ordinary shadowing. `ofProgram` accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.
+
+Each procedure reports its source name, type parameters and key/order bounds, and its formals in declaration order. A formal supplies its resolved type, `entry`, `ok` and `err` occupancy bits, and any returned-loan source formal in `loanFrom`. Type aliases resolve to their denoted types; private procedure freshening does not replace the reported source spelling. The nominal list retains linked record identities and projects their type parameters, declared resource/host-owned flags, pack/unpack permission and readable fields for the selected origin. Host-owned types expose no source representation; an explicit readable field grants no construction or mutation.
+
+Exit occupancy is conditional on taking that ordinary exit. It supplies no mask for a trapping path and selects no cleanup or protocol-completion policy. The nominal `resource` flag describes a declaration: an ordinary record with `resource: false` may still contain a resource and require cleanup. Inferred generic disposal requirements and fault effects are not part of this query. A frontend must choose the library's finalizer explicitly and check its complete lowered client with Core. Querying a foreign declaration grants no authority to execute it; the declaring-module host grant remains required. The Lean/JSON projection supplies no native layout or C/Rust refinement theorem.
+
 ## Host leaves and callable exports
 
 <a id="vc-013"></a>
@@ -635,14 +641,14 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
-| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility | scalar-0-only |
+| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks | scalar-0-only |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named words/spans/byte views and host-authorized foreign leaves; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits | scalar-0-only |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
 | [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate | scalar-0-only |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
-| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |
+| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; declaration queries share the whole-program check and name scope; production parallel checking pending | scalar-0-only |
 | [VC-020](../../surface/spec/SPEC.md#vc-020) - Both layers evolve under one contract | scalar-0-subset | paired specs, reviewed Git source inventory and executable conformance records | scalar-0-only |
 <!-- compatibility:end -->
 
@@ -798,4 +804,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/CLI/Frontend.lean](../Vive/Values/CLI/Frontend.lean) |
 | [core/Vive/Values/OutputPlacement.lean](../Vive/Values/OutputPlacement.lean) |
 | [core/Vive/Values/RemainingBounds.lean](../Vive/Values/RemainingBounds.lean) |
+| [core/Vive/Values/Declarations.lean](../Vive/Values/Declarations.lean) |
+| [core/tools/declarations.lean](../tools/declarations.lean) |
 <!-- sources:end -->

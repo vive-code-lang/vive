@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "974aff770686f594026f70981fb2745010ceeda3",
+  "reviewed_commit": "feaf33a6c9f008394dba0b200e967c630f9ee4bb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -365,7 +365,13 @@
     },
     {
       "path": "core/Vive/Values/RemainingBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/Declarations.lean"
+    },
+    {
+      "path": "core/tools/declarations.lean"
     }
   ],
-  "review_reason": "Reviewed exact publisher source 974aff77: complete Core tree equals qualified ea69c881. Reviewed positioned compact.open admission, exact refusal/custody model, ordinary vector_remove and zero-start certificate restriction; private typed output placement, resident opaque inputs, additive Slot occupancy/partial-Err API and provider/address-observer limits; RemainingBounds reachable-reference extent/load/value-refusal results and native guard wiring. Retained all 118 prior paths in order and added CLI/Frontend, OutputPlacement and RemainingBounds for 121. Current CLI split and KeyLower tail traversal preserve their scoped interfaces/owner qualifications. The qualified ea69 tool accepts the positioned fixture (21 procedures including imports); original runtime/product/timing records keep their actual bases. Draft16/contract15 changes no Surface lowering or cleanup, preserves current query fixtures and resource active_work, and excludes SystemOps narrowing and checked-declaration query candidates."
+  "review_reason": "Reviewed public feaf33a6: checked Declarations API and JSON tool, shared Check/IR visibility predicates, one-pass checker/name bindings, public and lexical shadowing, entry-first depth-first source order, nominal/readable-field projection and conditional ordinary-exit occupancy. Read all nine query paths and the separate SystemOps import substitution. Preserve all 121 prior inventory entries and add Declarations/tool for 123; all 52 existing conformance fixtures and prior evidence reports remain unchanged. Producer public query build22 and both-view13-formal/39-bit controls retain their scope; native observations remain at original b5aed77a. No new Sync native/proof/timing or Surface adapter campaign; finalizer, fault, disposal, host authority and whole-client admission remain explicit. Later optimizer and held whole-algorithm experiments are excluded."
 }
