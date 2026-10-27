@@ -292,34 +292,31 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler",
-      "surface/tools/context.py",
-      "surface/tests/modules/forwarders",
-      "surface/authoring/modules/forwarders"
+      "surface/tests/modules/resource-forwarders",
+      "surface/spec",
+      "core/spec",
+      "docs/spec"
     ],
-    "step": "Screen dependency/context costs and the next useful Surface capability",
-    "published_checkpoint": "5f8f4cf188754a09fef3d7396184b1d51a792227",
-    "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
+    "step": "Publish qualified private-resource forwarding and continue complete-cost research",
+    "published_checkpoint": "49c1c53aa90672aa1b148b9ae0d5938695395a6e",
+    "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
+    "execution_source": "e7eda420c4c68db2bda1164750994a4169f318b5",
+    "implementation_commit": "20f9b172",
+    "contract_freeze": "96e6bbd1",
     "verified_this_checkpoint": [
-      "Clang and GCC each pass 944 Reference and 2832 native observations at 0454add4",
-      "Fourteen located source refusals and six admitted literal/position mutations per compiler pass",
-      "All 176 sanitizer batch stderr logs empty; strict retained-report validator and corruption controls pass",
-      "236 Surface unit groups pass",
-      "Paired static/grammar checks and sixteen Chromium theme/viewport scenarios pass",
-      "At a495e95f, exact qualified source/count and 16 reconstructed context exchanges pass; cold source ratio1.260 and checked-context overhead1.413/1.428 are retained losses"
+      "Clang/GCC each pass 608 Reference and 1824 native observations",
+      "Seven source refusals, absent provider, 40 host grant refusals and four admitted mutations per compiler",
+      "1216 empty sanitizer execution logs; actual CLI APIs equal explicit wrappers",
+      "Ten alias/explicit Core/C pairs identical per compiler",
+      "243 unit groups before retained-evidence tests; two failed pre-build attempts remain distinct"
     ],
     "remaining": [
-      "Screen shared dependency retrieval and protocol overhead with equal batching/reuse controls",
-      "Count schema/teaching and repair costs before adopting a new tool format or cache",
-      "Select the next bounded language improvement with independent behavior oracles; do not stop at the visible2.15x result"
+      "Validate retained evidence and update both specifications",
+      "Count complete sources and provider costs after committing the counter",
+      "Publish focused commits, then continue broader syntax and whole-task research"
     ],
-    "paired_files": "D33/C32 published; shared spec paths handed to Core Organization for its later val edition",
-    "continue_after_checkpoint": true,
-    "implementation_commit": "4625bde6",
-    "harness_commit": "b306b683",
-    "asymmetric_freeze": "39b56f0e",
-    "initial_attempt": "53a0a3da: both runs stopped at zero-argument Reference transport; failed artifacts retained, no qualification pass",
-    "execution_source": "0454add4740dbddc634be8d5a9bf07d3d1780dd2",
-    "evidence_commit": "1c023dfd"
+    "paired_files": "Core Organization handed off D34/C33 for qualified S-MODULE-004 update; preserve review 2e107e4b and 278 paths/70 fixtures",
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1070,5 +1067,15 @@
       "o200k_base": 0.6355382619974059
     },
     "next": "Broader authoring sites and matched teaching costs; preserve batch and cold controls"
+  },
+  "resource_forwarding": {
+    "status": "qualified",
+    "freeze_commit": "96e6bbd1",
+    "implementation_commit": "20f9b172",
+    "execution_source": "e7eda420c4c68db2bda1164750994a4169f318b5",
+    "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
+    "evidence": "docs/spec/results/surface-resource-forwarding.json",
+    "scope": "Public scalar/Bool inputs and copyable value outputs across private resource modules with one explicit checked provider; existing custody, finalizer and acquisition restrictions remain",
+    "whole_agent_efficiency": "unmeasured"
   }
 }

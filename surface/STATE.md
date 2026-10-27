@@ -22,6 +22,29 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Private-resource forwarding is qualified at `e7eda420`, after the `96e6bbd1`
+contract freeze and `20f9b172` implementation. Clang/GCC each pass **608 Reference
+and 1,824 native observations**, seven located refusals, absent-provider refusal,
+40 host-grant refusals and four admitted mutations. All 1,216 sanitizer execution
+logs are empty. The actual public APIs agree with explicit wrappers; all ten
+alias/explicit pairs emit identical Core/C in each compiler run. Read the
+[guide](tests/modules/resource-forwarders/README.md).
+
+Core tools were rebuilt together at `b424ee44`; the earlier declaration-only
+refresh/build race is a failed attempt, not a qualified run. Surface now locks
+cooperating declaration refresh/read operations. Keep direct Lake builds
+coordinated. D34/C33 paired files are handed to this workstream for the next
+qualified edition; the reviewed Core inventory remains `2e107e4b` / 278 paths.
+
+Next finish paired documentation and complete-source accounting, publish and
+continue. The packet study rejected a new delta cache for its workload; warm
+batching does not make isolated cold sessions efficient. A private 24-site
+structural survey identifies return-only outcome branches for a later measured
+syntax screen, not a new language decision. Whole-agent and minimum 2x gates
+remain open, and the 2.15x source result is not a stopping condition.
+
+### Earlier resource and forwarding checkpoints
+
 Resource-module freeze `b28c45cc`, implementation `5f51004c` and harness
 `43ee9881` are qualified at `8be685ad`. Clang/GCC each pass **336 Reference and
 1,008 native observations** against the unchanged 42-case physical-owner oracle,
