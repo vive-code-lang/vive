@@ -2,6 +2,7 @@ import Vive.Values.Aliases
 import Vive.Values.ByteMap
 import Vive.Values.LayoutFamilies
 import Vive.Values.LiteralTable
+import Vive.Values.SourceScope
 
 /-! Source declarations for checked values. Imports and nominal names are resolved
     across the linked files before instruction checking. -/
@@ -28,9 +29,6 @@ private def tokens (s : String) : List String := Id.run do
     pos := next
   if start != pos then words := words.push (s.extract start pos)
   return words.toList
-
-def problemAt (loc : String) (r : Result α) : Result α :=
-  r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
@@ -289,51 +287,6 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
 
-/-- Source-order declarations with indexed module-local and public lookup. -/
-structure ProcedureScope where
-  procs : List Proc
-  locals : Std.HashMap (String × String) Proc := {}
-  publics : Std.HashMap String Proc := {}
-  names : Std.HashSet String := {}
-
-private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
-  let mut locals : Std.HashMap (String × String) Proc := {}
-  let mut publics : Std.HashMap String Proc := {}
-  let mut names : Std.HashSet String := {}
-  let mut shared : Std.HashSet String := {}
-  for p in procs do
-    let key := (p.origin, p.name)
-    if locals.contains key || (!p.isPrivate && publics.contains p.name) then
-      throw s!"{p.location}: duplicate procedure '{p.name}'"
-    locals := locals.insert key p
-    if !p.isPrivate then publics := publics.insert p.name p
-    if names.contains p.name then shared := shared.insert p.name
-    else names := names.insert p.name
-  return (⟨procs, locals, publics, names⟩, shared)
-
-def ProcedureScope.bind (procs : List Proc) : Result ProcedureScope := do
-  let (scope, shared) ← ProcedureScope.index procs
-  if shared.isEmpty then return scope
-  let mut locals := scope.locals
-  let mut linked := #[]
-  let mut ids : Std.HashSet String := {}
-  for (p, i) in procs.zipIdx do
-    let d := if p.isPrivate && shared.contains p.name then
-        { p with name := s!"{p.name}@{i}" } else p
-    if d.name != p.name then locals := locals.insert (p.origin, p.name) d
-    -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
-    if ids.contains d.name then throw "duplicate procedure name"
-    ids := ids.insert d.name
-    linked := linked.push d
-  return { scope with procs := linked.toList, locals }
-
-def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
-    (kind := "procedure") : Result Proc := do
-  if let some d := scope.locals[(origin, name)]? then return d
-  if let some d := scope.publics[name]? then return d
-  if scope.names.contains name then throw s!"procedure '{name}' is private to its module"
-  throw s!"unknown {kind} '{name}'"
-
 /-- Resolve linked source texts, including forward declarations. The source
     identity also determines authority to open a private record. -/
 def parseProgram (sources : SourceTexts) : Result Program := do
@@ -360,7 +313,7 @@ def parseProgram (sources : SourceTexts) : Result Program := do
           problemAt d.header.location (rawMaps sets d.header d.isPrivate args)
         else pure [d]
       raw.mapM (procedure resolve f.path)
-    discard <| ProcedureScope.index procs
+    ProcedureScope.checkNames procs
     return { records, procs }
 
 /-- Link each canonical file once, then resolve its declarations. -/

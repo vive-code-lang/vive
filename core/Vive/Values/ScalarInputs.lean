@@ -1,4 +1,5 @@
-import Vive.Values.Syntax
+import Vive.Values.LiteralTable
+import Vive.Values.SourceScope
 import Vive.Values.RangeFacts
 import Vive.Values.Foreign
 
