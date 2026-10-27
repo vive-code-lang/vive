@@ -1117,6 +1117,77 @@ missing:
   return err
 end
 
+# Return the closest resident at or beyond the query in the chosen direction.
+# The saved candidate is an entry address in an ancestor node. A later child
+# can improve it; a leaf with no closer candidate leaves it intact.
+proc btree_bound<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
+  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word hi:word mid:word base:word at:word order:word slot:word
+  ref.field nodes tree nodes
+  ref.field entries tree entries
+  ref.field root tree root
+  ref.word node root
+  drop root
+  set candidate 0
+  set order 0
+node:
+  ref.load count nodes node else missing
+  add base node 1
+  set lo 0
+  set hi count
+cut:
+  lt lo hi else choose
+  add mid lo hi
+  shr mid mid 1
+  add at base mid
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> equal unequal
+equal:
+  eq exclusive 0 -> found skip
+skip:
+  drop pair
+  eq reverse 0 -> after before
+unequal:
+  drop pair
+  eq order 0 -> after before
+after:
+  add lo mid 1
+  jump cut
+before:
+  set hi mid
+  jump cut
+choose:
+  eq reverse 0 -> higher lower
+higher:
+  lt lo count else child
+  add candidate base lo
+  jump child
+lower:
+  eq lo 0 -> child remember
+remember:
+  add candidate node lo
+child:
+  add at node 10
+  ref.load node nodes at else missing
+  eq node 0 -> leaf descend
+descend:
+  add at at lo
+  ref.load node nodes at else missing
+  eq node 0 -> leaf node
+leaf:
+  eq candidate 0 -> missing selected
+selected:
+  ref.load slot nodes candidate else missing
+  slots.borrow pair entries slot else missing
+found:
+  drop entries
+  drop nodes
+  return ok
+missing:
+  drop entries
+  drop nodes
+  return err
+end
+
 proc btree_get<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
   locals pair:ref<KeyValue<K,V>>
   call btree_get_key_value<K,V> tree query pair else missing
