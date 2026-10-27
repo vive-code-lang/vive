@@ -1,0 +1,32 @@
+import storage
+
+# The first write distinguishes an ordinary source refusal from ABI rejection.
+proc publish in dst:mutbytes take:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals x:word
+  bytes.store dst 0 93 ?
+  eq take 0 -> refused read
+read:
+  bytes.load x dst 1 ?
+  set a x
+  add b x 1
+  add c x 2
+  add d x 3
+  return ok
+refused:
+  return err
+end
+
+proc span_values in words:span take:word a?:word b?:word c?:word ok = a b c err =
+  locals x:word
+  eq take 0 -> empty read
+empty:
+  set x 0
+  jump done
+read:
+  span.load x words 0 ?
+done:
+  set a x
+  add b x 1
+  add c x 2
+  return ok
+end

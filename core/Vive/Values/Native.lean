@@ -603,15 +603,33 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
   let viewRange := fun (s : Slot) i => "p" ++ toString i ++ ", " ++
     (if s.ty == .span then "b" else "n") ++ toString i
-  let viewGuards := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
-    let r := viewRange s i
-    let checks := invalid r :: results.map (fun n => overlaps r (wordRange n))
-    reject (String.intercalate " || " checks) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
-  if fixedReads && minimum.isNone then
-    if let [(arg, i)] := views then
-      if arg.ty == .span then
-        return guards ++ ["  if (n" ++ toString i ++ ") {"] ++ viewGuards.map ("  " ++ ·) ++ ["  }"]
-  return guards ++ viewGuards
+  let viewGuards := fun (outRanges : List String) => Id.run do
+    let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
+      let r := viewRange s i
+      let bounds := invalid r :: outRanges.map (overlaps r)
+      reject (String.intercalate " || " bounds) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
+    if fixedReads && minimum.isNone then
+      if let [(arg, i)] := views then
+        if arg.ty == .span then
+          return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
+    return checks
+  let separate := guards ++ viewGuards (results.map wordRange)
+  let [_] := views | return separate
+  if results.length < 3 then return separate
+  let some bytes := byteExtent? (8 * results.length) | return separate
+  let contiguous := fun (first : String) (rest : List String) =>
+    String.intercalate " && " <| rest.zipIdx.map fun (ptr, i) =>
+      s!"(uintptr_t){ptr} == (uintptr_t){first} + UINT64_C({8 * (i+1)})"
+  let first :: rest := results | return separate
+  let last :: prior := results.reverse | return separate
+  let group := s!"result_group, UINT64_C({bytes})"
+  return ["#if defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",
+          "  const uint64_t *result_group = NULL;",
+          s!"  if ({contiguous first rest}) result_group = {first};",
+          s!"  else if ({contiguous last prior}) result_group = {last};",
+          "  if (vv_byte_range_valid(" ++ group ++ ")) {"] ++
+    (viewGuards [group]).map ("  " ++ ·) ++ ["  } else", "#endif", "  {"] ++
+    separate.map ("  " ++ ·) ++ ["  }"]
 
 private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads fpEnvironment : Bool) : Result String := do
   let entry := proc.decl
