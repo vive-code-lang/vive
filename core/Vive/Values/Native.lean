@@ -259,6 +259,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let transfer := r dst ++ " = " ++ cell ++ ";"
     if e.cursors.admits pc i then return success transfer
     return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
+  | .compactNextBack i dst =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") ("--" ++ c ++ ".storage.len")
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
   | .compactKeep i src =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")

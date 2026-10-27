@@ -46,6 +46,30 @@ proc measure in src:bytes dst:mutbytes a:word n:word b:word m:word result?:word 
   return ok
 end
 
+private proc scatter in left:mutbytes right:mutbytes flag:word result?:word ok = result err =
+  locals width:word
+  bytes.store left 1 81 ?
+  bytes.store right 0 91 ?
+  eq flag 0 ?
+  bytes.len width left
+  bytes.len result right
+  add result result width
+  return ok
+end
+
+proc siblings in dst:mutbytes flag:word result?:word ok = result err =
+  locals parent:word
+  call scatter dst[1,2] dst[3,2] flag result ?
+  bytes.len parent dst
+  add result result parent
+  return ok
+end
+
+proc empty_siblings in dst:mutbytes result?:word ok = result err =
+  call lengths dst[0,0] dst[0,0] result ?
+  return ok
+end
+
 private proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
   locals x:word y:word
   bytes.load x a 0 ?

@@ -1,0 +1,71 @@
+import owned_vector.vive
+import compaction.vive
+
+# The cursor owns exactly the unvisited elements of the original allocation.
+# Its front and back steps never keep an item or grow the vector.
+private record VectorIntoIter<T> cursor:compact<T> left:word
+
+proc vector_into_iter<T> in vec:Vector<T> iter?:VectorIntoIter<T> ok iter err vec
+  locals cursor:compact<T> left:word
+  buffer.len left vec
+  compact.open cursor vec
+  pack iter cursor left
+  return ok
+end
+
+proc vector_into_next<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
+  locals cursor:compact<T> left:word
+  unpack iter cursor left
+  compact.next cursor item else empty
+  sub left left 1
+  pack iter cursor left
+  return ok
+empty:
+  pack iter cursor left
+  return err
+end
+
+proc vector_into_next_back<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
+  locals cursor:compact<T> left:word
+  unpack iter cursor left
+  compact.next_back cursor item else empty
+  sub left left 1
+  pack iter cursor left
+  return ok
+empty:
+  pack iter cursor left
+  return err
+end
+
+proc vector_into_len<T> in iter:VectorIntoIter<T> n?:word ok = n err =
+  locals cursor:compact<T> left:word
+  unpack iter cursor left
+  set n left
+  pack iter cursor left
+  return ok
+end
+
+# Recover the remaining owners in their original order and capacity.
+proc vector_into_remaining<T> in iter:VectorIntoIter<T> vec?:Vector<T> ok vec err vec
+  locals cursor:compact<T> left:word
+  unpack iter cursor left
+  call compact_finish<T> cursor vec -> done done
+done:
+  return ok
+end
+
+proc vector_into_release_empty<T> in iter:VectorIntoIter<T> ok - err iter
+  locals cursor:compact<T> left:word vec:Vector<T>
+  unpack iter cursor left
+  eq left 0 else retained
+  compact.close vec cursor else retained
+  buffer.release_empty vec -> done restore
+restore:
+  buffer.len left vec
+  compact.open cursor vec
+retained:
+  pack iter cursor left
+  return err
+done:
+  return ok
+end

@@ -215,10 +215,13 @@ def Ty.requiresUniqueActual : Ty → Bool
   | .bytes => false
   | _ => true
 
-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
+private def checkCallType (d : Proc) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := slotAt d i
+  if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
+
+def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
   if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
+  else checkCallType d i formal
 
 /-- The concrete invocation checker grants only the formal's permission, and
     only a read-only byte formal may share a repeated actual. -/
@@ -226,7 +229,7 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     (ok : checkCallArg d indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, slotAt] at ok
+  simp only [checkCallArg, checkCallType, slotAt] at ok
   split at ok
   · cases ok
   · split at ok
@@ -266,6 +269,40 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
   exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
 
+def literalWindowsApart : Option CallWindow → Option CallWindow → Bool
+  | some ⟨_, .lit a, .lit n⟩, some ⟨_, .lit b, .lit m⟩ =>
+    decide (n = 0 ∨ m = 0 ∨ a.toNat + n.toNat ≤ b.toNat ∨ b.toNat + m.toNat ≤ a.toNat)
+  | _, _ => false
+
+structure WindowActual where
+  slot : Nat
+  formal : Ty
+  window : Option CallWindow
+
+/-- Distinct arguments of the same slot may coexist only as shared reads or
+    as byte views whose literal half-open intervals cannot overlap. -/
+def WindowActual.compatible (a b : WindowActual) : Bool :=
+  a.slot != b.slot || (a.formal.isByteView && b.formal.isByteView &&
+    ((a.formal == .bytes && b.formal == .bytes) || literalWindowsApart a.window b.window))
+
+def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
+  unless args.Pairwise (fun a b => a.compatible b = true) do throw "duplicate slot in call"
+  args.forM fun a => checkCallType d a.slot a.formal
+
+theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
+    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
+  by_cases h : args.Pairwise (fun a b => a.compatible b = true)
+  · exact h
+  · simp [checkWindowArgs, h, bind, Except.bind] at ok
+
+/-- Narrowing byte arguments never permits a repeated scalar, owner or nominal slot. -/
+theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
+    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
+    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false) : a.slot ≠ b.slot := by
+  intro same
+  have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
+  rcases other with h | h <;> simp [WindowActual.compatible, same, h] at allowed
+
 /-- A projected actual still occupies its original slot for call compatibility;
     its scalar bounds are read before any actual is transferred. -/
 private def callActual (d : Proc) (token : String) (position : Nat) : Result (Nat × Option CallWindow) := do
@@ -296,8 +333,13 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
   let indices := actuals.map Prod.fst
-  checkCallArgs d indices (callArguments indices callee.args bindings)
-  return .call callee.name types indices (actuals.filterMap Prod.snd)
+  let windows := actuals.filterMap Prod.snd
+  if windows.isEmpty then
+    checkCallArgs d indices (callArguments indices callee.args bindings)
+  else
+    checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
+      ⟨i, f.ty.subst bindings, w⟩) callee.args)
+  return .call callee.name types indices windows
 
 private def wordBin : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
@@ -447,10 +489,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["compact.close", dst, src] =>
     let c ← i src
     return .compactClose (← typedSlot d dst (.buf (← compactElem d c))) c
-  | [op@"compact.next", src, item] | [op@"compact.keep", src, item] =>
+  | [op@"compact.next", src, item] | [op@"compact.next_back", src, item] | [op@"compact.keep", src, item] =>
     let c ← i src
     let j ← typedSlot d item (← compactElem d c)
-    return if op == "compact.next" then .compactNext c j else .compactKeep c j
+    if op == "compact.keep" then return .compactKeep c j
+    return if op == "compact.next_back" then .compactNextBack c j else .compactNext c j
   | ["compact.last", dst, src] =>
     let c ← i src
     return .compactLast (← localRef d dst (← compactElem d c)) c
@@ -621,7 +664,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
-  | .take buf elem | .compactNext buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)

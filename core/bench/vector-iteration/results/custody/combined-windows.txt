@@ -1,0 +1,1 @@
+native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed

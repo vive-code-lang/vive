@@ -18,6 +18,12 @@ def next (c : Compaction α) : Option (α × Compaction α) := match c.unread wi
   | [] => none
   | x :: xs => some (x, {c with holes := c.holes+1, unread := xs})
 
+/-- Taking from the back shortens the unread region. It creates no hole
+    between the kept prefix and the unread front. -/
+def nextBack (c : Compaction α) : Option (α × Compaction α) := do
+  let x ← c.unread.getLast?
+  return (x, { c with unread := c.unread.dropLast })
+
 def keep (c : Compaction α) (x : α) : Option (Compaction α) :=
   if c.holes = 0 then none else some {c with kept := c.kept.push x, holes := c.holes-1}
 
@@ -76,6 +82,22 @@ theorem next_perm (c updated : Compaction α) (x : α) (h : c.next = some (x, up
       simp [next] at h
       obtain ⟨rfl, rfl⟩ := h
       exact (List.perm_middle (a := y) (l₁ := kept.toList) (l₂ := ys)).symm
+
+theorem nextBack_append (kept : Array α) (holes : Nat) (xs : List α) (x : α) :
+    (Compaction.mk kept holes (xs ++ [x])).nextBack = some (x, ⟨kept, holes, xs⟩) := by
+  simp [nextBack, List.dropLast_append_of_ne_nil]
+
+theorem nextBack_contents (c updated : Compaction α) (x : α)
+    (h : c.nextBack = some (x, updated)) :
+    updated.contents ++ [x] = c.contents ∧ updated.holes = c.holes := by
+  obtain ⟨kept,holes,unread⟩ := c
+  cases last : unread.getLast? with
+  | none => simp [nextBack, last] at h
+  | some y =>
+    obtain ⟨xs, rfl⟩ := List.getLast?_eq_some_iff.mp last
+    rw [nextBack_append] at h
+    cases h
+    simp [contents, List.append_assoc]
 
 theorem keep_perm (c updated : Compaction α) (x : α) (h : c.keep x = some updated) :
     updated.contents.Perm (x :: c.contents) := by

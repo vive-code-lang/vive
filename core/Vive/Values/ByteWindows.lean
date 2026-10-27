@@ -61,4 +61,54 @@ theorem checked_pair {a b : View} {x y : Mode}
     cases m <;> simp [View.loan, Loan.grants]
   exact pair_compatible (a := {a with mode := x}) (b := {b with mode := y}) whole av bv ab bb (same a x) (same b y)
 
+/-- For a nonempty admitted window, translating a relative offset to the
+    host address does not wrap. Empty windows keep the parent's pointer. -/
+private theorem child_start {p : View} (valid : p.fits) {off n : UInt64}
+    (bounds : off ≤ p.size ∧ n ≤ p.size - off) (hn : n ≠ 0) (mode : Mode) :
+    (child p off n mode).base.toNat = p.base.toNat + off.toNat := by
+  have fits := (Vive.Values.Span.guard_agrees off n p.size).mp bounds
+  have pos : n.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hn
+  have nonempty : p.size ≠ 0 := by
+    intro h
+    rw [h] at fits
+    simp at fits
+    omega
+  have top := (valid.resolve_left nonempty).2
+  have address : p.base.toNat + off.toNat < UInt64.size := by omega
+  simp only [child, hn, if_false, UInt64.toNat_add, Nat.mod_eq_of_lt address]
+
+/-- Two positions admitted by the projected-call checker may simultaneously
+    reborrow one parent. The descriptor bounds are the emitter's existing
+    preflight conditions, checked before either callee can access the bytes. -/
+theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActual}
+    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
+    (atA : a.window = some ⟨i, .lit ai, .lit an⟩) (atB : b.window = some ⟨j, .lit bi, .lit bn⟩)
+    (fa : a.formal = byteTy x) (fb : b.formal = byteTy y) {p : View} (valid : p.fits)
+    (ab : ai ≤ p.size ∧ an ≤ p.size - ai) (bb : bi ≤ p.size ∧ bn ≤ p.size - bi) :
+    (child p ai an x).loan.compatible (child p bi bn y).loan := by
+  have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
+  have policy : (x = .read ∧ y = .read) ∨
+      (an = 0 ∨ bn = 0 ∨ ai.toNat + an.toNat ≤ bi.toNat ∨ bi.toNat + bn.toNat ≤ ai.toNat) := by
+    cases x <;> cases y <;>
+      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView,
+        atA, atB, literalWindowsApart] at allowed ⊢ <;> assumption
+  rcases policy with read | apart
+  · exact Or.inr read
+  apply Or.inl
+  by_cases za : an = 0
+  · simp [View.loan, Span.disjoint, child, za]
+  by_cases zb : bn = 0
+  · simp [View.loan, Span.disjoint, child, zb]
+  have left := child_start valid ab za x
+  have right := child_start valid bb zb y
+  change (0 : Nat) ≠ 0 ∨ an.toNat = 0 ∨ bn.toNat = 0 ∨
+    (child p ai an x).base.toNat + an.toNat ≤ (child p bi bn y).base.toNat ∨
+    (child p bi bn y).base.toNat + bn.toNat ≤ (child p ai an x).base.toNat
+  simp only [left, right]
+  rcases apart with zero | zero | order | order
+  · exact (za zero).elim
+  · exact (zb zero).elim
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (by omega))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (by omega))))
+
 end Vive.Values.ByteRanges.Window

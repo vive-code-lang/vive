@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.11 - contract revision 10
+
+Core typed storage adds `compact.next_back`. Success moves the final unread owner and shortens the interval without creating a front hole. Exhaustion preserves the cursor and leaves the output vacant. Existing loans from `compact.last` exclude transfers from either end. The ordinary Vector iterator uses these rules to return a resource explicitly, consume from either end and recover its remaining vector in order. This affects VC-003, VC-004, VC-005, VC-007 and VC-016.
+
+Core also admits disjoint literal byte windows of one parent at a checked call. Read-only windows may overlap. A pair involving a writer must have provably empty or disjoint half-open intervals, and the existing runtime bounds preflight precedes any callee effects. Variable or overlapping writable pairs remain rejected. This extends VC-005. The published draft.10 IEEE text, its reviewed `f48c20ca` evidence, the Surface Result subset and the host-pair design history keep their original scope. Neither addition changes Surface syntax, lowering or ABI.
+
 ## 0.1-draft.10 - contract revision 9
 
 Core typed storage adds explicit binary32/binary64 scalar types, exact bit interchange and sign changes, unsigned-word/precision conversions, four arithmetic operations and explicit fused multiply-add. The ordinary checked graph, aggregates and generic storage retain their custody and refusal rules. Floating values do not gain structural key or ordering admission. Arithmetic permits quiet NaN payload choice at the producing instruction; bit transport does not. Native arithmetic entries additionally admit the thread's rounding/subnormal/exception controls before effects and restore controls after trusted foreign calls on both returns. The C ABI continues to transport words and borrowed word/byte views; no floating or owning-Rust value crosses it.
@@ -201,3 +207,5 @@ Interface review at `941042fba85e33f7236c38ab817157e5b30e6892`: Reviewed 941042f
 Interface review at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`: Reviewed the finite layout-set parser and mapper expansion at e7c2ebc4, the standard endian sets and their ordinary map elaboration. Paired source pin 0ff5c79f includes the previously reviewed cursor certificates and changes no reviewed implementation file relative to 941042fb. This additive Core grammar preserves existing map outcomes, the callable ABI and Surface scalar lowering.
 
 Interface review at `f48c20ca7404696cc14e44456789ba74cd2b1ce2`: Paired Core f48c20ca source review: explicit ordinary f32/f64, one-step reference limits, corrected no-wait x87 admission/foreign-return restoration, borrowed ordering and bc04 word-width analysis. Surface Result text and retained evidence are preserved from canonical29203fb; prior 4a products and the pending-state counterexample keep their original scope.
+
+Interface review at `09780e9c6eed3e48d77e61c908e5b72869180153`: Reviewed the combined typed-storage implementation at this Git revision. The ordinary generic cursor moves (eab7bf7/c74817e) and nonoverlapping literal byte-window check (adfb933) retain their scoped proofs and tests. The earlier f48 IEEE and 29203fb Surface Result evidence keep their original revisions. Existing resource-heap and hash-set library changes retain separate custody and timing evidence.

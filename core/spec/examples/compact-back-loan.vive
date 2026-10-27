@@ -1,0 +1,13 @@
+import storage
+
+proc invalid in cur:compact<word> ok = err =
+  locals held:ref<word> item:word
+  compact.last held cur else empty
+  compact.next_back cur item else retained
+  drop item
+retained:
+  drop held
+  return ok
+empty:
+  return err
+end

@@ -1,0 +1,3 @@
+Built both Markdown appendices and canonical HTML editions.
+Paired specs pass: 20 contracts, 42 retained features, 24 resource profiles, 101 reviewed sources, 5 candidate grammar examples.
+Core checks pass: 45 positive/rejection fixtures, 23 bounded oracle inputs, 5 native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.

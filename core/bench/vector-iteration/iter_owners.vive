@@ -1,0 +1,25 @@
+import workload.vive
+
+proc iter_owners_run in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> item:owner i:word rank:word guard:word
+  call vector_init<owner> vec n else refused
+  set i 0
+fill:
+  lt i n else iterate
+  mul rank i 2654435761
+  add rank rank 109
+  xor guard rank 90
+  owner.from item rank guard else bad_vec
+  call vector_push<owner> vec item else held
+  add i i 1
+  jump fill
+iterate:
+  call walk<owner> vec n mode result else refused
+  return ok
+held:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end

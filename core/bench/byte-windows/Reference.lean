@@ -61,7 +61,13 @@ def main (args : List String) : IO Unit := do
   expect p "mixed" [.mutbytes (bytes [10,20,30,40]), .word 1] (some 74) [[74,20,30,40]]
   expect p "logical_edge" [.mutbytes (bytes [10,20,30,40]), .word 1, .word 1] (some 9) [[10,111,30,40]]
   expect p "logical_edge" [.mutbytes (bytes [10,20,30,40]), .word 1, .word 0] none [[10,20,30,40]]
-  let bad := "import storage\nprivate proc conflict in a:bytes b:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:mutbytes ok = err =\n  call conflict a[0,1] a[1,1] else no\n  return ok\nno:\n  return err\nend\n"
+  let sibling ← IO.ofExcept (check (← readProgram "bench/byte-windows/native.vive"))
+  let full := HostInput.mutbytes (bytes original)
+  expect sibling "siblings" [full, .word 0] (some 11) [[10,20,81,91,50,60,70]]
+  expect sibling "siblings" [full, .word 1] none [[10,20,81,91,50,60,70]]
+  expect sibling "siblings" [.mutbytes (bytes [10,20,30,40]), .word 0] none [[10,20,30,40]]
+  expect sibling "empty_siblings" [.mutbytes (bytes [])] (some 0) [[]]
+  let bad := "import storage\nprivate proc conflict in a:bytes b:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:mutbytes ok = err =\n  call conflict a[0,2] a[1,1] else no\n  return ok\nno:\n  return err\nend\n"
   denied bad "duplicate slot in call"
   let readonly := "import storage\nprivate proc writer in a:mutbytes ok = err =\n  return ok\nend\nproc rejected in a:bytes ok = err =\n  call writer a[0,0] else no\n  return ok\nno:\n  return err\nend\n"
   denied readonly "expected mutbytes, found bytes"

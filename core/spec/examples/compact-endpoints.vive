@@ -1,0 +1,42 @@
+import ../../std/compaction.vive
+
+# Keep the back item in an earlier front vacancy. Exhausting the unread
+# interval must leave that kept item in the original vector.
+proc main in result?:word ok result err -
+  locals vec:buffer<word> cur:compact<word> item:word h:word
+  buffer.init vec 4 else refused
+  set item 1
+  buffer.put vec item else invalid_vec
+  set item 2
+  buffer.put vec item else invalid_vec
+  set item 3
+  buffer.put vec item else invalid_vec
+  compact.open cur vec
+  compact.next cur item else invalid_cur
+  set h item
+  drop item
+  compact.next_back cur item else invalid_cur
+  mul h h 10
+  add h h item
+  compact.keep cur item else invalid_cur
+  compact.next_back cur item else invalid_cur
+  mul h h 10
+  add h h item
+  drop item
+  compact.next_back cur item -> invalid_cur empty
+empty:
+  call compact_finish<word> cur vec -> recovered recovered
+recovered:
+  buffer.take vec item else invalid_vec
+  mul h h 10
+  add result h item
+  drop item
+  drop vec
+  return ok
+refused:
+  return err
+invalid_vec:
+  fault
+invalid_cur:
+  fault
+end

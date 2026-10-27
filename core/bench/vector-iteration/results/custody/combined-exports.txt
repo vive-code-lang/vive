@@ -1,0 +1,16 @@
+finish_words_run 2951 equal
+finish_owners_run 3659 equal
+dedup_words_run 4032 equal
+dedup_owners_run 5202 equal
+ordered_edits_run 10837 equal
+swap_edits_run 10837 equal
+append_words_run 11809 equal
+append_owners_run 13745 equal
+wrap_words_run 7325 equal
+wrap_owners_run 8148 equal
+vacancy_probe 13371 equal
+compact_probe 5538 equal
+abandon 2318 equal
+loops 3372 equal
+iter_words_run 8826 equal
+iter_owners_run 9530 equal

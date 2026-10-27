@@ -1,0 +1,3 @@
+iterator_trace: 726 custody histories and 52 Reference outcomes
+compact_trace: 2602 custody histories and 51 Reference outcomes
+Three checked ownership violations rejected

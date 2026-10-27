@@ -26,7 +26,7 @@ proc heap_drop<T> in heap:BinaryHeap<T> ok - err -
   return ok
 end
 
-private proc heap_sift_up<T:key> in cells:buffer<T> pos:word ok = err =
+private proc heap_sift_up<T:ord> in cells:buffer<T> pos:word ok = err =
   locals parent:word order:word
   set order 0
 again:
@@ -43,33 +43,34 @@ lift:
 done:
   return ok
 broken:
-  fault
+  return err
 end
 
-proc heap_push<T:key> in heap:BinaryHeap<T> item:T ok heap err heap item
+proc heap_push<T:ord> in heap:BinaryHeap<T> item:T ok heap err heap item
   locals cells:buffer<T> pos:word
   unpack heap cells
   buffer.len pos cells
   call vector_push<T> cells item else refused
-  call heap_sift_up<T> cells pos else broken
+# A successful push made pos resident; each parent is earlier.
+sift:
+  call heap_sift_up<T> cells pos -> done sift
+done:
   pack heap cells
   return ok
 refused:
   pack heap cells
   return err
-broken:
-  fault
 end
 
-proc heap_pop<T:key> in heap:BinaryHeap<T> item?:T ok heap item err heap
+proc heap_pop<T:ord> in heap:BinaryHeap<T> item?:T ok heap item err heap
   locals cells:buffer<T> n:word pos:word parents:word child:word right:word order:word
   unpack heap cells
   buffer.len n cells
   eq n 0 -> empty extract
 extract:
   sub n n 1
-  buffer.swap cells 0 n else broken
-  buffer.take cells item else broken
+  buffer.swap cells 0 n else empty
+  buffer.take cells item else restore
   set pos 0
   set order 0
   shr parents n 1
@@ -81,23 +82,24 @@ children:
   add right child 1
   lt right n -> both sink
 both:
-  call vector_order_at<T> cells child right order else held
+  call vector_order_at<T> cells child right order -> choose both
+choose:
   select.lt child order 1 right child
 sink:
-  buffer.swap cells pos child else held
+  buffer.swap cells pos child -> advance sink
+advance:
   set pos child
   jump again
 rise:
-  call heap_sift_up<T> cells pos else held
+  call heap_sift_up<T> cells pos -> done rise
+done:
   pack heap cells
   return ok
+restore:
+  buffer.swap cells 0 n -> empty empty
 empty:
   pack heap cells
   return err
-held:
-  fault
-broken:
-  fault
 end
 
 # Sift the root of a relative max-heap, whose absolute base is first.
@@ -178,37 +180,36 @@ invalid:
 end
 
 # Reserve before taking the first element so refusal preserves both heaps.
-private proc heap_extend<T:key> in base:buffer<T> tail:buffer<T> n:word m:word total:word ok = err =
+private proc heap_extend<T:ord> in base:buffer<T> tail:buffer<T> n:word m:word total:word ok = err =
   locals cutoff:word pos:word zero:word item:T
   buffer.reserve base total else refused
 transfer:
   buffer.take tail item else repair
-  buffer.put base item else held
-  jump transfer
+# A taken item always fits: len(base) + len(tail) was reserved before transfer.
+put:
+  buffer.put base item -> transfer put
 repair:
   shr cutoff n 3
   le m cutoff -> suffix rebuild
 suffix:
   lt n total else done
   set pos n
-  call heap_sift_up<T> base pos else broken
+sift:
+  call heap_sift_up<T> base pos -> advance sift
+advance:
   add n n 1
   jump suffix
 rebuild:
   set zero 0
-  call heap_build_range<T> base zero total else broken
+  call heap_build_range<T> base zero total -> done rebuild
 done:
   return ok
 refused:
   return err
-held:
-  fault
-broken:
-  fault
 end
 
 # Move every donor element into the receiver. The donor stays usable and empty.
-proc heap_append<T:key> in heap:BinaryHeap<T> donor:BinaryHeap<T> ok = err =
+proc heap_append<T:ord> in heap:BinaryHeap<T> donor:BinaryHeap<T> ok = err =
   locals a:buffer<T> b:buffer<T> n:word m:word total:word ca:word cb:word
   unpack heap a
   unpack donor b
@@ -248,7 +249,7 @@ refused:
 end
 
 # Bottom-up construction takes linear work and adopts the allocation.
-proc heap_from_vector<T:key> in vec:Vector<T> heap?:BinaryHeap<T> ok heap err vec
+proc heap_from_vector<T:ord> in vec:Vector<T> heap?:BinaryHeap<T> ok heap err vec
   locals n:word first:word
   set first 0
   buffer.len n vec
@@ -265,7 +266,7 @@ proc heap_into_vector<T> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
 end
 
 # The input already satisfies the max-heap invariant.
-proc heap_into_sorted_vector<T:key> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
+proc heap_into_sorted_vector<T:ord> in heap:BinaryHeap<T> vec?:Vector<T> ok vec err heap
   locals n:word first:word
   unpack heap vec
   set first 0
@@ -273,7 +274,8 @@ proc heap_into_sorted_vector<T:key> in heap:BinaryHeap<T> vec?:Vector<T> ok vec 
   call heap_drain_range<T> vec first n else invalid
   return ok
 invalid:
-  fault
+  pack heap vec
+  return err
 end
 
 # Borrow the maximum without moving it or exposing the backing vector.

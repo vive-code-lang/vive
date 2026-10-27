@@ -536,3 +536,69 @@ missing:
 absent:
   return err
 end
+
+# The caller can keep several shared keys live. Each result borrows the
+# original set, and the cursor word advances over vacancies.
+proc set_scan_next<K> in set:ref<HashSet<K>> next:word key?:ref<K>@set ok = key err =
+  locals cells:ref<slots<K>> bound:ref<word> top:word at:word
+  ref.field cells set cells
+  ref.field bound set top
+  ref.word top bound
+  drop bound
+scan:
+  lt next top else exhausted
+  set at next
+  add next next 1
+  slots.borrow key cells at else scan
+  drop cells
+  return ok
+exhausted:
+  drop cells
+  return err
+end
+
+private record HashSetIntoIter<K> cells:slots<K> next:word
+
+# Only the key backing is needed once lookup and mutation are finished.
+proc set_into_iter<K> in set:HashSet<K> iter?:HashSetIntoIter<K> ok iter err set
+  locals cells:slots<K> meta:owner mask:word top:word free:word next:word
+  unpack set cells meta mask top free
+  drop meta
+  set next 0
+  pack iter cells next
+  return ok
+end
+
+proc set_into_next<K> in iter:HashSetIntoIter<K> key?:K ok iter key err iter
+  locals cells:slots<K> next:word count:word at:word
+  unpack iter cells next
+  slots.len count cells
+  eq count 0 -> exhausted scan
+scan:
+  set at next
+  add next next 1
+  slots.take cells at key else scan
+  pack iter cells next
+  return ok
+exhausted:
+  pack iter cells next
+  return err
+end
+
+proc set_into_len<K> in iter:HashSetIntoIter<K> count?:word ok iter count err iter
+  locals cells:slots<K> next:word
+  unpack iter cells next
+  slots.len count cells
+  pack iter cells next
+  return ok
+end
+
+proc set_into_release_empty<K> in iter:HashSetIntoIter<K> ok - err iter
+  locals cells:slots<K> next:word
+  unpack iter cells next
+  slots.release_empty cells else occupied
+  return ok
+occupied:
+  pack iter cells next
+  return err
+end

@@ -276,6 +276,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, c) ← readCompact slots cursor
     let some (v, updated) := c.next | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
+  | .compactNextBack cursor dst => do
+    let (cap, c) ← readCompact slots cursor
+    let some (v, updated) := c.nextBack | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
   | .compactKeep cursor src => do
     let (cap, c) ← readCompact slots cursor
     let some updated := c.keep (← liveAt slots src) | return ⟨false, slots, mem⟩

@@ -1,0 +1,197 @@
+import ../../std/vector_into_iter.vive
+
+resource IterPending payload:owner
+
+private proc make_item in id:word item?:IterPending ok id item err id
+  locals data:owner check:word
+  xor check id 90
+  owner.from data id check else refused
+  pack item data
+  return ok
+refused:
+  return err
+end
+
+private proc settle in item:IterPending h:word ok h err h
+  locals data:owner id:word check:word
+  unpack item data
+  owner.load id data 0 else free
+  owner.load check data 1 else free
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+free:
+  drop data
+  return ok
+end
+
+private proc drain in vec:Vector<IterPending> h:word ok h err h
+  locals item:IterPending
+next:
+  call vector_pop<IterPending> vec item else empty
+  call settle item h -> next next
+empty:
+  call vector_release_empty<IterPending> vec else next
+  return ok
+end
+
+private proc filled in n:word vec?:Vector<IterPending> ok n vec err n
+  locals cap:word i:word item:IterPending h:word
+  add cap n 3
+  call vector_init<IterPending> vec cap else refused
+  set i 0
+fill:
+  lt i n else done
+  call make_item i item else cleanup
+  call vector_push<IterPending> vec item else held
+  add i i 1
+  jump fill
+held:
+  set h 0
+  call settle item h -> cleanup cleanup
+cleanup:
+  set h 0
+  call drain vec h -> refused refused
+refused:
+  return err
+done:
+  return ok
+end
+
+# Every requested step observes the exact remaining length, including after
+# exhaustion. Recover the interval as a vector or finish settling it forwards.
+proc iterator_trace in n:word steps:word pattern:word mode:word result?:word ok = result err =
+  locals vec:Vector<IterPending> iter:VectorIntoIter<IterPending> item:IterPending left:word h:word side:word cap:word
+  call filled n vec else refused
+  call vector_into_iter<IterPending> vec iter else bad_vec
+  set h 7
+step:
+  call vector_into_len<IterPending> iter left else bad_iter
+  mul h h 33
+  add h h left
+  eq steps 0 -> stop choose
+choose:
+  drop left
+  sub steps steps 1
+  and side pattern 1
+  shr pattern pattern 1
+  eq side 0 -> front back
+front:
+  call vector_into_next<IterPending> iter item -> one miss
+back:
+  call vector_into_next_back<IterPending> iter item -> one miss
+one:
+  call settle item h -> step step
+miss:
+  mul h h 33
+  add h h 255
+  jump step
+stop:
+  eq mode 0 -> recover release
+recover:
+  call vector_into_remaining<IterPending> iter vec -> recovered recovered
+recovered:
+  buffer.capacity cap vec
+  mul h h 33
+  add h h cap
+  buffer.len left vec
+  mul h h 33
+  add h h left
+  call drain vec h -> done done
+release:
+  eq left 0 -> fused test_nonempty
+test_nonempty:
+  call vector_into_release_empty<IterPending> iter -> refused rest
+rest:
+  call vector_into_next<IterPending> iter item -> take_rest fused
+take_rest:
+  call settle item h -> rest rest
+fused:
+  call vector_into_next_back<IterPending> iter item -> bad_item still_empty
+still_empty:
+  call vector_into_next<IterPending> iter item -> bad_item close
+close:
+  call vector_into_release_empty<IterPending> iter else bad_iter
+done:
+  set result h
+  return ok
+bad_item:
+  call settle item h -> bad_iter bad_iter
+bad_iter:
+  call vector_into_remaining<IterPending> iter vec -> bad_vec bad_vec
+bad_vec:
+  set h 0
+  call drain vec h -> refused refused
+refused:
+  return err
+end
+
+# Interleave either end with keep, so a back step may fill an old front hole
+# but cannot enable a new one. Read the last kept owner before finishing.
+proc compact_trace in n:word steps:word pattern:word mode:word result?:word ok = result err =
+  locals vec:Vector<IterPending> cur:compact<IterPending> item:IterPending view:ref<IterPending> payload:ref<owner> id:word code:word h:word
+  call filled n vec else refused
+  compact.open cur vec
+  set h 13
+step:
+  eq steps 0 -> observed select
+select:
+  sub steps steps 1
+  and code pattern 3
+  shr pattern pattern 2
+  and id code 1
+  eq id 0 -> front back
+front:
+  compact.next cur item -> taken miss
+back:
+  compact.next_back cur item -> taken miss
+taken:
+  lt code 2 -> settle_one try_keep
+try_keep:
+  compact.keep cur item -> step settle_one
+settle_one:
+  call settle item h -> step step
+miss:
+  mul h h 33
+  add h h 255
+  jump step
+observed:
+  compact.last view cur else no_last
+  ref.field payload view payload
+  ref.load id payload 0 else short
+  jump end_view
+short:
+  set id 253
+end_view:
+  drop payload
+  drop view
+  jump fold
+no_last:
+  set id 254
+fold:
+  mul h h 33
+  add h h id
+  eq mode 0 -> finish try_close
+try_close:
+  compact.close vec cur -> direct refused_close
+direct:
+  mul h h 33
+  add h h 1
+  jump drain
+refused_close:
+  mul h h 33
+  add h h 2
+finish:
+  call compact_finish<IterPending> cur vec -> drain drain
+drain:
+  buffer.capacity id vec
+  mul h h 33
+  add h h id
+  call drain vec h -> done done
+done:
+  set result h
+  return ok
+refused:
+  return err
+end

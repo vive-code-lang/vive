@@ -18,7 +18,7 @@ def main():
         rejected = [
             ("map bad reverse inplace u16le ident\n", "requires a separate, disjoint destination"),
             ("map flip reverse u8 u8 ident\nproc bad in a:mutbytes out?:word ok = out err =\n"
-             "  call flip a[0,4] a[4,4] out ?\n  return ok\nend\n", "duplicate slot in call"),
+             "  call flip a[0,4] a[3,4] out ?\n  return ok\nend\n", "duplicate slot in call"),
         ]
         for declaration, diagnostic in rejected:
             invalid = temp / "invalid.vive"

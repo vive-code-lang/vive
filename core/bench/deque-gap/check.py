@@ -117,7 +117,7 @@ def rejects(tmp):
 
 def check(source, proc, cases, expected, sanitize, tmp):
     (tmp / "unit.c").write_bytes(subprocess.check_output([BINS / "nativeC", "export", source, proc, "vive_probe"]))
-    flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
+    flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if sanitize else []
     exe = tmp / "run"
     subprocess.run([os.environ.get("CC", "cc"), "-O2", *flags, "-I", CORE / "runtime", "-I", tmp,
                     HERE / "audit.c", "-o", exe], check=True)

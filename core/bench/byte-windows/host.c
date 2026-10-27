@@ -24,6 +24,8 @@ bool vive_measure(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint
 bool vive_shared(uint8_t *,size_t,uint64_t *);
 bool vive_captured(uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
 bool vive_custody(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+bool vive_siblings(uint8_t *,size_t,uint64_t,uint64_t *);
+bool vive_empty_siblings(uint8_t *,size_t,uint64_t *);
 
 static size_t acquired, released;
 void *window_malloc(size_t bytes) { void *p = malloc(bytes); acquired += p != NULL; return p; }
@@ -76,6 +78,14 @@ int main(void) {
     dst[0]=4;dst[1]=9;dst[2]=16;
     assert(vive_shared(dst,8,&out) && out == 13 && dst[0] == 13);
     assert(vive_captured(dst,8,7,1,&out) && out == 1 && dst[7] == 88);
+    for (unsigned mode=0; mode<3; ++mode) {
+        memset(dst,17,8); out=sentinel;
+        assert(vive_siblings(dst,mode==0 ? 4 : 8,mode==1,&out) == (mode==2));
+        assert(out == (mode==2 ? 12 : sentinel));
+        assert(!memcmp(dst,mode==0 ? (uint8_t[]){17,17,17,17,17,17,17,17} :
+                    (uint8_t[]){17,17,81,91,17,17,17,17},8));
+    }
+    assert(vive_empty_siblings(NULL,0,&out) && out==0);
     for (unsigned mode=0; mode<4; ++mode) {
         memset(dst, 17, 8);out=sentinel;
         /* Invalid range, admitted ordinary refusal, admitted fault, admitted success. */

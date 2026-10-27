@@ -1,0 +1,17 @@
+role	original_path	archive_member	bytes
+timed	/tmp/xatu-vec-iter/timing/iter_words-vive	timing/iter_words-vive	16400
+timed	/tmp/xatu-vec-iter/timing/iter_words-rust	timing/iter_words-rust	4564016
+timed	/tmp/xatu-vec-iter/timing/iter_words-cpp	timing/iter_words-cpp	21224
+timed	/tmp/xatu-vec-iter/timing/iter_owners-vive	timing/iter_owners-vive	16400
+timed	/tmp/xatu-vec-iter/timing/iter_owners-rust	timing/iter_owners-rust	4564016
+timed	/tmp/xatu-vec-iter/timing/iter_owners-cpp	timing/iter_owners-cpp	21224
+audit	/tmp/xatu-vec-iter/timing/iter_words-vive-audit	timing/iter_words-vive-audit	17032
+audit	/tmp/xatu-vec-iter/timing/iter_words-rust-audit	timing/iter_words-rust-audit	4564624
+audit	/tmp/xatu-vec-iter/timing/iter_words-cpp-audit	timing/iter_words-cpp-audit	22008
+audit	/tmp/xatu-vec-iter/timing/iter_owners-vive-audit	timing/iter_owners-vive-audit	17032
+audit	/tmp/xatu-vec-iter/timing/iter_owners-rust-audit	timing/iter_owners-rust-audit	4564624
+audit	/tmp/xatu-vec-iter/timing/iter_owners-cpp-audit	timing/iter_owners-cpp-audit	22008
+timed compiler	/tmp/xatu-vec-iter/core/.lake/build/bin/vive	core/.lake/build/bin/vive	32620704
+timed compiler	/tmp/xatu-vec-iter/core/.lake/build/bin/nativeC	core/.lake/build/bin/nativeC	33875032
+final compact_trace sanitizer	/tmp/xatu-vec-iter/replay-clang/tmp6oi0bg7t/run	replay-clang/tmp6oi0bg7t/run	1663872
+final compact_trace sanitizer	/tmp/xatu-vec-iter/replay-gcc/tmpz149l2hw/run	replay-gcc/tmpz149l2hw/run	78352

@@ -1,0 +1,64 @@
+import ../../std/vector_into_iter.vive
+
+private proc observe<K:key> in item:K h:word ok h err h
+  locals loan:ref<K> fingerprint:word
+  ref.local loan item
+  ref.hash fingerprint loan
+  drop loan
+  drop item
+  mul h h 33
+  add h h fingerprint
+  return ok
+end
+
+proc walk<K:key> in vec:Vector<K> n:word mode:word result?:word ok n mode result err n mode
+  locals iter:VectorIntoIter<K> item:K limit:word i:word flag:word left:word h:word
+  call vector_into_iter<K> vec iter else bad_vec
+  set i 0
+  set h 7
+  set limit n
+  lt mode 3 -> step quarter
+quarter:
+  shr limit n 2
+step:
+  lt i limit else finish
+  eq mode 0 -> front choose
+choose:
+  eq mode 1 -> back alternate
+alternate:
+  and flag i 1
+  eq flag 0 -> front back
+front:
+  call vector_into_next<K> iter item -> read bad_iter
+back:
+  call vector_into_next_back<K> iter item -> read bad_iter
+read:
+  call observe<K> item h -> advance bad_iter
+advance:
+  add i i 1
+  jump step
+finish:
+  call vector_into_len<K> iter left else bad_iter
+  mul h h 33
+  add h h left
+  eq mode 4 -> recover dispose
+dispose:
+  drop iter
+  jump done
+recover:
+  call vector_into_remaining<K> iter vec -> pop pop
+pop:
+  call vector_pop<K> vec item else empty
+  call observe<K> item h -> pop bad_vec
+empty:
+  call vector_release_empty<K> vec -> done bad_vec
+done:
+  set result h
+  return ok
+bad_iter:
+  drop iter
+  return err
+bad_vec:
+  drop vec
+  return err
+end
