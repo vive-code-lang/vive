@@ -14,6 +14,14 @@ inductive Val where
   | owner (epoch : Nat) (cells : Array Word)
   deriving DecidableEq, Repr
 
+inductive Kind where | vacant | word | owner
+  deriving DecidableEq, Repr
+
+def Val.kind : Val → Kind
+  | .vacant => .vacant
+  | .word _ => .word
+  | .owner .. => .owner
+
 def Val.liveEpochs : Val → List Nat
   | .owner e _ => [e]
   | _ => []
