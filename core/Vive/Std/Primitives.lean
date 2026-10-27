@@ -1,4 +1,4 @@
-import Vive.Standard
+import Vive.Std.Model
 import Vive.Frontend
 
 /-! Lower the operations and frame syntax of the linked standard libraries to
