@@ -39,10 +39,21 @@ The compiler emitted C for the checked worker. The Rust fixture keeps that worke
 
 On x86-64, the earlier Clang worker that fell through on a permission refusal was 148 bytes. The worker that retains the holder and retries is 157 bytes. Keeping exactly that retry path and removing only the private `ReleaseReady` type also produced 157 bytes, with identical `.text` and call relocations. The unprotected control accepts the premature release. This compares the generated worker, excluding the Rust host and foreign functions. [Hand-sequenced source control](manual-permission.patch)
 
+## Permission at the compiled call
+
+`PermissionStep.lean` passes the actual library and client text through the Values checker. It obtains evidence for the nine instructions of `authorize`, the retained word provider and the caller's retry and release sites. The proof runs ordinary instructions through the existing reference machine. At the one foreign call it uses Core's word-ABI projection and records the input offered to the provider. Separate theorems check the real machine's caller entry and return-slot restoration. [Checked permission-step correspondence](PermissionStep.lean)
+
+The single-call result accepts arbitrary word IDs, stored word answers and staged provider words. A refusal preserves the entire holder and leaves the ready slot vacant. Success moves that holder into the ready slot. When the caller resumes, refusal selects the same call site and success selects release.
+
+The task-protocol comparison uses the word encoding of a Boolean answer. For every observed finite sequence of these calls, each next visit receives the previous visit's returned slots and reference memory. Every visit offers the original ID. Projecting the recorded refusals to task waits and a grant to permission gives the same final holder state. There are such executions for any finite number of refusals, with or without a final grant. The provider still determines whether an external grant occurred and which endpoint it represents.
+
 Run from `core/` after building the pinned Lean project. The Rust witness uses the standard library on Unix.
 
 ```sh
-lake env lean design/protocol-obligations/pending-close/PendingClose.lean
+proof_dir=$(mktemp -d)
+proof_src="$PWD/design/protocol-obligations/pending-close"
+lake env lean -R "$proof_src" -o "$proof_dir/PendingClose.olean" "$proof_src/PendingClose.lean"
+lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" lean -R "$2" "$2/PermissionStep.lean"' _ "$proof_dir" "$proof_src"
 rustc --edition=2024 -O design/protocol-obligations/pending-close/socket_future.rs -o /tmp/vive-pending-close
 /tmp/vive-pending-close
 python3 design/protocol-obligations/pending-close/check_native.py --out /tmp/vive-native-close
@@ -52,4 +63,4 @@ python3 design/protocol-obligations/pending-close/check_native.py --out /tmp/viv
 
 The model relies on the adapter recording an observable send before cancellation can take custody. It also assumes the provider implements the declared outcomes and grants permission for the specific holder. A refused native permission call has no external effect and leaves the holder waiting. A provider that can lose the ticket during submission or perform externally visible work during another unresolved poll must expose that state in its protocol.
 
-The Lean result covers one ticket in the modeled task machine. The native experiment checks selected schedules, including two independent endpoints. It uses a worker thread per active operation, synchronous test barriers inside Rust polling, explicit waking and a terminal datagram as a release marker. The link between source and model is an explicit phase mapping backed by those observations. A machine-checked refinement of the native adapter, production executor behavior, descriptor lifetime, process crashes, eventual replies and a real asynchronous Regolith binding require separate evidence.
+The scheduler theorem covers one ticket. The compiled-call proof covers authorization, including repeated refusal and caller-slot restoration. The native experiment checks selected schedules, including two independent endpoints. It uses a worker thread per active operation, synchronous test barriers inside Rust polling, explicit waking and a terminal datagram as a release marker. A full refinement of the C and Rust adapter, production executor behavior, descriptor lifetime, process crashes, eventual replies and a real asynchronous Regolith binding require separate evidence.
