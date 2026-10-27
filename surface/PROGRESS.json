@@ -276,32 +276,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
-    "base_commit": "fba216cff9b911b92feace684e8e7d550e83ed79",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/libraries/singletons/",
-      "paired S-LIBRARY-001 status"
+      "surface/tests/resources/owned/"
     ],
-    "step": "Singleton output reconstruction verified; document and publish before opaque-owner lowering",
+    "step": "Opaque-owner implementation and independent replay qualified; paired documentation handoff pending",
+    "source_freeze_commit": "e8a06d8",
+    "core_tools_built_from": "5210dd2",
     "verified_this_checkpoint": [
-      "176 inputs x2 strategies per compiler:352 reference and1056 native outcomes",
-      "9 frozen prototype refusals and3 provider/order controls",
-      "14 later reference and28 native privacy/Bool/Fault holdouts; ungranted foreign calls reject",
-      "Post-merge Clang matrix/holdouts passed on rebuilt d356e23 Core",
-      "83 unit groups;26 earlier propagation programs emit identical Core",
-      "Paired static checks;16 Chromium reader cases;192-page atlas"
+      "Both compilers:26 reference/78 native outcomes against unchanged13-case oracle",
+      "16 later reference/96 native observations;3 admitted semantic mutations and2 Core custody rejections",
+      "98 unit groups;48 previous Core emissions unchanged"
     ],
     "remaining": [
-      "Publish singleton implementation/evidence and paired clarification",
-      "Freeze resource acquisition/finalization source and negative ownership cases",
-      "Implement checked trap cleanup with explicit ordinary finalization"
-    ],
-    "resume_commands": [
-      "git status --short",
-      "cat surface/tests/libraries/singletons/README.md",
-      "cat surface/DECISIONS.md"
+      "Preserve incoming Core main and qualify affected paths",
+      "Complete paired resource syntax/status handoff",
+      "Publish small commits and continue Surface development"
     ],
     "continue_after_checkpoint": true
   },
@@ -654,5 +645,14 @@
     "evidence": "docs/spec/results/surface-singletons.json",
     "case_count": 12,
     "generated_cleanup": false
+  },
+  "opaque_owner": {
+    "status": "experimental-verified",
+    "implementation_commit": "c30373b",
+    "source_freeze_commit": "e8a06d8",
+    "evidence": "docs/spec/results/surface-owners.json",
+    "ordinary_finalization": "explicit",
+    "generated_cleanup": "modeled Surface traps only",
+    "scope": "one opaque synchronous owner; no Core Fault/native fault/cancellation cleanup"
   }
 }
