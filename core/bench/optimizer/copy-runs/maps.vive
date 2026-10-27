@@ -1,0 +1,42 @@
+import storage
+
+private proc unchanged in x:word ok = err =
+  return ok
+end
+
+private proc two_words in x:word arg:word ok = err =
+  return ok
+end
+
+private proc next_byte in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+private proc stops_at_11 in x:word ok = err =
+  eq x 11 -> refused done
+done:
+  return ok
+refused:
+  return err
+end
+
+map simple u8 u8 unchanged
+map reversed reverse u8 u8 unchanged
+map changing u8 u8 next_byte
+map stopping u8 u8 stops_at_11
+map swap u16be u16le unchanged
+private map captured_map u8 u8 two_words with word
+private map inplace_map inplace u8 unchanged
+
+proc captured in src:bytes dst:mutbytes out?:word ok = out err =
+  locals context:word
+  set context 19
+  call captured_map src dst context out ?
+  return ok
+end
+
+proc inplace in src:bytes dst:mutbytes out?:word ok = out err =
+  call inplace_map dst out ?
+  return ok
+end

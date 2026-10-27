@@ -1,0 +1,27 @@
+import Vive.Values.Run
+
+open Vive.Values
+
+private def word (text : String) : IO UInt64 := do
+  let some n := text.toNat? | throw (IO.userError text)
+  return n.toUInt64
+
+private def bytes (text : String) : IO ByteArray := do
+  if text == "-" then return ⟨#[]⟩
+  return ⟨← (text.splitOn ",").toArray.mapM fun b => do return (← word b).toUInt8⟩
+
+def main (args : List String) : IO Unit := do
+  let [source,cases] := args | throw (IO.userError "expected a source file and cases")
+  let p ← IO.ofExcept (check (← readProgram source))
+  let mut count := 0
+  for row in (← IO.FS.readFile cases).splitOn "\n" do
+    if row.isEmpty then continue
+    let [name,input,destination,out,after] := row.splitOn " " | throw (IO.userError row)
+    let src ← bytes input
+    let dst ← bytes destination
+    let expected ← if out == "-" then pure [] else do pure [← word out]
+    let (r,regions) ← IO.ofExcept (runHostObserved p name [.bytes src,.mutbytes dst])
+    unless r.fault.isNone && r.ok == !expected.isEmpty && r.outputs.map Prod.snd == expected &&
+        regions.map ByteArray.data == #[src.data,(← bytes after).data] do throw (IO.userError row)
+    count := count + 1
+  IO.println s!"Core matched {count} full result and byte-region frames"

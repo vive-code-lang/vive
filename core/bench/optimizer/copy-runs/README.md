@@ -1,0 +1,42 @@
+# Contiguous copies in ordinary checked programs
+
+The native compiler recognizes two ways to copy bytes. A checked loop can load and store a field, advance its cursor and finish the remaining bytes one at a time. A forward byte map can call a mapper whose checked entry returns its arguments unchanged. Both forms occur in existing programs. Neither needs a special procedure name or an unsafe source annotation.
+
+## Which bytes may change
+
+The loop recognizer follows the actual success and refusal edges, including direct jumps. It requires matching load and store layouts, a common cursor, distinct word slots for live values and ordinary returns. All nine field layouts qualify. For an input of length `n`, output capacity `m` and field width `w`, the original loop first attempts complete fields. If the output ends before the last complete input field, the loop commits exactly `m / w * w` bytes using integer division. Otherwise it commits `min(n,m)` bytes. The operation succeeds if and only if `n ≤ m`. For example, copying 10 bytes into a 7-byte destination with 4-byte fields writes the first four and refuses. Copying the same input into a 9-byte destination writes the first nine and refuses. The return word is published only on success.
+
+A map retains its original input and output capacity preflight. The matcher checks the element body, cursor updates, captures, mapper target and return. Only forward `u8` to `u8` identity maps qualify. The compiler copies the complete input at the verified loop header when the cursors are zero and the actual views meet its length and separation checks. An in-place identity map advances to the original result with zero data writes. Reversed maps, layout conversions, refusing mappers and mappers with observable effects continue through the scalar program.
+
+The generated fast path checks the complete views for overlap. Internal overlapping calls keep the scalar access order, including writes that affect subsequent reads. The public ABI retains its original alias checks. For 1–16 bytes the runtime uses fixed-width copies of the two ends. For longer runs it uses the platform's `memcpy`. Empty views perform no memory access. On x86-64, Clang inlines matched copy procedures and checked thin forwarding procedures. GCC chooses whether to inline.
+
+The Lean proofs cover how each field is loaded and stored, including all byte orders, exact prefix length and status, and the final byte memory for backed views with disjoint extents. The views may occupy disjoint slices of the same backing region. The matcher supplies an actual pair of checked instruction sites and a reference-machine read/store result for each recognized field. A separate result covers the identity mapper returning through its saved continuation. The proof boundary is the checked field and schedule. Complete execution through every control-flow and C ABI transition is exercised by the differential checks below. [Field semantics](../../../Vive/Values/CopyBytes.lean) · [Memory](../../../Vive/Values/CopyMemory.lean) · [Loop recognition](../../../Vive/Values/CopyRuns.lean) · [Map recognition](../../../Vive/Values/IdentityMap.lean)
+
+## Native performance
+
+The parent is `2165fc42a65a08314089f25193babc3aa90a4120`, which already removes redundant input bounds checks. The private helper comes from the actual PNG encoder and uses wide fields and a byte tail. Each toolchain uses the same C ABI, workloads, observable result and three linked entry placements. The controls implement the same partial-write refusal behavior. The C and C++ drivers use Clang 18.1.3 or GCC 13.3 at `-O3 -march=x86-64-v3`. The safe Rust control uses rustc 1.95.0 with the same ISA target. The 48 balanced groups per size and placement ran on CPU 94. Cells below are ranges of median ns/call across placements.
+
+| Shape | Toolchain | Scalar Vive | Optimized Vive | Rust | C++ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1–16 B | Clang | 6.72–6.92 | 5.90–6.19 | 7.46–7.49 | 7.09–7.15 |
+| 1–16 B | GCC | 5.92–6.50 | 5.66–5.83 | 7.48–7.61 | 8.07–9.02 |
+| 4,096–4,111 B | Clang | 368.84–371.45 | 35.57–35.59 | 36.61–36.64 | 35.48–35.78 |
+| 4,096–4,111 B | GCC | 224.71–365.81 | 41.12–41.22 | 44.06–44.35 | 41.87–42.04 |
+
+The optimized helper beat scalar Vive and Rust in all 24 size/placement cells by paired interquartile range. Against C++, nine favored Vive, five favored C++ and ten crossed one. The complete public PNG row improved in six of 12 Clang cells and six of 12 GCC cells. Three GCC cells regressed, including refused inputs. This is a row result. End-to-end PNG encoding time was not measured. The full experiment recorded 7,056 child processes, including 6,912 timed runs in 2,304 matched groups. [Cell medians](native-cells.tsv) · [Paired ratios](native-ratios.tsv) · [Native controls and harness](../remaining-bounds)
+
+Across eight cases, 18 counterbalanced pairs per case gave geometric means of 0.9997 for Vive emission, 1.0328 for downstream Clang and 1.0388 for downstream GCC wall time. GCC compilation of the private copy rose by 26.7%. The source, C output and compiler phases were timed independently. All compiler children ran on CPU 94. Other agents reported short static-inspection commands eligible for this CPU during the interval. Their actual residency is unknown. [Compiler cells](compiler-cells.tsv)
+
+## Applications
+
+The independently built FFmpeg audio FIFO uses an ordinary byte map. On the corrected application revision `b2d49672e94e50b778f1a06b6311d41170b6e8c0`, a 1,024-sample packed write/read exchange went from 2,807 ns to 107 ns and a planar exchange from 5,635 ns to 213 ns. Stock remained faster by factors of 1.09 and 1.12. In complete FFmpeg CLI runs the optimized/stock paired ratios were 1.000 [0.994, 1.018] for packed and 1.002 [0.992, 1.016] for planar. The scalar build took 42.22 ms in the packed case versus 50.68 ms for the optimized build. The final compiler regenerated every tested C file and GCC object, eight at the original FIFO revision and nine at the corrected revision. [Independent queue and CLI medians](fifo-cells.tsv)
+
+Eight of 526 successful exports changed against both the timed scalar parent and the integration parent. The integration parent also changes window guards in 20 exports relative to the timed build. All 40 timed Vive C files, objects and executables reproduced exactly with the integrated compiler. All 1,129 refusals kept their status and diagnostic. Changed exports include the PNG filter, encoder and file renderer, MP3 reservoir and preparation, timed-text packet output and RIFX PCM swap. The encoder matched independent scanlines and stock in 130 images, with 78 FATE encodes and nine refusals. The file decoder matched 143 pixel grids, 64 malformed cases and 39 supported FATE images. The WAVE suite passed 96 exact RF64 outputs, 24 stock/strict RF64 cases, 12 RIFX cases and two sparse tables over 4 GiB.
+
+For each of GCC and Clang, direct ABI checks compared the complete mutable buffers, result words and refusals on 59 subtitle frames, 3,024 reservoir cases and 237 demuxed Layer III frames from seven streams. The MP3 check derives the reservoir offset and requested history from each real frame header and side bits. It also compares 948 refused preparations per toolchain, including short side information, main-data output and history capacity. These are direct calls of the changed MP3 exports.
+
+## Reproduce
+
+From the Core directory, run `lake build`. Run `python3 bench/optimizer/copy-runs/check.py --work /tmp/vive-copy-reference` and repeat with `--cc clang-18` and `--cc gcc-13` using new work directories. Do the same with `maps.py`. Run `edges.py` with each compiler and a fresh work directory. The checked machine covers 3,444 direct-copy and 1,092 map cases. Each C toolchain checks three placements, 4,736 internal/public alias and refusal cases and 5,220 calls against protected page boundaries. The zero-length and short-field cases check the untouched bytes as well as the status and published words.
+
+The native timings use `bench/optimizer/remaining-bounds/measure.py` with its `build`, `qualify` and `time` phases, the parent named above, this compiler, and the same FFmpeg `png_encode.vive`. Select the `copy` and `row` suites and each C compiler. The harness records the actual linked addresses, invocation order, result digest, affinity and clocks. [Harness](../remaining-bounds/measure.py)
