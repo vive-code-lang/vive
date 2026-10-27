@@ -250,6 +250,7 @@ private partial def load (path : System.FilePath) (input : SourceInput)
   let source ← readAt path site (IO.FS.readFile path)
   let mut input := { input with texts := (path.toString, source) :: input.texts }
   for (line, number) in (source.splitOn "\n").zipIdx 1 do
+    if (line.toSubstring.trimLeft.dropPrefix? "import".toSubstring).isNone then continue
     if let ["import", dep] := tokens line then
       if dep == "storage" then input := { input with usesStorage := true }
       else if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
