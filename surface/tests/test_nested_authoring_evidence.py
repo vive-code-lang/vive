@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'surface/authoring/resources/nested'))
-from evidence import validate
+from evidence import validate, validate_inferred
 
 
 class NestedAuthoringEvidence(unittest.TestCase):
@@ -29,6 +29,13 @@ class NestedAuthoringEvidence(unittest.TestCase):
                 elif change=='source':run['source_state_start']['commit']='0'*40
                 else:edited['initial_incomplete_runs']['clang']['status']='passed'
                 with self.assertRaises(AssertionError):validate(edited)
+
+    def test_inference_keeps_both_emitters_and_the_three_causes(self):
+        evidence=json.loads((ROOT/'docs/spec/results/surface-nested-inferred.json').read_text())
+        validate_inferred(evidence)
+        edited=copy.deepcopy(evidence)
+        edited['runs']['clang']['native']['shared-O2'][0]['observed']['words'][0]=7
+        with self.assertRaises(AssertionError):validate_inferred(edited)
 
 
 if __name__=='__main__':unittest.main()

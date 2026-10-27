@@ -46,3 +46,14 @@ def validate(evidence):
         assert all(rows == expected for rows in run['native'].values())
         assert 'wrong-owner-check' in run['error'] and "unknown library 'storage'" in run['error']
         assert run['controls'] == []
+
+
+def validate_inferred(evidence):
+    assert evidence['status'] == 'passed' and set(evidence['runs']) == {'clang','gcc'}
+    cases = json.loads((ROOT / 'surface/tests/resources/nested/cases.json').read_text())['cases']
+    refusals = json.loads((ROOT / 'surface/tests/resources/nested/rejections.json').read_text())['cases']
+    for run in evidence['runs'].values():
+        check_nested_run(run, cases, refusals, evidence['freeze_commit'])
+        assert run['source_variant'] == 'authoring-inferred'
+        assert run['git_base'] == evidence['execution_source']
+        assert run['core_tools_built_from'] == evidence['core_tools_built_from']
