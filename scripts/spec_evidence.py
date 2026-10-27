@@ -143,3 +143,42 @@ def check_retained_evidence(evidence, cases, rejections, guard_cases=None):
         for run in runs.values():
             assert run['client'] == 'retained' and run['postimplementation_variant']
             check_transition_run(run, guard_cases, [], 'retained-guard')
+
+
+def check_owner_helper_evidence(evidence, cases, rejections):
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    assert evidence['case_count'] == len(cases)
+    assert evidence['reference_per_compiler_per_source'] == len(cases)*2
+    assert evidence['native_per_compiler_per_source'] == len(cases)*6
+    def check_run(run, later):
+        variant = ('later-private-owner-helper-propagation' if later
+                   else 'private-retained-owner-helpers')
+        assert run['source_variant'] == variant
+        check_owned_run(run, cases)
+        if later:
+            assert run['postimplementation_variant']
+        else:
+            rows = [r for r in run['rejections'] if isinstance(r, dict)]
+            expected = {case['id']: case['diagnostic'] for case in rejections}
+            selected = indexed([r for r in rows if r['id'] in expected],
+                               lambda row: row['id'], expected)
+            for name, row in selected.items():
+                assert row['diagnostic']['code'] == expected[name]
+
+    for compiler in ('clang', 'gcc'):
+        for prefix in ('owner-helpers-', 'owner-helper-later-'):
+            run = evidence['runs'][prefix+compiler]
+            check_run(run, prefix == 'owner-helper-later-')
+        control = evidence['runs']['owner-helper-controls-'+compiler]
+        assert control['status'] == 'passed'
+        assert control['lost_owner_rejected'] and control['swallowed_trap_admitted']
+        original = next(c['expected'] for c in cases if c['id'] == control['detected_against_case'])
+        observed = control['observed']
+        assert observed != original and observed['status'] == 'returned'
+        assert observed['finalizations'] == 1 and observed['live'] == 0
+        assert observed['events'] == original['events']
+    if 'post_merge_replay' in evidence:
+        runs = evidence['post_merge_replay']['runs']
+        assert set(runs) == {'base-clang', 'base-gcc', 'later-clang', 'later-gcc'}
+        for name, run in runs.items():
+            check_run(run, name.startswith('later-'))

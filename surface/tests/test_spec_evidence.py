@@ -7,7 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
-from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence
+from spec_evidence import (check_parameter_evidence, check_transition_evidence,
+                           check_retained_evidence, check_owner_helper_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -128,6 +129,40 @@ class RetainedEvidence(unittest.TestCase):
                 elif mode=='lost-abort':run['native']['shared-O2'][-4]['observed']['events'].pop()
                 else:run['native']['inline-sanitized'][-4]['observed']['status']='returned'
                 with self.assertRaises(AssertionError):check_retained_evidence(changed,cases,refusals,guards)
+
+
+class OwnerHelperEvidence(unittest.TestCase):
+    def test_helper_identity_custody_and_trap_evidence_cannot_be_relabelled(self):
+        evidence = json.loads((ROOT/'docs/spec/results/surface-owner-helpers.json').read_text())
+        base = ROOT/'surface/tests/resources'
+        cases = json.loads((base/'exit-policy.json').read_text())['cases']
+        refusals = json.loads((base/'helpers/rejections.json').read_text())['cases']
+        check_owner_helper_evidence(evidence, cases, refusals)
+        for mode in ('wrong-input', 'missing-case', 'lost-close', 'duplicate-refusal',
+                     'unrun-later', 'undetected-trap', 'post-merge-variant'):
+            with self.subTest(mode=mode):
+                changed = copy.deepcopy(evidence)
+                run = changed['runs']['owner-helpers-clang']
+                if mode == 'wrong-input': run['reference'][0]['observed']['inputs'][0] += 1
+                elif mode == 'missing-case': run['reference'].pop()
+                elif mode == 'lost-close': run['native']['shared-O2'][0]['observed']['finalizations'] = 0
+                elif mode == 'duplicate-refusal':
+                    row = next(r for r in run['rejections']
+                               if isinstance(r, dict) and r['id'] == refusals[0]['id'])
+                    run['rejections'].append(copy.deepcopy(row))
+                elif mode == 'unrun-later':
+                    changed['runs']['owner-helper-later-gcc']['postimplementation_variant'] = False
+                elif mode == 'undetected-trap':
+                    changed['runs']['owner-helper-controls-clang']['swallowed_trap_admitted'] = False
+                else:
+                    if 'post_merge_replay' not in changed:
+                        changed['post_merge_replay'] = {'runs': {
+                            phase+'-'+cc: copy.deepcopy(changed['runs'][prefix+cc])
+                            for phase, prefix in [('base', 'owner-helpers-'), ('later', 'owner-helper-later-')]
+                            for cc in ('clang', 'gcc')}}
+                    changed['post_merge_replay']['runs']['later-gcc']['source_variant'] = 'base'
+                with self.assertRaises(AssertionError):
+                    check_owner_helper_evidence(changed, cases, refusals)
 
 
 if __name__ == '__main__': unittest.main()
