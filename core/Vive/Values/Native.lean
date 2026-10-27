@@ -534,7 +534,7 @@ private def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback
     "uint64_t j = 0;", "for (; j < full; j += 8) {", "#pragma GCC unroll 1", "for (unsigned lane = 0; lane < 8; ++lane) {",
     index ++ " = first + (j + lane) * " ++ stride ++ ";", operations, "}", "}", "for (; j < trips; ++j) {",
     index ++ " = first + j * " ++ stride ++ ";", operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
-    go loop.finish, "}", "}", "#endif", label loop.header ++ "_scalar: " ++ fallback]
+    go loop.finish, "}", "}", label loop.header ++ "_scalar:", "#endif", fallback]
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
@@ -558,7 +558,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
-      | .jump pc => pure <| if e.strips.any (fun l => l.finish-1 == i) then "goto " ++ label pc ++ "_scalar;" else go pc
+      | .jump pc =>
+        if e.strips.any (fun l => l.finish-1 == i) then
+          pure ("\n#if " ++ gccX86Speed ++ "\ngoto " ++ label pc ++ "_scalar;\n#else\n" ++ go pc ++ "\n#endif")
+        else pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match identity with
