@@ -20,7 +20,7 @@ copyable scalar limit; nested outcomes, resources, generics and records remain
 excluded. Public outcome inputs remain unsupported. Private typed/inferred
 copyable outcome inputs retain the existing monomorphic rules.
 
-Both root variants run the [72 literal cases](cases.json) under both call
+Both root variants run the [80 literal cases](cases.json) under both call
 strategies, Core admission, Reference and native O0/O2/ASan+UBSan with Clang/GCC.
 Cases cover direct/diamond calls, typed locals, value copies/reassignment, all
 alternatives, two/three payloads, private outcome inference, matching and explicit
@@ -28,7 +28,7 @@ Result conversion. The entry with the misleading scalar Value helper must agree
 with the clean entry. Declared tags and inactive zero words retain the existing
 named-outcome ABI; traps preserve every caller output sentinel.
 
-The [twelve refusal witnesses](rejections.json) fix visibility, nominal mismatch,
+The [thirteen refusal witnesses](rejections.json) fix visibility, nominal mismatch,
 public input, nested payload, ambiguity, incomplete matching, constructor inference
 and missing lexical helper boundaries before implementation. Retain at least one
 admitted payload-order mutation as a behavior-sensitive negative control.
@@ -40,3 +40,7 @@ Selected APIs include only the selected closed contract. Body-only edits retain
 fingerprints; reordering alternatives changes their ABI/fingerprint. Core uses
 its existing word slots/calls/guards/export transport. No Core operation, foreign
 grant, runtime sum object, resource connector or native proof is introduced.
+
+The preimplementation follow-up also freezes an explicitly qualified public scalar
+`Value` helper. It remains a function inside a payload and cannot become a tag
+when used directly as an outcome return.

@@ -13,7 +13,8 @@
     "other": 3,
     "audit": 4,
     "inferred": 3,
-    "to_result": 2
+    "to_result": 2,
+    "qualified": 3
   },
   "cases": [
     {
@@ -997,6 +998,118 @@
     {
       "id": "to_result-18446744073709551615",
       "entry": "to_result",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified-0",
+      "entry": "qualified",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-1",
+      "entry": "qualified",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-2",
+      "entry": "qualified",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-3",
+      "entry": "qualified",
+      "inputs": [
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-6",
+      "entry": "qualified",
+      "inputs": [
+        6
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          6,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-7",
+      "entry": "qualified",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7,
+          0
+        ]
+      }
+    },
+    {
+      "id": "qualified-8",
+      "entry": "qualified",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap",
+        "words": []
+      }
+    },
+    {
+      "id": "qualified-18446744073709551615",
+      "entry": "qualified",
       "inputs": [
         18446744073709551615
       ],

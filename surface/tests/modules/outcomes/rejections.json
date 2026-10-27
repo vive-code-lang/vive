@@ -87,6 +87,12 @@
       },
       "diagnostic": "S_NAME",
       "origin": "bad.vive"
+    },
+    {
+      "id": "qualified-scalar-is-not-tag",
+      "source": "module client; import outcomes as a; import other as c; pub run(n:a.N)->c.Report{return c.Value(c.N(n));}",
+      "diagnostic": "S_RESULT",
+      "origin": "entry.vive"
     }
   ]
 }

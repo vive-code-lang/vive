@@ -3,3 +3,4 @@ pub domain N = 0..7;
 pub domain Code = 0..1;
 pub sum Report { Value(N), Fault(Code), Pair(Code,Code), Empty }
 pub make(n:N) -> Report { return Value(n); }
+pub Value(n:N) -> N { return n; }
