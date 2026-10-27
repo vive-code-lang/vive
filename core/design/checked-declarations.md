@@ -27,6 +27,8 @@ A frontend that selects cleanup on refusal must keep the owner in the last row. 
 
 The importing client sees the nominal resource `Cursor` and cannot see or construct its stored handle. Private helpers stay in their defining module. A same-name local procedure takes precedence over an imported public one. Nominals expose their type parameters, resource/host-owned classification, whether the caller may pack or unpack them, and fields that the caller may read through a reference. A declared `read` field can be visible across a private representation.
 
+`resource` records how the nominal type was declared. An ordinary record with `resource: false` can contain a live cursor and still require explicit cleanup. The query omits inferred generic disposal requirements and fault effects. Choose the library's finalizer explicitly and submit the complete lowered client to Core for admission. Executing a foreign leaf still requires its declaring module's host grant.
+
 The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
 
 ```sh
