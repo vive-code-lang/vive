@@ -1,7 +1,9 @@
 # Forwarding declaration holdouts
 
-These proposed declarations are **unimplemented**. The literal behavior and
-refusals are frozen before compiler work. `explicit.vive` is the existing-language
+These declarations are **implemented for Surface checking; native qualification
+is pending**. The literal behavior and refusals were frozen before compiler work
+at `c3152cf0`, with the missing-member diagnostic corrected at `61b4fed4`.
+`explicit.vive` is the existing-language
 control; `bindings.vive` and `bridge.vive` use the candidate form. The separate
 192-case policy corpus remains unchanged.
 
@@ -23,3 +25,13 @@ O0/O2/ASan+UBSan under Clang and GCC, all literal rows, located source refusals 
 an admitted mutation that changes a bound literal. Candidate resource/provider
 graphs remain unsupported. Existing resource modules and ordinary explicit
 signatures retain their separate qualified behavior.
+
+`surface/tests/test_forwarders.py` checks the authored APIs, located refusals,
+source maps, dependency changes, declaration context and editor refusal. The
+linker caps synthesized formal/argument positions at 8,192 across the complete
+graph before building forwarding bodies, including unused declarations.
+Only direct imported public targets are supported; target parameter order and
+contracts determine the resulting signature. Named bindings accept integer and
+Bool literals, checked against the selected nominal domain. No closure, dynamic
+capture or new Core operation is generated. Paired reference promotion follows
+the pending full-flow qualification; this experiment is not a syntax freeze.

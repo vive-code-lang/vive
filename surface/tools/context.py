@@ -88,8 +88,18 @@ def describe(checked, entry, expand=(), dependencies=False):
         if fn.body is None:
             record['body'] = 'Core binding'
         elif name in bodies:
-            start, end = body_span(source, fn.token.text)
-            record['body'] = source[start:end]
+            if fn.forwarding is not None:
+                declaration = fn.forwarding
+                lines = [0, *[i+1 for i,char in enumerate(source) if char == '\n']]
+                start = lines[declaration.start.line-1] + declaration.start.column-1
+                end = lines[declaration.end.line-1] + declaration.end.column
+                record['body'] = 'static forwarding declaration'
+                record['declaration'] = source[start:end]
+                record['bound_literals'] = [[formal.text,value.value]
+                                            for formal,value in declaration.bindings]
+            else:
+                start, end = body_span(source, fn.token.text)
+                record['body'] = source[start:end]
             record['calls'] = sorted(checked.calls[name])
         else:
             record['body'] = 'omitted; use --expand ' + name

@@ -155,17 +155,26 @@ class SumType(OutcomeType):
 
 
 @dataclass
+class Forwarding:
+    target: Token
+    bindings: list
+    start: Token
+    end: Token
+
+
+@dataclass
 class Function:
     name: str
     token: Token
     public: bool
     params: list
-    result: str | OutcomeType
+    result: str | OutcomeType | None
     body: list | None
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
     modes: dict = field(default_factory=dict)
     annotations: dict = field(default_factory=dict)
+    forwarding: Forwarding | None = None
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -261,6 +270,7 @@ class Parser:
         while self.token.text != '<eof>':
             if self.allow_imports and self.token.text == 'import':
                 fail('S_IMPORT', 'imports must precede declarations', self.token)
+            start = self.token
             public = self.accept('pub')
             if self.accept('domain'):
                 name = self.name(); self.take('=')
@@ -311,30 +321,33 @@ class Parser:
                 name = self.name()
                 if self.token.text == '[':
                     fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
-                self.take('(')
-                params, modes, annotations = [], {}, {}
-                if self.token.text != ')':
-                    while True:
-                        mode = self.take().text if self.token.text in ('view', 'edit', 'take') else None
-                        param = self.name()
-                        if mode: modes[param.text] = mode
-                        kind = None
-                        if self.accept(':'):
-                            kind = self.token
-                            annotations[param.text] = self.type_name()
-                        if public and kind is None:
-                            fail('S_SIGNATURE', 'public parameters require explicit contracts', param)
-                        params.append((param, kind))
-                        if not self.accept(','):
-                            break
-                self.take(')')
-                if self.token.text != '->':
-                    fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
-                self.take('->'); result = self.type_name()
-                body = None if self.accept(';') else self.block()
-                obj = Function(name.text, name, public, params, result, body)
-                obj.modes = modes
-                obj.annotations = annotations
+                if self.accept('='):
+                    obj = self.forwarding(start, name, public)
+                else:
+                    self.take('(')
+                    params, modes, annotations = [], {}, {}
+                    if self.token.text != ')':
+                        while True:
+                            mode = self.take().text if self.token.text in ('view', 'edit', 'take') else None
+                            param = self.name()
+                            if mode: modes[param.text] = mode
+                            kind = None
+                            if self.accept(':'):
+                                kind = self.token
+                                annotations[param.text] = self.type_name()
+                            if public and kind is None:
+                                fail('S_SIGNATURE', 'public parameters require explicit contracts', param)
+                            params.append((param, kind))
+                            if not self.accept(','):
+                                break
+                    self.take(')')
+                    if self.token.text != '->':
+                        fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
+                    self.take('->'); result = self.type_name()
+                    body = None if self.accept(';') else self.block()
+                    obj = Function(name.text, name, public, params, result, body)
+                    obj.modes = modes
+                    obj.annotations = annotations
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -345,6 +358,29 @@ class Parser:
         if not functions and not self.allow_imports:
             fail('S_ENTRY', 'module has no function', self.token)
         return module, domains, functions
+
+    def forwarding(self, start, name, public):
+        if not self.allow_imports:
+            fail('S_FORWARD', 'forwarding declarations require the module loader', name)
+        target = self.reference()
+        if '.' not in target.text:
+            fail('S_FORWARD', 'forwarding requires a direct imported public function', target)
+        self.take('('); bindings, names = [], set()
+        if self.token.text != ')':
+            while True:
+                formal = self.name(); self.take(':')
+                if formal.text in names:
+                    fail('S_DUPLICATE', 'duplicate forwarding binding', formal)
+                names.add(formal.text)
+                value = self.expression()
+                if value.kind not in ('int', 'bool'):
+                    fail('S_FORWARD', 'forwarding bindings require scalar literals', value.token)
+                bindings.append((formal, value))
+                if not self.accept(','):
+                    break
+        self.take(')'); end = self.take(';')
+        return Function(name.text, name, public, [], None, None,
+                        forwarding=Forwarding(target, bindings, start, end))
 
     def block(self):
         self.depth += 1

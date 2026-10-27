@@ -7,6 +7,7 @@ from .frontend import Checked, Node, OutcomeType, Parser, ResultType, SumType, T
 MAX_MODULES = 32
 MAX_DEPTH = 16
 MAX_BYTES = 256 * 1024
+MAX_FORWARD_WORK = 8192
 
 
 class ModuleLibrary:
@@ -129,6 +130,9 @@ class Graph:
         if depth(entry) > MAX_DEPTH:
             fail('S_LIMIT', 'module graph depth budget exceeded', entry.parser.token)
         if not entry.parser.imports:
+            for fn in entry.functions.values():
+                if fn.forwarding is not None:
+                    fail('S_FORWARD', 'forwarding requires an imported public function', fn.token)
             checked = Checked(entry.text, library=library)
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
@@ -152,10 +156,16 @@ class Graph:
         domains, functions, origins, visibility, visible = {}, {}, {}, {}, set()
         sums, sum_tokens = {}, {}
         resources, core_resources, bindings = {}, {}, {}
+        forwarding = [fn for module in self.modules.values() for fn in module.functions.values()
+                      if fn.forwarding is not None]
+        if forwarding and (library is not None or any(module.parser.resources or any(
+                fn.body is None and fn.forwarding is None for fn in module.functions.values())
+                for module in self.modules.values())):
+            fail('S_UNSUPPORTED', 'forwarding declarations currently require a pure module graph', forwarding[0].token)
         constructors = {'Ok', 'Err'}
         for module in self.modules.values():
             if library is None and (module.parser.resources or any(
-                    fn.body is None for fn in module.functions.values())):
+                    fn.body is None and fn.forwarding is None for fn in module.functions.values())):
                 fail('S_LIBRARY', 'resource modules require an explicit checked Core library',
                      next(iter(module.parser.declaration_tokens.values())))
             for name in module.parser.resources:
@@ -258,9 +268,17 @@ class Graph:
                 if value.kind == 'match':
                     walk(module, value.value)
 
+        pending = {}
         for module in self.modules.values():
             for name, fn in module.functions.items():
                 public = name in module.parser.public
+                canonical = member(module, name, fn.token, 'function')
+                origins[canonical] = module.path.relative_to(self.root).as_posix()
+                visibility[canonical] = public
+                if fn.forwarding is not None:
+                    fn.name, fn.public = canonical, public and module is entry
+                    pending[canonical] = module, fn
+                    continue
                 if public and fn.body is None:
                     fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
                 fn.result = kind(module, fn.result, fn.token)
@@ -285,8 +303,50 @@ class Graph:
                     bindings[fn.name] = name
                 fn.public = public and module is entry
                 functions[fn.name] = fn
-                origins[fn.name] = module.path.relative_to(self.root).as_posix()
-                visibility[fn.name] = public
+
+        active, work = set(), 0
+
+        def resolve(name):
+            nonlocal work
+            if name in functions:
+                return functions[name]
+            module, fn = pending[name]
+            if name in active:
+                fail('S_FORWARD', 'cyclic forwarding declarations are unsupported', fn.token)
+            active.add(name)
+            declaration = fn.forwarding
+            target_name = member(module, declaration.target.text, declaration.target, 'function')
+            target = resolve(target_name)
+            bound = {formal.text:value for formal,value in declaration.bindings}
+            names = {formal.text for formal,_ in target.params}
+            for formal,_ in declaration.bindings:
+                if formal.text not in names:
+                    fail('S_FORWARD', 'unknown forwarding formal', formal)
+            work += 2 * len(target.params) - len(bound)
+            if work > MAX_FORWARD_WORK:
+                fail('S_LIMIT', 'forwarding elaboration budget exceeded', fn.token)
+            fn.result = target.result
+            outcome = sums.get(fn.result, fn.result)
+            if isinstance(outcome, OutcomeType) and outcome.payloads(fn.token.text) is not None:
+                fail('S_DUPLICATE', 'function name also names its result alternative', fn.token)
+            args = []
+            for formal,_ in target.params:
+                if formal.text in bound:
+                    args.append(bound[formal.text])
+                else:
+                    token = replace(fn.token, text=formal.text)
+                    kind = target.annotations[formal.text]
+                    fn.params.append((token, replace(token, text=str(kind))))
+                    fn.annotations[formal.text] = kind
+                    args.append(Node('name', token, value=formal.text))
+            fn.body = [Node('return', fn.token, children=[
+                Node('call', declaration.target, value=target_name, children=args)])]
+            functions[name] = fn
+            active.remove(name)
+            return fn
+
+        for name in pending:
+            resolve(name)
         parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens)
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
         checked = Checked(entry.text, parsed=parsed, library=provider)
