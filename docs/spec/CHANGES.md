@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.15 - contract revision 14
+
+Surface scalar-0 implements closed nominal named outcomes whose alternatives carry zero to two scalar payloads. S-OUTCOME-001 through S-OUTCOME-004 specify contextual construction, exact-contract forwarding, independent copies, whole-value assignment, exhaustive arm-local snapshots and declaration-order tag/payload transport with zero inactive words. A wholly nullary sum publishes only its tag. A trap publishes no output, including failure while evaluating a second payload. Selected API summaries include the ordered named result and payload domains; alternative order affects the development fingerprint.
+
+A helper sharing an alternative name of its own outcome result now rejects with `S_DUPLICATE`; rename that helper. This breaking correction also applies to previously accepted `Ok`/`Err` Result helpers and prevents binding annotations from changing call-versus-constructor meaning. Scalar helper/domain spellings remain contextual. Other scalar/Result syntax and ABI remain unchanged. Existing candidate sum/pattern grammar already expresses this subset.
+
+The [retained evidence](results/surface-structured.json) separates the 624-input preimplementation oracle, both call strategies and native compilers, later nine-input holdouts, original regressions and merged-Core replay. Their actual Git bases remain unchanged; equality of 122 retained Core outputs after the declaration-only fix is not a fresh native replay. This edition adds no Core instruction or source review, so the Core pin remains `65f3d55f91a0a756ce27dea7a0ec57a146ee953c` with 118 sources. Pure error-value composition establishes no resource finalization; outcome parameters, nested/resource payloads, records and generated cleanup remain pending.
+
 ## 0.1-draft.14 - contract revision 13
 
 Core typed-storage calls admit writable sibling windows when one is a prefix and the other begins at the same resolved cut, alongside the existing disjoint literal and empty cases. Independent dynamic positions are not inferred disjoint. All parent bounds must hold before callee effects; the common preflight/callee refusal rule, descriptor restoration and visible-write behavior remain. VC-005 records this additive admission and the valid-parent/readable-expression premises of its separate loan and retained-guard results. The maintained split source checks four typed procedures; dedicated reference/native/media evidence remains attributed to its original qualified sources.

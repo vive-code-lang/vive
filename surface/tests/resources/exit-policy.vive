@@ -1,0 +1,66 @@
+import exit-policy-foreign.vive
+
+# Hand-authored client; the provider alone can unpack the resource.
+# flow: 0 early value, 1 early error, 2 guard before open,
+#       3 guard after open, 4 read then guard.
+# Private err models a Surface trap, not a native machine fault.
+proc exit_policy in flow:word value:word tag?:word primary?:word secondary?:word ok flow value tag primary secondary err flow value
+  locals resource:ExitResource operation:word cleanup:word
+  eq flow 2 -> guard_before acquire
+guard_before:
+  le value 3 -> acquire trap
+acquire:
+  call open_resource resource operation -> acquired open_error
+acquired:
+  eq flow 0 -> early_value choose_error
+choose_error:
+  eq flow 1 -> early_error choose_guard
+choose_guard:
+  eq flow 3 -> guard_after read
+read:
+  drop operation
+  call read_resource resource operation -> guard_read work_error
+guard_read:
+  le operation 3 -> work_value cleanup_trap
+guard_after:
+  le value 3 -> early_value cleanup_trap
+early_value:
+  set operation value
+  jump work_value
+early_error:
+  set operation value
+  jump work_error
+work_value:
+  call finish_resource resource cleanup -> success cleanup_error
+work_error:
+  call finish_resource resource cleanup -> operation_error both_errors
+cleanup_trap:
+  call finish_resource resource cleanup -> trap trap
+success:
+  set tag 0
+  set primary operation
+  set secondary 0
+  return ok
+operation_error:
+  set tag 1
+  set primary operation
+  set secondary 0
+  return ok
+cleanup_error:
+  set tag 2
+  set primary cleanup
+  set secondary 0
+  return ok
+both_errors:
+  set tag 3
+  set primary operation
+  set secondary cleanup
+  return ok
+open_error:
+  set tag 4
+  set primary operation
+  set secondary 0
+  return ok
+trap:
+  return err
+end
