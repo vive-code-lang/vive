@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.28 / contract 27<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a2ceedc336ef5568cceb0e3474bc7e394042ac3b">a2ceedc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.29 / contract 28<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a2ceedc336ef5568cceb0e3474bc7e394042ac3b">a2ceedc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -279,7 +279,7 @@ They establish neither general native correctness nor the token-efficiency gate.
 <strong>S-OWNER-001 - Experimental opaque synchronous owners.</strong> The callable
 <code>--core-library</code> profile admits a private declaration
 <code>resource Handle using finish;</code>. <code>Handle</code> MUST resolve to an opaque nongeneric
-ordinary Core nominal with no shared-view anchor. Host-owned types, generic
+ordinary Core nominal with no shared-view anchor or paired roots. Host-owned types, generic
 families, exposed representations and borrowed owners reject. The declaration
 selects <code>finish</code> explicitly; neither the nominal resource flag nor matching exit
 masks select a finalizer automatically.</p>
@@ -309,9 +309,9 @@ Surface function, or survive an ordinary caller return or <code>?</code> propaga
 S-OWNER-004 separately permits private retained-owner helpers. A consuming call may
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
-loop, second simultaneous owners and helper calls hiding a second acquisition
-remain unsupported. A new
-owner may be acquired after the preceding owner has been consumed.</p>
+loop and helper calls hiding an acquisition while a caller owner is live remain
+unsupported. S-OWNER-006 admits two simultaneous owners with nested consumption.
+A new owner may also be acquired after the preceding owner has been consumed.</p>
 <p>While an owner is live, modeled Surface arithmetic/domain traps and the error
 continuation of a checked shared Surface helper invoke its selected finalizer
 exactly once. Both ordinary finalizer outcomes then continue the trap without
@@ -345,7 +345,7 @@ requirements. Checked Core metadata MUST identify one live input consumed on
 both exits and one previously vacant output live on both exits. The returned
 output is the same physical formal and nominal type on both paths. Its type may
 differ from the consumed input's type. Retained-input refusal, different output
-owners on different exits, multiple owners and borrowed/anchored dependencies
+owners on different exits, multiple returned owners and borrowed/anchored dependencies
 remain unsupported. Metadata establishes occupancy, not a provider's physical
 identity, effect or fault-freedom promise.</p>
 <p>The call MUST be the direct scrutinee of an exhaustive match. Each arm MUST bind
@@ -382,7 +382,8 @@ open_cursor(take txn:Transaction) -&gt; Opened;
 </code></pre>
 <p><code>take</code> ends the old <strong>Surface binding</strong> on both paths. Success binds the new output
 slot; refusal binds a fresh arm name to the retained input slot. There is no
-resource copy and no second live owner. The old name MUST NOT remain usable on
+resource copy and no additional owner created by the transition. The old name
+MUST NOT remain usable on
 either path. Each arm has exactly one owner and at most one scalar payload;
 both nominals retain S-OWNER-001's opacity, nongeneric and unanchored conditions.
 The selected owner MUST be consumed before leaving the arm. This profile does
@@ -447,9 +448,9 @@ outside this synchronous modeled-trap guarantee. Public word ABI and Core
 instruction semantics are unchanged.</p>
 <p><a id="s-owner-005"></a>
 <strong>S-OWNER-005 - Loop continuations preserve entry custody.</strong> A <code>while</code> loop may
-execute with the profile's one available owner. Evaluating its condition, reaching
-its back edge, taking <code>break</code> and taking <code>continue</code> MUST preserve the same owner
-bindings that were available at loop entry. Short-circuit alternatives must also
+execute with the profile's available owners. Evaluating its condition, reaching
+its back edge, taking <code>break</code> and taking <code>continue</code> MUST preserve the same ordered
+owner bindings that were available at loop entry. Short-circuit alternatives must also
 agree. Consuming, replacing or abandoning that owner on a continuing edge MUST
 be rejected; an empty or zero-iteration loop is permitted. Direct acquisition or
 an owner transition within the loop body remains unsupported.</p>
@@ -473,6 +474,40 @@ and C compilers, including a deliberately wrong result with correct cleanup.
 The unchanged historical <code>owner-loop</code> unsupported fixture (<code>while false {}</code> before
 explicit close) is now admitted; its original refusal reports remain historical.
 All other original owner refusals are preserved.</p>
+<p><a id="s-owner-006"></a>
+<strong>S-OWNER-006 - Two nested synchronous owners.</strong> At most two opaque, unanchored
+owners may be live together. The source checker tracks their bindings in
+acquisition order. A consuming <code>take</code> call or immediate owner transition MUST
+select the innermost live owner. Retained <code>edit</code> calls may select either owner,
+including through a private S-OWNER-004 helper. A transition replaces its selected
+obligation; it does not permit outer-first consumption or two returned owners.</p>
+<p>Continuing branches, short-circuit alternatives and loop edges MUST agree on
+ordered custody. A third owner, acquisition/transition inside a loop, or a helper
+that acquires while its caller retains an owner remains unsupported. Private
+retained helpers still take at most one owner. An owner cannot escape its
+acquisition/transition arm. A terminal path that consumes owners does not change
+another path's live obligations.</p>
+<p>Ordinary finalization remains explicit, inner before outer. A refused second
+acquisition creates no second owner and leaves the first responsibility live.
+Source code chooses how to preserve operation, acquisition and finalization
+causes; zero is not absence. S-OUTCOME-001 can retain three independent scalar
+causes without conflating that value representation with resource custody.</p>
+<p>A modeled Surface trap invokes the selected handlers for the remaining live
+owners, inner before outer, once each. Both ordinary handler outcomes continue
+the trap; discarded cleanup payloads are not guarded again. Consumption takes
+effect before returned-payload guards, so already-consumed owners are not
+finalized twice. After a branch join, cleanup follows the continuing live state,
+not the lexical nesting that existed before consumption. All public output
+words remain unpublished on a trap.</p>
+<p>This rule adds neither an implicit ordinary cleanup policy nor a runtime owner
+registry. It does not infer independence of borrowed/paired dependencies, handle
+cancellation, promise continuation after an arbitrary Core/native/provider fault,
+or establish remote completion. Same-nominal handles still have distinct
+identities; type and finalization count alone are insufficient behavior oracles.
+The <a href="../tests/resources/nested/README.md">frozen two-file corpus and later join holdouts</a>
+check exact outcomes, identity, events and custody through Core/reference/native
+execution. <a href="../../docs/spec/results/surface-nested-owners.json">Retained evidence</a>
+keeps failed harness attempts and successful rebuilt-Core runs distinct.</p>
 </section><section class="chapter"><h2 id="access-dependencies-and-validity">Access, dependencies and validity</h2>
 <p><a id="vc-005"></a></p>
 <h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>
@@ -503,7 +538,7 @@ All other original owner refusals are preserved.</p>
 <p>Core's ordinary libraries also provide borrowed vector/deque/hash iterators, B-tree bounds/ranges/directional readers and checked packed-byte writing. Their exact-view, endpoint, scratch-allocation, refusal and visible-write rules remain those of <a href="../../core/spec/SPEC.html#vc-007">Core VC-007</a>. In particular, exhausted or empty readers can retain scratch until close, and the B-tree reader promises no diagnosis or repair of corrupted internal state. These APIs add no Surface loop, collection, resource or codec connector.</p>
 <p>Core's B-tree ordering operations admit <code>K:ord</code> projections while preserving payload duties. Duplicate <code>try_insert</code> calls return the incoming key, but occupied <code>btree_entry</code> disposes of it and requires a separate implicit disposer. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. <a href="../../core/spec/SPEC.html#vc-007">Core VC-007</a></p>
 <p>Core's <code>slots.mask dst cells start</code> reads up to 64 occupancy flags into a word, with bit zero at <code>start</code> and zero bits beyond capacity. It preserves storage and lends no resident; obtaining an element still requires a checked borrow. Core's typed hash-map iterator uses these groups, and B-tree sets now have shared double-ended bounded ranges. These are Core target operations and libraries; the current Surface collection and traversal lowering remains pending. <a href="../../core/spec/SPEC.html#vc-007">Core storage rules</a></p>
-<p>Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its <code>slots.find</code> instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary <code>bits_count_ones</code> library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and S-OWNER-001 retains its single opaque, unanchored owner scope. <a href="../../core/spec/SPEC.html#vc-007">Core storage rules</a></p>
+<p>Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its <code>slots.find</code> instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary <code>bits_count_ones</code> library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and the Surface owner profile retains its bounded opaque, unanchored scope. <a href="../../core/spec/SPEC.html#vc-007">Core storage rules</a></p>
 <p>Core also supplies consuming ordered-map and ordered-set iterators as opaque resources. Front/back steps transfer original entries and their duties to the caller; named disposal requires ordinary disposers. Empty-only release requires that the iterator hold no entries, while already-transferred values may be settled or passed onward separately. These Core library APIs add no Surface iterator syntax, collection lowering or broader resource connector. <a href="../../core/spec/SPEC.html#vc-007">Core storage rules</a></p>
 <p><code>interface</code> declares callable contracts; <code>impl</code> supplies one coherent implementation for an interface/type pair. There is no implicit global instance search, user-defined operator overloading, higher-kinded inference or polymorphic recursion in S0. A backend may share compatible bodies or specialize within a budget; it must preserve all ownership and semantic contracts.</p>
 <p>Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies; general first-class closure values, user macros, generators and reflective evaluation are not part of this candidate grammar. They require explicit extensions rather than undocumented syntax.</p>
@@ -691,9 +726,9 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-004">VC-004</a> - Custody survives every path</td>
-<td>single-owner-synchronous-subset</td>
+<td>two-owner-nested-synchronous-subset</td>
 <td>System receipts, typed-storage ownership checks and explicit nominal host disposal grants</td>
-<td>single-owner-synchronous-only</td>
+<td>two-owner-nested-synchronous-only</td>
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-005">VC-005</a> - Loans refer to actual backing</td>

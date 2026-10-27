@@ -1,5 +1,30 @@
 # Specification changes
 
+## 0.1-draft.29 - contract revision 28
+
+Surface S-OWNER-006 admits two live opaque synchronous owners with strict LIFO
+consumption. Existing single-owner sources retain their ordinary outcomes and
+trap contract. Continuing paths track ordered bindings, and the emitter preserves
+their actual cleanup continuation after acquisition/transition joins. A later
+six-case holdout exposed a stale outer cleanup path; final Core admission caught
+it before publication. Ordinary cleanup and complete error composition remain
+explicit. No new syntax, runtime owner registry, Core operation or public ABI is
+introduced. The existing per-owner, private-helper and foreign-grant rules remain.
+
+The new 42-case two-file oracle and six later join holdouts check values, identity,
+ordered events, finalization counts and unpublished trap outputs. The admitted
+wrong-handle mutation demonstrates why nominal admission/counts alone are not
+enough. Original failed harness attempts remain failed; complete runs use the
+rebuilt Core source identified in the separate evidence. This is finite evidence,
+not general provider-fault safety or a token/performance result.
+
+Surface binding explicitly rejects paired/alternative-origin dependency facts;
+query inspection continues preserving them. The companion documents compatibility
+with existing Core slots/calls/joins and retains D28's source pin, all 261 inventory
+rows and 69 fixtures. No newly reviewed Core implementation is claimed by this
+Surface-only contract update. Borrowed connectors and broader resources remain
+open; the SSH example and all VC/SF/RP mappings are preserved.
+
 ## 0.1-draft.28 - contract revision 27
 
 Core private paired positions retain two ordered exact views through packing,

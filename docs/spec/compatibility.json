@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.28",
+  "edition": "0.1-draft.29",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 27,
+  "contract_revision": 28,
   "core_reviewed_commit": "a2ceedc336ef5568cceb0e3474bc7e394042ac3b",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -57,9 +57,9 @@
     {
       "id": "VC-004",
       "title": "Custody survives every path",
-      "surface_status": "single-owner-synchronous-subset",
+      "surface_status": "two-owner-nested-synchronous-subset",
       "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants",
-      "connector_status": "single-owner-synchronous-only",
+      "connector_status": "two-owner-nested-synchronous-only",
       "profiles": [
         "system",
         "storage",
@@ -67,7 +67,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-004",
       "core": "core/spec/SPEC.md#vc-004",
-      "evidence": "docs/spec/results/surface-owners.json"
+      "evidence": "docs/spec/results/surface-nested-owners.json"
     },
     {
       "id": "VC-005",
@@ -1426,6 +1426,9 @@
     "outcome_inference_corpus": "surface/tests/inference/outcomes/program.vive",
     "outcome_inference_evidence": "docs/spec/results/surface-outcome-inference.json",
     "three_cause_corpus": "surface/tests/structured/three-causes/program.vive",
-    "three_cause_evidence": "docs/spec/results/surface-three-causes.json"
+    "three_cause_evidence": "docs/spec/results/surface-three-causes.json",
+    "nested_owner_corpus": "surface/tests/resources/nested/program.vive",
+    "nested_owner_evidence": "docs/spec/results/surface-nested-owners.json",
+    "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation"
   }
 }

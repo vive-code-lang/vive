@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "three-cause-values-qualified",
+  "phase": "nested-owners-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -22,13 +22,13 @@
     "exact-error scalar Result postfix propagation with function-local early return and unchanged trap behavior",
     "experimental callable Core word-library bindings with named argument mapping and guarded scalar Result outputs",
     "explicit singleton reconstruction for omitted Core word results",
-    "one opaque synchronous owner with explicit ordinary finalization and generated modeled Surface-trap cleanup",
+    "at most two nested opaque synchronous owners with explicit LIFO finalization and generated modeled Surface-trap cleanup",
     "unique owner nominal/mode argument mapping without a forwarding adapter",
     "explicit private copyable Result and named-outcome parameters with isolated value snapshots",
     "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
     "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
     "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization",
-    "loops with one retained owner, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
+    "loops with ordered retained-owner custody, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
     "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit"
   ],
   "entry_document": "surface/README.md",
@@ -206,8 +206,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.28",
-    "contract_revision": 27,
+    "edition": "0.1-draft.29",
+    "contract_revision": 28,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -287,30 +287,35 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
+      "surface/compiler/ownership.py",
       "surface/compiler/frontend.py",
-      "surface/tests/structured/three-causes/",
+      "surface/tests/resources/nested/",
       "Paired specifications and Surface resource-obligation plan"
     ],
-    "step": "Publish qualified three-cause values and release paired files; freeze two-owner cleanup corpus next",
-    "published_checkpoint": "be2e5e6",
-    "core_tools_built_from": "3e20636",
+    "step": "Publish the qualified two-owner slice; continue nested-transition holdouts and compact resource authoring evaluation",
+    "published_checkpoint": "4ffbf72",
+    "core_tools_built_from": "6853363f7002855defc86edb9eb5cbccea282990",
     "verified_this_checkpoint": [
-      "154 unit groups including exact-record and corruption checks",
-      "Original and rebuilt D26 Clang/GCC cohorts each: 68 Reference /204 native; 10 refusals, 2 admitted wrong-code controls, 2 standalone System cases",
-      "Original Core tools at 1cb2deb; separate rebuilt tools at 3e20636; evidence preserves both",
-      "94 earlier emissions/maps unchanged after the refreshed declaration dependency",
-      "D27/C26 paired checks pass with 247 reviewed sources /65 fixtures; 16 browser cases and 208 atlas pages /35808 local links",
-      "Query refresh at d7b59cc: 4 public/lexical views, 2 holdouts, 4 refusals and 4 mutations; failed dependency build publishes no facts"
+      "160 unit groups including independent retained-evidence corruption controls",
+      "Clang and GCC each: 84 Reference /252 native base observations; 12 Reference /36 native later join holdouts; 12 source and four foreign-grant refusals per run; admitted same-nominal wrong-owner control",
+      "Fresh Clang older helper 26/78, loop 40/120 and commit-ticket 40/120 Reference/native observations; original expectations preserved",
+      "Query replay: four views, two holdouts, four refusals and four mutations; actual paired metadata remains visible without Surface lowering",
+      "D29/C28 paired checks; all 261 source entries and 69 fixtures preserved; browser/site checks pending before publication"
     ],
     "remaining": [
-      "Publish focused commits and verify push notification; release paired files",
-      "Freeze independent two-owner cleanup events, causes and refusal cases before changing ownership admission",
-      "Start with explicit ordinary finalization and modeled-trap behavior; preserve original owner oracles and broader fault limits"
+      "Complete reader/site checks, fetch/reconcile main and publish focused commits with verified board receipt",
+      "Qualify nested owner transitions and additional arm-order/continuation holdouts before broader authoring changes",
+      "Compare compact resource policy authoring against independent equivalent Core; preserve all causes and the minimum 2x whole-agent target"
     ],
-    "paired_files": "Shahzad holds D27/C26 bounded update after D26 handoff. Preserve 247 reviewed source rows/65 fixtures; no Core implementation/source-lock change. Release after verified push.",
+    "paired_files": "Shahzad holds D29/C28 after D28 release. No Core implementation changes; release after verified push.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "1cb2deb",
-    "implementation_commit": "8e15f99"
+    "source_freeze_commit": "c546abb",
+    "join_freeze_commit": "e085eac",
+    "implementation_commits": [
+      "f03bcca",
+      "c21cbb8"
+    ],
+    "qualified_surface_source": "ee779cedb1f24b7bd4a73c26582d755c009b1e27"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -759,5 +764,13 @@
   },
   "writeback_evidence": "docs/spec/results/surface-writeback.json",
   "three_cause_evidence": "docs/spec/results/surface-three-causes.json",
-  "query_refresh_evidence": "docs/spec/results/surface-query-refresh.json"
+  "query_refresh_evidence": "docs/spec/results/surface-query-refresh.json",
+  "nested_owners": {
+    "status": "experimental-implemented",
+    "evidence": "docs/spec/results/surface-nested-owners.json",
+    "scope": "Two synchronous unanchored owners, strict LIFO consumption, explicit ordinary error composition; modeled Surface traps only. No borrowed/paired support or general native/provider fault cleanup.",
+    "freeze": "c546abb",
+    "join_freeze": "e085eac",
+    "core_tools_built_from": "6853363f7002855defc86edb9eb5cbccea282990"
+  }
 }

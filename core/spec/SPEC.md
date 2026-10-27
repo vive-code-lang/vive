@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.28 / contract 27.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -608,6 +608,18 @@ helper returns retain their input. The [real-file loop evidence](../../docs/spec
 keeps exact results, events and cleanup counts separate from Core admission.
 No Core instruction, ABI, owner disposal rule or general loop/native proof changes.
 
+Surface's [S-OWNER-006](../../surface/spec/SPEC.md#s-owner-006) extends this
+client profile to two simultaneous opaque owners, with strict reverse-acquisition
+consumption. Existing Core typed slots, calls and custody joins supply the
+boundary; no Core operation, public ABI or implicit disposer changes. Selected
+Surface traps chain the remaining handlers inner before outer. The continuing
+branch's live state determines cleanup after a join. Ordinary outcomes and
+finalization policy remain explicit Surface code. The [two-file evidence](../../docs/spec/results/surface-nested-owners.json)
+checks physical identity and event order separately from reference values and
+Core admission; a wrong same-nominal handle can admit while violating behavior.
+This bounded connector does not acquire borrowed/paired support or a guarantee
+for Core/native/provider faults, cancellation or external completion.
+
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
@@ -848,7 +860,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
-| [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
+| [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-nested-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | two-owner-nested-synchronous-only |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads and borrowed comparisons under their checked write footprints and both-exit forwarding closure; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding | pending |

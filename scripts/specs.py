@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 import markdown
 from spec_grammar import Grammar
-from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence
+from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence, check_nested_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
@@ -189,9 +189,9 @@ def check():
             assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
         elif rule['id'] == 'VC-004':
-            assert rule['connector_status'] == 'single-owner-synchronous-only'
-            assert rule['surface_status'] == 'single-owner-synchronous-subset'
-            assert rule['evidence'] == manifest['surface_development_profile']['owner_evidence']
+            assert rule['connector_status'] == 'two-owner-nested-synchronous-only'
+            assert rule['surface_status'] == 'two-owner-nested-synchronous-subset'
+            assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -259,6 +259,13 @@ def check():
         read_json(ROOT / 'surface/tests/parameters/rejections.json')['cases'])
     check_three_cause_evidence(read_json(ROOT / manifest['surface_development_profile']['three_cause_evidence']),
         read_json(ROOT / 'surface/tests/structured/three-causes/cases.json'))
+    resource_cases = ROOT / 'surface/tests/resources'
+    check_nested_evidence(read_json(ROOT / manifest['surface_development_profile']['nested_owner_evidence']),
+        read_json(resource_cases / 'nested/cases.json')['cases'],
+        read_json(resource_cases / 'nested/join-cases.json')['cases'],
+        read_json(resource_cases / 'nested/rejections.json')['cases'],
+        dict(helpers=owner_cases, loops=read_json(resource_cases / 'loops/cases.json')['cases'],
+             ticket=read_json(resource_cases / 'commit-ticket/cases.json')['cases']))
     transitions = read_json(ROOT / manifest['surface_development_profile']['owner_transition_evidence'])
     transition_cases = read_json(ROOT / 'surface/tests/transitions/outcomes/cases.json')['cases']
     transition_refusals = read_json(ROOT / 'surface/tests/transitions/outcomes/rejections.json')['cases']

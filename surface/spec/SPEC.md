@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.28 / contract 27.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.29 / contract 28.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -369,7 +369,7 @@ Cleanup follows dependencies. Reverse acquisition order is the ordinary nested c
 **S-OWNER-001 - Experimental opaque synchronous owners.** The callable
 `--core-library` profile admits a private declaration
 `resource Handle using finish;`. `Handle` MUST resolve to an opaque nongeneric
-ordinary Core nominal with no shared-view anchor. Host-owned types, generic
+ordinary Core nominal with no shared-view anchor or paired roots. Host-owned types, generic
 families, exposed representations and borrowed owners reject. The declaration
 selects `finish` explicitly; neither the nominal resource flag nor matching exit
 masks select a finalizer automatically.
@@ -402,9 +402,9 @@ Surface function, or survive an ordinary caller return or `?` propagation.
 S-OWNER-004 separately permits private retained-owner helpers. A consuming call may
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
-loop, second simultaneous owners and helper calls hiding a second acquisition
-remain unsupported. A new
-owner may be acquired after the preceding owner has been consumed.
+loop and helper calls hiding an acquisition while a caller owner is live remain
+unsupported. S-OWNER-006 admits two simultaneous owners with nested consumption.
+A new owner may also be acquired after the preceding owner has been consumed.
 
 While an owner is live, modeled Surface arithmetic/domain traps and the error
 continuation of a checked shared Surface helper invoke its selected finalizer
@@ -444,7 +444,7 @@ requirements. Checked Core metadata MUST identify one live input consumed on
 both exits and one previously vacant output live on both exits. The returned
 output is the same physical formal and nominal type on both paths. Its type may
 differ from the consumed input's type. Retained-input refusal, different output
-owners on different exits, multiple owners and borrowed/anchored dependencies
+owners on different exits, multiple returned owners and borrowed/anchored dependencies
 remain unsupported. Metadata establishes occupancy, not a provider's physical
 identity, effect or fault-freedom promise.
 
@@ -488,7 +488,8 @@ open_cursor(take txn:Transaction) -> Opened;
 
 `take` ends the old **Surface binding** on both paths. Success binds the new output
 slot; refusal binds a fresh arm name to the retained input slot. There is no
-resource copy and no second live owner. The old name MUST NOT remain usable on
+resource copy and no additional owner created by the transition. The old name
+MUST NOT remain usable on
 either path. Each arm has exactly one owner and at most one scalar payload;
 both nominals retain S-OWNER-001's opacity, nongeneric and unanchored conditions.
 The selected owner MUST be consumed before leaving the arm. This profile does
@@ -563,9 +564,9 @@ instruction semantics are unchanged.
 
 <a id="s-owner-005"></a>
 **S-OWNER-005 - Loop continuations preserve entry custody.** A `while` loop may
-execute with the profile's one available owner. Evaluating its condition, reaching
-its back edge, taking `break` and taking `continue` MUST preserve the same owner
-bindings that were available at loop entry. Short-circuit alternatives must also
+execute with the profile's available owners. Evaluating its condition, reaching
+its back edge, taking `break` and taking `continue` MUST preserve the same ordered
+owner bindings that were available at loop entry. Short-circuit alternatives must also
 agree. Consuming, replacing or abandoning that owner on a continuing edge MUST
 be rejected; an empty or zero-iteration loop is permitted. Direct acquisition or
 an owner transition within the loop body remains unsupported.
@@ -592,6 +593,45 @@ and C compilers, including a deliberately wrong result with correct cleanup.
 The unchanged historical `owner-loop` unsupported fixture (`while false {}` before
 explicit close) is now admitted; its original refusal reports remain historical.
 All other original owner refusals are preserved.
+
+<a id="s-owner-006"></a>
+**S-OWNER-006 - Two nested synchronous owners.** At most two opaque, unanchored
+owners may be live together. The source checker tracks their bindings in
+acquisition order. A consuming `take` call or immediate owner transition MUST
+select the innermost live owner. Retained `edit` calls may select either owner,
+including through a private S-OWNER-004 helper. A transition replaces its selected
+obligation; it does not permit outer-first consumption or two returned owners.
+
+Continuing branches, short-circuit alternatives and loop edges MUST agree on
+ordered custody. A third owner, acquisition/transition inside a loop, or a helper
+that acquires while its caller retains an owner remains unsupported. Private
+retained helpers still take at most one owner. An owner cannot escape its
+acquisition/transition arm. A terminal path that consumes owners does not change
+another path's live obligations.
+
+Ordinary finalization remains explicit, inner before outer. A refused second
+acquisition creates no second owner and leaves the first responsibility live.
+Source code chooses how to preserve operation, acquisition and finalization
+causes; zero is not absence. S-OUTCOME-001 can retain three independent scalar
+causes without conflating that value representation with resource custody.
+
+A modeled Surface trap invokes the selected handlers for the remaining live
+owners, inner before outer, once each. Both ordinary handler outcomes continue
+the trap; discarded cleanup payloads are not guarded again. Consumption takes
+effect before returned-payload guards, so already-consumed owners are not
+finalized twice. After a branch join, cleanup follows the continuing live state,
+not the lexical nesting that existed before consumption. All public output
+words remain unpublished on a trap.
+
+This rule adds neither an implicit ordinary cleanup policy nor a runtime owner
+registry. It does not infer independence of borrowed/paired dependencies, handle
+cancellation, promise continuation after an arbitrary Core/native/provider fault,
+or establish remote completion. Same-nominal handles still have distinct
+identities; type and finalization count alone are insufficient behavior oracles.
+The [frozen two-file corpus and later join holdouts](../tests/resources/nested/README.md)
+check exact outcomes, identity, events and custody through Core/reference/native
+execution. [Retained evidence](../../docs/spec/results/surface-nested-owners.json)
+keeps failed harness attempts and successful rebuilt-Core runs distinct.
 
 ## Access, dependencies and validity
 
@@ -650,7 +690,7 @@ Core's B-tree ordering operations admit `K:ord` projections while preserving pay
 
 Core's `slots.mask dst cells start` reads up to 64 occupancy flags into a word, with bit zero at `start` and zero bits beyond capacity. It preserves storage and lends no resident; obtaining an element still requires a checked borrow. Core's typed hash-map iterator uses these groups, and B-tree sets now have shared double-ended bounded ranges. These are Core target operations and libraries; the current Surface collection and traversal lowering remains pending. [Core storage rules](../../core/spec/SPEC.md#vc-007)
 
-Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its `slots.find` instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary `bits_count_ones` library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and S-OWNER-001 retains its single opaque, unanchored owner scope. [Core storage rules](../../core/spec/SPEC.md#vc-007)
+Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its `slots.find` instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary `bits_count_ones` library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and the Surface owner profile retains its bounded opaque, unanchored scope. [Core storage rules](../../core/spec/SPEC.md#vc-007)
 
 Core also supplies consuming ordered-map and ordered-set iterators as opaque resources. Front/back steps transfer original entries and their duties to the caller; named disposal requires ordinary disposers. Empty-only release requires that the iterator hold no entries, while already-transferred values may be settled or passed onward separately. These Core library APIs add no Surface iterator syntax, collection lowering or broader resource connector. [Core storage rules](../../core/spec/SPEC.md#vc-007)
 
@@ -921,7 +961,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
-| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | single-owner-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | single-owner-synchronous-only |
+| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-nested-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | two-owner-nested-synchronous-only |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads and borrowed comparisons under their checked write footprints and both-exit forwarding closure; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding | pending |
