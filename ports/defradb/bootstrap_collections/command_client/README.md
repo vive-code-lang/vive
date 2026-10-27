@@ -59,7 +59,7 @@ printf 'collection 0\ninsert 0 1 1 29\nupdate 0 1 1 83\n' | "$out/defradb-words"
 printf 'scan 0 0 1\n' | "$out/defradb-words" --journal "$dir/words"
 ```
 
-When the path is absent, the client locks a temporary file in the same directory, synchronizes its header, and links that complete file into place without replacing an existing path. If the initializer dies before removing its temporary name, a hidden `.defradb-words-*` file can remain. Later clients open or initialize the supplied path independently.
+When the path is absent, the client publishes a complete, locked inode without replacing another creator. Linux filesystems with `O_TMPFILE` use a link from the open descriptor. On other filesystems the initializer records the expected inode in a directory attribute before moving the staged file. A cold reader checks this intent, including after a killed creator. A clean first open leaves one writable journal name. The shared protocol describes how a pending intent scopes recovery. [Journal publication](../../bootstrap_typed_client/README.md)
 
 The writer prints three `ok` replies. The opener prints only `row 1 1 83`. Each open replays complete mutations through the same checked Vive session before consuming stdin. Reads, malformed requests and refused mutations leave the file unchanged. A successful mutation is appended and synchronized before the program attempts its `ok` reply. An abrupt exit can leave a complete accepted mutation whose terminal reply the caller never received.
 

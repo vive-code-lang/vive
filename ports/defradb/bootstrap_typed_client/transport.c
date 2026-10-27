@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
             {"VIVE-TYPED-JOURNAL 1\n", PAYLOAD_SIZE},
         };
         size_t selected;
-        if (!records_open_formats(argv[2], formats, 2, ".defradb-typed-XXXXXX", &selected)) {
+        if (!records_open_formats(argv[2], formats, 2, &selected)) {
             records_close();
             return 1;
         }
