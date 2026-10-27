@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+# ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
+proc jls_parameters in maxval:word near:word twonear?:word range?:word qbpp?:word bpp?:word limit?:word seed?:word ok = twonear range qbpp bpp limit seed err =
+  locals n:word unused:word leading:word width:word step:word q:word bits:word bound:word
+  shl step near 1
+  add step step 1
+  add n maxval step
+  sub n n 1
+  divmod q unused n step ?
+  set twonear step
+  clz leading q
+  sub bits 64 leading
+  set qbpp bits
+  add range q 1
+  clz leading maxval
+  sub width 64 leading
+  select.lt bpp width 2 2 width
+  select.lt width bpp 8 8 bpp
+  add bound bpp width
+  shl bound bound 1
+  sub limit bound bits
+  add n range 32
+  shr n n 6
+  select.lt seed n 2 2 n
+  return ok
+end
+
+private proc jls_fill32 in dst:mutbytes big:word value:word ok = err =
+  locals n:word at:word
+  bytes.len n dst
+  set at 0
+  eq big 0 -> little native_big
+little: lt at n else done
+  bytes.write dst at u32le value ?
+  add at at 4
+  jump little
+native_big: lt at n else done
+  bytes.write dst at u32be value ?
+  add at at 4
+  jump native_big
+done: return ok
+end
+
+proc jls_contexts in sums:mutbytes biases:mutbytes corrections:mutbytes counts:mutbytes runs:mutbytes big:word seed:word ok = err =
+  locals n:word
+  call jls_fill32 sums big seed ?
+  call jls_fill32 counts big 1 ?
+  bytes.len n biases
+  call byte_fill biases 0 n 0 ?
+  bytes.len n corrections
+  call byte_fill corrections 0 n 0 ?
+  bytes.len n runs
+  call byte_fill runs 0 n 0 ?
+  return ok
+end
+
+# An out-of-range default threshold falls back to the lower bound, even
+# when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
+private proc jls_threshold in current:word large:word factor:word base:word basic:word slope:word near:word lower:word maxval:word out?:word ok = out err =
+  locals candidate:word scaled:word unused:word
+  eq current 0 else keep
+  mul scaled slope near
+  eq large 0 -> small wide
+wide: sub candidate basic base
+  mul candidate candidate factor
+  add candidate candidate base
+  add candidate candidate scaled
+  jump clip
+small: divmod candidate unused basic factor ?
+  add candidate candidate scaled
+  select.lt candidate candidate base base candidate
+clip: le lower candidate else fallback
+  le candidate maxval else fallback
+  set out candidate
+  return ok
+fallback: set out lower
+  return ok
+keep: set out current
+  return ok
+end
+
+proc jls_reset in bpp:word near:word all:word maximum:word first:word second:word third:word reset:word maxval?:word t1?:word t2?:word t3?:word period?:word ok = maxval t1 t2 t3 period err =
+  locals a:word b:word c:word large:word factor:word n:word unused:word low:word max:word frequency:word one?:word two?:word three?:word
+  set max maximum
+  set a first
+  set b second
+  set c third
+  set frequency reset
+  eq all 0 -> choose defaults
+defaults: set a 0
+  set b 0
+  set c 0
+  set frequency 0
+  jump maximum_from_depth
+choose: eq max 0 -> maximum_from_depth factor_kind
+maximum_from_depth: shl max 1 bpp
+  sub max max 1
+factor_kind: lt max 128 -> small wide
+wide: set large 1
+  select.lt n max 4095 max 4095
+  add n n 128
+  shr factor n 8
+  jump thresholds
+small: set large 0
+  add n max 1
+  divmod factor unused 256 n ?
+thresholds: add low near 1
+  call jls_threshold a large factor 2 3 3 near low max one ?
+  call jls_threshold b large factor 3 7 5 near one max two ?
+  call jls_threshold c large factor 4 21 7 near two max three ?
+  set maxval max
+  set t1 one
+  set t2 two
+  set t3 three
+  select.eq period frequency 0 64 frequency
+  return ok
+end
