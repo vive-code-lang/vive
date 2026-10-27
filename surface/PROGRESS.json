@@ -273,38 +273,32 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified",
-    "base_commit": "6362facd5d502fccea0700bf2de93a02360cdef8",
+    "status": "in-progress",
+    "base_commit": "1181677",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/results/",
-      "surface/tests/test_result_local*",
-      "paired specifications"
+      "surface/tests/structured/",
+      "surface/tests/test_structured*",
+      "Surface plan and checkpoint"
     ],
-    "step": "Copyable scalar-payload Result locals verified through Core/reference/native",
+    "step": "Freeze bounded named scalar outcomes before implementation",
     "verified_this_checkpoint": [
-      "55 unit groups passed",
-      "Clang/GCC each: 225 inputs x inline/shared, 450 reference and 1350 native observations",
-      "16 standalone cases per compiler passed reference/O0/O2",
-      "Nine postimplementation holdouts per compiler: 18 reference and 54 native observations",
-      "Wrong-tag, lost-copy, lost-arm-snapshot and zero-as-success mutations detected; source-edit sensitivity passed",
-      "Constructor GCC, forwarding Clang and matching Clang regressions passed; 391 standalone scalar cases passed",
-      "Paired draft.13/contract12 generated and checked; reviewed Core source pin unchanged",
-      "16 Chromium paired-reader theme/viewport cases plus keyboard, motion and offline flows passed; generated atlas links passed"
+      "624 independent callable cases authored before structured lowering",
+      "Three oracle groups pass literal/uniqueness/width/zero-error controls"
     ],
     "remaining": [
-      "Freeze structured outcome cases with multiple scalar payloads, keeping both operation and cleanup errors",
-      "Implement the bounded structured outcome slice, then connect explicit resource cleanup without weakening custody"
+      "Implement closed nominal alternatives with zero to two scalar payloads",
+      "Run both call strategies through Core/reference/native and source rejection controls",
+      "Coordinate paired spec update after Jeff/Vive Sync f89 combined-edition handoff",
+      "Connect resource cleanup only after custody and both-error policy are preserved"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/STATE.md",
-      "python3 -m unittest discover -s surface/tests -p test_*.py -v",
-      "python3 surface/tests/results/replay.py --suite locals --cc clang --lake /path/to/core-pinned/lake --artifacts /tmp/vive-locals-new --report /tmp/vive-locals-new.json"
+      "cat surface/tests/structured/README.md",
+      "python3 -m unittest discover -s surface/tests -p test_structured_oracle.py -v"
     ],
-    "continue_after_checkpoint": true,
-    "implementation_commit": "4b213f5"
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
