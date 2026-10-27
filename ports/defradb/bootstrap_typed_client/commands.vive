@@ -1,0 +1,217 @@
+import storage
+import ../bootstrap_typed_collection/collection.vive
+import ../bootstrap_typed_input/frame.vive
+
+# A checked window rejection produces no error output. Normalize a complete
+# field call first, so callers can use a sliced command body safely.
+private proc put_entry in doc:TypedDocument slot:word frame:bytes code?:word ok = code err =
+  locals reason:word
+  call put_frame doc slot frame reason -> accepted refused
+accepted:
+  set code 0
+  return ok
+refused:
+  set code reason
+  return ok
+end
+
+# Build the entire replacement before publishing it to the collection.
+private proc read_document in body:bytes doc?:TypedDocument reason?:word ok = doc err = reason
+  locals size:word i:word slot:word width:word available:word code:word cap:word
+  bytes.len size body
+  set i 3
+  set cap 4
+  call document_new cap doc else unavailable
+next:
+  lt i size else done
+  bytes.load slot body i else malformed
+  add i i 1
+  bytes.load width body i else malformed
+  add i i 1
+  sub available size i
+  le width available else malformed
+  call put_entry doc slot body[i,width] code else malformed
+  eq code 0 else refused
+  drop code
+  add i i width
+  jump next
+done:
+  return ok
+malformed:
+  set code 1
+refused:
+  set reason code
+  drop doc
+  return err
+unavailable:
+  set reason 3
+  return err
+end
+
+private proc write_document in collection:TypedCollection op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
+  locals doc:TypedDocument source:ref<TypedDocument> view:ref<TypedCollection> previous:ref<TypedDocument> reason:word
+  call read_document body doc reason -> check invalid
+invalid:
+  set code reason
+  return ok
+check:
+  ref.local view collection
+  call typed_collection_get view row previous -> present absent
+present:
+  drop previous
+  drop view
+  eq op 1 -> occupied publish
+absent:
+  drop view
+  eq op 1 -> publish missing
+publish:
+  ref.local source doc
+  eq op 1 -> insert update
+insert:
+  call typed_collection_insert collection row source scratch -> saved unavailable
+update:
+  call typed_collection_update collection row source scratch -> saved unavailable
+saved:
+  set code 0
+  jump drop_source
+unavailable:
+  set code 3
+drop_source:
+  drop source
+  jump finish
+occupied:
+  set code 8
+  jump finish
+missing:
+  set code 7
+finish:
+  drop doc
+  return ok
+end
+
+# Return a field in the same type-and-payload format accepted on writes.
+private proc emit_value in field:ref<Field> out:mutbytes size?:word ok = size err =
+  locals value:word count:word at:word pos:word
+  call read_null field -> null integer
+null:
+  bytes.store out 2 0 else failed
+  set size 3
+  return ok
+integer:
+  call read_integer field value -> signed boolean
+signed:
+  bytes.store out 2 1 else failed
+  bytes.write out 3 u64be value else failed
+  set size 11
+  return ok
+boolean:
+  call read_boolean field value -> flag text
+flag:
+  bytes.store out 2 2 else failed
+  bytes.store out 3 value else failed
+  set size 4
+  return ok
+text:
+  call text_length field count else failed
+  bytes.store out 2 3 else failed
+  set at 0
+copy:
+  lt at count else done
+  call text_byte field at value else failed
+  add pos at 3
+  bytes.store out pos value else failed
+  drop value
+  add at at 1
+  jump copy
+done:
+  add size count 3
+  return ok
+failed:
+  return err
+end
+
+private proc get_value in collection:ref<TypedCollection> row:word slot:word out:mutbytes code?:word size?:word ok = code size err =
+  locals doc:ref<TypedDocument> field:ref<Field>
+  call typed_collection_get collection row doc else missing_row
+  call document_get doc slot field else missing_field
+  call emit_value field out size else failed
+  drop field
+  drop doc
+  set code 0
+  return ok
+failed:
+  drop field
+  drop doc
+  return err
+missing_field:
+  drop doc
+  set code 9
+  jump no_value
+missing_row:
+  set code 7
+no_value:
+  set size 2
+  return ok
+end
+
+# One versioned command. The reply starts with a two-byte reason. Successful
+# GET appends the field itself. Other replies have no payload.
+proc apply_command in collection:TypedCollection body:bytes scratch:mutbytes out:mutbytes size?:word ok = size err =
+  locals version:word op:word row:word slot:word n:word code:word view:ref<TypedCollection>
+  bytes.len n body
+  le 3 n else malformed
+  bytes.load version body 0 else malformed
+  eq version 1 else version_error
+  bytes.load op body 1 else malformed
+  bytes.load row body 2 else malformed
+  lt row 2 else missing_row
+  eq op 1 -> write look
+look:
+  eq op 2 -> get update
+update:
+  eq op 3 -> write remove
+remove:
+  eq op 4 else opcode_error
+  eq n 3 else malformed
+  call typed_collection_delete collection row -> deleted missing_row
+deleted:
+  set code 0
+  jump status_only
+write:
+  call write_document collection op row body scratch code else failed
+  jump status_only
+get:
+  eq n 4 else malformed
+  bytes.load slot body 3 else malformed
+  lt slot 4 else missing_field
+  ref.local view collection
+  call get_value view row slot out code size else drop_view
+  drop view
+  jump reply
+drop_view:
+  drop view
+  jump failed
+malformed:
+  set code 1
+  jump status_only
+version_error:
+  set code 5
+  jump status_only
+opcode_error:
+  set code 6
+  jump status_only
+missing_row:
+  set code 7
+  jump status_only
+missing_field:
+  set code 9
+status_only:
+  set size 2
+reply:
+  bytes.write out 0 u16be code else release_size
+  return ok
+release_size:
+  drop size
+failed:
+  return err
+end

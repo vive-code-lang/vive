@@ -45,3 +45,37 @@ absent:
   pack doc fields
   return err
 end
+
+# Copy only occupied fields, preserving holes and the original capacity.
+# Text fields reuse scratch one at a time. Publish only a complete copy.
+proc document_copy in source:ref<TypedDocument> scratch:mutbytes copy?:TypedDocument ok = copy err =
+  locals fields:ref<slots<Field>> owned:slots<Field> original:ref<Field> cloned:Field capacity:word next:word pos:word
+  ref.field fields source fields
+  slots.capacity capacity fields
+  slots.init owned capacity else refused
+  set next 0
+scan:
+  lt next capacity else complete
+  slots.find pos fields next capacity
+  lt pos capacity else complete
+  slots.borrow original fields pos else discard
+  call field_copy original scratch cloned else copy_failed
+  drop original
+  slots.put owned pos cloned else put_failed
+  add next pos 1
+  jump scan
+complete:
+  drop fields
+  pack copy owned
+  return ok
+copy_failed:
+  drop original
+  jump discard
+put_failed:
+  drop cloned
+discard:
+  drop owned
+refused:
+  drop fields
+  return err
+end

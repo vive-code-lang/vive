@@ -1,0 +1,72 @@
+import storage
+import ../bootstrap_typed_fields/document.vive
+
+private record TypedCollection rows:slots<TypedDocument>
+
+proc typed_collection_new in collection?:TypedCollection ok collection err -
+  locals rows:slots<TypedDocument>
+  slots.init rows 2 else refused
+  pack collection rows
+  return ok
+refused:
+  return err
+end
+
+proc typed_collection_insert in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
+  locals rows:slots<TypedDocument> copy:TypedDocument
+  call document_copy input scratch copy else refused
+  unpack collection rows
+  slots.put rows handle copy else occupied
+  pack collection rows
+  return ok
+occupied:
+  pack collection rows
+  drop copy
+refused:
+  return err
+end
+
+proc typed_collection_update in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
+  locals rows:slots<TypedDocument> old:TypedDocument copy:TypedDocument
+  unpack collection rows
+  slots.has rows handle else refused
+  call document_copy input scratch copy else refused
+  slots.take rows handle old else discard
+  slots.put rows handle copy else restore
+  drop old
+  pack collection rows
+  return ok
+restore:
+  slots.put rows handle old else release_old
+  jump discard
+release_old:
+  drop old
+discard:
+  drop copy
+refused:
+  pack collection rows
+  return err
+end
+
+proc typed_collection_delete in collection:TypedCollection handle:word ok = err =
+  locals rows:slots<TypedDocument> old:TypedDocument
+  unpack collection rows
+  slots.take rows handle old else refused
+  drop old
+  pack collection rows
+  return ok
+refused:
+  pack collection rows
+  return err
+end
+
+proc typed_collection_get in collection:ref<TypedCollection> handle:word doc?:ref<TypedDocument>@collection ok = doc err =
+  locals rows:ref<slots<TypedDocument>>
+  ref.field rows collection rows
+  slots.borrow doc rows handle else missing
+  drop rows
+  return ok
+missing:
+  drop rows
+  return err
+end

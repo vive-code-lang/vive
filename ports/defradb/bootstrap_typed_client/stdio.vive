@@ -1,0 +1,20 @@
+import storage
+
+private foreign trusted nounwind proc read_octet c typed_read_octet in byte?:word ok byte err -
+private foreign trusted nounwind proc write_octet c typed_write_octet in byte:word ok = err =
+private foreign trusted nounwind proc flush c typed_flush in - ok - err -
+
+proc next_octet in byte?:word ok byte err -
+  call read_octet byte ?
+  return ok
+end
+
+proc push_octet in byte:word ok = err =
+  call write_octet byte ?
+  return ok
+end
+
+proc flush_reply in - ok - err -
+  call flush ?
+  return ok
+end

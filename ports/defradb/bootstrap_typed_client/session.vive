@@ -1,0 +1,60 @@
+import storage
+import commands.vive
+import stdio.vive
+
+private proc send_reply in out:bytes size:word ok = err =
+  locals at:word byte:word
+  call push_octet size ?
+  set at 0
+next:
+  lt at size else done
+  bytes.load byte out at ?
+  call push_octet byte ?
+  add at at 1
+  jump next
+done:
+  call flush_reply ?
+  return ok
+end
+
+# One collection lives across stdin records. EOF between records closes the
+# session; EOF in a record reports malformed input before closing.
+proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
+  locals collection:TypedCollection length:word at:word byte:word size:word count:word
+  set count 0
+  call typed_collection_new collection else failed
+next:
+  call next_octet length else release
+  eq length 256 -> done read
+read:
+  set at 0
+fill:
+  lt at length else apply
+  call next_octet byte else release
+  eq byte 256 -> truncated store
+store:
+  bytes.store input at byte else release
+  drop byte
+  add at at 1
+  jump fill
+apply:
+  call apply_command collection input[0,length] scratch out size else release
+  call send_reply out size else release
+  add count count 1
+  drop size
+  drop length
+  jump next
+truncated:
+  bytes.write out 0 u16be 1 else release
+  set size 2
+  call send_reply out size else release
+  add count count 1
+done:
+  set replies count
+  drop collection
+  return ok
+release:
+  drop collection
+failed:
+  return err
+end
