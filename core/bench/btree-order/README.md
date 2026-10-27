@@ -12,3 +12,23 @@ The recovered-entry workload uses an independently owned key and value for every
 From `core/`, run `python3 bench/btree-order/recover_check.py --sanitize` to check custody and allocation refusal. To reproduce the release workloads, run `CC=clang-18 RUSTC=rustc python3 bench/btree-order/recovery_measure.py --out /tmp/vive-entry-recovery --cpu <free-cpu>`. Omit `--cpu` to check every digest without timing.
 
 The recorded native cohort used Clang 18 and Rust 1.88 on x86-64-v3, with the same C clock driver for all three implementations. Each sample includes construction, all visits and an ascending drain. The two shapes use ascending construction and visits, or descending construction and an affine permutation of the visit keys. Each cell retains all six arm orders. Every admitted child had zero SMT-sibling busy ticks and at least 98% CPU time relative to wall time. Ratios are paired Vive time divided by Rust time. [Native measurements](results/entry-recovery.tsv)
+
+## Replacing a resident set key
+
+The set fixture compares `btree_set_replace` with Rust 1.88's `BTreeSet::replace` and a sorted model. Equal keys own distinct payload allocations. Returning the former resident, inserting a new key and returning a refused candidate each have a different observable result. Some callers keep the returned owner across a pop and reinsertion before settling it. The map fixture replaces a key while retaining a separately owned value. Each host compiler passed 1,168 set histories, 3,932 set allocation histories including 216 retries, 32 map histories and 256 map allocation histories. The checker rejects discarding a mandatory result, forging it, and mutating a borrowed set. [Rust ownership control](replace.rs) · [Conformance and refusal cases](check_replace.py)
+
+In a separate native probe on each compiler, 1,290 equal replacements exchanged the original pointers at the same slot without allocating, releasing the value, changing the node links or resizing storage. The Lean lemmas show that the Reference indexed put succeeds at the in-bounds cell vacated by a take, and equal-priority replacement preserves every projected priority. These results assume a valid occupied slot and an ordering consistent with equality. The full B-tree algorithm is exercised by the native and Reference tests. [Lean lemmas](Replace.lean)
+
+The measured lifecycle builds 4,096 or 65,536 keys by alternating ends, executes the visits, and drains the set. Each key owns one eight-byte allocation. The four arms are direct replacement and take followed by insertion in each language. Clang 18.1.3 and Rust 1.88.0 used x86-64-v3 and the same C driver. We retained eight order-balanced groups in each of 20 cells, or 160 of 176 attempted groups. The 640 accepted children ran with at least 99.67% CPU time relative to wall time and zero sampled busy ticks on their SMT sibling. Each pair below gives paired median time ratios for driver-first and kernel-first linking. [All ratios, quartiles and median times](results/set-replace.tsv) · [Allocation counts](results/set-replace-allocations.tsv)
+
+| Lifecycle at 65,536 keys | Vive direct / Rust direct | Vive direct / Vive take and insert |
+|---|---:|---:|
+| Build and drain only | 1.446 / 1.418 | 1.008 / 1.028 |
+| Permuted hits | 1.649 / 1.580 | 0.636 / 0.648 |
+| Same resident each time | 1.472 / 1.451 | 0.731 / 0.728 |
+| New keys | 1.254 / 1.214 | 0.892 / 0.885 |
+| Alternating hits and misses | 1.631 / 1.514 | 0.761 / 0.729 |
+
+From `core/`, run `python3 bench/btree-order/check_replace.py --sanitize` and `lake env lean bench/btree-order/Replace.lean`. To reproduce the release workloads, select Rust 1.88 with `RUSTC` and Clang 18 with `CC`, then run `python3 bench/btree-order/measure_replace.py --out /tmp/vive-set-replace --cpu <free-cpu>`. Omitting `--cpu` runs the digest and allocation controls alone.
+
+The Rust method census covers all 26 stable inherent `BTreeSet` methods in 1.88. It distinguishes directly implemented methods, methods with a narrower query or ownership interface, and operations expressible through another method. Predicate retain, append and split at a key still need direct implementations. Trait methods and methods on iterator types are outside this census. [Operation-by-operation comparison](results/rust-btreeset-1.88.tsv)
