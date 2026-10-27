@@ -57,8 +57,8 @@
     },
     {
       "path": "github-export.json",
-      "bytes": 1792,
-      "sha256": "7a8f375b08cbb176d7cd1265a3d653f0361e66f0ffc4e3285982ba93a9641e8a"
+      "bytes": 1933,
+      "sha256": "287a524c778d75fc2b6c05cead0e7d44632ecef9f21ab422cb6735cdb71ebc11"
     },
     {
       "path": "icons/apple-touch-icon.png",
@@ -194,8 +194,8 @@
     },
     {
       "path": "identity-lock.json",
-      "bytes": 1142,
-      "sha256": "47fa50d5685024fb20fc503ad30f6f2116785a53dca8ee88af21b240320c60d3"
+      "bytes": 1269,
+      "sha256": "f68adbd86b995702695ffdf4edc1d2c46166d7b85fa2e67ecf22ebd57200753a"
     },
     {
       "path": "illustrations/missing-route-dark.svg",
@@ -882,45 +882,45 @@
     },
     {
       "path": "readme/vive-readme-dark.gif",
-      "bytes": 3401812,
-      "sha256": "2c5a375acf6b3cae42b4e39b1f08ec8701c333754808fad56503a64d3c20fdc1",
-      "width": 1600,
-      "height": 600,
-      "frames": 58
+      "bytes": 3850061,
+      "sha256": "e9fcfebf56d50a321c7aab87dca6aed16b13bc4ad815428e783eb4e343f1ac74",
+      "width": 1280,
+      "height": 480,
+      "frames": 120
     },
     {
       "path": "readme/vive-readme-dark.png",
-      "bytes": 209669,
-      "sha256": "6ce18294f983f9bc1cd05ac27dff365a9015e2bda97d33310f59eba4ca7127d4",
-      "width": 1600,
-      "height": 600,
+      "bytes": 152296,
+      "sha256": "e6b8004b728044abc3cea016b9052c388da0f454b8df4e6e544eeeddd084c5f8",
+      "width": 1280,
+      "height": 480,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-dark.webm",
-      "bytes": 337671,
-      "sha256": "bc97b263127a00a023f2de1c3672fc9698d84ad68e983963b39eab5e4240b401"
+      "bytes": 476988,
+      "sha256": "5152fb9f4fec7446881ae2d08a825058c54d9582221a40bf1d67530ecdff6087"
     },
     {
       "path": "readme/vive-readme-light.gif",
-      "bytes": 3543393,
-      "sha256": "cbe3c0ff575b52fc1d66038f796ee34dcb15f5a779b47fa67e73921c1937a344",
-      "width": 1600,
-      "height": 600,
-      "frames": 58
+      "bytes": 4566380,
+      "sha256": "438a16f52501d7e484bc0aa0ec09ffdbecd245659d3c22663b627533866bd06e",
+      "width": 1280,
+      "height": 480,
+      "frames": 120
     },
     {
       "path": "readme/vive-readme-light.png",
-      "bytes": 222617,
-      "sha256": "535185f47f108b30eb573060f2e5e08233db64ec591ed2660dadf7ed80001895",
-      "width": 1600,
-      "height": 600,
+      "bytes": 160341,
+      "sha256": "f15e1b8853e261aba3f9d5210d4ae3984032aa7204b9ca6ded3975a027404dfe",
+      "width": 1280,
+      "height": 480,
       "frames": 1
     },
     {
       "path": "readme/vive-readme-light.webm",
-      "bytes": 403899,
-      "sha256": "a486db1c9583be7051df10bb960dd8ac323818e0fe6e1640f7a0393ed043eeda"
+      "bytes": 572470,
+      "sha256": "325166a69d47b5edf8b7f8b894ef8b8bf10338c4f0e1b0ccbf73124612c56ebf"
     },
     {
       "path": "render-environment.json",
@@ -1588,8 +1588,8 @@
     },
     {
       "path": "theme.json",
-      "bytes": 945,
-      "sha256": "28e54817b89df5660dcec9b5d3e454e675d9050604661e3358ab302685fbc40a"
+      "bytes": 1009,
+      "sha256": "c3042c51ad45a2851cb3d66f7d650698dc5283d8a97491bce1594409cd0005d8"
     },
     {
       "path": "vive-brand-board.png",

@@ -13,8 +13,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 946
         },
         {
@@ -40,8 +40,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 702
         },
         {
@@ -67,8 +67,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 288
         },
         {
@@ -94,8 +94,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 946
         },
         {
@@ -121,8 +121,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 702
         },
         {
@@ -148,8 +148,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 288
         },
         {
@@ -175,8 +175,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 946
         },
         {
@@ -202,8 +202,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 702
         },
         {
@@ -229,8 +229,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 288
         },
         {
@@ -256,8 +256,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 946
         },
         {
@@ -283,8 +283,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 702
         },
         {
@@ -310,8 +310,8 @@
       "images": [
         {
           "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
-          "width": 1600,
-          "height": 600,
+          "width": 1280,
+          "height": 480,
           "renderedWidth": 288
         },
         {

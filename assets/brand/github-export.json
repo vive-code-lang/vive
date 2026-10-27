@@ -6,9 +6,13 @@
   ],
   "readmeAnimation": {
     "poses": 8,
-    "authoredFrames": 57,
-    "seconds": 15.72,
-    "timing": "Variable frame durations: five seconds per copy beat, with two dance cycles and a resting pose; 240ms text crossfades",
+    "authoredFrames": 120,
+    "seconds": 15,
+    "fps": 8,
+    "width": 1280,
+    "height": 480,
+    "optimization": "Gifsicle -O3 --lossy=30",
+    "timing": "Steady 8fps pose cadence (120/130ms GIF frames); 4.75-second caption holds and 250ms text crossfades. Continuous dancing through every caption and the loop seam.",
     "sequence": [
       "vision",
       "credit",
