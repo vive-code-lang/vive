@@ -1,0 +1,47 @@
+import storage
+import fields.vive
+
+private record TypedDocument fields:slots<Field>
+
+proc document_new in capacity:word doc?:TypedDocument ok = doc err =
+  locals fields:slots<Field>
+  slots.init fields capacity else refused
+  pack doc fields
+  return ok
+refused:
+  return err
+end
+
+proc document_put in doc:TypedDocument index:word field:Field ok doc index err doc index field
+  locals fields:slots<Field>
+  unpack doc fields
+  slots.put fields index field else occupied
+  pack doc fields
+  return ok
+occupied:
+  pack doc fields
+  return err
+end
+
+proc document_get in doc:ref<TypedDocument> index:word field?:ref<Field>@doc ok = field err =
+  locals fields:ref<slots<Field>>
+  ref.field fields doc fields
+  slots.borrow field fields index else absent
+  drop fields
+  return ok
+absent:
+  drop fields
+  return err
+end
+
+proc document_clear in doc:TypedDocument index:word ok = err =
+  locals fields:slots<Field> old:Field
+  unpack doc fields
+  slots.take fields index old else absent
+  drop old
+  pack doc fields
+  return ok
+absent:
+  pack doc fields
+  return err
+end

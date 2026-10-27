@@ -1,0 +1,182 @@
+import storage
+import ../../../core/std/packed_bytes.vive
+import utf8.vive
+
+# The constructor and projections own the private tags. Scalar fields have no
+# text allocation. Text is packed in the standard library's owned byte format.
+private record Field tag:word number:word texts:slots<PackedBytes>
+
+private proc scalar_field in tag:word number:word field?:Field ok = field err =
+  locals texts:slots<PackedBytes> k:word n:word
+  slots.init texts 0 else refused
+  set k tag
+  set n number
+  pack field k n texts
+  return ok
+refused:
+  return err
+end
+
+proc field_null in field?:Field ok field err -
+  locals tag:word number:word
+  set tag 0
+  set number 0
+  call scalar_field tag number field else refused
+  return ok
+refused:
+  return err
+end
+
+# Integer words carry the signed 64-bit two's-complement bit pattern.
+proc field_integer in bits:word field?:Field ok = field err =
+  locals tag:word
+  set tag 1
+  call scalar_field tag bits field else refused
+  return ok
+refused:
+  return err
+end
+
+proc field_boolean in flag:word field?:Field ok = field err =
+  locals tag:word
+  le flag 1 else refused
+  set tag 2
+  call scalar_field tag flag field else refused
+  return ok
+refused:
+  return err
+end
+
+private proc packed_field in src:bytes field?:Field ok = field err =
+  locals texts:slots<PackedBytes> text:PackedBytes size:word zero:word tag:word number:word
+  set zero 0
+  bytes.len size src
+  call packed_from src zero size text else refused
+  slots.init texts 1 else release
+  slots.put texts 0 text else broken
+  set tag 3
+  set number 0
+  pack field tag number texts
+  return ok
+release:
+  drop text
+refused:
+  return err
+broken:
+  fault
+end
+
+proc field_text in src:bytes limit:word field?:Field ok = field err =
+  locals size:word
+  bytes.len size src
+  le size limit else refused
+  call valid_utf8 src else refused
+  call packed_field src field else refused
+  return ok
+refused:
+  return err
+end
+
+private proc word_if in field:ref<Field> expected:word value?:word ok = value err =
+  locals tag_view:ref<word> number_view:ref<word> tag:word
+  ref.field tag_view field tag
+  ref.word tag tag_view
+  drop tag_view
+  eq tag expected else wrong_kind
+  ref.field number_view field number
+  ref.word value number_view
+  drop number_view
+  return ok
+wrong_kind:
+  return err
+end
+
+proc read_null in field:ref<Field> ok = err =
+  locals tag:word ignored:word
+  set tag 0
+  call word_if field tag ignored else wrong_kind
+  return ok
+wrong_kind:
+  return err
+end
+
+proc read_integer in field:ref<Field> value?:word ok = value err =
+  locals tag:word
+  set tag 1
+  call word_if field tag value else wrong_kind
+  return ok
+wrong_kind:
+  return err
+end
+
+proc read_boolean in field:ref<Field> value?:word ok = value err =
+  locals tag:word
+  set tag 2
+  call word_if field tag value else wrong_kind
+  return ok
+wrong_kind:
+  return err
+end
+
+private proc text_ref in field:ref<Field> text?:ref<PackedBytes>@field ok field text err field
+  locals texts:ref<slots<PackedBytes>>
+  ref.field texts field texts
+  slots.borrow text texts 0 else wrong_kind
+  drop texts
+  return ok
+wrong_kind:
+  drop texts
+  return err
+end
+
+proc text_length in field:ref<Field> size?:word ok = size err =
+  locals text:ref<PackedBytes>
+  call text_ref field text else wrong_kind
+  call packed_len text size else release
+  drop text
+  return ok
+release:
+  drop text
+wrong_kind:
+  return err
+end
+
+proc text_byte in field:ref<Field> index:word byte?:word ok = byte err =
+  locals text:ref<PackedBytes>
+  call text_ref field text else wrong_kind
+  call packed_get text index byte else release
+  drop text
+  return ok
+release:
+  drop text
+wrong_kind:
+  return err
+end
+
+# Clone the packed source through caller-provided scratch. The copy owns its
+# text, and refusal preserves the original field.
+proc field_copy in source:ref<Field> scratch:mutbytes copy?:Field ok = copy err =
+  locals tag_view:ref<word> number_view:ref<word> tag:word number:word text:ref<PackedBytes> size:word zero:word
+  ref.field tag_view source tag
+  ref.word tag tag_view
+  drop tag_view
+  eq tag 3 -> copy_text scalar
+scalar:
+  ref.field number_view source number
+  ref.word number number_view
+  drop number_view
+  call scalar_field tag number copy else refused
+  return ok
+copy_text:
+  call text_ref source text else refused
+  set zero 0
+  call packed_len text size else release
+  call packed_write text scratch zero else release
+  drop text
+  call packed_field scratch[0,size] copy else refused
+  return ok
+release:
+  drop text
+refused:
+  return err
+end
