@@ -1,0 +1,2540 @@
+{
+  "status": "frozen-before-private-outcome-parameters",
+  "case_count": 176,
+  "cases": [
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        1,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        1,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        2,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        2,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        1,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        2,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        2,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        3,
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        3,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        3,
+        3,
+        3
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        0,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        1,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        2,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        2,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        3,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        3,
+        2
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        3,
+        3
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          3,
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "flip",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "entry": "flip",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "entry": "flip",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "flip",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        0,
+        0,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "combine",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        4,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        0,
+        0,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "project",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "copy",
+      "inputs": [
+        0,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        4,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "nested",
+      "inputs": [
+        0,
+        4
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "status": "frozen-before-private-outcome-parameters",
+  "cases": [
+    {
+      "id": "public-result-parameter",
+      "source": "module invalid; domain N=0..3; pub run(value:Result[N,N])->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "public-sum-parameter",
+      "source": "module invalid; domain N=0..3; sum S{Ready} pub run(value:S)->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "bodyless-outcome-parameter",
+      "source": "module invalid; domain N=0..3; helper(value:Result[N,N])->Result[N,N]; pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "different-result-domain",
+      "source": "module invalid; domain N=0..3; domain Other=0..3; helper(value:Result[N,N])->N{return 0;} pub run()->N{value:Result[Other,N]:=Ok(0);return helper(value);}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "different-named-outcome",
+      "source": "module invalid; domain N=0..3; sum A{Ready} sum B{Ready} helper(value:A)->N{return 0;} pub run()->N{value:B:=Ready();return helper(value);}",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "unresolved-private-outcome",
+      "source": "module invalid; domain N=0..3; helper(value)->N{return 0;} pub run()->N{value:Result[N,N]:=Ok(0);return helper(value);}",
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "nested-outcome-parameter",
+      "source": "module invalid; domain N=0..3; helper(value:Result[Result[N,N],N])->N{return 0;} pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "resource-outcome-parameter",
+      "source": "module invalid; domain N=0..3; resource H using finish; helper(value:Result[H,N])->N{return 0;} pub run()->N{return 0;}",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "missing-argument",
+      "source": "module invalid; domain N=0..3; helper(a:Result[N,N],b:Result[N,N])->N{return 0;} pub run()->N{return helper(Ok(0));}",
+      "diagnostic": "S_ARITY"
+    }
+  ]
+}

@@ -278,11 +278,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/core_calls.py",
-      "surface/tests/resources/owned/",
-      "resource source-cost evidence"
+      "surface/compiler/",
+      "surface/tests/parameters/",
+      "Surface checkpoint"
     ],
-    "step": "Direct unique-owner mapping passes both compilers; finalize mutation evidence and paired clarification",
+    "step": "Freeze private copyable-outcome parameter corpus; next implement without public ABI expansion",
     "source_freeze_commit": "e8a06d8",
     "core_tools_built_from": "5210dd2",
     "verified_this_checkpoint": [
@@ -291,9 +291,10 @@
       "Direct client329 tokens; original460 including adapter; minimum2x gate still unmet"
     ],
     "remaining": [
-      "Finish mixed argument-order mutation control and retain evidence",
-      "Process outstanding read-only implementation review",
-      "Publish direct binding and continue compositional policy work"
+      "Implement explicit private Result/named-outcome inputs with value snapshots",
+      "Run independent full-flow and owner-live helper-trap controls",
+      "Process pending read-only owner implementation review",
+      "Coordinate paired spec status after current Core inventory handoff"
     ],
     "continue_after_checkpoint": true
   },
