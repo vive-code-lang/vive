@@ -606,6 +606,8 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) :
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
   let names := p.procs.map (·.decl.name)
   let (widths, _, fpEnvironment) ← exportUses p
+  if fpEnvironment then
+    throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   let workers := CallBounds.plan p
   checkForeignSymbols p names widths symbol workers fpEnvironment
   let direct := CallBounds.directCalls workers

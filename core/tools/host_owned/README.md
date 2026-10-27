@@ -20,6 +20,11 @@ checked formal. `method OWNER NAME PROC RECEIVER` selects a procedure and either
 its receiver slot or `-` for an associated function. See the independent Queue
 and Pair [source/config](../../examples/host_owned/owners.api).
 
+The owning profile rejects reachable floating arithmetic and numeric conversions,
+including operations in helpers, because its outcomes do not return all incoming
+custody when the caller's floating environment is unsupported. Bit-only floating
+operations remain admitted; uncalled procedures do not affect admission.
+
 Each metadata row is
 `VIVE_TYPE CANONICAL_DECLARING_FILE RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL`.
 The declaring path is the canonical file containing `opaque VIVE_TYPE`; an
