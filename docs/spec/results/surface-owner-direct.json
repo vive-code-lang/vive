@@ -1,0 +1,4547 @@
+{
+  "status": "passed",
+  "generated_from_surface": true,
+  "implementation_commit": "66c1c58",
+  "source_freeze_commit": "40c83ca",
+  "oracle_freeze_commit": "ee586cc",
+  "core_tools_built_from": "ea14fb52447ef7436a0a3a9b4140021e2c9576cf",
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "case_count": 13,
+  "reference_per_compiler": 26,
+  "native_per_compiler": 78,
+  "later_mapping_reference": 10,
+  "later_mapping_native": 60,
+  "unit_groups": 101,
+  "runs": {
+    "direct-clang": {
+      "status": "passed",
+      "generated_from_surface": true,
+      "oracle_freeze_commit": "ee586cc",
+      "source_freeze_commit": "e8a06d8",
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "early-value",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-value-close-zero-error",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-error-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-two-errors",
+          "observed": {
+            "words": [
+              3,
+              0,
+              53
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-before-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-after-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-with-close-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-after-read",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "read-trap-close-zero-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "read-error-bypasses-guard",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "acquisition-zero-error",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "guard-success",
+          "observed": {
+            "words": [
+              0,
+              3,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "guard-success-close-error",
+          "observed": {
+            "words": [
+              2,
+              53,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-value",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-value-close-zero-error",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-error-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-two-errors",
+          "observed": {
+            "words": [
+              3,
+              0,
+              53
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-before-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-after-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-with-close-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-after-read",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "read-trap-close-zero-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "read-error-bypasses-guard",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "acquisition-zero-error",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "guard-success",
+          "observed": {
+            "words": [
+              0,
+              3,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "guard-success-close-error",
+          "observed": {
+            "words": [
+              2,
+              53,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-O0": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "inline-O2": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "inline-sanitized": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-O0": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-O2": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-sanitized": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ]
+      },
+      "rejections": [
+        "inline-no-grant",
+        "inline-wrong-grant",
+        "inline-foreign-reference",
+        "shared-no-grant",
+        "shared-wrong-grant",
+        "shared-foreign-reference",
+        {
+          "id": "abandon-return",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "ordinary return must consume the live owner",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "copy-owner",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner use requires an edit/take argument",
+            "line": 1,
+            "column": 334
+          }
+        },
+        {
+          "id": "double-close",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner is unavailable or already consumed",
+            "line": 1,
+            "column": 381
+          }
+        },
+        {
+          "id": "use-after-close",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner is unavailable or already consumed",
+            "line": 1,
+            "column": 379
+          }
+        },
+        {
+          "id": "propagate-while-live",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "propagation can abandon a live owner; finalize explicitly first",
+            "line": 1,
+            "column": 351
+          }
+        },
+        {
+          "id": "branch-disagreement",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "continuing branches disagree about owner custody",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "second-owner",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "a second simultaneous owner is outside this profile",
+            "line": 1,
+            "column": 332
+          }
+        },
+        {
+          "id": "owner-loop",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "loops with a live owner require a separate profile",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "discard-acquisition",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "an acquired owner cannot be discarded",
+            "line": 1,
+            "column": 321
+          }
+        },
+        {
+          "id": "store-acquisition",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "acquisition requires a direct match with an owner binding",
+            "line": 1,
+            "column": 270
+          }
+        },
+        {
+          "id": "owner-public-parameter",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner inputs require edit/take on a private Core prototype",
+            "line": 1,
+            "column": 256
+          }
+        },
+        {
+          "id": "owner-return",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "opaque owners are not copyable scalar values",
+            "line": 1,
+            "column": 252
+          }
+        }
+      ],
+      "controls": [],
+      "binding": "direct",
+      "direct_binding_freeze_commit": "40c83ca",
+      "git_base": "40c83ca91a6e6a839e93a0a73a93ed46bef0426f",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "passed": true,
+      "case_count": 13,
+      "strategies": [
+        "inline",
+        "shared"
+      ],
+      "limitations": [
+        "Explicit ordinary finalization; generated cleanup only for modeled Surface traps.",
+        "Checked providers compare outcomes/custody; native stdio adapter independently observes events.",
+        "No Core Fault/native fault/cancellation cleanup, general loans or multiple live owners.",
+        "Foreign provider grant remains explicit; renderer, C toolchain and OS adapter are trusted."
+      ]
+    },
+    "direct-gcc": {
+      "status": "passed",
+      "generated_from_surface": true,
+      "oracle_freeze_commit": "ee586cc",
+      "source_freeze_commit": "e8a06d8",
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "early-value",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-value-close-zero-error",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-error-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "early-two-errors",
+          "observed": {
+            "words": [
+              3,
+              0,
+              53
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-before-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-after-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-with-close-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "trap-after-read",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "read-trap-close-zero-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "read-error-bypasses-guard",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "acquisition-zero-error",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "guard-success",
+          "observed": {
+            "words": [
+              0,
+              3,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "guard-success-close-error",
+          "observed": {
+            "words": [
+              2,
+              53,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-value",
+          "observed": {
+            "words": [
+              0,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-value-close-zero-error",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              5
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-error-zero",
+          "observed": {
+            "words": [
+              1,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "early-two-errors",
+          "observed": {
+            "words": [
+              3,
+              0,
+              53
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-before-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              2,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-after-acquisition",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-with-close-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              3,
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "trap-after-read",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "read-trap-close-zero-error",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "read-error-bypasses-guard",
+          "observed": {
+            "words": [
+              3,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "acquisition-zero-error",
+          "observed": {
+            "words": [
+              4,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "guard-success",
+          "observed": {
+            "words": [
+              0,
+              3,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "guard-success-close-error",
+          "observed": {
+            "words": [
+              2,
+              53,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              4,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-O0": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "inline-O2": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "inline-sanitized": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-O0": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-O2": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ],
+        "shared-sanitized": [
+          {
+            "id": "early-value",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 5,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-value-close-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-error-zero",
+            "observed": {
+              "status": "returned",
+              "variant": "Operation",
+              "error": 0,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "early-two-errors",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 53,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-before-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-acquisition",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-with-close-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "trap-after-read",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-trap-close-zero-error",
+            "observed": {
+              "status": "trap",
+              "output_unchanged": true,
+              "events": [
+                "open:ok",
+                "read:ok:7",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "read-error-bypasses-guard",
+            "observed": {
+              "status": "returned",
+              "variant": "Both",
+              "primary": 0,
+              "secondary": 0,
+              "events": [
+                "open:ok",
+                "read:err:0",
+                "close:err:0"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "acquisition-zero-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Open",
+              "error": 0,
+              "events": [
+                "open:err:0"
+              ],
+              "finalizations": 0,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success",
+            "observed": {
+              "status": "returned",
+              "variant": "Ok",
+              "value": 3,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:ok"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          },
+          {
+            "id": "guard-success-close-error",
+            "observed": {
+              "status": "returned",
+              "variant": "Cleanup",
+              "error": 53,
+              "events": [
+                "open:ok",
+                "read:ok:3",
+                "close:err:53"
+              ],
+              "finalizations": 1,
+              "live": 0
+            }
+          }
+        ]
+      },
+      "rejections": [
+        "inline-no-grant",
+        "inline-wrong-grant",
+        "inline-foreign-reference",
+        "shared-no-grant",
+        "shared-wrong-grant",
+        "shared-foreign-reference",
+        {
+          "id": "abandon-return",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "ordinary return must consume the live owner",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "copy-owner",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner use requires an edit/take argument",
+            "line": 1,
+            "column": 334
+          }
+        },
+        {
+          "id": "double-close",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner is unavailable or already consumed",
+            "line": 1,
+            "column": 381
+          }
+        },
+        {
+          "id": "use-after-close",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner is unavailable or already consumed",
+            "line": 1,
+            "column": 379
+          }
+        },
+        {
+          "id": "propagate-while-live",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "propagation can abandon a live owner; finalize explicitly first",
+            "line": 1,
+            "column": 351
+          }
+        },
+        {
+          "id": "branch-disagreement",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "continuing branches disagree about owner custody",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "second-owner",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "a second simultaneous owner is outside this profile",
+            "line": 1,
+            "column": 332
+          }
+        },
+        {
+          "id": "owner-loop",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "loops with a live owner require a separate profile",
+            "line": 1,
+            "column": 326
+          }
+        },
+        {
+          "id": "discard-acquisition",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "an acquired owner cannot be discarded",
+            "line": 1,
+            "column": 321
+          }
+        },
+        {
+          "id": "store-acquisition",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "acquisition requires a direct match with an owner binding",
+            "line": 1,
+            "column": 270
+          }
+        },
+        {
+          "id": "owner-public-parameter",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "owner inputs require edit/take on a private Core prototype",
+            "line": 1,
+            "column": 256
+          }
+        },
+        {
+          "id": "owner-return",
+          "diagnostic": {
+            "code": "S_RESOURCE",
+            "message": "opaque owners are not copyable scalar values",
+            "line": 1,
+            "column": 252
+          }
+        }
+      ],
+      "controls": [],
+      "binding": "direct",
+      "direct_binding_freeze_commit": "40c83ca",
+      "git_base": "40c83ca91a6e6a839e93a0a73a93ed46bef0426f",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "passed": true,
+      "case_count": 13,
+      "strategies": [
+        "inline",
+        "shared"
+      ],
+      "limitations": [
+        "Explicit ordinary finalization; generated cleanup only for modeled Surface traps.",
+        "Checked providers compare outcomes/custody; native stdio adapter independently observes events.",
+        "No Core Fault/native fault/cancellation cleanup, general loans or multiple live owners.",
+        "Foreign provider grant remains explicit; renderer, C toolchain and OS adapter are trusted."
+      ]
+    },
+    "mapping-final": {
+      "status": "passed",
+      "later_holdouts": true,
+      "mapping": true,
+      "reference": [
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "observed": {
+            "words": [
+              0,
+              23,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              2,
+              3
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "observed": {
+            "words": [
+              0,
+              23,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              2,
+              3
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "observed": {
+            "words": [
+              0,
+              32,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              3,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "observed": {
+            "words": [
+              0,
+              32,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              3,
+              2
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "observed": {
+            "words": [
+              2,
+              0,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              1,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              63
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              4,
+              63
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "observed": {
+            "words": [
+              4,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "observed": {
+            "words": [
+              4,
+              5,
+              0
+            ],
+            "ok": true,
+            "inputs": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": [
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-23",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 23,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-32",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-error-zero",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Cleanup",
+            "error": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-consumed-guard",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "trap",
+            "output_unchanged": true,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "inline",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "clang",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O0",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "O2",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        },
+        {
+          "id": "mapping-open-error",
+          "strategy": "shared",
+          "compiler": "gcc",
+          "profile": "sanitized",
+          "observed": {
+            "status": "returned",
+            "variant": "Open",
+            "error": 5,
+            "events": [
+              "open:err:5"
+            ],
+            "finalizations": 0,
+            "live": 0
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "reversed-scalar-mapping",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 32,
+            "events": [
+              "open:ok",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "swap-errors",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "status": "returned",
+            "variant": "Both",
+            "primary": 53,
+            "secondary": 0,
+            "events": [
+              "open:ok",
+              "close:err:53"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "publish-after-close-error",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 0,
+            "events": [
+              "open:ok",
+              "close:err:0"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "weaken-guard",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "status": "returned",
+            "variant": "Ok",
+            "value": 7,
+            "events": [
+              "open:ok",
+              "read:ok:7",
+              "close:ok"
+            ],
+            "finalizations": 1,
+            "live": 0
+          }
+        },
+        {
+          "id": "skip-finalizer-0",
+          "core_rejected": true
+        },
+        {
+          "id": "skip-finalizer-1",
+          "core_rejected": true
+        }
+      ],
+      "git_base": "40c83ca91a6e6a839e93a0a73a93ed46bef0426f",
+      "passed": true
+    }
+  },
+  "limitations": [
+    "Unique opaque owner mapping only; scalar names remain exact and multiple owners/loans/anchors still reject.",
+    "The original13-case oracle is unchanged; mixed argument-order cases and mutations are later holdouts.",
+    "Source counts are a finite-task diagnostic, not the minimum2x or whole-agent gate.",
+    "Earlier Core/native-fault, cancellation, dependency and foreign-grant exclusions remain unchanged."
+  ]
+}

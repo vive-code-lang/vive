@@ -218,8 +218,11 @@ An acquisition refusal creates no owner. An unused scalar success word from an
 acquisition carries no owner and is not an application payload.</p>
 <p>Private Core prototypes use <code>edit handle:Handle</code> to retain that exact owner on
 both ordinary exits, or <code>take handle:Handle</code> to consume it on both. Each call
-admits exactly one owner, preserves exact nominal identity and maps scalar
-inputs by the existing named-formal contract. <code>edit</code> is exclusive retained
+admits exactly one owner and preserves exact nominal identity. Its Surface
+parameter name may differ: that sole checked nominal/mode identifies the Core
+owner formal unambiguously. Scalar inputs still use the existing exact-name
+contract. Source argument evaluation order and Core physical formal order both
+remain unchanged. <code>edit</code> is exclusive retained
 custody, not a promise of read-only behavior. Scalar inputs are still value
 snapshots, and scalar Result payloads retain both-exit guards and explicit
 singleton reconstruction. The selected trap finalizer MUST take only this owner
@@ -249,7 +252,9 @@ owner crosses the public word-only export ABI. This is not general <code>using</
 binding expansion, a universal cleanup-error wrapper or completion of all
 resource profiles. The <a href="../tests/resources/owned/README.md">source and replay guide</a>
 and <a href="../../docs/spec/results/surface-owners.json">independent evidence</a> distinguish
-the unchanged thirteen-case oracle from later boundary and mutation holdouts.</p>
+the unchanged thirteen-case oracle from later boundary and mutation holdouts.
+The <a href="../../docs/spec/results/surface-owner-direct.json">direct-owner replay</a>
+additionally checks wrapper-free binding and mixed scalar/owner order.</p>
 </section><section class="chapter"><h2 id="access-dependencies-and-validity">Access, dependencies and validity</h2>
 <p><a id="vc-005"></a></p>
 <h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>

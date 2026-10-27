@@ -18,13 +18,14 @@ def main():
     parser.add_argument('--lake',required=True)
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--report',type=Path,required=True)
+    parser.add_argument('--mapping',action='store_true',help='run the later mixed owner/scalar mapping cases')
     args = parser.parse_args()
     compilers = {name:shutil.which(name) for name in ('clang','gcc')}
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
     env = {**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
     out = args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     checker, native = (CORE/'.lake/build/bin'/n for n in ('vive','nativeC'))
-    report = dict(status='running',later_holdouts=True,reference=[],native=[],controls=[])
+    report = dict(status='running',later_holdouts=True,mapping=args.mapping,reference=[],native=[],controls=[])
     def save():
         args.report.write_text(json.dumps(report,indent=2)+'\n')
     def run(label,argv,reject=False):
@@ -52,15 +53,17 @@ end
         'narrow':base.replace('Value = 0..63','Value = 0..7').replace('Code = 0..63','Code = 0..7'),
         'helper':base.replace('Small(value)','tighten(value)').replace('Small(v)','tighten(v)') +
                  '\ntighten(n:Value)->Small { return Small(n); }\n',
-        'argument':base.replace('sum Report','close_with(take owner:ExitResource,mode:Small)->Result[Done,Code];\nsum Report').replace('match close_owner(h)','match close_with(h,Small(value))')}
+        'argument':base.replace('sum Report','close_with(take owner:ExitResource,mode:Small)->Result[Done,Code];\nsum Report').replace('match close_owner(h)','match close_with(h,Small(value))'),
+        'mapping':(HERE/'mapping.vive').read_text()}
     save()
     try:
         report['git_base']=run('git',['git','rev-parse','HEAD']).stdout.strip()
-        cases=json.loads((HERE/'holdouts.json').read_text())['cases']
+        cases=json.loads((HERE/('mapping-cases.json' if args.mapping else 'holdouts.json')).read_text())['cases']
         for case in cases:
             directory=out/case['id'];directory.mkdir()
             (directory/'provider.vive').write_text(model_source(case))
             extra = argument_wrapper if case['profile']=='argument' else ''
+            if case['profile']=='mapping': extra = (HERE/'mapping-library.vive').read_text()
             model_library=directory/'model-library.vive'
             model_library.write_text(wrapper.replace('../exit-policy-foreign.vive','provider.vive')+extra)
             native_library=directory/'native-library.vive'
@@ -85,6 +88,23 @@ end
                         assert observed==case['expected'],(name,observed,case['expected'])
                         report['native'].append(dict(id=case['id'],strategy=strategy,compiler=compiler,profile=profile,observed=observed))
                 save()
+        if args.mapping:
+            case = next(c for c in cases if c['id']=='mapping-23')
+            original_path = out/'mapping-23/inline.vive'
+            text = original_path.read_text()
+            changed, count = re.subn(r'call settle (\w+) (\w+) (\w+) (\w+) ->',
+                                    r'call settle \3 \2 \1 \4 ->', text)
+            assert count == 1
+            path = original_path.with_name('reversed.vive'); path.write_text(changed)
+            c = path.with_suffix('.c')
+            c.write_text(run('mapping-reversed-emit',[native,'export',path,'surface_export','vive_exit_policy',
+                '--trust-foreign-module',PROVIDER]).stdout)
+            binary = path.with_suffix('.bin')
+            run('mapping-reversed-compile',[compilers['clang'],'-O2','-I',CORE/'runtime',c,
+                HERE.parent/'exit-policy-adapter.c','-o',binary])
+            observed = json.loads(run('mapping-reversed',[binary,*inputs(case),*controls(case)]).stdout)
+            assert observed != case['expected'], 'reversed scalar mapping mutation survived'
+            report['controls'].append(dict(id='reversed-scalar-mapping',admitted=True,detected=True,observed=observed))
         original_cases=json.loads((HERE.parent/'exit-policy.json').read_text())['cases']
         mutations=[('swap-errors',base.replace('Both(e,c)','Both(c,e)'),'early-two-errors'),
                    ('publish-after-close-error',base.replace('Cleanup(c)','Ok(Value(c))'),'early-value-close-zero-error'),

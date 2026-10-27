@@ -1,0 +1,43 @@
+module owned_direct;
+domain Flow = 0..4;
+domain Value = 0..63;
+domain Small = 0..3;
+domain Code = 0..63;
+domain Done = 0..0;
+resource ExitResource using finish_resource;
+open_resource() -> Result[ExitResource,Code];
+read_resource(edit owner:ExitResource) -> Result[Value,Code];
+finish_resource(take owner:ExitResource) -> Result[Done,Code];
+sum Report { Ok(Value), Operation(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+pub run(flow:Flow, value:Value) -> Report {
+  if flow == 2 { checked := Small(value); }
+  match open_resource() {
+    Err(e) => { return Open(e); }
+    Ok(h) => {
+      work:Result[Value,Code] := Ok(value);
+      if flow == 1 { work = Err(Code(value)); }
+      else if flow == 3 { checked := Small(value); }
+      else if flow >= 2 {
+        work = read_resource(h);
+        match work {
+          Ok(v) => { checked := Small(v); }
+          Err(_) => {}
+        }
+      }
+      match finish_resource(h) {
+        Ok(_) => {
+          match work {
+            Ok(v) => { return Ok(v); }
+            Err(e) => { return Operation(e); }
+          }
+        }
+        Err(c) => {
+          match work {
+            Ok(_) => { return Cleanup(c); }
+            Err(e) => { return Both(e,c); }
+          }
+        }
+      }
+    }
+  }
+}

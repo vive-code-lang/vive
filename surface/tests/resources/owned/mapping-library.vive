@@ -1,0 +1,12 @@
+# Appended to a provider import by the holdout harness.
+proc settle in right:word resource:ExitResource left:word data?:word ok right left data err right left data
+  locals code:word
+  call finish_resource resource code -> good bad
+good:
+  mul data left 10
+  add data data right
+  return ok
+bad:
+  set data code
+  return err
+end

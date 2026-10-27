@@ -460,7 +460,9 @@ storage-edges = &quot;else&quot;, NAME | &quot;-&gt;&quot;, NAME, NAME | &quot;?
 <p>Surface's experimental <a href="../../surface/spec/SPEC.html#s-library-001">S-LIBRARY-001</a> separately binds private bodyless scalar Result declarations to public Core word procedures. It matches input formal names, preserves declared call order, passes value snapshots and guards both ordinary output payload domains. A Core refusal becomes an ordinary Surface <code>Err</code>; Core Fault keeps its separate unwinding behavior. The generated client uses a relative import and existing Core admission/export, preserving module privacy and host-grant obligations. It does not select a finalizer, grant foreign authority or freeze dependency bytes. An absent output may reconstruct an explicitly singleton Surface domain; a present word is still guarded, and the ordinary exit tag remains significant. This changes no Core occupancy or export contract. Existing Core rules and the reviewed source pin remain compatible; <a href="../../docs/spec/results/surface-libraries.json">bridge evidence</a> records the actual tested revisions.</p>
 <p>Surface's experimental <a href="../../surface/spec/SPEC.html#s-owner-001">S-OWNER-001</a>
 additionally binds one opaque unanchored ordinary nominal through explicit
-acquire/edit/take declarations. Ordinary finalization and error policy remain
+acquire/edit/take declarations. The unique nominal owner may have a different
+Surface parameter name; scalar formal names and physical Core call order remain
+exact. This needs no Core forwarding adapter. Ordinary finalization and error policy remain
 Surface source; generated cleanup handles modeled Surface trap continuations
 only. The owner remains a typed Core local, and all generated joins, calls and
 exits require the existing custody checker. Acquisition refusal creates no

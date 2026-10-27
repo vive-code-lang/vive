@@ -1,0 +1,133 @@
+{
+  "status": "later-owner-mapping-holdouts",
+  "cases": [
+    {
+      "id": "mapping-23",
+      "profile": "mapping",
+      "flow": "guard-before-open",
+      "value": 3,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 0
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 23,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "mapping-32",
+      "profile": "mapping",
+      "flow": "guard-after-open",
+      "value": 2,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 0
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 32,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "mapping-error-zero",
+      "profile": "mapping",
+      "flow": "early-err",
+      "value": 0,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 0
+      },
+      "close": {
+        "err": 0
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Cleanup",
+        "error": 0,
+        "events": [
+          "open:ok",
+          "close:err:0"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "mapping-consumed-guard",
+      "profile": "mapping",
+      "flow": "read-then-guard",
+      "value": 63,
+      "open": {
+        "ok": null
+      },
+      "read": {
+        "ok": 0
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "trap",
+        "output_unchanged": true,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "id": "mapping-open-error",
+      "profile": "mapping",
+      "flow": "early-ok",
+      "value": 0,
+      "open": {
+        "err": 5
+      },
+      "read": {
+        "ok": 0
+      },
+      "close": {
+        "ok": null
+      },
+      "expected": {
+        "status": "returned",
+        "variant": "Open",
+        "error": 5,
+        "events": [
+          "open:err:5"
+        ],
+        "finalizations": 0,
+        "live": 0
+      }
+    }
+  ]
+}

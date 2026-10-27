@@ -295,8 +295,11 @@ acquisition carries no owner and is not an application payload.
 
 Private Core prototypes use `edit handle:Handle` to retain that exact owner on
 both ordinary exits, or `take handle:Handle` to consume it on both. Each call
-admits exactly one owner, preserves exact nominal identity and maps scalar
-inputs by the existing named-formal contract. `edit` is exclusive retained
+admits exactly one owner and preserves exact nominal identity. Its Surface
+parameter name may differ: that sole checked nominal/mode identifies the Core
+owner formal unambiguously. Scalar inputs still use the existing exact-name
+contract. Source argument evaluation order and Core physical formal order both
+remain unchanged. `edit` is exclusive retained
 custody, not a promise of read-only behavior. Scalar inputs are still value
 snapshots, and scalar Result payloads retain both-exit guards and explicit
 singleton reconstruction. The selected trap finalizer MUST take only this owner
@@ -330,6 +333,8 @@ binding expansion, a universal cleanup-error wrapper or completion of all
 resource profiles. The [source and replay guide](../tests/resources/owned/README.md)
 and [independent evidence](../../docs/spec/results/surface-owners.json) distinguish
 the unchanged thirteen-case oracle from later boundary and mutation holdouts.
+The [direct-owner replay](../../docs/spec/results/surface-owner-direct.json)
+additionally checks wrapper-free binding and mixed scalar/owner order.
 
 ## Access, dependencies and validity
 
