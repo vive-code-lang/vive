@@ -1,5 +1,30 @@
 # Specification changes
 
+## 0.1-draft.26 - contract revision 25
+
+Core shared-reference and typed-slice results can declare several possible
+incoming origins with `@left|right`. Every origin stays live on both ordinary
+exits and remains protected while the result is live. Local read-loan joins
+retain every possible parent; forwarding must cover them all. Separate outputs
+on distinct exits can express a dependency on only the selected input.
+
+The checked declaration query reports multiple origins in `loanFromAny` and
+retains `loanFrom` for a single origin. Scoped records still require one exact
+shared view, and an owning-host returned loan still requires its single shared
+receiver. Existing single-origin programs need no migration. The runtime keeps
+one reference or slice; no origin tag, host ABI or Surface connector is added.
+
+VC-005/012/016 record the additive admission and its proof boundary. The local
+retention/coverage lemmas do not prove complete checker or native refinement.
+The committed ordered-client native check observes status and value; the
+owner's separate pointer-origin corpus retains its own qualification scope.
+
+The reviewed source is the exact D25 plus returned-origin composition. All 240
+prior inventory row objects remain in order, with seven borrow-origins paths
+appended for 247. All 65 fixture records and their 64 distinct source bodies
+remain unchanged. S-INFER-002 and all incoming Surface state are preserved;
+the separate cursor algebra and model follow-up are excluded.
+
 ## 0.1-draft.25 - contract revision 24
 
 Core's scalar-input certificate now admits unchanged inputs across disjoint
@@ -544,3 +569,5 @@ Interface review at `c56c72a921101079db6c1da5c8daeb65ddab2f1c`: Reviewed the 15 
 Interface review at `7d38b275c97830ac31c45098d4916dced78fe826`: Reviewed all ten byte-range, LSB-first bit-reader and reflected CRC32 source/doc/check postimages in 7d38b275, preserving distinct byte-range and LSB/CRC donor ancestry on public da3702e5. Include the published four-path B-tree child-split median routing change: duplicate refusal and left/right descent retain their contracts. byte_move validates both complete ranges before writing and supports overlap; byte_fill validates its value and slice; bounded LSB reads preserve cursor/output on refusal and CRC32 accepts incremental reflected state. These are ordinary library procedures using existing Core operations, including already-published OR; they add no language admission rule or Surface syntax/lowering. Preserve D24/C23, all 218 prior source-row objects/order, all 65 fixture records and incoming Surface/owner/OR metadata; append only the ten named incoming paths for 228 sources. Historical source-specific qualification stays separate, including the reported byte-move overlap regression of 68-73x; no new performance or compiler-refinement claim. This companion runs metadata refresh, generation and checks only.
 
 Interface review at `5a8f4540742ced8549b15369ad6bbe88ee6f5fb7`: Reviewed exact frozen 5a8f4540 over public384e67bd: all six record1ba8 and eight final projected-keyd406 source postimages match their reviewed donors; every other public path is preserved. Retain the published directional byte-scan and Reference/Operations split, plus Shahzad c9fa S-INFER-002 and all incoming Surface metadata. The scalar certificate covers only inputs outside the complete pack/unpack footprint. B-tree K:ord admission preserves payload duties; try_insert returns duplicate inputs and occupied entry still requires a disposer. Directional guards retain scalar propagation/partial-refusal fallback and local memory proof limits. Advance D25/C24 for additive Core admission; no new Surface syntax, lowering or ABI. Preserve all228 prior source-row objects/order and65 fixture records/64 fixture sources; append only12 named paths for240. Source-specific owner qualification remains separate from this metadata-only refresh/write/check; e013 returned-loan and af48 model changes are excluded.
+
+Interface review at `6a8907ce722e111e021beb52926bf29f26b9111e`: Reviewed the exact 14 e013 returned-loan postimages on public D25, composed at 6a8907ce. D26/C25 specifies multiple shared reference/slice origins, universal forwarding coverage and local read-loan joins; declaration query loanFromAny retains single-origin loanFrom, exact scoped-view and single-receiver owning-host limits. Preserve all 240 prior source-row objects/order, all 65 fixture records and 64 source bodies, S-INFER-002 and incoming Surface state; append only seven borrow-origins paths for 247. Local loan-state proofs retain slot-table and native/provider limits; the committed native ordered client observes status/value, while separate owner pointer-origin qualification retains its own scope. Exclude separate cursor algebra and model work. This companion runs metadata refresh, generation and checks only.
