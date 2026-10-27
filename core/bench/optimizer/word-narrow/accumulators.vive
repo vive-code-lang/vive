@@ -1,0 +1,40 @@
+import storage
+
+# Each update may wrap a full word. Only the final 32-bit signed shift observes it.
+proc accumulate in data:bytes seed:word mode:word out?:word ok = out err =
+  locals acc:word i:word n:word value:word
+  set acc seed
+  set i 0
+  bytes.len n data
+loop:
+  lt i n -> next done
+next:
+  bytes.read value data i u16le ?
+  eq mode 0 -> sum product
+sum:
+  add acc acc value
+  jump advance
+product:
+  mul acc acc value
+advance:
+  add i i 2
+  jump loop
+done:
+  sar out acc mode 32
+  return ok
+end
+
+# A low-bit use on one exit cannot hide a full-word observation on the other.
+proc observe_high in data:bytes seed:word mode:word out?:word ok = out err =
+  locals acc:word n:word
+  bytes.len n data
+  set acc seed
+  add acc acc n
+  eq mode 0 -> low high
+low:
+  and out acc 65535
+  return ok
+high:
+  set out acc
+  return ok
+end
