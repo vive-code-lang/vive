@@ -51,6 +51,23 @@ class FunctionContext(unittest.TestCase):
         self.assertIn('Tiny', result['domains'])
         self.assertNotIn('Unrelated', result['domains'])
 
+    def test_dependency_request_closes_multiple_levels_without_unrelated_bodies(self):
+        checked = Checked(SOURCE)
+        result = context.describe(checked, 'run', dependencies=True)
+        self.assertEqual(set(result['functions']), {'run','choose','inc'})
+        self.assertEqual(result, context.describe(checked, 'run', ['choose','inc']))
+        self.assertIn('return n + 1', result['functions']['inc']['body'])
+        self.assertIn('Tiny', result['domains'])
+
+    def test_dependency_request_includes_shared_callee_once(self):
+        source = '''module diamond; domain N=0..7;
+        leaf(n)->N{return n;} left(n)->N{return leaf(n);}
+        right(n)->N{return leaf(n);}
+        pub run(n:N)->N{return left(n)+right(n);}'''
+        result = context.describe(Checked(source), 'run', dependencies=True)
+        self.assertEqual(set(result['functions']), {'run','left','right','leaf'})
+        self.assertEqual(sum(v['body'].count('return n;') for v in result['functions'].values()), 1)
+
     def test_nested_match_types_and_same_layout_nominals_are_retained(self):
         source = '''module nested; domain A=0..3; domain B=0..3; domain Narrow=0..1;
         sum Event { X(A), Y(B) }
@@ -86,6 +103,7 @@ class FunctionContext(unittest.TestCase):
         self.assertEqual(result['functions']['inspect']['calls'], [])
         self.assertEqual(set(result['domains']), {'Value','Done','Code'})
         self.assertEqual(result['boundaries']['custody'], 'no flow-sensitive obligation map')
+        self.assertEqual(result, context.describe(checked, 'inspect', dependencies=True))
         with self.assertRaises(edit.EditError): context.describe(checked, 'close_owner')
 
     def test_cli_is_read_only_and_revision_changes_on_unrelated_edit(self):

@@ -23,7 +23,7 @@ def nodes(value):
             yield from nodes(item)
 
 
-def describe(checked, entry, expand=()):
+def describe(checked, entry, expand=(), dependencies=False):
     """Close types/signatures, not behavior or flow-sensitive resource duties."""
     bodies = {entry, *expand}
     for name in sorted(bodies):
@@ -32,6 +32,13 @@ def describe(checked, entry, expand=()):
             raise EditError('E_ENTRY', f'function does not exist: {name}')
         if fn.body is None:
             raise EditError('E_ENTRY', f'binding declaration has no Surface body: {name}')
+    if dependencies:
+        pending = list(bodies)
+        while pending:
+            for name in checked.calls[pending.pop()]:
+                if name not in bodies and checked.functions[name].body is not None:
+                    bodies.add(name)
+                    pending.append(name)
     functions = set(bodies)
     for name in bodies:
         functions.update(checked.calls[name])
@@ -92,11 +99,11 @@ def describe(checked, entry, expand=()):
                         core_admission='not-run', revision='source bytes only; compiler and libraries unbound'))
 
 
-def inspect(path, entry, expand=(), library=None):
+def inspect(path, entry, expand=(), library=None, dependencies=False):
     data, _ = read_source(path)
     checked = Checked(data.decode('utf-8'), library=library)
     return dict(profile=PROFILE, revision=revision(data), validation='surface-check-passed',
-                **describe(checked, entry, expand))
+                **describe(checked, entry, expand, dependencies))
 
 
 def main(argv=None):
@@ -104,6 +111,7 @@ def main(argv=None):
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expand', action='append', default=[], help='also include this function body')
+    parser.add_argument('--dependencies', action='store_true', help='include reachable Surface callee bodies in one reply')
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
     args = parser.parse_args(argv)
@@ -115,7 +123,7 @@ def main(argv=None):
             from surface.compiler.core_interface import query
             from surface.compiler.core_calls import CoreLibrary
             library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake))
-        result = inspect(args.source, args.entry, args.expand, library)
+        result = inspect(args.source, args.entry, args.expand, library, args.dependencies)
         print(json.dumps(result, separators=(',', ':'), ensure_ascii=False))
         return 0
     except Diagnostic as error:

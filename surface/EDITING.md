@@ -34,6 +34,8 @@ signature. Unlike `api --entry`, it can select private helpers.
 python3 surface/tools/context.py surface/tests/parameters/program.vive --entry join
 python3 surface/tools/context.py surface/tests/parameters/program.vive \
   --entry combine --expand join
+python3 surface/tools/context.py surface/tests/parameters/program.vive \
+  --entry combine --dependencies
 python3 surface/tools/context.py surface/tests/resources/loops/program.vive \
   --entry scan --expand ready --core-library surface/tests/resources/loops/provider.vive \
   --lake /path/to/pinned/lake
@@ -45,6 +47,14 @@ functions are counted, and direct callers of the selected entry are named. Read
 the complete source when choosing a new operation or assessing a broader change.
 This is bounded retrieval, not semantic slicing or an effect summary: a callee's
 signature alone cannot tell an agent what that callee does.
+
+Use `--dependencies` when the task requires called helper behavior. It includes
+all reachable Surface callee bodies in the first response, without duplicating a
+shared callee. Core binding bodies remain external. This follows the checked call
+graph; it is not a proof that the response includes every fact needed for an edit.
+In particular, caller bodies, tests, user intent and provider behavior may still
+need separate retrieval. This option avoids the repeated response cost observed
+in [the twelve-task diagnostic](authoring/context-cost.md).
 
 For opaque resources, the query includes declared access modes and configured
 trap finalizers, even when the selected body has no explicit call to that

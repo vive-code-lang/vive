@@ -42,12 +42,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', required=True)
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--dependencies', action='store_true', help='compare one dependency-complete request per task')
     args = parser.parse_args()
     import tiktoken
     encodings = {n:tiktoken.get_encoding(n) for n in ('cl100k_base','o200k_base')}
     report = dict(status='running', passed=False,
         git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
-        tokenizer=f'tiktoken {tiktoken.__version__}', tasks=[])
+        tokenizer=f'tiktoken {tiktoken.__version__}', tasks=[],
+        strategy='reachable-bodies' if args.dependencies else 'incremental-expansion')
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
         args.report.write_text(json.dumps(report,indent=2)+'\n')
@@ -65,12 +67,16 @@ def main():
             full = [dict(command='read', source=task['path']),
                     dict(revision=edit.revision(source), source=source.decode('utf-8'))]
             selected = []
-            for expansion in ([], *[task['expand'][:i+1] for i in range(len(task['expand']))]):
+            expansions = [[]] if args.dependencies else [[], *[task['expand'][:i+1] for i in range(len(task['expand']))]]
+            for expansion in expansions:
                 request = dict(command='context', source=task['path'], entry=task['entry'])
                 if expansion: request['expand'] = expansion
                 if task.get('library'): request['core_library'] = task['library']
-                reply = context.inspect(path, task['entry'], expansion, library)
+                if args.dependencies: request['dependencies'] = True
+                reply = context.inspect(path, task['entry'], expansion, library, args.dependencies)
                 assert reply['revision'] == edit.revision(source)
+                if args.dependencies:
+                    assert all(reply['functions'][name]['body'].startswith('{') for name in task['expand'])
                 selected += [request, reply]
             assert path.read_bytes() == source
             rows = {}
