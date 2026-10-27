@@ -161,7 +161,7 @@ cleanup and standalone System imports remain outside this bridge.
 ## Experimental opaque-owner connector
 
 [S-OWNER-001](spec/SPEC.md#s-owner-001) uses the existing typed-storage call and
-nominal-local rules. One private opaque ordinary nominal may bind direct
+nominal-local rules. Each private opaque ordinary nominal may bind direct
 acquisition, retained `edit` calls and consuming `take` calls. The finalizer is
 selected explicitly in `resource H using finish;`; its only input is that owner,
 and both ordinary exits consume it. Public exports still carry words only.
@@ -273,3 +273,15 @@ retains four declaration views, two later holdouts, four refusals and four
 mutation controls after the dependency refresh. The source facts stay unchanged;
 current unanchored nominal fixtures additionally require explicit `anchor: null`
 metadata. This is checked declaration evidence, not native execution.
+
+### Two nested owner obligations
+
+S-OWNER-006 admits two live unanchored owners while keeping each external call's
+single-owner shape. Consumption is LIFO; retained editing may select either live
+binding. Continuing joins and loop edges agree on ordered custody. Generated
+cleanup uses the remaining live continuation, including after both branches have
+consumed all owners. A refused second acquisition retains the first obligation.
+This uses existing typed Core locals/calls/joins; there is no new Core operation,
+public owner ABI or automatic ordinary cleanup policy. See the [independent
+full-flow cases](tests/resources/nested/README.md). Core/native/provider faults,
+cancellation, paired dependencies and broader resource graphs remain excluded.

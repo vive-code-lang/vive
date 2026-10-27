@@ -198,3 +198,10 @@ helper returns and the owning caller's zero-iteration cleanup. The old unchanged
 do not erase its historical evidence. Replay the earlier helper corpus too.
 The retained record is joined to exact entry/case IDs, results and native traces
 by unit/spec checks, including corruption controls for the zero-iteration path.
+
+The [nested-owner replay](tests/resources/nested/README.md) uses two actual temporary
+files plus a separate finite Core provider. Its frozen 42 cases and six later join
+holdouts check exact causes, identity, ordered events, close counts, leaks and
+untouched trap outputs. Both strategies and C compilers must pass O0/O2/sanitizers,
+foreign-grant refusals and an admitted wrong-owner mutation. Preserve the older
+helper/loop/ticket oracles and keep incomplete attempts distinct from passing runs.

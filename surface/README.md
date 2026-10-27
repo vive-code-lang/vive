@@ -75,3 +75,9 @@ Private scalar helpers can infer parameter contracts while public signatures and
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 
 Follow the repository `AGENTS.md` and [coordination protocol](../docs/agent-coordination.md). Coordinate interface decisions with the Core team and preserve its active work.
+
+The experimental [nested-owner profile](tests/resources/nested/README.md) now
+admits two synchronous opaque owners, explicit inner-before-outer finalization,
+and checked cleanup on modeled Surface traps. Independent tests retain ordinary
+error causes, physical handle identity and close order. Borrowed dependencies,
+cancellation and arbitrary native/provider faults remain separate work.

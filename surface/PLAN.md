@@ -362,3 +362,19 @@ The next resource-composition work is scoped in the [obligation plan](authoring/
 The three-cause value corpus is qualified separately from owner cleanup. Preserve
 ordinary failure payloads before relaxing live-owner limits, and derive cleanup
 from per-edge custody rather than assuming lexical nesting always stays live.
+
+### Qualified two-owner continuation
+
+The 42-case nested-owner corpus and six later branch-join holdouts now pass the
+actual Surface/Core/reference/native path. Consumption follows acquisition order
+in reverse, and joining paths preserve the remaining cleanup continuation. Both
+C compilers exercise physical identity, ordered effects and all ordinary cause
+combinations; a same-nominal wrong-handle mutation admits but is detected. The
+original one-owner sources and oracles remain controls. See [S-OWNER-006](spec/SPEC.md#s-owner-006).
+
+Next extend independent nested-transition/continuation witnesses, then compare
+compact resource-policy authoring with equivalent hand-authored Core. Include
+provider declarations and diagnostic repair context; retain zero-valued causes,
+refused acquisition and modeled-trap behavior. Do not infer a 2x win from wider
+expressiveness or generated Core verbosity. General `using`, cancellation,
+borrowed graphs and broader RP profiles still need their own contracts and gates.

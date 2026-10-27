@@ -1,7 +1,7 @@
 # Composing resource obligations
 
-This is the next bounded design work after the scalar writeback checkpoint.
-It changes neither the implemented owner count nor the trap contract. Read
+This plan now has qualified three-cause values and a bounded two-owner
+implementation. The modeled-trap contract remains unchanged. Read
 [the resource coverage](../../RESOURCES.md), including SSH, before generalizing
 this synchronous profile to other resource families.
 
@@ -43,15 +43,15 @@ The current nested labels assume the enclosing owner remains live. This was a
 mutation experiment using the c9fa666 tools, not resource execution or a product
 change; Core admission caught the invalid lowering.
 
-The next ownership corpus will distinguish ordinary finalization from modeled
+The qualified ownership corpus distinguishes ordinary finalization from modeled
 trap unwinding. Start with two independent synchronous owners, explicit ordinary
 finalization and reverse-acquisition cleanup of the owners still live at a trap.
 Do not infer independence for borrowed/anchored owners, cancellation, asynchronous
 work, or effects at a provider. Decide the admitted ordinary close orders from
 actual fixtures before changing the checker.
 
-Compare a restricted LIFO profile with per-edge live-owner continuations. The
-latter must include owner slot, identity, order and surrounding continuation in
+The implemented bounded profile requires LIFO consumption and follows continuing
+cleanup state at joins. A future general close-order continuation scheme must include owner slot, identity, order and surrounding continuation in
 its key; equal owner counts are not enough. It must handle acquisition refusal,
 consumption on both exits, retained-error transitions, helper traps, branch joins
 and zero-iteration loops. Continue rejecting unsupported transfers rather than

@@ -1,8 +1,8 @@
 # Two nested synchronous owners
 
 The development checker admits two live owners with strict LIFO consumption.
-Runtime qualification is pending; the previous single-owner sources and oracles
-remain controls. The new source uses two opaque,
+Both call strategies pass actual Core/reference/native qualification. The previous
+single-owner sources and oracles remain controls. The new source uses two opaque,
 unanchored owners of the same nominal type; ownership identity must remain
 separate. Ordinary finalization is explicit and consumes the most recently
 acquired live owner first. Attempts to consume an outer owner while the inner
@@ -31,7 +31,7 @@ from emitted output. Foreign-module authority remains explicit.
 The frozen matrix has 42 literal observations and twelve refusal sources.
 Include helper traps with another owner live, zero-iteration loop restoration,
 invalid finalizer payloads, refused acquisition, same-nominal identity, forbidden
-outer-first consumption and a third live owner. Runtime qualification is pending.
+outer-first consumption and a third live owner. Both C compiler cohorts pass the frozen matrix.
 
 The observer injects ordinary close refusal only after the physical `fclose`
 succeeds. An actual file-operation failure aborts the test; it is not converted
@@ -59,3 +59,30 @@ continuation now follows a continuing arm, whose ordered custody is checked
 against the others. Terminal arms cannot determine the continuation. The same
 rule applies to owner transitions. These later cases remain separate from the
 original 42-case corpus. Use `replay.py --joins` for their actual-flow checks.
+
+## Qualified replay
+
+```sh
+python3 surface/tests/resources/nested/replay.py --lake /path/to/lake \
+  --cc clang --artifacts /tmp/vive-nested-clang --report /tmp/vive-nested-clang.json \
+  --core-tools-built-from COMMIT --require-clean-source
+```
+
+Use fresh artifact/report paths for GCC and for `--joins`. The built-from argument
+records the caller's actual Core tool provenance; it does not build or attest the
+tools. At Surface `ee779ce`, rebuilt Core tools from `6853363` pass 84 reference
+and 252 native observations per compiler, plus 12 reference /36 native join
+holdouts. Each run checks twelve source refusals, four missing/wrong declaring
+module grants and an admitted wrong-owner mutation. Clang/GCC cover O0, O2 and
+ASan/UBSan. All four trap output words retain their sentinels.
+
+The mutation reads the inner file through the other live same-nominal handle.
+Core admits it and both observers detect the wrong value; the native observer
+also identifies the wrong read event despite unchanged close counts. Earlier
+runs on D26 tools matched the original matrix but failed the mutation model's
+relative import path. They remain failed records, not passing cohorts.
+
+The current-source older helper, loop and transaction-ticket corpora also pass
+with Clang (26/78, 40/120 and 40/120 reference/native observations respectively).
+These retain their original sources and expectations. See the [complete evidence](../../../../docs/spec/results/surface-nested-owners.json),
+which preserves actual source/tool bases and initial incomplete attempts.

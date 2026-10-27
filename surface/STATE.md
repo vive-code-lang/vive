@@ -22,41 +22,38 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The three-cause copyable outcome extension is implemented at `8e15f99`, with
-32 frozen value cases and ten refusals at `1cb2deb`, replay at `28b812a` and
-original evidence at `f27cd22`. Both initial and rebuilt D26 Clang/GCC cohorts
-pass 68 reference /204 native observations each, two admitted wrong-code controls
-and two standalone System cases. Original tools were built at `1cb2deb`; the
-separate current-source tools were built at `3e20636`. Preserve both records.
+Two nested synchronous owners are implemented in `f03bcca`, with continuing
+cleanup joins corrected in `c21cbb8`. The original 42-case corpus was frozen at
+`c546abb`; six later join holdouts were frozen at `e085eac`. At Surface `ee779ce`,
+Core tools rebuilt from `6853363` pass both Clang/GCC cohorts: 84 reference /252
+native observations plus 12 reference /36 native join observations per compiler.
+Each run retains twelve source refusals, four missing/wrong foreign-module grants
+and an admitted same-nominal wrong-owner control. Read [the guide](tests/resources/nested/README.md)
+and [retained evidence](../docs/spec/results/surface-nested-owners.json).
 
-All 154 unit groups pass. 94 older emissions/maps are identical before and after
-this extension, including word libraries, singleton, propagation, structured,
-parameter/inference and one-owner sources. This is source comparison, not a new
-native run of every older corpus. Read [the new guide](tests/structured/three-causes/README.md).
+The earlier D26 runs matched the original matrix but failed the mutation model's
+relative import. They remain failed records. A separate later branch-join probe
+caught stale cleanup after both arms consumed the owners; Core rejected it before
+publication. The fix follows continuing custody rather than lexical nesting.
+No Core implementation, public owner ABI or runtime owner registry was added.
 
-The paired reference is D27/C26, retaining D26's 247 reviewed Core source entries
-and all 65 fixtures. Sixteen Chromium reader cases and 208 atlas pages /35,808
-local links pass. Publish and explicitly release the paired-file claim; the
-previous published Surface checkpoint is `be2e5e6`. Keep incoming Core changes
-and their tool attribution separate from these executions.
+All 160 unit groups pass. Current-source Clang replays retain the old helper
+(26/78), loop (40/120) and transaction-ticket (40/120) reference/native observations.
+The query replay passes, and explicit binding checks reject paired/alternative-
+origin dependencies while `core-api` preserves them for inspection.
 
-The separate query fix at `d7b59cc` refreshes `Vive.Values.Declarations` before
-reading facts, preventing stale compiled projections after partial Core rebuilds.
-Its independent query replay passes; failed builds publish no interface.
+The paired reference is D29/C28, preserving D28's reviewed source pin, 261 source
+entries and 69 fixtures. Finish reader/site checks and publish with a verified
+board receipt, then release the paired files and continue the next slice.
+Latest previously published Surface checkpoint: `4ffbf72`. Later Core pushes must
+retain their own source/tool attribution; do not relabel this execution cohort.
 
-Next freeze two-owner cleanup fixtures from [the obligation plan](authoring/resources/obligations.md).
-The current compiler still admits one owner. Wider copyable outcomes preserve
-ordinary operation/finalization causes but do not repair cleanup liveness.
-A gate-only admission probe rejected outer-first consumption followed by a trap;
-Core caught the inconsistent generated custody. Start the ownership extension
-with explicit finalization order, exactly-once event checks and complete causes,
-retaining existing modeled-trap and Core/native Fault limits. No automatic
-rollback/retry/cancellation policy or broad borrowed connector is implied.
-
-Private outcome inference and read-only context remain qualified separately.
-Their source/retrieval costs do not establish the minimum 2x Surface/Core or
-whole-agent target. Preserve the negative results in [TOKENS.md](TOKENS.md) and
-[the context costs](authoring/context-cost.md).
+Next qualify nested transitions and additional continuation/arm-order holdouts,
+then evaluate compact resource authoring against an independent equivalent Core
+baseline. Ordinary finalization and all failure causes remain explicit; traps
+publish no output. Cancellation, arbitrary Core/native/provider faults, borrowed
+connectors and remote completion remain outside this guarantee. Neither wider
+outcomes nor two-owner support establishes the minimum 2x token target.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
@@ -74,11 +71,11 @@ Results and named outcomes support independent locals, matching, forwarding,
 exact-error `?`, and exact private copyable outcome parameter inference.
 
 The checked Core library bridge supports scalar words and explicit singleton
-reconstruction. The experimental opaque-owner bridge supports one unanchored
-synchronous owner: direct acquisition matching, immediate owner transitions, edit/take calls, explicit
+reconstruction. The experimental opaque-owner bridge supports up to two nested unanchored
+synchronous owners: direct acquisition matching, immediate owner transitions, edit/take calls, explicit
 ordinary finalization, and selected cleanup on modeled Surface trap edges.
 Unique nominal/mode mapping eliminates the old forwarding adapter. Core/native
-faults, cancellation, general loans, nested obligations and resource-valued
+faults, cancellation, general loans, arbitrary dependency graphs and resource-valued
 outcome parameters remain outside this profile.
 
 Public outcome inputs, general generics, signed/wide domains, host views,
