@@ -48,6 +48,8 @@ The iterators are opaque resources. Use `*_into_drop` to dispose of the remainde
 
 `btree_entry` moves the map into a ticket. On a hit, the caller receives a `BTreeOccupied<K,V>` and the resident value. The ticket keeps the original resident key and the equal incoming key is dropped. Return the edited or replacement value through `btree_occupied_close` to recover the map. A value that requires explicit settlement can leave the map this way.
 
+`btree_entry_recover_key` performs the same lookup but returns the incoming key on a hit. The occupied ticket keeps the original resident key, even if both keys compare equal by priority. This lets a caller settle or reuse a distinct incoming resource with no implicit disposer. On a miss the vacant ticket owns the incoming key as usual. [Resource-key entry checks](../bench/btree-order/README.md)
+
 On a miss, the caller receives a `BTreeVacant<K,V>` containing the incoming key. `btree_vacant_close` returns the map and that key. `btree_vacant_insert` accepts a value and returns the map on success. If allocation is refused, the caller recovers the ticket and the value and may retry or cancel. Both ticket types expose the key through a read-only `key` field. Its borrow must end before closing the ticket or inserting.
 
 A vacant ticket saves the leaf and insertion position. When there is room in that leaf and an entry slot is available, insertion uses the saved position directly. A full leaf or full backing allocation takes the normal splitting and growth path. After a refused insertion, retry searches again because a backing arena may have grown. [Entry custody examples](../bench/ordered/custody.vive)

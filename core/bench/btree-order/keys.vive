@@ -163,3 +163,178 @@ ok:
 fail:
   return err
 end
+
+private proc recover_fill in map:BTreeMap<Scheduled,Scheduled> n:word shape:word h:word ok = err =
+  locals key:Scheduled val:Scheduled i:word rank:word tag:word flag:word
+  set i 0
+fill:
+  lt i n else done
+  and flag shape 1
+  eq flag 0 -> up down
+up:
+  set rank i
+  jump make_key
+down:
+  sub rank n i
+  sub rank rank 1
+make_key:
+  add tag rank 100
+  call task rank tag key else failed
+  add tag rank 200
+  call task rank tag val else discard_key
+  call btree_try_insert<Scheduled,Scheduled> map key val else discard_both
+  add i i 1
+  jump fill
+discard_both:
+  call finish val h -> discard_key discard_key
+discard_key:
+  call finish key h -> failed failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# The equal candidate and resident have independent duties. The occupied
+# branch returns the incoming key and temporarily transfers the resident value.
+private proc recover_visit in map:BTreeMap<Scheduled,Scheduled> query:word mode:word h:word ok = err =
+  locals occupied:BTreeOccupied<Scheduled,Scheduled> vacant:BTreeVacant<Scheduled,Scheduled> ov:ref<BTreeOccupied<Scheduled,Scheduled>> vv:ref<BTreeVacant<Scheduled,Scheduled>> resident:ref<Scheduled> key:Scheduled val:Scheduled fresh:Scheduled rank:word tag:word flag:word success:word
+  set success 0
+  add tag query 1000
+  call task query tag key else failed
+  call btree_entry_recover_key<Scheduled,Scheduled> map key occupied val vacant -> hit miss
+hit:
+  ref.local ov occupied
+read_hit:
+  call btree_occupied_key<Scheduled,Scheduled> ov resident else read_hit
+  call observe resident h -> observed_hit observed_hit
+observed_hit:
+  drop resident
+  drop ov
+  call finish key h -> hit_mode hit_mode
+hit_mode:
+  and flag mode 1
+  eq flag 0 -> unchanged replace
+replace:
+  add rank query 1
+  add tag query 2000
+  call task rank tag fresh else close_hit
+  call finish val h -> changed changed
+changed:
+  move fresh val
+unchanged:
+  set success 1
+close_hit:
+  call btree_occupied_close<Scheduled,Scheduled> occupied val map -> outcome close_hit
+miss:
+  ref.local vv vacant
+read_miss:
+  call btree_vacant_key<Scheduled,Scheduled> vv resident else read_miss
+  call observe resident h -> observed_miss observed_miss
+observed_miss:
+  drop resident
+  drop vv
+  and flag mode 1
+  eq flag 0 -> cancel create
+cancel:
+  set success 1
+  jump close_miss
+create:
+  add rank query 1
+  add tag query 2000
+  call task rank tag val else close_miss
+  call btree_vacant_insert<Scheduled,Scheduled> vacant val map -> inserted refused
+refused:
+  and flag mode 2
+  eq flag 0 -> abandon retry
+retry:
+  call btree_vacant_insert<Scheduled,Scheduled> vacant val map -> inserted abandon
+abandon:
+  call finish val h -> close_miss close_miss
+close_miss:
+  call btree_vacant_close<Scheduled,Scheduled> vacant map key else close_miss
+  call finish key h -> outcome outcome
+inserted:
+  set success 1
+  jump outcome
+outcome:
+  eq success 0 -> failed done
+done:
+  return ok
+failed:
+  return err
+end
+
+private proc recover_drain in map:BTreeMap<Scheduled,Scheduled> h:word ok h err h
+  locals pair:KeyValue<Scheduled,Scheduled> key:Scheduled val:Scheduled
+drain:
+  call btree_pop_first<Scheduled,Scheduled> map pair else empty
+  unpack pair key val
+  call finish key h -> settle_val settle_val
+settle_val:
+  call finish val h -> drain drain
+empty:
+  call btree_release_empty<Scheduled,Scheduled> map else drain
+  return ok
+end
+
+proc recovered_entry in n:word query:word mode:word shape:word result?:word ok = result err =
+  locals map:BTreeMap<Scheduled,Scheduled> cap:word flag:word h:word
+  set h 7
+  and flag shape 2
+  select.eq cap flag 0 0 n
+  call btree_init<Scheduled,Scheduled> map cap ?
+  call recover_fill map n shape h else failed
+  call recover_visit map query mode h else failed
+  call recover_drain map h -> complete complete
+complete:
+  set result h
+  return ok
+failed:
+  call recover_drain map h -> refused refused
+refused:
+  return err
+end
+
+# Modes pair input orders for build/drain, hits, misses and half hits.
+proc recovered_many in n:word mode:word result?:word ok = result err =
+  locals map:BTreeMap<Scheduled,Scheduled> shape:word cap:word h:word scenario:word i:word mask:word q:word step:word key:word action:word parity:word
+  set h 7
+  set cap 0
+  set action 1
+  and shape mode 1
+  shr scenario mode 1
+  call btree_init<Scheduled,Scheduled> map cap ?
+  call recover_fill map n shape h else failed
+  eq scenario 0 -> settle prepare
+prepare:
+  set i 0
+  sub mask n 1
+  select.eq q shape 0 0 109
+  select.eq step shape 0 1 2654435761
+again:
+  lt i n else settle
+  and key q mask
+  eq scenario 1 -> visit maybe_miss
+maybe_miss:
+  eq scenario 2 -> miss mixed
+mixed:
+  and parity i 1
+  eq parity 0 -> visit miss
+miss:
+  add key key n
+visit:
+  call recover_visit map key action h else failed
+  add q q step
+  add i i 1
+  jump again
+settle:
+  call recover_drain map h -> complete complete
+complete:
+  set result h
+  return ok
+failed:
+  call recover_drain map h -> refused refused
+refused:
+  return err
+end
