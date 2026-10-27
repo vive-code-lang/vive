@@ -196,7 +196,7 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
   if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
-  if (r.isPrivate || r.isResource) && r.origin != d.origin then throw s!"record '{name}' is private to its module"
+  unless r.canOpenFrom (some d.origin) do throw s!"record '{name}' is private to its module"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
   unique "slot in record transfer" (record :: fields)
@@ -474,8 +474,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
     let record ← findRecord p name
     if record.isHostOwned then throw s!"opaque host type '{name}' has no projected fields"
-    if (record.isPrivate || record.isResource) && record.origin != d.origin &&
-        !record.readableFields.contains field then
+    unless record.canReadFieldFrom (some d.origin) field do
       throw s!"record '{name}' is private to its module"
     let fields := record.fieldsAt args
     let some index := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
@@ -793,10 +792,8 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     | none => []
     | some live => owners.filter (fun i => live[i]!.present == some true)
 
-/-- Check source programs before native specialization. Primitive move/failure
-    semantics and explicitly declared foreign ABI/exit/no-unwind summaries
-    are trusted; foreign declarations do not have a checked implementation. -/
-def check (p : Program) : Result Checked := do
+/-- Use the source name bindings and checked program from the same check. -/
+def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
   -- A map's definition is its canonical loop, even for programmatic clients.
   let p : Program := { p with procs := p.procs.map fun d => match d.byteMap with
     | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
@@ -834,6 +831,11 @@ def check (p : Program) : Result Checked := do
   finiteNativeInstantiations checked
   checkDisposal checked
   checkTables checked
-  return checked
+  return finish scope checked
+
+/-- Check source programs before native specialization. Primitive move/failure
+    semantics and explicitly declared foreign ABI/exit/no-unwind summaries
+    are trusted; foreign declarations do not have a checked implementation. -/
+def check (p : Program) : Result Checked := withChecked p fun _ checked => checked
 
 end Vive.Values
