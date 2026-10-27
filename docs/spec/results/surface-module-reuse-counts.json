@@ -1,0 +1,3516 @@
+{
+  "status": "counted-after-finite-behavior-checks",
+  "counting_provenance": {
+    "commit": "ba8b6e387f3850ab4ec39ea19f95ce3fc6a9cf18",
+    "inputs": [
+      "docs/spec/results/surface-module-reuse-lexical.json",
+      "surface/authoring/modules/reuse/PROTOCOL.md",
+      "surface/authoring/modules/reuse/cases.json",
+      "surface/authoring/modules/reuse/core-flat/client1.vive",
+      "surface/authoring/modules/reuse/core-flat/client2.vive",
+      "surface/authoring/modules/reuse/core-flat/client3.vive",
+      "surface/authoring/modules/reuse/core-flat/client4.vive",
+      "surface/authoring/modules/reuse/core-flat/client5.vive",
+      "surface/authoring/modules/reuse/core-flat/client6.vive",
+      "surface/authoring/modules/reuse/core-flat/client7.vive",
+      "surface/authoring/modules/reuse/core-flat/client8.vive",
+      "surface/authoring/modules/reuse/core-modular/client1.vive",
+      "surface/authoring/modules/reuse/core-modular/client2.vive",
+      "surface/authoring/modules/reuse/core-modular/client3.vive",
+      "surface/authoring/modules/reuse/core-modular/client4.vive",
+      "surface/authoring/modules/reuse/core-modular/client5.vive",
+      "surface/authoring/modules/reuse/core-modular/client6.vive",
+      "surface/authoring/modules/reuse/core-modular/client7.vive",
+      "surface/authoring/modules/reuse/core-modular/client8.vive",
+      "surface/authoring/modules/reuse/core-modular/library.vive",
+      "surface/authoring/modules/reuse/count.py",
+      "surface/authoring/modules/reuse/evidence.py",
+      "surface/authoring/modules/reuse/surface-flat/client1.vive",
+      "surface/authoring/modules/reuse/surface-flat/client2.vive",
+      "surface/authoring/modules/reuse/surface-flat/client3.vive",
+      "surface/authoring/modules/reuse/surface-flat/client4.vive",
+      "surface/authoring/modules/reuse/surface-flat/client5.vive",
+      "surface/authoring/modules/reuse/surface-flat/client6.vive",
+      "surface/authoring/modules/reuse/surface-flat/client7.vive",
+      "surface/authoring/modules/reuse/surface-flat/client8.vive",
+      "surface/authoring/modules/reuse/surface-modular/client1.vive",
+      "surface/authoring/modules/reuse/surface-modular/client2.vive",
+      "surface/authoring/modules/reuse/surface-modular/client3.vive",
+      "surface/authoring/modules/reuse/surface-modular/client4.vive",
+      "surface/authoring/modules/reuse/surface-modular/client5.vive",
+      "surface/authoring/modules/reuse/surface-modular/client6.vive",
+      "surface/authoring/modules/reuse/surface-modular/client7.vive",
+      "surface/authoring/modules/reuse/surface-modular/client8.vive",
+      "surface/authoring/modules/reuse/surface-modular/steps.vive",
+      "surface/compiler/__init__.py",
+      "surface/compiler/bindings.py",
+      "surface/compiler/cli.py",
+      "surface/compiler/core_calls.py",
+      "surface/compiler/core_interface.py",
+      "surface/compiler/frontend.py",
+      "surface/compiler/inference.py",
+      "surface/compiler/modules.py",
+      "surface/compiler/ownership.py",
+      "surface/compiler/shared.py",
+      "surface/tools/context.py",
+      "surface/tools/edit.py"
+    ],
+    "tracked_inputs_clean": true
+  },
+  "evidence": "docs/spec/results/surface-module-reuse-lexical.json",
+  "execution_source": "faaeaf2e779f284a159e629cea50d770e8589216",
+  "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+  "tokenizer": "tiktoken 0.12.0",
+  "source_counts": {
+    "cl100k_base": [
+      {
+        "clients": 1,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 116,
+            "per_client_cold_tokens": [
+              116
+            ],
+            "uncached_cold_total": 116,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 54,
+            "per_client_cold_tokens": [
+              54
+            ],
+            "uncached_cold_total": 54,
+            "files": [
+              "surface-flat/client1.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 160,
+            "per_client_cold_tokens": [
+              160
+            ],
+            "uncached_cold_total": 160,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 81,
+            "per_client_cold_tokens": [
+              81
+            ],
+            "uncached_cold_total": 81,
+            "files": [
+              "core-flat/client1.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 81,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.6666666666666666,
+          "surface-modular": 1.4320987654320987
+        }
+      },
+      {
+        "clients": 2,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 149,
+            "per_client_cold_tokens": [
+              116,
+              116
+            ],
+            "uncached_cold_total": 232,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 108,
+            "per_client_cold_tokens": [
+              54,
+              54
+            ],
+            "uncached_cold_total": 108,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 206,
+            "per_client_cold_tokens": [
+              160,
+              160
+            ],
+            "uncached_cold_total": 320,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 162,
+            "per_client_cold_tokens": [
+              81,
+              81
+            ],
+            "uncached_cold_total": 162,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 162,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.6666666666666666,
+          "surface-modular": 0.9197530864197531
+        }
+      },
+      {
+        "clients": 8,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 347,
+            "per_client_cold_tokens": [
+              116,
+              116,
+              116,
+              116,
+              116,
+              116,
+              116,
+              116
+            ],
+            "uncached_cold_total": 928,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive",
+              "surface-modular/client3.vive",
+              "surface-modular/client4.vive",
+              "surface-modular/client5.vive",
+              "surface-modular/client6.vive",
+              "surface-modular/client7.vive",
+              "surface-modular/client8.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 417,
+            "per_client_cold_tokens": [
+              54,
+              54,
+              54,
+              54,
+              54,
+              54,
+              54,
+              39
+            ],
+            "uncached_cold_total": 417,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive",
+              "surface-flat/client3.vive",
+              "surface-flat/client4.vive",
+              "surface-flat/client5.vive",
+              "surface-flat/client6.vive",
+              "surface-flat/client7.vive",
+              "surface-flat/client8.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 482,
+            "per_client_cold_tokens": [
+              160,
+              160,
+              160,
+              160,
+              160,
+              160,
+              160,
+              160
+            ],
+            "uncached_cold_total": 1280,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive",
+              "core-modular/client3.vive",
+              "core-modular/client4.vive",
+              "core-modular/client5.vive",
+              "core-modular/client6.vive",
+              "core-modular/client7.vive",
+              "core-modular/client8.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 620,
+            "per_client_cold_tokens": [
+              81,
+              81,
+              81,
+              81,
+              81,
+              81,
+              81,
+              53
+            ],
+            "uncached_cold_total": 620,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive",
+              "core-flat/client3.vive",
+              "core-flat/client4.vive",
+              "core-flat/client5.vive",
+              "core-flat/client6.vive",
+              "core-flat/client7.vive",
+              "core-flat/client8.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 482,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.8651452282157677,
+          "surface-modular": 0.7199170124481328
+        }
+      }
+    ],
+    "o200k_base": [
+      {
+        "clients": 1,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 116,
+            "per_client_cold_tokens": [
+              116
+            ],
+            "uncached_cold_total": 116,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 54,
+            "per_client_cold_tokens": [
+              54
+            ],
+            "uncached_cold_total": 54,
+            "files": [
+              "surface-flat/client1.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 160,
+            "per_client_cold_tokens": [
+              160
+            ],
+            "uncached_cold_total": 160,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 81,
+            "per_client_cold_tokens": [
+              81
+            ],
+            "uncached_cold_total": 81,
+            "files": [
+              "core-flat/client1.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 81,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.6666666666666666,
+          "surface-modular": 1.4320987654320987
+        }
+      },
+      {
+        "clients": 2,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 149,
+            "per_client_cold_tokens": [
+              116,
+              116
+            ],
+            "uncached_cold_total": 232,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 108,
+            "per_client_cold_tokens": [
+              54,
+              54
+            ],
+            "uncached_cold_total": 108,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 206,
+            "per_client_cold_tokens": [
+              160,
+              160
+            ],
+            "uncached_cold_total": 320,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 162,
+            "per_client_cold_tokens": [
+              81,
+              81
+            ],
+            "uncached_cold_total": 162,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 162,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.6666666666666666,
+          "surface-modular": 0.9197530864197531
+        }
+      },
+      {
+        "clients": 8,
+        "arms": {
+          "surface-modular": {
+            "unique_project_tokens": 347,
+            "per_client_cold_tokens": [
+              116,
+              116,
+              116,
+              116,
+              116,
+              116,
+              116,
+              116
+            ],
+            "uncached_cold_total": 928,
+            "files": [
+              "surface-modular/steps.vive",
+              "surface-modular/client1.vive",
+              "surface-modular/client2.vive",
+              "surface-modular/client3.vive",
+              "surface-modular/client4.vive",
+              "surface-modular/client5.vive",
+              "surface-modular/client6.vive",
+              "surface-modular/client7.vive",
+              "surface-modular/client8.vive"
+            ]
+          },
+          "surface-flat": {
+            "unique_project_tokens": 417,
+            "per_client_cold_tokens": [
+              54,
+              54,
+              54,
+              54,
+              54,
+              54,
+              54,
+              39
+            ],
+            "uncached_cold_total": 417,
+            "files": [
+              "surface-flat/client1.vive",
+              "surface-flat/client2.vive",
+              "surface-flat/client3.vive",
+              "surface-flat/client4.vive",
+              "surface-flat/client5.vive",
+              "surface-flat/client6.vive",
+              "surface-flat/client7.vive",
+              "surface-flat/client8.vive"
+            ]
+          },
+          "core-modular": {
+            "unique_project_tokens": 482,
+            "per_client_cold_tokens": [
+              160,
+              160,
+              160,
+              160,
+              160,
+              160,
+              160,
+              160
+            ],
+            "uncached_cold_total": 1280,
+            "files": [
+              "core-modular/library.vive",
+              "core-modular/client1.vive",
+              "core-modular/client2.vive",
+              "core-modular/client3.vive",
+              "core-modular/client4.vive",
+              "core-modular/client5.vive",
+              "core-modular/client6.vive",
+              "core-modular/client7.vive",
+              "core-modular/client8.vive"
+            ]
+          },
+          "core-flat": {
+            "unique_project_tokens": 620,
+            "per_client_cold_tokens": [
+              81,
+              81,
+              81,
+              81,
+              81,
+              81,
+              81,
+              53
+            ],
+            "uncached_cold_total": 620,
+            "files": [
+              "core-flat/client1.vive",
+              "core-flat/client2.vive",
+              "core-flat/client3.vive",
+              "core-flat/client4.vive",
+              "core-flat/client5.vive",
+              "core-flat/client6.vive",
+              "core-flat/client7.vive",
+              "core-flat/client8.vive"
+            ]
+          }
+        },
+        "strongest_core_tokens": 482,
+        "surface_best_core_ratios": {
+          "surface-flat": 0.8651452282157677,
+          "surface-modular": 0.7199170124481328
+        }
+      }
+    ]
+  },
+  "context_counts": {
+    "cl100k_base": [
+      {
+        "clients": 1,
+        "uncached_request_response_tokens": {
+          "full_source": 188,
+          "selected_api": 116,
+          "selected_body": 273,
+          "selected_then_expanded": 589,
+          "reachable_body": 316
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.132978723404255,
+          "reachable_body": 1.6808510638297873
+        }
+      },
+      {
+        "clients": 2,
+        "uncached_request_response_tokens": {
+          "full_source": 378,
+          "selected_api": 234,
+          "selected_body": 548,
+          "selected_then_expanded": 1182,
+          "reachable_body": 634
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.126984126984127,
+          "reachable_body": 1.6772486772486772
+        }
+      },
+      {
+        "clients": 8,
+        "uncached_request_response_tokens": {
+          "full_source": 1518,
+          "selected_api": 921,
+          "selected_body": 2198,
+          "selected_then_expanded": 4740,
+          "reachable_body": 2542
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.122529644268775,
+          "reachable_body": 1.6745718050065876
+        }
+      }
+    ],
+    "o200k_base": [
+      {
+        "clients": 1,
+        "uncached_request_response_tokens": {
+          "full_source": 188,
+          "selected_api": 116,
+          "selected_body": 275,
+          "selected_then_expanded": 592,
+          "reachable_body": 317
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.148936170212766,
+          "reachable_body": 1.6861702127659575
+        }
+      },
+      {
+        "clients": 2,
+        "uncached_request_response_tokens": {
+          "full_source": 378,
+          "selected_api": 234,
+          "selected_body": 552,
+          "selected_then_expanded": 1188,
+          "reachable_body": 636
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.142857142857143,
+          "reachable_body": 1.6825396825396826
+        }
+      },
+      {
+        "clients": 8,
+        "uncached_request_response_tokens": {
+          "full_source": 1519,
+          "selected_api": 921,
+          "selected_body": 2215,
+          "selected_then_expanded": 4766,
+          "reachable_body": 2551
+        },
+        "behavior_context_full_source_ratios": {
+          "selected_then_expanded": 3.1375905200789993,
+          "reachable_body": 1.6793943383805134
+        }
+      }
+    ]
+  },
+  "exchanges": [
+    {
+      "client": 1,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client1.vive"
+        },
+        {
+          "revision": "b6f0c8c45c7cb99208481100862854872b545495",
+          "files": {
+            "client1.vive": "module client1;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,1);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client1",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "ed12dc70d26de5a792fd40078f7eb3d7fac857633d1693dfb2c5d44e28e9259b"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "b6f0c8c45c7cb99208481100862854872b545495",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,1);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "b6f0c8c45c7cb99208481100862854872b545495",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,1);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "b6f0c8c45c7cb99208481100862854872b545495",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,1);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client1.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "b6f0c8c45c7cb99208481100862854872b545495",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client1",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client1.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,1);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 2,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client2.vive"
+        },
+        {
+          "revision": "06ef8336dbac718f5ce4d3dd68a529a997f761a1",
+          "files": {
+            "client2.vive": "module client2;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,2);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client2",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "e5f968c0f687e522b35e7b7eecc544f4a5c1f4672333f187781cf5177c86e69a"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "06ef8336dbac718f5ce4d3dd68a529a997f761a1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,2);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "06ef8336dbac718f5ce4d3dd68a529a997f761a1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,2);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "06ef8336dbac718f5ce4d3dd68a529a997f761a1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,2);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client2.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "06ef8336dbac718f5ce4d3dd68a529a997f761a1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client2",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client2.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,2);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 3,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client3.vive"
+        },
+        {
+          "revision": "345cccb663b0b14f0b279a60ea7444d451b0f0e9",
+          "files": {
+            "client3.vive": "module client3;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,3);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client3",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "3a3ec342de1522601a7c017149717930321447e7bfe05105c9f10ca731b70022"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "345cccb663b0b14f0b279a60ea7444d451b0f0e9",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,3);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "345cccb663b0b14f0b279a60ea7444d451b0f0e9",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,3);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "345cccb663b0b14f0b279a60ea7444d451b0f0e9",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,3);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client3.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "345cccb663b0b14f0b279a60ea7444d451b0f0e9",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client3",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client3.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,3);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 4,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client4.vive"
+        },
+        {
+          "revision": "393fb9e8ed761052dd23f4e1067188a9dbe813b0",
+          "files": {
+            "client4.vive": "module client4;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,4);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client4",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "d7b7cd74e0512e065918abe6c1959918216bd15b62b5a6ad667bcc2a816bed03"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "393fb9e8ed761052dd23f4e1067188a9dbe813b0",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,4);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "393fb9e8ed761052dd23f4e1067188a9dbe813b0",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,4);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "393fb9e8ed761052dd23f4e1067188a9dbe813b0",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,4);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client4.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "393fb9e8ed761052dd23f4e1067188a9dbe813b0",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client4",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client4.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,4);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 5,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client5.vive"
+        },
+        {
+          "revision": "8d4ffd08877f8625424f2c79742028d0695aaac8",
+          "files": {
+            "client5.vive": "module client5;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,5);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client5",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "ea2dd0e1d599417123cf13a8c7dc61e42da6a4e9f951e39cee0c17468896d38c"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8d4ffd08877f8625424f2c79742028d0695aaac8",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,5);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8d4ffd08877f8625424f2c79742028d0695aaac8",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,5);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8d4ffd08877f8625424f2c79742028d0695aaac8",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,5);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client5.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "8d4ffd08877f8625424f2c79742028d0695aaac8",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client5",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client5.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,5);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 6,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client6.vive"
+        },
+        {
+          "revision": "0982971a6151ce13c650088a48d6f55e9dc41914",
+          "files": {
+            "client6.vive": "module client6;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,6);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client6",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "7af81dc075804c23498e01f6637c0ffeb24d3f9bab462e69f363966cd94a0757"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "0982971a6151ce13c650088a48d6f55e9dc41914",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,6);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "0982971a6151ce13c650088a48d6f55e9dc41914",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,6);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "0982971a6151ce13c650088a48d6f55e9dc41914",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,6);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client6.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "0982971a6151ce13c650088a48d6f55e9dc41914",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client6",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client6.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,6);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 7,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client7.vive"
+        },
+        {
+          "revision": "7d250f450c6f10550d99a64b55ddd9265fd289e1",
+          "files": {
+            "client7.vive": "module client7;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,7);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client7",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "0a1362c33770a643a814afcd3503d39f50f19ef28db4b5ff66fbdb5a4c9f1556"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "7d250f450c6f10550d99a64b55ddd9265fd289e1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,7);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "7d250f450c6f10550d99a64b55ddd9265fd289e1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,7);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "7d250f450c6f10550d99a64b55ddd9265fd289e1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,7);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client7.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "7d250f450c6f10550d99a64b55ddd9265fd289e1",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client7",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client7.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,7);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    },
+    {
+      "client": 8,
+      "full_source": [
+        {
+          "command": "read-sources",
+          "source": "surface-modular/client8.vive"
+        },
+        {
+          "revision": "48c1b648c0397ba1cfbaeee8afcac6bb7f22f0fb",
+          "files": {
+            "client8.vive": "module client8;\nimport steps;\npub run(n:steps.N) -> Result[steps.N,steps.Code] {\n    return steps.advance(n,8);\n}\n",
+            "steps.vive": "module steps;\npub domain N = 0..7;\npub domain Count = 1..8;\npub domain Code = 0..0;\ndomain Total = 0..15;\npub advance(n:N,k:Count) -> Result[N,Code] {\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}\n"
+          }
+        }
+      ],
+      "selected_api": [
+        {
+          "command": "api",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "module": "client8",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": {
+                "Result": [
+                  "steps.N",
+                  "steps.Code"
+                ]
+              }
+            }
+          },
+          "fingerprint": "39891d3a8a0a3ab54d4aace20064dc7c24459ba7f15dd4d30fa47543984e330c"
+        }
+      ],
+      "selected_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "48c1b648c0397ba1cfbaeee8afcac6bb7f22f0fb",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,8);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "selected_then_expanded": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run"
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "48c1b648c0397ba1cfbaeee8afcac6bb7f22f0fb",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,8);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "omitted; use --expand steps.advance"
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        },
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "expand": [
+            "steps.advance"
+          ]
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "48c1b648c0397ba1cfbaeee8afcac6bb7f22f0fb",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,8);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ],
+      "reachable_body": [
+        {
+          "command": "context",
+          "source": "surface-modular/client8.vive",
+          "entry": "run",
+          "dependencies": true
+        },
+        {
+          "profile": "scalar-0",
+          "revision": "48c1b648c0397ba1cfbaeee8afcac6bb7f22f0fb",
+          "validation": "surface-check-passed",
+          "revision_scope": "complete-module-source-graph",
+          "module": "client8",
+          "entry": "run",
+          "domains": {
+            "steps.Code": [
+              0,
+              0
+            ],
+            "steps.Count": [
+              1,
+              8
+            ],
+            "steps.N": [
+              0,
+              7
+            ],
+            "steps.Total": [
+              0,
+              15
+            ]
+          },
+          "sums": {},
+          "resources": {},
+          "functions": {
+            "run": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": true,
+              "source": "client8.vive",
+              "module_public": true,
+              "body": "{\n    return steps.advance(n,8);\n}",
+              "calls": [
+                "steps.advance"
+              ]
+            },
+            "steps.advance": {
+              "parameters": [
+                [
+                  "n",
+                  "steps.N"
+                ],
+                [
+                  "k",
+                  "steps.Count"
+                ]
+              ],
+              "result": "Result[steps.N,steps.Code]",
+              "public": false,
+              "source": "steps.vive",
+              "module_public": true,
+              "body": "{\n    total := Total(n) + Total(k);\n    if total > 7 { return Err(0); }\n    return Ok(N(total));\n}",
+              "calls": []
+            }
+          },
+          "callers": [],
+          "omitted_functions": 0,
+          "boundaries": {
+            "signatures": "not behavior summaries",
+            "custody": "no flow-sensitive obligation map",
+            "core_admission": "not-run",
+            "revision": "complete module source graph; compiler and libraries unbound"
+          }
+        }
+      ]
+    }
+  ],
+  "dependency_changes": {
+    "implementation_revision_changed": true,
+    "implementation_api_unchanged": true,
+    "public_revision_changed": true,
+    "public_api_changed": true,
+    "scope": "Source/API freshness observations only; changed programs are not execution-qualified here."
+  },
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "Visible diagnostic; no held-out agents or first-attempt success measurement.",
+    "All unique authored dependency bodies count; repeated cold totals have no assumed cache.",
+    "Context exchanges use explicit compact JSON envelopes; read-sources is a plain-source control, not a new CLI command.",
+    "Selected API/body alone omit behavior; only complete/retrieved helper workflows receive comparison ratios.",
+    "No Core typed-context service is invented. Retrieval ratios compare Surface workflows, not Surface/Core agent cost.",
+    "Common test observer is surface/tests/modules/observer.c; excluded equally from source authoring counts.",
+    "Teaching, model reasoning, repairs, failure-inclusive task cost, actual cache behavior and runtime performance remain unmeasured."
+  ]
+}

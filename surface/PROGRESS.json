@@ -293,8 +293,8 @@
       "paired specs and manifest",
       "module evidence"
     ],
-    "step": "Publish lexical module repair, then count qualified reuse and context exchanges",
-    "published_checkpoint": "4eb49d5c29d7bf4036190ac45f6adc4e91385896",
+    "step": "Publish qualified reuse counts; freeze and implement a checked-source context experiment",
+    "published_checkpoint": "bb76c9522438bd707601daafd1e7e82ebd298695",
     "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
     "verified_this_checkpoint": [
       "186 unit groups; paired static checks preserve D30/C29, 20 VC, 42 SF, 24 RP and the 266-source Core review",
@@ -304,10 +304,10 @@
       "Earlier D30/C29 69-fixture Core conformance and 16-case reader evidence retain their own run scope"
     ],
     "remaining": [
-      "Publish the lexical repair and verify mandatory board receipt; release paired files",
-      "Count the qualified one/two/eight-client source and retrieval study; no whole-agent or minimum gate claim"
+      "Retain complete-source and retrieval losses; compare checked-source and structured replies without weakening contracts",
+      "Continue named-outcome/resource module planning after measured tooling follow-up"
     ],
-    "paired_files": "Short D30/C29 lexical clarification window granted by CoreOrg; release after repair publication",
+    "paired_files": "Released after bb76c952 publication; coordinate before further paired edits",
     "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -889,5 +889,18 @@
     "module_followup": "docs/spec/results/surface-modules-after-lexical.json",
     "reuse_followup": "docs/spec/results/surface-module-reuse-lexical.json",
     "intended_contract_unchanged": true
+  },
+  "module_reuse": {
+    "status": "finite-behavior-qualified-and-counted",
+    "evidence": "docs/spec/results/surface-module-reuse-lexical.json",
+    "counts": "docs/spec/results/surface-module-reuse-counts.json",
+    "counting_source": "ba8b6e387f3850ab4ec39ea19f95ce3fc6a9cf18",
+    "best_source_ratios": [
+      0.6666666666666666,
+      0.6666666666666666,
+      0.7199170124481328
+    ],
+    "minimum_gate_established": false,
+    "whole_agent_cost": "unmeasured"
   }
 }

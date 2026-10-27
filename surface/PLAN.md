@@ -423,3 +423,17 @@ storage, a forked scheduler or a general native progress proof. Preserve its
 empty-output refusal behavior if evaluating a future Surface route. See the
 [Core study](../core/design/protocol-obligations/fifo-progress/README.md), introduced
 at `7ac5df10`; default Surface emission is unchanged.
+
+## Module reuse and context follow-up
+
+The qualified [module reuse study](authoring/modules/reuse/README.md) counts every
+shared body and compares flat/modular arms on both sides. Best source ratios are
+0.667 for one/two clients and 0.720 for eight, so the minimum remains unmet.
+Structured reachable context costs more than a complete source read on these
+tiny programs. Next test a checked-source reply and optional byte-based format
+selection, preserving validation, exact graph revisions, external-library limits
+and invalid-selection rejection. Keep structured context for larger selections,
+measure actual request/reply tokens, and retain any losses. No implicit prelude,
+new source notation, hidden helper or native runtime is justified by this result.
+Named-outcome/resource module composition needs its own frozen behavior and
+admission contract; it is not implied by the pure-module implementation.

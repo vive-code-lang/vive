@@ -65,9 +65,12 @@ Read [the lexical regression](tests/modules/lexical/README.md) for exact scope.
 The [reuse protocol](authoring/modules/reuse/PROTOCOL.md) and 96 literal cases
 were frozen at `e51f8c6f`. All four authored arms pass 576 reference /1728 native
 observations per compiler after the repair. Their first Core move-operand failure
-remains in history. Next publish this repair and release the paired-file window,
-then count one/two/eight-client complete source and actual retrieval exchanges
-against this qualified evidence. Use the strongest qualified Core control; neither
+remains in history. The repair is published at `bb76c952` and the paired-file window released.
+The complete-source and retrieval count report is retained at
+`docs/spec/results/surface-module-reuse-counts.json`: best source ratios
+0.667/0.667/0.720 miss the minimum, and structured context loses on tiny modules.
+Next freeze and test checked-source context replies and optional size-based
+format selection against both tokenizers. Use the strongest qualified Core control; neither
 modules nor selected signatures alone establish token savings. Continue after
 publication without waiting for another user prompt.
 

@@ -84,10 +84,9 @@ source/tool revisions. Six preimplementation tool cases check graph revisions,
 actual imported-body retrieval and refused stale edits. A later execution replay
 checks the edited root and a changed dependency through the native path.
 
-Next freeze complete-source and retrieval-cost comparisons for one, two and
-eight callers. Keep a flat Surface control and handwritten Core with equivalent
-ordinary helpers, count all module/provider bodies, and vary private body versus
-public contract edits. Report context bytes/tokens and tool responses separately
-from whole-agent success. Do not add more module syntax to manufacture a win; use
-the result to choose between better retrieval, reusable operations and the next
-qualified named-outcome/resource module boundary.
+The [one/two/eight-client study](reuse/README.md) is now execution-qualified and
+counted. Its strongest Surface/Core source ratios are 0.667/0.667/0.720, not meeting the
+minimum source gate; shared helpers help both languages. Structured retrieval
+also loses to complete source on these tiny modules. Keep all controls and
+negative findings. Evaluate a checked-source fallback before adding more metadata
+or syntax; named-outcome/resource module boundaries remain separate contracts.
