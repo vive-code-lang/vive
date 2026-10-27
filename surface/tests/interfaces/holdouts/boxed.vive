@@ -1,0 +1,13 @@
+import ../provider.vive
+
+# Postimplementation control: a plain private record can still own a resource.
+private record Envelope ticket:Ticket
+
+proc boxed in value:word box?:Envelope ok value box err value
+  locals ticket:Ticket
+  call issue value ticket else refused
+  pack box ticket
+  return ok
+refused:
+  return err
+end

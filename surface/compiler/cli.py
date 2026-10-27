@@ -46,7 +46,7 @@ def observe(text, result_type):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
-    parser.add_argument('command', choices=['check', 'api', 'emit-core', 'emit-core-export', 'run', 'build'])
+    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'run', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function; defaults to main for execution, all exports for api')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
@@ -55,8 +55,18 @@ def main(argv=None):
     parser.add_argument('--opt', choices=['0', '2'], default='2')
     parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
                         help='experimental callable export strategy; default inline')
+    parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
+    parser.add_argument('--lake', help="core-api: path to Core's pinned Lake executable")
     args = parser.parse_args(argv)
     try:
+        if args.command == 'core-api':
+            if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2':
+                raise ValueError('core-api accepts only source, --within and --lake')
+            from .core_interface import query
+            print(json.dumps(query(args.source, within=args.within, lake=args.lake)))
+            return 0
+        if args.within or args.lake:
+            raise ValueError('--within and --lake are supported only by core-api')
         if args.calls == 'shared' and args.command != 'emit-core-export':
             raise ValueError('--calls shared is supported only by emit-core-export')
         source = args.source.read_text(encoding='utf-8')

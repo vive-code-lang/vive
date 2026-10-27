@@ -34,6 +34,8 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 
 Callable exports support `Ok`/`Err` returns with scalar payloads through `Result[A,B]`, including identical-contract forwarding, copyable Result locals and exhaustive `match` on a helper call or local. Scalar entries may match helpers too. Ordinary errors remain distinct from traps. Read the [result guide](tests/results/README.md) for examples and limits. Named outcomes now support nullary alternatives and up to two scalar payloads, including two independent error causes; see the [structured-outcome guide](tests/structured/README.md). Nested/resource payloads, outcome parameters, propagation and automatic resource cleanup remain pending.
 
+Inspect an existing checked Core library with `./surface/vive core-api FILE --lake /path/to/pinned/lake`. Add `--within` for the entry module's lexical view. This preserves Core's visibility, typed formals, both ordinary-exit occupancies and returned-loan sources; it does not add Surface imports or cleanup. See the [query guide](tests/interfaces/README.md).
+
 | Document | Purpose |
 | --- | --- |
 | [Language specification](spec/SPEC.md) | Candidate grammar, full rule reference and shared Core compatibility contracts |

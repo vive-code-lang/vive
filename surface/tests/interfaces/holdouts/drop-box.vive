@@ -1,0 +1,10 @@
+import boxed.vive
+
+proc invalid in value:word ok value err value
+  locals box:Envelope
+  call boxed value box else refused
+  drop box
+  return ok
+refused:
+  return err
+end
