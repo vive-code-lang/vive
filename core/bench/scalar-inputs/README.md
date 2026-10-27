@@ -4,6 +4,8 @@ A call may now pass an integer literal to a read-only word parameter. It may pas
 
 A helper may read a word through a shared reference, project a shared record field, or compare two borrowed structural keys while preserving an unrelated scalar parameter. The comparison lowers to an initialization and, for distinct references, a call that receives only the two operands and the result. Writes to the scalar on either return still require its own caller slot. [Borrowed comparison](borrowed.vive)
 
+Packing or unpacking a record changes the record slot and its named fields. A literal can flow through a helper that moves a separate record. Unpacking a field into the literal's parameter still requires a writable argument. The `record_words` example covers both return edges. [Scalar examples](inputs.vive)
+
 When a Vive helper forwards the value, the checker follows each receiving parameter, including through recursion. Each parameter is visited at most once during discovery. The `repeated` example passes one word twice through `forwarded_quotient`; the division may still refuse a zero divisor. A write on either return path requires a named caller slot. [Forwarding proof](../../Vive/Values/ScalarForwarding.lean)
 
 ```vive
