@@ -455,3 +455,12 @@ zero-valued causes and exact finalization duties. A compact product or policy
 form must avoid exponential source/checker growth, specify its own transport,
 and count an explicit adapter when compared with the existing tagged report.
 Freeze independent behavior and rejection cases before any implementation.
+
+The later independently qualified conditional-select Core controls change the
+strongest comparison to **1.048/0.928/0.818** for one/two/eight clients. Retain the
+original counts as historical controls. Ordinary reuse alone is clearly not a
+2x mechanism here: one client loses, and eight save only18%. Next freeze
+encapsulated resource modules with scalar/copyable public wrappers and private
+owner bindings; preserve lexical finalizers, nominal identity and provider grants.
+This enables correct reuse, not a predicted token-gate pass. Evaluate linear
+multi-outcome policy composition separately before changing source or result ABI.

@@ -1,8 +1,9 @@
 # Shared error-policy reuse
 
 Sharing the policy reduces repeated source, but does not meet the minimum 2x
-target. The best Surface/Core ratios for one, two and eight clients are
-**0.773, 0.717 and 0.685**. Core gets the same opportunity to share ordinary
+target. After qualifying shorter peer-proposed Core controls, the best
+Surface/Core ratios for one, two and eight clients are **1.048, 0.928 and 0.818**.
+Core gets the same opportunity to share ordinary
 helpers; generated Core is never the denominator.
 
 The [protocol](PROTOCOL.md) and [192 literal cases](cases.json) were frozen at
@@ -27,7 +28,7 @@ uses independently committed accounting code and inputs at `a34c3786`. Every
 counted source matches its execution-qualified Git blob. Later inference repairs
 do not relabel these earlier execution observations.
 
-## Complete source
+## Original complete-source controls
 
 Both tiktoken 0.12.0 encodings, cl100k_base and o200k_base, give these counts:
 
@@ -41,7 +42,32 @@ All unique authored files count once, including imports, domains, sum definition
 and helper bodies. Per-client cold totals and repeated uncached totals remain in
 the report. Flat source wins with one client; sharing wins from two in this
 corpus. The eight-client modular Surface form saves about 31% against the
-strongest qualified Core control. The required 50% saving is still absent.
+strongest original Core control. The required 50% saving is still absent.
+
+## Stronger conditional-select controls
+
+DefraLens proposed existing `select.eq` operations and ordinary `?` refusal
+propagation to shorten the handwritten Core. All input guards still precede
+output writes; zero causes and primary/cleanup ordering remain unchanged.
+The [separate qualification](../../../../docs/spec/results/surface-outcome-reuse-selected.json)
+at `63e68f70` passes 384 Reference /1,152 native observations per compiler, plus
+the adapted admitted swapped-cause mutation. Every sanitizer execution log is
+empty. The earlier four-arm report remains unchanged.
+
+The [six-arm accounting](../../../../docs/spec/results/surface-outcome-reuse-selected-counts.json)
+at `9f580b27` verifies each source against its own qualification pin and retains
+all six alternatives. Both tokenizers agree:
+
+| Clients | Best Surface | Select Core flat | Select Core modular | Best Surface / best Core |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 109 | 104 | 165 | 1.048 |
+| 2 | 193 | 208 | 216 | 0.928 |
+| 8 | 427 | 832 | 522 | 0.818 |
+
+Surface loses on one client, saves about 7% at two and 18% at eight. These are the
+current strongest qualified denominators; the original 23–31% savings must not
+be presented as the best comparison. This is why independent baseline review
+precedes any claim of meeting the minimum.
 
 ## Actual retrieval exchanges
 
@@ -81,5 +107,6 @@ the minimum source gate nor the whole-agent gate is established.
 
 ```sh
 .venv/bin/python surface/authoring/modules/outcome-reuse/count.py \
+  --selected-evidence docs/spec/results/surface-outcome-reuse-selected.json \
   --output /tmp/vive-outcome-reuse-counts.json
 ```
