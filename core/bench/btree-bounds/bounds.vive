@@ -645,3 +645,46 @@ bad_back:
 bad_first:
   fault
 end
+
+# Advance one cursor past the clone, release it, and finish from the clone.
+proc direction_clone in n:word mode:word prune:word lo:word hi:word flags:word mask:word prefix:word unused:word result?:word ok = result err =
+  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> cursor:BTreeReadCursor<word,owner>@view copy:BTreeReadCursor<word,owner>@view pair:ref<KeyValue<word,owner>> h:word i:word
+  call bounds_map_fixture n mode prune tree ?
+  ref.local view tree
+  call open_direction view lo hi flags mask cursor else failed
+  set h 7
+  set i 0
+skip:
+  lt i prefix else fork
+  call btree_read_next<word,owner> view cursor pair else fork
+  drop pair
+  add i i 1
+  jump skip
+fork:
+  call btree_read_try_clone<word,owner> view cursor copy else refused
+  call btree_read_next<word,owner> view cursor pair else close
+  drop pair
+close:
+  drop cursor
+walk:
+  call btree_read_next<word,owner> view copy pair else done
+  call fold_pair pair h else bad_pair
+  drop pair
+  jump walk
+done:
+  drop copy
+  drop view
+  drop tree
+  set result h
+  return ok
+bad_pair:
+  drop pair
+  drop copy
+  jump failed
+refused:
+  drop cursor
+failed:
+  drop view
+  drop tree
+  return err
+end

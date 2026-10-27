@@ -21,6 +21,7 @@ use collection::{Tree,insert,fold};
 // Exercise the standard range directly, including its panic behavior on bad bounds.
 fn main() {
     std::panic::set_hook(Box::new(|_| {}));
+    let clone=std::env::args().nth(1).as_deref()==Some("clone");
     for line in io::stdin().lock().lines() {
         let x: Vec<u64> = line.unwrap().split_whitespace().take(9).map(|s|s.parse().unwrap()).collect();
         let (n,mode,prune,lo,hi,flags,mask,limit,crash)=(x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8]);
@@ -39,6 +40,17 @@ fn main() {
         let b=if flags&2!=0 {bound(hi,8)} else {Unbounded};
         let folded=std::panic::catch_unwind(|| {
             let mut range=tree.range((a,b));
+            if clone {
+                let reverse=flags&2!=0 || flags&3==0 && mask&1!=0;
+                for _ in 0..limit {
+                    let item=if reverse {range.next_back()} else {range.next()};
+                    if item.is_none() {break;}
+                }
+                let copy=range.clone();
+                if reverse {range.next_back();} else {range.next();}
+                drop(range);
+                return Some(if reverse {copy.rev().fold(7,fold)} else {copy.fold(7,fold)});
+            }
             let mut h=7u64;
             let mut kept=None;
             for i in 0..limit {
