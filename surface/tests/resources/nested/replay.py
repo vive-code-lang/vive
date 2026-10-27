@@ -45,6 +45,7 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--joins', action='store_true', help='later six-case branch-join holdouts')
     parser.add_argument('--require-clean-source', action='store_true')
     args = parser.parse_args()
     out = args.artifacts.resolve()
@@ -52,12 +53,15 @@ def main():
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
     cc = shutil.which(args.cc)
     env = {**os.environ, 'PATH': str(lake.parent) + os.pathsep + os.environ['PATH']}
-    cases = json.loads((HERE / 'cases.json').read_text())['cases']
+    cases = json.loads((HERE / ('join-cases.json' if args.joins else 'cases.json')).read_text())['cases']
+    source_path = HERE / ('joins.vive' if args.joins else 'program.vive')
     refusals = json.loads((HERE / 'rejections.json').read_text())['cases']
     report = dict(status='running', passed=False, freeze_commit='c546abb',
                   core_tools_built_from=args.core_tools_built_from,
                   generated_from_surface=True, reference=[], native={},
                   rejections=[], grants=[], controls=[])
+    if args.joins:
+        report.update(freeze_commit='e085eac', source_variant='later-branch-join-holdouts')
 
     def save():
         args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -77,7 +81,7 @@ def main():
     def emit(label, strategy, library=LIBRARY, directory=out):
         path = directory / (label + '.vive')
         run(label + '-surface', [ROOT / 'surface/vive', 'emit-core-export',
-            HERE / 'program.vive', '--core-library', library, '--lake', lake,
+            source_path, '--core-library', library, '--lake', lake,
             '--entry', 'run', '--calls', strategy, '--output', path])
         run(label + '-check', [CORE / '.lake/build/bin/vive', 'check', path])
         return path
@@ -170,7 +174,8 @@ def main():
         assert observed['events'][2] == 'read:inner:ok:9', observed
         assert observed['finalizations'] == [1, 1] and observed['live'] == [False, False]
         model_path = out / ('inline-' + case['id']) / ('inline-' + case['id'] + '.vive')
-        model_mutant = out / 'wrong-owner-model.vive'
+        # Keep the model's relative import beside its provider.
+        model_mutant = model_path.parent / 'wrong-owner-model.vive'
         model_mutant.write_text(wrong_owner(model_path.read_text()))
         run('wrong-owner-model-check', [CORE / '.lake/build/bin/vive', 'check', model_mutant])
         modeled = reference('wrong-owner-model-ref', model_mutant, case)
