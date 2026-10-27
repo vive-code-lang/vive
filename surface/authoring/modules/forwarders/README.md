@@ -67,6 +67,10 @@ The eight-client **2.15x unique-source reduction is real for this workload**.
 It does not survive repeated cold dependency retrieval against the strongest
 Core treatment. Core receives the best control separately for each accounting
 model; sharing is not reserved for Surface.
+The cold penalty above belongs to the forwarding form. The existing flat Surface
+control instead uses 109/218/872 cold tokens, versus Core's 104/208/832, a smaller
+1.048 ratio. Both Surface forms remain available; a mixed-workload study must
+retain the strongest applicable control on each side.
 
 Actual eight-client direct-import exchanges show another overhead:
 
@@ -80,6 +84,11 @@ Automatic selection reduces the structured response, but remains **1.413/1.428x*
 the plain-source control. Selected APIs cost 1,315/1,334 tokens and intentionally
 omit behavior; that smaller response is not an equivalent answer to a behavior
 question. These counts include exact requests, revisions and returned metadata.
+
+The unique-source win has little room for common overhead: with an identical
+extra cost `H` on both sides, `(243 + H) / (522 + H) <= 0.50` only when `H <= 36`.
+This is a conditional sensitivity calculation, not a universal agent-cost bound;
+teaching, reasoning and repair costs can differ and have not been measured.
 
 The next screen should examine repeated dependency delivery and protocol overhead
 before adding another format or cache. Give ordinary reads and Core equivalent

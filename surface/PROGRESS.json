@@ -297,7 +297,7 @@
       "surface/authoring/modules/forwarders"
     ],
     "step": "Screen dependency/context costs and the next useful Surface capability",
-    "published_checkpoint": "1a1f16bbebd1edddf97174a8907043b76c09cfa8",
+    "published_checkpoint": "5f8f4cf188754a09fef3d7396184b1d51a792227",
     "core_tools_built_from": "a83ac44d44873ea521ca192524e0fe9d09652f29",
     "verified_this_checkpoint": [
       "Clang and GCC each pass 944 Reference and 2832 native observations at 0454add4",
@@ -1053,6 +1053,8 @@
     "eight_client_checked_source_to_plain": {
       "cl100k_base": 1.4129353233830846,
       "o200k_base": 1.427860696517413
-    }
+    },
+    "strongest_existing_surface_cold_ratio": 1.0480769230769231,
+    "next_screen": "surface/authoring/modules/forwarders/NEXT.md"
   }
 }

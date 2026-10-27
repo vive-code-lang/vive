@@ -59,12 +59,14 @@ transport attempts and the interrupted main integration remain separately record
 Paired D33/C32 is published at `1a1f16bb`: all 236 unit groups, sixteen Chromium
 reader scenarios and the 227-page atlas pass. Shared spec paths are released to
 Core Organization for its later `val` edition. Accounting at `a495e95f` reproduces
-243/522 unique project tokens, but repeated cold retrieval loses at 1,048/832.
+243/522 unique project tokens, but repeated cold forwarding retrieval loses at
+1,048/832. The existing flat Surface cold control is stronger at 872/832.
 Checked source/context replies cost 1.413/1.428x plain source reads across eight
 clients. Exact exchanges and all losses are retained in
 `docs/spec/results/surface-static-forwarding-counts.json`.
 
-Next screen repeated dependency retrieval and protocol overhead, giving Core and
+Follow `surface/authoring/modules/forwarders/NEXT.md`. Screen repeated dependency
+retrieval and protocol overhead, giving Core and
 plain reads the same batching/reuse. Count any schema or teaching rather than
 hiding it. Choose the next bounded language improvement from these costs and
 independent behavior requirements. The owner requires continuing beyond the
