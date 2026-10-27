@@ -49,6 +49,21 @@ class CheckedEdits(unittest.TestCase):
         self.assertEqual(error.exception.code, 'E_STALE')
         self.assertEqual(self.path.read_bytes(), before)
 
+    def test_bodyless_binding_cannot_select_or_replace_a_neighbor(self):
+        declaration = 'external(n: Tiny) -> Tiny;\n'
+        for source in (SOURCE.replace('inc(n)', declaration + 'inc(n)', 1), SOURCE + declaration):
+            with self.subTest(declaration_at_end=source.endswith(declaration)):
+                self.path.write_text(source)
+                original = self.path.read_bytes()
+                for operation in (
+                    lambda: edit.inspect(self.path, 'external'),
+                    lambda: edit.apply(self.path, 'external', edit.revision(original), '{ return n; }'),
+                ):
+                    with self.assertRaises(edit.EditError) as error:
+                        operation()
+                    self.assertEqual(error.exception.code, 'E_ENTRY')
+                    self.assertEqual(self.path.read_bytes(), original)
+
     def test_invalid_syntax_type_and_declaration_injection_are_untouched(self):
         for body in ('{ return ; }', '{ return true; }', '{ return missing; }',
                      '{ return n; } pub injected() -> Tiny { return 0; }'):

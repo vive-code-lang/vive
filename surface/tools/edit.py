@@ -45,6 +45,8 @@ def body_span(source, entry):
     fn = functions.get(entry)
     if fn is None:
         raise EditError('E_ENTRY', 'function does not exist')
+    if fn.body is None:
+        raise EditError('E_ENTRY', 'function is a binding declaration with no editable body')
     start = next(i for i, token in enumerate(parser.tokens) if token is fn.token)
     opening = next(i for i in range(start, len(parser.tokens)) if parser.tokens[i].text == '{')
     depth = 0
