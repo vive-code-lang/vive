@@ -19,14 +19,16 @@ def main():
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--report',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
+    parser.add_argument('--edited',action='store_true',help='execute the frozen root-body edit and stale dependency retry')
     args=parser.parse_args()
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=Path(shutil.which(args.lake) or args.lake).absolute()
     cc=shutil.which(args.cc)
     env={**os.environ,'PATH':str(lake.parent)+os.pathsep+os.environ['PATH']}
-    cases=json.loads((HERE/'cases.json').read_text())['cases']
+    corpus=json.loads((HERE/('edited-cases.json' if args.edited else 'cases.json')).read_text())
+    cases=corpus['cases']
     refusals=json.loads((HERE/'rejections.json').read_text())['cases']
-    report=dict(status='running',passed=False,freeze_commit='b5cb22cf',
+    report=dict(status='running',passed=False,freeze_commit='b9557713' if args.edited else 'b5cb22cf',
         core_tools_built_from=args.core_tools_built_from,reference=[],native={},rejections=[],controls=[])
 
     def save():
@@ -70,6 +72,20 @@ def main():
     try:
         report['source_state_start']=state()
         report.update(git_base=report['source_state_start']['commit'],compiler=run('cc',[cc,'--version']).stdout.splitlines()[0])
+        source=HERE/'fixtures/entry.vive'
+        if args.edited:
+            root=out/'edited';shutil.copytree(HERE/'fixtures',root);source=root/'entry.vive'
+            inspect=[ROOT/'.venv/bin/python',ROOT/'surface/tools/edit.py','inspect',source,'--entry','run']
+            before=json.loads(run('edit-inspect',inspect).stdout)
+            body=out/'replacement.txt';body.write_text(corpus['replacement'])
+            applied=json.loads(run('edit-apply',[ROOT/'.venv/bin/python',ROOT/'surface/tools/edit.py','apply',source,
+                '--entry','run','--expect',before['revision'],'--body-file',body]).stdout)
+            after=json.loads(run('edit-inspect-after',inspect).stdout)
+            assert applied['status']=='applied' and applied['revision']==after['revision']!=before['revision']
+            assert after['body']==corpus['replacement'] and after['revision_scope']=='complete-module-source-graph'
+            for dependency in (HERE/'fixtures').glob('*.vive'):
+                if dependency.name!='entry.vive':assert (root/dependency.name).read_bytes()==dependency.read_bytes()
+            report['edit']=dict(before=before,applied=applied,after=after,dependencies_unchanged=True)
         for case in refusals:
             root=out/case['id'];shutil.copytree(HERE/'fixtures',root)
             (root/'entry.vive').write_text(case['source'])
@@ -82,7 +98,7 @@ def main():
             for entry in dict.fromkeys(c['entry'] for c in cases):
                 selected=[c for c in cases if c['entry']==entry]
                 label=strategy+'-'+entry
-                path=emit(label,HERE/'fixtures/entry.vive',entry,strategy)
+                path=emit(label,source,entry,strategy)
                 observations=reference(label+'-ref',path,selected)
                 wanted=[dict(inputs=c['inputs'],ok=c['expected']['status']=='returned',
                              words=c['expected']['words'],fault=None) for c in selected]
@@ -98,12 +114,22 @@ def main():
                     report['native'][name]=rows
                 save()
         # A private-body edit keeps the public signature and admits, but changes behavior.
-        root=out/'changed-dependency';shutil.copytree(HERE/'fixtures',root)
+        root=out/'changed-dependency';shutil.copytree(source.parent,root)
+        if args.edited:
+            before_edit=json.loads(run('dependency-inspect',[ROOT/'.venv/bin/python',ROOT/'surface/tools/edit.py',
+                'inspect',root/'entry.vive','--entry','run']).stdout)
+            root_bytes=(root/'entry.vive').read_bytes()
         units=root/'units.vive';text=units.read_text();assert text.count('n + 1')==1
         units.write_text(text.replace('n + 1','n + 2'))
-        before=json.loads(run('original-api',[ROOT/'surface/vive','api',HERE/'fixtures/entry.vive','--entry','run']).stdout)
+        before=json.loads(run('original-api',[ROOT/'surface/vive','api',source,'--entry','run']).stdout)
         after=json.loads(run('changed-api',[ROOT/'surface/vive','api',root/'entry.vive','--entry','run']).stdout)
         assert before==after,'a private body changed the closed public contract'
+        if args.edited:
+            rejected=json.loads(run('stale-dependency-retry',[ROOT/'.venv/bin/python',ROOT/'surface/tools/edit.py',
+                'apply',root/'entry.vive','--entry','run','--expect',before_edit['revision'],'--body-file',body],2).stderr)
+            assert rejected['code']==corpus['dependency_edit']['stale_edit']
+            assert (root/'entry.vive').read_bytes()==root_bytes
+            report['stale_edit']=dict(rejected=rejected,root_unchanged=True)
         path=emit('changed',root/'entry.vive','run','shared')
         case=next(c for c in cases if c['id']=='run-0')
         modeled=reference('changed-ref',path,[case])[0]
