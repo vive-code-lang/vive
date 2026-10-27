@@ -1,0 +1,783 @@
+{
+  "status": "passed",
+  "passed": true,
+  "implementation_commit": "437fc9c",
+  "oracle_freeze_commit": "ffe921a",
+  "generated_from_surface": true,
+  "case_count": 12,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "reference_observations_per_compiler": 24,
+  "native_observations_per_compiler": 72,
+  "later_reference_observations_per_compiler": 10,
+  "later_native_observations_per_compiler": 10,
+  "core_tools_built_from": "28e7919f61ba404b739200b26ac86d9d4210267b",
+  "core_tool_provenance": "Tools rebuilt after d356e23. Later Core commits 464d9e5 and6720648 were merged; their selector extraction and view/three-output guard paths are outside these word-only two-output cases. No fresh native claim for those later builds.",
+  "unit_groups": 85,
+  "earlier_word_emission_carry": 12,
+  "cases": [
+    {
+      "entry": "none",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "none",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "entry": "none",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "entry": "none",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "finish",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "entry": "finish",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    },
+    {
+      "entry": "finish",
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "success_only",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "success_only",
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          7
+        ]
+      }
+    },
+    {
+      "entry": "success_only",
+      "inputs": [
+        18446744073709551615
+      ],
+      "expected": {
+        "status": "trap"
+      }
+    },
+    {
+      "entry": "repeat",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "entry": "repeat",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          5
+        ]
+      }
+    }
+  ],
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "oracle_freeze_commit": "ffe921a",
+      "suite": "singletons",
+      "generated_from_surface": true,
+      "runs": [
+        {
+          "strategy": "inline",
+          "entry": "finish",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "none",
+          "cases": 4,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "repeat",
+          "cases": 2,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "success_only",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "finish",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "none",
+          "cases": 4,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "repeat",
+          "cases": 2,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "success_only",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        }
+      ],
+      "rejections": [
+        {
+          "name": "missing-success",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-error",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-bool",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-final-success",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "final: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        }
+      ],
+      "controls": [
+        {
+          "name": "inline-present",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": true,
+              "words": [
+                1,
+                0
+              ],
+              "fault": null
+            },
+            {
+              "inputs": [
+                4
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                5
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "shared-present",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": true,
+              "words": [
+                1,
+                0
+              ],
+              "fault": null
+            },
+            {
+              "inputs": [
+                4
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                5
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "inline-error",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                1
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "shared-error",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                1
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "wrong-singleton-mutation",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              1
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "git_base": "eee944aca033458c1344110713e6944534625193",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "limitations": [
+        "Singleton payload reconstruction only; present words remain guarded.",
+        "No new source type, resource cleanup, ABI elision or size claim.",
+        "Later present-word holdouts are separate from the frozen twelve-case corpus."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "oracle_freeze_commit": "ffe921a",
+      "suite": "singletons",
+      "generated_from_surface": true,
+      "runs": [
+        {
+          "strategy": "inline",
+          "entry": "finish",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "none",
+          "cases": 4,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "repeat",
+          "cases": 2,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "inline",
+          "entry": "success_only",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "finish",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "none",
+          "cases": 4,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "repeat",
+          "cases": 2,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        },
+        {
+          "strategy": "shared",
+          "entry": "success_only",
+          "cases": 3,
+          "reference": "passed",
+          "native": {
+            "O0": "passed",
+            "O2": "passed",
+            "sanitized": "passed"
+          },
+          "output_sentinels_on_trap": "unchanged"
+        }
+      ],
+      "rejections": [
+        {
+          "name": "missing-success",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-error",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-bool",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "empty: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        },
+        {
+          "name": "missing-final-success",
+          "diagnostic": {
+            "code": "S_LIBRARY",
+            "message": "final: each exit needs one unambiguous output word or an explicit singleton payload",
+            "line": 1,
+            "column": 84
+          }
+        }
+      ],
+      "controls": [
+        {
+          "name": "inline-present",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": true,
+              "words": [
+                1,
+                0
+              ],
+              "fault": null
+            },
+            {
+              "inputs": [
+                4
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                5
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "shared-present",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": true,
+              "words": [
+                1,
+                0
+              ],
+              "fault": null
+            },
+            {
+              "inputs": [
+                4
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                5
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "inline-error",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                1
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "shared-error",
+          "later_holdout": true,
+          "observed": [
+            {
+              "inputs": [
+                0
+              ],
+              "ok": false,
+              "words": [],
+              "fault": null
+            },
+            {
+              "inputs": [
+                1
+              ],
+              "ok": true,
+              "words": [
+                0,
+                5
+              ],
+              "fault": null
+            }
+          ]
+        },
+        {
+          "name": "wrong-singleton-mutation",
+          "admitted": true,
+          "detected": true,
+          "observed": {
+            "inputs": [
+              1
+            ],
+            "ok": true,
+            "words": [
+              0,
+              0
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "git_base": "eee944aca033458c1344110713e6944534625193",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "limitations": [
+        "Singleton payload reconstruction only; present words remain guarded.",
+        "No new source type, resource cleanup, ABI elision or size claim.",
+        "Later present-word holdouts are separate from the frozen twelve-case corpus."
+      ]
+    }
+  },
+  "limitations": [
+    "Singleton payload reconstruction only; present words remain guarded.",
+    "No new source type, resource cleanup, ABI elision or size claim.",
+    "Later present-word holdouts are separate from the frozen twelve-case corpus."
+  ]
+}

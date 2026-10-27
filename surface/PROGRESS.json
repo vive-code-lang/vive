@@ -281,10 +281,10 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/libraries/",
-      "Surface checkpoint"
+      "surface/tests/libraries/singletons/",
+      "paired S-LIBRARY-001 status"
     ],
-    "step": "Library bridge and paired references verified; freeze first generated cleanup policy",
+    "step": "Singleton output reconstruction verified; document and publish before opaque-owner lowering",
     "verified_this_checkpoint": [
       "176 inputs x2 strategies per compiler:352 reference and1056 native outcomes",
       "9 frozen prototype refusals and3 provider/order controls",
@@ -294,15 +294,14 @@
       "Paired static checks;16 Chromium reader cases;192-page atlas"
     ],
     "remaining": [
-      "Publish current small commits and paired status with a verified push broadcast",
-      "Freeze a composable explicit finalizer/error policy for one-owner synchronous scopes",
-      "Implement and replay generated cleanup against the independent control"
+      "Publish singleton implementation/evidence and paired clarification",
+      "Freeze resource acquisition/finalization source and negative ownership cases",
+      "Implement checked trap cleanup with explicit ordinary finalization"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/libraries/README.md",
-      "cat surface/tests/resources/exit-policy.json",
-      "cat surface/RESOURCES.md"
+      "cat surface/tests/libraries/singletons/README.md",
+      "cat surface/DECISIONS.md"
     ],
     "continue_after_checkpoint": true
   },
@@ -647,5 +646,13 @@
     "generated_cleanup": false,
     "immutable_dependency_snapshot": false,
     "post_merge_replay_base": "28e7919"
+  },
+  "singleton_library": {
+    "status": "verified",
+    "implementation_commit": "437fc9c",
+    "oracle_freeze_commit": "ffe921a",
+    "evidence": "docs/spec/results/surface-singletons.json",
+    "case_count": 12,
+    "generated_cleanup": false
   }
 }

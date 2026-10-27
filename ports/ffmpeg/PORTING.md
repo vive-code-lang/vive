@@ -12,6 +12,11 @@ At Vive `127e50cc`, 0 of FFmpeg's 2,304 configurable role/name pairs have cleare
 
 <!-- /inventory-summary -->
 
+The later [Linux packet-filter qualification](results/linux-public-bsfs/README.md)
+records the public `chomp` and `dump_extra` callbacks at `dc277de0`, including
+packet ownership, refusal, source interventions and file/pipe results. It is a
+two-role addendum to the dated inventory above.
+
 A complete port must run the three commands and cover the configured public APIs, media behavior, error paths, resource lifetimes and applicable hardware on named platforms. The standalone commands exercise what Vive can run without upstream libavcodec or libavformat. Registered substitutions use upstream option handling and isolate the exact procedures reached inside real commands. Comparisons retain whole decoded media, packet timing, output/exit behavior, and evidence of executed checked code. Feature, API and performance claims need separate evidence.
 
 | Workload | Verified behavior | Work still open |

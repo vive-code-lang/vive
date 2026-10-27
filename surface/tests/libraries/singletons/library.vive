@@ -1,0 +1,27 @@
+import storage
+
+proc empty in n:word ok n err n
+  eq n 0 -> no yes
+no:
+  return err
+yes:
+  return ok
+end
+
+proc final in n:word error?:word ok n err n error
+  eq n 0 -> no yes
+no:
+  set error 3
+  return err
+yes:
+  return ok
+end
+
+proc only_ok in n:word value?:word ok n value err n
+  eq n 0 -> no yes
+no:
+  return err
+yes:
+  set value n
+  return ok
+end

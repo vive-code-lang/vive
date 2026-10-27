@@ -9,9 +9,10 @@ class WordCall:
     procedure: str
     inputs: tuple
     formals: tuple
-    success: str
-    error: str
+    success: str | None
+    error: str | None
     occupancy: tuple
+    constants: tuple
 
 
 class CoreLibrary:
@@ -26,7 +27,7 @@ class CoreLibrary:
         if any(c.isspace() or c in '#"' for c in self.import_path):
             raise ValueError('output location cannot produce a single-token Core library import')
 
-    def bind(self, name, parameters):
+    def bind(self, name, parameters, singletons=(None, None)):
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
             raise ValueError(f'{name}: no public Core procedure with this name')
@@ -45,8 +46,11 @@ class CoreLibrary:
         vacant = [f for f in formals if not f['entry']]
         good = [f for f in vacant if f['ok']]
         bad = [f for f in vacant if f['err']]
-        if len(good) != 1 or len(bad) != 1 or any(not f['ok'] and not f['err'] for f in vacant):
-            raise ValueError(f'{name}: success and error each require one unambiguous output word')
+        if (len(good) > 1 or len(bad) > 1 or
+            any(not group and singleton is None for group, singleton in zip((good, bad), singletons)) or
+            any(not f['ok'] and not f['err'] for f in vacant)):
+            raise ValueError(f'{name}: each exit needs one unambiguous output word or an explicit singleton payload')
         return WordCall(name, tuple(parameters), tuple(f['name'] for f in formals),
-                        good[0]['name'], bad[0]['name'],
-                        tuple((f['entry'], f['ok'], f['err']) for f in formals))
+                        good[0]['name'] if good else None, bad[0]['name'] if bad else None,
+                        tuple((f['entry'], f['ok'], f['err']) for f in formals),
+                        tuple(None if group else constant for group, constant in zip((good, bad), singletons)))

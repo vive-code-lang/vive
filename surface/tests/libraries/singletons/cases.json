@@ -1,0 +1,23 @@
+{
+  "provenance": "Frozen before singleton-output bridge implementation; literals are independent of compiler output.",
+  "cases": [
+    {"entry":"none","inputs":[0],"expected":{"status":"returned","words":[1,0]}},
+    {"entry":"none","inputs":[1],"expected":{"status":"returned","words":[0,5]}},
+    {"entry":"none","inputs":[7],"expected":{"status":"returned","words":[0,5]}},
+    {"entry":"none","inputs":[8],"expected":{"status":"trap"}},
+    {"entry":"finish","inputs":[0],"expected":{"status":"returned","words":[1,3]}},
+    {"entry":"finish","inputs":[1],"expected":{"status":"returned","words":[0,5]}},
+    {"entry":"finish","inputs":[8],"expected":{"status":"trap"}},
+    {"entry":"success_only","inputs":[0],"expected":{"status":"returned","words":[1,0]}},
+    {"entry":"success_only","inputs":[7],"expected":{"status":"returned","words":[0,7]}},
+    {"entry":"success_only","inputs":[18446744073709551615],"expected":{"status":"trap"}},
+    {"entry":"repeat","inputs":[0],"expected":{"status":"returned","words":[1,0]}},
+    {"entry":"repeat","inputs":[1],"expected":{"status":"returned","words":[0,5]}}
+  ],
+  "rejected": [
+    {"name":"missing-success","source":"empty(n:N)->Result[N,Zero];"},
+    {"name":"missing-error","source":"empty(n:N)->Result[Done,N];"},
+    {"name":"missing-bool","source":"empty(n:N)->Result[Bool,Zero];"},
+    {"name":"missing-final-success","source":"final(n:N)->Result[N,Code];"}
+  ]
+}

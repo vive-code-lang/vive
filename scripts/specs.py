@@ -219,7 +219,7 @@ def check():
     structured = read_json(ROOT / manifest['surface_development_profile']['structured_outcome_evidence'])
     assert structured['passed'] and structured['status'] == 'passed' and structured['profile'] == 'scalar-0-named-outcomes'
     assert structured['merged_core_replay']['runs'] and all(run['status'] == 'passed' for run in structured['merged_core_replay']['runs'])
-    for key in ('propagation_evidence', 'core_library_evidence'):
+    for key in ('propagation_evidence', 'core_library_evidence', 'core_library_singleton_evidence'):
         data = read_json(ROOT / manifest['surface_development_profile'][key])
         assert data['status'] == 'passed' and len(data['cases']) == data['case_count']
         assert data['generated_from_surface'] and data['strategies'] == ['inline', 'shared']
@@ -236,7 +236,7 @@ def check():
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):

@@ -423,7 +423,9 @@ class Checked:
                 if library is None or fn.public or not isinstance(fn.result, ResultType):
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
                 try:
-                    self.externals[fn.name] = library.bind(fn.name, [token.text for token, _ in fn.params])
+                    ranges = [self.domains.get(kind, (0, 1)) for kind in (fn.result.ok, fn.result.err)]
+                    singletons = tuple(low if low == high else None for low, high in ranges)
+                    self.externals[fn.name] = library.bind(fn.name, [token.text for token, _ in fn.params], singletons)
                 except ValueError as error:
                     fail('S_LIBRARY', str(error), fn.token)
         for fn in self.functions.values():
@@ -875,8 +877,9 @@ class Emitter:
             for name, occupancy in zip(plan.formals, plan.occupancy):
                 if not occupancy[tag + 1]:
                     self.emit(f'set {actuals[name]} 0', token)
-            self.guard(actuals[field], kind, token)
-            self.copy_result(result, (str(tag), actuals[field]), token)
+            value = actuals[field] if field is not None else str(plan.constants[tag])
+            self.guard(value, kind, token)
+            self.copy_result(result, (str(tag), value), token)
             self.emit(f'jump {done}', token)
         self.mark(done)
 

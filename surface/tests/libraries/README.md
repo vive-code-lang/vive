@@ -14,8 +14,10 @@ Core's formal order. Each input must remain present on both ordinary exits.
 Every type must be a plain word without a loan or generic parameter. The initial
 bridge requires `Result[A,E]` and refuses public or inferred prototype signatures.
 
-Exactly one initially vacant word must be produced on success and exactly one
-on error. These may be the same word. Ambiguous or unaccounted formals reject;
+Each exit must produce one unambiguous initially vacant word or have an explicitly
+singleton Surface payload domain. The two outputs may share a word. Missing
+payloads reconstruct the unique value; present words remain guarded. See the
+[separately frozen singleton extension](singletons/README.md). Ambiguous or unaccounted formals reject;
 there is no guessing from names such as `result` or `error`. The checker reads
 Core's public declaration query; it does not repeat Core's custody analysis.
 
