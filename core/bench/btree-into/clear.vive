@@ -140,3 +140,74 @@ bad_tree:
   drop tree
   return err
 end
+
+# The first growth touches all three allocations. Recover the tree even if
+# growth stopped after changing only one or two of them, then split and merge.
+proc refused_growth in refill:word reverse:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> cap:word key:word value:word i:word n:word h:word side:word
+  set cap 4
+  call btree_init<word,word> tree cap ?
+  set i 0
+initial:
+  le i 4 else present
+  set key i
+  add value key 32
+  call btree_try_insert<word,word> tree key value -> inserted refused
+inserted:
+  add i i 1
+  jump initial
+refused:
+  eq i 4 else bad
+present:
+  call btree_len<word,word> tree n else bad
+  eq n i else bad
+  set h n
+  eq reverse 0 -> clear open
+clear:
+  call btree_clear<word,word> tree -> refill_start bad
+open:
+  call btree_into_iter<word,word> tree iter else bad
+recover:
+  call btree_into_reuse_empty<word,word> iter tree -> refill_start step
+step:
+  call btree_into_next_back<word,word> iter pair else failed_iter
+  drop pair
+  jump recover
+refill_start:
+  set i 0
+fill:
+  lt i refill else drain
+  sub key refill i
+  mul value key 3
+  call btree_try_insert<word,word> tree key value else bad
+  add i i 1
+  jump fill
+drain:
+  set i 0
+pop:
+  and side i 1
+  eq side 0 -> first last
+first:
+  call btree_pop_first<word,word> tree pair -> visit done
+last:
+  call btree_pop_last<word,word> tree pair -> visit done
+visit:
+  unpack pair key value
+  mul h h 33
+  add h h key
+  mul h h 33
+  add h h value
+  add i i 1
+  jump pop
+done:
+  eq i refill else bad
+  drop tree
+  set result h
+  return ok
+failed_iter:
+  call btree_into_drop<word,word> iter -> failed failed
+bad:
+  drop tree
+failed:
+  return err
+end

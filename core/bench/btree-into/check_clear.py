@@ -33,6 +33,97 @@ def expect(case):
     return h, released
 
 
+def check_obligations(tmp, native, cc, sanitize):
+    source = HERE/'pending.vive'
+    program = compile_fixture(tmp, native, cc, sanitize, source, 'pending_reuse', 'held',
+                              '-DPENDING', '-DTRACE')
+    count = 0
+    for key, value in product((0,1,65,MASK), (0,157,MASK)):
+        case = (key,value,0,0,0,0)
+        baseline = outputs(program,[(*case,-1)])[0].split()
+        expected = ((7*33+key)*33+value) & MASK
+        assert baseline[:2] == ['1',str(expected)], baseline
+        attempts = int(baseline[2])
+        controls = outputs(program,[(*case,i) for i in range(attempts+1)])
+        for i,line in enumerate(controls):
+            status,h,_,*events=line.split()
+            ids=[tuple(map(int,e.split(','))) for e in events]
+            assert all(attempt != i and size == 8 and tag==value for attempt,size,tag in ids)
+            if i < attempts:
+                assert status=='0' and h=='0' and not ids
+            else:
+                assert line.split()==baseline and len(ids)==1
+            count += 1
+
+    imported='import '+os.path.relpath(CORE/'std/btree_set.vive',tmp)+'\n'
+    negatives = [
+        ('map-drop', '''resource Parcel contents:owner
+proc wrong in map:BTreeMap<word,Parcel> ok map err map
+  call btree_clear<word,Parcel> map ?
+  return ok
+end''', 'has no implicit disposer'),
+        ('set-drop', '''resource Key order rank:word contents:owner
+proc wrong in set:BTreeSet<Key> ok set err set
+  call btree_set_clear<Key> set ?
+  return ok
+end''', 'has no implicit disposer'),
+        ('live-iterator', '''proc wrong in iter:BTreeIntoIter<word,word> tree?:BTreeMap<word,word> ok tree err iter
+  locals view:ref<BTreeIntoIter<word,word>>
+  ref.local view iter
+  call btree_into_reuse_empty<word,word> iter tree -> ok bad
+ok:
+  drop view
+  return ok
+bad:
+  drop view
+  return err
+end''', 'has a live read span or reference'),
+        ('borrowed-set', '''proc wrong in set:BTreeSet<word> ok set err set
+  locals view:ref<BTreeSet<word>>
+  ref.local view set
+  call btree_set_clear<word> set -> ok bad
+ok:
+  drop view
+  return ok
+bad:
+  drop view
+  return err
+end''', 'has a live read span or reference'),
+    ]
+    for label,body,why in negatives:
+        path=tmp/(label+'.vive');path.write_text(imported+body+'\n')
+        result=sp.run([native.parent/'vive','check',path],capture_output=True,text=True)
+        assert result.returncode==1 and why in result.stderr,(label,result.stderr)
+    print(f'{count} retained-parcel denial/settlement histories, {len(negatives)} rejected ownership violations')
+
+
+def check_growth(tmp, native, cc, sanitize):
+    prog=compile_fixture(tmp,native,cc,sanitize,HERE/'clear.vive','refused_growth','growth','-DTRACE','-DPENDING')
+    histories=rescues=0
+    for n,direction in product((0,4,9,17,65,129,257),(0,1)):
+        case=(n,direction,0,0,0,0)
+        def digest(h):
+            keys=deque(range(1,n+1))
+            for i in range(n):
+                k=keys.pop() if i % 2 else keys.popleft()
+                h=(h*33*33 + k*33 + 3*k) & MASK
+            return h
+        base=outputs(prog,[(*case,-1)])[0].split()
+        assert base[:2]==['1',str(digest(5))] and len(base)==3
+        attempts=int(base[2])
+        for i,line in enumerate(outputs(prog,[(*case,i) for i in range(attempts+1)])):
+            ok,h,_=line.split()
+            if i in (3,4,5):
+                assert (ok,h)==('1',str(digest(4))),(case,i,line)
+                rescues+=1
+            elif i==attempts:
+                assert line.split()==base
+            else:
+                assert (ok,h)==('0','0'),(case,i,line)
+            histories+=1
+    print(f'{histories} allocation-denial histories, {rescues} recovered initial growth refusals')
+
+
 def check(tmp, sanitize):
     native = CORE/'.lake/build/bin/nativeC'
     cc = os.getenv('CC', 'cc')
@@ -69,6 +160,8 @@ def check(tmp, sanitize):
         key = n,order,prune,refill,rounds
         assert int(count)==alloc.setdefault(key,int(count))
     print(f'{len(cases)} Rust/finite-set clear and refill histories, {refs} Reference, {len(small)} allocation and disposal traces')
+    check_growth(tmp,native,cc,sanitize)
+    check_obligations(tmp,native,cc,sanitize)
 
 
 if __name__=='__main__':
