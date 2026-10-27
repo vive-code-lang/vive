@@ -63,5 +63,19 @@ At 65,536 keys, both stock Rust `clear` and Vive `clear` returned to zero heap b
 ```sh
 CC=clang-18 RUSTC=rustc python3 bench/btree-into/check_clear.py --sanitize
 CC=clang-18 RUSTC=rustc python3 bench/btree-into/measure_clear.py --out /tmp/btree-clear
+# Add --cpu "$BENCH_CPU" to run the paired timing protocol on a reserved SMT pair.
 lake env lean bench/btree-into/Shape.lean
 ```
+
+### Complete lifecycle timings
+
+The clock includes construction, optional erasure and reinsertion, every clear and refill, and final disposal. The same Vive executable selects each policy by argument. We used Clang 18.1.3, Rust 1.88.0 and x86-64-v3, 4,096 and 65,536 original keys, and both driver/kernel link orders. Each of 48 cells has eight accepted, order-balanced blocks with one child per arm. We accepted 384 of 511 blocks. All 1,536 accepted children used at least 98.29% CPU time relative to wall time with zero sampled busy ticks on the sibling. Values below are paired median time ratios. Each pair lists driver-first then kernel-first. [All ratios, quartiles and absolute times](results/clear-ratios.tsv)
+
+| Lifecycle at 65,536 | Map clear / Rust | Map clear / reuse | Set clear / Rust | Set clear / reuse |
+|---|---:|---:|---:|---:|
+| Clear once, no refill | 1.468 / 1.441 | 1.005 / 1.011 | 1.933 / 1.945 | 0.997 / 1.000 |
+| One full refill | 1.320 / 1.323 | 1.105 / 1.117 | 2.141 / 2.179 | 1.169 / 1.178 |
+| Four full refills | 1.289 / 1.296 | 1.243 / 1.288 | 2.346 / 2.389 | 1.389 / 1.414 |
+| Fragmented tree, two full refills | 1.309 / 1.278 | 1.165 / 1.137 | 2.076 / 2.049 | 1.235 / 1.230 |
+
+With four full refills, `clear_reuse` took 1.031 / 1.015 times Rust's map time and 1.674 / 1.693 times Rust's set time. Mode 0 constructs and disposes without clearing. Mode 5 refills only one sixteenth of the original size. The clock table includes both controls. The Rust comparisons cover full collection lifecycles. They do not isolate the cost of clearing alone.
