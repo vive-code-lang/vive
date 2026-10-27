@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.19",
+  "edition": "0.1-draft.20",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 18,
-  "core_reviewed_commit": "0f3a1722a27fe80e9c5897ac20e5e9ea4289b377",
+  "contract_revision": 19,
+  "core_reviewed_commit": "1270a56400ef3e03dba6d2a4e765830994253e7a",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -100,7 +100,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -181,7 +181,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -226,7 +226,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses retain value-width checks",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -1181,6 +1181,45 @@
         "VC-013"
       ],
       "note": "An otherwise word-only disposable position still requires its exact Core shared view. Owning export must refuse before creating an output directory; the dedicated component replay has the separate unanchored positive control."
+    },
+    {
+      "id": "occupied-slot-search",
+      "path": "core/bench/slot-search/probe.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007",
+        "VC-013"
+      ],
+      "note": "Source admission for owned/shared bounded search, aliased destination bounds and explicit resident borrowing. First-hit reference and native guard-page/provider controls retain their separate owner qualification scope."
+    },
+    {
+      "id": "fixed-byte-extents",
+      "path": "core/bench/optimizer/fixed-byte-bounds/fields.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-016"
+      ],
+      "note": "Source admission for copied length tests, joins, bypasses, clobbered words, projected calls and visible writes before refusal. This row does not execute reference/native frames or prove renderer refinement."
+    },
+    {
+      "id": "linked-list-iteration",
+      "path": "core/bench/linked-list/list_iterate.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-005",
+        "VC-007"
+      ],
+      "note": "Source admission for shared and consuming double-ended traversal, exact remaining length and recovery of the original list. Allocator, resource, disposal, native and timing results retain their original separate source/product provenance."
     }
   ],
   "surface_development_profile": {
