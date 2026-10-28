@@ -59,7 +59,7 @@ for i,(r,line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
 lib=os.path.relpath(core/"std/slice_clone.vive",out)
 duty=os.path.relpath(here/"duty.vive",out)
 bad={
-    "crossed-source":("root","""proc bad in a:slice<word> b:slice<word> scan:SliceClone<word>@a ok a b err a b
+    "crossed-source":("scoped record belongs to a different view","""proc bad in a:slice<word> b:slice<word> scan:SliceClone<word>@a ok a b err a b
   locals slot:SliceCloneSlot<word>@b item:ref<word>
   call slice_clone_next<word> b scan slot item else refused
   fault
@@ -79,9 +79,11 @@ end"""),
   return ok
 end"""),
 }
+diagnostics=[]
 for label,(expected,source) in bad.items():
     path=out/(label+".vive");path.write_text(f"import {lib}\nimport {duty}\n"+source+"\n")
     p=sp.run([bins/"vive","check",path],text=True,capture_output=True);(out/(label+".stderr")).write_text(p.stderr)
-    assert p.returncode!=0 and expected in p.stderr.lower(),(label,p.stderr)
+    diagnostics.append((label,p.returncode,expected,p.stderr))
+assert all(rc!=0 and target in message.lower() for _,rc,target,message in diagnostics),diagnostics
 q=dict(source=run("git","-C",core,"rev-parse","HEAD").strip(),mandatory_histories=len(trials),reference=len(refs),original_releases=releases,refusals=list(bad))
 (out/"qualification.json").write_text(json.dumps(q,indent=2)+"\n");print(q)
