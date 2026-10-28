@@ -26,12 +26,19 @@ def nodes(value):
 def describe(checked, entry, expand=(), dependencies=False):
     """Close types/signatures, not behavior or flow-sensitive resource duties."""
     bodies = {entry, *expand}
-    if hasattr(checked, 'operation_literal_units'):
+    if hasattr(checked, 'operation_unit_names'):
         records = {}
         for name in sorted(bodies):
-            if name not in checked.operation_literal_units:
-                raise EditError('E_ENTRY', f'operation forwarding does not exist: {name}')
-            records[name] = dict(checked.operation_contract(name), body='static private Core forwarding')
+            if name not in checked.operation_unit_names:
+                raise EditError('E_ENTRY', f'operation unit does not exist: {name}')
+            record = dict(checked.operation_contract(name), body='static private Core forwarding')
+            if hasattr(checked, 'operation_body_units'):
+                declaration = checked.functions[name].forwarding
+                lines = [0, *[i+1 for i, char in enumerate(checked.source) if char == '\n']]
+                start = lines[declaration.start.line-1] + declaration.start.column-1
+                end = lines[declaration.end.line-1] + declaration.end.column
+                record.update(body='private operation continuations', declaration=checked.source[start:end])
+            records[name] = record
         return dict(module=checked.module, entry=entry, functions=records, callers=[],
             omitted_functions=len(checked.functions)-len(records),
             boundaries=dict(signatures='complete ordinary exit roles, not behavior summaries',
@@ -157,10 +164,10 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     # when returning every source file; a size fallback cannot conceal an error.
     source = {key: result[key] for key in ('profile', 'revision', 'validation', 'module', 'entry', 'boundaries')}
     source.update(format='source', files=graph.source_files(), **revision_scope(root))
-    if hasattr(checked, 'operation_literal_units'):
+    if hasattr(checked, 'operation_unit_names'):
         # Every alias visible in a full-source reply needs its owning contract,
         # even when the selected structured reply would omit that declaration.
-        source['operation_contracts'] = describe(checked, entry, checked.operation_literal_units)['functions']
+        source['operation_contracts'] = describe(checked, entry, checked.operation_unit_names)['functions']
         source['omitted_functions'] = 0
     if output_format == 'source':
         return source

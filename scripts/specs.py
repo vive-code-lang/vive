@@ -200,7 +200,7 @@ def check():
             assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
         elif rule['id'] == 'VC-005':
             assert rule['connector_status'] == 'private-typed-unit-only'
-            assert rule['surface_status'] == 'private-incoming-view-duty-and-whole-operation-forwarding'
+            assert rule['surface_status'] == 'private-incoming-view-duty-and-operation-continuations'
             assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'

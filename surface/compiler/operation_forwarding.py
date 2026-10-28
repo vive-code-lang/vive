@@ -53,6 +53,7 @@ class OperationForwardings(Checked):
             if work > 8192:
                 fail('S_LIMIT', 'operation forwarding exceeds the generated instruction budget', fn.token)
             self.operation_literal_units[name] = plan
+        self.operation_unit_names = tuple(self.operation_literal_units)
 
     def operation_contract(self, name):
         plan = self.operation_literal_units[name]

@@ -92,8 +92,11 @@ def main(argv=None):
         if args.command == 'api':
             print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
         if args.command == 'check':
-            print(json.dumps({'status': 'checked', 'profile': PROFILE,
-                              'functions': len(checked.functions), 'core_admission': 'not-run'})); return 0
+            result = {'status': 'checked', 'profile': PROFILE,
+                      'functions': len(checked.functions), 'core_admission': 'not-run'}
+            if hasattr(checked, 'operation_profile'):
+                result['private_unit_profile'] = checked.operation_profile
+            print(json.dumps(result)); return 0
         args.entry = args.entry or 'main'
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):

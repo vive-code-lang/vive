@@ -215,8 +215,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.53",
-    "contract_revision": 52,
+    "edition": "0.1-draft.54",
+    "contract_revision": 53,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-context-screened-admission-next",
-    "summary": "Offline context selection preserves all chosen facts and transitive nominals. One-operation query retrieval saves ~78%, but source plus common context saves only ~8%; custody-equal stale-event mutants still differ behaviorally. 430 tests pass; 76 operation tests and a fresh query pass after preserving Core/stdlib through e3eae222. Core has accepted the body proposal as next after D53 handback.",
+    "status": "operation-public-body-qualification-in-progress",
+    "summary": "Core explicitly handed back D53/C52 shared paths. Local public loader passes 5 positives,26 source refusals,18 module refusals and6 closed tools in85 actual command receipts; native receiver and clean committed-source qualification pending. D54 specs preserve D53 contraction and source review9d34bbe4.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -309,8 +309,9 @@
       "surface/tests/test_operation_context.py"
     ],
     "next": [
-      "Receive published D53 handback, review incoming shared contracts, then integrate qualified continuation source through the public loader with full independent CLI/behavior gates",
-      "Expand complete client workloads and ordinary selected-contract retrieval; do not add table encoding or restart the paid cohort on this offline result alone"
+      "Finish clean public source/reference/native qualification and strict evidence validation",
+      "Publish D54 paired specs, browser/atlas and checkpoint with focused commits; return shared paths to Core",
+      "Continue larger complete clients and ordinary selected-contract retrieval; paid cohort stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,

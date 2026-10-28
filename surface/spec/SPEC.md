@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.53 / contract 52.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9d34bbe4d2cc7e374c549c639e34e00d26806089`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.54 / contract 53.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9d34bbe4d2cc7e374c549c639e34e00d26806089`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -30,7 +30,7 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
-S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. Neither grants native owning transport.
+S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations to that operation. None grants native owning transport.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
@@ -76,7 +76,7 @@ The input contract bounds `n`; the comparison supplies `i`'s domain, and the ret
 
 `INT` is a decimal integer or `0x` hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. A dot followed by another dot starts a range rather than a float. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
-Words quoted in the grammar are reserved, except the literal boolean words, which are also reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
+Words quoted in the grammar are reserved except the contextual operation words `core`, `drop` and `exchange`. They retain their identifier meaning outside the qualifier/action positions of S-OWNER-009; the literal Boolean words remain reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
 The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `[ ]` for optional terms and `{ }` for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as [grammar.ebnf](grammar.ebnf).
 
@@ -85,7 +85,7 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | constant | interface-decl | implementation ) ;
+declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | constant | interface-decl | implementation ) ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
@@ -103,6 +103,11 @@ core-binding = "=", IDENT, [ "[", IDENT, { ",", IDENT }, "]" ], ";" ;
 forwarding-decl = IDENT, "=", IDENT, ".", IDENT, "(", [ literal-binding, { ",", literal-binding } ], ")", ";" ;
 literal-binding = IDENT, ":", forwarding-literal ;
 forwarding-literal = INT | "true" | "false" | "(", forwarding-literal, ")" ;
+operation-body-decl = IDENT, "=", "core", ".", IDENT, "(", [ word-binding, { ",", word-binding } ], ")", ( operation-body, [ "else", operation-body ] | "else", operation-body ) ;
+word-binding = IDENT, ":", INT ;
+operation-body = "{", { operation-action }, "return", "(", [ IDENT, { ",", IDENT } ], ")", ";", "}" ;
+operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
+                 | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
 argument = [ mode ], IDENT, [ ":", type ] ;
 mode = "view" | "edit" | "take" ;
@@ -792,6 +797,72 @@ execution and native export remain closed to these units. Context source
 revisions do not bind the provider or compiler; re-query the explicit provider
 when checking or emitting. Destructuring, general bodies, captured resources,
 stored closures and async adapters remain outside this profile.
+
+<a id="s-owner-009"></a>
+
+**S-OWNER-009 - Private operation continuations.** A standalone module may
+declare one private operation with a success body, a refusal body, or both:
+
+```vive
+module completion;
+finish = core.target_first(value:0) {
+  observed := 777;
+  exchange(data, 0, observed) else {}
+  drop(data);
+  return (observed, late);
+}
+```
+
+The selected checked provider and literal bindings MUST satisfy S-OWNER-008.
+The module MUST contain exactly this private declaration: no imports, local
+types, aliases, ordinary functions or public declaration. An explicit import
+named `core` retains its Surface meaning and does not admit an operation body.
+The closing brace terminates the declaration, without a trailing semicolon.
+The experimental explicit `ok`/`err` wrapper is not an additional source spelling.
+
+The following body handles ordinary success; `else { ... }` handles ordinary
+refusal. An omitted body forwards its complete exit unchanged. A written body
+MUST finish with `return (roles...);`, naming every remaining live non-root
+role exactly once. The original exact root remains live implicitly. A written
+empty body, a missing duty, a spent role, or an action after return rejects.
+Return-list order asserts membership, not positional transport order.
+
+The admitted actions are `name := literal;`, `drop(name);`, and
+`exchange(buffer, index, word) else {}`. Each local has private raw Core-word
+type. Local names MUST be distinct within a branch and MUST NOT shadow any
+provider role, including hidden bound words. Initializers and indices MUST be
+integer literals within `0..4294967295`. Exchange requires a live word buffer
+and live word; its explicit empty refusal body continues with the unchanged
+operands. Nonempty or omitted exchange-refusal bodies reject. Disposal requires
+a live word or word buffer; the root and opaque duties acquire no disposer.
+
+An observed word may contain all 64 bits. This profile provides no arithmetic,
+comparison, annotation, domain conversion, nested operation call or stored
+outcome for that word. In particular, no narrowing guard may introduce a trap
+that abandons a live duty. The complete emitted frame, including hidden provider
+operands and branch locals, MUST fit 256 slots; branch plans admit at most 256
+actions including generated identity returns. Existing source/token budgets apply.
+
+The compiler derives all private roles, types, exact anchors and ordinary exits.
+Formal order is incoming provider order, surviving body-local outputs by first
+initialization (success then refusal), then remaining provider outputs in their
+original order. Omitted exits preserve every role even when a later provider
+query adds a duty; a written exit must explicitly account for the new role.
+Reusing parsed syntax MUST NOT reuse earlier provider facts or lexical identities.
+
+`check`, `emit-core-unit` and all private context formats retain this complete
+contract. Context additionally includes the authored declaration and distinguishes
+written bodies from identity-forwarded exits. Source maps identify each explicit
+action; generated identity forwarding maps to the declaration. Core admission
+still must check the emitted graph. Public API selection, standalone execution,
+native owning export, imported operation units and named scalar-body editing
+remain closed. A source revision binds neither the provider nor compiler.
+
+This rule adds no Core instruction, stored product, callback object, implicit
+finalizer, cancellation, wait or runtime allocation. A custody contract does not
+authenticate a completion event or establish behavior equivalence. The
+[independent admission and behavior controls](../tests/operations/composition/ADMISSION.md)
+retain those distinct obligations.
 
 ## Access, dependencies and validity
 
@@ -1557,7 +1628,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | copyable-outcome-word-boundary |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. | bounded-owners-and-private-typed-units |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | private-incoming-view-duty-and-whole-operation-forwarding | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. | private-typed-unit-only |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | private-incoming-view-duty-and-operation-continuations | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. | private-typed-unit-only |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
