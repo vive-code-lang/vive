@@ -15,7 +15,7 @@ end
 # The receiver can settle independently created obligations while the first
 # original is still lent. The defining module alone supplies clone_duty.
 private proc copies in view:slice<Duty> first:ref<Duty> limit:word total:word ok = err =
-  locals scan:SliceClone<Duty>@view slot:SliceCloneSlot<Duty>@view item:ref<Duty> clone:Duty dest:Vector<Duty> count:word
+  locals scan:SliceClone<Duty>@view slot:SliceCloneSlot<Duty>@view item:ref<Duty> clone:Duty dest:Vector<Duty> count:word original:word
   call slice_to_vec<Duty> view scan else refused
   set count 0
 next:
@@ -39,6 +39,9 @@ partial:
 settle:
   call settle_vec dest total -> done done
 done:
+  call duty_tag first original else refused
+  add total total original
+  add total total 1
   return ok
 refused:
   return err

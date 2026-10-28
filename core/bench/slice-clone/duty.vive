@@ -34,3 +34,15 @@ malformed:
   drop data
   return err
 end
+
+proc duty_tag in duty:ref<Duty> tag?:word ok = tag err =
+  locals view:ref<owner>
+  ref.field view duty payload
+  ref.load tag view 0 -> done malformed
+done:
+  drop view
+  return ok
+malformed:
+  drop view
+  return err
+end
