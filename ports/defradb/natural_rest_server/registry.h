@@ -9,6 +9,7 @@
 struct schema {
     uint8_t sdl[4097], bind[129], name[32];
     size_t sdl_size, bind_size, name_size;
+    uint64_t version_prefix;
 };
 struct collection {
     struct schema schema;

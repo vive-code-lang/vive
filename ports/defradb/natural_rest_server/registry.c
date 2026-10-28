@@ -39,9 +39,12 @@ static bool insert(struct registry *registry, struct collection *entry) {
     while (*at) {
         const struct schema *prior = &(*at)->schema;
         uint64_t order;
-        if (!vive_natural_schema_version_order(prior->bind, prior->bind_size,
-                entry->schema.bind, entry->schema.bind_size, &order))
+        if (prior->version_prefix != entry->schema.version_prefix) {
+            order = prior->version_prefix < entry->schema.version_prefix ? 0 : 2;
+        } else if (!vive_natural_schema_version_order(prior->bind, prior->bind_size,
+                entry->schema.bind, entry->schema.bind_size, &order)) {
             return false;
+        }
         if (order != 0) break;
         at = &(*at)->next;
     }

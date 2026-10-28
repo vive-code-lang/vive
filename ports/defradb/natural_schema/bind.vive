@@ -116,6 +116,12 @@ proc natural_schema_binding in sdl:bytes bind:mutbytes records:mutbytes work:mut
 end
 
 # Registry order follows the textual VersionID in each binding frame.
+proc natural_schema_version_prefix in bind:bytes prefix?:word ok = prefix err =
+  # The VersionID starts at byte 4. All validated IDs share the first seven bytes "bafyrei".
+  bytes.read prefix bind 11 u64be ?
+  return ok
+end
+
 proc natural_schema_version_order in left:bytes right:bytes order?:word ok = order err =
   call byte_compare left[4,59] right[4,59] order ?
   return ok
