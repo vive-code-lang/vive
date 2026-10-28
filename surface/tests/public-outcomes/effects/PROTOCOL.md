@@ -8,7 +8,7 @@ The entry accepts an unused Result first, ordinary flow/value scalars, and an
 unused four-word Report last. It calls the existing private two-owner worker.
 A static forwarding entry reaches the same signature through a bridge. Both
 paths must validate every public input before executing any worker body. A
-malformed tag, active domain, Bool or inactive padding word must trap with no
+malformed tag, active domain or inactive padding word must trap with no
 file events, no finalizations, no live handles and unchanged output sentinels.
 An ordinary error with payload zero is valid input, not a trap or absent value.
 

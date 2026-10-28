@@ -292,14 +292,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler",
-      "surface/tests/public-outcomes",
-      "surface/tests/test_public_outcomes.py",
+      "surface/tests/public-outcomes/effects",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Publish D36/C35, then continue typed-policy costs and resource boundary holdouts",
-    "published_checkpoint": "06a1e9405e32c09674f19a0f381256aa54e393f4",
+    "step": "Qualify public-input guards before physical resource effects",
+    "published_checkpoint": "4fd7ab844601bf828f1240b845b553c171e29afb",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
     "core_tools_built_from": "06a1e9405e32c09674f19a0f381256aa54e393f4",
@@ -315,15 +313,18 @@
       "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links"
     ],
     "remaining": [
-      "Publish focused commits, verify board receipt and return shared paths",
-      "Extend independent input-before-effects coverage with real provider observations",
+      "Run effects holdouts from committed source with Clang/GCC; retain failure logs",
+      "Verify late-guard mutation is detected by native file events while Reference words agree",
+      "Publish evidence/checkpoint in small commits and notify board",
       "Measure complete typed-policy reuse and agent costs; continue beyond the visible 2.15x result"
     ],
-    "paired_files": "Explicit Core Organization handoff; D36/C35 in progress; source review remains 2e107e4b",
+    "paired_files": "D36/C35 published and released to Core Organization",
     "continue_after_checkpoint": true,
     "evidence": "docs/spec/results/surface-public-outcomes.json",
     "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
-    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json"
+    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json",
+    "effects_freeze": "247a1067",
+    "effects_qualification": "not-run"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

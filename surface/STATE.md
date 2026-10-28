@@ -22,6 +22,15 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Published checkpoint `4fd7ab84` and its mandatory board receipt are verified;
+paired D36/C35 paths are released. The next frozen holdouts are
+`tests/public-outcomes/effects/` at `247a1067`: retain all 42 existing resource
+histories plus 20 literal public-input cases. The later adapter/harness runs
+both direct and static-forwarded entries, both call strategies and native
+compilers. A delayed padding guard must still trap with untouched outputs, yet
+be caught by the independent file-event observer. Reference words alone cannot
+detect those effects. Full replay is pending; do not call this a pass yet.
+
 Public copyable outcome inputs are qualified at `8e9c8718`, with implementation
 `0ca7ab88`, freeze `7ab539a4` and coherent Core tools `06a1e940`. Clang/GCC each
 pass **182 Reference and 546 native observations**, eleven source refusals,
@@ -40,8 +49,7 @@ byte-identical Core/C, with 182 matching Reference observations. This separate
 reconciliation is not a new native qualification. D36/C35 passes both generated
 specs, 256 unit groups, sixteen Chromium reader scenarios and the 238-page atlas
 (40,913 local links). Preserve reviewed Core `2e107e4b`, 278 paths and all 70
-existing fixtures. Publish these small commits, verify the board receipt and
-return shared spec paths, then continue the next bounded test/accounting slice.
+existing fixtures. These commits are published; continue the bounded effects/accounting slice.
 
 Read the [public outcome guide](tests/public-outcomes/README.md). No new policy
 syntax is introduced. Public owners, nested outcomes, Core-library outcome inputs
