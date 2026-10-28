@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     lib=os.path.relpath(CORE/"std/slice_split_predicate.vive",root)
     tests={
-        "bounded_back":("call slot", """
+        "bounded_back":("expected SliceSplit<word,SplitBothEnds>", """
 proc bad in data:slice<word> it:SliceSplit<word,SplitAtMost>@data ok = err =
   locals scan:SplitScan<word,SplitBothEnds>@data
   call slice_split_next_back<word> data it scan -> issue issue
