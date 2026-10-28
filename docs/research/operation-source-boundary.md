@@ -6,8 +6,10 @@ incoming view/duty and consuming terminal. The later
 [S-OWNER-008](../../surface/spec/SPEC.md#s-owner-008) implements complete private
 operation forwarding with literal word bindings and separate owning exit roles.
 Its [actual source/runtime qualification](../../surface/tests/operations/split/README.md#private-source-forwarding)
-is distinct from the earlier controls below. General owning bodies, stored
-products, branch composition and event adapters remain pending.
+is distinct from the earlier controls below. D54 adds bounded
+[private operation continuations](../../surface/tests/operations/composition/ADMISSION.md),
+qualified through public tools at `54450d13`. General owning bodies, stored
+products, nested operation calls and event adapters remain pending.
 
 The next connector needs more than a shorter spelling for cancellation. It must
 represent a value that cannot be discarded, a dependency on one exact live view,
@@ -19,6 +21,28 @@ The [operation corpus](operation-contracts.md) remains the independent behaviora
 contract. The published [Core owned-read library](../../core/bench/resource/owned-read/protocol.vive)
 is a useful source control, with a narrower scripted event policy. Neither its
 query nor its passing native fixtures establish real device quiescence.
+
+## Separate custody from checked behavior
+
+Core's `ba366b9b` handoff adds [checked caller theorems](../../core/bench/resource/owned-read/ReceiptCallers.lean)
+for `late_ack_stale`, `take_target_stale` and `target_first_stale`. For arbitrary
+unequal generations and the recognized checked matcher/caller instructions,
+these prove refusal preserves the original pending duty, exact backing contents
+and capacity where present, and modeled machine memory. The receipt is consumed;
+fresh success outputs remain vacant. These are conditional checked-library
+behavior results, stronger than merely observing equal custody declarations.
+
+The [witness probe](../../core/bench/resource/owned-read/ReceiptWitness.lean)
+distinguishes stale-check removal from a changed success value: the former loses
+the affected witness despite still typechecking; the latter keeps the stale
+refusal result. Equivalent code with a different instruction shape may need a
+different witness. This handoff was source-reviewed here; its proof execution
+is Core's separately recorded evidence, not a fresh Surface proof run.
+
+Keep these links beside the independent behavior receiver, rather than infer
+them from a retrieved type card. Receipt origin is still trusted, and neither
+the theorem nor Surface admission establishes native OS/device quiescence,
+adapter authentication or general C-renderer correctness.
 
 ## What the actual checked interface says
 
