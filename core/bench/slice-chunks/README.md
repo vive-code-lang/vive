@@ -6,4 +6,4 @@ The two opaque cursor types distinguish ordinary chunks from exact chunks. Both 
 
 The Rust fixture records the relative offset and length of every returned subrange. Native checks compare the original owner payload address and contents for every resident. The separate Reference check runs the same client, including ordinary refusal. Exact remainders stay live across iteration and are read after the position has been dropped. [Checked client](probe.vive) · [Rust fixture](stock.rs) · [Physical audit](audit.c)
 
-Use `python check.py --sanitize` with the selected slice-anchor compiler. This private client requires the direct-slice descriptor admission at `1ad79712`.
+Use `python check.py --sanitize` with the Draft 42 compiler. Both GCC 13 and Clang 18 sanitizer runs matched 10,320 stock Rust cases, 10,375 native histories and 113 Reference executions. Each checked 5,155 returned ranges and 7,474 resident payload addresses. [Traversal timings on resident inputs](traversal/README.md)
