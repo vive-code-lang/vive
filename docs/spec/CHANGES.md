@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.47 - contract revision 46
+
+Core serial byte maps accept `with bytes` for forward, reverse and in-place mapping. A mapper borrows the same read-only context on every call and can pass a checked subwindow to a helper. Disjoint writable and captured ranges may belong to one allocation. A refused mapper preserves the completed output prefix. Both older map forms keep their Reference instruction sequences. VC-014 and VC-016 describe the Core addition and its Surface boundary.
+
+The reviewed compiler for this feature is `8b50afd7a606468c14dc9dae2bf2e4f73edd822b`. Its [source and execution record](results/core-borrowed-map.json) includes aliasing, partial writes, faults and retained step budgets. The existing Surface source and host interfaces use the same rules as D46. See the [lookup example](../../core/spec/examples/storage-byte-map-context.vive) and [Core VC-016](../../core/spec/SPEC.md#vc-016) for the provider obligations.
+
 ## 0.1-draft.46 - contract revision 45
 
 Surface S-MODULE-005 admits reusable opaque resource interfaces with explicit

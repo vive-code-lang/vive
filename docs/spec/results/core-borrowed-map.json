@@ -1,0 +1,34 @@
+{
+  "feature": "Core serial byte maps with a read-only byte context",
+  "compiler_commit": "8b50afd7a606468c14dc9dae2bf2e4f73edd822b",
+  "compiler_tree": "8f94832df901e3de488bcd8ce11cb2d481a9b472",
+  "public_parent": "71cc8e3a046d69aa46287a617b2ef598c33fdf7d",
+  "integration_parent": "b5fc50f1169d5acbbefb95c9babfddf0ebe26b5f",
+  "implementation": [
+    "core/Vive/Values/IR.lean",
+    "core/Vive/Values/Syntax.lean",
+    "core/Vive/Values/ByteLayout.lean",
+    "core/Vive/Values/ByteMap.lean",
+    "core/Vive/Values/IdentityMap.lean",
+    "core/Vive/Values/PackedLane.lean"
+  ],
+  "build": "Lean 4.19.0, declarations/nativeC/vive, 369 targets",
+  "source": {
+    "admitted": ["forward", "reverse_map", "inplace", "nested_map", "shared_read"],
+    "refused": ["mutable mapper input", "consumed context on one exit", "write through a shared view", "local byte view", "repeated writable actual"]
+  },
+  "execution": {
+    "profiles": ["GCC 13 optimized", "GCC 13 ASan/UBSan", "Clang 18 optimized", "Clang 18 ASan/UBSan"],
+    "capture_reference_cases": 345,
+    "layout_reference_cases": 308,
+    "layout_native_cases_per_profile": 308,
+    "alias_and_extent_native_cases_per_profile": 44642,
+    "fault_reference_cases": 10,
+    "fault_native_cases_per_profile": 10,
+    "standard_source_native_reference": {"two_view": 648, "captured_inplace": 72, "byte_order": ["native", "portable"]},
+    "incorrect_window_control": "An admitted one-byte shift in the nested lookup changed the output on a successful call. The independent observer detected it.",
+    "prior_map_fuel_cases": 16,
+    "first_finishing_fuel_for_selected_probe": {"plain16": 33, "word16": 35, "captured16": 22}
+  },
+  "scope": "The source and runtime receiver is specific to the compiler commit above. The historical inventory in sources.lock.json records its own review revision. External provider validity, native compiler correctness, and elapsed performance have separate evidence."
+}

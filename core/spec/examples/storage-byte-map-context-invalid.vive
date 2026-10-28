@@ -1,0 +1,8 @@
+import storage
+
+private proc overwrite in sample:word table:mutbytes ok = err =
+  bytes.store table 0 sample ?
+  return ok
+end
+
+map invalid u8 u8 overwrite with bytes

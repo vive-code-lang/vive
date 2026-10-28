@@ -1,0 +1,11 @@
+import storage
+
+private proc lookup in sample:word table:bytes ok = err =
+  locals value:word
+  bytes.load value table sample ?
+  set sample value
+  return ok
+end
+
+map remap u8 u8 lookup with bytes
+map remap_plane inplace u8 lookup with bytes
