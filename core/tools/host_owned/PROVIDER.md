@@ -28,6 +28,10 @@ void vive_host_deallocate(void *data, size_t bytes, size_t alignment);
 void TYPE_SPECIFIC_DROP(void *initialized_value);
 ```
 
+The owning exporter rejects a granted drop symbol that matches a raw method,
+typed method or native control disposer defined in the same package. It reports
+the conflicting symbol before writing the package.
+
 Allocation returns a uniquely owned block with the requested size/alignment or
 null for ordinary refusal. Deallocation uses the matching original Layout tuple
 and allocator. A failed growth retains the prior allocation and all residents.
