@@ -15,8 +15,8 @@ pub solve(n: Small) -> Large { return double(n); }
 The module declaration and semicolons are required. Domains are inclusive,
 nonnegative and at most 4294967295. `Bool` is built in, with `true`/`false`.
 Public parameter/result types must be explicit. Private functions use the same
-form without `pub`; acyclic calls may be nested. Private signatures and local
-types may be inferred from all uses; explicit annotations are also supported.
+form without `pub`; acyclic calls may be nested. Private parameter types and
+local types may be inferred from all uses; return types remain explicit.
 
 Expressions: decimal literals, variables, function calls, domain conversions
 `Domain(expr)`, parentheses, `+ - * / %`, `== != < <= > >=`, `!`, `&&`, `||`.
@@ -32,7 +32,8 @@ declares one explicitly; `x = expr;` assigns it. Use `return expr;`,
 `if condition { statements } else { statements }`, and
 `while condition { statements }`. Conditions are Bool. Both branches need not
 return when a later return handles fallthrough. Every function exit needs a
-result. There is no implicit last-expression return, recursion, break, ternary
+result. `break;` and `continue;` work inside loops. There is no implicit
+last-expression return, recursion, ternary
 expression, standard-library import or general integer type in this subset.
 
 The exporter validates all public arguments against their domains (Bool 0..1),
