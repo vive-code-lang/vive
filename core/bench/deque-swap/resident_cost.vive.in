@@ -1,0 +1,65 @@
+import @MODULE@
+
+proc swap_cost in n:word front:word shape:word spare:word result?:word ok = result err =
+  locals q:Deque<@T@> item:@T@ i:word tag:word tail:word cap:word left:word right:word h:word
+  add cap n spare
+  call deque_init<@T@> q cap else refused
+  set i 0
+fill:
+  lt i n else select
+  set tag i
+  @MAKE@
+  lt i front -> prepend append
+prepend:
+  call deque_push_front<@T@> q item -> advance lost
+append:
+  call deque_push_back<@T@> q item -> advance lost
+advance:
+  add i i 1
+  jump fill
+select:
+  shr left n 1
+  eq shape 1 -> self pair
+self:
+  set right left
+  jump exchange
+pair:
+  eq shape 2 -> adjacent boundary
+adjacent:
+  set right left
+  sub left left 1
+  jump exchange
+boundary:
+  set left 0
+  sub right n 1
+  select.eq left shape 3 n left
+exchange:
+  call deque_swap<@T@> q left right -> swapped missed
+swapped:
+  set h 11
+  jump drain
+missed:
+  set h 13
+drain:
+  call deque_pop_front<@T@> q item else empty
+  @READ@
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+empty:
+  call deque_release_empty<@T@> q -> done drain
+done:
+  set result h
+  return ok
+lost:
+  drop item
+failed:
+  call deque_pop_front<@T@> q item else release
+  drop item
+  jump failed
+release:
+  call deque_release_empty<@T@> q -> refused failed
+refused:
+  return err
+end
