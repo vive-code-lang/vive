@@ -1,0 +1,45 @@
+import owned_vector.vive
+
+# Both callers reserve the entire destination before moving any owner. Each
+# unread item therefore fits without allocating, and exhaustion closes the source.
+private proc move_reserved<T> in cursor:compact<T> dst:Vector<T> src?:Vector<T> ok dst src err dst src
+  locals item:T
+next:
+  compact.next cursor item else close
+put:
+  buffer.put dst item -> next put
+close:
+  compact.close src cursor -> done close
+done:
+  return ok
+end
+
+proc vector_append<T> in vec:Vector<T> donor:Vector<T> ok = err =
+  locals count:word cursor:compact<T>
+  buffer.len count donor
+  eq count 0 -> done reserve
+reserve:
+  call vector_reserve<T> vec count else refused
+  compact.open cursor donor
+  call move_reserved<T> cursor vec donor -> done done
+done:
+  return ok
+refused:
+  return err
+end
+
+proc vector_split_off<T> in vec:Vector<T> at:word suffix?:Vector<T> ok = suffix err =
+  locals len:word count:word cursor:compact<T>
+  buffer.len len vec
+  le at len else refused
+  sub count len at
+  buffer.init suffix count else refused
+  compact.open cursor vec at else release
+  call move_reserved<T> cursor suffix vec -> done done
+done:
+  return ok
+release:
+  buffer.release_empty suffix -> refused release
+refused:
+  return err
+end

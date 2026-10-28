@@ -1,0 +1,161 @@
+import ../../std/vector_transfer.vive
+
+private proc fill in vec:Vector<owner> base:word count:word ok = err =
+  locals i:word tag:word tail:word item:owner
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  xor tail tag 90
+  owner.from item tag tail else refused
+  call vector_push<owner> vec item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+# Record settlement in reverse vector order and the length before settlement.
+private proc consume in vec:Vector<owner> h:word ok h err h
+  locals n:word item:owner tag:word
+  buffer.len n vec
+  mul h h 33
+  add h h n
+next:
+  call vector_pop<owner> vec item else empty
+  owner.load tag item 0 else settle
+  mul h h 33
+  add h h tag
+settle:
+  drop item
+  jump next
+empty:
+  call vector_release_empty<owner> vec -> done empty
+done:
+  return ok
+end
+
+# Mode 0 appends with arg spare slots in the receiver. Mode 1 splits at
+# arg. Modes 2/3 reserve arg further slots, geometrically or exactly.
+proc transfer_trace in n:word m:word mode:word arg:word result?:word ok = result err =
+  locals vec:Vector<owner> donor:Vector<owner> suffix:Vector<owner> cap:word before:word needed:word flag:word h:word
+  set cap n
+  eq mode 0 -> spare init
+spare:
+  add cap n arg
+init:
+  call vector_init<owner> vec cap else failed
+  call fill vec 0 n else cleanup_vec
+  call vector_init<owner> donor m else cleanup_vec
+  call fill donor 100 m else cleanup
+  set h 7
+  eq mode 0 -> append not_append
+append:
+  add needed n m
+  call vector_append<owner> vec donor -> success refused
+not_append:
+  eq mode 1 -> split reserve
+split:
+  set needed n
+  call vector_split_off<owner> vec arg suffix else refused
+  set flag 1
+  mul h h 33
+  add h h flag
+  call consume suffix h -> room room
+reserve:
+  add needed n arg
+  eq mode 2 -> geometric exact
+geometric:
+  call vector_reserve<owner> vec arg -> success refused
+exact:
+  call vector_reserve_exact<owner> vec arg -> success refused
+success:
+  set flag 1
+  jump outcome
+refused:
+  set flag 0
+outcome:
+  mul h h 33
+  add h h flag
+room:
+  buffer.capacity before vec
+  le needed before -> enough short
+enough:
+  mul h h 33
+  add h h 1
+  jump end_donor
+short:
+  mul h h 33
+end_donor:
+  call consume donor h -> end_vec end_vec
+end_vec:
+  call consume vec h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call vector_drop<owner> donor -> cleanup_vec cleanup_vec
+cleanup_vec:
+  call vector_drop<owner> vec -> failed failed
+failed:
+  return err
+end
+
+resource Duty box:owner
+
+proc held_transfer in first:word second:word split:word unused:word result?:word ok = result err =
+  locals vec:Vector<Duty> donor:Vector<Duty> suffix:Vector<Duty> d:Duty box:owner check:word h:word cap:word
+  set h 7
+  set cap 2
+  call vector_init<Duty> vec cap else failed
+  set cap 1
+  call vector_init<Duty> donor cap else clean_vec
+  xor check first 90
+  owner.from box first check else both
+  pack d box
+  call vector_push<Duty> vec d else item
+  xor check second 90
+  owner.from box second check else both
+  pack d box
+  call vector_push<Duty> donor d else item
+  call vector_append<Duty> vec donor else both
+  call vector_split_off<Duty> vec split suffix else both
+  call consume_duties suffix h -> finish finish
+finish:
+  call consume_duties vec h -> retained retained
+retained:
+  call consume_duties donor h -> done done
+done:
+  set result h
+  return ok
+item:
+  unpack d box
+  drop box
+both:
+  call consume_duties donor h -> clean_vec clean_vec
+clean_vec:
+  call consume_duties vec h -> failed failed
+failed:
+  return err
+end
+
+private proc consume_duties in vec:Vector<Duty> h:word ok h err h
+  locals item:Duty box:owner val:word
+next:
+  call vector_pop<Duty> vec item else release
+  unpack item box
+  owner.load val box 0 else settle
+  mul h h 33
+  add h h val
+settle:
+  drop box
+  jump next
+release:
+  call vector_release_empty<Duty> vec -> done release
+done:
+  return ok
+end
