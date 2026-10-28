@@ -16,6 +16,19 @@ refused:
   return err
 end
 
+# Reserve the complete suffix before the first clone. On refusal the
+# original vector and shared source are both available to the caller.
+proc vector_extend_from_slice<T> in data:slice<T> vec:Vector<T> scan?:SliceClone<T>@data ok data scan err data vec
+  locals at:word count:word
+  slice.len count data
+  call vector_reserve<T> vec count else refused
+  set at 0
+  pack scan vec at count
+  return ok
+refused:
+  return err
+end
+
 proc slice_clone_next<T> in data:slice<T> scan:SliceClone<T>@data slot?:SliceCloneSlot<T>@data item?:ref<T>@data ok data slot item err data scan
   locals dest:Vector<T> at:word count:word
   unpack scan dest at count
