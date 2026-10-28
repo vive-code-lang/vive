@@ -18,7 +18,10 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
     parser.add_argument('--surface', action='store_true', help='compile the frozen Surface candidates instead of hand-Core controls')
+    parser.add_argument('--include-zero', action='store_true', help='also run the independent one-literal nontrapping Surface holdout')
     args = parser.parse_args()
+    if args.include_zero and not args.surface:
+        parser.error('--include-zero requires --surface')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
@@ -70,6 +73,8 @@ end'''
         for provider_name, outcomes in corpus['expected'].items():
             if args.surface:
                 outcomes = {**outcomes, 'checked-values': outcomes['returned']}
+                if args.include_zero:
+                    outcomes['zero-step'] = outcomes['returned']
             provider = original if provider_name == 'actual' else original.replace(terminal, terminal.replace('return ok', 'return err'))
             for variant, wanted in outcomes.items():
                 label = provider_name+'-'+variant
@@ -80,7 +85,7 @@ end'''
                 path.write_text(provider)
                 if args.surface:
                     candidate = HERE/{'returned': 'candidate.vive', 'trapped': 'candidate-trap.vive',
-                        'checked-values': 'candidate-values.vive'}[variant]
+                        'checked-values': 'candidate-values.vive', 'zero-step': 'candidate-zero.vive'}[variant]
                     run(label+'-surface', [ROOT/'surface/vive', 'emit-core-unit', candidate, '--entry', 'retire',
                         '--core-library', path, '--core-query', 'compiled', '--lake', lake,
                         '--output', directory/'client.vive'])
@@ -160,6 +165,10 @@ end'''
             report['generated_boundary_rejections'] = ['private-issuer', 'private-client',
                 'different-empty-view', 'raw-trampoline-host']
         reference_count, native_count = (30, 120) if args.surface else (20, 80)
+        if args.include_zero:
+            reference_count += 10
+            native_count += 40
+            report['holdout'] = 'Core-team one-literal n+0 source; unchanged n+1 and all original controls retained'
         report.update(status='passed', reference_observations=reference_count, native_observations=native_count,
             private_boundary_rejections=2,
             limits=('Generated private Surface units; no host owning ABI or real async adapter. Refusal is a controlled provider.'

@@ -92,3 +92,16 @@ not a replacement of the original evidence. Surface compiler source is unchanged
 The [independent Core-team receiver](peer/README.md) keeps a different scalar-73
 observer, real allocation denial before minting and exact release assertions.
 Its explicit Result adapter counts as test glue; its evidence stays separate.
+
+## Independent zero-step holdout
+
+`candidate-zero.vive` is the Core reviewer's original source, preserved unchanged.
+It changes only `n = n+1` to `n = n+0` in the trap candidate. A compiler that
+unconditionally fails after the terminal can satisfy the original trap oracle,
+but fails this neighbor: zero must preserve `Ok(0)` or `Err(0)` according to the
+provider while one must leave the host output sentinels untouched.
+
+Run the same receiver with `--surface --include-zero`. It retains all original
+checks and additionally executes ten Reference/forty native zero-step cases.
+The combined cohort has 40/160 observations; the earlier 30/120 report is never
+relabeled or replaced. The source holdout is independent of the Surface emitter.
