@@ -482,7 +482,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           widths.any (fun width => signedName namePrefix width == symbol) ||
-          generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
+          (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape := proc.decl.args.map Foreign.param
       if let some prior := shapes.lookup symbol then
