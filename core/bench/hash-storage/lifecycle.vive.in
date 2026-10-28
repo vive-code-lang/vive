@@ -1,0 +1,73 @@
+import ../../std/@MODULE@.vive
+
+private proc populate in table:@TABLE@ count:word ok = err =
+  locals i:word key:word word:word tail:word item:owner added:word
+  set i 0
+fill:
+  lt i count else done
+  @INSERT@
+  drop added
+  add i i 1
+  jump fill
+retained:
+  @RECOVER@
+refused:
+  return err
+done:
+  return ok
+end
+
+proc @KIND@ in n:word mode:word h?:word ok = h err =
+  locals table:@TABLE@ root:ref<@TABLE@> first:word next:word len:word cap:word valid:word
+  set first n
+  set next 0
+  eq mode 2 -> refill limited
+refill:
+  set next n
+  jump init
+limited:
+  eq mode 3 -> sparse unused
+sparse:
+  shr first n 4
+  set next first
+  jump init
+unused:
+  eq mode 4 else init
+  set first 0
+init:
+  call @INIT@ table n else refused
+  call populate table first else discard
+  call @LEN@ table len else discard
+  set h 7
+  mul h h 33
+  add h h len
+  drop len
+  eq mode 0 -> measure clear
+clear:
+  call @CLEAR@ table else bad
+measure:
+  call @LEN@ table len else bad
+  mul h h 33
+  add h h len
+  drop len
+  call populate table next else bad
+  call @LEN@ table len else bad
+  mul h h 33
+  add h h len
+  ref.local root table
+  call @CAP@ root cap else no_cap
+  drop root
+  select.lt valid cap n 0 1
+  mul h h 33
+  add h h valid
+  drop table
+  return ok
+no_cap:
+  drop root
+bad:
+  drop h
+discard:
+  drop table
+refused:
+  return err
+end
