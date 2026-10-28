@@ -294,9 +294,11 @@ def readInput (path : System.FilePath) : IO SourceInput := do
   let input ← load path {}
   return { input with texts := input.texts.reverse }
 
-private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Result Proc := do
+private abbrev MapProcedure := MapSpec → String → String → String → Bool → Proc
+
+private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (file : String) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
-  if let some spec := raw.byteMap then return spec.elaborate raw.name file loc raw.isPrivate
+  if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
   if let some symbol := raw.foreignSymbol then
@@ -306,9 +308,7 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
 
-/-- Resolve linked source texts, including forward declarations. The source
-    identity also determines authority to open a private record. -/
-def parseProgram (sources : SourceTexts) : Result Program := do
+private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : Result Program := do
     let files ← sources.mapM fun (path, source) => parseFile path source
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
@@ -331,9 +331,18 @@ def parseProgram (sources : SourceTexts) : Result Program := do
         if let some args := d.mapArgs then
           problemAt d.header.location (rawMaps sets d.header d.isPrivate args)
         else pure [d]
-      raw.mapM (procedure resolve f.path)
+      raw.mapM (procedure mapProcedure resolve f.path)
     ProcedureScope.checkNames procs
     return { records, procs }
+
+/-- Resolve linked source texts, including forward declarations. The source
+    identity also determines authority to open a private record. -/
+def parseProgram (sources : SourceTexts) : Result Program :=
+  parseLinked MapSpec.elaborate sources
+
+/-- Resolve source declarations for checking, which constructs each map's body. -/
+def parseForCheck (sources : SourceTexts) : Result Program :=
+  parseLinked MapSpec.declaration sources
 
 /-- Link each canonical file once, then resolve its declarations. -/
 def readProgram (path : System.FilePath) : IO Program := do
