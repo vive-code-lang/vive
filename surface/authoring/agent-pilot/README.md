@@ -70,8 +70,12 @@ development material, never future held-out cases.
 
 ## What follows
 
-First, freeze repair tasks with real syntax and behavioral defects: this cohort
-cannot estimate repair cost from zero repairs. Then extend to the implemented
+The separate [six-pair repair cohort](repairs/README.md) is now complete. All
+first repairs pass, but Surface consumes 20,574 provider tokens versus Core's
+19,452. The 5.8% total-cost loss remains visible beside this generation result;
+shorter source has not established cheaper complete agent tasks.
+
+This generation cohort cannot estimate repair cost from zero repairs. Extend to the implemented
 resource/vector and module paths, preserving the existing vector loss and all
 task-specific adapters. Measure contract retrieval and maintenance, not only
 new files. Compare additional model configurations and fresh task families before
