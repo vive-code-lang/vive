@@ -43,3 +43,31 @@ release:
 refused:
   return err
 end
+
+# Allocate the replacement before opening a cursor on the original owners.
+proc vector_shrink_to<T> in vec:Vector<T> minimum:word ok = err =
+  locals cap:word len:word target:word fresh:Vector<T> cursor:compact<T>
+  buffer.capacity cap vec
+  buffer.len len vec
+  select.lt target len minimum minimum len
+  le cap target -> done resize
+resize:
+  buffer.init fresh target else refused
+  compact.open cursor vec
+  call move_reserved<T> cursor fresh vec -> release release
+release:
+  buffer.release_empty vec -> install release
+install:
+  move fresh vec
+done:
+  return ok
+refused:
+  return err
+end
+
+proc vector_shrink_to_fit<T> in vec:Vector<T> ok = err =
+  locals zero:word
+  set zero 0
+  call vector_shrink_to<T> vec zero ?
+  return ok
+end
