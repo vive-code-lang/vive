@@ -105,3 +105,10 @@ Run the same receiver with `--surface --include-zero`. It retains all original
 checks and additionally executes ten Reference/forty native zero-step cases.
 The combined cohort has 40/160 observations; the earlier 30/120 report is never
 relabeled or replaced. The source holdout is independent of the Surface emitter.
+
+Frozen source/tools `684f68b6` pass the complete 40/160 cohort. The
+[paired holdout record](../../../../docs/spec/results/surface-private-duty-zero.json)
+retains the twenty Reference/eighty native observations for the zero-step and
+unchanged trap neighbors, including all 114 command receipts. Its validator
+requires both behaviors, the actual candidate paths and fatal sanitizer flags;
+the retained subset is not reported as all forty/160 observations.

@@ -44,6 +44,45 @@ def passed(row):
     assert row['exit_code'] == 0 and not row['stderr'], 'command did not pass cleanly'
 
 
+def validate_zero_holdout(run):
+    """The independent n+0 neighbor must return; n+1 must still trap."""
+    assert run['status'] == 'passed' and not run['working_changes']
+    assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
+    assert run['source_revision'] == run['core_tools_built_from']
+    assert (run['reference_observations'], run['native_observations']) == (20, 80)
+    assert run['source_kind'] == 'generated Surface typed unit'
+    corpus = json.loads((HERE/'cases.json').read_text())
+    rows = commands(run, 'label')
+    expected_rows = {'clang-version', 'gcc-version'}
+    for key in expected_rows:
+        passed(rows[key])
+    groups = set()
+    for provider, outcomes in corpus['expected'].items():
+        for variant, expected in (('zero-step', outcomes['returned']), ('trapped', outcomes['trapped'])):
+            stem = provider+'-'+variant
+            for suffix in ('-surface', '-check', '-export'):
+                key = stem+suffix; expected_rows.add(key); passed(rows[key])
+            assert 'emit-core-unit' in rows[stem+'-surface']['argv']
+            candidate = 'candidate-zero.vive' if variant == 'zero-step' else 'candidate-trap.vive'
+            assert any(arg.endswith('/'+candidate) for arg in rows[stem+'-surface']['argv'])
+            key = stem+'-reference'; groups.add(key); expected_rows.add(key); passed(rows[key])
+            wanted = [dict(inputs=[g], ok=expected['ok'], words=expected['words'] if expected['ok'] else [], fault=None)
+                      for g in corpus['generations']]
+            assert run['observations'][key] == wanted
+            assert [json.loads(line) for line in rows[key]['stdout'].splitlines()] == wanted
+            for profile in ('clang_O0', 'clang_O2', 'gcc_O2', 'sanitized'):
+                key = stem+'-'+profile; groups.add(key)
+                assert run['observations'][key] == [dict(generation=g, observed=expected) for g in corpus['generations']]
+                cc = key+'-cc'; expected_rows.add(cc); passed(rows[cc])
+                if profile == 'sanitized':
+                    assert {'-fsanitize=address,undefined', '-fno-sanitize-recover=all'} <= set(rows[cc]['argv'])
+                for generation in corpus['generations']:
+                    name = key+'-'+str(generation); expected_rows.add(name); passed(rows[name])
+                    assert json.loads(rows[name]['stdout']) == expected
+    assert set(rows) == expected_rows
+    assert set(run['observations']) == groups
+
+
 def validate(record):
     assert record['status'] == 'passed' and record['profile'] == 'private-view-duty'
     pin = record['implementation_revision']
