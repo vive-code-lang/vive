@@ -138,7 +138,7 @@ def main():
                 assert actual==CONTRACT['late_guard_control']['expected_wrong'] and actual!=case['expected']
                 provider=out/(name+'-provider.vive');provider.write_text(model.source(case['provider']))
                 modeled=emit(name+'-model',entry,strategy,provider);modeled.write_text(late_guard(modeled.read_text()))
-                run(name+'-model-admit',[CORE/'.lake/build/bin/vive','check',modeled])
+                run(name+'-model-mutated-admit',[CORE/'.lake/build/bin/vive','check',modeled])
                 ref=reference(name+'-reference',modeled,[case])[0]
                 assert ref==expected_reference(case),'Reference does not observe physical effects'
                 report['controls'].append(dict(id=name,admitted=True,native=actual,reference=ref,
