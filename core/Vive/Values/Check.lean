@@ -340,7 +340,8 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let d := expandRefusals d
     let body := ValueInputs.bodyScope d
     let mut code := #[]
-    for (line, pc) in d.body.toList.zipIdx do
+    for h : pc in [:d.body.size] do
+      let line := d.body[pc]
       code := code.push (← atSource line.location (resolveLine p scope body sourceSize pc line))
     let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
