@@ -1,0 +1,56 @@
+{
+  "feature": "Core serial byte maps with a read-only byte context",
+  "compiler_commit": "05b4243206f3f22a27ae9633a880277b0fd97342",
+  "compiler_tree": "8f94832df901e3de488bcd8ce11cb2d481a9b472",
+  "public_parent": "71cc8e3a046d69aa46287a617b2ef598c33fdf7d",
+  "integration_parent": "c8879d966c25cf8ee4d55c3b8e2dfb66a1e3453d",
+  "historical_compiler_issuer": "8b50afd7a606468c14dc9dae2bf2e4f73edd822b",
+  "release_receiver": {
+    "historical_issuer": "995532a6af2aea47231d40424a50ce6a5b4ac56a",
+    "commit": "9207aee5305a248e900a09a8fcd3bb9cd7a133f7",
+    "tree": "3ed02e5dedb6389349d96318680615281361e124",
+    "public_parent": "a7c87a03a0b39d5c9df961c9e66a29bb02961109",
+    "edition_parent": "6f9aeffadfc89883510243e59deea5cdb7c8615e",
+    "results": "The clean build from the corrected source repeated the Reference, native, fault and fuel checks. Its 18 generated C files match the historical joined receiver. The historical joined receiver matched the first compiler on the same 18 files.",
+    "image_comparison": {"nativeC_bytes": 35664032, "vive_bytes": 31846120, "declarations_bytes": 28140656, "historical_and_cold_images_equal": true, "exercised": ["accepted and refused source", "both C exports", "declarations"]},
+    "surface_test_groups": {"nested_owners": 5, "opaque_modules": 10, "resource_reuse": 5},
+    "core_conformance": {"source_fixtures": 94, "bounded_oracle_inputs": 23, "native_storage_programs": 7, "native_rust_host_inputs": 4},
+    "browser": {"chromium_cases": 16, "atlas_pages": 277, "local_links": 48558}
+  },
+  "public_pilot_join": {
+    "commit": "8d2d742afca0e7fb2632bb9a75f6d21961edd843",
+    "public_parent": "bcb62cb0a461ef45cc236a970b874d46c60587cd",
+    "core_tree": "50399551038da6161db4b4c3e32048a806d97249",
+    "results": "The full Core tree equals the clean receiver's tree below the core/ directory. The published resource-pilot prompts, grader, observations, site builder and tests are present.",
+    "core_conformance": {"source_fixtures": 94, "bounded_oracle_inputs": 23, "native_storage_programs": 7, "native_rust_host_inputs": 4},
+    "surface_test_groups": {"nested_owners": 5, "opaque_modules": 10, "resource_reuse": 5, "pilot_accounting": 4},
+    "browser": {"chromium_cases": 16, "atlas_pages": 282, "local_links": 49397}
+  },
+  "implementation": [
+    "core/Vive/Values/IR.lean",
+    "core/Vive/Values/Syntax.lean",
+    "core/Vive/Values/ByteLayout.lean",
+    "core/Vive/Values/ByteMap.lean",
+    "core/Vive/Values/IdentityMap.lean",
+    "core/Vive/Values/PackedLane.lean"
+  ],
+  "build": "Lean 4.19.0, declarations/nativeC/vive, 369 targets",
+  "source": {
+    "admitted": ["forward", "reverse_map", "inplace", "nested_map", "shared_read"],
+    "refused": ["mutable mapper input", "consumed context on one exit", "write through a shared view", "local byte view", "repeated writable actual"]
+  },
+  "execution": {
+    "profiles": ["GCC 13 optimized", "GCC 13 ASan/UBSan", "Clang 18 optimized", "Clang 18 ASan/UBSan"],
+    "capture_reference_cases": 345,
+    "layout_reference_cases": 308,
+    "layout_native_cases_per_profile": 308,
+    "alias_and_extent_native_cases_per_profile": 44642,
+    "fault_reference_cases": 10,
+    "fault_native_cases_per_profile": 10,
+    "standard_source_native_reference": {"two_view": 648, "captured_inplace": 72, "byte_order": ["native", "portable"]},
+    "incorrect_window_control": "An admitted one-byte shift in the nested lookup changed the output on a successful call. The independent observer detected it.",
+    "prior_map_fuel_cases": 16,
+    "first_finishing_fuel_for_selected_probe": {"plain16": 33, "word16": 35, "captured16": 22}
+  },
+  "scope": "The source and runtime receiver is specific to the compiler commit above. The historical inventory in sources.lock.json records its own review revision. External provider validity, native compiler correctness, and elapsed performance have separate evidence."
+}

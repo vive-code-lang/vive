@@ -24,7 +24,7 @@ private def projection? (mapper : CheckedProc) : Option (Projection mapper) := d
   | _ => none
 
 def eligible (s : MapSpec) : Bool :=
-  !s.reverseInput && !s.inPlace && s.capturesWord && s.output == .u8 &&
+  !s.reverseInput && !s.inPlace && s.capture == some .word && s.output == .u8 &&
     2 ≤ s.input.bytes && s.input.bytes ≤ 4
 
 structure Plan (p : Checked) (f : CheckedProc) where
