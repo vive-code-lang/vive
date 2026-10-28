@@ -1,0 +1,400 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 six-tap interpolation, adapted from FFmpeg's h264qpel_template.c.
+# Copyright (c) 2003-2010 Michael Niedermayer.
+import storage
+
+# Four consecutive bytes occupy the low halves of four independent 16-bit lanes.
+private proc widen_u8 in v:word out?:word ok = out err =
+  locals t:word
+  shl t v 16
+  or out v t
+  and out out 0x0000ffff0000ffff
+  shl t out 8
+  or out out t
+  and out out 0x00ff00ff00ff00ff
+  return ok
+end
+
+private proc pack_u8 in v:word out?:word ok = out err =
+  locals t:word
+  shr t v 8
+  or out v t
+  and out out 0x0000ffff0000ffff
+  shr t out 16
+  or out out t
+  and out out 0xffffffff
+  return ok
+end
+
+private proc biased_u8_six in outer:word inner:word a:word b:word raw?:word ok = raw err =
+  locals middle:word negative:word
+  add middle a b
+  mul middle middle 20
+  add middle middle 0x1000100010001000
+  mul negative inner 5
+  sub middle middle negative
+  add raw middle outer
+  return ok
+end
+
+private proc mean_u8 in a:word b:word out?:word ok = out err =
+  add out a b
+  add out out 0x0001000100010001
+  shr out out 1
+  and out out 0x00ff00ff00ff00ff
+  return ok
+end
+
+# Nine adjacent source bytes supply all six taps for four outputs. Offset each
+# signed horizontal sum by 4096 so subtracting the two negative taps stays
+# inside its own lane, including at the extremes of an 8-bit reference.
+private proc horizontal_u8 in src:bytes at:word raw?:word a?:word b?:word ok = raw a b err =
+  locals i:word v:word left:word right:word spill:word near:word far:word t:word last:word ca:word cb:word
+  sub i at 2
+  bytes.read v src i u64le ?
+  add i i 8
+  bytes.load last src i ?
+  and t v 0xffffffff
+  call widen_u8 t left ?
+  shr t v 32
+  call widen_u8 t right ?
+  shr near left 16
+  shl spill right 48
+  or near near spill
+  add near near right
+  shr far right 16
+  shl spill last 48
+  or far far spill
+  add far far left
+  shr ca left 32
+  shl spill right 32
+  or ca ca spill
+  shr cb left 48
+  shl spill right 16
+  or cb cb spill
+  call biased_u8_six far near ca cb raw ?
+  set a ca
+  set b cb
+  return ok
+end
+
+# The rounded lanes still contain the bias 128. Bit 15 of the two sums
+# selects values at least 0 and 256 independently in each lane.
+private proc half_u8 in raw:word out?:word ok = out err =
+  locals t:word low:word high:word middle:word
+  add t raw 0x0010001000100010
+  shr t t 5
+  and t t 0x07ff07ff07ff07ff
+  add low t 0x7f807f807f807f80
+  shr low low 15
+  and low low 0x0001000100010001
+  mul low low 255
+  add high t 0x7e807e807e807e80
+  shr high high 15
+  and high high 0x0001000100010001
+  mul high high 255
+  add middle t 0x0080008000800080
+  and middle middle 0x00ff00ff00ff00ff
+  and middle middle low
+  or out middle high
+  return ok
+end
+
+private proc read_u8x4 in src:bytes at:word out?:word ok = out err =
+  locals v:word
+  bytes.read v src at u32le ?
+  call widen_u8 v out ?
+  return ok
+end
+
+private proc vertical_u8 in src:bytes at:word stride:word raw?:word a?:word b?:word ok = raw a b err =
+  locals i:word outer:word inner:word far:word near:word ca:word cb:word
+  sub i at stride
+  sub i i stride
+  call read_u8x4 src i outer ?
+  add i i stride
+  call read_u8x4 src i inner ?
+  call read_u8x4 src at ca ?
+  add i at stride
+  call read_u8x4 src i cb ?
+  add i i stride
+  call read_u8x4 src i near ?
+  add i i stride
+  call read_u8x4 src i far ?
+  add outer outer far
+  add inner inner near
+  call biased_u8_six outer inner ca cb raw ?
+  set a ca
+  set b cb
+  return ok
+end
+
+proc qpel_u8_axis in src:bytes dst:mutbytes at:word stride:word side:word phase:word step:word ok = err =
+  locals y:word first:word pos:word x:word di:word raw:word a:word b:word half:word mixed:word value:word
+  set first at
+  set y 0
+  set di 0
+row:
+  set x 0
+  set pos first
+group:
+  eq step 1 -> horizontal vertical
+horizontal: call horizontal_u8 src pos raw a b ?
+  jump half_pixel
+vertical: call vertical_u8 src pos step raw a b ?
+half_pixel: call half_u8 raw half ?
+  eq phase 2 -> middle quarter
+middle: set mixed half
+  jump store
+quarter: select.eq a phase 3 b a
+  call mean_u8 half a mixed ?
+store: call pack_u8 mixed value ?
+  bytes.write dst di u32le value ?
+  drop raw
+  drop a
+  drop b
+  drop half
+  drop mixed
+  drop value
+  add di di 4
+  add pos pos 4
+  add x x 4
+  lt x side -> group advance
+advance:
+  add first first stride
+  add y y 1
+  lt y side -> row done
+done: return ok
+end
+
+
+# Both quarter coordinates are odd. The vertical filter can move one column
+# right, and the horizontal filter one row down, before their rounded mean.
+proc qpel_u8_corners in src:bytes dst:mutbytes at:word stride:word side:word x:word y:word ok = err =
+  locals hy:word vx:word h:word v:word i:word j:word di:word a:word b:word t:word u:word hp:word vp:word value:word
+  add hy at stride
+  select.eq hy y 3 hy at
+  add vx at 1
+  select.eq vx x 3 vx at
+  set i 0
+  set di 0
+row:
+  set j 0
+  set h hy
+  set v vx
+group:
+  call horizontal_u8 src h t a b ?
+  call half_u8 t hp ?
+  drop a
+  drop b
+  call vertical_u8 src v stride u a b ?
+  call half_u8 u vp ?
+  drop t
+  call mean_u8 hp vp t ?
+  call pack_u8 t value ?
+  bytes.write dst di u32le value ?
+  drop a
+  drop b
+  drop t
+  drop u
+  drop hp
+  drop vp
+  drop value
+  add di di 4
+  add h h 4
+  add v v 4
+  add j j 4
+  lt j side -> group advance
+advance:
+  add hy hy stride
+  add vx vx stride
+  add i i 1
+  lt i side -> row done
+done: return ok
+end
+
+# Recreate the caller's original signed 32-bit intermediate workspace. Bias
+# each of two separate lanes into unsigned order before restoring its sign.
+private proc signed_u32_pair in raw:word out?:word ok = out err =
+  locals t:word low:word
+  and low raw 0xffffffff
+  shl t low 16
+  or t t low
+  and t t 0x0000ffff0000ffff
+  add t t 0x7ffff0007ffff000
+  xor out t 0x8000000080000000
+  return ok
+end
+
+proc qpel_u8_sums in src:bytes sums:mutbytes at:word stride:word side:word ok = err =
+  locals rows:word cap:word size:word i:word j:word dst:word first:word pos:word raw:word a:word b:word pair:word
+  add rows side 5
+  mul cap rows side
+  mul cap cap 4
+  bytes.len size sums
+  le cap size ?
+  sub first at stride
+  sub first first stride
+  set i 0
+  set dst 0
+row:
+  set j 0
+  set pos first
+group:
+  call horizontal_u8 src pos raw a b ?
+  call signed_u32_pair raw pair ?
+  bytes.write sums dst u64le pair ?
+  drop pair
+  add dst dst 8
+  shr raw raw 32
+  call signed_u32_pair raw pair ?
+  bytes.write sums dst u64le pair ?
+  drop pair
+  drop a
+  drop b
+  drop raw
+  add dst dst 8
+  add pos pos 4
+  add j j 4
+  lt j side -> group advance
+advance:
+  add first first stride
+  add i i 1
+  lt i rows -> row done
+done: return ok
+end
+
+# The first pass leaves signed 32-bit sums. Recover two biased 16-bit values
+# in separate 32-bit lanes before multiplying by the vertical coefficients.
+private proc read_signed_pair in src:bytes pos:word pair?:word ok = pair err =
+  locals v:word
+  bytes.read v src pos u64le ?
+  and v v 0x0000ffff0000ffff
+  add v v 0x0000100000001000
+  and pair v 0x0000ffff0000ffff
+  return ok
+end
+
+private proc join_pairs in a:word b:word out?:word ok = out err =
+  locals left:word right:word
+  shr left a 16
+  or left left a
+  and left left 0xffffffff
+  shr right b 16
+  or right right b
+  shl right right 32
+  or out left right
+  return ok
+end
+
+# The second six-tap sum carries 32 * 4096 from the first pass. Another
+# 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
+private proc diagonal_pair in sums:bytes mid:word row:word shift:word rounding:word limit:word wrap:word diag?:word a?:word b?:word ok = diag a b err =
+  locals i:word outer:word inner:word lo:word hi:word next:word last:word t:word min:word max:word
+  sub i mid row
+  sub i i row
+  call read_signed_pair sums i outer ?
+  add i i row
+  call read_signed_pair sums i inner ?
+  call read_signed_pair sums mid lo ?
+  add i mid row
+  call read_signed_pair sums i hi ?
+  add i i row
+  call read_signed_pair sums i next ?
+  add i i row
+  call read_signed_pair sums i last ?
+  add outer outer last
+  add inner inner next
+  add t lo hi
+  mul t t 20
+  add t t 0x0004000000040000
+  mul inner inner 5
+  sub t t inner
+  add t t outer
+  add t t rounding
+  shr t t shift
+  and t t 0x00000fff00000fff
+  add min t limit
+  sub max min 0x0000010000000100
+  shr min min 31
+  and min min 0x0000000100000001
+  mul min min 255
+  shr max max 31
+  and max max 0x0000000100000001
+  mul max max 255
+  add t t wrap
+  and t t 0x000000ff000000ff
+  and t t min
+  or diag t max
+  set a lo
+  set b hi
+  return ok
+end
+
+proc qpel_u8_centers in src:bytes dst:mutbytes sums:bytes at:word stride:word side:word x:word y:word shift:word ok = err =
+  locals row:word mid:word di:word first:word i:word j:word pos:word second:word da:word db:word la:word lb:word ha:word hb:word joined:word corner:word raw:word half:word value:word tmp:word rounding:word limit:word wrap:word
+  sub tmp shift 1
+  shl rounding 1 tmp
+  mul rounding rounding 0x0000000100000001
+  shr tmp 393216 shift
+  sub limit 0x80000000 tmp
+  mul limit limit 0x0000000100000001
+  and tmp tmp 255
+  sub wrap 256 tmp
+  mul wrap wrap 0x0000000100000001
+  mul row side 4
+  mul mid row 2
+  add tmp at 1
+  select.eq first x 3 tmp at
+  set i 0
+  set di 0
+line:
+  set j 0
+  set pos first
+group:
+  call diagonal_pair sums mid row shift rounding limit wrap da la ha ?
+  add second mid 8
+  call diagonal_pair sums second row shift rounding limit wrap db lb hb ?
+  call join_pairs da db joined ?
+  eq x 2 -> column vertical
+column: eq y 2 -> center horizontal
+center: set corner joined
+  jump store
+horizontal:
+  select.eq la y 3 ha la
+  select.eq lb y 3 hb lb
+  call join_pairs la lb raw ?
+  call half_u8 raw half ?
+  drop raw
+  jump mean
+vertical:
+  drop la
+  drop ha
+  call vertical_u8 src pos stride raw la ha ?
+  call half_u8 raw half ?
+  drop raw
+mean: call mean_u8 joined half corner ?
+  drop half
+store:
+  call pack_u8 corner value ?
+  bytes.write dst di u32le value ?
+  drop value
+  drop corner
+  drop joined
+  drop da
+  drop db
+  drop la
+  drop lb
+  drop ha
+  drop hb
+  add di di 4
+  add mid mid 16
+  add pos pos 4
+  add j j 4
+  lt j side -> group advance
+advance:
+  add first first stride
+  add i i 1
+  lt i side -> line done
+done: return ok
+end
