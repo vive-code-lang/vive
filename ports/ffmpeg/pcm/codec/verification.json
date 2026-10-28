@@ -1,0 +1,282 @@
+{
+  "base": "fd05c7283371be8517069ae27eac08c61c495a6d",
+  "production": "f3c4b7c13740c2416d43311bc6b735d1a1c9dc43",
+  "ffmpeg_release": "n8.1.1",
+  "ffmpeg_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Linux x86_64",
+  "core": "Lean 4.19.0, lake build nativeC, Core and runtime from the candidate",
+  "compilers": {
+    "regular": "GCC 13.3.0",
+    "san": "Clang 18.1.3, AddressSanitizer and UndefinedBehaviorSanitizer"
+  },
+  "roles": {
+    "encoders": 25,
+    "decoders": 25,
+    "names": [
+      "pcm_f32be",
+      "pcm_f32le",
+      "pcm_f64be",
+      "pcm_f64le",
+      "pcm_s16be",
+      "pcm_s16be_planar",
+      "pcm_s16le",
+      "pcm_s16le_planar",
+      "pcm_s24be",
+      "pcm_s24le",
+      "pcm_s24le_planar",
+      "pcm_s32be",
+      "pcm_s32le",
+      "pcm_s32le_planar",
+      "pcm_s64be",
+      "pcm_s64le",
+      "pcm_s8",
+      "pcm_s8_planar",
+      "pcm_u16be",
+      "pcm_u16le",
+      "pcm_u24be",
+      "pcm_u24le",
+      "pcm_u32be",
+      "pcm_u32le",
+      "pcm_u8"
+    ]
+  },
+  "gates": {
+    "regular": {
+      "arms": {
+        "stock": {
+          "programs": {
+            "ffmpeg": {
+              "bytes": 2418968,
+              "elf_build_id": "94a4054ffc0ada43d5064a9fded1701ca80414bd"
+            },
+            "ffprobe": {
+              "bytes": 2185424,
+              "elf_build_id": "bf8a3fe89c8fd8ca8fe34e3d71f1cde8549a7646"
+            }
+          },
+          "original_pcm_imports": [],
+          "upstream_fate_passed": 39
+        },
+        "vive": {
+          "programs": {
+            "ffmpeg": {
+              "bytes": 2431256,
+              "elf_build_id": "dde952039bb1511101c5c5ae673871dc19508e45"
+            },
+            "ffprobe": {
+              "bytes": 2201808,
+              "elf_build_id": "b52ff204837fef9c766579ff146704689d8b4041"
+            }
+          },
+          "original_pcm_imports": [
+            "vive_pcm_codec_bytes",
+            "vive_pcm_codec_frame",
+            "vive_pcm_codec_init",
+            "vive_pcm_codec_kind"
+          ],
+          "upstream_fate_passed": 39
+        }
+      },
+      "matched_api_and_media": {
+        "lifetime": 372,
+        "sample_bytes": 618,
+        "containers": 300,
+        "consumed": 75
+      },
+      "public_source_controls": {
+        "rate": {
+          "stock_bitrate": 1411200,
+          "changed_bitrate": 705600
+        },
+        "swap": {
+          "output_bytes": 16384,
+          "changed_public_bytes": 16384
+        },
+        "planes": {
+          "output_bytes": 16644,
+          "changed_public_bytes": 8192
+        },
+        "conversion": {
+          "original_bytes": 2084,
+          "changed_events": [
+            "open 1 16 4 1411200 0 16",
+            "frame 0 -542398533 -11 0 -9223372036854775808 0 1 1",
+            "frame 1 -542398533 -11 0 -9223372036854775808 0 2 2",
+            "closed 2 2",
+            "released 2 2"
+          ]
+        },
+        "abandoned": "'item' must be vacant"
+      }
+    },
+    "san": {
+      "arms": {
+        "stock": {
+          "programs": {
+            "ffmpeg": {
+              "bytes": 12706544,
+              "elf_build_id": "3d0a9e1795997928c72d24d47d6102c1dd942cd9"
+            },
+            "ffprobe": {
+              "bytes": 11481024,
+              "elf_build_id": "1bf80f6fa11ded725e9c5b7ea4119f2f380f8e65"
+            }
+          },
+          "original_pcm_imports": [],
+          "upstream_fate_passed": 39
+        },
+        "vive": {
+          "programs": {
+            "ffmpeg": {
+              "bytes": 12777216,
+              "elf_build_id": "9cbe7eb7be7eea9d29772d50ef64826e3e5160b0"
+            },
+            "ffprobe": {
+              "bytes": 11551696,
+              "elf_build_id": "ae130c7e1c53d2017530a465bdf989e8a20ff8e0"
+            }
+          },
+          "original_pcm_imports": [
+            "vive_pcm_codec_bytes",
+            "vive_pcm_codec_frame",
+            "vive_pcm_codec_init",
+            "vive_pcm_codec_kind"
+          ],
+          "upstream_fate_passed": 39
+        }
+      },
+      "matched_api_and_media": {
+        "lifetime": 372,
+        "sample_bytes": 618,
+        "containers": 300,
+        "consumed": 75
+      },
+      "public_source_controls": {
+        "rate": {
+          "stock_bitrate": 1411200,
+          "changed_bitrate": 705600
+        },
+        "swap": {
+          "output_bytes": 16384,
+          "changed_public_bytes": 16384
+        },
+        "planes": {
+          "output_bytes": 16644,
+          "changed_public_bytes": 8192
+        },
+        "conversion": {
+          "original_bytes": 2084,
+          "changed_events": [
+            "open 1 16 4 1411200 0 16",
+            "frame 0 -542398533 -11 0 -9223372036854775808 0 1 1",
+            "frame 1 -542398533 -11 0 -9223372036854775808 0 2 2",
+            "closed 2 2",
+            "released 2 2"
+          ]
+        },
+        "abandoned": "'item' must be vacant"
+      }
+    }
+  },
+  "original_fate": [
+    "fate-acodec-pcm-f32be",
+    "fate-acodec-pcm-f32le",
+    "fate-acodec-pcm-f64be",
+    "fate-acodec-pcm-f64le",
+    "fate-acodec-pcm-s16be",
+    "fate-acodec-pcm-s16be_planar",
+    "fate-acodec-pcm-s16le",
+    "fate-acodec-pcm-s16le_planar",
+    "fate-acodec-pcm-s24be",
+    "fate-acodec-pcm-s24le",
+    "fate-acodec-pcm-s24le_planar",
+    "fate-acodec-pcm-s32be",
+    "fate-acodec-pcm-s32le",
+    "fate-acodec-pcm-s32le_planar",
+    "fate-acodec-pcm-s8",
+    "fate-acodec-pcm-s8_planar",
+    "fate-acodec-pcm-u16be",
+    "fate-acodec-pcm-u16le",
+    "fate-acodec-pcm-u24be",
+    "fate-acodec-pcm-u24le",
+    "fate-acodec-pcm-u32be",
+    "fate-acodec-pcm-u32le",
+    "fate-acodec-pcm-u8",
+    "fate-seek-acodec-pcm-f32be",
+    "fate-seek-acodec-pcm-f32le",
+    "fate-seek-acodec-pcm-f64be",
+    "fate-seek-acodec-pcm-f64le",
+    "fate-seek-acodec-pcm-s16be",
+    "fate-seek-acodec-pcm-s16le",
+    "fate-seek-acodec-pcm-s24be",
+    "fate-seek-acodec-pcm-s24le",
+    "fate-seek-acodec-pcm-s32be",
+    "fate-seek-acodec-pcm-s32le",
+    "fate-seek-acodec-pcm-s8",
+    "fate-seek-acodec-pcm-u8",
+    "fate-pcm_s16be-stereo",
+    "fate-pcm_s16le-stereo",
+    "fate-pcm_u8-mono",
+    "fate-pcm_u8-stereo"
+  ],
+  "real_recordings": [
+    "qt-surge-suite/surge-2-16-B-twos.mov",
+    "qt-surge-suite/surge-2-16-L-sowt.mov",
+    "qt-surge-suite/surge-1-8-raw.mov",
+    "qt-surge-suite/surge-2-8-raw.mov"
+  ],
+  "joined": {
+    "configure_patches": 28,
+    "pcm_feature_switches": [
+      "g711",
+      "pcm24",
+      "linear-pcm",
+      "special-pcm",
+      "pcm-codec"
+    ],
+    "actual_original_pcm_imports": [
+      "vive_daud_decode_l",
+      "vive_daud_encode_l",
+      "vive_decode_alaw",
+      "vive_decode_mulaw",
+      "vive_decode_s24be",
+      "vive_encode_alaw",
+      "vive_encode_mulaw",
+      "vive_encode_s24be",
+      "vive_lxf_decode_l",
+      "vive_pcm_16_bb",
+      "vive_pcm_16_bl",
+      "vive_pcm_16_lb",
+      "vive_pcm_16_ll",
+      "vive_pcm_32_bb",
+      "vive_pcm_32_bl",
+      "vive_pcm_32_lb",
+      "vive_pcm_32_ll",
+      "vive_pcm_64_bb",
+      "vive_pcm_64_bl",
+      "vive_pcm_64_lb",
+      "vive_pcm_64_ll",
+      "vive_pcm_codec_bytes",
+      "vive_pcm_codec_frame",
+      "vive_pcm_codec_init",
+      "vive_pcm_codec_kind",
+      "vive_pcm_pack24_bb",
+      "vive_pcm_pack24_bl",
+      "vive_pcm_pack24_lb",
+      "vive_pcm_pack24_ll",
+      "vive_pcm_u8",
+      "vive_pcm_unpack24_bb",
+      "vive_pcm_unpack24_bl",
+      "vive_pcm_unpack24_lb",
+      "vive_pcm_unpack24_ll",
+      "vive_scale_float_l",
+      "vive_sga_decode_u8",
+      "vive_vidc_decode_l",
+      "vive_vidc_encode_l"
+    ],
+    "positive_callback_cases": 50,
+    "ffmpeg_bytes": 2492696,
+    "ffprobe_bytes": 2263248
+  },
+  "scope": "Only the 25 ordinary linear PCM encoders and decoders in libavcodec/pcm.c. The public framework retains FFmpeg descriptors, generic buffers, packet/frame reference counting, containers, protocols and send/receive. The patch also coexists with the existing checked G.711, PCM24, linear sample maps and special PCM providers."
+}
