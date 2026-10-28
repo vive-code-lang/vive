@@ -69,6 +69,16 @@ pilot with fair primers, actual retrieval, failure-inclusive usage and independe
 acceptance. Do not silently treat these public tasks as held-out S3 acceptance.
 Core owns proposed D47 borrowed-map integration; no Surface borrowed view is added.
 
+The reuse checkpoint is published at `07d655c2` with its accepted board receipt.
+The next [resource agent pilot](authoring/resource-pilot/README.md) is frozen at
+protocol `7a811c81`; tasks/primers are `ecbd63bc`, grader `f2949453` and runner
+`946127a9`. After merging Core's scalar-proof carry, exact source/tools
+`1431e7cc` pass all six control clients (852 Reference / 3,408 native) and eight
+admitted policy mutants. Qualification is retained at `a7132fa6`. Model requests
+have not yet run at this checkpoint. Review the fixed primers, start the bounded
+cohort, retain every response/usage/grade and inspect any interrupted attempt
+before resuming. Do not change the bound compiler/provider/grader mid-cohort.
+
 The broader S1 operation corpus is frozen at `b18e297d`; its independent model
 at `5309173c` passes 13 histories, 93 intermediate checkpoints and ten policy
 counterexamples. Read `docs/research/operation-contracts.md`. This is model-only
