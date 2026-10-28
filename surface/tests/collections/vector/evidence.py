@@ -41,3 +41,34 @@ def validate(report):
         assert len(commands)==len(run['commands'])==53
         assert all(row['exit_code']==(2 if name in refusals else 0) for name,row in commands.items())
         for strategy in ('inline','shared'):assert commands[strategy+'-sanitized']['stderr_bytes']==0
+
+
+def validate_core(report):
+    assert report['status']=='passed' and set(report['runs'])=={'clang','gcc'}
+    cases={row['id']:row for row in json.loads((HERE/'cases.json').read_text())['cases']}
+    refs={key:{name:row['expected'][name] for name in ('status','words','allocation_attempts')}
+          |dict(elements_held=0,fault=None) for key,row in cases.items()}
+    for run in report['runs'].values():
+        assert run['status']=='passed' and run['freeze']=='61e26a79'
+        assert run['source_state_start']==run['source_state_end']
+        assert run['source_state_start']['commit']=='9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae'
+        assert run['core_tools_built_from']==TOOLS
+        assert run['reference_count']==64 and run['native_count']==192
+        assert set(run['reference'])=={'direct','adapter'}
+        assert set(run['native'])=={arm+'-'+profile for arm in ('direct','adapter') for profile in ('O0','O2','sanitized')}
+        for rows in run['reference'].values():
+            assert len(rows)==32 and {r['id']:r['observed'] for r in rows}==refs
+        for rows in run['native'].values():
+            assert len(rows)==32 and {r['id']:r['observed'] for r in rows}=={k:r['expected'] for k,r in cases.items()}
+        controls={r['id']:r for r in run['controls']}
+        assert len(run['controls'])==4 and set(controls)=={arm+'-'+kind for arm in ('direct','adapter') for kind in ('wrong-head','missing-guard')}
+        for label,row in controls.items():
+            wrong_head=label.endswith('wrong-head');case='one' if wrong_head else 'bad-count'
+            wrong=cases[case]['expected']|dict(words=[0,2,0,1]) if wrong_head else dict(status='returned',words=[0,153,17,18],allocation_attempts=4,requested_bytes=[32,64,128,256],successful_allocations=4,released_blocks=4,live_blocks=0)
+            assert row['case']==case and row['admitted'] and row['detected']
+            assert row['native']==wrong and row['native']!=cases[case]['expected']
+            assert row['reference']=={k:wrong[k] for k in ('status','words','allocation_attempts')}|dict(elements_held=0,fault=None)
+            assert row['reference']!=refs[case]
+        commands={r['label']:r for r in run['commands']}
+        assert len(commands)==len(run['commands'])==44 and all(r['exit_code']==0 for r in commands.values())
+        for arm in ('direct','adapter'):assert commands[arm+'-sanitized']['stderr_bytes']==0

@@ -29,3 +29,15 @@ class VectorEvidenceTests(unittest.TestCase):
             with self.subTest(change=change.__name__):
                 altered=copy.deepcopy(self.record);change(altered)
                 with self.assertRaises(AssertionError):evidence.validate(altered)
+
+
+class VectorCoreEvidenceTests(unittest.TestCase):
+    def test_independent_handwritten_controls(self):
+        record=json.loads((ROOT/'docs/spec/results/surface-vector-core.json').read_text())
+        evidence.validate_core(record)
+        for path in ('reference','native'):
+            changed=copy.deepcopy(record)
+            next(iter(changed['runs']['clang'][path].values())).pop()
+            with self.assertRaises(AssertionError):evidence.validate_core(changed)
+        record['runs']['gcc']['controls'][0]['native']['words']=[0,2,2,1]
+        with self.assertRaises(AssertionError):evidence.validate_core(record)
