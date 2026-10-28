@@ -1,0 +1,28 @@
+import ../../bench/typed-slice-loans/lexical/forward_pair.vive
+
+# The right index refuses after the left cell and replacement have exchanged.
+proc main in out?:word ok = out err =
+  locals root:Vector<word> item:word first:word second:word outcome:word
+  buffer.init root 3 ?
+  set item 10
+  buffer.put root item else failed
+  set item 20
+  buffer.put root item else failed
+  set item 30
+  buffer.put root item else failed
+  set first 100
+  set second 200
+  call edit_forwarded_halves<word> root 1 0 2 first second 0 outcome else failed
+  eq outcome 3 else failed
+  eq first 10 else failed
+  eq second 200 else failed
+  set item 0
+  buffer.exchange root 0 item else failed
+  eq item 100 else failed
+  drop root
+  set out 1
+  return ok
+failed:
+  drop root
+  return err
+end

@@ -1,0 +1,7 @@
+import storage
+
+proc keep_child<T> in left:mutslice<T> right:mutslice<T> ok = err =
+  locals escaped:mutslice<T>
+  move left escaped
+  return ok
+end

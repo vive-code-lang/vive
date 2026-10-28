@@ -1,0 +1,30 @@
+import ../../../std/owned_vector.vive
+import replace_child.vive
+
+# The sibling stays live in this frame while the independent helper runs.
+proc apply_siblings<T> in left:mutslice<T> right:mutslice<T> li:word ri:word first:T second:T reverse:word outcome:word ok = err =
+  eq reverse 0 -> front back
+front:
+  call replace_child<T> left li first else left_refused
+  call replace_child<T> right ri second -> complete right_refused
+back:
+  call replace_child<T> right ri second else right_refused
+  call replace_child<T> left li first -> complete left_refused
+complete:
+  set outcome 0
+  return ok
+left_refused:
+  set outcome 2
+  return err
+right_refused:
+  set outcome 3
+  return err
+end
+
+# The preinitialized outcome also identifies a cut that refused before entry.
+proc edit_lexical_halves<T> in root:Vector<T> mid:word li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
+  set outcome 1
+  split.call apply_siblings<T> root mid li ri first second reverse outcome -> restored restored
+restored:
+  return ok
+end

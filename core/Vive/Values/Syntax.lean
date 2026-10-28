@@ -150,7 +150,8 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
            readableFields := readable.toList, anchor, anchorField, pairedFields }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
-  if let "call" :: target :: _ := ln.words then
+  if let command :: target :: _ := ln.words then
+    if command != "call" && command != "split.call" then return ln
     let (_, spellings) ← nameArg target
     return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
   return ln
