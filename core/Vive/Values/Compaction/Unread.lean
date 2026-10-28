@@ -21,8 +21,8 @@ namespace Unread
 def empty : Unread α := ⟨_, .nil, 0, rfl⟩
 instance : Inhabited (Unread α) := ⟨empty⟩
 
-def cons (x : α) (u : Unread α) : Unread α :=
-  ⟨_, .cons x u.spine, u.size + 1, ⟨u.size, rfl, u.valid⟩⟩
+@[inline] def cons (x : α) : Unread α → Unread α
+  | ⟨_, tail, n, h⟩ => ⟨_, .cons x tail, n+1, ⟨n, rfl, h⟩⟩
 
 def ofList (xs : List α) : Unread α := xs.foldr cons empty
 
