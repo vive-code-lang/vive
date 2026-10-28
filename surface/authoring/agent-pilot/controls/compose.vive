@@ -1,0 +1,12 @@
+import storage
+proc inc in n:word out?:word ok = out err =
+  le n 9 ?
+  add out n 1
+  return ok
+end
+proc solve in n:word out?:word ok = out err =
+  locals middle:word
+  call inc n middle ?
+  call inc middle out ?
+  return ok
+end

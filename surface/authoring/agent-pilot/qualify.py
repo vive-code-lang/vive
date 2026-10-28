@@ -27,6 +27,10 @@ def main():
                 report['controls'][key] = result
                 assert result['accepted'], (key, result['feedback'])
                 print(key+': accepted', flush=True)
+            modern = grade(task, 'core', (HERE/'controls'/(task['id']+'.vive')).read_text(),
+                           out/(task['id']+'-compact-core'), args.lake)
+            report['controls'][task['id']+'-compact-core'] = modern
+            assert modern['accepted'], modern['feedback']
         task = next(t for t in tasks if t['id']=='implication')
         core = (HERE.parent/'core/implication.vive').read_text()
         for name, source in [('missing-bound', core.replace('  le a 1 else failed\n', '')),

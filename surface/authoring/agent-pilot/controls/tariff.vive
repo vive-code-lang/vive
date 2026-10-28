@@ -1,0 +1,12 @@
+import storage
+proc solve in n:word out?:word ok = out err =
+  le n 20 ?
+  le n 5 else rest
+  mul out n 2
+  return ok
+rest:
+  sub out n 5
+  mul out out 3
+  add out out 10
+  return ok
+end

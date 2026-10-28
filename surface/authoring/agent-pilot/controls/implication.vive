@@ -1,0 +1,7 @@
+import storage
+proc solve in a:word b:word out?:word ok = out err =
+  le a 1 ?
+  le b 1 ?
+  select.le out a b 1 0
+  return ok
+end

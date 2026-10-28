@@ -1,0 +1,6 @@
+import storage
+proc solve in n:word out?:word ok = out err =
+  le n 4294967295 ?
+  select.le out n 10 n 10
+  return ok
+end
