@@ -22,7 +22,7 @@ end
 proc active_right in data:owner result scratch ok data:owner result:word err data:owner result:word
   set result 11
   alloc scratch 1 else denied
-  fork failed use_scratch with data -> peer done
+  fork wrapped_failed use_scratch with data -> peer done
 done:
   return ok
 peer:
@@ -33,7 +33,7 @@ end
 
 proc active_left in data:owner result scratch ok data:owner result:word err data:owner result:word
   set result 11
-  fork write_data fail_empty with data result -> peer done
+  fork write_data wrapped_empty with data result -> peer done
 done:
   return ok
 peer:
@@ -84,7 +84,19 @@ proc idle_failed in result:word scratch ok = err =
   return err
 end
 
-proc fail_empty in scratch ok = err =
+proc wrapped_failed in data:owner ok = err =
+  jump settle
+settle:
+  tail failed
+end
+
+proc wrapped_empty in scratch ok = err =
+  tail empty_jump
+end
+
+proc empty_jump in scratch ok = err =
+  jump settle
+settle:
   return err
 end
 
