@@ -1,0 +1,135 @@
+import ../../std/vector_retain.vive
+
+private proc mark in item:owner tag?:word ok = tag err =
+  locals tail:word
+  owner.load tag item 0 else refused
+  xor tag tag 256
+  xor tail tag 90
+  owner.store item 0 tag else broken
+  owner.store item 1 tail else broken
+  return ok
+refused:
+  return err
+broken:
+  fault
+end
+
+proc extract_range in n:word first:word end:word limit:word mode:word stop:word shape:word result?:word ok = result err =
+  locals vec:Vector<owner> scan:VectorRetain<owner> visit:VectorRetainVisit<owner> item:owner borrowed:ref<Vector<owner>> snapshot:slice<owner> cap:word i:word tag:word tail:word calls:word yielded:word removed:word phase:word h:word size:word choose:word step:word
+  add cap n 3
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else open
+  and tag i 3
+  select.eq tag shape 0 i tag
+  xor tail tag 90
+  owner.from item tag tail else cleanup
+  buffer.put vec item else bad_put
+  drop tag
+  add i i 1
+  jump fill
+open:
+  ref.local borrowed vec
+  slice.open snapshot borrowed 0 n else initial_snapshot
+  drop snapshot
+  drop borrowed
+  set calls 0
+  set yielded 0
+  set removed 7
+  call vector_extract_if<owner> vec first end scan else invalid
+  set phase 1
+next:
+  eq yielded limit -> close take
+take:
+  call vector_retain_visit<owner> scan visit item else close
+  call mark item tag else corrupt
+  set step calls
+  add calls calls 1
+  eq calls stop -> interrupted decide
+decide:
+  eq mode 0 -> keep others
+others:
+  eq mode 1 -> remove partial
+partial:
+  eq mode 2 -> parity mixed
+parity:
+  and choose tag 1
+  eq choose 0 -> remove keep
+mixed:
+  add choose tag step
+  and choose choose 3
+  eq choose 1 -> remove keep
+keep:
+  drop tag
+  call vector_retain_refill<owner> visit item scan -> next bad_refill
+remove:
+  mul removed removed 33
+  add removed removed tag
+  drop tag
+  add yielded yielded 1
+  call vector_retain_omit<owner> visit scan -> released released
+released:
+  drop item
+  jump next
+interrupted:
+  drop tag
+  set phase 2
+  call vector_retain_refill<owner> visit item scan -> close bad_refill
+close:
+  call vector_retain_finish<owner> scan vec -> observe observe
+invalid:
+  set phase 3
+observe:
+  add h 231 phase
+  mul h h 33
+  add h h calls
+  mul h h 33
+  add h h yielded
+  mul h h 33
+  add h h removed
+  buffer.len size vec
+  ref.local borrowed vec
+  slice.open snapshot borrowed 0 size else bad_snapshot
+  drop snapshot
+  drop borrowed
+  mul h h 33
+  add h h size
+  buffer.capacity size vec
+  mul h h 33
+  add h h size
+drain:
+  buffer.take vec item else done
+  owner.load tag item 0 else bad_read
+  mul h h 33
+  add h h tag
+  drop tag
+  drop item
+  jump drain
+done:
+  buffer.release_empty vec else bad_vec
+  set result h
+  return ok
+bad_put:
+  drop item
+cleanup:
+  buffer.take vec item else empty
+  drop item
+  jump cleanup
+empty:
+  buffer.release_empty vec else bad_vec
+refused:
+  return err
+initial_snapshot:
+  fault
+bad_snapshot:
+  fault
+bad_read:
+  fault
+bad_refill:
+  fault
+corrupt:
+  fault
+bad_vec:
+  fault
+end
