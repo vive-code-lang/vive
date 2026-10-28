@@ -218,9 +218,9 @@ malformed:
   return ok
 end
 
-private proc get_value in collection:ref<TypedCollection> row:word slot:word out:mutbytes code?:word size?:word ok = code size err =
+proc collection_field_value in collection:ref<TypedCollection> row:word slot:word inclusive:word out:mutbytes code?:word size?:word ok = code size err =
   locals doc:ref<TypedDocument> field:ref<Field>
-  call typed_collection_get collection row doc else missing_row
+  call typed_collection_get_visible collection row inclusive doc else missing_row
   call document_get doc slot field else missing_field
   call emit_value field out size else failed
   drop field
@@ -292,7 +292,7 @@ get:
   bytes.load slot body 3 else malformed
   lt slot 4 else missing_field
   ref.local view collection
-  call get_value view selector slot out code size else drop_view
+  call collection_field_value view selector slot 0 out code size else drop_view
   drop view
   jump reply
 drop_view:

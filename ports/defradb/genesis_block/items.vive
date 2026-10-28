@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../dag_cbor_head/head.vive
+import ../bootstrap_typed_fields/utf8.vive
 import ../../../core/std/byte_copy.vive
 
 proc cbor_head_at in output:mutbytes cursor:word major:word value:word next?:word ok = next err =
@@ -51,6 +52,7 @@ proc cbor_bytes_at in output:mutbytes cursor:word input:bytes next?:word ok = ne
 end
 
 proc cbor_text_at in output:mutbytes cursor:word input:bytes next?:word ok = next err =
+  call valid_utf8 input ?
   call cbor_string_at output cursor 3 input next ?
   return ok
 end

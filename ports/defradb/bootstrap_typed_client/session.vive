@@ -1,6 +1,7 @@
 import storage
 import receipts.vive
 import stdio.vive
+import natural.vive
 
 private proc send_reply in out:bytes size:word ok = err =
   locals at:word byte:word
@@ -46,7 +47,17 @@ maybe_cross_batch:
 maybe_retain:
   eq op 14 -> mutation maybe_receipt
 maybe_receipt:
-  eq op 15 -> mutation not_mutation
+  eq op 15 -> mutation natural_bind
+natural_bind:
+  eq op 17 -> mutation natural_create
+natural_create:
+  eq op 18 -> mutation natural_patch
+natural_patch:
+  eq op 20 -> mutation natural_multi_patch
+natural_multi_patch:
+  eq op 24 -> mutation natural_delete
+natural_delete:
+  eq op 25 -> mutation not_mutation
 mutation:
   eq mode 1 -> replayed append
 append:
@@ -66,12 +77,28 @@ answer:
   return ok
 end
 
+private proc dispatch in registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+  locals version:word op:word
+  bytes.load version body 0 else ordinary
+  eq version 1 else ordinary
+  bytes.load op body 1 else ordinary
+  le 17 op else ordinary
+  le op 26 else ordinary
+  call apply_natural natural op body scratch out size ?
+  set effective op
+  return ok
+ordinary:
+  call apply_client registry receipts body scratch[0,64] out size effective ?
+  return ok
+end
+
 # The registry lives across journal replay and stdin records.
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals registry:TypedRegistry receipts:slots<PackedBytes> length:word at:word byte:word size:word count:word mode:word emit:word effective:word
+  locals registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> length:word at:word byte:word size:word count:word mode:word emit:word effective:word
   set count 0
   call typed_registry_new registry else failed
   slots.init receipts 0 else release_registry
+  slots.init natural 0 else release_receipts
 next:
   call record_source mode else release
   call next_octet length else release
@@ -88,7 +115,7 @@ store:
   add at at 1
   jump fill
 apply:
-  call apply_client registry receipts input[0,length] scratch out size effective else release
+  call dispatch registry receipts natural input[0,length] scratch out size effective else release
   call settle_record mode effective out emit else release
   drop effective
   eq emit 0 -> advance answer
@@ -108,10 +135,13 @@ truncated:
   add count count 1
 done:
   set replies count
+  drop natural
   drop receipts
   drop registry
   return ok
 release:
+  drop natural
+release_receipts:
   drop receipts
 release_registry:
   drop registry

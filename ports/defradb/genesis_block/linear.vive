@@ -21,15 +21,22 @@ proc previous_head_at in output:mutbytes cursor:word input:bytes scratch:mutbyte
   return ok
 end
 
-# Finish a linear update by hashing the field and linking it in the next composite.
-proc update_composite in version:bytes name:bytes field:bytes old_parent:bytes document_priority:word parent:mutbytes work:mutbytes written?:word ok = written err =
-  locals next:word delta_end:word links:word size:word
+# Advance the document independently of the field heights and link just the writes.
+proc updated_links in version:bytes old_parent:bytes document_priority:word count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes parent:mutbytes scratch:mutbytes written?:word ok = written err =
+  locals next:word delta_end:word links:word
   lt document_priority 0xffffffffffffffff ?
   add next document_priority 1
-  call document_block_cid field work[0,136] work[136,36] ?
   call composite_delta_block 3 version next 1 parent delta_end ?
-  call previous_head_at parent delta_end old_parent work[0,136] links ?
-  call composite_one_link parent links name work[136,36] size ?
+  call previous_head_at parent delta_end old_parent scratch links ?
+  call composite_links parent links count name_a frame_a name_b frame_b scratch written ?
+  return ok
+end
+
+# Finish a linear update by hashing the field and linking it in the next composite.
+proc update_composite in version:bytes name:bytes field:bytes old_parent:bytes document_priority:word parent:mutbytes work:mutbytes written?:word ok = written err =
+  locals size:word
+  call document_block_cid field work[0,136] work[136,36] ?
+  call updated_links version old_parent document_priority 1 name work[136,36] name work[136,36] parent work[0,136] size ?
   call document_block_cid parent[0,size] work[0,136] work[172,36] ?
   set written size
   return ok
