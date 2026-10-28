@@ -1,0 +1,102 @@
+
+private proc drain_cap in table:@TABLE@ cap?:word ok table cap err table
+  locals root:ref<@TABLE@>
+  ref.local root table
+  call @CAP@ root cap -> got missing
+got:
+  drop root
+  return ok
+missing:
+  drop root
+  return err
+end
+
+private proc drain_size in cursor:@CURSOR@ n?:word ok cursor n err cursor
+  locals root:ref<@CURSOR@>
+  ref.local root cursor
+  call @DLEN@ root n -> got missing
+got:
+  drop root
+  return ok
+missing:
+  drop root
+  return err
+end
+
+proc drain_trace in reserve:word count:word holes:word take:word refill:word result?:word ok = result err =
+  locals table:@TABLE@ cursor:@CURSOR@ old:word before:word after:word consumed:word seen:word tag:word bit:word test:word valid:word remaining:word expected:word again:word h:word @YIELDED@
+  call @INIT@ table reserve else refused
+  call @FILL@ table count else discard
+  call @CUT@ table count holes else discard
+  call @LEN@ table old else discard
+  call drain_cap table before else discard
+  call @DRAIN@ table cursor else discard
+  set consumed 0
+  set seen 0
+  set valid 1
+next:
+  lt consumed take else finish
+  call @NEXT@ cursor @RET@ else finish
+  @TAG@
+  lt tag count else invalid
+  set bit 1
+  shl bit bit tag
+  and test seen bit
+  select.eq test test 0 1 0
+  and valid valid test
+  or seen seen bit
+  eq holes 0 -> release hole
+hole:
+  and test tag 1
+  and valid valid test
+  eq holes 1 -> release invalid
+invalid:
+  set valid 0
+release:
+  @DROP@
+  add consumed consumed 1
+  jump next
+finish:
+  call drain_size cursor remaining else close_bad
+  sub expected old consumed
+  select.eq test remaining expected 1 0
+  and valid valid test
+  call @FINISH@ cursor table -> empty nonempty
+empty:
+  select.eq test remaining 0 1 0
+  and valid valid test
+  jump inspect
+nonempty:
+  select.eq test remaining 0 0 1
+  and valid valid test
+close:
+  call @CLOSE@ cursor table -> inspect close
+inspect:
+  call drain_cap table after else discard
+  select.eq test before after 1 0
+  and valid valid test
+  call @LEN@ table again else discard
+  select.eq test again 0 1 0
+  and valid valid test
+  drop again
+  call @FILL@ table refill else discard
+  call @LEN@ table again else discard
+  set h 7
+  mul h h 33
+  add h h old
+  mul h h 33
+  add h h consumed
+  mul h h 33
+  add h h valid
+  mul h h 33
+  add h h again
+  move h result
+  drop table
+  return ok
+close_bad:
+  call @CLOSE@ cursor table -> discard close_bad
+discard:
+  drop table
+refused:
+  return err
+end
