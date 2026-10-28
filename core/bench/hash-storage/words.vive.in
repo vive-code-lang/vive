@@ -61,6 +61,7 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   call @LEN@ table len else discard
   mul h h 33
   add h h len
+  drop len
   call read_cap table before else discard
   call @CLEAR@ table else discard
   call @CLEAR@ table else discard
@@ -71,10 +72,12 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   call @LEN@ table len else discard
   mul h h 33
   add h h len
+  drop len
   call put_range table refill else discard
   call @LEN@ table len else discard
   mul h h 33
   add h h len
+  drop len
   select.lt limit count refill refill count
   add limit limit 1
   set i 0
