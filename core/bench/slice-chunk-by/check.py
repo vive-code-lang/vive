@@ -58,7 +58,7 @@ fail:
   pack p lo hi cut back
   return ok"""),
         "unfinished": ("expected GroupScan", """proc bad in a:slice<word> p:GroupProbe<word>@a ok = err =
-  locals it:ChunkGroups<word>@a part:slice<word>@a
+  locals it:ChunkGroups<word>@a part:slice<word>
   call slice_chunk_by_finish<word> a p it part -> fail fail
 fail:
   fault"""),
