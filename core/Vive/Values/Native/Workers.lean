@@ -29,7 +29,7 @@ structure Emitter where
   remaining : Remaining.Plan proc := []
   fixedBytes : FixedBytes.Plan proc := []
   fixedGroups : List (FixedGroups.Preflight.Field proc) := []
-  storedWords : StoredWord.Plan proc := []
+  storedWords : StoredWord.Plan proc := none
   signedProducts : SignedProduct.Plan proc := none
   direct : List Nat := []
   ranges : Range.Plan proc
