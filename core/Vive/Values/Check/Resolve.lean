@@ -543,6 +543,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let j ← buffer a
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
+  | ["buffer.copy_words_within", a, first, stop, dest] =>
+    return .copyWordsWithin (← typedSlot d a (.buf .word)) (← w first) (← w stop) (← w dest)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)

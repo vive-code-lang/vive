@@ -1,0 +1,118 @@
+# Time a complete filter separately from constructing and draining its map.
+private proc filter_region in table:HashMap<@T@,@T@> mode:word n:word visited:word erased:word sum:word ok = err =
+  locals scan:HashMapFilter<@T@,@T@> visit:HashMapFilterVisit<@T@,@T@> root:ref<HashMapFilterVisit<@T@,@T@>> view:ref<@T@> key:@T@ value:@T@ read:word tag:word head:word tail:word limit:word lane:word
+  add limit n 1
+  eq mode 3 -> one zero_test
+zero_test:
+  eq mode 5 -> zero open
+one:
+  set limit 1
+  jump open
+zero:
+  set limit 0
+open:
+  call map_filter<@T@,@T@> table scan else refused
+next:
+  lt erased limit else close
+  call map_filter_next<@T@,@T@> scan visit value else close
+  ref.local root visit
+  call map_filter_key<@T@,@T@> root view else bad_root
+  @READ_KEY_REF@
+  drop view
+  drop root
+  shr tag read 6
+  add visited visited 1
+  eq mode 4 -> mutate by_mode
+mutate:
+  @VISIT_VALUE@
+  add head read 17
+  @EDIT_VALUE@
+  jump by_key
+by_mode:
+  eq mode 0 -> keep half_test
+half_test:
+  eq mode 1 -> by_key take
+by_key:
+  and lane tag 1
+  eq lane 0 -> take keep
+keep:
+  call map_filter_keep<@T@,@T@> visit value scan else keep
+  jump next
+take:
+  call map_filter_take<@T@,@T@> visit scan key else abort_visit
+  @TAKEN_VALUE@
+  add sum sum tag
+  add sum sum read
+  drop key
+  drop value
+  add erased erased 1
+  jump next
+close:
+  call map_filter_close<@T@,@T@> scan table else close
+  return ok
+bad_borrow:
+  drop view
+bad_root:
+  drop root
+abort_visit:
+  call map_filter_keep<@T@,@T@> visit value scan else abort_visit
+  jump abort_scan
+abort_taken:
+  drop key
+  drop value
+abort_scan:
+  call map_filter_close<@T@,@T@> scan table else abort_scan
+refused:
+  return err
+end
+
+proc filter_cost in n:word mode:word sparse:word result?:word ok = result err =
+  locals table:HashMap<@T@,@T@> it:HashMapIntoIter<@T@,@T@> key:@T@ value:@T@ salt:word reserve:word visited:word erased:word sum:word read:word tag:word h:word count:word
+  set reserve n
+  eq sparse 0 -> init more
+more:
+  shl reserve n 2
+init:
+  set salt 11
+  call map_init<@T@,@T@> table reserve else refused
+  call fill table n salt else discard
+  set visited 0
+  set erased 0
+  set sum 0
+  call filter_region table mode n visited erased sum else discard
+  set count 0
+  call map_into_iter<@T@,@T@> table it else discard
+drain:
+  call map_into_next<@T@,@T@> it key value else empty
+  @DRAIN_KEY@
+  shr tag read 6
+  add sum sum tag
+  @DRAIN_VALUE@
+  add sum sum read
+  add count count 1
+  drop key
+  drop value
+  jump drain
+empty:
+  call map_into_release_empty<@T@,@T@> it else bad_iter
+  set h 7
+  mul h h 33
+  add h h visited
+  mul h h 33
+  add h h erased
+  mul h h 33
+  add h h sum
+  mul h h 33
+  add result h count
+  return ok
+bad_pair:
+  drop key
+  drop value
+bad_iter:
+  drop it
+  return err
+discard:
+  drop table
+refused:
+  return err
+end

@@ -337,6 +337,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
     let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .copyWordsWithin buf first stop dest => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
+        (← readArg slots stop).toNat (← readArg slots dest).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
   | .releaseEmpty src => do
     let (count, capacity) ← match ← liveAt slots src with
       | .buffer cap live => pure (live.size, cap)

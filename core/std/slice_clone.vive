@@ -1,0 +1,118 @@
+import slice.vive
+
+# The caller supplies one independent clone for each borrowed original.
+# A slot holds the partial destination until that clone is put or cancelled.
+private record SliceClone<T> anchored slice<T> dest:Vector<T> at:word count:word
+private record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at:word count:word
+
+proc slice_to_vec<T> in data:slice<T> scan?:SliceClone<T>@data ok = scan err =
+  locals dest:Vector<T> at:word count:word
+  slice.len count data
+  buffer.init dest count else refused
+  set at 0
+  pack scan dest at count
+  return ok
+refused:
+  return err
+end
+
+# Reserve the complete suffix before the first clone. On refusal the
+# original vector and shared source are both available to the caller.
+proc vector_extend_from_slice<T> in data:slice<T> vec:Vector<T> scan?:SliceClone<T>@data ok data scan err data vec
+  locals at:word count:word
+  slice.len count data
+  call vector_reserve<T> vec count else refused
+  set at 0
+  pack scan vec at count
+  return ok
+refused:
+  return err
+end
+
+proc slice_clone_next<T> in data:slice<T> scan:SliceClone<T>@data slot?:SliceCloneSlot<T>@data item?:ref<T>@data ok data slot item err data scan
+  locals dest:Vector<T> at:word count:word
+  unpack scan dest at count
+  slice.get item data at else exhausted
+  pack slot dest at count
+  return ok
+exhausted:
+  pack scan dest at count
+  return err
+end
+
+proc slice_clone_put<T> in data:slice<T> slot:SliceCloneSlot<T>@data item:T scan?:SliceClone<T>@data ok data scan err data slot item
+  locals dest:Vector<T> at:word count:word
+  unpack slot dest at count
+  buffer.put dest item else refused
+  add at at 1
+  pack scan dest at count
+  return ok
+refused:
+  pack slot dest at count
+  return err
+end
+
+proc slice_clone_cancel<T> in data:slice<T> slot:SliceCloneSlot<T>@data scan?:SliceClone<T>@data ok data scan err data slot
+  locals dest:Vector<T> at:word count:word
+  unpack slot dest at count
+  pack scan dest at count
+  return ok
+end
+
+# Finish requires a clone for every original. A caller interrupted by its
+# own clone operation may recover all completed clones with into_partial.
+proc slice_clone_finish<T> in data:slice<T> scan:SliceClone<T>@data vec?:Vector<T> ok data vec err data scan
+  locals at:word count:word
+  unpack scan vec at count
+  eq at count -> complete partial
+complete:
+  return ok
+partial:
+  pack scan vec at count
+  return err
+end
+
+proc slice_clone_into_partial<T> in data:slice<T> scan:SliceClone<T>@data vec?:Vector<T> ok data vec err data scan
+  locals at:word count:word
+  unpack scan vec at count
+  return ok
+end
+
+# Words are directly copyable. Check the complete product before allocating
+# or reading the source, including when either extent is zero.
+proc slice_repeat_word in data:slice<word> copies:word vec?:Vector<word> ok = vec err =
+  locals width:word high:word total:word round:word at:word item:ref<word> value:word
+  slice.len width data
+  mulhi high width copies
+  eq high 0 else refused
+  mul total width copies
+  buffer.init vec total else refused
+  eq total 0 -> done begin
+begin:
+  set round 0
+repeat:
+  set at 0
+copy:
+  slice.get item data at else discard
+  ref.word value item
+  drop item
+  buffer.put vec value else discard
+  add at at 1
+  lt at width -> copy copied
+copied:
+  add round round 1
+  lt round copies -> repeat done
+done:
+  return ok
+discard:
+  drop vec
+refused:
+  return err
+end
+
+proc slice_to_vec_word in data:slice<word> vec?:Vector<word> ok = vec err =
+  locals copies:word
+  set copies 1
+  call slice_repeat_word data copies vec ?
+  return ok
+end
