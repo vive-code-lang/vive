@@ -1,0 +1,83 @@
+import ../../std/owned_deque.vive
+
+private proc read_range_item in item:ref<owner> h:word ok = err =
+  locals value:word tail:word
+  ref.load value item 0 ?
+  ref.load tail item 1 ?
+  mul h h 33
+  add h h value
+  mul h h 33
+  add h h tail
+  return ok
+end
+
+private proc visit in root:ref<Deque<owner>> start:word stop:word mode:word h:word ok = err =
+  locals iter:DequeIter<owner>@root item:ref<owner> size:word back:word mixed:word
+  call deque_range<owner> root start stop iter else bad_bounds
+  mul h h 33
+  add h h 1
+  and back mode 1
+  select.lt mixed mode 2 0 1
+again:
+  call deque_iter_len<owner> root iter size else bad_iter
+  mul h h 33
+  add h h size
+  drop size
+  eq back 0 -> first last
+first:
+  call deque_iter_next<owner> root iter item -> read done
+last:
+  call deque_iter_next_back<owner> root iter item -> read done
+read:
+  call read_range_item item h else bad_item
+  drop item
+  xor back back mixed
+  jump again
+done:
+  drop iter
+  return ok
+bad_item:
+  drop item
+bad_iter:
+  drop iter
+  return err
+bad_bounds:
+  mul h h 33
+  return ok
+end
+
+proc range_trace in cap:word n:word front:word start:word stop:word mode:word result?:word ok = result err =
+  locals q:Deque<owner> root:ref<Deque<owner>> item:owner i:word tail:word h:word
+  call deque_init<owner> q cap else refused
+  set i 0
+fill:
+  lt i n else view
+  xor tail i 90
+  owner.from item i tail else discard
+  lt i front -> push_front push_back
+push_front:
+  call deque_push_front<owner> q item -> advance held
+push_back:
+  call deque_push_back<owner> q item -> advance held
+advance:
+  add i i 1
+  jump fill
+view:
+  set h 7
+  ref.local root q
+  call visit root start stop mode h else bad_root
+  drop root
+  drop q
+  move h result
+  return ok
+bad_root:
+  drop root
+  drop h
+  jump discard
+held:
+  drop item
+discard:
+  drop q
+refused:
+  return err
+end
