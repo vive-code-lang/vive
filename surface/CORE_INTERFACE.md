@@ -151,6 +151,11 @@ The [synchronous exit control](tests/resources/README.md#early-returns-and-model
 S-LIBRARY-001 uses private bodyless scalar Result declarations and one
 `--core-library` to bind public Core procedures. Exact input names identify
 ordered Core actuals; arguments are copied under Surface value semantics.
+Ordinary word-only callees may mutate or consume those distinct snapshots on
+either exit without changing the caller. Consumed input slots are not result
+roles; vacant temporaries are restored before the result guards. Owner and
+transition profiles retain their separate both-exit scalar-input requirement.
+See the [consumed-copy qualification](tests/libraries/consumed-words/README.md).
 Unambiguous ordinary-exit output slots become guarded Result payloads. Both
 strategies pass the [independent bridge corpus](tests/libraries/README.md).
 Generated relative imports retain source privacy and foreign authority; final

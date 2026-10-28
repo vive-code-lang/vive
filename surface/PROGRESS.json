@@ -212,8 +212,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.39",
-    "contract_revision": 38,
+    "edition": "0.1-draft.40",
+    "contract_revision": 39,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -296,7 +296,7 @@
       "surface/compiler/core_calls.py",
       "surface/tests/libraries/consumed-words"
     ],
-    "step": "Compose reserved D40/C39 after incoming D39/C38, publish qualified snapshot bindings, then implement a checked collection mapping",
+    "step": "Reconcile D39 Core, publish D40/C39 snapshot bindings, then implement a checked collection mapping",
     "published_checkpoint": "c8e540471625d1315f5f6428a6f73bd93eb5fac8",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
@@ -316,10 +316,10 @@
       "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge"
     ],
     "remaining": [
-      "Integrate pending D39/C38 and compose reserved D40/C39 without changing Core semantics or widening owner/transition gates",
+      "Run affected checks after the D39 integration and publish generated paired D40/C39 references",
       "Publish focused checkpoint with verified board broadcast, then continue direct typed-collection bindings and complete client/task measurements"
     ],
-    "paired_files": "Reserved D40/C39 after Core D39/C38; existing Core occupancy and ABI stay unchanged",
+    "paired_files": "D40/C39 composes on public452c50e8; existing Core occupancy and ABI unchanged, reviewed e077e698 preserved",
     "continue_after_checkpoint": true,
     "previous_nullary_work": {
       "owner": "Shahzad/Codex",

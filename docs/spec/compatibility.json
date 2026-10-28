@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.39",
+  "edition": "0.1-draft.40",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 38,
+  "contract_revision": 39,
   "core_reviewed_commit": "e077e69809b063122cb1594d9fe5fbb00f4b9859",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -1466,7 +1466,7 @@
     "propagation_evidence": "docs/spec/results/surface-propagation.json",
     "core_library_corpus": "surface/tests/libraries/program.vive",
     "core_library_evidence": "docs/spec/results/surface-libraries.json",
-    "core_library_scope": "Experimental callable word-only bridge; relative dependencies, no immutable snapshot, foreign grant or generated cleanup; omitted scalar payloads require explicit singleton domains",
+    "core_library_scope": "Experimental callable word-only bridge; relative dependencies, no immutable snapshot, foreign grant or generated cleanup; omitted scalar payloads require explicit singleton domains; ordinary word-only callees may consume distinct scalar snapshots on either exit without changing caller values; owner/transition scalar-retention gates remain unchanged",
     "core_library_singleton_corpus": "surface/tests/libraries/singletons/program.vive",
     "core_library_singleton_evidence": "docs/spec/results/surface-singletons.json",
     "owner_corpus": "surface/tests/resources/owned/program.vive",
@@ -1514,6 +1514,9 @@
     "resource_forwarding_evidence": "docs/spec/results/surface-resource-forwarding.json",
     "resource_forwarding_corpus": "surface/tests/modules/resource-forwarders/corpus.json",
     "public_outcome_corpus": "surface/tests/public-outcomes/cases.json",
-    "public_outcome_evidence": "docs/spec/results/surface-public-outcomes.json"
+    "public_outcome_evidence": "docs/spec/results/surface-public-outcomes.json",
+    "core_library_consumed_corpus": "surface/tests/libraries/consumed-words/PROTOCOL.md",
+    "core_library_consumed_evidence": "docs/spec/results/surface-consumed-words.json",
+    "core_library_consumed_reconciliation": "docs/spec/results/surface-consumed-words-reconciled.json"
   }
 }

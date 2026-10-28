@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.40 - contract revision 39
+
+Surface S-LIBRARY-001 admits ordinary word-only callees that consume private
+scalar argument copies on either ordinary exit. Each occurrence receives its
+own value snapshot; caller values and domains survive. Output roles remain
+initially vacant result slots or explicit singletons, and all payload guards
+remain. Existing opaque-owner and transition bindings retain their narrower
+both-exit scalar-retention requirement.
+
+This extends Surface admission under VC-003 and VC-012 without changing grammar,
+public ABI, Core occupancy or foreign authority. Existing sources need no
+migration; newly admitted programs still require full Core checking. Preserve
+D39/C38's reviewed Core revision `e077e698` and source inventory. No generic,
+borrowed or direct collection connector is introduced.
+
+Implementation `baadeeb7` follows frozen providers `a1f42e43`. At `ba67a0ba` /
+Core tools `8b75c70c`, each compiler passes 192 Reference / 576 native observations,
+separate explicit-val 4 / 12 controls, four admitted wrong-code detections and
+two alias refusals. All 19 sanitizer logs per compiler are empty. A separate
+worker-refactor reconciliation at `c6ddbb13` / tools `08a55ff9` repeats the matrix
+and controls. [Evidence and failed-attempt dispositions](../../surface/tests/libraries/consumed-words/README.md)
+No token, deployment-size or performance improvement is claimed by this change.
+
 ## 0.1-draft.39 - contract revision 38
 
 Core `compact.len` reads the unread extent of an owned or shared compaction cursor. A caller can use that count to open a bounded view after consuming either end. The checked vector consuming iterator and drain use the same cursor operation. [Core operation and runnable example](../../core/spec/SPEC.md#vc-007)
