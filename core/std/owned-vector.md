@@ -30,6 +30,9 @@ proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
 
 Truncation and clear require elements that can be disposed of implicitly. For elements with outstanding obligations, a consuming iterator transfers each owner to the caller for explicit settlement. [Suffix ownership and timing checks](../bench/vector-truncate/README.md)
 
+Import `vector_resize.vive` to resize with a caller-supplied producer. Opening the edit shrinks a disposable suffix or reserves room for every requested value. The edit reports how many values to produce. Each successful put transfers one owner. Finishing after a producer stops returns the original prefix and every accepted value. [Producer and allocation checks](../bench/vector-resize/README.md)
+
+
 A bounded drain takes ownership of a vector for a half-open range. Each front or back step transfers one item. After the range is exhausted, `vector_drain_finish_empty` returns the original allocation with its prefix and tail in order. For disposable elements, `vector_drain_close` drops unread items and returns the same vector early. Invalid bounds return the original vector. The checker requires the drain itself to be settled even for word elements. [Bounded drain and ownership examples](../bench/vector-drain/README.md)
 
 `vector_into_slice<T>` and `vector_drain_slice<T>` lend a `slice<T>` through a shared reference to the iterator or drain. After taking the front and back of `[a, b, c, d]`, the view contains `[b, c]`. End all loans before advancing again. The exhausted view has length zero. Native opens use the existing backing and allocate nothing. [Unread views and Rust comparisons](../bench/vector-cursor-slice/README.md)
@@ -59,3 +62,5 @@ A `compact<T>` cursor can move elements out of a vector one at a time and keep s
 `vector_get<T>` accepts a `ref<Vector<T>>` and an index. Success returns a `ref<T>` tied to that vector view. An out-of-bounds index returns with the result vacant. The caller can hold several element references at once. Drop them and the vector view before moving or editing the vector. A vector view also supports `buffer.len` and `buffer.capacity`. The same signature rule lets `heap_peek<T>` borrow a maximum through the heap’s private backing vector. [Checked examples and lifetime tests](../bench/borrow-results/README.md)
 
 A vector view can also lend a `slice<T>` covering a half-open interval of initialized elements. Clients may hold overlapping windows and split them at either end. Searching a slice returns a position relative to its start. The vector search functions return absolute positions in the original vector. [Slice operations and tests](../bench/slices/README.md)
+
+Use the retention cursor for stateful read-only predicates or bounded mutable extraction. A mutable visit owns the element until the caller refills or releases its vacancy. [Vector retention and extraction](../bench/vector-extract/README.md)

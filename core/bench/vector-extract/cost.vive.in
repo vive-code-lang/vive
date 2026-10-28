@@ -1,0 +1,74 @@
+import @MODULE@
+
+private proc apply_filter in vec:Vector<@T@> first:word end:word action:word result?:word ok = result err =
+  locals scan:VectorRetain<@T@> visit:VectorRetainVisit<@T@> item:@T@ mode:word tag:word tail:word test:word calls:word removed:word
+  and mode action 3
+  set calls 0
+  set removed 7
+  lt action 4 -> range full
+range:
+  call vector_extract_if<@T@> vec first end scan -> next refused
+full:
+  call vector_retain<@T@> vec scan -> next refused
+next:
+  call vector_retain_visit<@T@> scan visit item else finish
+  @MUTATE@
+  add calls calls 1
+  eq mode 0 -> keep select
+select:
+  eq mode 2 -> partial remove
+partial:
+  and test tag 1
+  eq test 0 -> remove keep
+keep:
+  call vector_retain_refill<@T@> visit item scan -> next next
+remove:
+  mul removed removed 33
+  add removed removed tag
+  drop item
+  call vector_retain_omit<@T@> visit scan -> yield yield
+yield:
+  eq mode 3 -> finish next
+finish:
+  call vector_retain_finish<@T@> scan vec -> done done
+done:
+  mul result removed 33
+  add result result calls
+  return ok
+@REFUSE@
+refused:
+  return err
+end
+
+proc extract_cost in n:word first:word end:word action:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ i:word tag:word tail:word h:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else apply
+  @MAKE@
+  buffer.put vec item else failed_item
+  add i i 1
+  jump fill
+apply:
+  call apply_filter vec first end action h else failed
+drain:
+  buffer.take vec item else done
+  @READ@
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+done:
+  buffer.release_empty vec else bad
+  set result h
+  return ok
+failed_item:
+  drop item
+failed:
+  drop vec
+refused:
+  return err
+bad:
+  fault
+end

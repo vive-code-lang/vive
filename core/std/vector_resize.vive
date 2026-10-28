@@ -1,0 +1,48 @@
+import owned_vector.vive
+
+# The producer runs in the caller. Reserve before requesting its first value.
+private record VectorResize<T> vec:Vector<T> remaining:word
+
+proc vector_resize_with<T> in vec:Vector<T> target:word edit?:VectorResize<T> remaining?:word ok target edit remaining err vec target
+  locals len:word need:word
+  buffer.len len vec
+  lt len target -> grow shorten
+grow:
+  sub need target len
+  call vector_reserve<T> vec need else refused
+  jump ready
+shorten:
+  set need 0
+  eq len target -> ready truncate
+truncate:
+  call vector_truncate<T> vec target else refused
+ready:
+  set remaining need
+  pack edit vec need
+  return ok
+refused:
+  return err
+end
+
+# A full edit returns the offered owner unchanged. Each accepted value is
+# already part of the vector if the caller stops producing on the next step.
+proc vector_resize_put<T> in edit:VectorResize<T> item:T remaining?:word ok edit remaining err edit item
+  locals vec:Vector<T> need:word
+  unpack edit vec need
+  eq need 0 -> refused append
+append:
+  buffer.put vec item else refused
+  sub need need 1
+  set remaining need
+  pack edit vec need
+  return ok
+refused:
+  pack edit vec need
+  return err
+end
+
+proc vector_resize_finish<T> in edit:VectorResize<T> vec?:Vector<T> ok vec err vec
+  locals need:word
+  unpack edit vec need
+  return ok
+end

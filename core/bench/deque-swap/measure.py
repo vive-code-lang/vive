@@ -39,8 +39,8 @@ def model(n, mode):
 
 
 if __name__ == "__main__":
-    # Full swap is a comparator for the elapsed study. Only the indexed removals
-    # belong to the standard library; the fixture joins the private deque module.
+    # The historical full-swap comparator joins the private deque module under
+    # its own name, alongside the public indexed swap and removal operations.
     with TemporaryDirectory() as tmp:
         staging = Path(tmp) / "core"
         library = staging / "std"

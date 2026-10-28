@@ -1,0 +1,26 @@
+import owned_vector.vive
+
+# The original backing stays inside the decision until the caller settles the tail.
+resource VectorPopIf<T> vec:Vector<T>
+
+proc vector_pop_if<T> in vec:Vector<T> decision?:VectorPopIf<T> tail?:T ok decision tail err vec
+  buffer.take vec tail else empty
+  pack decision vec
+  return ok
+empty:
+  return err
+end
+
+# Taking the tail opened exactly one slot. Refill uses that existing capacity.
+proc vector_pop_if_keep<T> in decision:VectorPopIf<T> tail:T vec?:Vector<T> ok vec err vec
+  unpack decision vec
+refill:
+  buffer.put vec tail -> done refill
+done:
+  return ok
+end
+
+proc vector_pop_if_remove<T> in decision:VectorPopIf<T> vec?:Vector<T> ok vec err vec
+  unpack decision vec
+  return ok
+end
