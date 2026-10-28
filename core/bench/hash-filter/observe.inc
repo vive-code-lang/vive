@@ -4,7 +4,7 @@ static const void *storage, *metadata, *slots_by_id[64], *payload_by_id[64];
 static uint64_t ids[64], present, expected_removed, expected_visited, removed_mask, visited_mask;
 static unsigned original_count, expected_calls, calls, taken, open_count, before_attempt, end_attempt, before_events;
 static unsigned max_chain, interior, head_only, tail_only;
-static uint64_t mode, limit_count;
+static uint64_t mode, limit_count, observed_dirs;
 static bool pending;
 
 static bool chosen(uint64_t id) {
@@ -44,7 +44,7 @@ static uint64_t inspect(const SET_RECORD *set, bool initial) {
     return mask;
 }
 static void begin_scan(const SET_RECORD *set) {
-    ++open_count;before_attempt=attempts;before_events=n_events;
+    ++open_count;before_attempt=attempts;before_events=n_events;observed_dirs=set->f2+1;
     present=inspect(set,true);
     unsigned yielded=0;
     for(size_t i=0;i<original_count && yielded<limit_count;++i) {
