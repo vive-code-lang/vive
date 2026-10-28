@@ -5,6 +5,7 @@
 #include "../natural_json/document.h"
 #include "../natural_json_output/document.h"
 #include "../natural_rest/reply.h"
+#include "registry.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -17,18 +18,23 @@
 bool vive_rest_schema(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
                       uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
 
-struct schema {
-    uint8_t sdl[4097], bind[129], name[31];
-    size_t sdl_size, bind_size, name_size;
-};
-
 struct backend {
     pid_t pid;
     FILE *input, *output;
 };
 
+struct application {
+    struct registry registry;
+    struct schema fixed;
+    struct backend child;
+    const struct collection *active;
+    const char *client;
+};
+
+enum { RESPONSE_HEADER_ROOM = 127 };
 struct reply {
     uint8_t data[NATURAL_COLLECTION_METADATA_BYTES];
+    uint8_t *large;
     uint64_t status, size;
 };
 
@@ -49,29 +55,36 @@ static void stop(int signal_number) {
     }
 }
 
-static bool read_schema(const char *path, struct schema *schema) {
-    FILE *file = fopen(path, "rb");
-    if (!file) return false;
+static bool check_schema(struct schema *schema) {
     uint8_t records[1024], work[465];
-    schema->sdl_size = fread(schema->sdl, 1, sizeof(schema->sdl), file);
-    bool ok = !ferror(file) && schema->sdl_size < sizeof(schema->sdl);
-    if (fclose(file) || !ok) return false;
     uint64_t bound, start, width;
     if (!vive_rest_schema(schema->sdl, schema->sdl_size, schema->bind, sizeof(schema->bind),
             records, sizeof(records), work, sizeof(work), &bound, &start, &width)) return false;
     memcpy(schema->name, schema->sdl + start, width);
+    schema->name[width] = 0;
     schema->name_size = width;
     schema->bind_size = bound;
     return true;
 }
 
+bool rest_read_schema(const char *path, struct schema *schema) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return false;
+    schema->sdl_size = fread(schema->sdl, 1, sizeof(schema->sdl), file);
+    bool ok = !ferror(file) && schema->sdl_size < sizeof(schema->sdl);
+    return fclose(file) == 0 && ok && check_schema(schema);
+}
+
 static bool close_backend(struct backend *child) {
+    if (child->pid <= 0) return true;
     if (child->input) fclose(child->input);
     if (child->output) fclose(child->output);
     int status;
     pid_t pid;
     do { pid = waitpid(child->pid, &status, 0); } while (pid < 0 && errno == EINTR);
-    return pid == child->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    bool ok = pid == child->pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    *child = (struct backend){0};
+    return ok;
 }
 
 static bool start_backend(struct backend *child, const char *exe, const char *path) {
@@ -108,7 +121,7 @@ static bool exchange(struct backend *child, const uint8_t *request, size_t lengt
     return true;
 }
 
-static bool bind_backend(struct backend *child, const struct schema *schema) {
+static bool bind_backend(struct backend *child, const struct schema *schema, bool create) {
     const uint8_t query[] = {2, 1, 30};
     struct frame ack;
     if (!exchange(child, query, sizeof(query), &ack)) return false;
@@ -116,9 +129,22 @@ static bool bind_backend(struct backend *child, const struct schema *schema) {
     if (ack.data[1] == 0)
         return ack.size == schema->bind_size + 1 &&
                memcmp(ack.data + 2, schema->bind + 1, schema->bind_size - 1) == 0;
-    if (ack.size != 2 || ack.data[1] != 7) return false;
+    if (!create || ack.size != 2 || ack.data[1] != 7) return false;
     return exchange(child, schema->bind, schema->bind_size, &ack) &&
            ack.size == 10 && ack.data[0] == 0 && ack.data[1] == 0;
+}
+
+static bool open_bound(struct backend *child, const char *client, const char *path,
+                       const struct schema *schema, bool create) {
+    if (!start_backend(child, client, path)) return false;
+    if (bind_backend(child, schema, create)) return true;
+    close_backend(child);
+    return false;
+}
+
+static bool check_store(const char *client, const char *path, const struct schema *schema, bool create) {
+    struct backend child = {0};
+    return open_bound(&child, client, path, schema, create) && close_backend(&child);
 }
 
 // A missing head returns the original reason-7 frame. A present head supplies
@@ -144,26 +170,24 @@ static bool reject(enum rest_reject_kind kind, const uint8_t *body, size_t size,
                             &reply->status, &reply->size);
 }
 
+static bool metadata_reply(const struct schema *schema, const uint8_t *name, size_t length,
+                           bool has_name, struct reply *reply) {
+    uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
+    return vive_natural_collection_metadata(schema->sdl, schema->sdl_size, name, length, has_name,
+        reply->data, sizeof(reply->data), work, sizeof(work), &reply->status, &reply->size);
+}
+
 static bool document_request(struct backend *child, const struct schema *schema,
-                             const struct natural_http_stock_request *stock,
+                             const struct natural_http_dynamic_request *route,
                              const uint8_t *wire, struct reply *reply) {
-    const struct natural_http_request *request = &stock->request;
-    if (request->method == NATURAL_HTTP_COLLECTION_LOOKUP ||
-        request->method == NATURAL_HTTP_COLLECTION_LOOKUP_EMPTY) {
-        uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
-        return vive_natural_collection_metadata(schema->sdl, schema->sdl_size,
-            wire + stock->selector_at, stock->selector_len, stock->selector_at != 0,
-            reply->data, sizeof(reply->data), work, sizeof(work), &reply->status, &reply->size);
-    }
+    const struct natural_http_request *request = &route->request;
     const uint8_t *doc = wire + request->doc_at, *body = wire + request->body_at;
-    if (request->method == NATURAL_HTTP_COLLECTION_NOT_FOUND)
-        return reject(REST_NO_COLLECTION, body, request->body_len, reply);
 
     struct frame prior = {.size = 0}, ack;
     if (request->method == NATURAL_HTTP_GET) {
         if (!current_view(child, doc, true, &prior)) return false;
         return vive_rest_document_json_with_visibility(schema->bind + 3, schema->bind_size - 3,
-            doc, request->doc_len, prior.data + 2, prior.size - 2, stock->show_deleted,
+            doc, request->doc_len, prior.data + 2, prior.size - 2, route->show_deleted,
             reply->data, sizeof(reply->data), &reply->status, &reply->size);
     }
 
@@ -186,44 +210,136 @@ static bool document_request(struct backend *child, const struct schema *schema,
         work, sizeof(work), reply->data, sizeof(reply->data), &reply->status, &reply->size);
 }
 
-static bool serve_connection(int fd, struct backend *child, const struct schema *schema) {
+static bool lookup_collections(struct application *app, const struct natural_http_dynamic_request *route,
+                               const uint8_t *wire, struct reply *reply) {
+    uint8_t name[NATURAL_HTTP_HEAD_MAX];
+    uint64_t length = 0;
+    bool has_name = route->selector_at != 0;
+    if (has_name && !vive_natural_http_query_name(wire + route->selector_at, route->selector_len,
+                                                  name, sizeof(name), &length))
+        return reject(REST_BAD_REQUEST, NULL, 0, reply);
+    if (app->registry.fd < 0) return metadata_reply(&app->fixed, name, length, has_name, reply);
+    struct collection *entry = has_name ? registry_find(&app->registry, name, length) : NULL;
+    reply->status = 200;
+    if (entry) {
+        memcpy(reply->data, entry->metadata, entry->metadata_size);
+        reply->size = entry->metadata_size;
+        return true;
+    }
+    if (has_name)
+        return vive_natural_collection_list_start(reply->data, sizeof(reply->data), &reply->size);
+    size_t capacity = 3;
+    for (entry = app->registry.first; entry; entry = entry->next)
+        capacity += entry->metadata_size;
+    uint8_t *json = reply->data;
+    if (capacity > sizeof(reply->data)) {
+        reply->large = malloc(RESPONSE_HEADER_ROOM + capacity);
+        if (!reply->large) return reject(REST_INTERNAL, NULL, 0, reply);
+        json = reply->large + RESPONSE_HEADER_ROOM;
+    }
+    if (!vive_natural_collection_list_start(json, capacity, &reply->size)) return false;
+    for (entry = app->registry.first; entry; entry = entry->next) {
+        uint64_t next;
+        if (!vive_natural_collection_list_append(entry->metadata, entry->metadata_size, json,
+                                                  capacity, reply->size, &next)) return false;
+        reply->size = next;
+    }
+    return true;
+}
+
+static bool register_collection(struct application *app, const uint8_t *sdl, size_t length,
+                                struct reply *reply) {
+    if (app->registry.fd < 0) return reject(REST_BAD_REQUEST, NULL, 0, reply);
+    struct schema schema = {.sdl_size = length};
+    memcpy(schema.sdl, sdl, length);
+    if (!check_schema(&schema))
+        return vive_natural_collection_invalid(reply->data, sizeof(reply->data), &reply->status, &reply->size);
+    if (registry_find(&app->registry, schema.name, schema.name_size)) {
+        uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
+        return vive_natural_collection_duplicate(sdl, length, reply->data, sizeof(reply->data),
+            work, sizeof(work), &reply->status, &reply->size);
+    }
+    if (!metadata_reply(&schema, schema.name, schema.name_size, true, reply)) return false;
+    app->active = NULL;
+    if (!close_backend(&app->child)) return false;
+    return registry_create(&app->registry, &schema, app->client, check_store, reply->data, reply->size);
+}
+
+static bool dispatch(struct application *app, const struct natural_http_dynamic_request *route,
+                     const uint8_t *wire, struct reply *reply) {
+    if (route->request.method == NATURAL_HTTP_COLLECTION_LOOKUP)
+        return lookup_collections(app, route, wire, reply);
+    if (route->request.method == NATURAL_HTTP_COLLECTION_REGISTER)
+        return register_collection(app, wire + route->request.body_at, route->request.body_len, reply);
+    const uint8_t *name = wire + route->collection_at;
+    const struct schema *schema = &app->fixed;
+    if (app->registry.fd >= 0) {
+        struct collection *entry = registry_find(&app->registry, name, route->collection_len);
+        if (!entry) return reject(REST_NO_COLLECTION, NULL, 0, reply);
+        if (entry != app->active) {
+            app->active = NULL;
+            if (!close_backend(&app->child) ||
+                !open_bound(&app->child, app->client, entry->store, &entry->schema, false)) return false;
+            app->active = entry;
+        }
+        schema = &entry->schema;
+    } else if (route->collection_len != schema->name_size || memcmp(name, schema->name, schema->name_size)) {
+        return reject(REST_NO_COLLECTION, NULL, 0, reply);
+    }
+    return document_request(&app->child, schema, route, wire, reply);
+}
+
+static bool serve_connection(int fd, struct application *app) {
     enum { DEADLINE_MS = 5000 };
     uint8_t wire[NATURAL_HTTP_REQUEST_MAX];
-    struct natural_http_stock_request request;
-    struct reply reply;
-    ssize_t received = natural_http_receive_stock(fd, schema->name, schema->name_size, wire,
-                                                  sizeof(wire), &request, DEADLINE_MS);
+    struct natural_http_dynamic_request request;
+    struct reply reply = {0};
+    ssize_t received = natural_http_receive_dynamic(fd, wire, sizeof(wire), &request, DEADLINE_MS);
     bool ok = received < 0 ? reject(REST_BAD_REQUEST, NULL, 0, &reply)
-                           : document_request(child, schema, &request, wire, &reply);
-    if (!ok && !reject(REST_INTERNAL, NULL, 0, &reply)) return false;
-    uint64_t written;
-    if (!vive_natural_http_response(reply.status, reply.data, reply.size,
-                                    wire, sizeof(wire), &written)) return false;
-    // The writer may already have committed when a disconnected caller misses its reply.
-    natural_http_send(fd, wire, written, DEADLINE_MS);
+                           : dispatch(app, &request, wire, &reply);
+    if (!ok) {
+        free(reply.large);
+        reply.large = NULL;
+        if (!reject(REST_INTERNAL, NULL, 0, &reply)) return false;
+    }
+    uint64_t header;
+    if (!vive_natural_http_response_header(reply.status, reply.size, wire, RESPONSE_HEADER_ROOM, &header)) {
+        free(reply.large);
+        return false;
+    }
+    uint8_t *packet = wire;
+    if (reply.large) {
+        packet = reply.large + RESPONSE_HEADER_ROOM - header;
+        memcpy(packet, wire, header);
+    } else {
+        memcpy(packet + header, reply.data, reply.size);
+    }
+    // One send deadline covers the whole response, including a large collection list.
+    natural_http_send(fd, packet, header + reply.size, DEADLINE_MS);
+    free(reply.large);
     return ok;
 }
 
 int main(int argc, char **argv) {
     if (argc != 5 || !argv[4][0] || strspn(argv[4], "0123456789") != strlen(argv[4])) {
-        fprintf(stderr, "usage: %s SDL_FILE STORE TYPED_CLIENT PORT\n", argv[0]);
+        fprintf(stderr, "usage: %s SDL_FILE STORE TYPED_CLIENT PORT\n"
+                        "       %s --directory DIR TYPED_CLIENT PORT\n", argv[0], argv[0]);
         return 2;
     }
     unsigned long port = strtoul(argv[4], NULL, 10);
     if (port > UINT16_MAX) return 2;
-    struct schema schema;
-    if (!read_schema(argv[1], &schema)) { fputs("unsupported scalar SDL\n", stderr); return 1; }
+    bool directory = strcmp(argv[1], "--directory") == 0;
+    struct application app = {.registry.fd = -1, .client = argv[3]};
+    if (!directory && !rest_read_schema(argv[1], &app.fixed)) {
+        fputs("unsupported scalar SDL\n", stderr);
+        return 1;
+    }
     uint16_t actual_port;
     listener = natural_http_listen((uint16_t)port, &actual_port);
     if (listener < 0) { perror("loopback listener"); return 1; }
-    struct backend child = {0};
     signal(SIGPIPE, SIG_IGN);
-    if (!start_backend(&child, argv[3], argv[2])) {
-        perror("canonical client");
-        close(listener);
-        return 1;
-    }
-    bool ok = bind_backend(&child, &schema);
+    bool ok = directory ? registry_open(&app.registry, argv[2], app.client, check_store)
+                        : open_bound(&app.child, app.client, argv[2], &app.fixed, true);
     if (ok) {
         struct sigaction action = {.sa_handler = stop};
         sigemptyset(&action.sa_mask);
@@ -234,13 +350,15 @@ int main(int argc, char **argv) {
         while (!stopping && ok) {
             int fd = natural_http_accept(listener);
             if (fd < 0) { ok = stopping != 0; break; }
-            ok = serve_connection(fd, &child, &schema);
+            ok = serve_connection(fd, &app);
             close(fd);
         }
     } else {
-        fputs("canonical store unavailable or its SDL binding differs\n", stderr);
+        fputs(directory ? "collection directory unavailable or invalid\n"
+                        : "canonical store unavailable or its SDL binding differs\n", stderr);
     }
     if (listener >= 0) close(listener);
-    bool closed = close_backend(&child);
+    bool closed = close_backend(&app.child);
+    registry_close(&app.registry);
     return ok && closed ? 0 : 1;
 }

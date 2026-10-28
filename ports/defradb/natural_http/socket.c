@@ -60,7 +60,8 @@ static int wait_for(int client, short events, int64_t deadline) {
 
 static ssize_t receive_request(int client, const uint8_t *collection, size_t collection_len,
                                uint8_t *wire, size_t wire_cap, struct natural_http_request *request,
-                               struct natural_http_stock_request *stock, int timeout_ms) {
+                               struct natural_http_stock_request *stock,
+                               struct natural_http_dynamic_request *dynamic, int timeout_ms) {
     int64_t deadline = now_ms() + timeout_ms;
     size_t size = 0;
     for (;;) {
@@ -77,7 +78,13 @@ static ssize_t receive_request(int client, const uint8_t *collection, size_t col
         }
         size += (size_t)n;
         bool ok;
-        if (stock) {
+        if (dynamic) {
+            ok = vive_natural_http_dynamic_request(wire, size, &request->method, &request->doc_at,
+                                                   &request->doc_len, &request->body_at, &request->body_len,
+                                                   &dynamic->show_deleted, &dynamic->selector_at,
+                                                   &dynamic->selector_len, &dynamic->collection_at,
+                                                   &dynamic->collection_len);
+        } else if (stock) {
             ok = vive_natural_http_stock_request(wire, size, collection, collection_len,
                                                  &request->method, &request->doc_at, &request->doc_len,
                                                  &request->body_at, &request->body_len, &stock->show_deleted,
@@ -98,14 +105,19 @@ static ssize_t receive_request(int client, const uint8_t *collection, size_t col
 ssize_t natural_http_receive(int client, const uint8_t *collection, size_t collection_len,
                              uint8_t *wire, size_t wire_cap, struct natural_http_request *request,
                              int timeout_ms) {
-    return receive_request(client, collection, collection_len, wire, wire_cap, request, NULL, timeout_ms);
+    return receive_request(client, collection, collection_len, wire, wire_cap, request, NULL, NULL, timeout_ms);
 }
 
 ssize_t natural_http_receive_stock(int client, const uint8_t *collection, size_t collection_len,
                                    uint8_t *wire, size_t wire_cap,
                                    struct natural_http_stock_request *request, int timeout_ms) {
     return receive_request(client, collection, collection_len, wire, wire_cap,
-                           &request->request, request, timeout_ms);
+                           &request->request, request, NULL, timeout_ms);
+}
+
+ssize_t natural_http_receive_dynamic(int client, uint8_t *wire, size_t wire_cap,
+                                     struct natural_http_dynamic_request *request, int timeout_ms) {
+    return receive_request(client, NULL, 0, wire, wire_cap, &request->request, NULL, request, timeout_ms);
 }
 
 int natural_http_send(int client, const uint8_t *wire, size_t wire_len, int timeout_ms) {

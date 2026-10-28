@@ -17,4 +17,14 @@ bool vive_natural_collection_metadata(const uint8_t *sdl, size_t sdl_len,
                                       uint8_t *work, size_t work_cap,
                                       uint64_t *status, uint64_t *written);
 
+bool vive_natural_collection_duplicate(const uint8_t *sdl, size_t sdl_len,
+                                       uint8_t *json, size_t json_cap, uint8_t *work,
+                                       size_t work_cap, uint64_t *status, uint64_t *written);
+bool vive_natural_collection_invalid(uint8_t *json, size_t json_cap,
+                                     uint64_t *status, uint64_t *written);
+bool vive_natural_collection_list_start(uint8_t *json, size_t json_cap, uint64_t *written);
+bool vive_natural_collection_list_append(const uint8_t *singleton, size_t singleton_len,
+                                         uint8_t *json, size_t json_cap,
+                                         uint64_t used, uint64_t *written);
+
 #endif
