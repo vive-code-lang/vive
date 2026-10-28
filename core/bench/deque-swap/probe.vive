@@ -1,0 +1,81 @@
+import ../../std/owned_deque.vive
+
+resource SwapItem tag:word box:owner
+
+private proc fill in q:Deque<SwapItem> n:word front:word ok = err =
+  locals i:word tag:word tail:word box:owner item:SwapItem
+  set i 0
+next:
+  lt i n else done
+  set tag i
+  xor tail tag 90
+  owner.from box tag tail else refused
+  pack item tag box
+  lt i front -> first last
+first:
+  call deque_push_front<SwapItem> q item -> advance held
+last:
+  call deque_push_back<SwapItem> q item -> advance held
+advance:
+  add i i 1
+  jump next
+held:
+  unpack item tag box
+  drop box
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc settle in item:SwapItem h:word ok h err h
+  locals tag:word box:owner value:word
+  unpack item tag box
+  owner.load value box 0 else release
+  mul h h 33
+  add h h tag
+  mul h h 33
+  add h h value
+release:
+  drop box
+  return ok
+end
+
+private proc drain in q:Deque<SwapItem> h:word ok h err h
+  locals item:SwapItem
+again:
+  call deque_pop_front<SwapItem> q item else empty
+  call settle item h -> again again
+empty:
+  call deque_release_empty<SwapItem> q -> done again
+done:
+  return ok
+end
+
+proc deque_swap_trace in cap:word n:word front:word mode:word left:word right:word result?:word ok = result err =
+  locals q:Deque<SwapItem> item:SwapItem h:word
+  set h 7
+  call deque_init<SwapItem> q cap else refused
+  call fill q n front else cleanup
+  eq mode 1 -> first last
+first:
+  call deque_swap_remove_front<SwapItem> q left item -> took missing
+last:
+  call deque_swap_remove_back<SwapItem> q left item -> took missing
+took:
+  mul h h 33
+  add h h 1
+  call settle item h -> finish finish
+missing:
+  mul h h 33
+finish:
+  call drain q h -> return_value return_value
+return_value:
+  move h result
+  return ok
+cleanup:
+  call drain q h -> refused refused
+refused:
+  return err
+end
+

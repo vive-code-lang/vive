@@ -53,7 +53,7 @@ def call(*args):
     return sp.check_output(list(map(str,args)),text=True)
 
 
-def build(out,support,*,workload=HERE,kinds=KINDS):
+def build(out,support,*,workload=HERE,kinds=KINDS,fixture=HERE/"fixture.c"):
     cc,rust=os.getenv("CC","clang-18"),os.getenv("RUSTC","rustc")
     cflags=["-O3","-std=c11","-march=x86-64-v3"]
     rflags=["--edition=2021","--crate-type=staticlib","-Copt-level=3","-Ctarget-cpu=x86-64-v3","-Cpanic=abort"]
@@ -67,7 +67,7 @@ def build(out,support,*,workload=HERE,kinds=KINDS):
         workers[kind]=symbol
         (sub/"unit.c").write_text(call(CORE/".lake/build/bin/nativeC","export",workload/"workload.vive",kind,"vive_"+kind))
         call(cc,*cflags,"-I",CORE/"runtime","-I",sub,f"-DOWNER={int(owner)}",f"-DTRAVERSE={symbol}",
-             "-DVIVE_OBSERVE=0","-c",HERE/"fixture.c","-o",sub/"vive.o")
+             "-DVIVE_OBSERVE=0","-c",fixture,"-o",sub/"vive.o")
         call(rust,*rflags,*(["--cfg","owner"] if owner else []),workload/"stock.rs","-o",sub/"stock.a")
         call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-c",CLOCK/"driver.c","-o",sub/"driver.o")
         call(cc,*cflags,"-DPREPARE=prepare_query","-DKERNEL=run_query","-DOWNED_ALLOC_AUDIT=1","-c",CLOCK/"driver.c","-o",sub/"audit-driver.o")
