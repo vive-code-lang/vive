@@ -30,8 +30,8 @@ def patch(doc_id, *fields):
     return bytes([1, 24, len(fields)]) + doc_id + members(fields)
 
 
-def exchange(client, journal, *requests):
-    output = subprocess.run([client, '--journal', journal], input=b''.join(map(frame, requests)),
+def exchange(client, journal, *requests, mode='--journal'):
+    output = subprocess.run([client, mode, journal], input=b''.join(map(frame, requests)),
                             stdout=subprocess.PIPE, check=True).stdout
     replies = []
     for _ in requests:

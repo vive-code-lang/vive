@@ -117,6 +117,43 @@ ordinary:
   return ok
 end
 
+# The cursor is a committed record ordinal. The store exposes one validated
+# record descriptor at a time, including ordinary creates from an atomic batch.
+proc canonical_scan_ids in request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
+  locals n:word cursor:word reason:word count:word width:word operation:word pos:word copied:word
+  bytes.len n request
+  eq n 10 else malformed
+  bytes.read cursor request 2 u64be else malformed
+  set pos 10
+row:
+  call store_fetch_blocks 2 cursor reason count width operation ?
+  le cursor count else malformed
+  eq cursor count -> finish advance
+advance:
+  add cursor cursor 1
+  eq operation 18 -> append next
+append:
+  eq width 40 ?
+  call byte_copy transfer[0,40] out[pos,40] copied ?
+  drop copied
+  add pos pos 40
+next:
+  drop reason
+  drop count
+  drop width
+  drop operation
+  lt pos 250 -> row finish
+finish:
+  bytes.write out 0 u16be 0 ?
+  bytes.write out 2 u64be cursor ?
+  set size pos
+  return ok
+malformed:
+  bytes.write out 0 u16be 1 ?
+  set size 2
+  return ok
+end
+
 proc canonical_query in op:word request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
   locals n:word offset:word copied:word reason:word total:word width:word ordinal:word text:word
   bytes.len n request

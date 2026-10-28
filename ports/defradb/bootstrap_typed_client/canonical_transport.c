@@ -123,10 +123,22 @@ bool typed_fetch_blocks(uint64_t op, uint64_t offset, uint64_t *reason, uint64_t
                         uint64_t *width, uint64_t *ordinal) {
     uint8_t *buffer = (uint8_t *)io;
     *reason = *total = *width = *ordinal = 0;
-    // The checked projection uses two private fetches in addition to the
-    // public body (27), head (28), historical (29) and binding (30) lookups.
+    // Private fetches select and replay a document, or describe one committed
+    // record to the checked DocID scan. Public lookups start at 27.
     if (op == 0) { *width = select_document(); return true; }
     if (op == 1) return next_document(width);
+    if (op == 2) {
+        *total = natural_store_count();
+        if (offset >= *total || natural_store_is_counter(offset)) return true;
+        struct natural_batch row;
+        if (!natural_store_record(offset, &row)) return false;
+        *ordinal = row.command[1];
+        if (row.docid) {
+            memcpy(buffer, row.docid, sizeof io->docid);
+            *width = sizeof io->docid;
+        }
+        return true;
+    }
     if (op == 30) {
         if (binding == natural_store_count()) { *reason = 7; return true; }
         struct natural_batch bound;
