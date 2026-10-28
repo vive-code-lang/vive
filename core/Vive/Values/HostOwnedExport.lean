@@ -1,4 +1,5 @@
 import Vive.Identifier
+import Vive.Values.ByteRanges.Guards
 import Vive.Values.Native
 import Vive.Values.HostOwned
 import Vive.Values.OutputPlacement
@@ -237,13 +238,11 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
 private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
-  let mut overlap := []
-  for a in args do
-    for b in args do
-      if a.index < b.index && !(a.shared && b.shared) then
-        let x := s!"(uintptr_t)p{a.index}"
-        let y := s!"(uintptr_t)p{b.index}"
-        overlap := overlap ++ [s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"]
+  let overlap := (ByteRanges.guardRows (!·.shared) args).flatMap fun (a, partners) =>
+    partners.map fun b =>
+      let x := s!"(uintptr_t)p{a.index}"
+      let y := s!"(uintptr_t)p{b.index}"
+      s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"
   let tests := pointers ++ overlap
   -- Descriptor objects are validated before their payload extents are read.
   -- Read-only payloads may alias each other and other shared objects.
