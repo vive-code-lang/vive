@@ -1,0 +1,94 @@
+import ../../std/slice_range_transfer.vive
+
+resource Duty payload:owner
+
+private proc make in tag:word item?:Duty ok = item err =
+  locals data:owner tail:word
+  xor tail tag 90
+  owner.from data tag tail ?
+  pack item data
+  return ok
+end
+
+private proc settle in item:Duty h:word ok h err h
+  locals data:owner tag:word
+  unpack item data
+  owner.load tag data 0 else malformed
+  drop data
+  mul h h 33
+  add h h tag
+  return ok
+malformed:
+  drop data
+  return err
+end
+
+private proc make_range in vec:Vector<Duty> n:word base:word same:word ok = err =
+  locals i:word tag:word item:Duty h:word
+  set i 0
+next:
+  lt i n else done
+  add tag base i
+  eq same 0 -> open collide
+collide:
+  and tag tag 3
+open:
+  call make tag item else refused
+  buffer.put vec item else restore
+  add i i 1
+  jump next
+restore:
+  set h 0
+  call settle item h -> refused refused
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc settle_range in vec:Vector<Duty> h:word ok h err h
+  locals item:Duty
+next:
+  buffer.take vec item else empty
+  call settle item h -> next next
+empty:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+proc held_ranges in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
+  locals left:Vector<Duty> right:Vector<Duty> base:word h:word
+  set h 0
+  buffer.init left n else refused
+  set base 0
+  call make_range left n base same else discard_left
+  buffer.init right m else discard_left
+  set base 32
+  call make_range right m base same else discard_pair
+  eq mode 0 -> separate sibling
+separate:
+  call vector_swap_with_slice<Duty> left a b right c d -> accepted rejected
+sibling:
+  call vector_swap_disjoint_slices<Duty> left a b c d -> accepted rejected
+accepted:
+  set h 232
+  jump fold
+rejected:
+  set h 231
+fold:
+  call settle_range left h -> right_side right_side
+right_side:
+  mul h h 33
+  add h h 999
+  call settle_range right h -> finish finish
+finish:
+  set result h
+  return ok
+discard_pair:
+  call settle_range right h -> discard_left discard_left
+discard_left:
+  call settle_range left h -> refused refused
+refused:
+  return err
+end
