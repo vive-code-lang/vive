@@ -106,18 +106,18 @@ private abbrev Workers := List Worker
 private def tableScan (edge : Nat → Nat → String) (pc : Nat) (plan : TableScans.Plan)
     (table : String) (terminal : Bool) (scalar : String) : String × List Nat :=
   let stop := arg plan.limit
-  let size := s!"{stop}.wrapping_sub(v{plan.index})"
-  let source := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|tail| tail.get(..{size} as usize))"
-  let wanted := s!"{table}.get(v{plan.index} as usize..{stop} as usize)"
-  let same := s!"v{plan.actual} = u64::from(wanted[wanted.len()-1]); v{plan.expected} = v{plan.actual}; " ++
-    s!"v{plan.cursor} = v{plan.cursor}.wrapping_add(wanted.len() as u64); v{plan.index} = {stop}; " ++ edge pc plan.finish
+  let source := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|tail| tail.get(..wanted.len()))"
+  let wanted := s!"{table}.get(v{plan.index} as usize..{stop} as usize).filter(|wanted| {source} == Some(*wanted))"
+  let update := s!"v{plan.actual} = u64::from(wanted[wanted.len()-1]); v{plan.expected} = v{plan.actual}; " ++
+    s!"v{plan.cursor} = v{plan.cursor}.wrapping_add(wanted.len() as u64); v{plan.index} = {stop};"
   let failure := plan.readNo
+  let finish := edge pc plan.finish
   let miss := if terminal then edge pc failure else ""
-  let after := if terminal then edge pc plan.finish else scalar
+  let after := if terminal then finish else scalar
   let code := s!"if v{plan.index} < {stop}" ++ " {\n" ++
-    s!"if let (Some(bytes), Some(wanted)) = ({source}, {wanted})" ++ " {\nif bytes == wanted { " ++ same ++
-    " }\n}\n" ++ miss ++ "\n}\n" ++ after
-  (code, if terminal then [plan.finish,failure] else [plan.finish])
+    s!"if let Some(wanted) = {wanted}" ++ " { " ++ update ++ " " ++ finish ++
+    " }\n" ++ miss ++ "\n}\n" ++ after
+  (code,if terminal then [plan.finish,failure] else [plan.finish])
 
 /-- An ordinary return restores the callee's formals on either edge, in actual argument order. -/
 private def call (workers : Workers) (name : String) (args : List Nat)
