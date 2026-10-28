@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <vector>
 
 using Word = std::uint64_t;
@@ -19,13 +20,15 @@ struct Owner {
 static_assert(sizeof(Owner)==16 && alignof(Owner)==8);
 using Owners = std::vector<Owner>;
 
-extern "C" __attribute__((noinline)) void vive_repeat_region(
+extern "C" __attribute__((noinline)) bool vive_repeat_region(
         const Words& src, Word first, Word stop, Word copies, Words& dest) {
     const auto width=stop-first;
+    if (width && copies > std::numeric_limits<Word>::max()/width) return false;
     dest.reserve(width*copies);
-    if (width==0) return;
+    if (width==0) return true;
     for (Word i=0; i<copies; ++i)
         dest.insert(dest.end(), src.begin()+first, src.begin()+stop);
+    return true;
 }
 extern "C" __attribute__((noinline)) void vive_clone_region(
         const Owners& src, Word first, Word stop, Word limit, Owners& dest) {
@@ -39,7 +42,8 @@ extern "C" bool vive_clone_cost(Word n, Word first, Word stop, Word copies, Word
     src.reserve(n);
     for (Word i=0; i<n; ++i) src.push_back(i+7);
     if (first>stop || stop>n) return false;
-    vive_repeat_region(src,first,stop,one ? 1 : copies,dest);
+    if (!vive_repeat_region(src,first,stop,one ? 1 : copies,dest)) return false;
+    Words{}.swap(src);
     Word h=dest.size();
     for (auto i=dest.rbegin(); i!=dest.rend(); ++i) h=h*33+*i;
     *result=h;
@@ -58,9 +62,14 @@ extern "C" bool vive_clone_cost(Word n, Word first, Word stop, Word extend, Word
     }
     dest.reserve(dest.size()+stop-first);
     vive_clone_region(src,first,stop,limit,dest);
+    while (!src.empty()) src.pop_back();
+    Owners{}.swap(src);
     const auto length=dest.size();
     Word h=length;
-    for (auto i=dest.rbegin(); i!=dest.rend(); ++i) h=h*33+i->data[0];
+    while (!dest.empty()) {
+        h=h*33+dest.back().data[0];
+        dest.pop_back();
+    }
     *result=report==0 ? h : report==1 ? length : std::min(stop-first,limit);
     return true;
 }
