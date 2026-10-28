@@ -26,6 +26,14 @@ instance : Inhabited (Unread α) := ⟨empty⟩
 
 def ofList (xs : List α) : Unread α := xs.foldr cons empty
 
+/-- The default foldr first copies the list into an Array. Reversing the
+    list lets construction consume its cells directly. -/
+private def ofListTR (xs : List α) : Unread α := xs.reverse.foldl (fun u x => cons x u) empty
+
+@[csimp] private theorem ofList_eq_ofListTR : @ofList = @ofListTR := by
+  funext α xs
+  simp [ofList, ofListTR]
+
 instance : Coe (List α) (Unread α) := ⟨ofList⟩
 
 private def elements : Spine α p → List α
