@@ -10,6 +10,7 @@ import sys
 PORT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PORT))
 from mjpeg.jpeg_target import jpeg_decoder_for_cc
+from native_exports import export_sources
 
 CORE = PORT.parents[1] / "core"
 DEFAULT_OUT = CORE.parent / ".research-cache/ffmpeg/vive"
@@ -49,18 +50,15 @@ def main():
     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
         module_path = directory / (module + ".vive")
         grants = [arg for trusted in trusted_modules for arg in ("--trust-foreign-module", trusted)]
-        names = [(name, (procedures or {}).get(name, name), "vive_" + name) for name in entries]
         if batch:
-            pairs = [arg for name, procedure, symbol in names for arg in (procedure, symbol)]
-            subprocess.run([native, "export-many", module_path, out, *pairs, *grants], cwd=CORE, check=True)
+            export_sources(native, out, [(module_path, entries)], procedures=procedures, grants=grants, cwd=CORE)
         objects = []
-        for name, procedure, symbol in names:
+        for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
-            if batch:
-                (out / (symbol + ".c")).replace(source)
-            else:
+            if not batch:
                 with source.open("w") as stream:
-                    subprocess.run([native, "export", module_path, procedure, symbol, *grants],
+                    procedure = (procedures or {}).get(name, name)
+                    subprocess.run([native, "export", module_path, procedure, "vive_" + name, *grants],
                                    cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
