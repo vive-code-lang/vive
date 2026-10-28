@@ -41,7 +41,7 @@ def derive(specialized, arms):
     bound = specialized.bind(slots)
     entry = frozenset(slots[name] for name in original.roles('entry'))
     hidden = {name for name, _ in specialized.literals}
-    returns, emitted = {}, []
+    returns, emitted, local_order = {}, [], []
     for edge in ('ok', 'err'):
         live = set(bound.advance(entry, edge))
         actions = []
@@ -55,6 +55,8 @@ def derive(specialized, arms):
                 if not isinstance(name, str) or not NAME.fullmatch(name) or name in hidden:
                     raise ValueError('word locals cannot capture hidden provider operands')
                 value = word(action['value'])
+                if name not in slots:
+                    local_order.append(name)
                 slot = slots.setdefault(name, Slot(name, 'word'))
                 if slot.core_type != 'word':
                     raise ValueError('a word initializer cannot replace a resource role')
@@ -88,7 +90,11 @@ def derive(specialized, arms):
         if edge not in returns:
             raise ValueError('every branch needs a complete ordinary return')
         emitted.append((edge, tuple(actions)))
-    order = tuple(dict.fromkeys((*original.roles('entry'), *returns['ok'], *returns['err'])))
+    # Return lists assert live membership, not positional ABI order. Preserve the
+    # existing single-word layout while making return-list permutations irrelevant.
+    exposed = set(original.roles('entry')) | set(returns['ok']) | set(returns['err'])
+    order = tuple(name for name in dict.fromkeys((*original.roles('entry'), *local_order,
+                  *(field.name for field in original.formals))) if name in exposed)
     formals = tuple(Formal(name, slots[name].core_type,
         slots[name].anchor.name if slots[name].anchor else None,
         slots[name] in entry, name in returns['ok'], name in returns['err']) for name in order)

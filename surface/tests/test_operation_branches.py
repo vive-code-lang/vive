@@ -66,6 +66,25 @@ class OperationBranches(unittest.TestCase):
         arms['ok'][0:0] = [{'set':'scratch','value':0}]*257
         with self.assertRaises(ValueError): derive(self.selected, arms)
 
+    def test_return_membership_order_does_not_reorder_positional_words(self):
+        corpus = json.loads((HERE/'ordering.json').read_text())
+        products = []
+        for case in corpus['cases']:
+            arms = deepcopy(corpus['positive'])
+            arms['ok'][-1] = {'return': case['return']}
+            plan = derive(self.selected, arms)
+            self.assertEqual([f.name for f in plan.boundary.formals],
+                             ['slot', 'both', 'notice', 'first', 'second', 'late'])
+            products.append(emit_private(plan, 'finish'))
+        self.assertEqual(len(set(products)), 1)
+
+    def test_untouched_backing_and_extra_refusal_word_remain_expressible(self):
+        arms = {'ok': [{'return': ['late', 'data']}],
+                'err': [{'set': 'hint', 'value': 9}, {'return': ['hint', 'both']}]}
+        plan = derive(self.selected, arms)
+        self.assertEqual(plan.boundary.roles('ok'), ('slot', 'data', 'late'))
+        self.assertEqual(plan.boundary.roles('err'), ('slot', 'both', 'hint'))
+
 
 if __name__ == '__main__':
     unittest.main()
