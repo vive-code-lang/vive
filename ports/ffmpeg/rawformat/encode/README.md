@@ -29,3 +29,17 @@ python3 "$port/roles/grade.py" --cases "$WORK/inputs/cases.json" --build "$WORK/
 ```
 
 The harness compares file and pipe bytes against the original demuxer's packet payloads. It exercises empty packets, timestamp rescaling, wrong codec admission, retained packet storage, interleaved writes, immediate and deferred I/O errors. Its source control removes the first byte of each nonempty packet before writing it. [API client](roles/packet.c) · [Differential checks](roles/grade.py)
+
+## Linux x86-64 results
+
+The 35 registered muxers wrote 4,414,747 original bytes from 261 packets. Stock and checked outputs matched in 213 CLI cases and 315 API scenarios. For every muxer the changed writer removed exactly one byte per nonempty packet. GCC and Clang sanitizer runs also checked three admitted byte ranges, four out-of-bounds refusals before I/O and a refused synchronous write. [Results by format](results-linux.json)
+
+All 53 configured upstream FATE commands that explicitly selected one of the covered formats with `-f` passed in stock and checked FFmpeg. The changed writer failed 51 of those comparisons. A separate build from the FFmpeg 8.1.1 tarball enabled all 35 muxers, imported `vive_rawenc_packet` from `libavformat/rawenc.o`, and copied genuine S16BE and S8 inputs exactly. [Upstream test results](results-linux.json)
+
+| Complete stream | Packets | Encoded bytes | Decoded bytes |
+| --- | ---: | ---: | ---: |
+| AVS2 BasketballPass | 100 | 90,590 | 14,976,000 |
+| AVS3 PartyScene | 500 | 2,389,381 | 299,520,000 |
+| EVC Akiyo | 300 | 34,071 | 45,619,200 |
+
+Stock and checked FFmpeg reproduced each input bitstream. The independent davs2, uavs3d and xevd decoders reproduced the same 900 pictures for the originals and both outputs. With the raw AVS3 input, FFmpeg refused the header before the packet callback in all three arms, including the source control. [Complete-stream comparisons](results-linux.json)
