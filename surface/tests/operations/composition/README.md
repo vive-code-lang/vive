@@ -49,6 +49,14 @@ The earlier dirty preflight remains separate from these committed-source runs.
 
 ## Before choosing source syntax
 
+`plan-cases.json` freezes a syntax-independent next step before implementation:
+one selected checked operation, local word literals, a separate action list on
+each ordinary exit, explicit exchange-refusal policy and complete returned roles.
+Its twenty negative neighbors reject lost duties, unavailable roles, implicit
+refusal policy and invalid words. This is internal plan notation, not Surface
+grammar. An observed Core word has no inferred bounded Surface domain; applying
+a fallible domain guard while LateAck remains live still needs a custody rule.
+
 Compare S0's named-product match with inferred role bindings against this same
 boundary. The result can flatten to private slots without creating a storable
 anchored product. Preserve every branch role in authoring context and source maps.
