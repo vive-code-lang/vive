@@ -1,0 +1,28 @@
+import storage
+
+# The outer buffer keeps the nested owner across relocation, then releases its empty backing.
+proc main in out?:word ok = out err =
+  locals outer:buffer<buffer<word>> inner:buffer<word> item:word room:word
+  buffer.init outer 5 ?
+  buffer.init inner 1 else outer_only
+  set item 47
+  buffer.put inner item else both
+  buffer.put outer inner else both
+  buffer.shrink_to outer 0 else outer_only
+  buffer.capacity room outer
+  eq room 1 else outer_only
+  buffer.take outer inner else outer_only
+  buffer.shrink_to outer 0 else both
+  buffer.capacity room outer
+  eq room 0 else both
+  buffer.take inner item else both
+  drop inner
+  drop outer
+  set out item
+  return ok
+both:
+  drop inner
+outer_only:
+  drop outer
+  return err
+end
