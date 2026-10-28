@@ -2,6 +2,8 @@
 import argparse
 import errno
 import itertools
+import json
+import time
 import os
 from pathlib import Path
 import subprocess
@@ -14,8 +16,20 @@ MAX=(1<<64)-1
 GENERATIONS=(0,1,1<<32,MAX-1,MAX)
 SHAPES=((0,0),(1,0),(3,0),(7,0),(8,0),(0,1))
 
+COMMANDS=[]
+
 def run(args, *, cwd=CORE, input=None, status=0):
-    p=subprocess.run(list(map(str,args)),cwd=cwd,input=input,text=True,capture_output=True,timeout=120)
+    argv=list(map(str,args))
+    started=time.time_ns()
+    with subprocess.Popen(argv,cwd=cwd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) as child:
+        try:
+            stdout,stderr=child.communicate(input,timeout=120)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.communicate()
+            raise
+        p=subprocess.CompletedProcess(argv,child.returncode,stdout,stderr)
+        COMMANDS.append(dict(argv=argv,pid=child.pid,start_ns=started,end_ns=time.time_ns(),status=child.returncode))
     if p.returncode!=status:
         raise RuntimeError((args,p.returncode,p.stdout[-500:],p.stderr[-1200:]))
     return p
@@ -57,10 +71,11 @@ def check(work):
     gcc=os.environ.get('VIVE_GCC','gcc')
     clang=os.environ.get('VIVE_CLANG','clang')
     cc_san=os.environ.get('VIVE_CLANG_SAN',clang)
-    for name,cc,opts in [
+    profiles=[
         ('gcc',gcc,['-O3','-flto']),('clang',clang,['-O3','-flto','-fuse-ld=gold']),
         ('gcc-san',gcc,['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie']),
-        ('clang-san',cc_san,['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie'])]:
+        ('clang-san',cc_san,['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie'])]
+    for name,cc,opts in profiles:
         exe=work/name
         run([cc,'-std=c11',*opts,'-I',CORE/'runtime','-I',work,HERE/'host.c','-pthread','-o',exe])
         observed=run([exe],input=raw).stdout
@@ -70,14 +85,24 @@ def check(work):
         for case,row in zip(inputs,lines):
             m,g,_,_,w,e,p,s,d=case
             assert row[:7]==[m,g,w,e,p,s,d]
-            assert row[7:-4]==expected(*case),(name,case,row)
+            assert row[7:-12]==expected(*case),(name,case,row)
+            pid,tid,start,complete,joined,published=row[-12:-6]
+            if m and not d:
+                assert pid!=tid and tid>0 and 0<start<=complete<=joined<=published
+            else:
+                assert pid>0 and [tid,start,complete,joined,published]==[0]*5
+            actual_read = [-1,errno.EBADF] if e else [w,0]
+            assert row[-6:-4]==(actual_read if m and not d else [0,0])
             addr,start,worker,end=row[-4:]
             if d: assert addr==start==worker==end==0
             elif not m: assert addr and start==worker==end==0
             else: assert addr and addr==start==worker==end
         print(name,len(lines),'calls matched storage transfers, POSIX statuses and receipt orders')
+    import pair
+    pair.check(CORE,HERE,work,run,profiles)
     import admission
     admission.check(CORE,work,source,run)
+    (work/'commands.jsonl').write_text(''.join(json.dumps(item)+'\n' for item in COMMANDS))
     return len(inputs)
 
 if __name__=='__main__':
