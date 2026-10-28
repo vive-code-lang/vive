@@ -1,0 +1,15 @@
+{
+  "production": "5e4583856791965cf4a8b9f4311c4b6e00da4f06",
+  "public_parent": "4bff201777d6f350cd00a6332f47537f5f24482c",
+  "original_source": "93f2f51ae98c758dddaf8f42621b85ac4bdf93dd",
+  "candidate_measurement": "0d5643cf008c86fbd37ff0b82f2721402e9ab861",
+  "actual_physical_products": 16,
+  "portable_ratio_rows": 144,
+  "mechanistic_scope": "Callgrind, three scans with collection enabled only in state_query. The unwound driver, fixture setup and teardown are outside collection.",
+  "control_outputs": 288,
+  "research_control": "C++20 standard-layout pointer and length, resident heap arrays of two words",
+  "word_same_exact_measured_images": 2,
+  "elapsed_seed": 809037,
+  "elapsed_grant": 22210,
+  "retimed_at_public_parent": 0
+}
