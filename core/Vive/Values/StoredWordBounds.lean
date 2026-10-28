@@ -102,7 +102,21 @@ private theorem bin_fits (valid : Valid facts s) (ra : readArg s a = .ok x)
       rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add]
       exact widen hx (by omega)
   | order => simp only [Fits,Bin.eval,binWidth]; split <;> first | decide | (split <;> decide)
-  | sub | ashr => exact wide
+  | sub =>
+    cases a with
+    | reg => exact wide
+    | lit k =>
+      change Except.ok k = Except.ok x at ra
+      cases ra
+      simp only [binWidth]
+      split
+      · rename_i noWrap
+        change (x-y).toNat < _
+        have fit : y.toNat < 2^(argWidth facts b) := hy
+        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]
+        exact Nat.lt_of_le_of_lt (Nat.sub_le ..) hx
+      · exact wide
+  | ashr => exact wide
 
 private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
     (chosen : learned facts op out.ok = some (slot,w)) : Fits (Range.word out.slots slot) w := by
@@ -216,34 +230,53 @@ private theorem join_valid (right : Valid r s) : Valid (join l r) s := by
   subst w
   exact widen (right _ _ hr) (Nat.le_max_right ..)
 
-/-- A reachable store observes a word in the selected field's unsigned range,
-    including after any loop backedge, refused window or ordinary call return. -/
-theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
-    (hit : plan.admits pc arg layout = true) (value : readArg s arg = .ok w) : w ≤ layout.maxValue := by
+private theorem register_width (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.bits? pc j = some bits) (value : readArg s (.reg j) = .ok w) : Fits w.toNat bits := by
   cases plan with
   | none => contradiction
   | some c =>
-    cases arg with
-    | lit => contradiction
-    | reg j =>
-      obtain ⟨start,trace⟩ := reach.history
-      have initialOK : Valid (entry proc) start := by
-        intro i bits found
-        simp [entry,Array.getElem?_replicate] at found
-        rw [← found.2]
-        exact word_fits _ _
-      obtain ⟨facts,found,correct⟩ := Optimize.facts_on_visit c.closed initialOK
-        (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound (Range.history_visit trace)
-      change (c.table[pc]?).join = some facts at found
-      simp only [Plan.admits,found,Option.bind_some] at hit
-      cases bounded : facts[j]? with
-      | none => simp [bounded] at hit
-      | some bits =>
-        have fit := correct j bits bounded
-        rw [Range.seen value] at fit
-        simp [bounded] at hit
-        have final := widen fit hit
-        have maxValue : layout.maxValue.toNat + 1 = 2^(8*layout.bytes) := by cases layout <;> decide
-        exact UInt64.le_iff_toNat_le.mpr (by unfold Fits at final; omega)
+    obtain ⟨start,trace⟩ := reach.history
+    have initialOK : Valid (entry proc) start := by
+      intro i bits found
+      simp [entry,Array.getElem?_replicate] at found
+      rw [← found.2]
+      exact word_fits _ _
+    obtain ⟨facts,found,correct⟩ := Optimize.facts_on_visit c.closed initialOK
+      (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound (Range.history_visit trace)
+    change (c.table[pc]?).join = some facts at found
+    change ((c.table[pc]?).join.bind fun fs => fs[j]?) = some bits at hit
+    rw [found] at hit
+    simpa [Range.seen value] using correct j bits hit
+
+/-- A reachable word has the compiler's upper bound after any loop backedge,
+    refused window or ordinary call return. -/
+theorem Plan.upper_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.upper? pc a = some cap) (value : readArg s a = .ok w) : w.toNat ≤ cap := by
+  cases a with
+  | lit k =>
+    change Except.ok k = Except.ok w at value
+    cases value
+    exact Nat.le_of_eq (Option.some.inj hit)
+  | reg j =>
+    cases found : plan.bits? pc j with
+    | none => simp [Plan.upper?,found] at hit
+    | some bits =>
+      simp [Plan.upper?,found] at hit
+      have fit := register_width plan reach found value
+      unfold Fits at fit
+      omega
+
+theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.admits pc arg layout = true) (value : readArg s arg = .ok w) : w ≤ layout.maxValue := by
+  cases arg with
+  | lit => contradiction
+  | reg j =>
+    cases found : plan.bits? pc j with
+    | none => simp [Plan.admits,found] at hit
+    | some bits =>
+      simp [Plan.admits,found] at hit
+      have final := widen (register_width plan reach found value) hit
+      have maxValue : layout.maxValue.toNat + 1 = 2^(8*layout.bytes) := by cases layout <;> decide
+      exact UInt64.le_iff_toNat_le.mpr (by unfold Fits at final; omega)
 
 end Vive.Values.StoredWord

@@ -26,6 +26,9 @@ def binWidth (facts : Widths) (fn : Bin) (a b : Arg) : Nat :=
   | .bor | .xor => max x y
   | .add => min 64 (max x y + 1)
   | .mul => min 64 (x + y)
+  | .sub => match a with
+    | .lit k => if 2^y - 1 ≤ k.toNat then x else 64
+    | .reg _ => 64
   | .shl => match b with
     | .lit k => min 64 (x + k.toNat % 64)
     | .reg _ => 64
@@ -79,10 +82,17 @@ structure Certificate (p : CheckedProc) where
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
 
+def Plan.bits? (plan : Plan p) (pc slot : Nat) : Option Nat :=
+  plan.bind fun c => (c.table[pc]?).join.bind (·[slot]?)
+
+def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
+  | .lit k => some k.toNat
+  | .reg i => (plan.bits? pc i).map fun w => 2^w - 1
+
 def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : Bool :=
-  match plan, arg with
-  | some c, .reg slot => ((c.table[pc]?).join.bind (·[slot]?)).any (· ≤ 8 * layout.bytes)
-  | _, _ => false
+  match arg with
+  | .reg slot => (plan.bits? pc slot).any (· ≤ 8 * layout.bytes)
+  | _ => false
 
 def analyze (p : CheckedProc) : Plan p := do
   guard (p.code.any fun instr => match instr with

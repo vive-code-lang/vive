@@ -14,6 +14,7 @@ import Vive.Values.WordInputs.Select
 import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
+import Vive.Values.Optimize.CountedAccess
 import Vive.Values.SignedProductPlan
 import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
@@ -172,7 +173,8 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result Statement := do
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (precheckedByte : Bool := false) : Result Statement := do
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
@@ -250,16 +252,16 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
-      | _ => ranges.admits hot pc i idx || e.byteFits pc i idx 1
+      | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
     let some short := shortByteRange src layout idx | return go no
-    let guard := if e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
+    let guard := if precheckedByte || e.byteFits pc i idx layout.bytes then [] else ["  if (" ++ short ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";"] : List Statement) ++ guard ++
       (readElement layout (src ++ ".data + offset")).map Statement.text ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
-    let inside := ranges.admits hot pc i idx || e.byteFits pc i idx 1
+    let inside := precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     let valueFits := e.storedWords.admits pc val .u8
     let tests := (if inside then [] else [a idx ++ " < " ++ r i ++ ".len"]) ++
       (if valueFits then [] else [a val ++ " <= UINT8_MAX"])
@@ -268,7 +270,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .byteStore i idx val layout =>
     let dst := r i
     let some short := shortByteRange dst layout idx | return go no
-    let tests := (if e.byteFits pc i idx layout.bytes then [] else [short]) ++
+    let tests := (if precheckedByte || e.byteFits pc i idx layout.bytes then [] else [short]) ++
       (if e.storedWords.admits pc val layout then [] else (oversizedElement layout).toList)
     let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
     return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ a idx ++ ";",
@@ -646,6 +648,40 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : 
   Statement.text ("\n#ifndef __OPTIMIZE_SIZE__\nif (" ++ String.intercalate " && " guards ++ ") {\n" ++
     String.intercalate "\n" steps ++ "\n}\n#endif\n") ++ scalar
 
+private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
+private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
+private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
+private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
+    (scalar : Statement) : Statement := Id.run do
+  let count := "(" ++ e.arg loop.bound ++ " - " ++ e.place loop.control ++ ")"
+  let active := e.place loop.control ++ " < " ++ e.arg loop.bound
+  let checks := ((loop.fields.map (·.need)).eraseDups).flatMap fun need =>
+    match need with
+    | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
+    | .cursor view index stride =>
+      let len := e.place view ++ ".len"
+      let base := e.place index
+      [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
+  return "if (" ++ String.intercalate " && " (active :: checks) ++ ") " ++
+    Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
+
+private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List Nat))
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
+  let fast := countedLabel loop.head
+  let test := "if (" ++ e.place loop.control ++ " < " ++ e.arg loop.bound ++ ") " ++
+    Statement.jump (fast (loop.head+1)) ++ " " ++ go loop.finish
+  let steps ← loop.body.mapM fun pc => do
+    let stmt ← match e.proc.code[pc]! with
+      | .jump dst => pure (Statement.jump (fast dst))
+      | .step op yes no => do
+        let step ← emitOp p e plans pc op yes no window ranges hot (loop.fields.any (·.pc == pc))
+        pure (step.retarget (label yes) (fast yes))
+      | _ => throw "unexpected terminal in a counted byte loop"
+    return Statement.mark (fast pc) ++ " " ++ stmt
+  return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -660,6 +696,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
   let cycles := CounterCycles.analyze e.proc
+  let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
+    loop.fields.any fun field =>
+      !e.byteFits field.pc field.view field.index field.layout.bytes &&
+      !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -733,6 +773,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | none => pure (stmt, next)
       | _ => pure (stmt, next)
     next := after
+    let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
+      .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
+    let text := (counted.find? (·.head == i)).elim text fun l =>
+      .target countedSpeed (e.countedGate l text) text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -744,7 +788,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
   let prelude := ((← e.tabulation p) ++ locals).map Statement.text
-  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ exits
+  let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
+  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Result String := do
