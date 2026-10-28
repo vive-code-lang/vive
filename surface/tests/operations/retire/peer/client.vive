@@ -1,0 +1,18 @@
+import protocol.vive
+
+private proc surface_sink in slot:slice<word> ready:Ready@slot value?:word ok slot value err slot
+  call close_ready slot ready -> closed refused
+closed:
+  set value 73
+  return ok
+refused:
+  return err
+end
+
+proc sink_gate in slot:slice<word> ready:Ready@slot value?:word ok slot value err slot
+  call surface_sink slot ready value -> done refused
+done:
+  return ok
+refused:
+  return err
+end
