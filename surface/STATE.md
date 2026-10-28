@@ -32,14 +32,21 @@ validators retain actual fresh declaration queries and reject forged evidence.
 Twenty-eight malformed trees and metadata/order/occupancy/budget holdouts pass.
 No public Surface nesting or new production provider authority is admitted.
 
+The refusal followup at `e5767a16` passes 60 Reference/360 native observations
+and 14/14 deliberately wrong refusal-handler observations. Leak detection and
+allocation denial are explicit. The public continuation also repeats its
+original 6/48 and 18/18 observations after D55; the lossless replay is retained
+in `docs/spec/results/surface-body-d55-reconciliation.json`.
+
 Incoming Core worker/session work through `2047f165` was rebuilt before those
 runs. Later D55 clarifications and grouped Base64 are preserved through
 `54498ae9`; their independent peer measurements are not Surface admission.
 The prior public-body/selected-query evidence retains its actual earlier pins.
 The next runtime slices must name the newly matched source/tool revision.
 
-Next qualify forced callee-refusal exits, an unrelated live anchored-duty case
-and actual provider signature edits. Compare function-wide frame slots with
+Next qualify an unrelated live anchored-duty case and actual provider signature
+edits. Core identified a relevant existing LateAck/private-decoder positive;
+keep that private issuer authority separate from Surface access. Compare frame slots with
 explicit result declarations before selecting public syntax. Keep all duties,
 word result order, finite budgets and independent observations. The scripted
 provider and its test-only generation observer remain distinct from the foreign

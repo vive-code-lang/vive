@@ -73,9 +73,21 @@ nor effects, and emitted code still needs full Core admission. No extra interfac
 digest or custom source hash is introduced. These restrictions leave the public
 VC-006/VC-012/VC-013 contracts and both D55 specifications unchanged.
 
-Next freeze and execute forced ordinary-refusal exits for the terminal and the
-test observer, plus a live anchored-duty differential case and actual provider
-signature edits. Keep the observer's two declared word-producing exits distinct
-from a physical read failure. Do not change the frozen receiver to hide a missing
-result. Runtime refusal coverage, public-source diagnostics, alternate result
+The independently frozen `continuations.json` now drives forced ordinary-refusal
+exits for the terminal and test observer. Source/tools `e5767a16` pass 60 Reference
+and 360 native observations across both clients, including explicit leak checks
+and denied allocation. Two wrong refusal-only handlers are detected in 14/14
+Reference/native observations. The [complete record](../../../../../docs/spec/results/surface-nested-operation-refusals.json)
+retains all commands; the original observation files remain unchanged. Run
+`continuations.py` with `--lake`, `--core-tools-built-from` and `--artifacts`.
+
+The observer's two declared word-producing exits are distinct from a physical
+read failure. Core review also identifies an existing ambient-duty positive:
+`core/bench/resource/owned-read/harness.vive.inc` retains LateAck while the private
+decoder uses its root. Cross-reactor, equal-empty-sibling and unsettled-drop
+neighbors preserve the corresponding refusals. That private decoder is test
+adapter authority, not a new Surface constructor grant.
+
+Next reproduce the ambient-duty boundary through a public read-only test helper
+and actual provider signature edits. Public-source diagnostics, alternate result
 declarations and complete authoring costs remain gates before public nesting.
