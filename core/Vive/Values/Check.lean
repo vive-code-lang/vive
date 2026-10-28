@@ -360,8 +360,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
-  for (caller, source) in procs.zip p.procs do
-    ScalarInputs.checkCalls checked caller source.slots.length
+  ScalarInputs.checkCalls checked p.procs
   finiteNativeInstantiations checked
   checkDisposal checked
   checkTables checked
