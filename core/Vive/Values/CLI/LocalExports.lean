@@ -14,7 +14,7 @@ private def sourceGroups : List String → List (List String)
 
 /-- Check a source group once. Each root is specialized with only the
     grants on its own file group, then rendered in its own C namespace. -/
-private def localGroup : List String → IO (List (Task (Result RenderedExport)))
+private def localGroup (inlineRoots : List String) : List String → IO (List (Task (Result RenderedExport)))
   | [] => throw <| IO.userError "expected an input file after export-local or --from"
   | path :: args => do
     let (entries, flags) := args.span (!·.startsWith "--")
@@ -25,7 +25,7 @@ private def localGroup : List String → IO (List (Task (Result RenderedExport))
     unless input.usesStorage do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
     let p ← IO.ofExcept <| (parseProgram input.texts >>= check).mapError (fun msg => s!"{path}: {msg}")
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
-      (renderExport p proc symbol trusted true).mapError fun msg => s!"{path}: {msg}"
+      (renderExport p proc symbol trusted (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
@@ -50,15 +50,22 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
         declarations := declarations.push (declaration name byValue)
   return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations.toList ++ units.map (·.code))
 
+private def localOptions (hostPrototypes : Bool) (roots : List String) :
+    List String → Result (Bool × List String × List String)
+  | "--host-prototypes" :: rest => localOptions true roots rest
+  | "--inline-root" :: symbol :: rest => localOptions hostPrototypes (symbol :: roots) rest
+  | ["--inline-root"] => throw "expected a local export symbol after --inline-root"
+  | rest => pure (hostPrototypes, roots, rest)
+
 def exportLocal (args : List String) : IO UInt32 := do
   try
-    let (hostPrototypes, args) := match args with
-      | "--host-prototypes" :: rest => (true, rest)
-      | _ => (false, args)
-    let jobs := (← (sourceGroups args).mapM localGroup).flatten
+    let (hostPrototypes, roots, args) ← IO.ofExcept (localOptions false [] args)
+    let jobs := (← (sourceGroups args).mapM (localGroup roots)).flatten
     let units ← jobs.mapM fun job => IO.ofExcept job.get
+    for symbol in roots do
+      unless units.any (·.symbol == symbol) do throw <| IO.userError s!"unknown local export symbol '{symbol}' for --inline-root"
     IO.print (← IO.ofExcept (joinLocal units hostPrototypes))
-    return 0
+    return (0 : UInt32)
   catch e => IO.eprintln (toString e); return 1
 
 end Vive.Values.CLI
