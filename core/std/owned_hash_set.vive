@@ -68,23 +68,32 @@ proc set_capacity_ref<K> in set:ref<HashSet<K>> count?:word ok = count err =
   return ok
 end
 
+# Lookup cannot resume until all directory heads have been cleared.
+private proc set_zero_heads in meta:owner mask:word ok = err =
+  locals dirs:word i:word
+  add dirs mask 1
+  set i 0
+zero:
+  lt i dirs else done
+  owner.store meta i 0 else refused
+  add i i 1
+  jump zero
+done:
+  return ok
+refused:
+  return err
+end
+
 proc set_clear<K> in set:HashSet<K> ok = err =
-  locals cells:slots<K> meta:owner mask:word top:word free:word live:word dirs:word i:word
+  locals cells:slots<K> meta:owner mask:word top:word free:word live:word
   unpack set cells meta mask top free
   slots.len live cells
   eq live 0 -> reset clear
 clear:
   call sparse_clear<K> cells -> heads heads
 heads:
-  add dirs mask 1
-  set i 0
-zero:
-  lt i dirs else reset
-  owner.store meta i 0 else broken
-  add i i 1
-  jump zero
+  call set_zero_heads meta mask else broken
 reset:
-  # All bucket heads are empty. Insertion overwrites each old per-slot link.
   set top 0
   set free 0
   pack set cells meta mask top free
@@ -784,4 +793,70 @@ proc set_into_release_empty<K> in iter:HashSetIntoIter<K> ok - err iter
 occupied:
   pack iter cells next
   return err
+end
+
+# The directory stays with the drain. Neither lookup nor insertion can observe
+# its old links while keys are being yielded from the sparse backing.
+resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask:word initial:word
+
+proc set_drain<K> in set:HashSet<K> drain?:HashSetDrain<K> ok drain err set
+  locals cells:slots<K> meta:owner mask:word top:word free:word count:word entries:HashSetIntoIter<K>
+  unpack set cells meta mask top free
+  slots.len count cells
+  set top 0
+  pack entries cells top
+  pack drain entries meta mask count
+  return ok
+end
+
+proc set_drain_len<K> in drain:ref<HashSetDrain<K>> count?:word ok = count err =
+  locals entries:ref<HashSetIntoIter<K>> cells:ref<slots<K>>
+  ref.field entries drain entries
+  ref.field cells entries cells
+  slots.len count cells
+  drop cells
+  drop entries
+  return ok
+end
+
+proc set_drain_next<K> in drain:HashSetDrain<K> key?:K ok = key err =
+  locals entries:HashSetIntoIter<K> meta:owner mask:word initial:word
+  unpack drain entries meta mask initial
+  call set_into_next<K> entries key else empty
+  pack drain entries meta mask initial
+  return ok
+empty:
+  pack drain entries meta mask initial
+  return err
+end
+
+proc set_drain_finish_empty<K> in drain:HashSetDrain<K> set?:HashSet<K> ok set err drain
+  locals entries:HashSetIntoIter<K> meta:owner mask:word initial:word cells:slots<K> next:word left:word top:word free:word
+  unpack drain entries meta mask initial
+  unpack entries cells next
+  slots.len left cells
+  eq left 0 else pending
+  eq initial 0 -> restore clear
+clear:
+  call set_zero_heads meta mask else pending
+restore:
+  set top 0
+  set free 0
+  pack set cells meta mask top free
+  return ok
+pending:
+  pack entries cells next
+  pack drain entries meta mask initial
+  return err
+end
+
+proc set_drain_close<K> in drain:HashSetDrain<K> set?:HashSet<K> ok set err drain
+  locals key:K
+next:
+  call set_drain_next<K> drain key else empty
+  drop key
+  jump next
+empty:
+  call set_drain_finish_empty<K> drain set ?
+  return ok
 end
