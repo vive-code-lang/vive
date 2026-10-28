@@ -28,13 +28,14 @@ and the verified push broadcast. Named callable emission keeps its original
 Collections additionally repeat at `af558cd9` after scalar capacity admission.
 The paired edition preserves reviewed Core `38c543ed` and all 311 source paths.
 
-Continue reusable opaque Surface resource modules from peer `2f366d72`, retaining
+Reusable opaque Surface resource modules are integrated locally at `72483817`
+from peer `2f366d72`, retaining
 its preceding `5edd5665` freeze and `d5527443` candidate history. Do not adopt
 d552 alone: Core reproduced a client bypass of private constructor/terminal
 operations by redeclaring Core bindings. The correction restricts those bindings
-to the defining module. Independent author source/cases and a receiver have
+to the defining module. Independent native receiver qualification is now next. Independent author source/cases and a receiver have
 arrived privately; inspect and retain their provenance before running them.
-The old private-helper inference gap also needs explicit-owner regression checks:
+The old private-helper inference gap is repaired at `a4bfc72c`:
 inferred owner types must not bypass declared access or one-owner limits.
 D46/C45 is reserved for this bounded module contract; host transport, anchored
 operations and asynchronous finalizers remain excluded. Keep working after

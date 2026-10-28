@@ -42,8 +42,11 @@ closed public contracts and canonical nominal identities. Try
 [the module guide](tests/modules/README.md) and [S-MODULE-001](spec/SPEC.md#s-module-001).
 Body edits and context retrieval track every imported source. Named sums retain
 closed public payload contracts. [Private resource modules](tests/modules/resources/README.md)
-may use one explicit checked Core provider behind public value wrappers; public
-owners, imported owner transitions and generic imports remain unsupported.
+may use one explicit checked Core provider behind public value wrappers.
+[Opaque resource interfaces](tests/collections/opaque/README.md) now admit
+module-only acquisition/edit/take operations with defining-module-only Core
+bindings; native receiver qualification is in progress. Resource-bearing host
+entries, imported owner transitions and generic imports remain unsupported.
 The root-only editor has no provider argument and fails closed for resource graphs.
 Pure graphs also support [static forwarding declarations](spec/SPEC.md#s-module-004):
 `pub run = policy.combine(success:0);` keeps the imported target's unbound names,

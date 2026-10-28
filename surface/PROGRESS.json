@@ -213,8 +213,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.45",
-    "contract_revision": 44,
+    "edition": "0.1-draft.46",
+    "contract_revision": 45,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -293,7 +293,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "opaque-resource-module-qualification",
-    "summary": "D45/C44 is published with Core peer review and verified broadcast. Corrected2f366d72 public resource-module proposal remains unmerged while independent scope/custody tests are added. An older inferred-owner admission gap is corrected against the existing explicit-signature rule.",
+    "summary": "D45 is published; corrected opaque resource modules are integrated locally at72483817, with the independent owner-inference repair a4bfc72c. D46/C45 source contract and receiver qualification are in progress; native evidence is not yet claimed.",
     "paths": [
       "surface/compiler",
       "surface/tests/collections/opaque",
@@ -302,9 +302,9 @@
       "docs/spec"
     ],
     "next": [
-      "Retain provider-scope forgery and explicit-owner inference regressions",
-      "Integrate corrected peer resource commits preserving attribution; qualify original and independent native clients",
-      "Publish paired D46/C45 only after qualification; continue source/whole-agent token gates"
+      "Qualify original32 vector cases, imported-helper trap cleanup and independent192-case caller through both native compilers",
+      "Review paired D46/C45 with Core and retain exact source/tool receipts",
+      "Measure full source/closure/task costs and continue beyond the minimum gate"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1381,5 +1381,17 @@
     "evidence": "docs/research/results/operation-contracts-model.json",
     "next": "Review a bounded Surface/Core profile; preserve anchored/split-result restrictions until actual lowering and native evidence exist.",
     "optional_source_review": "Second Opus5.5 max consultation timed out after900s with no final response; no endorsement. Original Nuclei source review remains separately completed."
+  },
+  "opaque_resource_modules": {
+    "status": "source-implemented-native-qualification-pending",
+    "peer_freeze": "5edd5665686a02f9e3adbcf7449c2c4806d22955",
+    "peer_candidate": "d552744349c5213f3c9e8eaea4e492d60d73d8bc",
+    "provider_scope_fix": "2f366d7277aafef63d3c9bad9bef01fac401aa71",
+    "owner_inference_fix": "a4bfc72c5af380413eab3dbbea2bc2521cfdef10",
+    "integration": "72483817c95481779bba456aa85f1f5a5b0aa1c3",
+    "protocol": "surface/tests/collections/opaque/PROTOCOL.md",
+    "independent_peer_packet": "surface/tests/collections/opaque/peer/README.md",
+    "limits": "No host owner transport, anchors, async finalizers or efficiency claim",
+    "optional_review": "Focused Opus5.5 max review timed out after900s without a final response; no endorsement or completed review claimed"
   }
 }

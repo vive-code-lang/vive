@@ -337,3 +337,21 @@ refusal, relocation and cleanup observations qualify this particular path.
 Core's generic element API remains behind the adapter; this is not general
 Surface collection/generic/borrow support. Both paired references remain
 compatible without a new rule or review-pin refresh.
+
+## Reusable resource module boundary
+
+D46/C45 records S-MODULE-005 without changing the reviewed Core interface.
+The Surface defining module selects an explicit checked terminal binding and
+alone may bind Core operations over that resource. Importers use public
+operations or retained-owner Surface helpers; equal physical layouts do not
+merge resource identities. A private finalizer remains callable by generated
+cleanup, not by an importing source expression. Public resource signatures are
+Surface-only and do not widen standalone/callable host transport. Existing Core
+admission and any declaring-module provider grant remain required.
+
+The [qualification contract](tests/collections/opaque/PROTOCOL.md) includes the
+original private-constructor forgery and independent client. The post-inference
+check preserves explicitly declared owner type/access; it does not infer new
+custody modes. Source tests pass; complete native receiver evidence is pending.
+Anchors, phase-indexed/split owner results and pending-operation trap responsibility
+must receive their own contract before any asynchronous Surface connector.

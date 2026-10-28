@@ -548,7 +548,7 @@ Records, scopes or infallible-call summaries need independent contracts; an
 absent Core error payload is not a certificate that a call cannot refuse.
 
 
-### Explicit instances qualified; composition comes next
+### Explicit instances and named composition qualified; reusable resource interfaces next
 
 The [bounded instance connector](tests/collections/direct/README.md) now removes
 the vector adapter and preserves the full frozen allocation/value corpus,
@@ -560,13 +560,29 @@ screens and their losses; do not revive an unqualified shorthand as a solution.
 The reported application composition blocker now has a qualified opt-in route:
 [`--export-name`](tests/named-exports/README.md) preserves default output/API and
 makes named shared helpers private. Four inline/shared mode pairs pass actual
-Core/Reference/native tests. Independent peer replay and the reserved D45/C44
-paired update remain next; this is source composition, not a token win.
+Core/Reference/native tests. Paired D45/C44 and independent peer replay are
+published at `3cab5ec8`; this is source composition, not a token win.
+
+The next bounded step is [reusable opaque resource modules](tests/collections/opaque/README.md).
+Qualify the corrected defining-module provider authority, public edit helpers,
+private finalizer trap paths and closed host ABI before D46/C45 publication.
+Reuse the original vector allocator corpus and independently authored client.
+Retain the successful private-constructor forgery from the first prototype as a
+regression witness. Do not infer ownership through the scalar signature path.
+Then recount complete shared libraries, each client and dependency closure;
+retain the single-client loss and compare against strong direct Core modules.
+Follow with multi-client generation/repair tasks that count API retrieval,
+diagnostics and all model turns. Source reuse alone does not pass S3.
+
+Anchored/split-result operation lowering follows this boundary work. Keep
+physical anchor identity, target/ack phase distinctions and explicit pending
+responsibility separate; a synchronous terminal finalizer cannot settle an
+in-flight external operation.
 
 The Core scripted owned-read library is a reviewed prerequisite, not a Surface
 or OS adapter. The cross-layer [S1 operation corpus](../docs/research/operation-contracts.md)
 now freezes 13 histories and 93 intermediate checkpoints before its new model
 or Surface lowering. Preserve separate backing access, receipt identity and
-responsible ownership, including an unresolved shutdown prefix. Validate the
-model and policy mutants, then coordinate a source profile before implementing
-S5. Keep the existing synchronous finalizer restrictions and S3 minimum gates.
+responsible ownership, including an unresolved shutdown prefix. The independent
+model passes all checkpoints and ten policy mutants at `5309173c`; coordinate
+a source profile before implementing S5. Keep the existing synchronous finalizer restrictions and S3 minimum gates.

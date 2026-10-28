@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.45 / contract 44<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/38c543ed8c44c605cdf425e3caca3e79a222aced">38c543e</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.46 / contract 45<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/38c543ed8c44c605cdf425e3caca3e79a222aced">38c543e</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -563,6 +563,22 @@ retains exact values, handle events, LIFO finalizations and refused/mutated
 controls; a well-typed wrong-owner read demonstrates why admission alone is
 insufficient. Core instructions, word transport, trust premises and the reviewed
 source inventory are unchanged. No native-refinement theorem is added.</p>
+<p>Surface's <a href="../../surface/spec/SPEC.html#s-module-005">S-MODULE-005</a> additionally
+admits public opaque resource interfaces with explicit checked terminal bindings.
+Only the defining Surface module can bind Core operations against its resource;
+ordinary importers use public operations or retained-owner Surface helpers.
+Canonical resource families remain distinct even when both map to the same Core
+storage type. This is a Surface visibility check, not a new Core nominal type or
+construction grant. The selected finalizer may be private to the Surface module;
+generated calls still use checked public Core procedures and preserve any exact
+Core declaring-module foreign grant. Terminal bindings consume their owner on
+both ordinary exits. Public Surface source signatures do not admit owner values
+at a native host boundary; callable exports retain closed values and the existing
+word ABI. All emitted calls, joins and exits still require Core admission.
+Private-input inference cannot bypass Surface's explicit owner/access and arity
+checks. Anchored operations and asynchronous finalization remain excluded.
+<a href="../../surface/tests/collections/opaque/README.md">Qualification and current limits</a>
+are separate from Core proofs, external-provider obligations and native refinement.</p>
 <p>Surface's <a href="../../surface/spec/SPEC.html#s-module-004">S-MODULE-004</a> derives a closed
 forwarding function from one imported public scalar-input contract and named
 literal bindings. It emits ordinary calls or the existing bounded inlining path;
@@ -857,9 +873,9 @@ with no Core implementation change or extra foreign authority. See
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-004">VC-004</a> - Custody survives every path</td>
-<td>two-owner-private-explicit-word-instances</td>
+<td>two-owner-explicit-word-instances</td>
 <td>System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy</td>
-<td>bounded-private-synchronous-owner-instances</td>
+<td>bounded-synchronous-module-owners</td>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-005">VC-005</a> - Loans refer to actual backing</td>
@@ -905,9 +921,9 @@ with no Core implementation change or extra foreign authority. See
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-012">VC-012</a> - Public contracts are closed</td>
-<td>bounded-value-and-private-resource-modules</td>
+<td>bounded-value-and-opaque-resource-modules</td>
 <td>module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView.</td>
-<td>closed-values-private-explicit-provider-instances</td>
+<td>closed-values-and-opaque-resource-modules</td>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-013">VC-013</a> - The selected host path must admit the values</td>

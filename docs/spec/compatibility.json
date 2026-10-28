@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.45",
+  "edition": "0.1-draft.46",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 44,
+  "contract_revision": 45,
   "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -57,9 +57,9 @@
     {
       "id": "VC-004",
       "title": "Custody survives every path",
-      "surface_status": "two-owner-private-explicit-word-instances",
+      "surface_status": "two-owner-explicit-word-instances",
       "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy",
-      "connector_status": "bounded-private-synchronous-owner-instances",
+      "connector_status": "bounded-synchronous-module-owners",
       "profiles": [
         "system",
         "storage",
@@ -166,9 +166,9 @@
     {
       "id": "VC-012",
       "title": "Public contracts are closed",
-      "surface_status": "bounded-value-and-private-resource-modules",
+      "surface_status": "bounded-value-and-opaque-resource-modules",
       "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView.",
-      "connector_status": "closed-values-private-explicit-provider-instances",
+      "connector_status": "closed-values-and-opaque-resource-modules",
       "profiles": [
         "system",
         "storage",
@@ -1675,8 +1675,8 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit",
-    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; public resource custody and Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport",
+    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; resource-bearing host entries, public scalar-only Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
@@ -1724,7 +1724,7 @@
     "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
     "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
-    "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; explicit public copyable outcome inputs; no public owner inputs, public owners/prototypes, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
+    "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; explicit public copyable outcome inputs; public opaque resource signatures only under S-MODULE-005; no resource-bearing host entries, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
     "module_tool_corpus": "surface/tests/modules/edit-cases.json",
     "module_edit_evidence": "docs/spec/results/surface-module-edits.json",
     "module_lexical_evidence": "docs/spec/results/surface-module-lexical.json",
@@ -1754,6 +1754,8 @@
     "named_export_corpus": "surface/tests/named-exports/PROTOCOL.md",
     "named_export_evidence": "docs/spec/results/surface-named-exports.json",
     "named_export_peer_evidence": "docs/spec/results/surface-named-exports-peer.json",
-    "named_export_scope": "Opt-in --export-name chooses one public Core entry; named shared helpers are private and avoid selected/public-provider names; defaults, source APIs and callable ABI unchanged; no runtime loader or foreign grant"
+    "named_export_scope": "Opt-in --export-name chooses one public Core entry; named shared helpers are private and avoid selected/public-provider names; defaults, source APIs and callable ABI unchanged; no runtime loader or foreign grant",
+    "opaque_resource_module_corpus": "surface/tests/collections/opaque/PROTOCOL.md",
+    "opaque_resource_module_qualification": "local-source-checking; native receiver pending"
   }
 }

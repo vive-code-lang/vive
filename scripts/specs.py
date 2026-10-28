@@ -187,15 +187,15 @@ def check():
             evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         elif rule['id'] == 'VC-012':
-            assert rule['surface_status'] == 'bounded-value-and-private-resource-modules'
-            assert rule['connector_status'] == 'closed-values-private-explicit-provider-instances'
+            assert rule['surface_status'] == 'bounded-value-and-opaque-resource-modules'
+            assert rule['connector_status'] == 'closed-values-and-opaque-resource-modules'
             assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'copyable-outcome-word-boundary' and rule['surface_status'] == 'scalar-and-copyable-outcome-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
         elif rule['id'] == 'VC-004':
-            assert rule['connector_status'] == 'bounded-private-synchronous-owner-instances'
-            assert rule['surface_status'] == 'two-owner-private-explicit-word-instances'
+            assert rule['connector_status'] == 'bounded-synchronous-module-owners'
+            assert rule['surface_status'] == 'two-owner-explicit-word-instances'
             assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'

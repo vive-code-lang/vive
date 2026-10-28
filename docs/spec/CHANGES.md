@@ -1,5 +1,25 @@
 # Specification changes
 
+## 0.1-draft.46 - contract revision 45
+
+Surface S-MODULE-005 admits reusable opaque resource interfaces with explicit
+checked finalizers. Only the defining module can bind Core operations against
+its resource; the original private prototype allowed a repeated binding to
+bypass private construction/termination. Public retained-owner helpers preserve
+explicit edit custody, and resource-bearing source APIs remain unavailable as
+host entries. Existing closed APIs and generated word transport are unchanged.
+Existing private resource callers need no migration. Previously accepted
+inferred owner parameters require an explicit `edit name:Resource` signature;
+the one-owner helper limit still applies.
+
+VC-004, VC-012 and VC-013 review both layers. Core's companion records existing
+custody, module lookup, provider grants and host admission; no Core instruction,
+ABI, runtime or source-review inventory changes. Preserve reviewed `38c543ed`
+and all 311 paths. Original vector cases and the independent client remain
+separate oracles. Local full-flow qualification is pending; no timing, binary
+size, token gate or native-proof claim is made.
+
+
 ## 0.1-draft.45 - contract revision 44
 
 Surface S-EXPORT-001 adds opt-in named callable emission. `--export-name NAME`
