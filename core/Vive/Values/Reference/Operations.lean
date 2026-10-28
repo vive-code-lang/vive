@@ -646,6 +646,65 @@ theorem Reference.prepare_plain (done : prepareCall s args windows = .ok (some (
     actual[j]? = (args.map (fun i => s[i]!)).toArray[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j :=
   (prepared_frame windows done).2 j plain (by simp)
 
+private theorem view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
+    slots[i]! = some (.byteView v) := by
+  obtain ⟨value,live,done⟩ := bind_ok h
+  cases value <;> try contradiction
+  case byteView other =>
+    cases done
+    rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+    cases slot : slots[i]? with
+    | none => simp [liveAt,slot] at live
+    | some entry =>
+      cases entry with
+      | none => simp [liveAt,slot] at live
+      | some value =>
+        simp [liveAt,slot] at live
+        simpa using live
+
+/-- Child window descriptors may differ on entry. Every saved parent for one
+    position is read from the untouched caller, even if views are repeated. -/
+private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
+    (arg : args[j]? = some i) (windows : List CallWindow) :
+    ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
+    (initial[j]? = some slots[i]! ∨ ∃ v, (j,v) ∈ parents) →
+    (∀ v, (j,v) ∈ parents → some (.byteView v) = slots[i]!) →
+    (actual[j]? = some slots[i]! ∨ ∃ v, (j,v) ∈ kept) ∧
+      ∀ v, (j,v) ∈ kept → some (.byteView v) = slots[i]! := by
+  induction windows with
+  | nil => intro _ _ _ _ done atSlot parents; cases done; exact ⟨atSlot,parents⟩
+  | cons w ws ih =>
+    intro initial parents actual kept done atSlot saved
+    obtain ⟨parent,read,next⟩ := bind_ok done
+    obtain ⟨a,_,next⟩ := bind_ok next
+    obtain ⟨n,_,next⟩ := bind_ok next
+    cases narrowed : parent.window a.toNat n.toNat with
+    | none => simp [narrowed,pure,Except.pure] at next
+    | some child =>
+      have step : prepareWindows slots args ws (initial.set! w.position (some (.byteView child)))
+          ((w.position,parent)::parents) = .ok (some (actual,kept)) := by simpa [narrowed] using next
+      apply ih step
+      · by_cases same : w.position = j
+        · right; exact ⟨parent,by simp [same]⟩
+        · rcases atSlot with eq | ⟨v,member⟩
+          · left; simpa [Array.set!_eq_setIfInBounds,same] using eq
+          · right; exact ⟨v,List.mem_cons_of_mem _ member⟩
+      · intro v member
+        rcases List.mem_cons.mp member with pair | member
+        · obtain ⟨pos,view⟩ := Prod.mk.inj pair
+          have atArg : args[w.position]! = i := by
+            rw [← pos,List.getElem!_eq_getElem?_getD,arg]; rfl
+          rw [atArg] at read
+          simpa [view] using (view_slot read).symm
+        · exact saved v member
+
+theorem Reference.prepare_projection (done : prepareCall s args windows = .ok (some (actual,parents)))
+    (pair : (i,j) ∈ args.zipIdx) :
+    (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! := by
+  have atArg := List.mem_zipIdx_iff_getElem?.mp pair
+  apply projected_actual atArg windows done _ (by simp)
+  left; simp [gatherArgs,List.getElem?_toArray,List.getElem?_map, atArg]
+
 theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
   clear_size args s
 

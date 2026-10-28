@@ -41,3 +41,11 @@ little: bytes.read value src offset u32le ?
 network: bytes.read value src offset u32be ?
   return ok
 end
+
+proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
+  eq big 0 -> little network
+little: bytes.write dst offset u32le value ?
+  return ok
+network: bytes.write dst offset u32be value ?
+  return ok
+end
