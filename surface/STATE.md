@@ -32,25 +32,35 @@ independent recounting verifies both source and visible-exchange tokenizers.
 The unused division/remainder primer error is disclosed and corrected; no task
 or accepted candidate used those unsupported operators.
 
-The active implementation slice is [copied word consumption](tests/libraries/consumed-words/PROTOCOL.md),
-frozen at `a1f42e43`. Baseline `1115045c` confirms all three providers pass Core
-admission/query while Surface rejects their consumed-input shapes specifically.
-The original retaining control again passes per Clang/GCC 64 Reference / 192
-native observations, its direct Core witness and both wrong-code/alias controls.
-The first baseline launch expected CLI exit 1 instead of the actual structured
-rejection exit 2; its failure remains retained separately. No language code has
-changed yet. Implement the word-only extension with explicit retention of the
-old owner/transition gates, then qualify the unchanged oracle and new controls.
+The [consumed-word extension](tests/libraries/consumed-words/README.md) is
+implemented at `baadeeb7` and qualified at `ba67a0ba` with coherent Core tools
+`8b75c70c`. Each compiler passes 192 Reference / 576 native observations, a
+separate explicit-val 4 / 12 control, four admitted wrong-code detections and two
+alias refusals. All 19 sanitizer execution logs per compiler are empty. The
+original 32-case oracle is unchanged. Before/after evidence and failed harness
+attempts are retained at `d833d8d9`; all 279 compiler and retained-evidence unit
+groups pass. No emitter change or efficiency win is claimed.
+Owner/transition bindings still require their scalar inputs on both exits.
 
-The independent read-only Opus review recommends direct typed binding work;
-[the next-step decision](authoring/agent-pilot/NEXT.md) distinguishes actual
-Core aliases/storage types from the current nominal-owner gate. No private-return
-inference or anonymous-range syntax is selected. Core's D38/C37 release is merged at `8b75c70c`, with coherent Core tools
-rebuilt at that revision. Baseline `c5357e47` repeats all three admissions,
-checked occupancy projections and specific Surface refusals. Compose paired
-edits on this edition and preserve its Core review metadata. Before the
-extension, 272 unit groups and all 255 atlas pages / 43,764 local links pass. The last verified published state
-is `c11bc1a9`, with a retained board receipt. Keep going after the next push.
+The last verified publication is `c8e54047`. Worker-planning refactor `2acd7896`
+is merged at `08a55ff9`, and coherent tools are rebuilt there; its full
+qualification replay passes at `c6ddbb13` under both compilers with identical
+normal observations and intact controls. Original execution pins remain intact.
+Core owns the pending D39/C38 release. Compose the reserved **D40/C39** after it
+lands, updating S-LIBRARY-001 and both paired references without replacing the
+incoming Core review metadata. Do not publish this admission extension without
+its immediate contract documentation. Continue after the next push.
+
+Read-only queries confirm `owned_vector` exposes `buffer<T>` with no nominal,
+while `owned_deque` exposes opaque `Deque<T>` plus an anchored iterator type.
+Both insertion calls consume the item on success. The next mapping must account
+for exact type instantiation, explicit terminal policy and isolated word copies;
+it cannot simply treat every collection as the existing opaque nongeneric owner.
+[The next-step decision](authoring/agent-pilot/NEXT.md) preserves the larger plan.
+The vector client still exceeds direct Core even with a free adapter. No private
+return inference, anonymous ranges or general Surface generics are selected.
+
+The sections below retain prior checkpoints; their next-step wording is historical.
 
 ### Completed generation pilot
 

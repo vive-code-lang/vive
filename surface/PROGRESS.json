@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "nullary-input-optimization-qualified",
+  "phase": "consumed-word-bindings-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -34,7 +34,8 @@
     "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
     "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
     "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider",
-    "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies"
+    "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies",
+    "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -295,8 +296,8 @@
       "surface/compiler/core_calls.py",
       "surface/tests/libraries/consumed-words"
     ],
-    "step": "Implement and qualify the frozen ordinary word-copy extension on merged D38/C37",
-    "published_checkpoint": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
+    "step": "Compose reserved D40/C39 after incoming D39/C38, publish qualified snapshot bindings, then implement a checked collection mapping",
+    "published_checkpoint": "c8e540471625d1315f5f6428a6f73bd93eb5fac8",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
@@ -309,14 +310,16 @@
       "Merged peer work through b69b669d; coherent Core build2850ab0b; all twelve model candidates requalify at d7943b2e with original observations unchanged",
       "271 unit groups; paired D37/C36 pass",
       "Atlas251 pages/43096 local links; no reader or visual code changed",
-      "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links"
+      "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links",
+      "Consumed snapshots: unchanged192 Reference/576 native per compiler plus explicit val4/12, four admitted mutation detections, two alias refusals; 19 empty sanitizer logs each",
+      "Worker-planning merge08a55ff9: coherent rebuild; complete consumed-word replay at c6ddbb13 matches original values and controls under both compilers",
+      "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge"
     ],
     "remaining": [
-      "Implement and fully qualify word-only snapshot consumption; retain independent expectations and existing owner/transition refusals",
-      "Compose S-LIBRARY-001 and paired contract edits on merged D38/C37 without changing Core semantics",
-      "Publish complete repair evidence and pre-extension controls, then continue direct typed-binding research without hiding adapter/client costs"
+      "Integrate pending D39/C38 and compose reserved D40/C39 without changing Core semantics or widening owner/transition gates",
+      "Publish focused checkpoint with verified board broadcast, then continue direct typed-collection bindings and complete client/task measurements"
     ],
-    "paired_files": "No language or ABI rule change; D37/C36 unchanged",
+    "paired_files": "Reserved D40/C39 after Core D39/C38; existing Core occupancy and ABI stay unchanged",
     "continue_after_checkpoint": true,
     "previous_nullary_work": {
       "owner": "Shahzad/Codex",
@@ -1223,5 +1226,29 @@
     "continue_after_checkpoint": true,
     "reconciled_core_tools": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
     "reconciled_workflow": "4e83f94e"
+  },
+  "consumed_word_bindings": {
+    "protocol": "a1f42e43",
+    "implementation": "baadeeb7",
+    "qualified_source": "ba67a0ba",
+    "core_tools_built_from": "8b75c70c39e88bed27885048a209851ab17fd461",
+    "record": "docs/spec/results/surface-consumed-words.json",
+    "per_compiler": {
+      "reference": 192,
+      "native": 576,
+      "explicit_val_reference": 4,
+      "explicit_val_native": 12,
+      "admitted_mutations": 4,
+      "alias_refusals": 2,
+      "empty_sanitizer_logs": 19
+    },
+    "failed_attempts": "Baseline exit-code expectation, bypass vacancy repair and absent control-case selection are retained; unchanged oracle.",
+    "limits": "Word-only admission extension; no general owner/generic/borrowed connector or token/size/runtime win.",
+    "reconciliation": {
+      "source": "c6ddbb13",
+      "core_tools": "08a55ff935ff67c2d21594664fc7a98501197fc8",
+      "record": "docs/spec/results/surface-consumed-words-reconciled.json",
+      "status": "same complete matrix and controls pass under both compilers; normal observations match original"
+    }
   }
 }
