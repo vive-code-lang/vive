@@ -1,6 +1,6 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the Vive library at `86faae73`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the Vive library at `a9944a03`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
