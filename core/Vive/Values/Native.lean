@@ -158,6 +158,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
   | .bits _ i => return r i
   | .convert p q i => return bits q (cast q (load p i))
   | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+  | .sqrt p i =>
+    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    return bits p (fn ++ load p i ++ ")")
   | .binary p fn i j =>
     let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
     return bits p (load p i ++ token ++ load p j)
