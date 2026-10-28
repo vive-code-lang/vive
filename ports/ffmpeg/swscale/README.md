@@ -26,6 +26,12 @@ luma. External row padding remains untouched.
 
 ## Pixel comparison
 
+The checker compares every visible pixel with FFmpeg's default CPU dispatch.
+For partial monochrome bytes, it takes the unused low bits from FFmpeg's scalar
+converter, which fills them from neutral luma. Some x86 paths produce different
+unused bits for the same pixels. The checker still compares the whole buffer,
+including the bytes between rows.
+
 The pinned FFmpeg CLI supplied 255 independent rawvideo frame outputs across
 all 17 directions. The 510 checked conversions matched all 3,850,374 active
 oracle bytes (1,206,541 pixels), both tightly packed and with odd address

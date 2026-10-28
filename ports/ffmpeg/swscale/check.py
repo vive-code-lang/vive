@@ -51,9 +51,10 @@ def load_kernel(compiler, cc, work):
     return dll
 
 
-def stock(ffmpeg, src, from_fmt, to_fmt, width, height):
+def stock(ffmpeg, src, from_fmt, to_fmt, width, height, *, scalar=False):
+    dispatch = ('-cpuflags', '0') if scalar else ()
     return subprocess.check_output([
-        ffmpeg, '-v', 'error', '-nostdin', '-filter_threads', '1', '-f', 'rawvideo',
+        ffmpeg, *dispatch, '-v', 'error', '-nostdin', '-filter_threads', '1', '-f', 'rawvideo',
         '-pixel_format', FORMATS[from_fmt], '-video_size', f'{width}x{height}', '-i', 'pipe:0',
         '-frames:v', '1', '-pix_fmt', FORMATS[to_fmt], '-threads:v', '1', '-f', 'rawvideo', 'pipe:1',
     ], input=src)
@@ -130,6 +131,7 @@ def qualify(args):
     with TemporaryDirectory(prefix='vive-sws-') as temp:
         dll = load_kernel(args.native_c.resolve(), args.cc, Path(temp))
         rows = []
+        scalar_padding_frames = 0
         for f, t in [*((i, 6) for i in range(len(FORMATS))), *((6, i) for i in range(len(FORMATS)) if i != 6)]:
             total, supplied = 0, 0
             for w, h in [*ORDINARY, (256, 256)]:
@@ -138,7 +140,16 @@ def qualify(args):
                     assert dll.vive_sws_row_bytes(fmt, w, ct.byref(n)) and n.value == row_bytes(fmt, w)
                 src = pixels(f, w, h, (w, h) == (256, 256))
                 expected = stock(args.stock, src, f, t, w, h)
-                assert len(expected) == row_bytes(t, w) * h
+                stride = row_bytes(t, w)
+                assert len(expected) == stride * h
+                if t < 2 and w % 8:
+                    # FFmpeg's scalar converter uses the same neutral fill for unused low bits.
+                    scalar = stock(args.stock, src, f, t, w, h, scalar=True)
+                    unused = (1 << (8 - w % 8)) - 1
+                    expected = bytearray(expected)
+                    for end in range(stride - 1, len(expected), stride):
+                        expected[end] = (expected[end] & ~unused) | (scalar[end] & unused)
+                    scalar_padding_frames += 1
                 for padded in (False, True):
                     guarded(dll, src, expected, f, t, w, h, padded)
                 total += w * h
@@ -149,7 +160,8 @@ def qualify(args):
     return {'stock':version,'compiler_archive':args.native_c.resolve().parents[4].name,
             'input_sizes':[list(size) for size in [*ORDINARY, (256, 256)]],
             'profile':'one untagged rawvideo frame, native width/height, stock default color rules, single filter thread',
-            'oracle_frames':sum(row['images'] for row in rows),'native_conversions':sum(2*row['images'] for row in rows),
+            'oracle_frames':sum(row['images'] for row in rows),'scalar_padding_frames':scalar_padding_frames,
+            'native_conversions':sum(2*row['images'] for row in rows),
             'independent_oracle_pixels':sum(row['pixels'] for row in rows),
             'independent_oracle_bytes':sum(row['output_bytes'] for row in rows),
             'mismatches':0,'guarded_refusals':refused,'rows':rows}
