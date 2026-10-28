@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "status": "frozen internal-Core-word holdouts; no Surface numeric widening",
+  "origin": "Literal expectations from the declared word transport and generation-seven stale-target retry; independent of compiler output. Existing allocation oracle remains unchanged.",
+  "cases": [
+    {
+      "id": "u32-last",
+      "literal": 4294967295,
+      "inputs": [
+        7,
+        1
+      ],
+      "words": [
+        1,
+        4294967295,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "above-u32",
+      "literal": 4294967296,
+      "inputs": [
+        7,
+        1
+      ],
+      "words": [
+        1,
+        4294967296,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "above-signed-word",
+      "literal": 9223372036854775808,
+      "inputs": [
+        7,
+        1
+      ],
+      "words": [
+        1,
+        9223372036854775808,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "word-last",
+      "literal": 18446744073709551615,
+      "inputs": [
+        7,
+        1
+      ],
+      "words": [
+        1,
+        18446744073709551615,
+        1,
+        1,
+        8
+      ]
+    }
+  ]
+}
