@@ -61,7 +61,7 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.foreignSymbol.isSome then
-    return { d with name := ownName, args := d.args.map concrete }
+    return { d with name := ownName, params := [], args := d.args.map concrete }
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
     let mapper := match named.lookup ⟨spec.mapper, []⟩ with

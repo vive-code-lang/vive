@@ -1,0 +1,74 @@
+"""Run the checked resource channel with real Clang/pthread execution and a forced launch refusal."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+WRAPS = ('vv_owned_channel_send', 'vv_owned_channel_receive', 'pthread_create', 'pthread_join')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('work', type=Path)
+    parser.add_argument('--bin', type=Path, default=CORE / '.lake/build/bin')
+    parser.add_argument('--stock', type=Path, help='existing Values compiler and source without parallel declarations')
+    parser.add_argument('--clang', default='/usr/bin/clang-18')
+    args = parser.parse_args()
+    args.work.mkdir(parents=True, exist_ok=True)
+    source = args.stock.resolve() if args.stock else CORE
+    library = source / 'std/owned_channel.vive'
+    cases = source / 'bench/concurrency/owned-channel'
+    history = []
+
+    def run(label, cmd, expected=0, contains=None):
+        argv = list(map(str, cmd))
+        with subprocess.Popen(argv, cwd=CORE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+            try:
+                stdout, stderr = child.communicate(timeout=45)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.communicate()
+                raise
+            history.append({'label': label, 'argv': argv, 'pid': child.pid, 'exit': child.returncode})
+        (args.work / 'commands.json').write_text(json.dumps(history, indent=2) + '\n')
+        (args.work / (label + '.err')).write_text(stderr)
+        if child.returncode != expected or (contains and contains not in stderr + stdout):
+            raise RuntimeError((label, child.returncode, stdout[-500:], stderr[-1200:]))
+        return stdout
+
+    roots = [('ownership', 'probe'), ('ownership', 'receiver_gone')]
+    if not args.stock:
+        roots += [('join', 'exchange'), ('join', 'burst'), ('outcomes', 'outcomes'), ('nested', 'nested'), ('session', 'protocol')]
+    units = []
+    for name, root in roots:
+        unit = args.work / (root + '.c')
+        command = [args.bin / 'nativeC', 'export', cases / (name + '.vive'), root, 'vive_' + root]
+        if name not in ('outcomes', 'nested'):
+            run(root + '-ungranted', command, 1, 'requires host trust')
+            command += ['--trust-foreign-module', library]
+        unit.write_text(run(root + '-export', command))
+        units.append(unit)
+    for name, options in [('optimized', ['-O3']), ('sanitized', ['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
+        exe = args.work / name
+        cmd = [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime', '-include', HERE / 'audit.h']
+        if args.stock:
+            cmd += ['-DCHANNEL_STOCK']
+        run(name + '-link', [*cmd, *units, CORE / 'runtime/owned_channel.c', HERE / 'host.c',
+                             *['-Wl,--wrap=' + w for w in WRAPS], '-o', exe])
+        observed = run(name + '-run', [exe])
+        (args.work / (name + '.out')).write_text(observed)
+        print(name, observed.strip(), flush=True)
+        if not args.stock:
+            instances = args.work / (name + '-instances')
+            run(name + '-instances-link', [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime',
+                 args.work / 'burst.c', CORE / 'runtime/owned_channel.c', HERE / 'instances.c',
+                 '-Wl,--wrap=vv_owned_channel_send', '-Wl,--wrap=vv_owned_channel_receive', '-o', instances])
+            both = run(name + '-instances-run', [instances])
+            (args.work / (name + '-instances.out')).write_text(both)
+            print(name, both.strip(), flush=True)
+
+
+if __name__ == '__main__':
+    main()
