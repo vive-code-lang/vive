@@ -1,0 +1,192 @@
+import ../../std/vector_into_iter.vive
+
+private proc remaining<T> in drain:VectorDrain<T> size?:word ok = size err =
+  locals view:ref<VectorDrain<T>>
+  ref.local view drain
+  call vector_drain_len<T> view size else bad
+  drop view
+  return ok
+bad:
+  drop view
+  return err
+end
+
+private proc observe in item:owner h:word ok h err h
+  locals tag:word
+  owner.load tag item 0 else release
+  mul h h 33
+  add h h tag
+release:
+  drop item
+  return ok
+end
+
+# Modes 0/1 consume from one end, 2/3 alternate ends, and 4/5 close
+# immediately or after a single back step. Every premature finish is retried.
+proc range_trace in n:word first:word end:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> drain:VectorDrain<owner> item:owner i:word pos:word left:word cap:word size:word h:word check:word side:word ok:word
+  add cap n 2
+  call vector_init<owner> vec cap else refused
+  set ok 0
+  set h 7
+  set i 0
+fill:
+  lt i n else open
+  xor check i 90
+  owner.from item i check else cleanup
+  call vector_push<owner> vec item else held
+  add i i 1
+  jump fill
+open:
+  call vector_drain<owner> vec first end drain else invalid
+  mul h h 33
+  add h h 1
+  set pos 0
+length:
+  call remaining<owner> drain left else faulted
+  mul h h 33
+  add h h left
+  eq left 0 -> fused nonempty
+nonempty:
+  drop left
+  call vector_drain_finish_empty<owner> drain vec -> impossible retained
+retained:
+  eq mode 4 -> early once
+once:
+  eq mode 5 -> one choose
+one:
+  eq pos 1 -> early back
+choose:
+  and side mode 1
+  lt mode 2 -> direction alternate
+alternate:
+  xor side side pos
+  and side side 1
+direction:
+  eq side 0 -> front back
+front:
+  call vector_drain_next<owner> drain item -> step faulted
+back:
+  call vector_drain_next_back<owner> drain item -> step faulted
+step:
+  call observe item h else faulted
+  add pos pos 1
+  jump length
+fused:
+  call vector_drain_next<owner> drain item -> extra again
+again:
+  call vector_drain_next_back<owner> drain item -> extra finish
+finish:
+  call vector_drain_finish_empty<owner> drain vec -> recovered faulted
+early:
+  call vector_drain_close<owner> drain vec -> recovered faulted
+extra:
+  drop item
+faulted:
+  call vector_drain_close<owner> drain vec -> cleanup faulted
+impossible:
+  jump cleanup
+invalid:
+  mul h h 33
+  add h h 2
+recovered:
+  buffer.len size vec
+  mul h h 33
+  add h h size
+  buffer.capacity size vec
+  mul h h 33
+  add h h size
+  xor check n 90
+  owner.from item n check else cleanup
+  call vector_push<owner> vec item else held
+  set ok 1
+  jump cleanup
+held:
+  drop item
+cleanup:
+  call vector_pop<owner> vec item else empty
+  call observe item h -> cleanup cleanup
+empty:
+  call vector_release_empty<owner> vec else cleanup
+  eq ok 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end
+
+resource Duty payload:owner
+
+private proc duty in tag:word item?:Duty ok = item err =
+  locals box:owner check:word
+  xor check tag 90
+  owner.from box tag check else refused
+  pack item box
+  return ok
+refused:
+  return err
+end
+
+private proc settle in item:Duty h:word ok h err h
+  locals box:owner
+  unpack item box
+  call observe box h -> done done
+done:
+  return ok
+end
+
+# Keep the first owner alive across recovery of the vector and an independent
+# push/pop. The second case transfers it back into the recovered allocation.
+proc held_trace in a:word b:word transfer:word unused:word result?:word ok = result err =
+  locals vec:Vector<Duty> drain:VectorDrain<Duty> item:Duty held:Duty first:word end:word cap:word h:word ok:word
+  set h 7
+  set ok 0
+  set cap 2
+  call vector_init<Duty> vec cap else refused
+  call duty a item else clean
+  call vector_push<Duty> vec item else bad_item
+  set first 0
+  set end 1
+  call vector_drain<Duty> vec first end drain else clean
+  call vector_drain_finish_empty<Duty> drain vec -> clean take
+take:
+  call vector_drain_next<Duty> drain held else none
+next:
+  call vector_drain_finish_empty<Duty> drain vec -> recovered unread
+unread:
+  call vector_drain_next<Duty> drain item -> unexpected next
+unexpected:
+  call settle item h -> next next
+recovered:
+  call duty b item else lose_held
+  call vector_push<Duty> vec item else both
+  call vector_pop<Duty> vec item else lose_held
+  call settle item h -> choose choose
+choose:
+  eq transfer 0 -> release replace
+replace:
+  call vector_push<Duty> vec held -> good lose_held
+release:
+  call settle held h -> good good
+good:
+  set ok 1
+  jump clean
+both:
+  call settle item h -> lose_held lose_held
+lose_held:
+  call settle held h -> clean clean
+none:
+  call vector_drain_finish_empty<Duty> drain vec -> clean take
+bad_item:
+  call settle item h -> clean clean
+clean:
+  call vector_pop<Duty> vec item else empty
+  call settle item h -> clean clean
+empty:
+  call vector_release_empty<Duty> vec else clean
+  eq ok 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end

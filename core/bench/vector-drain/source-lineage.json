@@ -1,0 +1,147 @@
+{
+  "purpose": "Map the original drain experiment revisions to source-identical commits with Conventional Commit messages. Each complete Git tree is preserved; timings retain their original revision labels.",
+  "original_qualified_candidate": "2ccfecb1eab90cf4dbffa8ba489da625c8eb91f5",
+  "corrected_implementation_candidate": "e315a738cd3bfc8657d8a942f86bdce28d0561b6",
+  "mapping": [
+    {
+      "original": "20549de5cb70d0ce00adc5333c8989cdcaa245f3",
+      "corrected": "d119489845df29e27a5d683058c8de620e33da60",
+      "tree": "2f95b645888b045acbaf41d19d61f7efa6db687d",
+      "subject": "feat(stdlib): truncate and clear vectors while retaining their storage",
+      "parents": [
+        "be369498b0ff15201358e65111ebb9eff8129c22",
+        "dd4a1dc28e081e8a57aec518d1198f2d50a35a91"
+      ]
+    },
+    {
+      "original": "fb31ff86cfa72945b8a95c0d86f8a06b3e175e2d",
+      "corrected": "3b53d1c33301c540c181539a48fb11a717bc9dae",
+      "tree": "fa0d7ecb10933c568ccf3526a67947bc6f6b969a",
+      "subject": "feat(stdlib): drain bounded vector ranges in both directions",
+      "parents": [
+        "d119489845df29e27a5d683058c8de620e33da60"
+      ]
+    },
+    {
+      "original": "f323406c4086cb806f0a17591e8d5f31c73ce705",
+      "corrected": "cdea60c8082fe8447ff3a1ab67bb6b43495b7abd",
+      "tree": "e46d94c560b66c43e1f80866adb99894cb3b317c",
+      "subject": "bench(stdlib): compare complete Vec drain lifecycles against Rust",
+      "parents": [
+        "3b53d1c33301c540c181539a48fb11a717bc9dae"
+      ]
+    },
+    {
+      "original": "d710aed3b9f330400f0ce78cdb3dd906eaf61c16",
+      "corrected": "9a0f19c7e5c3e352a89e945ebebc263fba1d0a6c",
+      "tree": "c9d0628814e069bdc20875c264e1e541fee11c9d",
+      "subject": "chore(stdlib): integrate D34 inputs for drain qualification",
+      "parents": [
+        "cdea60c8082fe8447ff3a1ab67bb6b43495b7abd",
+        "7ad08cf7c354e6a7db9a53cf7c4523edc4935b76"
+      ]
+    },
+    {
+      "original": "5d0edce3aaba7a22e605bad41176e74189b8500b",
+      "corrected": "19caace833e3e82051765ea339046b5968be4d57",
+      "tree": "080cca23f26f3928b28b61992526e2c0ebf99912",
+      "subject": "test(stdlib): prove range rotation preserves both survivor intervals",
+      "parents": [
+        "9a0f19c7e5c3e352a89e945ebebc263fba1d0a6c"
+      ]
+    },
+    {
+      "original": "e5a1f323ee6a9b9fcd3009f47f806f4c91666c7a",
+      "corrected": "a5d600187bcad4d304fa8e27b7e55261f718caea",
+      "tree": "dd9089415fb8fb782482f4d16420a96477dd50f3",
+      "subject": "refactor(stdlib): defer drain tail movement until a backward step",
+      "parents": [
+        "19caace833e3e82051765ea339046b5968be4d57"
+      ]
+    },
+    {
+      "original": "5cc7537fd6808422ca33223a9048acfc2600d2b2",
+      "corrected": "fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b",
+      "tree": "8383ef8ed010800e2e82edd63eb85cd06531eb69",
+      "subject": "refactor(stdlib): move the drain tail on its first yielded item",
+      "parents": [
+        "a5d600187bcad4d304fa8e27b7e55261f718caea"
+      ]
+    },
+    {
+      "original": "5b3271603be541b50678bdfd084fb746593be6ab",
+      "corrected": "506cb8e132e57660e73d5fb5e4a66801bdc9bcba",
+      "tree": "0fc847fc707ea28af55f88f69de7ac6249f3875a",
+      "subject": "bench(stdlib): compare eager and deferred drain products in matched triples",
+      "parents": [
+        "19caace833e3e82051765ea339046b5968be4d57"
+      ]
+    },
+    {
+      "original": "54209e7fadc62e3f7e9ee80ac2b7a1d96fb55d67",
+      "corrected": "f570e1539d34d520436db74db22767e230579626",
+      "tree": "2ac1e6037adf44d59859683869c9efeb6bfd1946",
+      "subject": "test(stdlib): record the drain strategy comparison source",
+      "parents": [
+        "506cb8e132e57660e73d5fb5e4a66801bdc9bcba"
+      ]
+    },
+    {
+      "original": "84f2e56cd4bf8378e164c9085ddfe8edeaaeded0",
+      "corrected": "8503c5f5bfc709cd8134a6c2a7a485c0b7c2e20f",
+      "tree": "2239e2749462b6df2ad700a69f2f2cdd67cc20c8",
+      "subject": "test(stdlib): prove in-place drain transfer and recovery",
+      "parents": [
+        "f570e1539d34d520436db74db22767e230579626"
+      ]
+    },
+    {
+      "original": "c4d4c8d3d2cd0a212b35fe9a26aabfcc6514cf22",
+      "corrected": "bb639c24cad266ccf2dec3726afa62e0201a247e",
+      "tree": "379a997fdd26a90b427da8ccb4e749b7a3a36a6e",
+      "subject": "test(stdlib): exercise bounded drain lifecycle geometries",
+      "parents": [
+        "8503c5f5bfc709cd8134a6c2a7a485c0b7c2e20f"
+      ]
+    },
+    {
+      "original": "c7a74152ad1adafea84819a2c373645f540ef0cd",
+      "corrected": "dc7cb9a319fd34754239f530a393d80501c3e882",
+      "tree": "dd44af112506fffca74fb2cf9feef802f965292f",
+      "subject": "test(stdlib): measure additional first-yield drain geometries",
+      "parents": [
+        "bb639c24cad266ccf2dec3726afa62e0201a247e"
+      ]
+    },
+    {
+      "original": "93af9733d798edf9b8848c9eeffcc287e9c52c76",
+      "corrected": "745a88e835fd4c62c34f1838af269e57f8484d5d",
+      "tree": "20f1b51f95394f291f9341c0c5a8fede75f7bedf",
+      "subject": "test(stdlib): qualify bounded drains and retain measured alternatives",
+      "parents": [
+        "bb639c24cad266ccf2dec3726afa62e0201a247e",
+        "fc046b0deace8ba6a3f5d78d9d1905a8aa79e57b",
+        "dc7cb9a319fd34754239f530a393d80501c3e882"
+      ]
+    },
+    {
+      "original": "a4870d3ea3ecdd255abfa99e30a15a3375d9ca13",
+      "corrected": "5c834879014727833668317302c96f312249775e",
+      "tree": "79be9f37f217cd95f684a1eb6db78c07db56fe36",
+      "subject": "docs(stdlib): document the range-proof replay dependency",
+      "parents": [
+        "745a88e835fd4c62c34f1838af269e57f8484d5d"
+      ]
+    },
+    {
+      "original": "2ccfecb1eab90cf4dbffa8ba489da625c8eb91f5",
+      "corrected": "e315a738cd3bfc8657d8a942f86bdce28d0561b6",
+      "tree": "07b3aeb2058fc2eb9822fc61f2e67a2e0f482607",
+      "subject": "feat(stdlib): drain bounded vector ranges in either direction",
+      "parents": [
+        "635a2d493d8c304daabc3b3414931e4330b4c561",
+        "5c834879014727833668317302c96f312249775e"
+      ]
+    }
+  ]
+}
