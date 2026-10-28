@@ -124,8 +124,9 @@ private def readWindow (edge : Nat → Nat → String) (workers : Workers)
       exits := no :: exits
     | .calculate op => lines := lines.push (← opCode op "" "")
   let slice := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|s| s.first_chunk::<{plan.width}>())"
+  let fallback := (plan.shortRefusal.map (edge first)).getD scalar
   return ("if let Some(window) = " ++ slice ++ " {\n" ++
-    String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ scalar,exits)
+    String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ fallback,exits)
 
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
     (windows : Array (Option ReadWindows.Plan)) (result : Bool → String) (pc : Nat) :
@@ -139,7 +140,7 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
     let scalar ← opCode op (edge pc yes) (edge pc no)
     if let some window := windows[pc]! then
       let (code,extra) ← readWindow edge workers pc window scalar
-      return (code,yes :: no :: extra)
+      return (code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra)
     let plan := match op with
       | .cmp .lt (.reg _) _ => EqualFields.find? p pc yes
       | .cmp .eq (.reg _) _ => EqualFields.find? p pc no
@@ -175,7 +176,8 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     | .worker callee =>
       ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
        fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
-  let windows := ReadWindows.select proc
+  let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
+  let windows := ReadWindows.select proc observed
   let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers windows result i ins
   let labelled ← blocks RustControl.edge
   let body ← match RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst) with

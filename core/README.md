@@ -57,10 +57,11 @@ specialize to Rust helpers. Both return edges restore changed arguments.
 
 Checked comparisons use slice equality when both views cover the span.
 Straight-line reads at constant cursor offsets can share one bounds check.
-A short view follows the original reads and preserves writes made before a
-refusal. Literal tables use their declared element width. A `tabulate` helper
-caches its checked prefix at compile time and executes its ordinary body for
-other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
+A short view follows the original reads when their partial results are
+visible. Adjacent reads that can only refuse with the same observable state
+share the failure branch. Literal tables use their declared element width.
+A `tabulate` helper caches its checked prefix at compile time and executes its
+ordinary body for other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
 
 The opt-in `nativeOwn` target exports the separate experimental owning-host
 profile for admitted non-Copy Rust values inside ordinary Vive owners. Its

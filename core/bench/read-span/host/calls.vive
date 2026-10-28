@@ -52,6 +52,24 @@ done:
   return ok
 end
 
+private proc read_prefix in data:span pos:word seen:word ok = err =
+  span.load seen data pos ?
+  add pos pos 1
+  span.load seen data pos ?
+  add pos pos 1
+  span.load seen data pos ?
+  return ok
+end
+
+proc recovered_prefix in data:span pos:word out?:word ok = out err =
+  locals seen:word
+  set seen 99
+  call read_prefix data pos seen -> done done
+done:
+  set out seen
+  return ok
+end
+
 proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
   call read_three data seed -> full short
 full:

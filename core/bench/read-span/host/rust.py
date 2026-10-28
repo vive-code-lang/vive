@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
-    for entry in ("gather", "mixed_fields", "redirected"):
+    for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix"):
         sources[entry] = HERE / "calls.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
@@ -25,6 +25,7 @@ mod observe;
 mod gather;
 mod mixed_fields;
 mod redirected;
+mod recovered_prefix;
 fn main() {
     let data = [11, u64::MAX, 9, 81, 222];
     let words = &data[1..4];
@@ -50,6 +51,9 @@ fn main() {
     assert_eq!(gather::evaluate(&input, u64::MAX, 0), Some(99));
     assert_eq!(redirected::evaluate(&input, 0, 4), Some(34));
     assert_eq!(redirected::evaluate(&input, 0, u64::MAX), Some(8));
+    for (n, last) in [(0, 99), (1, 3), (2, 8), (3, 13)] {
+        assert_eq!(recovered_prefix::evaluate(&input[..n], 0), Some(last));
+    }
     let bytes = [0x80, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x11];
     assert_eq!(mixed_fields::evaluate(&bytes[..1], 0), Some(99));
     assert_eq!(mixed_fields::evaluate(&bytes[..7], 0), Some(0x8001));
