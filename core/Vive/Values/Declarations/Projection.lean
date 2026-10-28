@@ -44,6 +44,7 @@ structure Procedure where
   keyParams : List String
   orderParams : List String
   formals : List Formal
+  floatParam? : Option String := none
   deriving Repr
 
 structure ReadableField where
@@ -83,9 +84,10 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
-instance : Encode Procedure := ⟨fun p => object
+instance : Encode Procedure := ⟨fun p => object <|
   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
-   ("orderParams", encode p.orderParams), ("formals", encode p.formals)]⟩
+   ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
+  optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))])⟩
 
 instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
 
@@ -100,6 +102,7 @@ instance : Encode Interface := ⟨fun i => object [("procedures", encode i.proce
 
 private def procedure (name : String) (d : Proc) : Procedure :=
   { name, params := d.params, keyParams := d.keyParams, orderParams := d.orderParams
+    floatParam? := if d.floatFamily then d.params.head? else none
     formals := d.args.map fun a =>
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
       let pair := do return (← a.loanFrom, ← a.secondView)
@@ -120,13 +123,13 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
-  withChecked p fun scope checked =>
-    let procedures := (p.procs.zip checked.procs).filterMap fun (source, checkedProc) => do
+  withChecked p fun scope _ =>
+    let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
-      guard (visible.name == checkedProc.decl.name)
-      return procedure source.name checkedProc.decl
+      guard (visible.name == authored.name)
+      return procedure source.name authored
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin)⟩
