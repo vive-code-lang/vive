@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-use std::mem::MaybeUninit;
 
 struct Duty(Box<[u64; 2]>);
 
@@ -45,9 +44,7 @@ fn identities(root: &[Duty], first: &Duty, second: &Duty) -> [usize; 6] {
     ids
 }
 
-#[no_mangle]
-pub extern "C" fn stock_split(mid: u64, li: u64, ri: u64, selector: u64,
-                             result: &mut MaybeUninit<u64>) -> bool {
+pub fn observe(mid: u64, li: u64, ri: u64, selector: u64) -> u64 {
     let mut root = Vec::from([11, 22, 33, 44].map(Duty::new));
     let (mut first, mut second) = (Duty::new(101), Duty::new(202));
     let backing = root.as_ptr();
@@ -58,6 +55,5 @@ pub extern "C" fn stock_split(mid: u64, li: u64, ri: u64, selector: u64,
     assert_eq!(identities(&root, &first, &second), original);
     let values = [root[0].tag(), root[1].tag(), root[2].tag(), root[3].tag(),
                   first.tag(), second.tag(), status];
-    result.write(values[(selector & 7) as usize]);
-    true
+    values[(selector & 7) as usize]
 }

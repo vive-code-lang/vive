@@ -53,7 +53,7 @@ def main():
     run([cc, "-O2", "-std=c11", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
          "-I", CORE / "runtime", "-I", out, HERE.parent / "vector-shifts/audit.c", "-o", out / "native"])
     run([rust, "--edition=2021", "--crate-type=staticlib", "-Copt-level=3", "-Cpanic=abort",
-         HERE / "stock.rs", "-o", out / "stock.a"])
+         HERE / "stock_export.rs", "-o", out / "stock.a"])
     run([cc, "-O2", HERE / "stock.c", HERE.parent / "owned-vector/alloc_audit.c", out / "stock.a",
          "-pthread", "-ldl", "-lm", "-o", out / "stock"])
     controls = [(mid, li, ri, ordinal + 8*reverse) for mid, li, ri, reverse, ordinal in
