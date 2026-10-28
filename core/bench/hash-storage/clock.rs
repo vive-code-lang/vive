@@ -1,11 +1,26 @@
 use std::collections::{HashMap,HashSet};
 
+#[cfg(hash_region)]
+unsafe extern "C" {
+    fn hash_bench_mark(edge: u64) -> bool;
+}
+
 fn run<T>(n: usize, mode: u64, mut table:T, put:impl Fn(&mut T,u64), len:impl Fn(&T)->usize,
           clear:impl Fn(&mut T), cap:impl Fn(&T)->usize) -> u64 {
     let (first,next) = match mode { 2 => (n,n), 3 => (n>>4,n>>4), 4 => (0,0), _ => (n,0) };
     for i in 0..first { put(&mut table,i as u64); }
     let mut h=7u64.wrapping_mul(33).wrapping_add(len(&table) as u64);
+    #[cfg(hash_region)]
+    {
+        std::hint::black_box(&mut table);
+        assert!(unsafe { hash_bench_mark(1) });
+    }
     if mode!=0 { clear(&mut table); }
+    #[cfg(hash_region)]
+    {
+        std::hint::black_box(&mut table);
+        assert!(unsafe { hash_bench_mark(0) });
+    }
     h=h.wrapping_mul(33).wrapping_add(len(&table) as u64);
     for i in 0..next { put(&mut table,i as u64); }
     h=h.wrapping_mul(33).wrapping_add(len(&table) as u64);
