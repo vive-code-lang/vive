@@ -16,8 +16,12 @@ VC-004, VC-012 and VC-013 review both layers. Core's companion records existing
 custody, module lookup, provider grants and host admission; no Core instruction,
 ABI, runtime or source-review inventory changes. Preserve reviewed `38c543ed`
 and all 311 paths. Original vector cases and the independent client remain
-separate oracles. Local full-flow qualification is pending; no timing, binary
-size, token gate or native-proof claim is made.
+separate oracles. The [local full-flow record](../../surface/tests/collections/opaque/README.md)
+now retains vector/helper qualification and the unchanged independent client at
+`7d5a76c4`; a separate before/after opacity receiver runs at `2361978b`. The Core
+boundary review covers the original `7d5` draft wording. Original source pins
+and failed harness attempts stay visible. No timing, binary size, token gate or
+native-proof claim is made.
 
 
 ## 0.1-draft.45 - contract revision 44

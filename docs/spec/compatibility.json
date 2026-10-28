@@ -67,7 +67,8 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-004",
       "core": "core/spec/SPEC.md#vc-004",
-      "evidence": "docs/spec/results/surface-nested-owners.json"
+      "evidence": "docs/spec/results/surface-nested-owners.json",
+      "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
     },
     {
       "id": "VC-005",
@@ -177,7 +178,8 @@
       "surface": "surface/spec/SPEC.md#vc-012",
       "core": "core/spec/SPEC.md#vc-012",
       "evidence": "docs/spec/results/surface-resource-modules.json",
-      "named_export_evidence": "docs/spec/results/surface-named-exports.json"
+      "named_export_evidence": "docs/spec/results/surface-named-exports.json",
+      "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
     },
     {
       "id": "VC-013",
@@ -195,7 +197,8 @@
       "surface": "surface/spec/SPEC.md#vc-013",
       "core": "core/spec/SPEC.md#vc-013",
       "evidence": "docs/spec/results/surface-exports.json",
-      "named_export_evidence": "docs/spec/results/surface-named-exports.json"
+      "named_export_evidence": "docs/spec/results/surface-named-exports.json",
+      "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
     },
     {
       "id": "VC-014",
@@ -1756,6 +1759,7 @@
     "named_export_peer_evidence": "docs/spec/results/surface-named-exports-peer.json",
     "named_export_scope": "Opt-in --export-name chooses one public Core entry; named shared helpers are private and avoid selected/public-provider names; defaults, source APIs and callable ABI unchanged; no runtime loader or foreign grant",
     "opaque_resource_module_corpus": "surface/tests/collections/opaque/PROTOCOL.md",
-    "opaque_resource_module_qualification": "local-source-checking; native receiver pending"
+    "opaque_resource_module_qualification": "finite-reference-and-native-qualification",
+    "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
   }
 }

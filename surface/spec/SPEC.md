@@ -1147,7 +1147,7 @@ The type identity remains its declaring module and resource name. Separate
 modules with equal physical representations MUST NOT interchange owners; two
 aliases of the same module MUST identify the same type. Existing constraints
 remain: one owner per operation, at most two nested acquired owners, explicit
-ordinary finalization, no ownership inferred into private parameters, no public
+ordinary finalization, no ownership inferred into private parameters, no
 owner-returning Surface bodies and no acquiring helper with a live caller owner.
 A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
 Owner transitions, anchors, borrowed values, pending-operation finalizers and
@@ -1163,8 +1163,12 @@ MUST reject. Existing closed scalar/outcome APIs and their word ABI are unchange
 The [qualification contract](../tests/collections/opaque/PROTOCOL.md) retains the
 original vector oracle, the provider-scope forgery, private-finalizer trap paths,
 and the independently authored [larger-of-two client](../tests/collections/opaque/peer/README.md).
-Local source checking is implemented; complete local native qualification is
-pending. No token-efficiency, runtime or deployment improvement follows yet.
+The [local receiver record](../../docs/spec/results/surface-opaque-resource-modules.json)
+at `7d5a76c4` contains vector/guarded-client and independent-client Reference,
+native and sanitizer observations. The separate `2361978b` opacity receiver
+executes the old private prototype and checks the corrected source refusal.
+Failures in two initial harness attempts remain recorded separately. These
+finite checks establish no token-efficiency, runtime or deployment improvement.
 
 Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.
 

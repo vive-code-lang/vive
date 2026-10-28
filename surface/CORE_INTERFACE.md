@@ -352,6 +352,7 @@ admission and any declaring-module provider grant remain required.
 The [qualification contract](tests/collections/opaque/PROTOCOL.md) includes the
 original private-constructor forgery and independent client. The post-inference
 check preserves explicitly declared owner type/access; it does not infer new
-custody modes. Source tests pass; complete native receiver evidence is pending.
+custody modes. Source tests and the [finite native receivers](tests/collections/opaque/README.md)
+pass; their original source/tool pins and failed harness attempts are retained.
 Anchors, phase-indexed/split owner results and pending-operation trap responsibility
 must receive their own contract before any asynchronous Surface connector.

@@ -215,6 +215,16 @@ def check():
     named_evidence.validate_compatibility(named_records['compatibility'])
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
+    from surface.tests.collections.opaque import evidence as opaque_evidence
+    opaque_path = manifest['surface_development_profile']['opaque_resource_module_evidence']
+    opaque_records = opaque_evidence.expand(read_json(ROOT / opaque_path))
+    assert set(opaque_records['vector']) == {'clang', 'gcc'}
+    for record in opaque_records['vector'].values(): opaque_evidence.validate_vector(record)
+    opaque_evidence.validate_peer(opaque_records['peer'])
+    opaque_evidence.validate_forgery(opaque_records['forgery'])
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-012', 'VC-013'):
+            assert rule['opaque_resource_module_evidence'] == opaque_path
     from surface.tests.collections.direct.evidence import expand as expand_instances, validate as check_instances
     for key in ('explicit_instance_evidence', 'explicit_instance_reconciliation'):
         instances = expand_instances(read_json(ROOT / manifest['surface_development_profile'][key]))

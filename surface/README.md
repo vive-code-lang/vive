@@ -45,7 +45,7 @@ closed public payload contracts. [Private resource modules](tests/modules/resour
 may use one explicit checked Core provider behind public value wrappers.
 [Opaque resource interfaces](tests/collections/opaque/README.md) now admit
 module-only acquisition/edit/take operations with defining-module-only Core
-bindings; native receiver qualification is in progress. Resource-bearing host
+bindings and finite Reference/native qualification. Resource-bearing host
 entries, imported owner transitions and generic imports remain unsupported.
 The root-only editor has no provider argument and fails closed for resource graphs.
 Pure graphs also support [static forwarding declarations](spec/SPEC.md#s-module-004):

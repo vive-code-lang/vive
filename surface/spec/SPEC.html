@@ -909,7 +909,7 @@ source call from an importer still requires public visibility.</p>
 modules with equal physical representations MUST NOT interchange owners; two
 aliases of the same module MUST identify the same type. Existing constraints
 remain: one owner per operation, at most two nested acquired owners, explicit
-ordinary finalization, no ownership inferred into private parameters, no public
+ordinary finalization, no ownership inferred into private parameters, no
 owner-returning Surface bodies and no acquiring helper with a live caller owner.
 A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
 Owner transitions, anchors, borrowed values, pending-operation finalizers and
@@ -923,8 +923,12 @@ MUST reject. Existing closed scalar/outcome APIs and their word ABI are unchange
 <p>The <a href="../tests/collections/opaque/PROTOCOL.md">qualification contract</a> retains the
 original vector oracle, the provider-scope forgery, private-finalizer trap paths,
 and the independently authored <a href="../tests/collections/opaque/peer/README.md">larger-of-two client</a>.
-Local source checking is implemented; complete local native qualification is
-pending. No token-efficiency, runtime or deployment improvement follows yet.</p>
+The <a href="../../docs/spec/results/surface-opaque-resource-modules.json">local receiver record</a>
+at <code>7d5a76c4</code> contains vector/guarded-client and independent-client Reference,
+native and sanitizer observations. The separate <code>2361978b</code> opacity receiver
+executes the old private prototype and checks the corrected source refusal.
+Failures in two initial harness attempts remain recorded separately. These
+finite checks establish no token-efficiency, runtime or deployment improvement.</p>
 <p>Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.</p>
 <p>Core's separate typed-storage profile can mark a private record field <code>read</code> for scoped immutable projection by callers. The grant is per field and per projection; it does not expose nested private fields, packing, mutation or returned references. This Core declaration does not add Surface field syntax or implement a resource/reference connector. Core also admits an <code>order</code> field marker and a borrowed <code>T:ord</code> bound. These select comparison fields while preserving unselected payloads. Surface S0 has no corresponding declaration or connector.</p>
 <p>Core's <a href="../../core/spec/SPEC.html#vc-012">checked declaration query</a> exposes resolved formal types and declaration order, entry and both ordinary-exit occupancies, returned-loan origins and the selected public or lexical visibility view. Its loader uses entry-first, depth-first first-visit module order. A Surface adapter must preserve these facts; querying Core adds no Surface imports, resource lowering or generated cleanup. An exit mask does not settle trapping/cancellation policy, and <code>resource: false</code> does not establish disposability. A frontend must select the library's finalizer explicitly and submit the complete lowered client to Core. Query access grants no authority to execute a foreign leaf or establish protocol completion.</p>

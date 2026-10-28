@@ -33,7 +33,13 @@ from peer `2f366d72`, retaining
 its preceding `5edd5665` freeze and `d5527443` candidate history. Do not adopt
 d552 alone: Core reproduced a client bypass of private constructor/terminal
 operations by redeclaring Core bindings. The correction restricts those bindings
-to the defining module. Independent native receiver qualification is now next. Independent author source/cases and a receiver have
+to the defining module. The vector and imported-helper receivers now pass at `7d5a76c4` with coherent
+tools; the unchanged independent client passes its 384 Reference/960 native
+observations there. The separate opacity receiver at `2361978b` executes the old
+private prototype and rejects it with corrected source authority. Evidence and
+two failed harness attempts are retained at `ec0e9fbd`. Core accepts the original
+D46 boundary wording. Reconcile upstream, verify readers and publish, then
+continue complete source/closure and whole-agent cost work. Independent author source/cases and a receiver have
 arrived privately; inspect and retain their provenance before running them.
 The old private-helper inference gap is repaired at `a4bfc72c`:
 inferred owner types must not bypass declared access or one-owner limits.
