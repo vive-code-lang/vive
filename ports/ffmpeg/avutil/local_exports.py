@@ -3,6 +3,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from native_exports import export_sources
+
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
                     library: str, groups, flags=()):
@@ -10,11 +12,8 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
     objects = []
     for source, names, grants in groups:
         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
-        for name in names:
-            c, obj = directory / (name + '.c'), directory / (name + '.o')
-            with c.open('w') as output:
-                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
-                               check=True, stdout=output)
+        for c in export_sources(native, directory, [(source, names)], grants=trust):
+            obj = c.with_suffix('.o')
             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
                             directory / header, '-c', c, '-o', obj], check=True)
             objects.append(obj)
