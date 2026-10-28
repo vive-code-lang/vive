@@ -1,0 +1,97 @@
+import slice.vive
+
+# A position owns two indices tied to this particular shared descriptor.
+# Element and remainder loans borrow the source directly.
+private record SliceIter<T> anchored slice<T> front:word end:word
+
+proc slice_iter<T> in data:slice<T> iter?:SliceIter<T>@data ok = iter err =
+  locals first:word stop:word
+  set first 0
+  slice.len stop data
+  pack iter first stop
+  return ok
+end
+
+proc slice_iter_len<T> in data:slice<T> iter:SliceIter<T>@data n?:word ok = n err =
+  locals first:word stop:word
+  unpack iter first stop
+  sub n stop first
+  pack iter first stop
+  return ok
+end
+
+proc slice_iter_as_slice<T> in data:slice<T> iter:SliceIter<T>@data view?:slice<T>@data ok = view err =
+  locals first:word stop:word left:word
+  unpack iter first stop
+  sub left stop first
+  slice.open view data first left else invalid
+  pack iter first stop
+  return ok
+invalid:
+  pack iter first stop
+  return err
+end
+
+proc slice_iter_clone<T> in data:slice<T> iter:SliceIter<T>@data copy?:SliceIter<T>@data ok = copy err =
+  locals first:word stop:word low:word high:word
+  unpack iter first stop
+  set low first
+  set high stop
+  pack iter first stop
+  pack copy low high
+  return ok
+end
+
+private proc slice_iter_take<T> in data:slice<T> iter:SliceIter<T>@data skip:word reverse:word item?:ref<T>@data ok = item err =
+  locals first:word stop:word left:word index:word
+  unpack iter first stop
+  sub left stop first
+  lt skip left else exhausted
+  eq reverse 0 -> front back
+front:
+  add index first skip
+  slice.get item data index else invalid
+  add first index 1
+  jump done
+back:
+  sub index stop skip
+  sub index index 1
+  slice.get item data index else invalid
+  set stop index
+done:
+  pack iter first stop
+  return ok
+exhausted:
+  set first stop
+invalid:
+  pack iter first stop
+  return err
+end
+
+proc slice_iter_nth<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
+  locals reverse:word
+  set reverse 0
+  call slice_iter_take<T> data iter skip reverse item ?
+  return ok
+end
+
+proc slice_iter_nth_back<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
+  locals reverse:word
+  set reverse 1
+  call slice_iter_take<T> data iter skip reverse item ?
+  return ok
+end
+
+proc slice_iter_next<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
+  locals skip:word
+  set skip 0
+  call slice_iter_nth<T> data iter skip item ?
+  return ok
+end
+
+proc slice_iter_next_back<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
+  locals skip:word
+  set skip 0
+  call slice_iter_nth_back<T> data iter skip item ?
+  return ok
+end
