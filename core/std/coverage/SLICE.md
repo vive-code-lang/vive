@@ -4,10 +4,10 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 
 | Coverage | Methods |
 | --- | ---: |
-| Direct | 14 |
+| Direct | 15 |
 | Limited by input type, output type or failure behavior | 32 |
 | Composable from existing operations | 5 |
-| Missing | 45 |
+| Missing | 44 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -24,3 +24,5 @@ Inclusive splitting keeps a separator at the end of its chunk. Forward traversal
 Adjacent grouping asks the caller about two neighboring elements in their original order, even during reverse traversal. The caller may retain a completed group or an earlier element reference while asking for the next group. An empty slice is sorted. For a nonempty slice, `is_sorted_by` needs only the first forward group and succeeds when that group covers the whole input. The receiver compares each predicate call and result with Rust for stateful and stateless predicates. [Checked implementation](../slice_chunk_by.vive) · [Rust receiver](../../bench/slice-chunk-by/stock.rs) · [Held-reference client](../../bench/slice-chunk-by/held.vive.in)
 
 A caller can supply the ordering or partition predicate for each borrowed resident. A projected-key search uses the same probe and computes its key in the caller. The search table cites `56a166fc` for these three rows. Its checks compare each comparison ordinal and the final position with Rust 1.88. [Checked search](../slice_search_by.vive) · [Rust comparison cases](../../bench/slice-search-by/check.py)
+
+An owning boxed slice can transfer its backing allocation to a vector. The resulting capacity equals the slice length. [Boxed-slice conversions](../../bench/boxed-slice/README.md)
