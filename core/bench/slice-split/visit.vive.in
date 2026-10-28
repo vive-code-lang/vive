@@ -1,5 +1,5 @@
 private proc @NAME@ in data:slice<owner> it:SliceSplit<owner,@D@>@data mode:word walk:word stop:word h:word ok data mode walk stop h err data mode walk stop h
-  locals scan:SplitScan<owner,@D@>@data part:slice<owner>@data i:word calls:word back:word
+  locals scan:SplitScan<owner,@D@>@data part:slice<owner> i:word calls:word back:word
   set i 0
   set calls 0
 again:

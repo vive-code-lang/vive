@@ -31,7 +31,7 @@ proc bad in data:slice<word> bounds:SplitBounds i:word b:word probe?:SplitProbe<
 end"""),
         "live_chunk":("live read span or reference", """
 proc bad in vec:buffer<word> n:word ok = err =
-  locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data scan:SplitScan<word,SplitBothEnds>@data part:slice<word>@data
+  locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data scan:SplitScan<word,SplitBothEnds>@data part:slice<word>
   slice.open data vec 0 n else stop
   call slice_split<word> data it else stop
   call slice_split_next<word,SplitBothEnds> data it scan else stop
