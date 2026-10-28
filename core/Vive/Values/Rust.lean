@@ -167,30 +167,43 @@ private def readWindow (edge : Nat → Nat → String) (workers : Workers)
   return ("if let Some(window) = " ++ slice ++ " {\n" ++
     String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ fallback,exits)
 
+private inductive Reference where
+  | worker (name : String)
+  | table (symbol : String)
+  deriving BEq
+
+private structure Block where
+  code : String
+  targets : List Nat
+  uses : List Reference := []
+
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
     (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) :
-    Instr → Result (String × List Nat)
-  | .jump dst => pure (edge pc dst,[dst])
-  | .ret ok => pure ("return " ++ result ok ++ ";",[])
+    Instr → Result Block
+  | .jump dst => pure ⟨edge pc dst,[dst],[]⟩
+  | .ret ok => pure ⟨"return " ++ result ok ++ ";",[],[]⟩
   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
   | .step (.call name _ args windows) yes no => do
-    return ((← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
+    return ⟨(← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no,
+      [yes,no],[.worker name]⟩
   | .step op yes no => do
     let scalar ← opCode op (edge pc yes) (edge pc no) shared
     if let some (scan,table) := scans[pc]! then
       let terminal := scan.terminal p observed
       let (code,extra) := tableScan edge pc scan table terminal scalar
-      return (code,if terminal then extra else yes :: no :: extra)
+      return ⟨code,if terminal then extra else yes :: no :: extra,[.table table]⟩
     if let some window := windows[pc]! then
       let (code,extra) ← readWindow edge workers pc window scalar
-      return (code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra)
+      let uses := window.steps.filterMap fun | .invoke name .. => some (.worker name) | _ => none
+      return ⟨code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra,uses⟩
     let plan := match op with
       | .cmp .lt (.reg _) _ => EqualFields.find? p pc yes
       | .cmp .eq (.reg _) _ => EqualFields.find? p pc no
       | _ => none
     let (code,extra) := plan.elim (scalar,[]) fun scan => equalSpan edge scan scalar
-    return (code,yes :: no :: extra)
+    let uses := match op with | .lookup .. => shared.toList.map Reference.table | _ => []
+    return ⟨code,(if op.canTakeFailure then [yes,no] else [yes]) ++ extra,uses⟩
 
 private def argumentTypes (decl : Proc) : Result (List String) := do
   unless decl.locals.all (·.ty == .word) do throw "borrowed Rust export needs word locals"
@@ -205,7 +218,14 @@ private inductive Function where
   | entry (outputs : List (Slot × Nat))
   | worker (callee : Worker)
 
-private def definition (program : Checked) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result String := do
+private structure Source where
+  code : String
+  uses : List Reference
+
+private def liveUses (blocks : List Block) (live : Array Bool) : List Reference :=
+  blocks.zipIdx.flatMap fun (b,i) => if live[i]! then b.uses else []
+
+private def definition (program : Checked) (workers : Workers) (fn : Function) (proc : CheckedProc) : Result Source := do
   let decl := proc.decl
   if decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
   let types ← argumentTypes decl
@@ -230,9 +250,12 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let windows := ReadWindows.select proc observed
   let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
     block edge proc workers plans ranges shared observed result i ins
-  let structured plans ranges : Result (Option String) := do
+  let structured plans ranges : Result (Option Source) := do
     let labelled ← blocks plans ranges RustControl.edge
-    return (RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst)).toOption
+    let targets := labelled.map (·.targets)
+    let live ← RustControl.reachable targets
+    return (RustControl.emit targets (labelled.map (·.code)) live).toOption.map
+      fun code => ⟨code,liveUses labelled live⟩
   let mut direct ← structured windows scans
   -- A fast window can introduce a jump into the middle of a source loop.
   -- Keep a structured scalar function when that jump would require dispatch.
@@ -243,9 +266,11 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     | none => do
       -- An irreducible graph can have an entry into the middle of a loop.
       let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
-      let arms := states.zipIdx.map fun ((code,_),i) => s!"{i} => " ++ "{ " ++ code ++ " }"
-      pure ("let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
-        ",\n_ => unreachable!(),\n} }")
+      let live ← RustControl.reachable (states.map (·.targets))
+      let arms := states.zipIdx.filterMap fun (b,i) =>
+        if live[i]! then some (s!"{i} => " ++ "{ " ++ b.code ++ " }") else none
+      pure ⟨"let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
+        ",\n_ => unreachable!(),\n} }",liveUses states live⟩
   -- At a public entry a refusal hides its words. A worker can publish earlier writes on that edge.
   let minimum := match fn with | .entry _ => LoadRuns.entryMinimum? proc | .worker _ => none
   let guard := minimum.toList.map fun m =>
@@ -253,22 +278,23 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let cached ← decl.tabulate.toList.mapM fun spec => do
     let rows ← tabulateWords program decl.name spec.count spec.width.bits
     return lookup ⟨spec.width,rows⟩ "v0" ("v0 = u64::from(value); return " ++ result true ++ ";") ""
-  return String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
-    name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++ [body,"}"])
+  return ⟨String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
+    name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ cached ++
+    [body.code,"}"]),body.uses⟩
 
 def emit (program : Checked) (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let outputs ← root.decl.hostEntryResults
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
-    return header ++ "\n" ++ (← definition program [] (.entry outputs) root)
+    return header ++ "\n" ++ (← definition program [] (.entry outputs) root).code
   let _ ← argumentTypes root.decl
   let program ← lowerKeys program name
   let scannedTables := program.procs.flatMap fun p =>
     p.code.toList.zipIdx.filterMap fun (_,pc) => (TableScans.find? p pc).map (·.accessor)
   let mut pending := program.procs
   let mut workers : Workers := []
-  let mut sections := #[header]
+  let mut sections : List (Reference × Source) := []
   while !pending.isEmpty do
     let (ready,rest) := pending.partition fun proc => proc.code.all fun
       | .step (.call callee ..) .. => workers.any (·.decl.name == callee)
@@ -276,19 +302,28 @@ def emit (program : Checked) (name : String) : Result String := do
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for proc in ready do
       if proc.decl.name == name then
-        sections := sections.push (← definition program workers (.entry outputs) proc)
+        sections := (.worker name,← definition program workers (.entry outputs) proc) :: sections
       else
         let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
           if ScalarInputs.retainsFormal program proc i then none else some i
         let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
           (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
           else none
-        if let some (symbol,table) := octets then sections := sections.push (staticTable symbol table)
+        if let some (symbol,table) := octets then
+          sections := (.table symbol,⟨staticTable symbol table,[]⟩) :: sections
         let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
                         writebacks, octets := octets.map Prod.fst : Worker }
-        sections := sections.push (← definition program workers (.worker worker) proc)
+        sections := (.worker proc.decl.name,← definition program workers (.worker worker) proc) :: sections
         workers := worker :: workers
     pending := rest
-  return String.intercalate "\n" sections.toList
+  -- Definitions were lowered callee first. In reverse order, each surviving
+  -- caller marks exactly the workers and tables its emitted blocks refer to.
+  let mut used := [Reference.worker name]
+  let mut code := []
+  for (ref,source) in sections do
+    if used.contains ref then
+      used := source.uses ++ used
+      code := source.code :: code
+  return String.intercalate "\n" (header :: code)
 
 end Vive.Values.Rust
