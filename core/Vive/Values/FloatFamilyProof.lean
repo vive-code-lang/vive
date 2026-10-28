@@ -1,4 +1,4 @@
-import Vive.Values.Check.Resolve
+import Vive.Values.Check.Parameters
 
 /-! Selection of the two concrete procedures checked for a private float family. -/
 namespace Vive.Values.FloatFamilies
