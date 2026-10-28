@@ -42,8 +42,8 @@ attempts are retained at `d833d8d9`; all 279 compiler and retained-evidence unit
 groups pass. No emitter change or efficiency win is claimed.
 Owner/transition bindings still require their scalar inputs on both exits.
 
-The last verified publication is `c8e54047`; the new checkpoint is ready for
-publication: 259 atlas pages / 44,440 local links and the local spec route pass. D39/C38 is merged at `cdf1a7b0`, and paired
+D40 is published at `c8950413`, with its mandatory board receipt verified.
+All 259 atlas pages / 44,440 local links and the local spec route pass. D39/C38 is merged at `cdf1a7b0`, and paired
 **D40/C39** is committed at `adc29464`, preserving reviewed Core `e077e698` and
 all 285 reviewed paths. The full consumed-copy matrix and controls repeat at
 `adc29464` with coherent tools at that revision. Original and worker-refactor
@@ -69,7 +69,8 @@ corpus and add deque/identity/module holdouts before qualification. Read
 [the protocol](tests/collections/direct/PROTOCOL.md) for the exact boundaries. The optional Opus review timed out at 900 seconds
 without a final response; do not treat it as an endorsement or a blocker. Removing the adapter alone still leaves the Surface client above
 direct Core. No general Surface generics, private return inference or anonymous
-ranges are selected. Publish with a verified board receipt and keep going.
+ranges are selected. Core owns the pending D41/C40 borrowed-host edition; coordinate the next Surface
+edition after it. Keep going after publication.
 
 The sections below retain prior checkpoints; their next-step wording is historical.
 

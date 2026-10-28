@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "consumed-word-bindings-qualified",
+  "phase": "direct-collection-instances-development",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -293,11 +293,13 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
+      "surface/compiler/frontend.py",
       "surface/compiler/core_calls.py",
-      "surface/tests/libraries/consumed-words"
+      "surface/compiler/modules.py",
+      "surface/tests/collections/direct"
     ],
-    "step": "Publish D40/C39, then freeze and implement explicit checked collection instances",
-    "published_checkpoint": "c8e540471625d1315f5f6428a6f73bd93eb5fac8",
+    "step": "Implement frozen explicit private Core instances with independent collection and nominal-identity gates",
+    "published_checkpoint": "c8950413960768ded3ed3333cb53c58a14fe5edc",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
@@ -319,12 +321,13 @@
       "Direct vector/deque boundary probes at ec535fc6: two real checked interfaces,8 Reference/32 native observations,four exact type/privacy refusals; no Surface collection mapping yet",
       "D40 paired checks and all258 atlas pages/44274 local links pass; local specification route returns200",
       "Final Core integration63942e63 through75888df9: complete consumed-copy matrix and all controls repeat under both compilers with identical observations",
-      "Publication site checks: 259 pages/44440 local links; D40/C39 parity passes"
+      "Publication site checks: 259 pages/44440 local links; D40/C39 parity passes",
+      "D40 published at c8950413 with verified mandatory board receipt; peer heap updates preserved"
     ],
     "remaining": [
-      "Publish checked D40 checkpoint and verified board broadcast",
-      "Freeze explicit collection-binding spelling and independent identity/allocator/refusal gates, then implement the bounded mapping",
-      "Compare complete clients and failure-inclusive task costs; generation/repair minimum gates remain open"
+      "Implement525d2566 candidate without broadening implicit owner/transition profiles",
+      "Qualify unchanged vector allocation/value/drop cases, deque and module/identity controls",
+      "Compose next Surface paired change after Core D41; measure full authored clients and task costs"
     ],
     "paired_files": "D40/C39 composes on public452c50e8; existing Core occupancy and ABI unchanged, reviewed e077e698 preserved",
     "continue_after_checkpoint": true,
