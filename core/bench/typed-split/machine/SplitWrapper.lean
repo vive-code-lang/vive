@@ -136,4 +136,87 @@ theorem forwards (p : Checked) (policy : RunPolicy) (d callee : CheckedProc) (re
   cases reversed <;> simp [exec, advance, body, forwardCode, pairOrder, prepare_empty, linked,
     ordinary, children, extra, bind, pure, Except.bind, Except.pure]
 
+/-- Restore reads only the formal prefix of a callee frame. Its private locals
+    do not participate in the caller's argument transfer. -/
+private theorem restore_formal_prefix (saved : Slots) (args : List Nat) (returned tail : Slots)
+    (enough : args.length ≤ returned.size) :
+    restoreArgs saved args (returned ++ tail) = restoreArgs saved args returned := by
+  have go (xs : List Nat) (offset : Nat) (s : Slots) (bound : offset + xs.length ≤ returned.size) :
+      (xs.zipIdx offset).foldl (fun (st : Slots) (i,j) => st.set! i (returned ++ tail)[j]!) s =
+      (xs.zipIdx offset).foldl (fun (st : Slots) (i,j) => st.set! i returned[j]!) s := by
+    induction xs generalizing offset s with
+    | nil => rfl
+    | cons i rest ih =>
+      have valid : offset < returned.size := by simp at bound; omega
+      have all : offset < (returned ++ tail).size := by rw [Array.size_append]; omega
+      have slot : (returned ++ tail)[offset]! = returned[offset]! := by
+        rw [getElem!_pos (returned ++ tail) offset all, getElem!_pos returned offset valid, Array.getElem_append_left valid]
+      simp only [List.zipIdx_cons, List.foldl_cons, slot]
+      apply ih
+      simp at bound
+      omega
+  exact go args 0 saved (by simpa using enough)
+
+private theorem restoredSplit (cap : Nat) (cells changed : Array Value) (cut size : UInt64)
+    (initial final : Extras) (tail : Slots) :
+    let s := staged cap cells cut initial (some (.word size)) (some (.word (size-cut))) (some (.word 0))
+    restoreArgs (moveArgs s wrapOrder) wrapOrder
+        (restoreParents [] (children cap changed 0 cut cut (size-cut) final ++ tail)) =
+      staged cap changed cut final (some (.word size)) (some (.word (size-cut))) (some (.word 0)) := by
+  dsimp only [restoreParents, List.foldl_nil]
+  rw [restore_formal_prefix _ _ _ _ (by change 11 ≤ 11; decide)]
+  apply Array.toList_inj.mp
+  simp [restoreArgs, moveArgs, wrapOrder, staged, inputs, children, extra] <;> rfl
+
+private theorem restoredForward (reversed : Bool) (cap : Nat) (cells changed : Array Value)
+    (first count second length : UInt64) (initial final : Extras) (tail : Slots) :
+    let s := children cap cells first count second length initial
+    let out := if reversed then children cap changed second length first count final
+      else children cap changed first count second length final
+    restoreArgs (moveArgs s (pairOrder reversed)) (pairOrder reversed) (restoreParents [] (out ++ tail)) =
+      children cap changed first count second length final := by
+  cases reversed <;> dsimp only [restoreParents, List.foldl_nil, Bool.false_eq_true, if_false, if_true]
+  all_goals
+    rw [restore_formal_prefix _ _ _ _ (by change 11 ≤ 11; decide)]
+    apply Array.toList_inj.mp
+    simp [restoreArgs, moveArgs, pairOrder, children, extra] <;> rfl
+
+/-- Once an ordinary callback returns its child formals, the generated split
+    restores the caller's root and operands on that same outcome. Both aliases
+    of the cut carry the same word. Private callback locals may follow them. -/
+theorem returns (p : Checked) (policy : RunPolicy) (d callback : CheckedProc)
+    (binding : Binding wrapperCode d.code.toList) (pc : Nat) (status : Bool)
+    (terminal : callback.code[pc]? = some (.ret status)) (cap : Nat) (cells changed : Array Value)
+    (cut size : UInt64) (initial final : Extras) (tail : Slots) (mem : Memory)
+    (stack : List Continuation) (fuel : Nat) :
+    let s := staged cap cells cut initial (some (.word size)) (some (.word (size-cut))) (some (.word 0))
+    let k := Continuation.mk ⟨d,4,moveArgs s wrapOrder⟩ wrapOrder [] 5 6
+    let out := children cap changed 0 cut cut (size-cut) final ++ tail
+    exec p policy (fuel+2) ⟨callback,pc,out⟩ (k::stack) mem =
+      MachineWorker.afterReturn p policy fuel stack status
+        (staged cap changed cut final (some (.word size)) (some (.word (size-cut))) (some (.word 0))) mem := by
+  dsimp only
+  have body := Array.toList_inj.mp binding.exactBody
+  cases status <;> cases stack <;> simp [exec, advance, terminal, body, wrapperCode, restoredSplit,
+    MachineWorker.afterReturn, bind, pure, Except.bind, Except.pure]
+
+/-- A reversed forward call restores the original ordering of the two child
+    descriptors. The callback's returned backing and operands cross either exit. -/
+theorem returnsForwarded (p : Checked) (policy : RunPolicy) (d callback : CheckedProc) (reversed : Bool)
+    (binding : Binding (forwardCode reversed) d.code.toList) (pc : Nat) (status : Bool)
+    (terminal : callback.code[pc]? = some (.ret status)) (cap : Nat) (cells changed : Array Value)
+    (first count second length : UInt64) (initial final : Extras) (tail : Slots) (mem : Memory)
+    (stack : List Continuation) (fuel : Nat) :
+    let s := children cap cells first count second length initial
+    let indices := pairOrder reversed
+    let k := Continuation.mk ⟨d,0,moveArgs s indices⟩ indices [] 1 2
+    let out := if reversed then children cap changed second length first count final
+      else children cap changed first count second length final
+    exec p policy (fuel+2) ⟨callback,pc,out ++ tail⟩ (k::stack) mem =
+      MachineWorker.afterReturn p policy fuel stack status (children cap changed first count second length final) mem := by
+  dsimp only
+  have body := Array.toList_inj.mp binding.exactBody
+  cases status <;> cases stack <;> simp [exec, advance, terminal, body, forwardCode, restoredForward,
+    MachineWorker.afterReturn, bind, pure, Except.bind, Except.pure]
+
 end TypedSplit.SplitWrapper

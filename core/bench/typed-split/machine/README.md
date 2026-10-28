@@ -43,3 +43,9 @@ The history starts at each worker entry with a valid child extent and enough ins
 LEAN_PATH=".:$CORE_LIB" lean -o ExchangeHistory.olean ExchangeHistory.lean
 LEAN_PATH=".:$CORE_LIB" lean --run HistoryWitness.lean "$LEXICAL/halves.vive" "$LEXICAL/forward_pair.vive"
 ```
+
+## Returning from a split callback
+
+`returns` and `returnsForwarded` start at the callback’s actual return instruction with its declared child formals. They execute that instruction and the generated wrapper’s return in the reference machine. On success and refusal the outer continuation receives the edited backing, the returned ordinary operands and the original order of child descriptors. The split wrapper passes the cut twice. The left length and right start restore the same word to that one caller slot. The transfer reads only the formals, so a private local tail does not change the caller’s result. The callback’s own checker determines which local obligations it may carry to a return.
+
+The two source packages also run five complete callback histories each. A cut at one leaves child lengths one and three. The cases observe both return edges, a refusal after an earlier write, a cut that refuses before entry, and an index admitted only when the forwarder reverses the two children. Each run observes the full backing and all seven caller operands after return. These concrete histories start at the wrapper entry. The two theorems quantify over callback return states with the declared descriptor words, arbitrary private locals and arbitrary outer continuations.
