@@ -22,83 +22,67 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Public D52/C51 remains published; the direct-continuation source probe is
-qualified separately.** Core owns both paired specs, their HTML editions,
-compatibility manifest and changelog. The next handback has been requested but
-has not arrived. Do not edit those shared paths or Core implementation while
-preparing the admission proposal and independent context/cost work.
+**D54/C53 admits bounded private operation continuations through the public
+Surface loader.** Core handed back the shared specs after D53. Shahzad/Codex owns
+both references, generated HTML, compatibility/changelog and atlas reconciliation
+until this checkpoint is published and the board handoff returns them to Core.
+Core implementation remains with Jeff. D53 contraction and the reviewed source
+inventory at `9d34bbe4` (312 paths) are preserved.
 
-The public loader admits the private whole-operation forwarding subset from
-`6e2b1701`: five positive sources, sixteen source refusals, eight boundary
-refusals and the independent 6 Reference/48 native receiver with three admitted
-policy controls (18/18). Its original receipts remain at their actual pin;
-later local Core replays are recorded separately. This admission does not include
-owning bodies, stored products or host owning transport.
+The [public guide](tests/operations/composition/ADMISSION.md) describes one private
+standalone operation declaration with direct success/refusal bodies. Every live
+role remains in the derived contract; omitted exits forward it unchanged. Bodies
+can initialize bounded raw words, explicitly exchange/release backing and return
+all remaining roles. No stored product, nested owning call, numeric conversion,
+implicit pending finalizer or owning host export is admitted.
 
-The experimental `operation_bodies.probe` now supports explicit bodies and direct
-success/refusal continuations outside that public loader. Both derive complete
-private contracts, forward unbodied exits by identity, reject written empty
-bodies, and map explicit actions to source locations. Authored literals stay
-within Surface's existing bound. Observed Core words remain private: no arithmetic,
-domain conversion, nested owning calls or stored outcome is silently admitted.
+Clean source and matching tools at `54450d13` pass:
 
-| Qualified experiment | Source/tools | Retained evidence |
-| --- | --- | --- |
-| Explicit source bodies: 5 Core positives, 26 source refusals, 6/48 receiver and 18/18 policies | `4f4cb2ab` | `docs/spec/results/surface-operation-body-probe.json` |
-| Direct continuations: same source/behavior cases, identical emitted Core | `b2a8c640` | `docs/spec/results/surface-operation-continuation-probe.json` |
-| Shorter independent Core body: same receiver plus missing-release refusal | `779c7fc3` | `docs/spec/results/surface-operation-composition-{compact,cleanup}.json` |
-| Return-order repair: 3 Reference/18 native observations | `eeec0f6f` | `docs/spec/results/surface-operation-branch-ordering.json` |
-| Full-width internal word transport: 4 Reference/24 native observations | `7b13253c` | `docs/spec/results/surface-operation-branch-words.json` |
+| Gate | Retained evidence |
+| --- | --- |
+| 85 public receipts: 5 sources through all tools/context formats, 26 source refusals, 18 extra module refusals and 6 closed tool routes | `docs/spec/results/surface-operation-body-source.json` |
+| 6 Reference/48 native observations, allocation denial and fatal sanitizers; 3 admitted policy mutants detected in 18/18 observations | `docs/spec/results/surface-operation-body-runtime.json` |
+| Full local unit suite: 441 tests, including strict source/runtime evidence mutations | Project-environment unittest run; local log |
 
-Parsing and provider elaboration are now separate inside the probe. Reusing a
-parse does not cache identity exits or exact-view identities: a new provider duty
-is forwarded on an omitted exit, while a written exit must explicitly return it.
-New provider/local collisions reject at the original source position. All ten
-positive bodies preserve their emitted Core, source maps and complete contracts
-relative to `52fe5225`; this comparison is not a new native qualification.
+Earlier public forwarding (`6e2b1701`), explicit body probe (`4f4cb2ab`), direct
+continuation probe (`b2a8c640`) and compact Core control (`779c7fc3`) retain their
+original pins and profile labels. They are not relabeled as current public runs.
+Return-order and full-width internal-word holdouts remain at `eeec0f6f` and
+`7b13253c`. The selected-role plan at `9875af7e` remains internal; no selector
+syntax is admitted. Ordinary storage returns require explicit release of a
+non-scalar local; fault disposal is separate.
 
-The latest full project-environment suite passes **430 tests**, including the
-context selection, fresh-provider, continuation evidence and complete-frame cases.
-Incoming Core/stdlib work through `e3eae222` is preserved in merge `1f1e0543`;
-all 76 operation tests and a fresh complete provider query pass on that merge.
-The query agrees with the historical receiver, without claiming a new runtime run.
-Latest paired static checks pass
-20 contracts, 42 retained features, 24 resource profiles and 311 reviewed sources.
-The last atlas check covered 293 pages/51,432 local links. These records are not
-claims about unrun future revisions or general native correctness.
+Parser/elaborator separation is retained: a fresh provider query rebuilds exact
+view identities and all exit obligations. A new duty on an omitted exit forwards;
+a written exit must explicitly return it. Source revision checks do not bind an
+independently changed provider/compiler. Every context format retains the full
+authored declaration and complete ordered roles, types, anchors and exit sets.
 
-The optional read-only Opus 5.5 max review is complete. It helped expose the
-positional return-order bug: a fixed receiver observed 2010 instead of 1020
-before repair. Return-list permutations now preserve the private signature.
-Diagnostics carry branch/action positions and missing/unavailable roles;
-malformed names reject without Python TypeError. Extra retained-backing and
-refusal-word shapes pass local Core admission, separately from runtime evidence.
+Core's `ba366b9b` receipt-caller theorems are linked as separate conditional
+checked-library behavior evidence in [the broad research note](../docs/research/operation-source-boundary.md).
+They do not convert custody metadata into an intent proof, authenticate external
+events or establish native device quiescence. Incoming hash-observer changes
+through `f636e48b` are preserved; no local Core implementation was changed.
 
-The selected-role frame remains a qualified internal experiment (`9875af7e`,
-6/48 plus 18/18); its syntax is deferred until savings justify the selector.
-The body comparison also corrected an earlier guide claim: ordinary checked
-storage returns require non-scalar locals vacant. Omitting `drop data` rejects;
-explicit release stays in both controls. Fault disposal is a separate policy.
+The [source screen](authoring/operations/README.md) retains 43/94 tokens for one
+continuation fragment (about 2.19×), but only 3.6% savings with the provider.
+The [context study](authoring/operations/CONTEXT.md) at `03fe3f4e` selects complete
+metadata and transitive nominal declarations: about 78% fewer retrieval tokens
+for one operation, only about 8% fewer for client plus equal shared context.
+The aggregate and whole-agent minimum gates remain open. The paid authoring
+cohort stays stopped. Keep ordinary selected metadata; defer the extra table
+encoding until reliability and savings justify it.
 
-The pinned [source accounting](authoring/operations/README.md) records 43/94 tokens
-for the continuation fragment (about 2.19×), versus 48/94 for explicit bodies, on
-both encodings. Charging the provider leaves only about 3.6% fewer tokens for the
-continuation. The aggregate source and whole-agent gates remain open. The paid
-authoring cohort stays stopped. The offline [context study](authoring/operations/CONTEXT.md)
-at `03fe3f4e` now preserves full selected metadata and transitive nominal closure.
-It saves about 78% over the full JSON query for one operation, but shared context
-reduces the client saving to only about 8%. The table candidate adds only 4–5%
-for that case; keep ordinary metadata as the next integration direction.
-Two behavior-breaking stale-event controls retain the entire checked query.
-Do not treat a custody card as an intent, authentication or fault-safety proof.
+Both generated references and static contract checks pass. Chromium passed all
+16 theme/viewport cases plus keyboard, motion, offline and reader flows at
+`0d1366be`; the atlas checks 294 pages and 51,632 local links. No new cross-engine
+or complete accessibility audit is claimed.
 
-Core has acknowledged the concrete [admission proposal](tests/operations/composition/ADMISSION.md)
-as next after D53 publication and will explicitly return the paired paths.
-Next: integrate the public loader after that handback, preserving all
-independent controls and actual public-CLI refusal until admission is reviewed.
-The driver still supplies receipts and settles/recycles the late duty; complete
-Surface lifecycle authoring, external event adapters and broader multi-outcome
-transport remain open.
+Next publish the focused D54 checkpoint and return shared paths explicitly.
+Then integrate ordinary selected-contract retrieval and freeze larger
+useful-client controls before further syntax work.
+The independent driver still issues receipts and settles/recycles late duties;
+complete Surface lifecycle authoring and event adapters remain open.
 
 ## Earlier checkpoints and retained evidence
 

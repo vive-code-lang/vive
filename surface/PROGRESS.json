@@ -294,31 +294,37 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-public-body-qualification-in-progress",
-    "summary": "Core explicitly handed back D53/C52 shared paths. Local public loader passes 5 positives,26 source refusals,18 module refusals and6 closed tools in85 actual command receipts; native receiver and clean committed-source qualification pending. D54 specs preserve D53 contraction and source review9d34bbe4.",
+    "status": "operation-public-body-qualified",
+    "summary": "D54/C53 public continuation admission qualified at clean source/tools 54450d13: 85 public receipts, 6 Reference/48 native and 18/18 policy controls. All 441 unit tests, paired static checks, 16 Chromium reader layouts and 294-page atlas checks pass. D53 review9d34bbe4 is preserved; next work is selected-contract retrieval and larger independent clients.",
     "paths": [
-      "surface/compiler/operation_branches.py",
-      "surface/tests/operations/composition",
-      "surface/tests/operations/split",
-      "surface/tests/test_operation_branches.py",
-      "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "surface/compiler/operation_bodies.py",
-      "surface/tests/test_operation_bodies.py",
+      "surface/compiler/core_interface.py",
+      "surface/compiler/cli.py",
+      "surface/tools",
+      "surface/tests/interfaces",
       "surface/authoring/operations",
-      "surface/tests/test_operation_context.py"
+      "surface/tests/operations/composition",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish clean public source/reference/native qualification and strict evidence validation",
-      "Publish D54 paired specs, browser/atlas and checkpoint with focused commits; return shared paths to Core",
-      "Continue larger complete clients and ordinary selected-contract retrieval; paid cohort stays stopped"
+      "Publish this checkpoint with the mandatory board receipt and return paired shared paths to Core; continue subsequent work",
+      "Integrate selected ordinary provider metadata with independent freshness/privacy/completeness tests",
+      "Freeze larger complete client and receiver controls before extending operation composition; paid cohort stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "f1d7e99a",
+    "published_checkpoint": "4aecc449",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
-    "context_evidence": "docs/spec/results/surface-operation-context-counts.json"
+    "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
+    "qualified_source_and_tools": "54450d13d7720f4dac14ac4e5d1662682b59bd59",
+    "reader_validation": {
+      "git_base": "0d1366bedc70730ba4031c58d5d9e567710072b2",
+      "chromium_layouts": 16,
+      "atlas_pages": 294,
+      "atlas_local_links": 51632,
+      "limits": "Selected Chromium geometry/reader and static link/contrast checks; no fresh Firefox/WebKit or complete accessibility audit"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1508,13 +1514,13 @@
     }
   },
   "operation_source_boundary": {
-    "status": "Broader operation proposal; private consuming-terminal connector qualified locally",
+    "status": "Private consuming terminals, whole-operation forwarding and bounded private continuations admitted; general lifecycle composition remains open",
     "document": "docs/research/operation-source-boundary.md",
     "source": "bcb62cb0; owned-read protocol unchanged in D47",
     "public_procedures": 11,
     "review": "Exact ordinary exit masks, disposable receipts, permit duties and explicit backing disposal reviewed with Core",
-    "next": "Publish S-OWNER-007 and freeze split completion results before broader lowering",
-    "paired_specs": "D50/C49 adds only the bounded private consuming-terminal connector; broader split results pending",
+    "next": "Selected-contract retrieval and independent larger client cases",
+    "paired_specs": "D54/C53; S-OWNER-007/008/009; D53 contraction preserved",
     "source_neighbors": "surface/tests/operations/source/README.md",
     "source_pairs": 13,
     "source_neighbor_status": "13 pairs passed at frozen974e10d0 with tools1fc8bfde; source admission only",
@@ -1840,6 +1846,24 @@
       "public_cli_admitted": false,
       "minimum_gate_established": false,
       "frame_budget": "256 total emitted slots, including hidden operands; boundary case tested"
+    },
+    "public_continuations": {
+      "source_and_tools": "54450d13d7720f4dac14ac4e5d1662682b59bd59",
+      "guide": "surface/tests/operations/composition/ADMISSION.md",
+      "source_report": "docs/spec/results/surface-operation-body-source.json",
+      "runtime_report": "docs/spec/results/surface-operation-body-runtime.json",
+      "public_cli_admitted": true,
+      "positive_sources": 5,
+      "source_refusals": 26,
+      "additional_module_refusals": 18,
+      "closed_tool_routes": 6,
+      "actual_source_command_receipts": 85,
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "full_unit_tests": 441,
+      "limits": "One private standalone declaration; no nested owning calls, stored outcomes, raw-word arithmetic/conversion, owning host export or real I/O adapter"
     }
   }
 }
