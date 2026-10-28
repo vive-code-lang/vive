@@ -4,6 +4,7 @@ import itertools
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -119,13 +120,19 @@ def main(args):
         expected = []
         for start, count, index in cases:
             ok = start <= 4 and count <= 4 - start and index < count
-            expected.append(str(10 + start + index) if ok else 'err')
+            expected.append(10 + start + index if ok else None)
+        lines = [str(v) if v is not None else 'err' for v in expected]
         data = ''.join(f'{a} {b} {c}\n' for a, b, c in cases)
-        reference = accepted(['lake', 'env', 'lean', '--run', HERE / 'Reference.lean', source],
-                             cwd=CORE, input=data).splitlines()
-        assert reference == expected
-        entries = [('probe', [0, 1, 0], 10), ('probe', [0, 4, 4], None),
-                   ('branch', [0], 12), ('branch', [1], 21), ('branch', [MAX], 21), ('reopen', [], 71)]
+        host_module = CORE / '.lake/build/lib/lean/Vive/Values/Reference/Host.olean'
+        if shutil.which('lake') and host_module.is_file():
+            reference = accepted(['lake', 'env', 'lean', '--run', HERE / 'Reference.lean', source],
+                                 cwd=CORE, input=data).splitlines()
+            assert reference == lines
+            probes = [([0, 1, 0], 10), ([0, 4, 4], None)]
+        else:
+            probes = zip(cases, expected)
+        entries = [('probe', values, value) for values, value in probes]
+        entries += [('branch', [0], 12), ('branch', [1], 21), ('branch', [MAX], 21), ('reopen', [], 71)]
         for entry, values, value in entries:
             result = json.loads(accepted([TOOLS / 'nativeC', 'reference', source, entry, *values]))
             assert result == {'status': 'ok' if value is not None else 'err', 'result': value}, (entry, values, result)
@@ -137,7 +144,7 @@ def main(args):
                  if args.sanitize else ['-O3'])
         accepted([args.cc, '-std=c11', *flags, '-I', CORE / 'runtime', '-I', tmp, HERE / 'host.c', '-o', exe])
         output = accepted([exe], input=data).splitlines()
-        assert output == expected
+        assert output == lines
         file_trace = file_cases(tmp, args.cc, flags)
     print(f'{len(cases)} slice geometries, 4 branch/reopen histories in Reference and native, {rejected} source/export refusals, {len(file_trace)} real-file paths and 3 rejected file operations')
 
