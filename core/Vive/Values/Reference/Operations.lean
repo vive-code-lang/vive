@@ -388,6 +388,19 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
+/-- Exchanging one initialized element moves both complete values and leaves the
+    allocation history and every other part of the machine memory unchanged. -/
+theorem exchange_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
+    (atIndex : readArg slots index = .ok i) (incoming : liveAt slots elem = .ok item) :
+    runOp policy slots mem (.exchange buf index elem) =
+      match IndexedBuffer.exchange cells i.toNat item with
+      | none => .ok ⟨false, slots, mem⟩
+      | some (updated, old) => .ok ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem old, mem⟩ := by
+  simp only [runOp,readBuffer,root,atIndex,incoming,bind,pure,Except.bind,Except.pure]
+  cases h : IndexedBuffer.exchange cells i.toNat item with
+  | none => rfl
+  | some pair => cases pair; rfl
+
 /-- Opening changes custody and metadata only. A refused position preserves
     the complete incoming frame and allocator state. -/
 theorem compactOpen_at (policy : RunPolicy) (slots : Slots) (mem : Memory)
