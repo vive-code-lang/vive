@@ -1,3 +1,4 @@
+import Vive.Identifier
 import Vive.System.SlotKind
 
 /-! Physical slots have the same spelling in a procedure and a library frame. -/
@@ -10,12 +11,10 @@ structure Field where
   kind : System.Kind
   deriving Repr
 
-def identifier (name : String) : Result String := do
-  let first :: rest := name.toList | throw "expected a name"
-  unless (first.isAlpha || first == '_') &&
-      rest.all (fun c => c.isAlphanum || c == '_' || c == '-') do
-    throw s!"invalid name '{name}'; a name must start with a letter or underscore"
-  return name
+def identifier (name : String) : Result String :=
+  if Identifier.valid name (allowHyphen := true) then .ok name
+  else if name.isEmpty then .error "expected a name"
+  else .error s!"invalid name '{name}'; a name must start with a letter or underscore"
 
 /-- Typed storage marks an initially vacant slot with a question mark after its name. -/
 def storageSlotName (spelling : String) : Result (String × Bool) := do

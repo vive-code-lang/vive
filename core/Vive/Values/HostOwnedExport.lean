@@ -1,3 +1,4 @@
+import Vive.Identifier
 import Vive.Values.Native
 import Vive.Values.HostOwned
 import Vive.Values.OutputPlacement
@@ -26,10 +27,6 @@ structure Root where
   decl : Proc
   receiver : Option Nat
   mode : String
-
-private def identifier (s : String) : Bool :=
-  let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
-  s.toList.head?.any alpha && s.toList.all (fun c => alpha c || ('0' ≤ c && c ≤ '9'))
 
 private def findSlot (p : Proc) (name : String) : Result (Slot × Nat) := do
   let some pair := p.args.zipIdx.find? (fun (s,_) => s.name == name)
@@ -63,7 +60,7 @@ private def parseConfig (p : Checked) (src : String) : Result (List Owner × Lis
     match words with
     | [] => pure ()
     | ["type", name, proc, slot] =>
-      unless identifier name do throw "API type must be an ASCII identifier"
+      unless Identifier.valid name do throw "API type must be an ASCII identifier"
       let d := (← lookupProc p proc).decl
       let (s,_) ← findSlot d slot
       unless s.ty.owns do throw s!"{name}: API type must own its representation"
@@ -71,7 +68,7 @@ private def parseConfig (p : Checked) (src : String) : Result (List Owner × Lis
       if owners.any (fun o => o.name == name || o.ty == s.ty) then throw "duplicate API owner"
       owners := owners ++ [⟨name,s.ty,(s.ty.hostOwnedBinding p.records).isSome⟩]
     | ["method", owner, name, proc, receiver] =>
-      unless identifier name && name != "as_ref" do throw "invalid or reserved API method name"
+      unless Identifier.valid name && name != "as_ref" do throw "invalid or reserved API method name"
       if methods.any (fun m => m.owner == owner && m.name == name) then throw "duplicate API method"
       methods := methods ++ [⟨owner,name,proc,receiver⟩]
     | _ => throw "expected: type API_NAME PROCEDURE SLOT | method API_NAME METHOD PROCEDURE RECEIVER_OR_-"
