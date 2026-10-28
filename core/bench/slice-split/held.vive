@@ -34,35 +34,69 @@ end
 # split. Read them again after consuming the final cursor and final output.
 private proc retained in data:slice<Duty> h:word ok = err =
   locals it:SliceSplit<Duty,SplitBothEnds>@data scan:SplitScan<Duty,SplitBothEnds>@data probe:SplitProbe<Duty,SplitBothEnds>@data held:ref<Duty> item:ref<Duty> a:slice<Duty> b:slice<Duty> yes:word
-  call slice_split<Duty> data it ?
-  call slice_split_next<Duty,SplitBothEnds> data it scan ?
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe held ?
+  call slice_split<Duty> data it else invalid_1
+  call slice_split_next<Duty,SplitBothEnds> data it scan else invalid_2
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe held else invalid_3
   set yes 0
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan ?
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe item ?
-  call observe item h ?
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_4
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else invalid_5
+  call observe item h else invalid_6
   drop item
   set yes 1
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan ?
-  call slice_split_finish<Duty,SplitBothEnds> data scan it a ?
-  call slice_split_next<Duty,SplitBothEnds> data it scan ?
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe item ?
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_7
+  call slice_split_finish<Duty,SplitBothEnds> data scan it a else invalid_8
+  call slice_split_next<Duty,SplitBothEnds> data it scan else invalid_9
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else invalid_10
   drop item
   set yes 0
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan ?
-  call slice_split_finish<Duty,SplitBothEnds> data scan it b ?
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_11
+  call slice_split_finish<Duty,SplitBothEnds> data scan it b else invalid_12
   drop it
-  slice.get item b 0 ?
-  call observe item h ?
+  slice.get item b 0 else invalid_13
+  call observe item h else invalid_14
   drop item
   drop b
-  slice.get item a 0 ?
-  call observe item h ?
+  slice.get item a 0 else invalid_15
+  call observe item h else invalid_16
   drop item
   drop a
-  call observe held h ?
+  call observe held h else invalid_17
   drop held
   return ok
+invalid_1:
+  fault
+invalid_2:
+  fault
+invalid_3:
+  fault
+invalid_4:
+  fault
+invalid_5:
+  fault
+invalid_6:
+  fault
+invalid_7:
+  fault
+invalid_8:
+  fault
+invalid_9:
+  fault
+invalid_10:
+  fault
+invalid_11:
+  fault
+invalid_12:
+  fault
+invalid_13:
+  fault
+invalid_14:
+  fault
+invalid_15:
+  fault
+invalid_16:
+  fault
+invalid_17:
+  fault
 end
 
 proc held_split in x:word y:word z:word result?:word ok = result err =
