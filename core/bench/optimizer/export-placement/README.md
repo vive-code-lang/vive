@@ -43,3 +43,9 @@ python3 core/bench/optimizer/export-placement/replay.py --core core --output pla
 
 Pass `--jpeg-header /path/to/checked.h` to add the one-, four- and sixteen-caller comparisons and the zero-caller control. Supply the original header with its adjacent runtime headers to reproduce that cohort. Alternatively, `--jpeg-source /path/to/contexts.vive` uses the supplied compiler to render the checked header. The historical media packages were `490e676f` for adaptive contexts, `fc674c2c` for Golomb coding and `6ef41fbc` for JFIF. The DB header came from the `99a73471` compiler and the `e6629e36` copy of the published policy. A compiler from another revision can make a different placement decision. [Standalone replay](replay.py)
 
+## Selecting a worker by its export symbol
+
+Compiler `03889273` accepts `nativeC export-local --inline-root C_SYMBOL` before the first input file. Repeat the option to select several exports in one header. It applies only to the ordinary private worker of each named export. The call still passes through its checked wrapper. The default output is identical to `2acd7896` for the 91 previously compiled exports in the comparison.
+
+With `--issued-roots`, the replay also measures headers produced directly by the compiler. This run used the DefraDB policies from `2acd7896` and the original JPEG-LS source from `490e676f`. Each database executable checked 1,512 calls. With sixteen JPEG-LS callers at `-O3`, selecting `vive_jls_regular` changed Clang 18 object text from 5,114 to 1,833 bytes and GCC 13 object text from 12,641 to 12,928 bytes. The zero-caller controls and both compilers’ `-Os` objects kept their original sizes. For the database host at `-O3`, selecting Limit added 16 bytes in Clang and kept GCC’s text at 311 bytes. [All 100 object measurements](results/issued-roots.tsv)
+
