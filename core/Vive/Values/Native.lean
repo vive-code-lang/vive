@@ -1,5 +1,6 @@
 import Vive.Values.Tabulate
 import Vive.Values.CLayout
+import Vive.Values.Native.Workers
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
@@ -14,7 +15,6 @@ import Vive.Values.RemainingPlan
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
 import Vive.Values.SignedProductPlan
-import Vive.Values.LowWordPlan
 import Vive.Values.StripLoop
 import Vive.Values.WordNarrow
 import Vive.Values.Optimize.ShiftRuns
@@ -41,27 +41,6 @@ open Target (clangX86Speed gccX86Speed)
 private def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
   return proc
-
-private structure Emitter where
-  layout : Layout
-  names : List String
-  faulty : List String
-  fpEnvironment : Bool := false
-  proc : CheckedProc
-  valueWords : List Nat := []
-  narrowWords : List Nat := []
-  lowWords : List Nat := []
-  discardedDivResults : List Nat := []
-  strips : List (StripLoop.Loop proc) := []
-  remaining : Remaining.Plan proc := []
-  fixedBytes : FixedBytes.Plan proc := []
-  storedWords : StoredWord.Plan proc := []
-  signedProducts : SignedProduct.Plan proc := none
-  direct : List Nat := []
-  ranges : Range.Plan proc
-  stores : Option (Conserved.Plan proc) := none
-  cursors : CursorBounds.Plan proc := []
-  vacancies : CursorVacancy.Plan proc := []
 
 private def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
 
@@ -795,20 +774,7 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
 
 private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) : Result (List String) := do
-  let direct := CallBounds.directCalls workers
-  let emitters := workers.map fun w =>
-    let narrow := WordNarrow.select p w.proc
-    let cursors := CursorBounds.select w.proc
-    let arity := (!narrow.isEmpty || !cursors.isEmpty) && Reference.incomingArity p w.proc
-    let low := LowWord.select w.proc
-    ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
-       fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
-       signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
-       direct := direct.getD w.proc.decl.name [],
-       narrowWords := if arity then narrow else [],
-       lowWords := low, strips := StripLoop.select w.proc low,
-       cursors := if arity then cursors else [],
-       vacancies := CursorVacancy.select w.proc } : Emitter)
+  let emitters := Emitter.plan p layout names faulty fpEnvironment workers
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
   let definitions ← emitters.mapM (·.emit p)
