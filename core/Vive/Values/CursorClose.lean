@@ -17,13 +17,13 @@ theorem after_refused_next
   cases value <;> simp [pure,Except.pure,throw,Except.error] at shape
   case compact cap' c' =>
     obtain ⟨rfl,rfl⟩ := shape
-    cases c' with
+    cases c' using Compaction.casesUnread with
     | mk kept holes unread =>
       cases unread with
       | nil =>
         simp [Compaction.next,pure,Except.pure] at tail
         cases tail
-        exact ⟨cap',⟨kept,holes,[]⟩,live,rfl⟩
+        exact ⟨cap',Compaction.mk kept holes ([] : List Value),live,rfl⟩
       | cons head rest =>
         simp [Compaction.next,pure,Except.pure] at tail
         cases tail
