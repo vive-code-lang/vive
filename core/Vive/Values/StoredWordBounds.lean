@@ -117,6 +117,7 @@ private theorem bin_fits (valid : Valid facts s) (ra : readArg s a = .ok x)
         exact Nat.lt_of_le_of_lt (Nat.sub_le ..) hx
       · exact wide
   | ashr => exact wide
+  | mulHi => exact wide
 
 private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
     (chosen : learned facts op out.ok = some (slot,w)) : Fits (Range.word out.slots slot) w := by
