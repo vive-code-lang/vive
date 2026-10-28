@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import sdl.vive
+import ../schema_block/scalar.vive
+import ../schema_block/collection.vive
+import ../bootstrap_typed_client/natural_mapping.vive
+import ../../../core/std/byte_copy.vive
+
+# Each diagnostic record is u16be body size, the 36-byte CID, then the body.
+private proc schema_record in records:mutbytes at:word size:word identity:bytes next?:word ok = next err =
+  locals frame:word copied:word body:word
+  bytes.write records at u16be size ?
+  add frame at 2
+  call byte_copy identity[0,36] records[frame,36] copied ?
+  add body at 38
+  add next body size
+  return ok
+end
+
+private proc schema_field in name:bytes crdt:word scalar:word records:mutbytes at:word scratch:mutbytes identity:mutbytes member:mutbytes next?:word ok = next err =
+  locals body:word cap:word space:word size:word copied:word
+  add body at 38
+  bytes.len cap records
+  le body cap ?
+  sub space cap body
+  call scalar_field_definition name crdt scalar 1 0 0 name[0,0] records[body,space] scratch identity size ?
+  call byte_copy identity[0,36] member copied ?
+  call schema_record records at size identity next ?
+  return ok
+end
+
+# Parse one declaration, emit its field block and append the matching slot.
+private proc mapped_field in sdl:bytes at:word bind:mutbytes binding_at:word records:mutbytes record_at:word scratch:mutbytes identity:mutbytes member:mutbytes next?:word bound?:word stored?:word ok = next bound stored err =
+  locals field_at:word field_width:word kind_at:word kind_width:word pos:word start:word scalar:word tag:word record_end:word name_at:word copied:word
+  call sdl_name sdl at field_at field_width ?
+  call sdl_available sdl[field_at,field_width] 128 ?
+  add pos field_at field_width
+  call sdl_punct sdl pos 58 start ?
+  call sdl_name sdl start kind_at kind_width ?
+  call sdl_scalar sdl[kind_at,kind_width] scalar tag ?
+  call schema_field sdl[field_at,field_width] 1 scalar records record_at scratch identity member record_end ?
+  bytes.store bind binding_at tag ?
+  add pos binding_at 1
+  bytes.store bind pos field_width ?
+  add name_at pos 1
+  call byte_copy sdl[field_at,field_width] bind[name_at,field_width] copied ?
+  add next kind_at kind_width
+  add bound name_at copied
+  set stored record_end
+  return ok
+end
+
+# Complete framed opcode 17 plus the actual implicit field, user fields and
+# collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
+# three 36-byte member CIDs and the six literal bytes of the implicit name.
+private proc bind_collection in sdl:bytes bind:mutbytes records:mutbytes scratch:mutbytes identity:mutbytes member_cids:mutbytes docid_name:bytes written?:word record_bytes?:word ok = written record_bytes err =
+  locals word_at:word width:word pos:word key:word collection_at:word collection_width:word next:word bound:word stored:word count:word member_at:word record_at:word following:word binding_at:word copied:word input_size:word ch:word body:word cap:word space:word size:word layout_size:word frame_size:word packed_size:word
+  call sdl_name sdl 0 word_at width ?
+  eq width 4 ?
+  bytes.read key sdl word_at u32be ?
+  eq key 0x74797065 ?
+  add pos word_at width
+  call sdl_name sdl pos collection_at collection_width ?
+  call sdl_available sdl[collection_at,collection_width] 0 ?
+  add pos collection_at collection_width
+  call sdl_punct sdl pos 123 following ?
+  set pos following
+  drop following
+  call schema_field docid_name 0 1 records 0 scratch identity member_cids[0,36] record_at ?
+  bytes.write bind 1 u16be 0x0111 ?
+  set binding_at 63
+  set member_at 36
+  set count 0
+field:
+  lt count 2 ?
+  call mapped_field sdl pos bind binding_at records record_at scratch identity member_cids[member_at,36] next bound stored ?
+  set binding_at bound
+  set record_at stored
+  drop bound
+  drop stored
+  add member_at member_at 36
+  add count count 1
+  call sdl_skip sdl next following ?
+  drop next
+  set pos following
+  drop following
+  bytes.load ch sdl pos ?
+  eq ch 125 -> close field
+close:
+  add pos pos 1
+  call sdl_skip sdl pos following ?
+  bytes.len input_size sdl
+  eq following input_size ?
+  add body record_at 38
+  bytes.len cap records
+  le body cap ?
+  sub space cap body
+  call collection_definition 1 sdl[collection_at,collection_width] 1 sdl[0,0] member_cids[0,member_at] records[body,space] scratch identity size ?
+  call schema_record records record_at size identity packed_size ?
+  bytes.store bind 3 count ?
+  call byte_copy identity[36,59] bind[4,59] copied ?
+  sub layout_size binding_at 3
+  call natural_mapping_valid bind[3,layout_size] ?
+  sub frame_size binding_at 1
+  bytes.store bind 0 frame_size ?
+  set written binding_at
+  set record_bytes packed_size
+  return ok
+end
+
+proc natural_schema_binding in sdl:bytes bind:mutbytes records:mutbytes work:mutbytes written?:word record_bytes?:word ok = written record_bytes err =
+  call valid_utf8 sdl ?
+  bytes.write work 459 u32be 0x5f646f63 ?
+  bytes.write work 463 u16be 0x4944 ?
+  call bind_collection sdl bind records work[0,256] work[256,95] work[351,108] work[459,6] written record_bytes ?
+  return ok
+end

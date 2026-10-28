@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import json_tokens.vive
+import ../natural_schema/bind.vive
+import ../cid_text/text.vive
+
+private proc metadata_copy in text:bytes out:mutbytes at:word next?:word ok = next err =
+  locals size:word copied:word
+  bytes.len size text
+  call byte_copy text out[at,size] copied ?
+  add next at copied
+  return ok
+end
+
+# Each checked definition record is u16be body size, CID36, then its body.
+private proc metadata_field_id in records:bytes ordinal:word out:mutbytes at:word next?:word ok = next err =
+  locals pos:word index:word size:word frame:word width:word
+  set pos 0
+  set index 0
+seek:
+  lt index ordinal else emit
+  bytes.read size records pos u16be ?
+  add pos pos 38
+  add pos pos size
+  add index index 1
+  jump seek
+emit:
+  add frame pos 2
+  call cid_text records[frame,36] out[at,59] width ?
+  add next at width
+  return ok
+end
+
+# Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
+private proc metadata_field in layout:bytes records:bytes ordinal:word out:mutbytes at:word next?:word ok = next err =
+  locals pos:word after:word name_at:word name_len:word slot:word tag:word kind:word
+  call metadata_literal 4 out at pos ?
+  call metadata_field_id records ordinal out pos after ?
+  drop pos
+  call metadata_literal 5 out after pos ?
+  drop after
+  eq ordinal 0 -> implicit user
+implicit:
+  call metadata_literal 6 out pos after ?
+  jump finish
+user:
+  sub slot ordinal 1
+  call natural_mapping_field layout slot tag name_at name_len ?
+  call metadata_copy layout[name_at,name_len] out pos after ?
+  drop pos
+  select.eq kind tag 1 7 8
+  call metadata_literal kind out after pos ?
+  set after pos
+finish:
+  call metadata_literal 9 out after next ?
+  return ok
+end
+
+private proc metadata_user_order in layout:bytes first?:word second?:word ok = first second err =
+  locals t0:word t1:word p0:word p1:word n0:word n1:word order?:word
+  call natural_mapping_field layout 0 t0 p0 n0 ?
+  call natural_mapping_field layout 1 t1 p1 n1 ?
+  call byte_compare layout[p0,n0] layout[p1,n1] order ?
+  select.eq first order 2 2 1
+  select.eq second order 2 1 2
+  return ok
+end
+
+private proc metadata_users in layout:bytes records:bytes out:mutbytes at:word next?:word ok = next err =
+  locals count:word first:word second:word pos:word after:word
+  bytes.load count layout 0 ?
+  bytes.store out at 44 ?
+  add pos at 1
+  eq count 1 -> single pair
+single:
+  call metadata_field layout records 1 out pos next ?
+  return ok
+pair:
+  call metadata_user_order layout first second ?
+  call metadata_field layout records first out pos after ?
+  bytes.store out after 44 ?
+  add pos after 1
+  call metadata_field layout records second out pos next ?
+  return ok
+end
+
+private proc metadata_collection in name:bytes layout:bytes records:bytes out:mutbytes written?:word ok = written err =
+  locals pos:word after:word
+  call metadata_literal 0 out 0 pos ?
+  call metadata_copy name out pos after ?
+  drop pos
+  call metadata_literal 1 out after pos ?
+  drop after
+  call metadata_copy layout[1,59] out pos after ?
+  drop pos
+  call metadata_literal 2 out after pos ?
+  drop after
+  call metadata_copy layout[1,59] out pos after ?
+  drop pos
+  call metadata_literal 3 out after pos ?
+  drop after
+  call metadata_field layout records 0 out pos after ?
+  drop pos
+  call metadata_users layout records out after pos ?
+  call metadata_literal 10 out pos written ?
+  return ok
+end
+
+# has_name distinguishes a missing selector from the present empty name.
+proc natural_collection_metadata in sdl:bytes selector:bytes has_name:word out:mutbytes work:mutbytes status?:word written?:word ok = status written err =
+  locals bound:word record_len:word keyword:word width:word at:word name_at:word name_len:word equal:word layout_len:word
+  le has_name 1 ?
+  call natural_schema_binding sdl work[0,129] work[129,1024] work[1153,465] bound record_len ?
+  call sdl_name sdl 0 keyword width ?
+  add at keyword width
+  call sdl_name sdl at name_at name_len ?
+  eq has_name 0 -> selected compare
+compare:
+  call byte_equal sdl[name_at,name_len] selector equal ?
+  eq equal 1 -> selected empty
+empty:
+  call metadata_literal 11 out 0 written ?
+  set status 200
+  return ok
+selected:
+  sub layout_len bound 3
+  call metadata_collection sdl[name_at,name_len] work[3,layout_len] work[129,record_len] out written ?
+  set status 200
+  return ok
+end

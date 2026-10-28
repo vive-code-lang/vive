@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../dag_cbor_read/read.vive
+import ../../../core/std/byte_copy.vive
+
+# Phase, deleted, ordinal:u64, wanted CID:36, two (length,CBOR:66) fields,
+# and the map keys delta/lww/data. A zero field width means absent.
+private table key_octet u8
+  100 101 108 116 97 108 119 119 100 97 116 97
+end
+
+proc snapshot_begin in target:bytes state:mutbytes ok = err =
+  locals width:word copied:word at:word pos:word key:word
+  bytes.len width target
+  eq width 36 ?
+  bytes.store state 0 0 ?
+  bytes.store state 46 0 ?
+  bytes.store state 113 0 ?
+  call byte_copy target state[10,36] copied ?
+  set at 0
+keys:
+  set key at
+  call key_octet key ?
+  add pos 180 at
+  bytes.store state pos key ?
+  add at at 1
+  lt at 12 -> keys done
+done:
+  return ok
+end
+
+# Keep the newest field value encountered on the requested ancestry.
+private proc snapshot_field in body:bytes keys:bytes slot:mutbytes ok = err =
+  locals width:word filled:word delta:word lww:word data:word at:word end:word copied:word
+  bytes.load filled slot 0 ?
+  eq filled 0 else done
+  bytes.len width body
+  eq width 0 -> done read
+read:
+  call map_value body 0 keys[0,5] delta end ?
+  drop end
+  call map_value body delta keys[5,3] lww end ?
+  drop end
+  call map_value body lww keys[8,4] data end ?
+  drop end
+  call embedded_value body data at end ?
+  sub width end at
+  le width 66 ?
+  call byte_copy body[at,width] slot[1,width] copied ?
+  bytes.store slot 0 width ?
+done:
+  return ok
+end
+
+# A field CID selects only that field. Go suppresses a field-only null.
+private proc field_selection in body:bytes keys:bytes slot:mutbytes visible?:word ok = visible err =
+  locals width:word octet:word
+  call snapshot_field body keys slot ?
+  bytes.load width slot 0 ?
+  eq width 1 -> single show
+single:
+  bytes.load octet slot 1 ?
+  eq octet 246 -> hide show
+show:
+  set visible 2
+  return ok
+hide:
+  set visible 3
+  return ok
+end
+
+# Feed committed records newest first. Follow the actual parent CID so
+# interleaved documents or unrelated revisions cannot supply a value.
+proc snapshot_step in wanted_doc:bytes doc:bytes root:bytes previous:bytes command:bytes a_cid:bytes a_body:bytes b_cid:bytes b_body:bytes state:mutbytes ordinal:word finished?:word ok = finished err =
+  locals same:word phase:word op:word deleted:word n:word copied:word visible:word
+  call byte_equal wanted_doc doc same ?
+  eq same 1 else skip
+  drop same
+  bytes.load phase state 0 ?
+  call byte_equal state[10,36] root same ?
+  eq same 1 -> composite leaf
+leaf:
+  eq phase 0 else skip
+  drop same
+  call byte_equal state[10,36] a_cid same ?
+  eq same 1 -> first try_second
+try_second:
+  drop same
+  call byte_equal state[10,36] b_cid same ?
+  eq same 1 else skip
+  call field_selection b_body state[180,12] state[113,67] visible ?
+  jump leaf_result
+first:
+  call field_selection a_body state[180,12] state[46,67] visible ?
+leaf_result:
+  bytes.store state 0 visible ?
+  bytes.store state 1 0 ?
+  bytes.write state 2 u64be ordinal ?
+  jump complete
+composite:
+  eq phase 0 -> selected fields
+selected:
+  bytes.load op command 1 ?
+  eq op 25 -> retired live
+retired:
+  set deleted 1
+  jump publish
+live:
+  eq op 18 -> active patch
+patch:
+  eq op 20 -> active multi
+multi:
+  eq op 24 ?
+active:
+  set deleted 0
+publish:
+  bytes.store state 1 deleted ?
+  bytes.write state 2 u64be ordinal ?
+  bytes.store state 0 1 ?
+fields:
+  call snapshot_field a_body state[180,12] state[46,67] ?
+  call snapshot_field b_body state[180,12] state[113,67] ?
+  bytes.len n previous
+  eq n 0 -> genesis parent
+parent:
+  eq n 36 ?
+  call byte_copy previous state[10,36] copied ?
+  jump skip
+genesis:
+  bytes.store state 0 2 ?
+complete:
+  set finished 1
+  return ok
+skip:
+  set finished 0
+  return ok
+end
+
+proc snapshot_result in state:bytes show_deleted:word output:mutbytes size?:word ok = size err =
+  locals phase:word deleted:word a:word b:word a_size:word b_size:word at:word copied:word
+  bytes.load phase state 0 ?
+  eq phase 2 else empty
+  bytes.load deleted state 1 ?
+  eq deleted 0 -> emit visibility
+visibility:
+  eq show_deleted 1 else empty
+emit:
+  call byte_copy state[1,9] output[0,9] copied ?
+  bytes.load a state 46 ?
+  add a_size a 1
+  drop copied
+  call byte_copy state[46,a_size] output[9,a_size] copied ?
+  add at 9 a_size
+  bytes.load b state 113 ?
+  add b_size b 1
+  drop copied
+  call byte_copy state[113,b_size] output[at,b_size] copied ?
+  add size at b_size
+  return ok
+empty:
+  set size 0
+  return ok
+end

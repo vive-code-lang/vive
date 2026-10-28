@@ -1,0 +1,499 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_schema/sdl.vive
+import ../../../core/std/ascii.vive
+import ../../../core/std/byte_order.vive
+import ../../../core/std/byte_search.vive
+
+private table http_words u8
+  80 79 83 84                                                # POST
+  71 69 84                                                   # GET
+  80 65 84 67 72                                             # PATCH
+  68 69 76 69 84 69                                          # DELETE
+  47 97 112 105 47 118 48 47 99 111 108 108 101 99 116 105 111 110 115 47  # /api/v0/collections/
+  47 100 111 99 117 109 101 110 116 47                      # /document/
+  72 84 84 80 47 49 46 49                                    # HTTP/1.1
+  99 111 110 116 101 110 116 45 108 101 110 103 116 104     # content-length
+  116 114 97 110 115 102 101 114 45 101 110 99 111 100 105 110 103  # transfer-encoding
+  104 111 115 116                                            # host
+  47 97 112 105 47 118 49 47 99 111 108 108 101 99 116 105 111 110 115  # /api/v1/collections
+  63 110 97 109 101 61                                       # ?name=
+  63 115 104 111 119 95 100 101 108 101 116 101 100 61 116 114 117 101  # ?show_deleted=true
+end
+
+# Compare a bounded byte view with one of the fixed protocol words.
+private proc http_word in text:bytes first:word width:word fold:word same?:word ok = same err =
+  locals size:word i:word ch:word expected:word
+  bytes.len size text
+  eq size width else different
+  set i 0
+scan:
+  lt i width else equal
+  bytes.load ch text i ?
+  add expected first i
+  call http_words expected ?
+  eq fold 0 -> compare lower
+lower:
+  le 65 ch else compare
+  le ch 90 else compare
+  add ch ch 32
+compare:
+  eq ch expected else different
+  add i i 1
+  jump scan
+equal:
+  set same 1
+  return ok
+different:
+  set same 0
+  return ok
+end
+
+# Return the first byte of the body, or zero while the header is incomplete.
+private proc http_head_end in wire:bytes end?:word ok = end err =
+  locals size:word start:word lf:word cr:word ch:word next:word
+  bytes.len size wire
+  set start 0
+scan:
+  call byte_find wire start 10 lf ?
+  lt lf size else incomplete
+  lt lf 8192 ?
+  lt start lf ?
+  sub cr lf 1
+  bytes.load ch wire cr ?
+  eq ch 13 ?
+  add next lf 1
+  eq start cr -> found again
+again:
+  set start next
+  drop lf
+  jump scan
+found:
+  set end next
+  return ok
+incomplete:
+  lt size 8192 ?
+  set end 0
+  return ok
+end
+
+private proc http_method in text:bytes method?:word ok = method err =
+  locals width:word start:word op:word same:word
+  bytes.len width text
+  eq width 4 -> post maybe_get
+maybe_get:
+  eq width 3 -> get maybe_patch
+maybe_patch:
+  eq width 5 -> patch delete
+post:
+  set start 0
+  set op 1
+  jump check
+get:
+  set start 4
+  set op 2
+  jump check
+patch:
+  set start 7
+  set op 3
+  jump check
+delete:
+  eq width 6 ?
+  set start 12
+  set op 4
+check:
+  call http_word text start width 0 same ?
+  eq same 1 ?
+  set method op
+  return ok
+end
+
+# The natural store uses the lowercase versioned UUID emitted by genesis_identity.
+private proc http_docid in id:bytes ok = err =
+  locals prefix:word i:word ch:word digit:word hex:word
+  bytes.read prefix id 0 u32be ?
+  eq prefix 0x6261652d ?
+  set i 4
+scan:
+  lt i 40 else done
+  bytes.load ch id i ?
+  eq i 12 -> dash dash2
+dash2:
+  eq i 17 -> dash dash3
+dash3:
+  eq i 22 -> dash dash4
+dash4:
+  eq i 27 -> dash numeral
+dash:
+  eq ch 45 ?
+  jump advance
+numeral:
+  sub digit ch 48
+  lt digit 10 -> advance letter
+letter:
+  sub hex ch 97
+  lt hex 6 ?
+advance:
+  add i i 1
+  jump scan
+done:
+  return ok
+end
+
+private proc http_route in line:bytes collection:bytes stock:word method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method action id_at id_len show_deleted selector_at selector_len err =
+  locals size:word stop:word path:word pos:word width:word end:word same:word op:word id:word tail:word version:word name:word match:word metadata:word v1:word visible:word code:word selector:word selector_size:word
+  bytes.len size line
+  call byte_find line 0 32 stop ?
+  call http_method line[0,stop] op ?
+  add path stop 1
+  le 9 size ?
+  sub tail size 9
+  bytes.load pos line tail ?
+  eq pos 32 ?
+  add version tail 1
+  call http_word line[version,8] 48 8 0 same ?
+  eq same 1 ?
+  drop same
+  set metadata 0
+  set v1 0
+  set visible 0
+  set selector 0
+  set selector_size 0
+  call http_word line[path,20] 18 20 0 same ?
+  eq same 1 -> legacy stock_prefix
+legacy:
+  add pos path 20
+  jump name_start
+stock_prefix:
+  eq stock 1 ?
+  drop same
+  call http_word line[path,19] 91 19 0 same ?
+  eq same 1 ?
+  set v1 1
+  add pos path 19
+  eq pos tail -> unfiltered stock_target
+unfiltered:
+  eq op 2 ?
+  set code 6
+  set end tail
+  jump no_id
+stock_target:
+  bytes.load end line pos ?
+  eq end 47 -> collection_path lookup
+collection_path:
+  add pos pos 1
+  jump name_start
+lookup:
+  eq op 2 ?
+  drop same
+  call http_word line[pos,6] 110 6 0 same ?
+  eq same 1 ?
+  add pos pos 6
+  set selector pos
+  set metadata 1
+  eq pos tail -> empty_lookup name_start
+empty_lookup:
+  set code 7
+  set end tail
+  jump no_id
+name_start:
+  call sdl_name line pos name width ?
+  eq name pos ?
+  call byte_equal line[pos,width] collection match ?
+  add end pos width
+  eq metadata 1 -> selected_meta document
+selected_meta:
+  set selector_size width
+  select.eq code match 1 6 7
+  jump no_id
+document:
+  select.eq code match 1 op 5
+  eq op 1 -> no_id with_id
+no_id:
+  set id 0
+  set width 0
+  jump suffix
+with_id:
+  drop same
+  call http_word line[end,10] 38 10 0 same ?
+  eq same 1 ?
+  add id end 10
+  set width 40
+  call http_docid line[id,40] ?
+  add end id 40
+  eq end tail -> suffix query
+query:
+  eq v1 1 ?
+  eq op 2 ?
+  drop same
+  call http_word line[end,18] 116 18 0 same ?
+  eq same 1 ?
+  add end end 18
+  set visible 1
+suffix:
+  eq end tail ?
+  set method op
+  set action code
+  set id_at id
+  set id_len width
+  set show_deleted visible
+  set selector_at selector
+  set selector_len selector_size
+  return ok
+end
+
+# RFC token characters for field names. Reject whitespace before the colon
+# and control bytes in values so ignored headers cannot hide another line.
+private proc http_token_byte in ch:word ok = err =
+  locals lower:word digit:word
+  or lower ch 32
+  sub lower lower 97
+  lt lower 26 -> yes number
+number:
+  sub digit ch 48
+  lt digit 10 -> yes punctuation
+punctuation:
+  eq ch 33 -> yes hash
+hash: le 35 ch -> hash_end star
+hash_end: le ch 39 -> yes star
+star: eq ch 42 -> yes plus
+plus: eq ch 43 -> yes dash
+dash: eq ch 45 -> yes dot
+dot: eq ch 46 -> yes caret
+caret: le 94 ch -> caret_end bar
+caret_end: le ch 96 -> yes bar
+bar: eq ch 124 -> yes tilde
+tilde: eq ch 126 ?
+yes:
+  return ok
+end
+
+# Locate and validate the name and the trimmed value of one field line.
+private proc http_field in line:bytes colon?:word value_at?:word value_len?:word ok = colon value_at value_len err =
+  locals size:word split:word i:word ch:word start:word last:word
+  bytes.len size line
+  call byte_find line 0 58 split ?
+  lt 0 split ?
+  lt split size ?
+  set i 0
+name:
+  lt i split else value
+  bytes.load ch line i ?
+  call http_token_byte ch ?
+  add i i 1
+  jump name
+value:
+  add i split 1
+  set start size
+  set last size
+scan:
+  lt i size else done
+  bytes.load ch line i ?
+  eq ch 9 -> advance visible
+visible:
+  le 32 ch ?
+  eq ch 127 -> invalid space
+space:
+  eq ch 32 -> advance data
+data:
+  eq start size -> first mark
+first:
+  set start i
+mark:
+  add last i 1
+advance:
+  add i i 1
+  jump scan
+done:
+  set colon split
+  set value_at start
+  sub value_len last start
+  return ok
+invalid:
+  return err
+end
+
+# The development authority accepts DNS labels, IPv4 text and bracketed
+# loopback. An optional port is decimal. The socket always binds loopback.
+private proc http_host in host:bytes ok = err =
+  locals size:word pos:word ch:word label:word dash:word digit:word lower:word next:word port:word
+  bytes.len size host
+  bytes.load ch host 0 ?
+  eq ch 91 -> bracket name
+bracket:
+  bytes.read ch host 0 u32be ?
+  eq ch 0x5b3a3a31 ?
+  bytes.load ch host 4 ?
+  eq ch 93 ?
+  set pos 5
+  jump optional_port
+name:
+  set pos 0
+  set label 0
+  set dash 0
+scan:
+  lt pos size else finish_name
+  bytes.load ch host pos ?
+  eq ch 58 -> finish_name dot
+dot:
+  eq ch 46 -> next_label hyphen
+next_label:
+  lt 0 label ?
+  eq dash 0 ?
+  set label 0
+  add pos pos 1
+  jump scan
+hyphen:
+  eq ch 45 -> in_label alpha
+in_label:
+  lt 0 label ?
+  set dash 1
+  jump advance
+alpha:
+  or lower ch 32
+  sub lower lower 97
+  lt lower 26 -> alnum numeric
+numeric:
+  sub digit ch 48
+  lt digit 10 ?
+alnum:
+  set dash 0
+advance:
+  add label label 1
+  le label 63 ?
+  add pos pos 1
+  jump scan
+finish_name:
+  lt 0 pos ?
+  le pos 254 ?
+  eq dash 0 ?
+optional_port:
+  eq pos size -> done number
+number:
+  bytes.load ch host pos ?
+  eq ch 58 ?
+  add pos pos 1
+  call ascii_uint_exact host pos 65535 next port ?
+  eq next size ?
+done:
+  return ok
+end
+
+# Parse framing fields once the entire head is available. This profile
+# accepts one Host, at most one Content-Length and no Transfer-Encoding.
+private proc http_body_length in header:bytes start:word method:word length?:word ok = length err =
+  locals at:word lf:word cr:word width:word name:word val:word count:word same:word host:word has_length:word body:word next:word n:word pos:word
+  set at start
+  set host 0
+  set has_length 0
+  set body 0
+line:
+  call byte_find header at 10 lf ?
+  sub cr lf 1
+  sub width cr at
+  eq width 0 -> done field
+field:
+  call http_field header[at,width] name val count ?
+  eq name 4 -> maybe_host not_host
+maybe_host:
+  call http_word header[at,name] 87 4 1 same ?
+  eq same 1 -> set_host known
+set_host:
+  eq host 0 ?
+  add pos at val
+  call http_host header[pos,count] ?
+  set host 1
+  jump known
+not_host:
+  eq name 14 -> maybe_length not_length
+maybe_length:
+  call http_word header[at,name] 56 14 1 same ?
+  eq same 1 -> set_length known
+set_length:
+  eq has_length 0 ?
+  add pos at val
+  call ascii_uint_exact header[pos,count] 0 4096 next n ?
+  eq next count ?
+  set body n
+  set has_length 1
+  drop next
+  drop n
+  jump known
+not_length:
+  eq name 17 else advance
+  call http_word header[at,name] 70 17 1 same ?
+  eq same 0 ?
+known:
+  drop same
+advance:
+  add at lf 1
+  drop lf
+  drop name
+  drop val
+  drop count
+  jump line
+done:
+  eq host 1 ?
+  eq method 1 -> write maybe_patch
+maybe_patch:
+  eq method 3 -> write read
+write:
+  eq has_length 1 ?
+  jump finish
+read:
+  eq body 0 ?
+finish:
+  set length body
+  return ok
+end
+
+# A zero method is a valid incomplete prefix. Completed requests return
+# borrowed offsets into wire. A malformed or overlong request returns err.
+private proc http_decode in wire:bytes collection:bytes stock:word method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len err =
+  locals size:word head:word lf:word cr:word start:word op:word action:word id:word ids:word visible:word selector:word width:word body:word end:word
+  bytes.len size wire
+  le size 12288 ?
+  call http_head_end wire head ?
+  eq head 0 -> pending decode
+decode:
+  call byte_find wire 0 10 lf ?
+  sub cr lf 1
+  call http_route wire[0,cr] collection stock op action id ids visible selector width ?
+  add start lf 1
+  call http_body_length wire[0,head] start op body ?
+  add end head body
+  lt size end -> pending complete
+complete:
+  eq size end ?
+  set method action
+  set id_at id
+  set id_len ids
+  set body_at head
+  set body_len body
+  set show_deleted visible
+  set selector_at selector
+  set selector_len width
+  return ok
+pending:
+  set method 0
+  set id_at 0
+  set id_len 0
+  set body_at 0
+  set body_len 0
+  set show_deleted 0
+  set selector_at 0
+  set selector_len 0
+  return ok
+end
+
+proc natural_http_request in wire:bytes collection:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word ok = method id_at id_len body_at body_len err =
+  locals visible:word selector:word width:word
+  call http_decode wire collection 0 method id_at id_len body_at body_len visible selector width ?
+  return ok
+end
+
+# This entry also accepts the stock Go client's v1 name lookup and point
+# requests. Visibility belongs to the point GET, including an update pre-read.
+proc natural_http_stock_request in wire:bytes collection:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len err =
+  call http_decode wire collection 1 method id_at id_len body_at body_len show_deleted selector_at selector_len ?
+  return ok
+end

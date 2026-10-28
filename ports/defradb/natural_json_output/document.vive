@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import value.vive
+import ../bootstrap_typed_client/natural_mapping.vive
+import ../dag_cbor_read/read.vive
+import ../../../core/std/byte_copy.vive
+
+# {"error":"document not found or not authorized to access"} followed by LF.
+private table error_octet u8
+  123 34 101 114 114 111 114 34 58 34 100 111 99 117
+  109 101 110 116 32 110 111 116 32 102 111 117 110 100
+  32 111 114 32 110 111 116 32 97 117 116 104 111 114
+  105 122 101 100 32 116 111 32 97 99 99 101 115 115
+  34 125 10
+end
+
+private proc not_found in out:mutbytes size?:word ok = size err =
+  locals i:word value:word
+  set i 0
+again:
+  set value i
+  call error_octet value ?
+  bytes.store out i value ?
+  add i i 1
+  lt i 59 -> again done
+done:
+  set size i
+  return ok
+end
+
+private proc delimiter in out:mutbytes at:word start?:word ok = start err =
+  eq at 1 -> first another
+first:
+  set start at
+  return ok
+another:
+  bytes.store out at 44 ?
+  add start at 1
+  return ok
+end
+
+private proc emit_field in name:bytes declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
+  locals width:word major:word arg:word payload:word end:word pos:word key:word key_size:word copied:word value:word
+  bytes.len width data
+  eq width 0 -> omitted present
+present:
+  call read_head data 0 major arg payload ?
+  eq major 7 -> null member
+null:
+  eq arg 22 ?
+  eq payload width ?
+omitted:
+  set next at
+  return ok
+member:
+  call delimiter out at pos ?
+  bytes.store out pos 34 ?
+  add key pos 1
+  bytes.len key_size name
+  call byte_copy name out[key,key_size] copied ?
+  add pos key copied
+  bytes.write out pos u16be 0x223a ?
+  add value pos 2
+  eq declared 3 -> string integer
+string:
+  eq major 3 ?
+  le arg 64 ?
+  add end payload arg
+  eq end width ?
+  call json_string data[payload,arg] out value next ?
+  return ok
+integer:
+  eq declared 1 ?
+  eq payload width ?
+  call json_integer major arg out value next ?
+  return ok
+end
+
+private proc first_slot in layout:bytes count:word first?:word ok = first err =
+  locals a:word aw:word b:word bw:word tag:word order:word
+  eq count 1 -> single two
+single:
+  set first 0
+  return ok
+two:
+  call natural_mapping_field layout 0 tag a aw ?
+  drop tag
+  call natural_mapping_field layout 1 tag b bw ?
+  call byte_compare layout[a,aw] layout[b,bw] order ?
+  select.eq first order 2 1 0
+  return ok
+end
+
+# Binding names begin with an ASCII letter. Uppercase names sort before
+# the implicit _docID key, and lowercase names sort after it.
+private proc fields in layout:bytes count:word first:word upper:word row:bytes aw:word b:word bw:word out:mutbytes at:word next?:word ok = next err =
+  locals i:word slot:word kind:word name:word n:word ch:word pos:word width:word start:word end:word
+  set i 0
+  set slot first
+  set start at
+again:
+  call natural_mapping_field layout slot kind name n ?
+  bytes.load ch layout name ?
+  lt ch 95 -> capital lower
+capital:
+  eq upper 1 -> include advance
+lower:
+  eq upper 0 -> include advance
+include:
+  select.eq pos slot 0 10 b
+  select.eq width slot 0 aw bw
+  call emit_field layout[name,n] kind row[pos,width] out start end ?
+  set start end
+  drop end
+advance:
+  drop kind
+  drop name
+  drop n
+  add i i 1
+  xor slot slot 1
+  lt i count -> again done
+done:
+  set next start
+  return ok
+end
+
+# A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
+# Empty selections are always missing. A retained row is visible only when requested.
+proc rest_document_with_visibility in layout:bytes doc:bytes row:bytes show_deleted:word out:mutbytes status?:word size?:word ok = status size err =
+  locals n:word count:word deleted:word aw:word bw:word b:word end:word first:word pos:word start:word key:word value:word
+  le show_deleted 1 ?
+  bytes.len n doc
+  eq n 40 ?
+  call natural_mapping_valid layout ?
+  bytes.load count layout 0 ?
+  bytes.len n row
+  eq n 0 -> missing visible
+visible:
+  bytes.load deleted row 0 ?
+  le deleted 1 ?
+  bytes.load aw row 9 ?
+  le aw 66 ?
+  add b 10 aw
+  bytes.load bw row b ?
+  le bw 66 ?
+  add b b 1
+  add end b bw
+  eq n end ?
+  eq count 2 -> visibility only_one
+only_one:
+  eq bw 0 ?
+visibility:
+  le deleted show_deleted -> document missing
+missing:
+  call not_found out size ?
+  set status 404
+  return ok
+document:
+  call first_slot layout count first ?
+  bytes.store out 0 123 ?
+  call fields layout count first 1 row aw b bw out 1 pos ?
+  call delimiter out pos key ?
+  drop pos
+  bytes.write out key u64be 0x225f646f63494422 ?
+  add start key 8
+  bytes.store out start 58 ?
+  add start start 1
+  call json_string doc out start value ?
+  call fields layout count first 0 row aw b bw out value pos ?
+  bytes.write out pos u16be 0x7d0a ?
+  add size pos 2
+  set status 200
+  return ok
+end
+
+# Preserve the original ordinary GET entry for static and direct Vive callers.
+proc rest_document in layout:bytes doc:bytes row:bytes out:mutbytes status?:word size?:word ok = status size err =
+  call rest_document_with_visibility layout doc row 0 out status size ?
+  return ok
+end
