@@ -308,7 +308,9 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
       work := (yes, onYes) :: work
       if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
-        if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
+        if d.body[pc]!.words.getLast? == some refusalLabel then
+          atSource loc ((checkReturn d onNo false).mapError fun e =>
+            s!"{e} when '?' returns err from procedure '{d.name}'")
         work := (no, onNo) :: work
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
