@@ -1353,6 +1353,8 @@ class Emitter:
                 continue
             variants = kind.variants()
             self.emit(f'le {values[0]} {len(variants)-1} else {self.trap}', token)
+            if len(values) == 1:
+                continue
             done = self.label()
             for index, (_, fields) in enumerate(variants):
                 if index + 1 < len(variants):
