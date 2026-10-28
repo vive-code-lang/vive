@@ -73,6 +73,14 @@ The [PNG Paeth pilot](../ports/ffmpeg/authoring/paeth/README.md) adds a second f
 
 ## Runtime and compile-time guardrails
 
+The [private operation forwarding diagnostic](authoring/operations/README.md)
+qualifies one actual Surface client against a concise independent Core control.
+The client uses 12 versus 68 tokens on both pinned tokenizers, but charging the
+shared provider leaves only about 4% fewer tokens. This isolated declaration
+does not satisfy the aggregate source or whole-agent gate. Continue with a
+complete lifecycle client and charge provider discovery, branch handling,
+scaffolding and repairs before drawing a broader conclusion.
+
 Pair token measurements with Core acceptance, independent behavior tests, source-to-Core traceability, cold/incremental compile CPU/RSS, required runtime roots and complete-call performance. Match algorithms, safety checks and actual host data. Infer or synthesize ceremony; do not remove work, checks, failures or capabilities needed by the comparison.
 
 A 2x token result does not establish faster machine code. A source abstraction that adds dispatch, allocation, copies or a mandatory scheduler must disclose those costs and pass its workload gate. A faster prepared-input kernel does not establish faster first calls or complete applications.

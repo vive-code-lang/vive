@@ -1,0 +1,82 @@
+{
+  "status": "counted-after-matched-finite-receivers",
+  "study": "one-operation-private-forwarding-source-accounting",
+  "accounting_revision": "b957ac2d4ce155809a7a2636eb690bb741085fa4",
+  "source_revisions": {
+    "surface": "6e2b1701e0cd054f5f0faa95b71d3132ad0583ea",
+    "core": "a0c82ac84d7d51ffbcfba9d521eeb771924d7c08"
+  },
+  "source_paths": {
+    "surface": "surface/tests/operations/split/forwarding-candidate.vive",
+    "core": "surface/tests/operations/split/direct-literal.vive"
+  },
+  "shared_paths": {
+    "provider": "core/bench/resource/owned-read/protocol.vive",
+    "test_forwarder": "surface/tests/operations/split/forward.vive.inc",
+    "test_driver": "surface/tests/operations/split/driver.vive.inc",
+    "observer": "surface/tests/operations/split/observer.c",
+    "oracle": "surface/tests/operations/split/cases.json"
+  },
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "client": {
+        "surface": 12,
+        "core": 68
+      },
+      "shared_inventory": {
+        "provider": 1331,
+        "test_forwarder": 87,
+        "test_driver": 653,
+        "observer": 496,
+        "oracle": 688
+      },
+      "client_ratio": 0.17647058823529413,
+      "including_provider": {
+        "surface": 1343,
+        "core": 1399
+      },
+      "including_provider_ratio": 0.9599714081486777,
+      "including_receiver_sources": {
+        "surface": 2083,
+        "core": 2139
+      },
+      "including_receiver_ratio": 0.9738195418419823
+    },
+    "o200k_base": {
+      "client": {
+        "surface": 12,
+        "core": 68
+      },
+      "shared_inventory": {
+        "provider": 1312,
+        "test_forwarder": 87,
+        "test_driver": 652,
+        "observer": 496,
+        "oracle": 688
+      },
+      "client_ratio": 0.17647058823529413,
+      "including_provider": {
+        "surface": 1324,
+        "core": 1380
+      },
+      "including_provider_ratio": 0.9594202898550724,
+      "including_receiver_sources": {
+        "surface": 2063,
+        "core": 2119
+      },
+      "including_receiver_ratio": 0.9735724398301085
+    }
+  },
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "One published development operation, not a preregistered held-out corpus or complete lifecycle client.",
+    "Every authored byte, import and comment is counted; each listed file is tokenized separately.",
+    "Shared provider and receiver scaffolding costs are explicit; no reuse or cached-context assumption.",
+    "The same six baseline cases, real allocation denial and three policy mutations agree; this is finite evidence, not general equivalence.",
+    "Teaching, provider-query/context replies, tool envelopes, repairs, failures and model usage are not measured.",
+    "Generated Core is an execution artifact, not the independently authored Core baseline.",
+    "No runtime, binary-size, production syntax or application-parity conclusion follows."
+  ]
+}
