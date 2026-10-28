@@ -85,7 +85,9 @@
       "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
       "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-005",
@@ -115,7 +117,9 @@
       "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
       "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-006",
@@ -208,7 +212,9 @@
       "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
       "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-012",
@@ -238,7 +244,9 @@
       "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
       "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-013",
@@ -271,7 +279,9 @@
       "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
       "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+      "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+      "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
     },
     {
       "id": "VC-014",
@@ -2018,6 +2028,8 @@
     "operation_body_corpus": "surface/tests/operations/composition/continuation-source.json",
     "operation_body_boundaries": "surface/tests/operations/composition/public-source.json",
     "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
-    "operation_body_runtime_receiver": "surface/tests/operations/split/control.py"
+    "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
+    "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
+    "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
   }
 }

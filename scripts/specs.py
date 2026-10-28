@@ -223,6 +223,7 @@ def check():
     from surface.tests.collections.opaque import evidence as opaque_evidence
     from surface.tests.operations.retire.evidence import validate as check_private_unit, expand_reconciliation
     from surface.tests.operations.split.evidence import validate as check_forwarding_runtime, validate_forwarding
+    from surface.tests.operations.body_evidence import validate_source as check_body_source
     development = manifest['surface_development_profile']
     validate_forwarding(read_json(ROOT / development['operation_forwarding_source_evidence']))
     check_forwarding_runtime(read_json(ROOT / development['operation_forwarding_runtime_evidence']), surface=True)
@@ -235,6 +236,17 @@ def check():
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
             assert all(rule.get(key) == value for key, value in forwarding_fields.items()), rule['id']
+    body_fields = {key: value for key, value in development.items() if key.startswith('operation_body_')}
+    assert set(body_fields) == {'operation_body_scope', 'operation_body_guide',
+        'operation_body_corpus', 'operation_body_boundaries', 'operation_body_source_receiver',
+        'operation_body_runtime_receiver', 'operation_body_source_evidence', 'operation_body_runtime_evidence'}
+    body_source = read_json(ROOT / development['operation_body_source_evidence'])
+    body_runtime = read_json(ROOT / development['operation_body_runtime_evidence'])
+    check_body_source(body_source); check_forwarding_runtime(body_runtime, body_surface=True)
+    assert body_source['source_revision'] == body_runtime['source_revision']
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
+            assert all(rule.get(key) == value for key, value in body_fields.items()), rule['id']
     unit_path = manifest['surface_development_profile']['private_unit_evidence']
     check_private_unit(read_json(ROOT / unit_path))
     unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']
@@ -364,6 +376,8 @@ def check():
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    for case in read_json(ROOT / development['operation_body_corpus'])['positive']:
+        grammar.accepts(case['source'])
     unit = manifest['surface_development_profile']
     for key in ('private_unit_guide', 'private_unit_receiver', 'private_unit_peer_receiver'):
         assert (ROOT / unit[key]).is_file(), key
