@@ -8,7 +8,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 WORD = (1 << 64) - 1
-NAMES = ("fill_range", "sum_range", "chase_range")
+RANGE_CASES = ("fill_range", "sum_range", "chase_range")
+NAMES = (*RANGE_CASES, "fill_pairs")
+WRITERS = {"fill_range", "fill_pairs"}
 
 
 def expected(name, initial, index, stop, value):
@@ -42,10 +44,16 @@ def cases():
         for data in sorted(patterns):
             for start in offsets:
                 for stop in offsets:
-                    for name in NAMES:
+                    for name in RANGE_CASES:
                         for value in ((0, 255, 256, WORD) if name == "fill_range" else (0,)):
                             result, after = expected(name, data, start, stop, value)
                             yield name, data, start, stop, value, result, after
+
+    yield "fill_pairs", b"xxxxxx", 1, 3, 9, 3, b"xx\x09\x01\x09\x02"
+    yield "fill_pairs", b"xxxxx", 1, 3, 9, None, b"xx\x09\x01\x09"
+    yield "fill_pairs", b"xx", 0, 1, 256, None, b"xx"
+    yield "fill_pairs", b"", WORD, WORD, 256, WORD, b""
+    yield "fill_pairs", b"xx", 1 << 63, (1 << 63) + 1, 7, None, b"\x07x"
 
 
 def octets(data):
@@ -74,7 +82,7 @@ def native(core, compiler, cc, work, inputs):
     functions = {}
     for name in NAMES:
         fn = getattr(image, "vive_" + name)
-        fn.argtypes = [ct.c_void_p, ct.c_size_t] + [ct.c_uint64] * (3 if name == "fill_range" else 2) + [ct.POINTER(ct.c_uint64)]
+        fn.argtypes = [ct.c_void_p, ct.c_size_t] + [ct.c_uint64] * (3 if name in WRITERS else 2) + [ct.POINTER(ct.c_uint64)]
         fn.restype = ct.c_bool
         functions[name] = fn
     page = mmap.PAGESIZE
@@ -89,7 +97,7 @@ def native(core, compiler, cc, work, inputs):
             for ptr in (base + page, base + 2 * page - len(data)):
                 ct.memmove(ptr, data, len(data))
                 output = ct.c_uint64(4567)
-                args = [ptr, len(data), start, stop] + ([value] if name == "fill_range" else [])
+                args = [ptr, len(data), start, stop] + ([value] if name in WRITERS else [])
                 ok = functions[name](*args, ct.byref(output))
                 observed = ok, output.value, ct.string_at(ptr, len(data))
                 wanted = result is not None, 4567 if result is None else result, after

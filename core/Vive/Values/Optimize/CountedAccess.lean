@@ -29,12 +29,18 @@ def Field.need (f : Field p ranges head finish) : Need :=
   | .fixed cap _ => .extent f.view (cap+f.layout.bytes)
   | .strided slot _ lap .. => .cursor f.view slot lap.stride
 
+def stableArg (p : CheckedProc) (head finish : Nat) : Arg → Bool
+  | .lit _ => true
+  | .reg i => FixedGroups.stable p head finish i
+
 structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) where
   head : Nat
   finish : Nat
   control : Nat
   bound : Arg
   header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) finish)
+  nonempty : head+1 < finish
+  boundFrame : stableArg p head finish bound = true
   counter : FixedGroups.Lap p head finish control
   unit : counter.stride = 1
   fields : List (Field p ranges head finish)
@@ -66,8 +72,7 @@ private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Op
   | some (.step (.cmp .lt (.reg control) bound) first finish) =>
     let .jump back ← p.code[finish-1]? | none
     guard (head+3 < finish && finish ≤ p.code.size && back == head)
-    if start : first = head+1 then
-      if let .reg stop := bound then guard (FixedGroups.stable p head finish stop)
+    if shape : first = head+1 ∧ head+1 < finish ∧ stableArg p head finish bound = true then
       let counter ← FixedGroups.readLap? p head finish control
       if unit : counter.stride = 1 then
         let mut fields := []
@@ -83,7 +88,7 @@ private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Op
             else return ← none
           | _ => return ← none
         guard (fields.length ≥ 2)
-        return ⟨head,finish,control,bound,by simpa [start] using edge,counter,unit,fields.reverse⟩
+        return ⟨head,finish,control,bound,by simpa [shape.1] using edge,shape.2.1,shape.2.2,counter,unit,fields.reverse⟩
   | _ => pure ()
   none
 

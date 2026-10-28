@@ -21,6 +21,22 @@ refused:
   return err
 end
 
+proc fill_pairs in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
+  locals pos:word
+  shl pos start 1
+next:
+  lt start stop else done
+  bytes.store dst pos value ?
+  add pos pos 1
+  bytes.store dst pos start ?
+  add pos pos 1
+  add start start 1
+  jump next
+done:
+  set out start
+  return ok
+end
+
 proc sum_range in src:bytes start:word stop:word out?:word ok = out err =
   locals byte:word sum:word
   set sum 0
