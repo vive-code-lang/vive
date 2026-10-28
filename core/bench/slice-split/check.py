@@ -60,8 +60,8 @@ def cases_and_denials():
     return cases, trials
 
 
-def check(tmp, sanitize):
-    src = receiver(tmp)
+def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
+    src = src or receiver(tmp)
     sp.run([BIN/"vive","check",src],check=True)
     source = sp.check_output([BIN/"nativeC","export",src,"split_trace","vive_split"],text=True)
     name = sp.check_output(["lean","--run",HERE.parent/"slice-match/query-only/Worker.lean",src,"split_trace","predicate"],text=True).strip()
@@ -73,8 +73,8 @@ def check(tmp, sanitize):
         (tmp/"unit.c").write_text(text)
         sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,*(["-DPRISTINE"] if name=="pristine" else []),
                 "-I",CORE/"runtime","-I",tmp,HERE/"audit.c","-o",tmp/name],check=True)
-    sp.run([os.getenv("RUSTC","rustc"),"--edition=2021","-O",HERE/"stock.rs","-o",tmp/"rust"],check=True)
-    cases, trials = cases_and_denials()
+    sp.run([os.getenv("RUSTC","rustc"),"--edition=2021","-O",rust_source or HERE/"stock.rs","-o",tmp/"rust"],check=True)
+    cases, trials = corpus()
     stock = iter(run(tmp/"rust",cases))
     gold = {c:(next(stock),next(stock),next(stock)) for c in cases}
     assert next(stock,None) is None

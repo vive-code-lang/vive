@@ -1,0 +1,109 @@
+import storage
+
+private record ChunkGroups<T> anchored slice<T> first:word end:word
+private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
+private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word
+
+proc slice_chunk_by<T> in data:slice<T> groups?:ChunkGroups<T>@data ok = groups err =
+  locals first:word end:word
+  set first 0
+  slice.len end data
+  pack groups first end
+  return ok
+end
+
+proc slice_chunk_by_size_hint<T> in data:slice<T> groups:ChunkGroups<T>@data low?:word high?:word ok = low high err =
+  locals first:word end:word
+  unpack groups first end
+  sub high end first
+  select.eq low high 0 0 1
+  pack groups first end
+  return ok
+end
+
+private proc group_start<T> in data:slice<T> groups:ChunkGroups<T>@data back:word scan?:GroupScan<T>@data ok data scan err =
+  locals first:word end:word front_cut:word rear_cut:word cut:word stopped:word
+  unpack groups first end
+  eq first end -> exhausted start
+start:
+  add front_cut first 1
+  sub rear_cut end 1
+  select.eq cut back 0 front_cut rear_cut
+  set stopped 0
+  pack scan first end cut back stopped
+  return ok
+exhausted:
+  pack groups first end
+  return err
+end
+
+proc slice_chunk_by_next<T> in data:slice<T> groups:ChunkGroups<T>@data scan?:GroupScan<T>@data ok data scan err =
+  locals back:word
+  set back 0
+  call group_start<T> data groups back scan ?
+  return ok
+end
+
+proc slice_chunk_by_next_back<T> in data:slice<T> groups:ChunkGroups<T>@data scan?:GroupScan<T>@data ok data scan err =
+  locals back:word
+  set back 1
+  call group_start<T> data groups back scan ?
+  return ok
+end
+
+# The two residents are always passed in their original left-to-right order.
+proc slice_chunk_by_probe<T> in data:slice<T> scan:GroupScan<T>@data probe?:GroupProbe<T>@data left?:ref<T>@data right?:ref<T>@data ok data probe left right err data scan
+  locals first:word end:word cut:word back:word stopped:word prev:word
+  unpack scan first end cut back stopped
+  eq stopped 0 else finished
+  lt first cut else finished
+  lt cut end else finished
+  sub prev cut 1
+  slice.get left data prev else finished
+  slice.get right data cut else release
+  pack probe first end cut back
+  return ok
+release:
+  drop left
+finished:
+  pack scan first end cut back stopped
+  return err
+end
+
+proc slice_chunk_by_answer<T> in data:slice<T> probe:GroupProbe<T>@data together:word scan?:GroupScan<T>@data ok data together scan err =
+  locals first:word end:word cut:word back:word stopped:word after:word before:word
+  unpack probe first end cut back
+  eq together 0 -> boundary extend
+extend:
+  add after cut 1
+  sub before cut 1
+  select.eq cut back 0 after before
+  set stopped 0
+  jump ready
+boundary:
+  set stopped 1
+ready:
+  pack scan first end cut back stopped
+  return ok
+end
+
+proc slice_chunk_by_finish<T> in data:slice<T> scan:GroupScan<T>@data groups?:ChunkGroups<T>@data part?:slice<T>@data ok data groups part err data scan
+  locals first:word end:word cut:word back:word stopped:word edge:word start:word stop:word len:word next_first:word next_end:word
+  unpack scan first end cut back stopped
+  eq stopped 1 -> emit check_edge
+check_edge:
+  select.eq edge back 0 end first
+  eq cut edge else pending
+emit:
+  select.eq start back 0 first cut
+  select.eq stop back 0 cut end
+  sub len stop start
+  slice.open part data start len else pending
+  select.eq next_first back 0 cut first
+  select.eq next_end back 0 end cut
+  pack groups next_first next_end
+  return ok
+pending:
+  pack scan first end cut back stopped
+  return err
+end
