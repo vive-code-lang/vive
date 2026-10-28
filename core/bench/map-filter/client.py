@@ -1,0 +1,26 @@
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def trace(directory, kind):
+    values = {"T": kind, "MAP": str(HERE.parents[1] / "std/owned_hash_map.vive")}
+    if kind == "word":
+        values.update(NEW_KEY="set key tag", NEW_VALUE="set value head", READ_KEY_REF="ref.word read view",
+                      READ_KEY="set read key", READ_VALUE="set read value", EDIT_VALUE="set value head",
+                      NEW_REPLACEMENT="set fresh head")
+    else:
+        def create(name, head, refusal):
+            return f"xor tail {head} 90\n  owner.from {name} {head} tail else {refusal}"
+        values.update(NEW_KEY=create("key", "tag", "refused"), NEW_VALUE=create("value", "head", "held_key"),
+                      READ_KEY_REF="ref.load read view 0 else broken", READ_KEY="owner.load read key 0 else broken",
+                      READ_VALUE="owner.load read value 0 else broken",
+                      EDIT_VALUE="xor tail head 90\n  owner.store value 0 head else broken\n  owner.store value 1 tail else broken",
+                      NEW_REPLACEMENT=create("fresh", "head", "restore"))
+    source = (HERE / "workload.vive.in").read_text()
+    for name, value in values.items():
+        source = source.replace("@" + name + "@", value)
+    assert "@" not in source
+    target = directory / "trace.vive"
+    target.write_text(source)
+    return target
