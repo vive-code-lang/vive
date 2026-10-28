@@ -1,6 +1,7 @@
 import Vive.Values.ByteMap
 import Vive.Values.Aliases
 import Vive.Values.Check.Parameters
+import Vive.Values.Check.WordOpcodes
 import Vive.Values.LiteralTable
 import Vive.Values.SourceScope
 import Vive.Values.Foreign
@@ -453,13 +454,6 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec 
     let [Ty.fp precision] := types | throw s!"'{name}' requires one concrete f32 or f64 argument"
     return .call (callee.floatInstanceName precision) [] indices windows
   return .call callee.name types indices windows
-
-private def wordBin : String → Option Bin
-  | "add" => some .add | "sub" => some .sub | "mul" => some .mul | "mulhi" => some .mulHi
-  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | "or" => some .bor | _ => none
-
-private def wordCmp : String → Option Cmp
-  | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
 
 private def floatSlot (d : Proc) (name : String) : Result (Nat × IEEE.Precision) :=
   withNamedSlot d name fun i slot => do
