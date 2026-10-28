@@ -1,0 +1,120 @@
+import ../../std/vector_retain.vive
+
+private proc snapshot in vec:ref<Vector<owner>> h:word ok = err =
+  locals len:word cap:word view:slice<owner>
+  buffer.len len vec
+  buffer.capacity cap vec
+  slice.open view vec 0 len ?
+  drop view
+  mul h h 33
+  add h h len
+  mul h h 33
+  add h h cap
+  return ok
+end
+
+private proc decide in item:ref<owner> mode:word step:word keep?:word ok = keep err =
+  locals id:word test:word
+  ref.load id item 0 else failed
+  and test id 1
+  select.eq keep test 0 1 0
+  eq mode 3 -> stateful other
+stateful:
+  add test id step
+  and test test 3
+  select.eq keep test 0 0 1
+  return ok
+other:
+  select.eq keep mode 0 1 keep
+  select.eq keep mode 1 0 keep
+  return ok
+failed:
+  return err
+end
+
+proc vector_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
+  locals vec:Vector<owner> scan:VectorRetain<owner> borrowed:ref<Vector<owner>> view:ref<VectorRetain<owner>> item:ref<owner> box:owner i:word id:word tail:word cap:word keep:word
+  add cap n 2
+  buffer.init vec cap ?
+  set i 0
+fill:
+  lt i n else begin
+  set id i
+  eq shape 0 -> push other
+other:
+  eq shape 1 -> descending duplicate
+descending:
+  sub id n i
+  sub id id 1
+  jump push
+duplicate:
+  and id i 3
+push:
+  xor tail id 90
+  owner.from box id tail else failed
+  buffer.put vec box else failed_box
+  add i i 1
+  jump fill
+begin:
+  set h 7
+  ref.local borrowed vec
+  call snapshot borrowed h else failed_view
+  drop borrowed
+  call vector_retain<owner> vec scan else failed_live
+  set i 0
+next:
+  eq i limit -> close probe
+probe:
+  ref.local view scan
+  call vector_retain_probe<owner> view item else empty
+  call decide item mode i keep else failed_item
+  drop item
+  drop view
+  eq keep 0 -> remove retain
+retain:
+  call vector_retain_keep<owner> scan else failed_scan
+  jump advanced
+remove:
+  call vector_retain_remove<owner> scan box else failed_scan
+  drop box
+advanced:
+  drop keep
+  add i i 1
+  jump next
+empty:
+  drop view
+close:
+  call vector_retain_finish<owner> scan vec -> settled settled
+settled:
+  ref.local borrowed vec
+  call snapshot borrowed h else failed_view
+  drop borrowed
+read:
+  buffer.take vec box else done
+  owner.load id box 0 else bad_box
+  drop box
+  mul h h 33
+  add h h id
+  jump read
+done:
+  drop vec
+  return ok
+bad_box:
+  drop box
+  jump failed_live
+failed_item:
+  drop item
+  drop view
+failed_scan:
+  call vector_retain_finish<owner> scan vec -> failed_live failed_live
+failed_view:
+  drop borrowed
+failed_live:
+  drop h
+failed:
+  drop vec
+  return err
+failed_box:
+  drop box
+  jump failed
+end
