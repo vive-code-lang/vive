@@ -304,6 +304,111 @@ invalid:
   return err
 end
 
+# The prefix [0,left) has not been visited. Removing its last item can move
+# only a survivor from the visited suffix; all earlier residents stay put.
+private record RetainingHeap<T> cells:Vector<T> left:word repair:word
+resource HeapRetain<T> state:RetainingHeap<T>
+
+proc heap_retain<T> in heap:BinaryHeap<T> scan?:HeapRetain<T> ok scan err heap
+  locals cells:Vector<T> left:word repair:word state:RetainingHeap<T>
+  unpack heap cells
+  buffer.len left cells
+  set repair 0
+  pack state cells left repair
+  pack scan state
+  return ok
+end
+
+proc heap_retain_item<T> in scan:ref<HeapRetain<T>> item?:ref<T>@scan ok scan item err scan
+  locals state:ref<RetainingHeap<T>> remaining:ref<word> cells:ref<Vector<T>> pos:word
+  ref.field state scan state
+  ref.field remaining state left
+  ref.word pos remaining
+  drop remaining
+  eq pos 0 -> exhausted ready
+ready:
+  sub pos pos 1
+  ref.field cells state cells
+  buffer.borrow item cells pos else missing
+  drop cells
+  drop state
+  return ok
+missing:
+  drop cells
+exhausted:
+  drop state
+  return err
+end
+
+proc heap_retain_keep<T> in scan:HeapRetain<T> ok = err =
+  locals state:RetainingHeap<T> cells:Vector<T> left:word repair:word
+  unpack scan state
+  unpack state cells left repair
+  eq left 0 -> empty keep
+keep:
+  sub left left 1
+  pack state cells left repair
+  pack scan state
+  return ok
+empty:
+  pack state cells left repair
+  pack scan state
+  return err
+end
+
+proc heap_retain_remove<T> in scan:HeapRetain<T> item?:T ok scan item err scan
+  locals state:RetainingHeap<T> cells:Vector<T> left:word repair:word pos:word tail:word
+  unpack scan state
+  unpack state cells left repair
+  eq left 0 -> empty active
+active:
+  sub pos left 1
+  buffer.len tail cells
+  sub tail tail 1
+  eq pos tail -> take move
+move:
+  buffer.swap cells pos tail else empty
+take:
+  buffer.take cells item else restore
+  select.eq repair pos tail repair 1
+  pack state cells pos repair
+  pack scan state
+  return ok
+restore:
+  buffer.swap cells pos tail -> empty empty
+empty:
+  pack state cells left repair
+  pack scan state
+  return err
+end
+
+proc heap_retain_discard<T> in scan:HeapRetain<T> ok = err =
+  locals item:T
+  call heap_retain_remove<T> scan item ?
+  drop item
+  return ok
+end
+
+# Unvisited residents are kept when the caller closes early. Removing only
+# leaves at the end preserves heap order and needs no rebuild.
+proc heap_retain_close<T:ord> in scan:HeapRetain<T> heap?:BinaryHeap<T> ok heap err scan
+  locals state:RetainingHeap<T> cells:Vector<T> left:word repair:word zero:word n:word
+  unpack scan state
+  unpack state cells left repair
+  eq repair 0 -> done rebuild
+rebuild:
+  set zero 0
+  buffer.len n cells
+  call heap_build_range<T> cells zero n else refused
+done:
+  pack heap cells
+  return ok
+refused:
+  pack state cells left repair
+  pack scan state
+  return err
+end
+
 private proc heap_drain_range<T:ord> in vec:Vector<T> first:word size:word ok = err =
   locals at:word root:word
   set root 0
