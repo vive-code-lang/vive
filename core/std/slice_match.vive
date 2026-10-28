@@ -1,0 +1,126 @@
+import slice.vive
+
+proc slice_contains<T:key> in data:slice<T> needle:ref<T> found?:word ok = found err =
+  locals len:word i:word item:ref<T> same:word
+  slice.len len data
+  set i 0
+next:
+  lt i len else absent
+  slice.get item data i else invalid
+  ref.eq same item needle
+  drop item
+  eq same 1 -> present advance
+advance:
+  add i i 1
+  jump next
+present:
+  set found 1
+  return ok
+absent:
+  set found 0
+  return ok
+invalid:
+  return err
+end
+
+private proc slice_edge_match<T:key> in data:slice<T> pattern:slice<T> back:word same?:word ok = same err =
+  locals n:word k:word first:word i:word at:word a:ref<T> b:ref<T> equal:word
+  slice.len n data
+  slice.len k pattern
+  le k n else absent
+  sub first n k
+  select.eq first back 0 0 first
+  set i 0
+next:
+  lt i k else matches
+  add at first i
+  slice.get a data at else invalid
+  slice.get b pattern i else release
+  ref.eq equal a b
+  drop a
+  drop b
+  eq equal 0 -> absent advance
+advance:
+  add i i 1
+  jump next
+matches:
+  set same 1
+  return ok
+absent:
+  set same 0
+  return ok
+release:
+  drop a
+invalid:
+  return err
+end
+
+proc slice_starts_with<T:key> in data:slice<T> pattern:slice<T> same?:word ok = same err =
+  locals back:word
+  set back 0
+  call slice_edge_match<T> data pattern back same ?
+  return ok
+end
+
+proc slice_ends_with<T:key> in data:slice<T> pattern:slice<T> same?:word ok = same err =
+  locals back:word
+  set back 1
+  call slice_edge_match<T> data pattern back same ?
+  return ok
+end
+
+private proc slice_strip_edge<T:key> in data:slice<T> pattern:slice<T> back:word rest?:slice<T>@data ok = rest err =
+  locals same:word len:word k:word first:word
+  call slice_edge_match<T> data pattern back same ?
+  eq same 1 else missing
+  slice.len len data
+  slice.len k pattern
+  sub len len k
+  select.eq first back 0 k 0
+  slice.open rest data first len ?
+  return ok
+missing:
+  return err
+end
+
+proc slice_strip_prefix<T:key> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
+  locals back:word
+  set back 0
+  call slice_strip_edge<T> data pattern back rest ?
+  return ok
+end
+
+proc slice_strip_suffix<T:key> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
+  locals back:word
+  set back 1
+  call slice_strip_edge<T> data pattern back rest ?
+  return ok
+end
+
+proc slice_is_sorted<T:ord> in data:slice<T> sorted?:word ok = sorted err =
+  locals len:word i:word j:word previous:ref<T> item:ref<T> order:word
+  slice.len len data
+  set i 1
+next:
+  lt i len else ordered
+  sub j i 1
+  slice.get previous data j else invalid
+  slice.get item data i else release
+  ref.cmp order previous item
+  drop previous
+  drop item
+  eq order 2 -> inversion advance
+advance:
+  add i i 1
+  jump next
+ordered:
+  set sorted 1
+  return ok
+inversion:
+  set sorted 0
+  return ok
+release:
+  drop previous
+invalid:
+  return err
+end
