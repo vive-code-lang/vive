@@ -635,3 +635,18 @@ completion returns: returning backing while retaining a late-ack duty must not
 collapse into one synchronous owner. Freeze that next boundary before emission.
 Keep the minimum source and whole-agent token gates open; this connector is a
 correctness step, not an efficiency result or a general async implementation.
+
+The [explicit operation-body probe](tests/operations/composition/README.md#experimental-explicit-body-source)
+now qualifies actual parsed source through Core/reference/native while remaining
+outside the public module loader. It preserves all duties on explicit or
+identity-forwarded exits. Core still owns the shared paired-spec paths; obtain
+the requested handback before public admission. The independent review exposed
+and helped repair positional return-order and diagnostic defects before that step.
+
+Its [source screen](authoring/operations/README.md#explicit-body-experiment) is
+48 tokens versus 94 for the shorter admitted Core control, and roughly 3.2%
+fewer when the provider is charged. Continue direct-continuation syntax and
+operation-scoped context-card comparisons; do not treat this fragment as a token
+gate pass. Every candidate must retain explicit exchange refusal, exact roots,
+raw-word restrictions and matched independent runtime observations. Broader
+owning composition, event adapters and complete lifecycle authoring remain open.

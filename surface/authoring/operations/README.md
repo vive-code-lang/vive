@@ -37,3 +37,36 @@ composition, teaching, tool/context traffic, repairs, failures or model usage.
 It cannot establish the minimum held-out source or whole-agent gate, even if the
 isolated declaration is much shorter. See [the target](../../TOKENS.md) and
 [independent receiver](../../tests/operations/split/README.md).
+
+## Explicit-body experiment
+
+`composition_count.py` is a separate screen for the experimental source probe,
+not the admitted whole-operation alias above. It requires the probe's clean-source
+receiver at `4f4cb2ab` and the shorter independently admitted Core control at
+`779c7fc3`. The same six cases, allocation denial and three policy mutants agree.
+Both bodies explicitly release backing; removing Core's release actually rejects.
+
+```sh
+.venv/bin/python surface/authoring/operations/composition_count.py \
+  --output /tmp/vive-operation-body-counts.json
+```
+
+| Charged source | Body probe / Core, cl100k | Body probe / Core, o200k |
+| --- | --- | --- |
+| Client body | 48 / 94 | 48 / 94 |
+| Client and provider | 1,379 / 1,425 | 1,360 / 1,406 |
+| Client, provider and receiver helpers | 2,077 / 2,122 | 2,057 / 2,102 |
+
+The fragment is about **1.96× smaller**, below even the isolated 2× threshold.
+Including the provider leaves roughly 3.2% fewer tokens. The
+[record](../../../docs/spec/results/surface-operation-body-counts.json) charges the
+two actual forwarders separately and reports the common C observer/JSON oracle.
+It excludes teaching, query/context replies, tool envelopes, failures and repairs;
+none of these source subtotals is whole-agent cost. Public body admission, complete
+lifecycle coverage and the minimum held-out gates remain open.
+
+Next compare direct success-continuation notation against the explicit `ok`/`err`
+wrapper. Removing structurally redundant syntax must preserve all branch duties,
+refusal policy, source locations and generated Core. Also evaluate operation-scoped
+contract cards for both languages rather than assuming an entire provider is free
+or always needed in context. The stopped paid authoring cohort remains stopped.

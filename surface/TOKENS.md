@@ -160,3 +160,13 @@ This is one development Surface-to-Surface measurement, not a direct-Core ratio
 or an agent study. The [cost report](../docs/spec/results/surface-outcome-inference-cost.json)
 also retains warm checker CPU overhead instead of treating inference as free.
 Minimum source/whole-agent 2x acceptance remains open.
+
+## Private operation body screen
+
+The qualified experimental body uses 48 tokens versus 94 for a shorter admitted
+Core control on both pinned tokenizers: about 1.96× smaller for this fragment.
+Charging the provider leaves roughly 3.2% fewer tokens; receiver helpers reduce
+that further. Neither the isolated fragment nor whole-agent acceptance meets the
+minimum gate, and public Surface body syntax is not yet admitted. Keep improving
+the source and required context without hiding provider, helper or repair costs.
+See [the complete accounting](authoring/operations/README.md#explicit-body-experiment).
