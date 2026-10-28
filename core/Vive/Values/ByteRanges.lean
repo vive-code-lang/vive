@@ -215,6 +215,27 @@ theorem overlapOffset_eq (va : valid a = true) (vb : valid b = true) :
       UInt64.le_iff_toNat_le, last_toNat a va ha, last_toNat b vb hb, width, dist]
   split <;> split <;> omega
 
+/-- Equal positive extents aligned to their width overlap only at the same
+    address. The C helper uses this fact when Clang knows the alignment. -/
+theorem overlapOffset_aligned (a b : View) (va : valid a = true) (vb : valid b = true)
+    (width i j : Nat) (positive : 0 < width)
+    (alen : a.size.toNat = width) (blen : b.size.toNat = width)
+    (astart : a.base.toNat = width * i) (bstart : b.base.toNat = width * j) :
+    overlapOffset a b = false ↔ a.base ≠ b.base := by
+  rw [overlapOffset_eq va vb, no_overlap_iff]
+  have nonempty : width ≠ 0 := by omega
+  simp [View.loan, Span.disjoint, alen, blen, astart, bstart, nonempty, ← UInt64.toNat_inj]
+  constructor
+  · rintro (h | h) eq <;> omega
+  · intro ne
+    have different : i ≠ j := fun eq => ne (congrArg (width * ·) eq)
+    by_cases ij : i < j
+    · left
+      simpa [Nat.mul_succ] using Nat.mul_le_mul_left width (Nat.succ_le_of_lt ij)
+    · right
+      have ji : j.succ ≤ i := by omega
+      simpa [Nat.mul_succ] using Nat.mul_le_mul_left width ji
+
 def compatible (a b : View) : Bool :=
   (a.mode == .read && b.mode == .read) || !overlap a b
 
