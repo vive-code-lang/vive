@@ -22,7 +22,7 @@ def main():
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--single-export", action="store_true", help="check each procedure separately for a compiler comparison")
-    parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    parser.add_argument("--cc", default=os.environ.get("CC", "clang"))
     parser.add_argument("--audio-only", action="store_true")
     parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decoding, encoding and Matroska copy")
     parser.add_argument("--parallel-recode", action="store_true", help="run the checked MPEG-4 decoder and encoder on separate workers")

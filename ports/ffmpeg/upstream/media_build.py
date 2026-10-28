@@ -264,7 +264,7 @@ if __name__ == "__main__":
     p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
     p.add_argument("--out", type=Path)
     p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
-    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
     p.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     p.add_argument("--vive-revision", help="Git revision of the supplied checked media sources")
     p.add_argument("--report", type=Path)

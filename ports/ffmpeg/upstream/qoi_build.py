@@ -36,7 +36,7 @@ def build(out, archive, mode, compiler, cc, jobs):
     out.mkdir(parents=True, exist_ok=True)
     src = out / ("src-" + mode)
     prepare(src, archive)
-    flags = configure_args()
+    flags = [*configure_args(), f"--cc={cc}"]
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
     if mode == "vive":
         library(out / "link", compiler, cc)
@@ -62,7 +62,7 @@ def main():
     p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
     p.add_argument("--mode", choices=["stock", "vive", "both"], default="both")
     p.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
-    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("--cc", default=os.environ.get("CC", "clang"))
     p.add_argument("-j", type=int, default=min(os.cpu_count() or 1, 8))
     args = p.parse_args()
     for mode in (["stock", "vive"] if args.mode == "both" else [args.mode]):
