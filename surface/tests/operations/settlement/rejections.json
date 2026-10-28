@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "cases": [
+    {
+      "id": "abandon-late",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "err slot late",
+          "new": "err slot"
+        },
+        {
+          "old": "  locals done:Settled@slot next:Ready@slot\n  call late_ack slot late notice done ?\n  set reused 0\n  call recycle slot done next else finished\n  call close_ready slot next -> reusable reusable\nreusable:\n  set reused 1\nfinished:\n  return ok",
+          "new": "  drop notice\n  drop late\n  return err"
+        }
+      ],
+      "at": "  drop late",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "spend-receipt-twice",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call late_ack slot late notice done ?",
+          "new": "  call late_ack slot late notice done ?\n  drop notice"
+        }
+      ],
+      "at": "  drop notice",
+      "diagnostic": "'notice' is not definitely live"
+    },
+    {
+      "id": "recycle-before-ack",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call late_ack slot late notice done ?",
+          "new": "  call recycle slot late next ?"
+        }
+      ],
+      "at": "  call recycle slot late next ?",
+      "diagnostic": "expected"
+    },
+    {
+      "id": "abandon-ready",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call close_ready slot next -> reusable reusable",
+          "new": "  jump reusable"
+        }
+      ],
+      "at": "  return ok",
+      "diagnostic": "different ownership states for 'next' at join"
+    },
+    {
+      "id": "fault-with-ready",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call close_ready slot next -> reusable reusable",
+          "new": "  fault"
+        }
+      ],
+      "at": "  fault",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "wrong-phase-close",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call close_ready slot next -> reusable reusable",
+          "new": "  call close_ready slot done -> reusable reusable"
+        }
+      ],
+      "at": "  call close_ready slot done -> reusable reusable",
+      "diagnostic": "expected"
+    },
+    {
+      "id": "same-generation-different-view",
+      "control": "siblings.vive.inc",
+      "issuer_fixture": true,
+      "edits": [
+        {
+          "old": "notice:Receipt<Ack>@a",
+          "new": "notice:Receipt<Ack>@b"
+        },
+        {
+          "old": "call decode_ack a 7 notice",
+          "new": "call decode_ack b 7 notice"
+        }
+      ],
+      "at": "  call late_ack a late notice done else again",
+      "diagnostic": "belongs to a different view"
+    }
+  ]
+}
