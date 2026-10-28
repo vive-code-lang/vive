@@ -28,13 +28,17 @@ worker=here.parent/'slice-match/query-only/Worker.lean';symbols={}
 for name in ('set_filter','set_filter_item','set_filter_keep','set_filter_take','set_filter_close','set_unlink_at'):
     symbols[name]=run('lean','--run',worker,source,'filter_owner',name).strip()
 def body(sym):return re.search(r'^static inline (?:bool|int) '+sym+r'\([^\n]+\) \{\n.*?^\}',unit,re.M|re.S)[0]
+signature=body(symbols['set_unlink_at']).splitlines()[0]
+pred,link_cell=[('*' if pointer else '')+name for pointer,name in
+                re.findall(r'\buint64_t (\*restrict )?(a[35])\b',signature)]
+unlink=f'unlink_position(a1,{pred},{link_cell},observed_dirs);'
 set_type=re.search(r'\((vv_type_\d+) \*restrict a0,',body(symbols['set_filter']))[1]
 header=f'\n#define SET_RECORD {set_type}\n#include "observe.inc"\n\n'
 unit,insertions=re.subn(r'(?m)^(?=static inline (?:bool|int) vv_p_0\()',lambda _:header,unit,count=1)
 assert insertions==1
 for proc,hook,entry in [('set_filter','begin_scan(a0);',True),('set_filter_item','borrowed_item(*a1);',False),
                         ('set_filter_keep','kept_item();',False),('set_filter_take','took_item(a2);',False),
-                        ('set_filter_close','end_scan(a1);',False),('set_unlink_at','unlink_position(a1,*a3,*a5,observed_dirs);',True)]:
+                        ('set_filter_close','end_scan(a1);',False),('set_unlink_at',unlink,True)]:
     block=body(symbols[proc]);marker=') {\n' if entry else 'return true;'
     assert block.count(marker)==1,(proc,marker)
     replacement=marker+'  '+hook+'\n' if entry else hook+' '+marker
