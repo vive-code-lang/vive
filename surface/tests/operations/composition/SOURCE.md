@@ -148,3 +148,26 @@ on raw words, domain guards with a live duty and storing the operation outcome.
 Track custody-valid intent drift (dropping an expected observation) and provider
 drift on identity-forwarded exits separately from type errors. Source maps and
 complete derived context must show where the resulting contract changed.
+
+## Explicit-body source probe
+
+`body-candidate.vive` and `body-source.json` freeze five source positives and
+26 source-located refusals before parsing/elaboration. They are experimental
+inputs, not accepted public Surface programs. A declaration derives its complete
+private boundary from one checked operation, then supplies `ok` and/or `err`
+bodies. An unbodied exit forwards its entire live set by identity. Written bodies
+must return every remaining non-root role; the exact root stays implicit.
+
+The probe reuses ordinary literal/local/tuple punctuation. Its bounded actions
+are raw-word initialization, `exchange(data, index, word) else {}`, `drop(role)`
+and `return (roles...)`. The empty exchange refusal block explicitly rejoins with
+unchanged backing/word; nonempty handlers, nested calls, raw arithmetic, comparison,
+domain annotations and stored outcomes are excluded. All authored numeric positions
+retain Surface's 0..2^32−1 bound, including exchange indices. Observation can return
+a full-width raw Core word; that does not confer Surface numeric operations.
+
+The identity-refusal, explicit-refusal and hexadecimal-literal sources must
+elaborate into the existing explicit branch plan and emit identical Core. The
+other positives exercise retained backing and a new refusal word. Keep this
+probe outside the public module loader until its grammar, context, source maps
+and paired references are reviewed together.
