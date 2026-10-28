@@ -27,10 +27,11 @@ def main():
     parser.add_argument('--literal', action='store_true', help='use the Core reviewer direct-literal control')
     parser.add_argument('--composition', action='store_true', help='use the independent client that releases backing while retaining LateAck')
     parser.add_argument('--composition-plan', action='store_true', help='emit the bounded internal branch plan; no Surface body parsing')
+    parser.add_argument('--role-plan', action='store_true', help='emit a closed selected-role plan; no Surface body parsing')
     args = parser.parse_args()
-    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan)) > 1:
+    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan)) > 1:
         parser.error('select only one source mode')
-    composition = args.composition or args.composition_plan
+    composition = args.composition or args.composition_plan or args.role_plan
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -40,6 +41,7 @@ def main():
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         source_kind=('generated Surface private operation forwarding' if args.surface else
+                     'generated closed selected-role plan; no Surface body admission' if args.role_plan else
                      'generated internal branch plan; no Surface body admission' if args.composition_plan else
                      'hand-Core branch composition; Surface body not implemented' if args.composition else
                      'literal hand-Core split-result control; Surface candidate not compiled' if args.literal else
@@ -47,7 +49,7 @@ def main():
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan else []),
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan else []),
             *(['surface/tests/operations/composition'] if composition else []),
             *(['surface/tools'] if args.surface else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
@@ -77,7 +79,7 @@ def main():
         fixtures = HERE.parent/'composition' if composition else HERE
         client_path = 'direct-literal.vive' if args.literal else 'compact.vive' if args.compact else 'direct.vive'
         client = (fixtures/client_path).read_text()+'\n'+(fixtures/'forward.vive.inc').read_text()
-        if args.planned or args.composition_plan:
+        if args.planned or args.composition_plan or args.role_plan:
             sys.path.insert(0, str(ROOT/'surface'))
             from compiler.core_calls import CoreLibrary
             from compiler.operation_calls import project
@@ -86,11 +88,17 @@ def main():
             interface = json.loads(run('provider-query', [ROOT/'surface/vive', 'core-api', provider_path,
                 '--core-query', 'compiled', '--lake', lake]))
             plan = specialize(project(CoreLibrary(provider_path, interface), 'target_first'), {'value': 0})
-            if args.composition_plan:
+            if args.composition_plan or args.role_plan:
                 from compiler.operation_branches import derive, emit_private as emit_branch
                 contract = json.loads((fixtures/'plan-cases.json').read_text())['positive']
                 assert contract['operation'] == 'target_first' and contract['literals'] == {'value':0}
-                emitted = emit_branch(derive(plan, contract['arms']), 'finish')
+                if args.role_plan:
+                    from compiler.operation_roles import replace_role
+                    selected = json.loads((fixtures/'role-cases.json').read_text())['positive']
+                    branches = replace_role(plan, selected)
+                else:
+                    branches = derive(plan, contract['arms'])
+                emitted = emit_branch(branches, 'finish')
             else:
                 emitted = emit_private(plan, 'finish')
             client = 'import protocol.vive\n\n'+emitted+'\n'+(fixtures/'forward.vive.inc').read_text()

@@ -115,3 +115,18 @@ retains every command and the unchanged source state. Its independent validator
 rejects high-bit truncation, signed reinterpretation, missing allocation refusal,
 wrong freed contents and weakened sanitizer flags even when the corresponding
 summary and command output are changed together.
+
+## Closed selected-role plans
+
+`operation_roles.replace_role` expands the separately frozen `role-cases.json`
+into the complete branch plan. The selected output-only buffer is the body's
+only resource; all provider names are reserved against local shadowing. The body
+must consume that buffer and return its local replacement words. Other roles and
+the other exit are forwarded by identity, and remain present in the derived
+contract. This bounded profile has no captures, callbacks or general row types.
+
+`../split/control.py --role-plan` qualifies this distinct internal route through
+the same public query and independent receiver. It still requires ordinary Core
+admission and does not parse an owning Surface body. The twenty selected-role
+negative neighbors supplement the earlier complete-branch corpus; they do not
+replace it. The positive expansion emits the same Core as the explicit plan.
