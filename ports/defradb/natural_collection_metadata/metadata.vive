@@ -47,7 +47,8 @@ user:
   call natural_mapping_field layout slot tag name_at name_len ?
   call metadata_copy layout[name_at,name_len] out pos after ?
   drop pos
-  select.eq kind tag 1 7 8
+  select.eq kind tag 2 12 8
+  select.eq kind tag 1 7 kind
   call metadata_literal kind out after pos ?
   set after pos
 finish:

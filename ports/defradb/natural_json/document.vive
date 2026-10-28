@@ -92,7 +92,26 @@ nullable:
   return ok
 declared:
   bytes.store dst 0 kind ?
-  eq kind 3 -> text integer
+  eq kind 3 -> text number_or_boolean
+number_or_boolean:
+  eq kind 2 -> boolean integer
+boolean:
+  bytes.read marker src at u32be ?
+  eq marker 0x74727565 -> true false
+true:
+  bytes.store dst 1 1 ?
+  add end at 4
+  jump boolean_done
+false:
+  eq marker 0x66616c73 ?
+  add end at 4
+  bytes.load length src end ?
+  eq length 101 ?
+  bytes.store dst 1 0 ?
+  add end end 1
+boolean_done:
+  set width 2
+  jump done
 text:
   call json_string src at dst[1,64] end length ?
   add width length 1
