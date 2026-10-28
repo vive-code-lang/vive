@@ -48,6 +48,9 @@ private def opCode (edge : Nat → Nat → String) (op : Op) (pc yes no : Nat) :
   | .move src dst => return next s!"v{dst} = v{src};"
   | .drop _ => return edge pc yes
   | .len dst view => return next s!"v{dst} = v{view}.len() as u64;"
+  | .load dst view index =>
+    let load := s!"v{view}.get({arg index} as usize)"
+    return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ edge pc no
   | .byteLoad dst view index layout =>
     let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
     return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ edge pc no
@@ -94,10 +97,14 @@ def emit (program : Checked) (name : String) : Result String := do
   let some proc := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let decl := proc.decl
   let outputs ← decl.hostEntryResults
-  unless decl.args.all (fun s => s.ty == .word || s.ty == .bytes) && decl.locals.all (·.ty == .word) do
-    throw "borrowed Rust export takes words and shared byte views, with word locals"
-  let formals := decl.args.zipIdx.filterMap fun (s,i) =>
-    if !s.live then none else some (s!"mut v{i}: " ++ if s.ty == .bytes then "&'call [u8]" else "u64")
+  unless decl.locals.all (·.ty == .word) do throw "borrowed Rust export needs word locals"
+  let formals ← decl.args.zipIdx.filterMapM fun (s,i) => do
+    let ty ← match s.ty with
+      | .word => pure "u64"
+      | .bytes => pure "&'call [u8]"
+      | .span => pure "&'call [u64]"
+      | _ => throw "borrowed Rust export takes words and shared word or byte views"
+    return if s.live then some s!"mut v{i}: {ty}" else none
   let locals := decl.slots.zipIdx.filterMap fun (s,i) =>
     if i < decl.args.length && s.live then none else some s!"let mut v{i}: u64 = 0;"
   let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc outputs i ins
