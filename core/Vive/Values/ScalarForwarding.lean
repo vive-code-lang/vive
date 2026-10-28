@@ -23,12 +23,17 @@ theorem relation_lowering_keeps (slots returned : Slots) (dst a b i : Nat)
   · exact Range.set_other dst _ i hd
   · exact (Range.call_other _ _ _ _ outside).trans (Range.set_other dst _ i hd)
 
-/-- Shared reads update their destination. A structural comparison runs
-    only in the concrete program produced by key lowering. -/
+/-- The scalar write summary covers the real updates on both return edges. -/
 private theorem reference_writes (raw : runOp policy s m op = .ok out)
     (known : written out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try exact Range.reference_writes raw known
+  case init dst capacity | sinit dst capacity =>
+    obtain ⟨_,_,done⟩ := bind_ok raw
+    dsimp only at done
+    split at done <;> cases done <;> cases known
+    · exact fun _ _ => rfl
+    · exact Range.set_other dst _
   case borrowField dst source field =>
     obtain ⟨v,_,done⟩ := bind_ok raw
     split at done <;> try contradiction
