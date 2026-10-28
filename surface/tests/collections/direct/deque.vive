@@ -1,0 +1,20 @@
+import storage
+import ../../../../core/std/owned_deque.vive
+
+proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
+  locals values:Deque<word> item:word
+  call deque_init<word> values cap -> ready refused
+ready:
+  set item n
+  call deque_push_back<word> values item -> pushed cleanup
+pushed:
+  call deque_pop_back<word> values out -> finished cleanup
+finished:
+  call deque_drop<word> values -> done done
+done:
+  return ok
+cleanup:
+  call deque_drop<word> values -> refused refused
+refused:
+  return err
+end

@@ -1,0 +1,20 @@
+import storage
+import ../../../../core/std/owned_vector.vive
+
+proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
+  locals values:buffer<word> item:word
+  call vector_init<word> values cap -> ready refused
+ready:
+  set item n
+  call vector_push<word> values item -> pushed cleanup
+pushed:
+  call vector_pop<word> values out -> finished cleanup
+finished:
+  call vector_drop<word> values -> done done
+done:
+  return ok
+cleanup:
+  call vector_drop<word> values -> refused refused
+refused:
+  return err
+end
