@@ -216,7 +216,7 @@ private def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Optio
     reversed := proc :: reversed
   let procs := reversed.reverse
   for proc in procs do
-    if (← proc.reachable).length != proc.code.size then return none
+    unless ← proc.allReachable do return none
   return some {p with procs}
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
