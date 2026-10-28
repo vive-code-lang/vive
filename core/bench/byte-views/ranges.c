@@ -26,6 +26,13 @@ static uint64_t next(uint64_t *state) {
 }
 
 int main(void) {
+    _Alignas(16) uint64_t results[2];
+    unsigned char *bytes = (unsigned char *)results;
+    assert(!vv_byte_ranges_overlap(&results[0], 8, &results[1], 8));
+    assert(vv_byte_ranges_overlap(&results[1], 8, &results[1], 8));
+    assert(vv_byte_ranges_overlap(bytes, 8, bytes + 1, 8));
+    assert(vv_byte_ranges_overlap(bytes, 3, bytes + 1, 3));
+    assert(vv_byte_ranges_overlap(bytes + 4, 4, bytes, 8));
     const uintptr_t mid = UINTPTR_MAX / 2 + 1;
     const uintptr_t edge[] = {0,1,2,7,8,9,mid-1,mid,mid+1,UINTPTR_MAX-8,UINTPTR_MAX-7,UINTPTR_MAX-1,UINTPTR_MAX};
     size_t len = sizeof edge / sizeof *edge;

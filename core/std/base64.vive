@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Decode tables map each input byte to a sextet or any value above 63.
+import storage
+
+proc base64_write_quad in dst:mutbytes at:word alphabet:bytes value:word ok = err =
+  locals i:word a:word b:word c:word d:word packed:word
+  shr i value 18
+  and i i 63
+  bytes.load a alphabet i ?
+  shr i value 12
+  and i i 63
+  bytes.load b alphabet i ?
+  shr i value 6
+  and i i 63
+  bytes.load c alphabet i ?
+  and i value 63
+  bytes.load d alphabet i ?
+  shl packed a 8
+  or packed packed b
+  shl packed packed 8
+  or packed packed c
+  shl packed packed 8
+  or packed packed d
+  bytes.write dst at u32be packed ?
+  return ok
+end
+
+proc base64_encode in src:bytes dst:mutbytes alphabet:bytes used?:word ok = used err =
+  locals n:word cap:word groups:word rest:word fit:word divrem:word letters:word pos:word out:word left:word value:word next:word small:word
+  bytes.len n src
+  bytes.len cap dst
+  bytes.len letters alphabet
+  le 64 letters ?
+  divmod groups rest n 3 ?
+  eq rest 0 -> capacity extra
+extra:
+  add groups groups 1
+capacity:
+  divmod fit divrem cap 4 ?
+  le groups fit ?
+  set pos 0
+  set out 0
+quantum:
+  sub left n pos
+  lt 3 left -> wide tail
+wide:
+  bytes.read value src pos u32be ?
+  shr value value 8
+  call base64_write_quad dst out alphabet value ?
+  add pos pos 3
+  add out out 4
+  jump quantum
+tail:
+  eq left 0 -> done start
+start:
+  bytes.load value src pos ?
+  shl value value 16
+  eq left 1 -> last second
+second:
+  add next pos 1
+  bytes.load small src next ?
+  shl small small 8
+  or value value small
+  eq left 2 -> last third
+third:
+  add next pos 2
+  bytes.load small src next ?
+  or value value small
+last:
+  call base64_write_quad dst out alphabet value ?
+  add out out 4
+  eq left 3 -> done pad_one
+pad_one:
+  sub next out 1
+  bytes.store dst next 61 ?
+  eq left 2 -> done pad_two
+pad_two:
+  sub next out 2
+  bytes.store dst next 61 ?
+done:
+  set used out
+  return ok
+end
+
+# Convert four encoded bytes packed most-significant first. Count the valid
+# prefix so callers can distinguish padding from an invalid stop character.
+proc base64_read_quad in table:bytes word:word value:word count:word ok = err =
+  locals i:word a:word b:word c:word d:word bad:word
+  shr i word 24
+  bytes.load a table i ?
+  shr i word 16
+  and i i 255
+  bytes.load b table i ?
+  shr i word 8
+  and i i 255
+  bytes.load c table i ?
+  and i word 255
+  bytes.load d table i ?
+  or bad a b
+  or bad bad c
+  or bad bad d
+  lt bad 64 -> complete partial
+complete:
+  shl value a 18
+  shl i b 12
+  or value value i
+  shl i c 6
+  or value value i
+  or value value d
+  set count 4
+  return ok
+partial:
+  set count 0
+  set value 0
+  lt a 64 else done
+  shl value a 18
+  set count 1
+  lt b 64 else done
+  shl i b 12
+  or value value i
+  set count 2
+  lt c 64 else done
+  shl i c 6
+  or value value i
+  set count 3
+done:
+  return ok
+end
+
+proc base64_store_prefix in dst:mutbytes at:word value:word count:word ok = err =
+  locals cap:word room:word size:word datum:word last:word
+  bytes.len cap dst
+  le at cap ?
+  lt 1 count else done
+  sub room cap at
+  sub size count 1
+  select.lt size room size room size
+  eq size 0 -> done nonempty
+nonempty:
+  eq size 1 -> one pair
+one:
+  shr datum value 16
+  bytes.store dst at datum ?
+  add at at 1
+  jump done
+pair:
+  shr datum value 8
+  bytes.write dst at u16be datum ?
+  add at at 2
+  eq size 2 else third
+  jump done
+third:
+  and last value 255
+  bytes.store dst at last ?
+  add at at 1
+done:
+  return ok
+end
+
+# Decode the longest prefix of valid symbols, writing only bytes that fit.
+# Consumed counts input symbols and written counts actual destination bytes.
+proc base64_decode_prefix in src:bytes dst:mutbytes table:bytes consumed?:word written?:word ok = consumed written err =
+  locals n:word symbols:word pos:word out:word left:word word:word value:word count:word c:word read:word idx:word shift:word
+  bytes.len n src
+  bytes.len symbols table
+  le 256 symbols ?
+  set pos 0
+  set out 0
+  set value 0
+  set count 0
+next:
+  sub left n pos
+  le 4 left -> group tail
+group:
+  bytes.read word src pos u32be ?
+  call base64_read_quad table word value count ?
+  call base64_store_prefix dst out value count ?
+  add pos pos count
+  eq count 4 -> next done
+tail:
+  eq left 0 -> done partial
+partial:
+  set word 0
+  set read 0
+  set shift 24
+fill:
+  lt read left else convert
+  add idx pos read
+  bytes.load c src idx ?
+  shl c c shift
+  or word word c
+  sub shift shift 8
+  add read read 1
+  jump fill
+convert:
+  call base64_read_quad table word value count ?
+  select.lt count left count left count
+  call base64_store_prefix dst out value count ?
+  add pos pos count
+done:
+  set consumed pos
+  set written out
+  return ok
+end

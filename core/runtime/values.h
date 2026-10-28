@@ -171,6 +171,12 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
                                           const void *b, size_t m) {
     if (!n || !m) return false;
     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+#ifdef __clang__
+    /* Two equal power-of-two ranges aligned to their size overlap only at
+       the same address. Keep the general path for unknown caller addresses. */
+    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
+    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
+#endif
     uintptr_t tail = m - 1, width = n + tail;
     return width < n || y + tail - x < width;
 }
