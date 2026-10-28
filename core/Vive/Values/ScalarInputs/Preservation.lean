@@ -63,22 +63,6 @@ private def collect (p : Checked) : Nat → List Formal → List Formal → List
 def forwardingPlan (p : Checked) (key : Formal) :=
   collect p (p.procs.foldl (fun n proc => n + proc.decl.args.length) 0) [key] []
 
-/-- Check all forwarded positions together. An open or writable group supplies no native values. -/
-def verifiedForwardings (p : Checked) (roots : List Formal) : List Formal :=
-  if roots.isEmpty then [] else
-    let rows := collect p (p.procs.foldl (fun n proc => n + proc.decl.args.length) 0) roots []
-    if rows.all (validates p rows) then rows else []
-
-theorem verifiedForwardings_closed (p : Checked) (roots : List Formal) :
-    (verifiedForwardings p roots).all (validates p (verifiedForwardings p roots)) = true := by
-  unfold verifiedForwardings
-  split
-  · rfl
-  · dsimp only
-    split
-    next ok => exact ok
-    next => rfl
-
 def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
   readOnly callee i || Id.run do
     let key := (callee.decl.name,i)

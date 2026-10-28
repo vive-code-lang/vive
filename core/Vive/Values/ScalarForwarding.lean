@@ -1,4 +1,5 @@
 import Vive.Values.WordInputs
+import Vive.Values.ScalarInputs.Plan
 import Vive.Values.RangeHistory
 import Vive.Values.SlotUseReference
 
@@ -161,12 +162,12 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
       child j calleeRow.2,initial]
     rfl
 
-/-- Every position selected by the group check retains its input on every reference visit. -/
-theorem verifiedForwarding_slot (found : p.procs.find? (·.decl.name == name) = some proc)
-    (member : (name,i) ∈ verifiedForwardings p roots) (path : History p policy proc start pc s) :
+/-- Every selected private word retains its input on every reference visit. -/
+theorem planFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)
+    (member : (name,i) ∈ planFormals (buildPlan p)) (path : History p policy proc start pc s) :
     s[i]? = start[i]? := by
-  have closed := verifiedForwardings_closed p roots
-  have row : eligible proc i = true ∧ proc.code.all (permits (verifiedForwardings p roots) i) = true := by
+  have closed := buildPlan_closed p
+  have row : eligible proc i = true ∧ proc.code.all (permits (planFormals (buildPlan p)) i) = true := by
     simpa [validates,found] using List.all_eq_true.mp closed (name,i) member
   exact plan_slot closed path i row.2
 
