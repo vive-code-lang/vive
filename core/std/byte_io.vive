@@ -32,3 +32,12 @@ proc write_le32 in dst:mutbytes offset:word value:word ok = err =
 failed:
   return err
 end
+
+# A zero selector reads little endian, and a nonzero selector reads big endian.
+proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+  eq big 0 -> little network
+little: bytes.read value src offset u32le ?
+  return ok
+network: bytes.read value src offset u32be ?
+  return ok
+end

@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg img2dec.c image signatures. The caller supplies its AVProbeData view,
+# including the documented zero-filled probe padding.
+import ../jpeg_probe_markers.vive
+
+proc imagepipe_png in src:bytes score?:word ok = score err =
+  locals magic:word
+  bytes.read magic src 0 u64be else no
+  select.eq score magic 0x89504e470d0a1a0a 99 0
+  return ok
+no: set score 0
+  return ok
+end
+
+proc imagepipe_bmp in src:bytes score?:word ok = score err =
+  locals value:word
+  bytes.read value src 0 u16be else no
+  eq value 0x424d -> header no
+header: bytes.read value src 14 u32le else no
+  le 12 value -> maximum no
+maximum: le value 255 -> reserved no
+reserved: bytes.read value src 6 u32le else no
+  select.eq score value 0 51 12
+  return ok
+no: set score 0
+  return ok
+end
+
+# PBM, PGM, PPM and their float/alpha variants differ in their two magic
+# letters. A run of CRs precedes LF, followed by a comment or a decimal width.
+proc imagepipe_pnm in src:bytes first:word second:word score?:word ok = score err =
+  locals x:word at:word
+  bytes.read x src 0 u8 else no
+  eq x 80 -> magic no
+magic: bytes.read x src 1 u8 else no
+  eq x first -> body alternate
+alternate: eq x second -> body no
+body: set at 2
+next: bytes.read x src at u8 else no
+  add at at 1
+  eq x 13 -> next lf
+lf: eq x 10 -> field no
+field: bytes.read x src at u8 else no
+  eq x 35 -> yes low
+low: le 48 x -> high no
+high: le x 57 -> yes no
+yes: set score 52
+  return ok
+no: set score 0
+  return ok
+end
+
+# Recognize the same SOI -> SOF -> SOS -> EOI transitions as the registered
+# MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
+proc imagepipe_jpeg in src:bytes logical:word score?:word ok = score err =
+  locals n:word state:word tagged:word at:word next:word marker:word value:word repeated:word event:word
+  bytes.len n src
+  le logical n ?
+  bytes.read value src 0 u16be else no
+  eq value 0xffd8 -> lossless no
+lossless: bytes.read value src 0 u32be else no
+  eq value 0xffd8fff7 -> no start
+start: set at 2
+  set state 0xd8
+  set tagged 0
+  set repeated 1
+  set event 0
+scan: add next at 1
+  lt next logical -> byte classify
+byte: bytes.read value src at u8 ?
+  eq value 255 -> marker_byte advance
+marker_byte: bytes.read marker src next u8 ?
+  call jpeg_probe_step marker state repeated event ?
+  eq event 256 -> no soi
+soi: eq event 0xd8 -> no frame
+frame: eq event 0xc0 -> skip sos
+sos: eq event 0xda -> skip app
+app: eq marker 0xe0 -> app0 app1
+app0: add next at 4
+  bytes.read value src next u32be ?
+  eq value 0x4a464946 -> mark skip
+app1: eq marker 0xe1 -> exif application
+exif: add next at 4
+  bytes.read value src next u32be ?
+  eq value 0x45786966 -> mark skip
+mark: set tagged 1
+  jump skip
+application: lt marker 0xe2 -> quant upper
+upper: le marker 0xef -> skip quant
+quant: eq marker 0xdb -> skip comment
+comment: eq marker 0xfe -> skip advance
+skip: add next at 2
+  bytes.read value src next u16be ?
+  add at next value
+  jump scan
+advance: add at at 1
+  jump scan
+classify: eq state 0xd9 -> complete incomplete
+complete: set score 51
+  return ok
+incomplete: eq state 0xda -> partial weak
+partial: add score 25 tagged
+  return ok
+weak: set score 7
+  return ok
+no: set score 0
+  return ok
+end
+
+# APP, COM, LSE and DRI segments may precede the JPEG-LS frame marker.
+# Segment lengths include their two length bytes. Marker-like payload bytes are data.
+proc imagepipe_jpegls in src:bytes score?:word ok = score err =
+  locals pos:word tag:word size:word
+  bytes.read tag src 0 u16be else no
+  eq tag 0xffd8 else no
+  set pos 2
+marker: bytes.load tag src pos else no
+  eq tag 255 else no
+fill: add pos pos 1
+  bytes.load tag src pos else no
+  eq tag 255 -> fill classify
+classify: eq tag 0xf7 -> found restart
+restart: eq tag 0xdd -> length preset
+preset: eq tag 0xf8 -> length comment
+comment: eq tag 0xfe -> length application
+application: le 0xe0 tag else no
+  le tag 0xef else no
+length: add pos pos 1
+  bytes.read size src pos u16be else no
+  eq tag 0xdd -> interval minimum
+interval: le 4 size else no
+  le size 6 -> skip no
+minimum: eq tag 0xf8 -> preset_type ordinary
+preset_type: le 3 size -> skip no
+ordinary: le 2 size else no
+skip: add pos pos size
+  jump marker
+found: set score 51
+  return ok
+no: set score 0
+  return ok
+end
+
+# PGM and PGMYUV share their wire magic. Only an exact final .pgmyuv
+# suffix (ASCII case-insensitive) selects the YUV interpretation.
+proc imagepipe_gray in src:bytes name:bytes yuv:word score?:word ok = score err =
+  locals length:word at:word dot:word word:word tail:word suffix:word points?:word
+  bytes.len length name
+  set suffix 0
+  lt length 7 -> choose end_name
+end_name: sub at length 7
+  bytes.read dot name at u8 ?
+  eq dot 46 -> letters choose
+letters: add at at 1
+  bytes.read word name at u32be ?
+  or word word 0x20202020
+  eq word 0x70676d79 -> last choose
+last: add at at 4
+  bytes.read tail name at u16be ?
+  or tail tail 0x2020
+  select.eq suffix tail 0x7576 1 0
+choose: eq suffix yuv -> signature miss
+signature: call imagepipe_pnm src 50 53 points ?
+  set score points
+  return ok
+miss: set score 0
+  return ok
+end
