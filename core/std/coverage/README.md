@@ -1,15 +1,15 @@
 # Collection methods
 
-The table maps 134 stable inherent methods in Rust 1.88 to the public Vive library at `b69b669d`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms have different inventories and are outside this count. [Method table](rust-collections-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv)
+The table maps 134 stable inherent methods in Rust 1.88 to the public Vive library at `b69b669d`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LinkedList | 9 | 5 | 2 | 2 | 0 | 18 |
 | BinaryHeap | 9 | 1 | 2 | 11 | 0 | 23 |
-| BTreeMap | 9 | 7 | 8 | 6 | 0 | 30 |
+| BTreeMap | 9 | 9 | 6 | 6 | 0 | 30 |
 | HashMap | 3 | 8 | 6 | 15 | 1 | 33 |
 | HashSet | 4 | 12 | 1 | 13 | 0 | 30 |
-| Total | 34 | 33 | 19 | 47 | 1 | 134 |
+| Total | 34 | 35 | 17 | 47 | 1 | 134 |
 
 A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from the missing safe multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
 
