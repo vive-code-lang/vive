@@ -1647,6 +1647,17 @@
       "mutant_reference_observations": 18,
       "mutant_native_observations": 18,
       "source_admitted": false
-    }
+    },
+    "record_placement_replay": {
+      "core_tools": "26f1f51bbbdc71fe5974196fa4148380565556c6",
+      "frozen_emitted_core_source": "80cb62d3dcc5b9ed40ab49f793fd84a53cca0ddb",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "c_products_identical": 4,
+      "new_surface_source_recompiled": false
+    },
+    "next_source_slot": "D52/C51 reserved after Core D51 handback"
   }
 }

@@ -22,6 +22,12 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Core record placement is preserved at `26f1f51b`. With rebuilt tools there,
+the four frozen `80cb62d3` generated Core clients admit, emit byte-identical C,
+and repeat 6/48 plus the three policy mutations (18/18). This reexecutes frozen
+Core input, not a new Surface source qualification. D52/C51 is reserved for the
+private forwarding source slice after Core D51 is published and handed back.
+
 The independent split runtime control is now frozen and qualified at `16a35997`:
 six Reference/48 native observations include stale receipts, final buffer values,
 late settlement, generation exhaustion and real allocation denial. Three wrong
