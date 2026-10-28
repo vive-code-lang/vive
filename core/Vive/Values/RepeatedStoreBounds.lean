@@ -1,5 +1,5 @@
 import Vive.Values.Optimize.RepeatedStores
-import Vive.Values.CopyBytes
+import Vive.Values.CopyBytes.Writes
 import Vive.Values.Reference.Machine
 import Vive.Values.WordUpdateBounds
 
