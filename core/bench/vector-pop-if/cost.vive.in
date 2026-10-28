@@ -1,0 +1,59 @@
+import @MODULE@
+
+private proc apply_pop in vec:Vector<@T@> mode:word item?:@T@ ok = item err =
+  locals decision:VectorPopIf<@T@> tag:word second:word bit:word
+  call vector_pop_if<@T@> vec decision item else none
+  @MUTATE@
+  eq mode 0 -> keep choose
+choose:
+  eq mode 1 -> pop parity
+parity:
+  and bit tag 1
+  eq bit 0 -> pop keep
+keep:
+  call vector_pop_if_keep<@T@> decision item vec -> none none
+pop:
+  call vector_pop_if_remove<@T@> decision vec -> held held
+held:
+  return ok
+none:
+  return err
+end
+
+proc pop_cost in n:word mode:word seed:word spare:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ i:word tag:word second:word cap:word h:word
+  add cap n spare
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else apply
+  add tag seed i
+  @MAKE@
+  buffer.put vec item else failed_item
+  add i i 1
+  jump fill
+apply:
+  set h 7
+  call apply_pop vec mode item else drain
+  @READ@
+  mul h h 33
+  add h h tag
+  drop item
+drain:
+  buffer.take vec item else finish
+  @READ@
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+finish:
+  buffer.release_empty vec else failed
+  set result h
+  return ok
+failed_item:
+  drop item
+failed:
+  drop vec
+refused:
+  return err
+end
