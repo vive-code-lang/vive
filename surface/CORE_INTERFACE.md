@@ -22,6 +22,15 @@ The scalar-0 Surface development compiler emits ordinary System Core source for 
 
 `surface/vive emit-core-export FILE --entry NAME --output GENERATED.vive` emits a Values `surface_export` procedure with direct word formals and a vacant result. Use `nativeC export GENERATED.vive surface_export vive_NAME` to emit its C function. No input values are supplied during generation, and no automatic build command or Rust wrapper is generated.
 
+`--export-name NAME` optionally selects the public Core procedure in both call
+strategies. Explicitly named shared helpers are private to that emitted file;
+ordinary Core imports can compose the modules. Names are ASCII identifiers and
+cannot shadow a public supplied-provider procedure. The original unnamed bytes,
+maps and source API stay unchanged. Pass the chosen name as `PROCEDURE` to
+`nativeC export`; the C wrapper symbol remains a separate host choice. See
+[S-EXPORT-001](spec/SPEC.md#s-export-001) and the [qualification](tests/named-exports/README.md).
+
+
 The C signature contains one `uint64_t` argument per Surface parameter, followed by `uint64_t *result`. True writes a result satisfying the declared scalar contract. False means a scalar trap and leaves the result untouched; Bool false instead returns true with result zero. The result pointer must be valid, aligned and writable. This is the existing Values single-result ABI: no copied word buffer, length argument or sentinel is involved. Formal words remain live on both exits; initialized scalar scratch is dropped, and a trap also drops the internal result.
 
 The generated pure-word entry needs the runtime headers but no `runtime.c` linkage. This boundary does not admit resources, borrowed memory or foreign operations. `python3 surface/tests/exports.py --core PATH --artifacts OUT --cc COMPILER` exercises independent expected results and zero-argument success/trap cases through the Values reference and a Rust caller with runtime inputs; missing required tools fail rather than skip a stage. It records source/Core paths and Git HEAD only when the detected repository root is the expected project root. Optional `--core-revision REV` is recorded as supplied, not authenticated.

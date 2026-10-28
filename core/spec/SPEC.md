@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.44 / contract 43.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.45 / contract 44.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -770,6 +770,16 @@ An export whose reachable graph performs floating arithmetic or conversion check
 The caller keeps each word span initialized, readable and alive for the synchronous call. Its descriptor borrows the supplied storage without allocation or copying. Multiple read-only views may overlap; writable byte views and result words must be disjoint from every nonempty span. The wrapper checks representable word-to-byte extents, nonempty word alignment, address ranges and conflicting overlaps before executing the body. An empty span may use a null pointer; the procedure's ordinary bounds/refusal behavior still determines its outcome. Scalar results publish only on success. The [word-span host fixture](../bench/read-span/README.md#public-word-span-entries) covers accepted entries, rejected mutation/escaping views and physical boundary checks. This is existing typed C admission, separate from the read-only Rust-host target above.
 
 Surface scalar-0's `emit-core-export` uses this existing typed entry with runtime word formals and one vacant result. Its generated `surface_export` retains the input words on both exits, checks the Surface domains and clears scalar scratch before returning. Success publishes the value; a Surface scalar trap follows `return err`, so the C call returns false and leaves its result pointer unchanged. Bool false remains successful with result zero. The caller supplies valid aligned writable result storage. This pure-word connector requires the runtime headers but no `runtime.c` linkage; it adds no Core operation or ABI and admits no Surface resources or borrowed host views.
+
+Surface's opt-in `emit-core-export --export-name NAME` chooses that generated
+public procedure name. Named shared emission makes its generated helpers private
+to their source module and avoids collisions with the chosen entry and public
+provider names. Existing Core per-module lookup permits equal private helper
+spellings in separate files; public duplicate names and outside private access
+still reject. The unnamed `surface_export` output, source API and callable word
+transport remain unchanged. This uses existing Core visibility and admission,
+with no Core implementation change or extra foreign authority. See
+[Surface S-EXPORT-001](../../surface/spec/SPEC.md#s-export-001).
 
 Reachable `fp.sqrt` uses this floating-control admission. The native C emitter selects `sqrtf` for binary32 and `sqrt` for binary64. It reserves both names against trusted foreign providers when a standalone or grouped translation unit includes the floating runtime. The owning Rust-host profile refuses reachable square-root arithmetic. The borrowed Rust-values profile rejects these floating locals under its current admission rules. [Owning export control](examples/sqrt-owning.vive)
 

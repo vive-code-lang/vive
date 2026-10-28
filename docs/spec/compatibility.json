@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.44",
+  "edition": "0.1-draft.45",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 43,
+  "contract_revision": 44,
   "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -176,7 +176,8 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-012",
       "core": "core/spec/SPEC.md#vc-012",
-      "evidence": "docs/spec/results/surface-resource-modules.json"
+      "evidence": "docs/spec/results/surface-resource-modules.json",
+      "named_export_evidence": "docs/spec/results/surface-named-exports.json"
     },
     {
       "id": "VC-013",
@@ -193,7 +194,8 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-013",
       "core": "core/spec/SPEC.md#vc-013",
-      "evidence": "docs/spec/results/surface-exports.json"
+      "evidence": "docs/spec/results/surface-exports.json",
+      "named_export_evidence": "docs/spec/results/surface-named-exports.json"
     },
     {
       "id": "VC-014",
@@ -1748,6 +1750,10 @@
     "explicit_instance_corpus": "surface/tests/collections/direct/candidate.surface.vive",
     "explicit_instance_evidence": "docs/spec/results/surface-collection-instances.json",
     "explicit_instance_reconciliation": "docs/spec/results/surface-collection-instances-current.json",
-    "explicit_instance_accounting": "docs/spec/results/surface-collection-instance-counts.json"
+    "explicit_instance_accounting": "docs/spec/results/surface-collection-instance-counts.json",
+    "named_export_corpus": "surface/tests/named-exports/PROTOCOL.md",
+    "named_export_evidence": "docs/spec/results/surface-named-exports.json",
+    "named_export_peer_evidence": "docs/spec/results/surface-named-exports-peer.json",
+    "named_export_scope": "Opt-in --export-name chooses one public Core entry; named shared helpers are private and avoid selected/public-provider names; defaults, source APIs and callable ABI unchanged; no runtime loader or foreign grant"
   }
 }

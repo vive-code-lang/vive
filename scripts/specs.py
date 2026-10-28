@@ -2,6 +2,7 @@
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
 import html
+import importlib.util
 from html.parser import HTMLParser
 import json
 import os
@@ -202,6 +203,18 @@ def check():
         for layer in LAYERS:
             assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
     sys.path.insert(0, str(ROOT))
+    named_spec = importlib.util.spec_from_file_location(
+        'named_export_evidence', ROOT / 'surface/tests/named-exports/evidence.py')
+    named_evidence = importlib.util.module_from_spec(named_spec)
+    named_spec.loader.exec_module(named_evidence)
+    named_path = manifest['surface_development_profile']['named_export_evidence']
+    named_records = named_evidence.expand(read_json(ROOT / named_path))
+    for cohort in ('qualified', 'reconciled'):
+        assert set(named_records[cohort]) == {'clang', 'gcc'}
+        for record in named_records[cohort].values(): named_evidence.validate(record)
+    named_evidence.validate_compatibility(named_records['compatibility'])
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
     from surface.tests.collections.direct.evidence import expand as expand_instances, validate as check_instances
     for key in ('explicit_instance_evidence', 'explicit_instance_reconciliation'):
         instances = expand_instances(read_json(ROOT / manifest['surface_development_profile'][key]))

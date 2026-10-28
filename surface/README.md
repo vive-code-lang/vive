@@ -52,6 +52,10 @@ created. Private resource/provider graphs support the same closed value forwardi
 
 Inspect an existing checked Core library with `./surface/vive core-api FILE --lake /path/to/pinned/lake`. Add `--within` for the entry module's lexical view. This preserves Core's visibility, typed formals, both ordinary-exit occupancies and returned-loan sources; it does not add Surface imports or cleanup. See the [query guide](tests/interfaces/README.md).
 
+For several callable modules, add `--export-name NAME` to `emit-core-export`.
+Named shared helpers stay private; source APIs and the default `surface_export`
+remain unchanged. See the [composition guide](tests/named-exports/README.md).
+
 The experimental `--core-library FILE` bridge binds private bodyless `Result` declarations to checked public Core word procedures. It keeps explicit Surface domains, copies input values and checks both output domains. Use `emit-core-export` with `--output`; general module linking remains pending. See the [library guide](tests/libraries/README.md).
 
 The first [opaque-owner slice](tests/resources/owned/README.md) binds an existing Core resource, matches acquisition, and checks explicit `edit`/`take` calls. Ordinary finalization and error policy stay in source; modeled Surface traps run the selected finalizer once. It is tested through Core/reference/native execution. Anchored loans, Core/native faults, cancellation and general resource scopes remain outside this connector.

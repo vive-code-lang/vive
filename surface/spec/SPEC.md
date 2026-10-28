@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.44 / contract 43.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.45 / contract 44.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -28,7 +28,9 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 `check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.
 
-For scalar-only signatures, `emit-core-export` emits a typed-storage `surface_export` procedure with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
+For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
+
+S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
@@ -1153,7 +1155,6 @@ Scalar arguments are copied left to right into distinct snapshots, preserving Su
 
 Only callable typed-storage emission is supported initially. `emit-core-export` requires `--output` to anchor a relative `.vive` import; paths must fit Core's single-token import syntax. Standalone System emission rejects this binding. Both call strategies preserve Core module privacy and avoid shadowing public imports with generated helper names. Final linked Core still requires admission and native export; no foreign grant is added. Query facts are not an immutable source snapshot: generated files depend on their imports and must be regenerated and rechecked after dependency changes. Public API fingerprints describe Surface contracts, not dependency contents or behavior. See the [frozen bridge contract and replay](../tests/libraries/README.md) and [bounded evidence](../../docs/spec/results/surface-libraries.json). The [singleton corpus](../tests/libraries/singletons/README.md) and [its separate evidence](../../docs/spec/results/surface-singletons.json) cover omitted payloads without a new Unit type or public ABI elision. S-OWNER-001 separately admits opaque owner arguments and modeled-trap cleanup. Borrowed values, multi-payload library results and automatic ordinary finalization remain separate work. The [consumed-copy qualification](../tests/libraries/consumed-words/README.md) records the three occupancy patterns, repeated arguments, native sentinels and independent wrong-code controls.
 
-<a id="vc-013"></a>
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed
@@ -1209,7 +1210,41 @@ compilers. It is finite connector evidence, not a native-refinement theorem or
 an efficiency guarantee.
 
 
+<a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
+
+<a id="s-export-001"></a>
+**S-EXPORT-001 - Named callable modules.** `emit-core-export --export-name NAME`
+selects the public Core entry emitted for the selected Surface function. `NAME`
+MUST match `[A-Za-z_][A-Za-z_0-9]*` and MUST NOT name a public procedure in the
+supplied Core provider. Invalid names, provider collisions and use of this option
+with another command reject without writing the requested output or source map.
+Omitting the option preserves the existing `surface_export` source and map
+bytes. An explicit name changes neither the Surface declaration nor its public
+API fingerprint, argument order, result layout, guards or trap behavior.
+
+In explicitly named shared emission, every generated non-entry helper MUST be
+private to its emitted Core module. Generated helper names MUST avoid the chosen
+public name and public provider procedures. A public name such as `surface_fn_1`
+is valid; its helper receives a different name. Independently emitted modules
+can therefore share private helper spellings. Core's ordinary import checker
+still rejects duplicate public entries and outside access to private helpers.
+The default unnamed emission retains its existing helper visibility.
+
+```sh
+./surface/vive emit-core-export surface/tests/named-exports/left.vive \
+  --entry left --export-name left_entry --calls shared --output /tmp/left.vive
+./surface/vive emit-core-export surface/tests/named-exports/right.vive \
+  --entry right --export-name right_entry --calls shared --output /tmp/right.vive
+```
+
+An ordinary Core client may import both files and call their named entries.
+`nativeC export FILE NAME C_SYMBOL` still performs the selected host admission;
+the emitted Core name and C wrapper symbol are separate choices. No runtime
+loader, inferred name, foreign grant or richer host ABI is introduced. Existing
+provider prototype restrictions, including reserved `surface_export`, remain.
+The [independent composition corpus](../tests/named-exports/README.md) covers
+both lowering strategies, their mixed combinations and unchanged defaults.
 
 A specifically granted Core foreign leaf can transfer a whole word buffer on its successful exit and preserve entry custody on refusal. Surface scalar-0 has no direct source rule for these provider imports. Its public exports keep the existing word ABI. [Core foreign-leaf rules](../../core/spec/SPEC.md#vc-013)
 

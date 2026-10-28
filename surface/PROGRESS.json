@@ -213,8 +213,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.44",
-    "contract_revision": 43,
+    "edition": "0.1-draft.45",
+    "contract_revision": 44,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -293,16 +293,15 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "named-export-publication-and-paired-handoff",
-    "summary": "Named export checkpoint 4cbe835b is public and independently peer-replayed; D45/C44 awaits Core-owned D44. Cross-layer S1 operation model passes frozen intermediate histories and policy mutations.",
+    "summary": "D45/C44 named-export pair is being qualified on integrated public Core D44. Independent peer replay and S1 operation-model evidence are retained separately.",
     "paths": [
       "surface/compiler",
       "surface/tests/named-exports",
       "docs/spec/results/surface-named-exports.json"
     ],
     "next": [
-      "Retain peer named-export report separately",
-      "Integrate Core D44/C43 and update both references to D45/C44",
-      "Review anchored operation and split-result Surface/Core obligations with Core owners",
+      "Qualify and publish D45/C44 with Core-boundary peer review",
+      "Review anchored operation and split-result Surface/Core obligations",
       "Continue S3 task/token accounting; no minimum gate has passed"
     ],
     "owner": "Shahzad/Codex",
@@ -1239,7 +1238,7 @@
     "core_tools": "fff8046925b4346d7742c93469e77dede5f6c083",
     "compatibility_source": "d3291898",
     "evidence": "docs/spec/results/surface-named-exports.json",
-    "paired_update": "D45/C44 reserved after Core-owned D44/C43; not yet published",
+    "paired_update": "D45/C44 on public D44/C43; reviewed Core38c543ed and inventory preserved; draft validation in progress",
     "peer_replay": "Jeff/Technical Director reports exact public 4cbe835b passed independent frozen application oracle; separate summary and 44 raw helper rows retained",
     "reconciled_source": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880",
     "reconciled_core_tools": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880",
