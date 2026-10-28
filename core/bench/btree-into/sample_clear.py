@@ -1,5 +1,6 @@
-"""Time two or four collection arms on one Linux CPU and sample its SMT sibling."""
+"""Time two to four collection arms on one Linux CPU and sample its SMT sibling."""
 from collections import deque
+from itertools import permutations
 import json
 import math
 import os
@@ -35,9 +36,12 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
     sibling, = online - {cpu}
     os.sched_setaffinity(0, {cpu})
     width = len(arms)
-    sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
-    orders = [tuple(arms[(i+s) % width] for i in sequence)
-              for _ in range(8 // width) for s in range(width)]
+    if width == 3:
+        orders = list(permutations(arms))
+    else:
+        sequence = (0, 1) if width == 2 else (0, 1, 3, 2)
+        orders = [tuple(arms[(i+s) % width] for i in sequence)
+                  for _ in range(8 // width) for s in range(width)]
     schedule = [(case, block, order) for case in cases for block, order in enumerate(orders)]
     random.Random(seed).shuffle(schedule)
     (out/f'{name}-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
