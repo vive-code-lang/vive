@@ -1,9 +1,8 @@
+import Vive.Values.OwnerCapacity.Plan
 import Vive.Values.OwnerReturns
 
 namespace Vive.Values.OwnerCapacity
-open Reference
-
-abbrev Facts := List Nat
+open Reference Transfer
 
 /-- A readable owner in this slot holds at least the tracked word count. -/
 def Holds (cap slot : Nat) (s : Slots) := ∀ n h, readArg s (.reg cap) = .ok n →
@@ -17,8 +16,6 @@ theorem Holds.extent (holds : Holds cap i s) (read : readArg s (.reg cap) = .ok 
   | some h => exact holds n h read seen
 
 def Valid (cap : Nat) (slots : Facts) (s : Slots) := ∀ i ∈ slots, Holds cap i s
-
-def join (a b : Facts) : Facts := a.filter b.contains
 
 private theorem join_right (valid : Valid cap b s) : Valid cap (join a b) s := by
   intro i member
@@ -34,41 +31,6 @@ private theorem read_eq (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s 
 
 private theorem header_eq (same : t[i]? = s[i]?) : OwnerHeaders.header t i = OwnerHeaders.header s i := by
   simp [OwnerHeaders.header,liveAt,same]
-
-private def measured (cap : Nat) : Arg → Bool
-  | .reg i => i == cap
-  | .lit _ => false
-
-private def alloc (cap d : Nat) (amount : Arg) (ok : Bool) (fs : Facts) : Facts :=
-  if d == cap then [] else
-    let rest := fs.filter (· != d)
-    if ok && measured cap amount then d :: rest else rest
-
-private def move (cap a b : Nat) (fs : Facts) : Facts :=
-  if a == cap || b == cap then [] else
-    let rest := fs.filter fun i => i != a && i != b
-    if fs.contains a then b :: rest else rest
-
-private def unaffected (p : Checked) (name : String) (args : List Nat) (i : Nat) :=
-  !args.contains i || (p.procs.find? (·.decl.name == name)).any fun callee =>
-    args.zipIdx.all fun (a,j) => a != i || OwnerHeaders.fixed callee j
-
-private def returning (p : Checked) (cap : Nat) (name : String) (args fs : List Nat) : Facts :=
-  if args.contains cap then [] else fs.filter (unaffected p name args)
-
-private def ordinary (cap : Nat) (ok : Bool) (op : Op) (fs : Facts) : Facts :=
-  match Range.writtenSlots ok op, OwnerHeaders.written ok op with
-  | some words,some headers => if words.contains cap then [] else fs.filter fun i => !headers.contains i
-  | _,_ => []
-
-def apply (p : Checked) (cap : Nat) (ok : Bool) (fs : Facts) (op : Op) : Facts :=
-  match op with
-  | .alloc d amount => alloc cap d amount ok fs
-  | .move a b => move cap a b fs
-  | .len d src => if d == cap && src != cap then [src] else ordinary cap ok op fs
-  | .call name _ args [] => returning p cap name args fs
-  | .call _ _ _ (_ :: _) => []
-  | _ => ordinary cap ok op fs
 
 private theorem ordinary_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .ok out) :
     Valid cap (ordinary cap out.ok op fs) out.slots := by
@@ -236,19 +198,6 @@ private theorem on_step (h : History p policy proc start pc s) : Optimize.Visit 
   | op _ atPC raw prior => exact .next prior (.op atPC raw)
   | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
   | call _ atPC prepared found body _ prior _ => exact .next prior (return_step atPC prepared found body _)
-
-def edges (p : Checked) (proc : CheckedProc) (cap pc : Nat) (fs : Facts) : List (Nat × Facts) :=
-  (proc.code[pc]?).elim [] fun i => i.mapEdges fs fun ok op => apply p cap ok fs op
-
-def solve (p : Checked) (proc : CheckedProc) (cap : Nat) :=
-  Optimize.forward proc.code.size [] join (edges p proc cap)
-
-structure Certificate (p : Checked) (proc : CheckedProc) (cap : Nat) where
-  table : Array (Option Facts)
-  closed : solve p proc cap = some table
-
-def Certificate.admits (c : Certificate p proc cap) (pc i : Nat) :=
-  (c.table[pc]?).join.any fun fs => fs.contains i
 
 theorem Certificate.reference_bound (c : Certificate p proc cap)
     (trace : History p policy proc start pc s) (hit : c.admits pc i = true) : Holds cap i s := by
