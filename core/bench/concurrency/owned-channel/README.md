@@ -1,6 +1,6 @@
 # Owned channels on the typed Core target
 
-The ordinary Values checker now checks a structured pair of named procedures. A library supplies the capacity-one queue. A second library describes the permitted sequence of messages. The same `nativeC export` command generates each client and its two worker bodies. The caller supplies the trusted queue implementation and links pthreads. [Channel library](../../../std/owned_channel.vive) · [Session library](../../../std/buffer_session.vive) · [Native provider](../../../runtime/owned_channel.c)
+The ordinary Values checker now checks a structured pair of named procedures. A library supplies the capacity-one queue. A second library describes the permitted sequence of messages and their element layouts. The same `nativeC export` command generates each client and its two worker bodies. The caller supplies the trusted queue implementation and links pthreads. [Channel library](../../../std/owned_channel.vive) · [Session library](../../../std/buffer_session.vive) · [Native provider](../../../runtime/owned_channel.c)
 
 ```vive
 parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted
@@ -48,4 +48,4 @@ python3 "$P/footprint.py" /tmp/vive-channel/size --cohort /tmp/vive-channel/nati
 python3 "$P/projection.py" /tmp/vive-channel/projection --footprint /tmp/vive-channel/size --cohort /tmp/vive-channel/native --clang "$CLANG"
 ```
 
-These measurements use a finite one-way session of word buffers. The generic channel now transfers buffers of mobile elements, including mandatory resources. Separate clients move real pipes, Unix sockets and Rust-backed cursors. A thread-affine or borrowed payload is rejected. The original `System` profile still runs its historical programs. [Generic transfer and native witnesses](../mobile-buffer/README.md)
+The table above records the original word-session compiler experiment. The current implementation has a separate [word-size comparison and mixed-layout client](../typed-wire/README.md). The generic channel now transfers buffers of mobile elements, including mandatory resources. Separate clients move real pipes, Unix sockets and Rust-backed cursors. A thread-affine or borrowed payload is rejected. The original `System` profile still runs its historical programs. [Generic transfer and native witnesses](../mobile-buffer/README.md)

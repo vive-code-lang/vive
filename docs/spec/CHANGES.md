@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.55 - contract revision 54
+
+An ordinary typed storage procedure can dispatch two named workers with disjoint whole-slot captures and receive both exit states. Four continuations cover the workers’ ordinary success and refusal combinations. A fifth retains the original inputs if dispatch cannot start. The checker follows nested calls, rejects nonmobile captures and requires concurrent providers to declare their contract. Native dispatch protects each worker through join and custody restoration. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Runnable example](../../core/spec/examples/storage-parallel.vive)
+
+The source libraries define a capacity-one channel and phase-indexed sessions. `SessionNext<Tag,Element,Tail>` can select a different element layout at each phase. Successful transfer moves the whole buffer once. A refused send returns the original phase and payload. The mixed-layout client sends a word header followed by a record owning a Rust cursor, handles a full queue and closes live resources on peer closure. The underlying queue provider has an explicit serialization and descriptor-transfer contract. [Session rule](../../core/spec/SPEC.md#vc-011) · [Core observations](results/core-joined-workers.json)
+
+Shahzad’s frontend can target these Core forms. The Surface reference preserves its existing private-operation and synchronous resource rules. The joined-worker notation and both source libraries are additions in this edition. [Surface boundary](../../surface/spec/SPEC.md#vc-008)
+
 ## 0.1-draft.54 - contract revision 53
 
 Surface [S-OWNER-009](../../surface/spec/SPEC.md#s-owner-009) adds one private
@@ -1128,3 +1136,5 @@ Interface review at `e077e69809b063122cb1594d9fe5fbb00f4b9859`: Reviewed the own
 Interface review at `aa6021b9c99acabad89a5cb732ed0d0f6b22077e`: Reviewed the direct slice checker, windows, host export exclusions and local C packaging on the published address-width and modular-fill compiler. The incoming Surface private-instance projection preserves borrowed-position exclusions.
 
 Interface review at `9d34bbe4d2cc7e374c549c639e34e00d26806089`: Reviewed checked buffer contraction, resident-loan exclusion, the two ordinary exits, native and owning-host allocator behavior, and the vector adapter. Earlier rules retain their separately recorded evidence.
+
+Interface review at `b728584090b75bf14b57a75e95706a3f4c767c56`: Reviewed typed storage worker admission, disjoint captures, generic mobility and transfer ABI, protected pthread dispatch, and the ordinary channel and heterogeneous session library on the public declaration and call-access refactors.

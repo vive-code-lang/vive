@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
+  "reviewed_commit": "b728584090b75bf14b57a75e95706a3f4c767c56",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -938,7 +938,46 @@
     },
     {
       "path": "core/std/vector_transfer.vive"
+    },
+    {
+      "path": "core/Vive/Values/Check/CallAccess.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/SlotDeclarations.lean"
+    },
+    {
+      "path": "core/Vive/Values/Parallel.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Workers.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RecordFields.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/RecordFieldsProof.lean"
+    },
+    {
+      "path": "core/runtime/owned_channel.c"
+    },
+    {
+      "path": "core/std/owned_channel.vive"
+    },
+    {
+      "path": "core/std/buffer_session.vive"
+    },
+    {
+      "path": "core/bench/concurrency/owned-channel/Queue.lean"
+    },
+    {
+      "path": "core/bench/concurrency/owned-channel/Custody.lean"
+    },
+    {
+      "path": "core/bench/concurrency/owned-channel/Reference.lean"
     }
   ],
-  "review_reason": "Reviewed checked buffer contraction, resident-loan exclusion, the two ordinary exits, native and owning-host allocator behavior, and the vector adapter. Earlier rules retain their separately recorded evidence."
+  "review_reason": "Reviewed typed storage worker admission, disjoint captures, generic mobility and transfer ABI, protected pthread dispatch, and the ordinary channel and heterogeneous session library on the public declaration and call-access refactors."
 }

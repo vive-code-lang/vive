@@ -1,0 +1,10 @@
+import ../../std/buffer_session.vive
+
+record Header
+record Packet field:word
+type Wire = SessionNext<Header,word,SessionEnd>
+
+proc bad in tx:SessionSender<Wire> msg:SessionMessage<Header,Packet> wait:word next?:SessionSender<SessionEnd> ok wait next err =
+  call session_send<Header,word,SessionEnd> tx msg wait next ?
+  return ok
+end

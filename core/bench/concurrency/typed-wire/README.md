@@ -8,6 +8,8 @@ The six source mutations cover the wrong send or receive layout, an advanced sen
 
 The Lean state relates the sender and receiver phase lists to the single resident slot. It erases the ghost packet tag before taking the same capacity-one provider step. Successful receiving exposes exactly the receiver's current phase and admitted histories preserve that alignment. The model assumes the source method's payload premise at send and serialization of the capacity-one provider. The emitted C uses the existing untagged descriptor. [Queue and protocol proofs](../owned-channel/Queue.lean) · [Source program](client.vive)
 
+The separate word-only client was compiled with this edition’s implementation at `b7285840`. Its typed and phase-erased Clang 18 `-O3` objects and stripped executables are byte-identical. Object text occupies 829 bytes and linked text occupies 1,792 bytes. At `-Oz`, typed object and executable text are each 26 bytes larger than their erased controls. The stripped file size is 14,632 bytes in all four builds. The comparison exercises the same word workload, provider, linker and resource checks. It measures code size, not throughput or the mixed-layout program’s size. [All size rows](word-footprint.tsv) · [Reproducer](../owned-channel/footprint.py)
+
 From `core/`:
 
 ```sh

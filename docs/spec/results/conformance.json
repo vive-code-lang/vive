@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.53",
-  "contract_revision": 52,
+  "edition": "0.1-draft.55",
+  "contract_revision": 54,
   "passed": true,
-  "git_base": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
-  "reviewed_core_revision": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
+  "git_base": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "reviewed_core_revision": "b728584090b75bf14b57a75e95706a3f4c767c56",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -110,7 +110,12 @@
     "core/bench/typed-slice-loans/lexical/wrong_root.vive",
     "core/bench/typed-slice-loans/lexical/parked_fault.vive",
     "core/spec/examples/storage-buffer-contraction.vive",
-    "core/bench/buffer-shrink/held.vive"
+    "core/bench/buffer-shrink/held.vive",
+    "core/spec/examples/storage-parallel.vive",
+    "core/spec/examples/storage-parallel-overlap.vive",
+    "core/spec/examples/storage-affine-transfer.vive",
+    "core/bench/concurrency/typed-wire/client.vive",
+    "core/spec/examples/storage-protocol-payload.vive"
   ],
   "fixtures": [
     {
@@ -742,6 +747,36 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-parallel",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-parallel-overlap",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-affine-transfer",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-session-mixed",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-session-payload",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -779,7 +814,8 @@
     "compact-unread-slice",
     "sqrt-zero",
     "storage-lexical-split",
-    "storage-buffer-contraction"
+    "storage-buffer-contraction",
+    "storage-parallel"
   ],
   "native_rust_host_inputs": [
     "0",

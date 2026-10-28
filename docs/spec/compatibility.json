@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.54",
+  "edition": "0.1-draft.55",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 53,
-  "core_reviewed_commit": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
+  "contract_revision": 54,
+  "core_reviewed_commit": "b728584090b75bf14b57a75e95706a3f4c767c56",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -60,7 +60,7 @@
       "id": "VC-004",
       "title": "Custody survives every path",
       "surface_status": "bounded-synchronous-and-view-dependent-owners",
-      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal.",
+      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload.",
       "connector_status": "bounded-owners-and-private-typed-units",
       "profiles": [
         "system",
@@ -93,7 +93,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "private-incoming-view-duty-and-operation-continuations",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate.",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
         "system",
@@ -137,7 +137,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage.",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts.",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -152,46 +152,52 @@
       "id": "VC-008",
       "title": "Scopes own child work",
       "surface_status": "specified-candidate",
-      "core_status": "binary fork/join implemented; general observation collections pending",
+      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with disjoint whole mobile captures, four ordinary continuation states and an unchanged launch-refusal state. General observation collections remain open.",
       "connector_status": "pending",
       "profiles": [
         "system",
+        "storage",
         "models"
       ],
       "surface": "surface/spec/SPEC.md#vc-008",
-      "core": "core/spec/SPEC.md#vc-008"
+      "core": "core/spec/SPEC.md#vc-008",
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
     },
     {
       "id": "VC-009",
       "title": "Cancellation is a protocol",
       "surface_status": "specified-candidate",
-      "core_status": "transaction and named I/O/reactor models; adapters remain scoped",
+      "core_status": "Transaction and named I/O/reactor models, plus native typed storage dispatch that defers pthread cancellation until workers join and ownership is restored. General device cancellation remains scoped to its model or provider contract.",
       "connector_status": "pending",
       "profiles": [
         "system",
+        "storage",
         "models"
       ],
       "surface": "surface/spec/SPEC.md#vc-009",
-      "core": "core/spec/SPEC.md#vc-009"
+      "core": "core/spec/SPEC.md#vc-009",
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
     },
     {
       "id": "VC-010",
       "title": "Protocol safety and progress are distinct",
       "surface_status": "specified-candidate",
-      "core_status": "linked resources plus separate bounded network-progress API",
+      "core_status": "Linked System resources, the bounded network-progress API and ordinary storage channel libraries. Capacity-one source endpoints transport a whole mobile buffer with exact custody on success or refusal. Liveness depends on peers and the provider.",
       "connector_status": "pending",
       "profiles": [
         "system",
+        "storage",
         "models"
       ],
       "surface": "surface/spec/SPEC.md#vc-010",
-      "core": "core/spec/SPEC.md#vc-010"
+      "core": "core/spec/SPEC.md#vc-010",
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
     },
     {
       "id": "VC-011",
       "title": "Libraries declare the protocol once",
       "surface_status": "specified-candidate",
-      "core_status": "unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending",
+      "core_status": "Unique explicit frame layouts and nominal phases. In ordinary typed storage a source library declares a phase tag, exact element type and tail for each endpoint. Successful use advances the endpoint, refusal preserves its phase, and ordinary finish requires the end phase.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -214,13 +220,14 @@
       "operation_body_source_receiver": "surface/tests/operations/composition/public_check.py",
       "operation_body_runtime_receiver": "surface/tests/operations/split/control.py",
       "operation_body_source_evidence": "docs/spec/results/surface-operation-body-source.json",
-      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json"
+      "operation_body_runtime_evidence": "docs/spec/results/surface-operation-body-runtime.json",
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
     },
     {
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "bounded-value-and-opaque-resource-modules",
-      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions.",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants.",
       "connector_status": "closed-values-and-opaque-resource-modules",
       "profiles": [
         "system",
@@ -252,7 +259,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -300,7 +307,7 @@
       "id": "VC-015",
       "title": "Surface must justify its translation",
       "surface_status": "scalar-0-subset",
-      "core_status": "common graph admission and model theorems; profile trust limits",
+      "core_status": "common graph admission and model theorems; profile trust limits. The per-step phase-erasure and receive-phase alignment theorems assume admitted payloads and a serialized capacity-one queue.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -333,7 +340,7 @@
       "id": "VC-017",
       "title": "Runtime roots are explicit",
       "surface_status": "specified-candidate",
-      "core_status": "profile-specific native/runtime/target and interpreter limits",
+      "core_status": "profile-specific native/runtime/target and interpreter limits. Typed storage launches two joined pthread workers on the supported native path. Queue serialization, wakeup and correct foreign disposal are provider obligations.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -538,8 +545,8 @@
     {
       "id": "storage",
       "entry": "Vive.Values / import storage",
-      "status": "implemented-separate-slice",
-      "excludes": "common concurrent-resource mixing and general mutable/escaping references; nominal host grants and owning exports require separate nativeOwn admission"
+      "status": "implemented",
+      "excludes": "historical System capabilities, general escaping or worker-borrowed captures and opaque worker captures. Joined scopes are outside owning-host nativeOwn admission."
     },
     {
       "id": "rust-host",
@@ -1919,6 +1926,70 @@
         "VC-004",
         "VC-005",
         "VC-007"
+      ]
+    },
+    {
+      "id": "storage-parallel",
+      "path": "core/spec/examples/storage-parallel.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 20,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "storage-parallel-overlap",
+      "path": "core/spec/examples/storage-parallel-overlap.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "parallel workers require disjoint actual slots",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ]
+    },
+    {
+      "id": "storage-affine-transfer",
+      "path": "core/spec/examples/storage-affine-transfer.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "requires mobile type argument",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-010"
+      ]
+    },
+    {
+      "id": "storage-session-mixed",
+      "path": "core/bench/concurrency/typed-wire/client.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-008",
+        "VC-010",
+        "VC-011",
+        "VC-013"
+      ]
+    },
+    {
+      "id": "storage-session-payload",
+      "path": "core/spec/examples/storage-protocol-payload.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected SessionMessage<Header,word>, found SessionMessage<Header,Packet>",
+      "contracts": [
+        "VC-007",
+        "VC-011"
       ]
     }
   ],
