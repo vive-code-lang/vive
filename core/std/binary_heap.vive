@@ -1,4 +1,4 @@
-import owned_vector.vive
+import vector_into_iter.vive
 
 # Every initialized cell belongs to the heap. Read loans compare residents
 # without vacating them; each swap transfers both complete owned values.
@@ -86,6 +86,80 @@ proc heap_clear<T> in heap:BinaryHeap<T> ok = err =
 done:
   pack heap cells
   return ok
+end
+
+# A drain owns the entire heap until the caller recovers its empty storage.
+# The full vector range already has the heap's arbitrary iteration order.
+resource HeapDrain<T> inner:VectorDrain<T>
+
+proc heap_drain<T> in heap:BinaryHeap<T> drain?:HeapDrain<T> ok drain err heap
+  locals cells:Vector<T> inner:VectorDrain<T> zero:word count:word
+  unpack heap cells
+  buffer.len count cells
+  set zero 0
+  call vector_drain<T> cells zero count inner else refused
+  pack drain inner
+  return ok
+refused:
+  pack heap cells
+  return err
+end
+
+proc heap_drain_len<T> in drain:ref<HeapDrain<T>> count?:word ok = count err =
+  locals inner:ref<VectorDrain<T>>
+  ref.field inner drain inner
+  call vector_drain_len<T> inner count else refused
+  drop inner
+  return ok
+refused:
+  drop inner
+  return err
+end
+
+proc heap_drain_next<T> in drain:HeapDrain<T> item?:T ok = item err =
+  locals inner:VectorDrain<T>
+  unpack drain inner
+  call vector_drain_next<T> inner item else empty
+  pack drain inner
+  return ok
+empty:
+  pack drain inner
+  return err
+end
+
+proc heap_drain_next_back<T> in drain:HeapDrain<T> item?:T ok = item err =
+  locals inner:VectorDrain<T>
+  unpack drain inner
+  call vector_drain_next_back<T> inner item else empty
+  pack drain inner
+  return ok
+empty:
+  pack drain inner
+  return err
+end
+
+# Mandatory resources may be transferred out individually. Finishing early
+# returns the still-live drain, including every remaining element.
+proc heap_drain_finish_empty<T> in drain:HeapDrain<T> heap?:BinaryHeap<T> ok heap err drain
+  locals inner:VectorDrain<T> cells:Vector<T>
+  unpack drain inner
+  call vector_drain_finish_empty<T> inner cells else retained
+  pack heap cells
+  return ok
+retained:
+  pack drain inner
+  return err
+end
+
+proc heap_drain_close<T> in drain:HeapDrain<T> heap?:BinaryHeap<T> ok heap err drain
+  locals inner:VectorDrain<T> cells:Vector<T>
+  unpack drain inner
+  call vector_drain_close<T> inner cells else retained
+  pack heap cells
+  return ok
+retained:
+  pack drain inner
+  return err
 end
 
 private proc heap_sift_up<T:ord> in cells:buffer<T> pos:word ok = err =
