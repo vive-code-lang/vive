@@ -1,0 +1,8 @@
+import storage
+
+# The high and low words reconstruct the unsigned 128-bit product.
+proc product in a:word b:word hi?:word lo?:word ok = hi lo err =
+  mulhi hi a b
+  mul lo a b
+  return ok
+end

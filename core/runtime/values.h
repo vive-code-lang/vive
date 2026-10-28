@@ -27,6 +27,22 @@
 #endif
 #endif
 
+typedef struct { uint64_t hi, lo; } vv_product_words;
+
+static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
+#if defined(__SIZEOF_INT128__)
+    const __uint128_t full = (__uint128_t)a * b;
+    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+#else
+    const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
+    const uint64_t ah = a >> 32, bh = b >> 32;
+    const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
+    const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
+    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+                              (carry << 32) | (uint32_t)ll};
+#endif
+}
+
 static inline uint64_t vv_clz64(uint64_t word) {
     if (!word) return 64;
 #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))

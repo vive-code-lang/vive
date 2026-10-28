@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.48 / contract 47.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.49 / contract 48.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -155,6 +155,8 @@ The prelude supplies `Unit` (one value, `()`), `Bool` (`true`/`false`), `Text` (
 
 <a id="vc-001"></a>
 ### VC-001 - Meaning and representation
+
+Core typed-storage libraries can return both words of an unsigned 64-bit product. Surface multiplication continues to check its intermediate result in the declared bounded domain. [Core word arithmetic](../../core/spec/SPEC.md#vc-001)
 
 A value has a meaning, a contract restricting legal values, and a physical representation. Surface MUST keep these distinct. `domain Name = lo..hi;` declares a nominal bounded integer domain with inclusive bounds. Its bounds are compile-time integers and MUST satisfy `lo <= hi`. This declaration does not select a machine width, wire format, signed transport or allocator.
 
@@ -1439,7 +1441,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. | scalar-0-only |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | copyable-outcome-word-boundary |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-explicit-word-instances | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy | bounded-synchronous-module-owners |

@@ -23,6 +23,7 @@ import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LiteralBranches
+import Vive.Values.Optimize.WordProducts
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
@@ -81,6 +82,7 @@ private def signedName (namePrefix : String) (width : WordWidth) := namePrefix +
 
 private def binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+  | .mulHi => s!"vv_word_product({x}, {y}).hi"
   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
@@ -189,6 +191,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    if let some pair := WordProducts.followedBy? e.proc f i x y yes then
+      return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
+        r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
     if let .mul := f then
       if e.signedProducts.admits pc x y then
         let wide := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
