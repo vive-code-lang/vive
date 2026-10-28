@@ -124,9 +124,32 @@ end
         _, error = run('different-root', [CORE/'.lake/build/bin/vive', 'check', client], 1)
         assert 'belongs to a different view' in error
         report['boundary_rejections'].append('different-root')
+
+        # Retention is not read-only access. Binding a Surface literal creates
+        # a private local that the provider may write on either ordinary exit.
+        directory = out/'word-writeback'; directory.mkdir()
+        original = provider.read_text()
+        start = original.index('proc target_first in ')
+        end = original.index('\nend', start)
+        body = original[start:end]
+        assert body.count('  pack late p') == 1 and body.count('  return err') == 1
+        body = body.replace('  pack late p', '  set value 9\n  pack late p')
+        body = body.replace('  return err', '  set value 9\n  return err')
+        writeback = directory/'protocol.vive'
+        writeback.write_text(original[:start]+body+original[end:])
+        run('writeback-provider', [CORE/'.lake/build/bin/vive', 'check', writeback])
+        output = directory/'surface.vive'
+        run('writeback-surface', [ROOT/'surface/vive', 'emit-core-unit', source,
+            '--entry', 'finish', '--core-library', writeback, '--core-query', 'compiled',
+            '--lake', lake, '--output', output])
+        run('writeback-core', [CORE/'.lake/build/bin/vive', 'check', output])
+        literal = directory/'literal.vive'; literal.write_text((HERE/'direct-literal.vive').read_text())
+        _, error = run('literal-to-written-word', [CORE/'.lake/build/bin/vive', 'check', literal], 1)
+        assert 'requires a verified read-only scalar parameter' in error
+        report['boundary_rejections'].append('literal-to-written-word')
         report.update(status='passed', limits='Source admission and private boundaries only; runtime evidence is separate.')
         save()
-        print('PASS: 5 source positives, 16 refusals, 4 generated Core units and 7 boundary refusals')
+        print('PASS: 5 source positives, 16 refusals, 4 generated Core units, retained-word writeback and 8 boundary refusals')
     except Exception as error:
         report.update(status='failed', error=repr(error)); save()
         raise

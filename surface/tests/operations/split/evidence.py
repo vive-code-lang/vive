@@ -106,10 +106,12 @@ def validate_forwarding(run):
             name = case['id']+suffix; expected.add(name); receipt = receipts[name]
             assert receipt['exit_code'] == 2
             assert json.loads(receipt['stderr'])['diagnostic']['code'] == case['diagnostic']
-    for name in ('forwarder-positive', 'exact-root-positive'):
+    for name in ('forwarder-positive', 'exact-root-positive', 'writeback-provider',
+                 'writeback-surface', 'writeback-core'):
         expected.add(name); passed(receipts[name])
     boundary = ['private-api', 'private-emit-core', 'private-emit-core-export',
-                'private-emit-core-export-shared', 'raw-host-export', 'private-core-client', 'different-root']
+                'private-emit-core-export-shared', 'raw-host-export', 'private-core-client', 'different-root',
+                'literal-to-written-word']
     assert run['boundary_rejections'] == boundary
     for name in boundary:
         expected.add(name); receipt = receipts[name]
@@ -121,5 +123,7 @@ def validate_forwarding(run):
             if name == 'raw-host-export': assert 'slice' in receipt['stderr'] or 'word' in receipt['stderr']
             elif name == 'private-core-client':
                 assert "procedure 'surface_finish' is private to its module" in receipt['stderr']
+            elif name == 'literal-to-written-word':
+                assert 'requires a verified read-only scalar parameter' in receipt['stderr']
             else: assert 'belongs to a different view' in receipt['stderr']
     assert set(receipts) == expected
