@@ -20,6 +20,13 @@ class PublicBodyEvidence(unittest.TestCase):
         validate_source(self.source); validate(self.runtime,body_surface=True)
         self.assertEqual(self.source['source_revision'],self.runtime['source_revision'])
         with self.assertRaises(AssertionError): validate(self.runtime,body_probe=True,continuation=True)
+        replay=json.loads((ROOT/'docs/spec/results/surface-operation-body-reconciled.json').read_text())
+        self.assertEqual(replay['format'],'operation-body-identical-receipts')
+        self.assertEqual(replay['base_record'],'surface-operation-body-runtime.json')
+        self.assertRegex(replay['source_and_tools'],r'^[0-9a-f]{40}$')
+        expanded=deepcopy(self.runtime)
+        expanded.update(source_revision=replay['source_and_tools'],core_tools_built_from=replay['source_and_tools'])
+        validate(expanded,body_surface=True)
 
     def test_consistently_wrong_context_is_not_an_acceptable_oracle(self):
         for mutation in ('lost-duty','wrong-anchor','hidden-body'):

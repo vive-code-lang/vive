@@ -62,7 +62,11 @@ Core's `ba366b9b` receipt-caller theorems are linked as separate conditional
 checked-library behavior evidence in [the broad research note](../docs/research/operation-source-boundary.md).
 They do not convert custody metadata into an intent proof, authenticate external
 events or establish native device quiescence. Incoming hash-observer changes
-through `f636e48b` are preserved; no local Core implementation was changed.
+through `f636e48b` and owned-record forwarding `b43b81c5` are preserved. A fresh
+receiver at matching source/tools `18860859` repeats all 6/48 and 18/18 cases with
+identical receipts; `docs/spec/results/surface-operation-body-reconciled.json`
+retains that run losslessly. All 441 unit tests and static specs pass again.
+No local Core implementation was changed.
 
 The [source screen](authoring/operations/README.md) retains 43/94 tokens for one
 continuation fragment (about 2.19×), but only 3.6% savings with the provider.

@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "format": "operation-body-identical-receipts",
+  "base_record": "surface-operation-body-runtime.json",
+  "source_and_tools": "188608591cd3ccf203da2617c8151f7fde268119",
+  "note": "Lossless representation of the separately executed public-body receiver after incoming owned-record forwarding. Replacing source_revision and core_tools_built_from in base_record reconstructs the entire actual report exactly. Every command, query, contract, map and observation is unchanged; this does not relabel an unexecuted run."
+}
