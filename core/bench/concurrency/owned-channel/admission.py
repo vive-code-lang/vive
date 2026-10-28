@@ -59,13 +59,13 @@ def main():
     session = (HERE / 'session.vive').read_text().replace('../../../std/buffer_session.vive',
                 os.path.relpath(CORE / 'std/buffer_session.vive', args.work))
     check('source-session', session)
-    check('wrong-protocol-phase', session.replace('session_send<Header,Tail> tx h', 'session_send<Body,Tail> tx h'), 'expected')
+    check('wrong-protocol-phase', session.replace('session_send<Header,word,Tail> tx h', 'session_send<Body,word,Tail> tx h'), 'expected')
     check('early-terminal', session.replace('session_abort_sender<Wire> tx else abort_first',
                                             'session_finish_sender tx else abort_first'), 'expected')
     check('stale-session-endpoint', session.replace('session_abort_sender<Tail> mid else abort_second',
                                                    'session_abort_sender<Wire> tx else abort_second'), 'not definitely live')
-    check('wrong-message', session + ('\nproc wrong in tx:SessionSender<Wire> m:SessionMessage<Body> w:word next?:SessionSender<Tail> ok w next err =\n'
-          '  call session_send<Header,Tail> tx m w next ?\n  return ok\nend\n'), 'expected')
+    check('wrong-message', session + ('\nproc wrong in tx:SessionSender<Wire> m:SessionMessage<Body,word> w:word next?:SessionSender<Tail> ok w next err =\n'
+          '  call session_send<Header,word,Tail> tx m w next ?\n  return ok\nend\n'), 'expected')
     print(sum(not row[2] for row in history), 'positive,', sum(row[2] for row in history), 'rejected at intended sites')
 
 

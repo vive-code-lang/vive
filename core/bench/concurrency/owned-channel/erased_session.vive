@@ -1,33 +1,33 @@
 # Matched measurement control. These aliases deliberately forget the protocol phase and tag.
 import ../../../std/owned_channel.vive
 record SessionEnd
-record SessionNext<Tag,Tail>
+record SessionNext<Tag,Element,Tail>
 type SessionSender<P> = BufferSender<word>
 type SessionReceiver<P> = BufferReceiver<word>
-type SessionMessage<Tag> = buffer<word>
+type SessionMessage<Tag,Element> = buffer<word>
 
 proc session_open<P> in tx?:SessionSender<P> rx?:SessionReceiver<P> ok tx rx err -
   call buffer_channel<word> tx rx ?
   return ok
 end
 
-proc session_message<Tag> in data:buffer<word> message?:SessionMessage<Tag> ok message err data
+proc session_message<Tag,Element> in data:buffer<word> message?:SessionMessage<Tag,Element> ok message err data
   move data message
   return ok
 end
 
-proc session_payload<Tag> in message:SessionMessage<Tag> data?:buffer<word> ok data err message
+proc session_payload<Tag,Element> in message:SessionMessage<Tag,Element> data?:buffer<word> ok data err message
   move message data
   return ok
 end
 
-proc session_send<Tag,Tail> in tx:SessionSender<SessionNext<Tag,Tail>> message:SessionMessage<Tag> wait:word next?:SessionSender<Tail> ok wait next err =
+proc session_send<Tag,Element,Tail> in tx:SessionSender<SessionNext<Tag,Element,Tail>> message:SessionMessage<Tag,Element> wait:word next?:SessionSender<Tail> ok wait next err =
   call buffer_send<word> tx message wait ?
   move tx next
   return ok
 end
 
-proc session_receive<Tag,Tail> in rx:SessionReceiver<SessionNext<Tag,Tail>> wait:word next?:SessionReceiver<Tail> message?:SessionMessage<Tag> ok wait next message err =
+proc session_receive<Tag,Element,Tail> in rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word next?:SessionReceiver<Tail> message?:SessionMessage<Tag,Element> ok wait next message err =
   call buffer_receive<word> rx message wait ?
   move rx next
   return ok

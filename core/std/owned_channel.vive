@@ -61,3 +61,61 @@ refused:
   pack rx id
   return err
 end
+
+# A peer can advance past a message only by transferring the element type
+# named at its current step. The one-slot provider never inspects an element.
+record WireEnd
+record WireStep<Tag,Element,Tail>
+mobile resource WireSender<P> id:word
+mobile resource WireReceiver<P> id:word
+
+proc wire_open<P> in tx?:WireSender<P> rx?:WireReceiver<P> ok tx rx err -
+  locals id:word other:word
+  call channel_new_raw id ?
+  set other id
+  pack tx id
+  pack rx other
+  return ok
+end
+
+proc wire_send<Tag,Element,Tail> in tx:WireSender<WireStep<Tag,Element,Tail>> data:buffer<Element> wait:word next?:WireSender<Tail> ok wait next err =
+  locals id:word
+  unpack tx id
+  call channel_send_raw<Element> id data wait else refused
+  pack next id
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+proc wire_receive<Tag,Element,Tail> in rx:WireReceiver<WireStep<Tag,Element,Tail>> wait:word next?:WireReceiver<Tail> data?:buffer<Element> ok wait next data err =
+  locals id:word
+  unpack rx id
+  call channel_receive_raw<Element> id data wait else refused
+  pack next id
+  return ok
+refused:
+  pack rx id
+  return err
+end
+
+proc wire_abort_sender<P> in tx:WireSender<P> ok - err tx
+  locals id:word
+  unpack tx id
+  call channel_end_send_raw id else refused
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+proc wire_abort_receiver<P> in rx:WireReceiver<P> ok - err rx
+  locals id:word
+  unpack rx id
+  call channel_end_receive_raw id else refused
+  return ok
+refused:
+  pack rx id
+  return err
+end
