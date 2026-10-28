@@ -83,11 +83,10 @@ end'''),
   drop visit
   return ok
 end'''),
-        'private-bound': ('private to its module', '''proc bad in visit:ref<VectorRetainVisit<word>> n?:word ok = n err =
-  locals r:ref<word>
-  ref.field r visit left
-  ref.word n r
-  drop r
+        'private-bound': ('private to its module', '''proc bad in visit:ref<VectorRetainVisit<word>> ok = err =
+  locals state:ref<VectorRetainPosition<word>>
+  ref.field state visit state
+  drop state
   return ok
 end''')}
     for name, (reason, source) in fixtures.items():

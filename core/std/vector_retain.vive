@@ -2,17 +2,19 @@ import owned_vector.vive
 import compaction.vive
 
 # The scan owns the backing. Only the selected interval can supply a visit.
-private resource VectorRetain<T> cursor:compact<T> left:word
-private resource VectorRetainVisit<T> cursor:compact<T> left:word
+resource VectorRetainPosition<T> cursor:compact<T> left:word
+private record VectorRetain<T> state:VectorRetainPosition<T>
+private record VectorRetainVisit<T> state:VectorRetainPosition<T>
 
 proc vector_extract_if<T> in vec:Vector<T> first:word end:word scan?:VectorRetain<T> ok first end scan err vec first end
-  locals cursor:compact<T> n:word left:word
+  locals state:VectorRetainPosition<T> cursor:compact<T> n:word left:word
   buffer.len n vec
   le first end else invalid
   le end n else invalid
   sub left end first
   compact.open cursor vec first else invalid
-  pack scan cursor left
+  pack state cursor left
+  pack scan state
   return ok
 invalid:
   return err
@@ -28,56 +30,67 @@ end
 
 # Read the next original slot before the caller decides whether to move it.
 proc vector_retain_probe<T> in scan:ref<VectorRetain<T>> item?:ref<T>@scan ok = item err =
-  locals bound:ref<word> left:word cursor:ref<compact<T>> first:slice<T>
-  ref.field bound scan left
+  locals state:ref<VectorRetainPosition<T>> bound:ref<word> left:word cursor:ref<compact<T>> first:slice<T>
+  ref.field state scan state
+  ref.field bound state left
   ref.word left bound
   drop bound
   eq left 0 -> exhausted open
 open:
-  ref.field cursor scan cursor
+  ref.field cursor state cursor
   slice.open first cursor 0 1 else empty
   slice.get item first 0 else release
   drop first
   drop cursor
+  drop state
   return ok
 release:
   drop first
 empty:
   drop cursor
 exhausted:
+  drop state
   return err
 end
 
 # The visit holds the vacancy while the caller exclusively owns the element.
 proc vector_retain_visit<T> in scan:VectorRetain<T> visit?:VectorRetainVisit<T> item?:T ok visit item err scan
-  locals cursor:compact<T> left:word
-  unpack scan cursor left
+  locals state:VectorRetainPosition<T> cursor:compact<T> left:word
+  unpack scan state
+  unpack state cursor left
   eq left 0 -> empty take
 take:
   compact.next cursor item else empty
   sub left left 1
-  pack visit cursor left
+  pack state cursor left
+  pack visit state
   return ok
 empty:
-  pack scan cursor left
+  pack state cursor left
+  pack scan state
   return err
 end
 
 proc vector_retain_refill<T> in visit:VectorRetainVisit<T> item:T scan?:VectorRetain<T> ok scan err visit item
-  locals cursor:compact<T> left:word
-  unpack visit cursor left
+  locals state:VectorRetainPosition<T> cursor:compact<T> left:word
+  unpack visit state
+  unpack state cursor left
   compact.keep cursor item else refused
-  pack scan cursor left
+  pack state cursor left
+  pack scan state
   return ok
 refused:
-  pack visit cursor left
+  pack state cursor left
+  pack visit state
   return err
 end
 
 proc vector_retain_omit<T> in visit:VectorRetainVisit<T> scan?:VectorRetain<T> ok scan err scan
-  locals cursor:compact<T> left:word
-  unpack visit cursor left
-  pack scan cursor left
+  locals state:VectorRetainPosition<T> cursor:compact<T> left:word
+  unpack visit state
+  unpack state cursor left
+  pack state cursor left
+  pack scan state
   return ok
 end
 
@@ -104,8 +117,9 @@ end
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
 proc vector_retain_finish<T> in scan:VectorRetain<T> vec?:Vector<T> ok vec err vec
-  locals cursor:compact<T> left:word
-  unpack scan cursor left
+  locals state:VectorRetainPosition<T> cursor:compact<T> left:word
+  unpack scan state
+  unpack state cursor left
   call compact_finish<T> cursor vec -> done done
 done:
   return ok
