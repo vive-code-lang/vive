@@ -44,7 +44,7 @@ def build(out, here, kinds):
                 rust=run(rust, "--version", "--verbose").stdout.strip(), cflags=cflags, rustflags=rflags)
 
 
-def check(out, here, kinds, modes, model, name):
+def check(out, here, kinds, modes, model, name, storage_counts=None):
     native = refs = allocations = 0
     with (out / f"{name}-allocations.tsv").open("w") as f:
         table = csv.writer(f, delimiter="\t", lineterminator="\n")
@@ -67,8 +67,9 @@ def check(out, here, kinds, modes, model, name):
                     counts = list(map(int, result.stderr.split()))
                     payloads = created if kinds[kind] else 0
                     assert int(result.stdout.split()[0]) == expected
-                    assert sum(counts[:3]) == counts[3] == payloads + 1 and counts[4:] == [0, payloads], (
-                        kind, n, mode, arm, counts, payloads)
+                    backings, resizes = storage_counts(n, mode) if storage_counts else (1, 0)
+                    assert sum(counts[:3]) == counts[3] == payloads + backings
+                    assert counts[4:] == [resizes, payloads], (kind, n, mode, arm, counts)
                     table.writerow((kind, n, mode, arm, *counts, payloads, expected))
                     allocations += 1
     print(f"{native} native/stock lifecycles, {refs} Reference, {allocations} allocation histories", flush=True)
@@ -93,7 +94,7 @@ def write_ratios(out, name):
                             *(f"{q:.5f}" for q in quartiles)))
 
 
-def compare(here, kinds, modes, model, name, seed, description):
+def compare(here, kinds, modes, model, name, seed, description, *, storage_counts=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cpu", type=int)
@@ -102,7 +103,7 @@ def compare(here, kinds, modes, model, name, seed, description):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     environment = build(out, here, kinds)
-    check(out, here, kinds, modes, model, name)
+    check(out, here, kinds, modes, model, name, storage_counts)
     (out / "environment.json").write_text(json.dumps(environment, indent=2) + "\n")
     if args.cpu is not None:
         measure(out, args.cpu, list(product(kinds, SIZES, modes, LAYOUTS)),

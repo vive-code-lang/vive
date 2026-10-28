@@ -1,0 +1,210 @@
+import ../../std/vector_transfer.vive
+
+# Return the initial lengths and capacities for a whole public lifecycle.
+private proc shape in n:word mode:word a?:word b?:word ca?:word cb?:word ok = a b ca cb err =
+  locals quarter:word
+  set a n
+  set b 0
+  set ca n
+  set cb 0
+  le mode 2 -> paired other
+paired:
+  shr a n 1
+  sub b n a
+  set cb b
+  eq mode 2 else done
+  set ca a
+  jump done
+other:
+  eq mode 6 -> grow reserve
+grow:
+  set ca 0
+  jump done
+reserve:
+  lt mode 7 else before_reserve
+  jump done
+before_reserve:
+  shr quarter n 2
+  sub a n quarter
+  set ca a
+done:
+  return ok
+end
+
+private proc operate<T> in v:Vector<T> donor:Vector<T> n:word mode:word ok = err =
+  locals at:word left:word room:word zero:word
+  eq mode 0 -> done cases
+cases:
+  le mode 2 -> append split_or_reserve
+append:
+  call vector_append<T> v donor -> done refused
+split_or_reserve:
+  le mode 5 -> split other
+split:
+  shr at n 1
+  eq mode 4 -> whole pick_end
+whole:
+  set at 0
+  jump empty
+pick_end:
+  eq mode 5 -> end empty
+end:
+  set at n
+empty:
+  call vector_release_empty<T> donor else refused
+  call vector_split_off<T> v at donor -> done restore
+restore:
+  set zero 0
+init:
+  call vector_init<T> donor zero -> refused init
+other:
+  eq mode 6 -> done capacity
+capacity:
+  buffer.len left v
+  sub room n left
+  eq mode 7 -> amortized exact
+amortized:
+  call vector_reserve<T> v room -> done refused
+exact:
+  call vector_reserve_exact<T> v room -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc fill_word in v:Vector<word> first:word end:word ok = err =
+  locals i:word tag:word item:word
+  set i first
+next:
+  lt i end else done
+  mul tag i 2654435761
+  add tag tag 97
+  set item tag
+  call vector_push<word> v item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc empty_word in v:Vector<word> h:word ok h err h
+  locals size:word item:word tag:word
+  call vector_len<word> v size else pop
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<word> v item else release
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+release:
+  call vector_release_empty<word> v -> done release
+done:
+  return ok
+end
+
+proc transfer_word in n:word mode:word result?:word ok = result err =
+  locals v:Vector<word> donor:Vector<word> a:word b:word ca:word cb:word end:word h:word first:word
+  call shape n mode a b ca cb else refused
+  call vector_init<word> v ca else refused
+  call vector_init<word> donor cb else cleanup_v
+  set first 0
+  call fill_word v first a else cleanup
+  add end a b
+  call fill_word donor a end else cleanup
+  call operate<word> v donor n mode else cleanup
+  lt mode 7 -> observe refill
+refill:
+  call fill_word v a n else cleanup
+observe:
+  set h 7
+  call empty_word donor h -> receiver receiver
+receiver:
+  call empty_word v h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call vector_drop<word> donor -> cleanup_v cleanup_v
+cleanup_v:
+  call vector_drop<word> v -> refused refused
+refused:
+  return err
+end
+
+private proc fill_owner in v:Vector<owner> first:word end:word ok = err =
+  locals i:word tag:word item:owner tail:word
+  set i first
+next:
+  lt i end else done
+  mul tag i 2654435761
+  add tag tag 97
+  xor tail tag 90
+  owner.from item tag tail else refused
+  call vector_push<owner> v item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc empty_owner in v:Vector<owner> h:word ok h err h
+  locals size:word item:owner tag:word
+  call vector_len<owner> v size else pop
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<owner> v item else release
+  owner.load tag item 0 else held
+  mul h h 33
+  add h h tag
+  drop item
+  jump pop
+held:
+  drop item
+  jump pop
+release:
+  call vector_release_empty<owner> v -> done release
+done:
+  return ok
+end
+
+proc transfer_owner in n:word mode:word result?:word ok = result err =
+  locals v:Vector<owner> donor:Vector<owner> a:word b:word ca:word cb:word end:word h:word first:word
+  call shape n mode a b ca cb else refused
+  call vector_init<owner> v ca else refused
+  call vector_init<owner> donor cb else cleanup_v
+  set first 0
+  call fill_owner v first a else cleanup
+  add end a b
+  call fill_owner donor a end else cleanup
+  call operate<owner> v donor n mode else cleanup
+  lt mode 7 -> observe refill
+refill:
+  call fill_owner v a n else cleanup
+observe:
+  set h 7
+  call empty_owner donor h -> receiver receiver
+receiver:
+  call empty_owner v h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call vector_drop<owner> donor -> cleanup_v cleanup_v
+cleanup_v:
+  call vector_drop<owner> v -> refused refused
+refused:
+  return err
+end
