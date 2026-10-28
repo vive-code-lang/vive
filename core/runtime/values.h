@@ -298,6 +298,26 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     buf->len = buf->cap = 0;
 }
 
+/* The live prefix owns every element. The floor never enlarges the buffer. */
+static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
+    if (floor >= buf->cap) return buf->cap;
+    return floor > buf->len ? (size_t)floor : buf->len;
+}
+
+static inline bool vv_buffer_shrink_to(vv_buffer *buf, uint64_t floor, size_t stride) {
+    size_t target = vv_buffer_shrink_target(buf, floor);
+    if (target == buf->cap) return true;
+    if (!target) {
+        vv_buffer_free(buf);
+        return true;
+    }
+    void *data = vv_allocation_result(VV_REALLOC(buf->data, target * stride));
+    if (!data) return false;
+    buf->data = data;
+    buf->cap = target;
+    return true;
+}
+
 typedef struct vv_slots {
     void *data;
     unsigned char *used;
