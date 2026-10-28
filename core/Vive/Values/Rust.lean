@@ -193,13 +193,20 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
        fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
   let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
   let windows := ReadWindows.select proc observed
-  let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers windows result i ins
-  let labelled ← blocks RustControl.edge
-  let body ← match RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst) with
-    | .ok body => pure body
-    | .error _ => do
+  let blocks plans edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers plans result i ins
+  let structured plans : Result (Option String) := do
+    let labelled ← blocks plans RustControl.edge
+    return (RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst)).toOption
+  let mut direct ← structured windows
+  -- A fast window can introduce a jump into the middle of a source loop.
+  -- Keep a structured scalar function when that jump would require dispatch.
+  if direct.isNone && windows.any Option.isSome then
+    direct ← structured (Array.replicate proc.code.size none)
+  let body ← match direct with
+    | some body => pure body
+    | none => do
       -- An irreducible graph can have an entry into the middle of a loop.
-      let states ← blocks fun _ dst => s!"pc = {dst}; continue;"
+      let states ← blocks windows fun _ dst => s!"pc = {dst}; continue;"
       let arms := states.zipIdx.map fun ((code,_),i) => s!"{i} => " ++ "{ " ++ code ++ " }"
       pure ("let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
         ",\n_ => unreachable!(),\n} }")
