@@ -59,14 +59,20 @@ theorem call_has_step (body : Body worker.code.toList) (oneLocal : worker.decl.l
     (cells : Array Value) (front back : List Value) (incoming : Value) (before : Memory)
     (cap fuel : Nat) (first count index size : UInt64) (extent : size.toNat = cells.size)
     (fits : first.toNat + count.toNat ≤ size.toNat) :
-    ∃ t, Step p policy worker ⟨cells, front ++ incoming :: back, before⟩ t := by
+    ∃ changed displaced scratch,
+      exec p policy (fuel+4) (frame worker (arguments cap cells first count index incoming)) [] before =
+        .ok (.returned (decide (index < count)) (registers cap changed first count index displaced scratch), before) ∧
+      Step p policy worker ⟨cells, front ++ incoming :: back, before⟩
+        ⟨changed, front ++ displaced :: back, before⟩ := by
   by_cases inside : index < count
   · have run := accepted p policy worker body oneLocal [] before cap cells first count index size incoming extent fits inside fuel
     dsimp only [afterReturn] at run
-    exact ⟨_, .observed cells _ front back incoming _ before _ cap fuel first count index size true _ extent fits run⟩
+    exact ⟨_, _, _, by simpa [inside] using run,
+      .observed cells _ front back incoming _ before _ cap fuel first count index size true _ extent fits run⟩
   · have run := refused p policy worker body oneLocal [] before cap cells first count index incoming inside (fuel+2)
     dsimp only [afterReturn] at run
-    exact ⟨_, .observed cells _ front back incoming _ before _ cap fuel first count index size false _ extent fits run⟩
+    exact ⟨_, _, _, by simpa [inside] using run,
+      .observed cells _ front back incoming _ before _ cap fuel first count index size false _ extent fits run⟩
 
 /-- On an admitted child extent, an ordinary return preserves the exact multiset
     of caller-held values, backing length and allocator state, even on refusal. -/
