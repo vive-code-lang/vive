@@ -1,0 +1,16 @@
+# Collection methods
+
+The table maps 134 stable inherent methods in Rust 1.88 to the public Vive library at `b69b669d`. Each row links the exact Rust declaration and gives the file and line of every named Vive operation. This inventory covers the five families below. Vec, VecDeque and BTreeSet have separate inventories. Trait methods, allocator-specific unstable methods, iterator-adapter methods and primitive-slice algorithms are outside this count. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+
+| Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LinkedList | 9 | 5 | 2 | 2 | 0 | 18 |
+| BinaryHeap | 9 | 1 | 2 | 11 | 0 | 23 |
+| BTreeMap | 7 | 11 | 6 | 6 | 0 | 30 |
+| HashMap | 2 | 9 | 6 | 15 | 1 | 33 |
+| HashSet | 3 | 13 | 1 | 13 | 0 | 30 |
+| Total | 30 | 39 | 17 | 47 | 1 | 134 |
+
+A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. Hash maps and sets allocate initial storage even for a zero-capacity request. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from the missing safe multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
+
+For example, two nonempty Rust linked lists can append by relinking their nodes. Vive's arena-backed list moves the smaller sequence and can refuse a reserve. In a hash map, `map_insert` keeps the resident pair on a duplicate. A caller that needs Rust's displaced value uses the occupied entry, closes it with the new value and keeps the old one. Hash-set algebra returns both inputs on close. Its iterators have exclusive custody even while the caller only reads them. [List implementation](../linked_list.vive) · [Hash map](../owned_hash_map.vive) · [Hash set](../owned_hash_set.vive)

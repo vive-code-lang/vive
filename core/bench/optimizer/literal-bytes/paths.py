@@ -1,6 +1,7 @@
 """Exercise private returns, windowed calls and real parsers against the Core machine."""
 import argparse
 import binascii
+from itertools import chain
 from pathlib import Path
 import struct
 import subprocess
@@ -70,20 +71,21 @@ def main():
     sources=dict.fromkeys(('projected_header','observe_word','write_first','recover_length','never_fits'),HERE/'paths.vive')
     sources.update(wav_stream_start=ports/'wav_stream.vive',png_file_header=ports/'png_file.vive',md5_init=core/'std/md5.vive')
     with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp); units=[]; rows=cases(); inputs=[]
+        work=Path(tmp); units=[]; rows=cases()
         for name,source in sources.items():
             unit=work/(name+'.c'); units.append(unit)
             with unit.open('w') as f:
                 subprocess.run([core/'.lake/build/bin/nativeC','export',source,name,'vive_'+name],stdout=f,check=True)
-        for source in dict.fromkeys(sources.values()):
-            cases_file=work/(source.stem+'.cases')
+        inputs={source:work/(source.stem+'.cases') for source in sources.values()}
+        for source,cases_file in inputs.items():
             entries=[row for k,s in sources.items() if s==source for row in rows[k]]
-            cases_file.write_text('\n'.join(entries)+'\n'); inputs.append(cases_file)
-            if not args.native_only:
-                subprocess.run(['lake','env','lean','--run',HERE/'reference.lean',source,cases_file],cwd=core,check=True)
+            cases_file.write_text('\n'.join(entries)+'\n')
+        if not args.native_only:
+            subprocess.run(['lake','env','lean','--run',HERE/'reference.lean',*chain.from_iterable(inputs.items())],
+                           cwd=core,check=True)
         exe=work/'native'
         flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie'] if args.sanitize else []
         subprocess.run([args.cc,'-std=c11','-O3',*flags,'-I',core/'runtime',HERE/'paths.c',*units,'-o',exe],check=True)
-        subprocess.run([exe,*inputs],check=True)
+        subprocess.run([exe,*inputs.values()],check=True)
 
 if __name__=='__main__': main()
