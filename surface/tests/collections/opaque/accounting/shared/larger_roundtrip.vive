@@ -1,0 +1,31 @@
+module larger_roundtrip;
+import bag as b;
+
+pub sum Answer { Got(b.Item), OpenDenied, PushDenied, EmptyBag, CloseDenied }
+
+roundtrip(edit owner:b.Numbers, item:b.Item) -> Answer {
+    match b.push(owner,item) {
+        Err(_) => { return PushDenied(); }
+        Ok(_) => {
+            match b.pop(owner) {
+                Ok(value) => { return Got(value); }
+                Err(_) => { return EmptyBag(); }
+            }
+        }
+    }
+}
+
+pub larger(first:b.Item, second:b.Item) -> Answer {
+    chosen:b.Item := first;
+    if first < second { chosen = second; }
+    match b.acquire(1) {
+        Err(_) => { return OpenDenied(); }
+        Ok(owner) => {
+            observed := roundtrip(owner,chosen);
+            match b.release(owner) {
+                Ok(_) => { return observed; }
+                Err(_) => { return CloseDenied(); }
+            }
+        }
+    }
+}

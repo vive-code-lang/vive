@@ -1,0 +1,44 @@
+module application;
+import bag as v;
+pub domain Total = 0..1071;
+domain Small = 0..3;
+pub sum Report {
+    Complete(Total,v.Item,v.Count), OpenRefused,
+    PushRefused(Total,v.Item,v.Count), ReleaseRefused(Total,v.Item,v.Count)
+}
+
+pub run(count:v.Count, seed:v.Item, capacity:v.Count, guard:Bool) -> Report {
+    match v.acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            pushed:v.Count := 0;
+            while pushed < count {
+                match v.push(numbers,seed + v.Item(pushed)) {
+                    Ok(_) => { pushed = pushed + 1; }
+                    Err(_) => { break; }
+                }
+            }
+            if guard { checked := Small(seed); }
+            total:Total := 0;
+            first:v.Item := 0;
+            drained:v.Count := 0;
+            while true {
+                match v.pop(numbers) {
+                    Ok(value) => {
+                        if drained == 0 { first = value; }
+                        total = total + Total(value);
+                        drained = drained + 1;
+                    }
+                    Err(_) => { break; }
+                }
+            }
+            match v.release(numbers) {
+                Ok(_) => {
+                    if pushed < count { return PushRefused(total,first,drained); }
+                    return Complete(total,first,drained);
+                }
+                Err(_) => { return ReleaseRefused(total,first,drained); }
+            }
+        }
+    }
+}
