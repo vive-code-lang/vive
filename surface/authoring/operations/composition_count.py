@@ -19,16 +19,18 @@ def main():
         raise SystemExit('source accounting requires assertions')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--continuation', action='store_true', help='count the separately qualified direct-continuation form')
     args = parser.parse_args()
     assert tiktoken.__version__ == '0.12.0'
     results = ROOT/'docs/spec/results'
-    body = read(results/'surface-operation-body-probe.json')
+    body = read(results/('surface-operation-continuation-probe.json' if args.continuation else 'surface-operation-body-probe.json'))
     core = read(results/'surface-operation-composition-compact.json')
-    validate(body, body_probe=True); validate(core, composition_compact=True)
+    validate(body, body_probe=True, continuation=args.continuation); validate(core, composition_compact=True)
     assert body['observations'] == core['observations'], 'finite receiver disagreement'
     pins = {'body_probe': body['source_revision'], 'core': core['source_revision']}
     prefix = 'surface/tests/operations/composition/'
-    clients = {'body_probe': prefix+'body-candidate.vive', 'core': prefix+'compact.vive'}
+    clients = {'body_probe': prefix+('continuation-candidate.vive' if args.continuation else 'body-candidate.vive'),
+               'core': prefix+'compact.vive'}
     adapters = {'body_probe': prefix+'forward.vive.inc', 'core': prefix+'compact-forward.vive.inc'}
     shared = {'provider': 'core/bench/resource/owned-read/protocol.vive',
               'driver': prefix+'driver.vive.inc',
@@ -54,6 +56,7 @@ def main():
                   for key in ('client', 'including_provider', 'including_receiver_sources')}
         counts[codec] = dict(sides=sides, shared_inventory=inventory, body_over_core=ratios)
     report = dict(status='counted-after-matched-experimental-receivers',
+        source_form='continuation' if args.continuation else 'explicit',
         accounting_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_revisions=pins, client_paths=clients, adapter_paths=adapters, shared_paths=shared,
         tiktoken=tiktoken.__version__, counts=counts, minimum_gate_established=False,
