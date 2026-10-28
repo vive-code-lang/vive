@@ -67,7 +67,7 @@ def interface():
         return json.loads(sp.check_output([BIN/"declarations",CORE/"std"/module]))
     windows=query("slice_windows.vive")
     nominal=next(r for r in windows["nominals"] if r["name"]=="SliceWindows")
-    assert nominal["anchor"]==nominal["anchorView"]=={"kind":"slice',"element":{"kind":"parameter","name":"T"}}
+    assert nominal["anchor"]==nominal["anchorView"]=={"kind":"slice","element":{"kind":"parameter","name":"T"}}
     assert not nominal["fields"] and not nominal["constructible"]
     step=next(p for p in windows["procedures"] if p["name"]=="slice_windows_next_back")
     data,position,view=step["formals"]
