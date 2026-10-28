@@ -9,7 +9,7 @@ Two DefraDB studies compared scanned queries with indexed controls using the sam
 From `core/`, run
 
 ```sh
-lake build nativeC
+lake build nativeC Vive.Values.CopyBytes.Fields
 lake env lean bench/byte-order/WordOrder.lean
 lake env lean --run bench/byte-order/Reference.lean
 lake exe nativeC export ../ports/defradb/unique_index/compare.vive byte_compare vive_byte_compare
