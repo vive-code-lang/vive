@@ -1,4 +1,5 @@
 import Vive.RustControl
+import Vive.Values.KeyLower
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 
@@ -79,12 +80,26 @@ private def tuple (xs : List String) : String := match xs with
   | [x] => x
   | _ => "(" ++ String.intercalate ", " xs ++ ")"
 
-private def block (edge : Nat → Nat → String) (p : CheckedProc) (outs : List (Slot × Nat)) (pc : Nat) :
+private abbrev Workers := List (Proc × String)
+
+/-- An ordinary return restores the callee's formals on either edge, in actual argument order. -/
+private def call (workers : Workers) (name : String) (args : List Nat) : Result String := do
+  let some (decl,symbol) := workers.find? (fun (d,_) => d.name == name)
+    | throw s!"missing borrowed Rust worker '{name}'"
+  let inputs := (decl.args.zip args).filterMap fun (s,i) => if s.live then some s!"v{i}" else none
+  let returned := args.zipIdx.map fun (_,j) => s!"r{j}"
+  let invoke := "let " ++ tuple ("ok" :: returned) ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " inputs ++ ");"
+  let writes := (args.zip returned).map fun (i,r) => s!"v{i} = {r};"
+  return String.intercalate " " (invoke :: writes)
+
+private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
+    (result : Bool → String) (pc : Nat) :
     Instr → Result (String × List Nat)
   | .jump dst => pure (edge pc dst,[dst])
-  | .ret ok => pure (if ok then "return Some(" ++ tuple (outs.map fun (_,i) => s!"v{i}") ++ ");"
-                     else "return None;",[])
+  | .ret ok => pure ("return " ++ result ok ++ ";",[])
   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
+  | .step (.call name _ args []) yes no => do
+    return ((← call workers name args) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
   | .step op yes no => do
     let scalar ← opCode edge op pc yes no
     let plan := match op with
@@ -94,21 +109,35 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (outs : List
     let (code,extra) := plan.elim (scalar,[]) fun scan => equalSpan edge scan scalar
     return (code,yes :: no :: extra)
 
-def emit (program : Checked) (name : String) : Result String := do
-  let some proc := program.findProc? name | throw s!"unknown value procedure '{name}'"
-  let decl := proc.decl
-  let outputs ← decl.hostEntryResults
+private def argumentTypes (decl : Proc) : Result (List String) := do
   unless decl.locals.all (·.ty == .word) do throw "borrowed Rust export needs word locals"
-  let formals ← decl.args.zipIdx.filterMapM fun (s,i) => do
-    let ty ← match s.ty with
-      | .word => pure "u64"
-      | .bytes => pure "&'call [u8]"
-      | .span => pure "&'call [u64]"
-      | _ => throw "borrowed Rust export takes words and shared word or byte views"
-    return if s.live then some s!"mut v{i}: {ty}" else none
+  decl.args.mapM fun s => match s.ty with
+    | .word => pure "u64"
+    | .bytes | .span => do
+      unless s.live do throw "borrowed Rust workers need live view inputs"
+      return if s.ty == .bytes then "&'call [u8]" else "&'call [u64]"
+    | _ => throw "borrowed Rust export takes words and shared word or byte views"
+
+private inductive Function where
+  | entry (outputs : List (Slot × Nat))
+  | worker (symbol : String)
+
+private def definition (workers : Workers) (fn : Function) (proc : CheckedProc) : Result String := do
+  let decl := proc.decl
+  if decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
+  let types ← argumentTypes decl
+  let formals := (decl.args.zip types).zipIdx.filterMap fun ((s,ty),i) =>
+    if s.live then some s!"mut v{i}: {ty}" else none
   let locals := decl.slots.zipIdx.filterMap fun (s,i) =>
     if i < decl.args.length && s.live then none else some s!"let mut v{i}: u64 = 0;"
-  let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc outputs i ins
+  let (name,ty,result) : String × String × (Bool → String) := match fn with
+    | .entry outputs =>
+      ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">",
+       fun ok => if ok then "Some(" ++ tuple (outputs.map fun (_,i) => s!"v{i}") ++ ")" else "None")
+    | .worker symbol =>
+      ("fn " ++ symbol, tuple ("bool" :: types),
+       fun ok => tuple (toString ok :: decl.args.zipIdx.map fun (_,i) => s!"v{i}"))
+  let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers result i ins
   let labelled ← blocks RustControl.edge
   let body ← match RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst) with
     | .ok body => pure body
@@ -118,11 +147,36 @@ def emit (program : Checked) (name : String) : Result String := do
       let arms := states.zipIdx.map fun ((code,_),i) => s!"{i} => " ++ "{ " ++ code ++ " }"
       pure ("let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
         ",\n_ => unreachable!(),\n} }")
-  let guard := (LoadRuns.entryMinimum? proc).toList.map fun m =>
+  -- At a public entry a refusal hides its words. A worker can publish earlier writes on that edge.
+  let minimum := match fn with | .entry _ => LoadRuns.entryMinimum? proc | .worker _ => none
+  let guard := minimum.toList.map fun m =>
     s!"if v{m.source}.len() <= {LoadRuns.maximum m.group.reads}usize" ++ " { return None; }"
-  return String.intercalate "\n" (["#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");",
-    "#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
-    "pub fn evaluate<'call>(" ++ String.intercalate ", " formals ++ ") -> Option<" ++
-      tuple (outputs.map fun _ => "u64") ++ "> {"] ++ locals ++ guard ++ [body,"}"])
+  return String.intercalate "\n" (["#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
+    name ++ "<'call>(" ++ String.intercalate ", " formals ++ ") -> " ++ ty ++ " {"] ++ locals ++ guard ++ [body,"}"])
+
+def emit (program : Checked) (name : String) : Result String := do
+  let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
+  let outputs ← root.decl.hostEntryResults
+  let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
+  unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
+    return header ++ "\n" ++ (← definition [] (.entry outputs) root)
+  let _ ← argumentTypes root.decl
+  let mut pending := (← lowerKeys program name).procs
+  let mut workers : Workers := []
+  let mut sections := #[header]
+  while !pending.isEmpty do
+    let (ready,rest) := pending.partition fun proc => proc.code.all fun
+      | .step (.call callee ..) .. => workers.any fun (decl,_) => decl.name == callee
+      | _ => true
+    if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
+    for proc in ready do
+      if proc.decl.name == name then
+        sections := sections.push (← definition workers (.entry outputs) proc)
+      else
+        let symbol := s!"vive_worker_{workers.length}"
+        sections := sections.push (← definition workers (.worker symbol) proc)
+        workers := (proc.decl,symbol) :: workers
+    pending := rest
+  return String.intercalate "\n" sections.toList
 
 end Vive.Values.Rust

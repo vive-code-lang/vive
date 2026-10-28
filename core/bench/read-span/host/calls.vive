@@ -1,0 +1,20 @@
+import storage
+
+private proc read_three in data:span seen:word ok = err =
+  span.load seen data 0 ?
+  span.load seen data 1 ?
+  span.load seen data 2 ?
+  return ok
+end
+
+proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
+  call read_three data seed -> full short
+full:
+  set status 1
+  jump done
+short:
+  set status 0
+done:
+  set seen seed
+  return ok
+end

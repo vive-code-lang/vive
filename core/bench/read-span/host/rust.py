@@ -8,7 +8,9 @@ CORE = HERE.parents[2]
 with TemporaryDirectory() as tmp:
     run = Path(tmp)
     sources = {"read_at": HERE / "entries.vive",
-               "recover": CORE / "bench/optimizer/entry-spans/frames.vive"}
+               "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
+               "partial_words": HERE / "calls.vive",
+               "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
             subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, entry],
@@ -16,6 +18,8 @@ with TemporaryDirectory() as tmp:
     main = run / "main.rs"
     main.write_text('''mod read_at;
 mod recover;
+mod partial_words;
+mod observe;
 fn main() {
     let data = [11, u64::MAX, 9, 81, 222];
     let words = &data[1..4];
@@ -26,6 +30,12 @@ fn main() {
     assert_eq!(recover::evaluate(&[]), Some(37));
     assert_eq!(recover::evaluate(&words[..2]), Some(u64::MAX));
     assert_eq!(recover::evaluate(words), Some(89));
+    for (size, expected) in [(0, (0, 37)), (1, (0, u64::MAX)), (2, (0, 9)), (3, (1, 81))] {
+        assert_eq!(partial_words::evaluate(&words[..size], 37), Some(expected));
+    }
+    let (left, right) = ([1, 0, 9, 0], [0, 3, 0, 2]);
+    assert_eq!(observe::evaluate(&left, &right[..2], 0, 2, 7), Some((0, 10, 2, 9)));
+    assert_eq!(observe::evaluate(&left, &right, 0, 2, 7), Some((1, 28, 4, 9)));
 }
 ''')
     subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)
