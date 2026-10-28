@@ -41,15 +41,15 @@ for c,line in zip(cases,raw,strict=True):
 (out/'full-width.json').write_text(json.dumps(references)+'\n')
 lib=os.path.relpath(core/'std/slice_range_transfer.vive',out)
 invalid={
-    'owning':("expected buffer<word>",'''resource Duty payload:owner
+    'owning':("needs a buffer of scalar elements",'''resource Duty payload:owner
 proc bad in vec:Vector<Duty> first:word stop:word dest:word ok = err =
-  buffer.copy_words_within vec first stop dest ?
+  buffer.copy_within vec first stop dest ?
   return ok
 end'''),
     'borrowed':('live read span or reference','''proc bad in vec:Vector<word> first:word stop:word dest:word ok = err =
   locals item:ref<word>
   buffer.borrow item vec first else fail
-  buffer.copy_words_within vec first stop dest else held
+  buffer.copy_within vec first stop dest else held
   drop item
   return ok
 held:
@@ -57,8 +57,8 @@ held:
 fail:
   return err
 end'''),
-    'readonly':("expected buffer<word>",'''proc bad in vec:ref<Vector<word>> first:word stop:word dest:word ok = err =
-  buffer.copy_words_within vec first stop dest ?
+    'readonly':("is not a buffer",'''proc bad in vec:ref<Vector<word>> first:word stop:word dest:word ok = err =
+  buffer.copy_within vec first stop dest ?
   return ok
 end'''),
 }

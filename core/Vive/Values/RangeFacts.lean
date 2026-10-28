@@ -80,7 +80,7 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
     observation. A call can replace each of its arguments on either return. -/
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .drop d => some [d]
-  | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+  | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
   | .pack dst fields | .unpack dst fields => some (dst :: fields)
   | .divmod q r .. => some (if ok then [q,r] else [])
@@ -91,7 +91,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}
   match op with
-  | .store .. => { base with sameLength := true }
+  | .store .. | .copyWithin .. => { base with sameLength := true }
   | .cmp fn a b => { base with compared := r.comparison fn a b ok }
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base

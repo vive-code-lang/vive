@@ -27,7 +27,7 @@ def footprint (i : Nat) : Op → Option Bool
   | .openSpan d s a b | .openSlice d s a b => some (d == i || s == i || argUses i a || argUses i b)
   | .exchange s a e => some (s == i || e == i || argUses i a)
   | .swap s a b => some (s == i || argUses i a || argUses i b)
-  | .copyWordsWithin s a b c => some (s == i || argUses i a || argUses i b || argUses i c)
+  | .copyWithin s a b c => some (s == i || argUses i a || argUses i b || argUses i c)
   | .releaseEmpty s => some (s == i)
   | .shas s a => some (s == i || argUses i a)
   | .sput s a e | .stake s a e => some (s == i || e == i || argUses i a)

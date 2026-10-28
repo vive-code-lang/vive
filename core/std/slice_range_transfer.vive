@@ -81,6 +81,6 @@ end
 
 # The exclusive word buffer is validated before the first store.
 proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
-  buffer.copy_words_within vec first end dst ?
+  buffer.copy_within vec first end dst ?
   return ok
 end
