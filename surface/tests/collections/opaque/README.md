@@ -3,7 +3,7 @@
 The development candidate lets a Surface module publish a resource and checked
 operations without exposing its representation or widening the native ABI.
 Its bounded native receiver is qualified; paired D46/C45 has Core boundary
-review and is being prepared for publication.
+review and is published at `21bb5ba2`.
 Read the [qualification contract](PROTOCOL.md) before extending it.
 
 The library declares the type and one explicit checked finalizer:
@@ -91,9 +91,22 @@ For the supplied peer runner, pass absolute host compiler paths; its Lake PATH
 prefix can otherwise select a bundled Clang. Read its documented toolchain and
 case-provenance limits before repeating the run.
 
-The reported three-client saving is 1,068 to 864 authored tokens, counting the
-shared library once; one client instead grows from 436 to 460. These are peer
-counts pending local recount, not a comparison with the strongest Core controls
-or a whole-agent cost result. Neither minimum 2x gate is met. Anchored operation
+The [local source recount](../../../../docs/spec/results/surface-opaque-resource-source.json)
+at `d0fd2f2f` charges this library and vector client **460 tokens**, versus 451
+for the qualified self-contained Surface program and **377/376** for the strongest
+handwritten Core control (cl100k/o200k). Complete closures are 2,130/2,132 versus
+Core's 2,047/2,048. This one-client result loses; the module is a reusable checked
+interface, not evidence of compression. See [the accounting boundary](ACCOUNTING.md).
+
+```sh
+.venv/bin/python surface/tests/collections/opaque/count.py --output /tmp/vive-resource-counts.json
+```
+
+The [recovered three-client comparison](accounting/README.md) is now locally
+qualified and recounted: 1,068 flat Surface tokens versus 864 with the 137-token
+shared bag, but 744/741 for direct Core. Repeated cold closure retrieval also
+loses. The independent packet retains its different, 166-token private-finalizer
+bag. These are source counts, not a whole-agent result. Neither minimum 2x gate
+is met. Anchored operation
 states, split owner results, asynchronous finalization and host-owned resource
 transport remain separate work.

@@ -1,5 +1,5 @@
 import Vive.Values.WordInputs
-import Vive.Values.OwnerReturns
+import Vive.Values.RangeHistory
 import Vive.Values.SlotUseReference
 
 namespace Vive.Values.ScalarInputs
@@ -170,7 +170,7 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
   have resolved : proc.decl.name = name := beq_iff_eq.mp named
   subst name
   rcases Bool.or_eq_true_iff.mp accepted with leaf | forwarded
-  · exact WordInputs.readOnly_reference_slot leaf path.toRaw
+  · exact WordInputs.readOnly_reference_slot leaf (Range.history_visit path)
   · let formals := forwardingPlan p (proc.decl.name,i)
     change (formals.contains (proc.decl.name,i) && formals.all (validates p formals)) = true at forwarded
     obtain ⟨member,closed⟩ := Bool.and_eq_true_iff.mp forwarded
@@ -184,7 +184,7 @@ theorem retainsFormal_slot (found : p.procs.find? (·.decl.name == name) = some 
     (retained : retainsFormal p proc i = true) (path : History p policy proc start pc s) :
     s[i]? = start[i]? := by
   rcases Bool.or_eq_true_iff.mp retained with localKept | forwarded
-  · exact WordInputs.reference_kept localKept path.toRaw
+  · exact WordInputs.reference_kept localKept (Range.history_visit path)
   · exact preserves_slot found (Bool.and_eq_true_iff.mp forwarded).2 path
 
 end Vive.Values.ScalarInputs

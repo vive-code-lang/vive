@@ -1,0 +1,29 @@
+import storage
+import ../../../../../../core/std/owned_vector.vive
+
+proc surface_export in first:word second:word tag?:word value?:word ok = tag value err =
+  locals vec:Vector<word> chosen:word cap:word
+  le first 63 ?
+  le second 63 ?
+  select.lt chosen first second second first
+  set cap 1
+  call vector_init<word> vec cap else unopened
+  call vector_push<word> vec chosen else unpushed
+  call vector_pop<word> vec value else empty
+  set tag 0
+  drop vec
+  return ok
+empty:
+  set tag 3
+  jump closed
+unpushed:
+  set tag 2
+closed:
+  drop vec
+  set value 0
+  return ok
+unopened:
+  set tag 1
+  set value 0
+  return ok
+end

@@ -1,0 +1,40 @@
+module probe;
+domain Count = 0..17;
+domain Item = 0..63;
+domain Done = 0..0;
+domain Refused = 0..0;
+domain Empty = 0..0;
+resource Numbers using release;
+acquire(cap:Count) -> Result[Numbers,Refused] = vector_init[word];
+push(edit numbers:Numbers, item:Item) -> Result[Done,Refused] = vector_push[word];
+pop(edit numbers:Numbers) -> Result[Item,Empty] = vector_pop[word];
+release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];
+sum Probe { Observed(Item), OpenRefused, PushRefused, PopRefused, ReleaseRefused }
+pub run(seed:Item, capacity:Count) -> Probe {
+    match acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            value:Item := 0;
+            pushed := false;
+            popped := false;
+            match push(numbers,seed) {
+                Err(_) => {}
+                Ok(_) => {
+                    pushed = true;
+                    match pop(numbers) {
+                        Err(_) => {}
+                        Ok(item) => { value = item; popped = true; }
+                    }
+                }
+            }
+            match release(numbers) {
+                Err(_) => { return ReleaseRefused(); }
+                Ok(_) => {
+                    if popped { return Observed(value); }
+                    if pushed { return PopRefused(); }
+                    return PushRefused();
+                }
+            }
+        }
+    }
+}

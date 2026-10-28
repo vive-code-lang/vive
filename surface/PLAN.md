@@ -548,7 +548,7 @@ Records, scopes or infallible-call summaries need independent contracts; an
 absent Core error payload is not a certificate that a call cannot refuse.
 
 
-### Explicit instances and named composition qualified; reusable resource interfaces next
+### Qualified resource interfaces and the next cost comparison
 
 The [bounded instance connector](tests/collections/direct/README.md) now removes
 the vector adapter and preserves the full frozen allocation/value corpus,
@@ -563,16 +563,31 @@ makes named shared helpers private. Four inline/shared mode pairs pass actual
 Core/Reference/native tests. Paired D45/C44 and independent peer replay are
 published at `3cab5ec8`; this is source composition, not a token win.
 
-The next bounded step is [reusable opaque resource modules](tests/collections/opaque/README.md).
-Qualify the corrected defining-module provider authority, public edit helpers,
-private finalizer trap paths and closed host ABI before D46/C45 publication.
-Reuse the original vector allocator corpus and independently authored client.
-Retain the successful private-constructor forgery from the first prototype as a
-regression witness. Do not infer ownership through the scalar signature path.
-Then recount complete shared libraries, each client and dependency closure;
-retain the single-client loss and compare against strong direct Core modules.
+The [reusable opaque resource modules](tests/collections/opaque/README.md) are
+qualified and published in D46/C45 at `21bb5ba2`: defining-module provider
+authority, public edit helpers, private finalizer trap paths and closed host ABI.
+The original vector allocator corpus and independently authored client pass;
+the first prototype's successful private-constructor forgery remains a regression
+witness. Owner signatures cannot be inferred through the scalar path.
+
+The qualified one-client recount loses: 460 authored Surface tokens versus
+377/376 for direct Core; complete closures are 2,130/2,132 versus 2,047/2,048.
+Next recover or explicitly reconstruct exact matched multi-client controls and
+qualify each changed input. Count the actual common library's public/private
+interface, every client and dependency closure; preserve the single-client loss.
+Use the strongest qualified direct Core programs with ordinary library reuse.
 Follow with multi-client generation/repair tasks that count API retrieval,
 diagnostics and all model turns. Source reuse alone does not pass S3.
+
+The [exact recovered comparison](tests/collections/opaque/accounting/README.md)
+now qualifies both forms and direct Core controls. Shared Surface costs 864
+tokens for three clients versus direct Core's 744/741; repeated cold closures
+also lose. The next active diagnostic is actual multi-client retrieval,
+generation and repair, with a fixed interface and bounded feedback. Preserve
+all failures, model usage and cold teaching costs; do not attribute reuse to
+agent savings before those observations exist. Core owns the next paired
+edition for its proposed borrowed map context; this accounting adds no language
+contract and does not admit Surface byte borrowing.
 
 Anchored/split-result operation lowering follows this boundary work. Keep
 physical anchor identity, target/ack phase distinctions and explicit pending

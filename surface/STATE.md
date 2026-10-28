@@ -22,7 +22,13 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint `3cab5ec8` completes paired D45/C44 with Core peer review
+Published checkpoint `21bb5ba2` completes paired D46/C45 with Core boundary review,
+327 passing Surface groups, 16 Chromium reader cases and 274 atlas pages / 48,089
+local links. The push broadcast is accepted; independent final public-source
+readback remains with Core. The next active slice is complete resource-module
+source accounting and then multi-client generation/repair costs.
+
+Earlier checkpoint `3cab5ec8` completes paired D45/C44 with Core peer review
 and the verified push broadcast. Named callable emission keeps its original
 `9204fcdb` and `06d9611c` cohorts, with the full receiver repeat at `a25425fb`.
 Collections additionally repeat at `af558cd9` after scalar capacity admission.
@@ -41,14 +47,27 @@ two failed harness attempts are retained at `ec0e9fbd`. Core accepts the origina
 D46 boundary wording. Renderer reconciliation at `17b49943`, using rebuilt
 Core tools `5a06bc78`, admits all 44 programs and reproduces their exact qualified
 C inputs; the provider query is unchanged. Native execution pins remain separate.
-Finish reader verification and publication, then continue complete source/closure
-and whole-agent cost work. The independent client packet is retained unchanged
+Reader verification and publication are complete. Continue source/closure and
+whole-agent cost work. The independent client packet is retained unchanged
 under `surface/tests/collections/opaque/peer/` and its local replay is complete.
 The old private-helper inference gap is repaired at `a4bfc72c`:
 inferred owner types must not bypass declared access or one-owner limits.
-D46/C45 is reserved for this bounded module contract; host transport, anchored
+D46/C45 records this bounded module contract; host transport, anchored
 operations and asynchronous finalizers remain excluded. Keep working after
 publication; the minimum source and whole-agent token gates remain open.
+
+The local count at `d0fd2f2f` records 460 tokens for the qualified modular vector
+program versus 451 for its self-contained Surface control and 377/376 for the
+strongest direct Core. Preserve this loss. The original seven peer multi-client
+files are now recovered and frozen unchanged at `fbd418e1`. Surface receiver
+`e498db48` passes 1,136 Reference / 4,544 native observations; direct Core
+`c8d216f1` passes 284 / 1,136 with the same tools. Counting `9890c896` records
+864 shared Surface tokens versus 744/741 direct Core for all three clients.
+Cold complete closures also lose. Read `tests/collections/opaque/accounting/README.md`.
+Publish this evidence checkpoint, then freeze a visible resource generation/repair
+pilot with fair primers, actual retrieval, failure-inclusive usage and independent
+acceptance. Do not silently treat these public tasks as held-out S3 acceptance.
+Core owns proposed D47 borrowed-map integration; no Surface borrowed view is added.
 
 The broader S1 operation corpus is frozen at `b18e297d`; its independent model
 at `5309173c` passes 13 histories, 93 intermediate checkpoints and ten policy
