@@ -1,0 +1,26 @@
+# An owned read with separate target and cancellation receipts
+
+The read owns a buffer and a finite request ID. When cancellation is in flight, the target and the acknowledgement can arrive in either order. A target receipt returns the buffer immediately. The request ID becomes reusable only after both receipts arrive. This experiment implements that policy as ordinary Vive procedures with private records, an affine permit and two typed exits. It changes no language rule. [Library](protocol.vive) · [Histories frozen before implementation](expectations.json)
+
+| Event | Buffer after the event | Request ID after the event |
+| --- | --- | --- |
+| Submission refuses | Remains with caller | Original ready token |
+| Ordinary target finishes | Returned to caller | Settled |
+| Cancel acknowledgement arrives first | Still in the operation | Waits for the target |
+| Target finishes first during cancellation | Returned to caller | Waits for the acknowledgement |
+| Last outstanding receipt arrives | Already returned or returned now | Settled, eligible for recycling |
+| Caller stops observing after an acknowledgement | Still in the operation | Transferred to the next observer |
+
+The probe moves one initialized word through eight histories on five generations, including the last two values of a 64-bit word. It also denies allocation before admission. On target-first success it overwrites the returned word with 77 before settling the late acknowledgement. Allocator hooks observe the original address, its final contents and release. The reference CLI projects each of four outputs. Each native entry returns the four outputs together. [Probe](harness.vive.inc) · [Physical allocation observer](host.c)
+
+The source checker rejects using the backing before its target returns, dropping an outstanding receipt, faulting with pending custody, settling twice, and swapping receipts between two different descriptors including two empty slices from the same buffer. External clients cannot construct a ready token or mint a target or acknowledgement. Five deliberately incorrect but well-typed implementations distinguish the library's own numerical and event policies. [Checker controls](exclusions.py) · [Policy counterexamples](countermodels.py)
+
+Lean obtains instruction witnesses from the actual checked library. In the reference machine, the generation guard preserves the permit and chooses the right exit for all pairs of words. Recycle advances or retires without changing memory for any generation, allocation policy or incoming descriptor. Five checked procedure interfaces agree with the reactor's receipt ordering. Separately, every routed reactor receipt that leaves work outstanding retains the slot and denies another admission. Only a target receipt releases the device grant in that model. These statements cover the two checked instruction sequences and the reactor model. There is no simulation theorem for the whole library. [Source and proofs](Source.lean)
+
+The test supplies one initial authority per reactor and scripts completions through private adapter procedures. It does not perform an operating-system read or grant an external writer access to the backing. Receipt kind and generation travel separately in this fixture. The reactor's existing single-word tag encoding reserves one bit for kind, so a one-slot backend using that encoding may choose at most 2⁶³−1 as its final generation. The source experiment exercises the full word because its two fields stay separate. The adapter must also establish raw event origin and device quiescence before returning the backing.
+
+## Replay
+
+From a built Core checkout, run `python3 bench/resource/owned-read/check.py`. Use `--out DIR` to keep the inputs, raw reference and native observations, generated C, test binaries, counterexamples and Lean output. GCC and Clang need their sanitizer runtimes and Clang LTO uses GNU gold. The runner accepts `VIVE_CORE`, `VIVE_GCC`, `VIVE_CLANG` and `VIVE_CLANG_SAN` for an alternate built Core, compilers and a Clang with a complete sanitizer runtime.
+
+On public D42's semantic compiler, the replay produced 200 interpreter observations and 80 native calls per profile across GCC 13 and Clang 18 at optimizing LTO and ASan/UBSan settings. All eleven paired static controls admitted the valid variant and refused the illegal one at its intended site. Both native compilers and the reference interpreter detected all five policy counterexamples. These are functional results.

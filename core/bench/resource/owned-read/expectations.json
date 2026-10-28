@@ -1,0 +1,31 @@
+{
+  "scope": "One source-owned buffer and one affine identity. Receipts are scripted, with a checked origin. The caller observes at most one result. The adapter's access to memory is a separate boundary.",
+  "state_order": ["phase", "buffer_custodian", "identity_custodian"],
+  "states": {
+    "idle": ["ready", "caller", "ready token"],
+    "submitted": ["target", "operation", "target"],
+    "cancelled": ["both", "operation", "target and ack"],
+    "ack_first": ["target after ack", "operation", "target"],
+    "target_first": ["ack after target", "caller", "ack"],
+    "next": ["ready next generation", "caller", "next ready token"],
+    "exhausted": ["retired", "caller", "retired"]
+  },
+  "histories": [
+    {"name":"refused before submission", "tape":["start/err"], "after":["idle"], "data":"original"},
+    {"name":"ordinary target", "tape":["start","target"], "after":["submitted","next"], "data":"target payload"},
+    {"name":"ack first", "tape":["start","cancel","ack","target"], "after":["submitted","cancelled","ack_first","next"], "data":"target payload"},
+    {"name":"target first", "tape":["start","cancel","target","write/new","ack"], "after":["submitted","cancelled","target_first","target_first","next"], "data":"new"},
+    {"name":"late and duplicate ack", "tape":["start","cancel","ack","duplicate ack/err","target"], "after":["submitted","cancelled","ack_first","ack_first","next"], "data":"target payload"},
+    {"name":"stale generation", "tape":["start","target(stale)/err","target"], "after":["submitted","submitted","next"], "data":"target payload"},
+    {"name":"exhaustion", "initial_generation":"maximum", "tape":["start","cancel","target","ack"], "after":["submitted","cancelled","target_first","exhausted"], "data":"target payload"},
+    {"name":"shutdown before target", "tape":["start","cancel","ack","stop observing"], "after":["submitted","cancelled","ack_first","ack_first"], "data":"held by operation"}
+  ],
+  "static_exclusions": [
+    "reuse backing after cancellation acknowledgment while target is outstanding",
+    "drop or return past unfinished receipt custody",
+    "pass a decoded receipt from a second reactor with the same numeric tag",
+    "settle the same linear operation twice",
+    "forge a ready state from an unresolved operation outside its library"
+  ],
+  "discriminators": ["ack returns the backing early", "target-first prematurely frees identity", "ignore the generation", "wrap an exhausted generation", "swap equal-range source slots", "settle twice"]
+}
