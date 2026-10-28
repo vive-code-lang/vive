@@ -1,5 +1,6 @@
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.RepeatedStoreBounds
+import Vive.Values.WordUpdateBounds
 
 namespace Vive.Values.IndexedFill
 open Reference Reference.Machine RepeatedStores
@@ -59,8 +60,8 @@ private theorem Loop.lap (loop : Loop proc head) {view : ByteView} (first stop :
       .ok ⟨true,slots,mem⟩ := by
     simp only [runOp,index,one,Bin.eval,bind,pure,Except.bind,Except.pure,slots,UInt64.ofNat_add]
     rfl
-  have c : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,back,slots⟩ stack mem) := by
-    simp [advance,bump,bumpOk,bind,pure,Except.bind,Except.pure]
+  have c : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,back,slots⟩ stack mem) :=
+    bump.advance_eq bumpOk
   have d : advance program policy ⟨proc,back,slots⟩ stack mem = .ok (.next ⟨proc,head,slots⟩ stack mem) := by
     simp [advance,jump,bind,pure,Except.bind,Except.pure]
   rw [Nat.add_comm 4 fuel]
