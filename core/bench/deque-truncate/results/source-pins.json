@@ -1,0 +1,101 @@
+{
+  "production": "421d5dc620d31f9020b94bff25a9b35beccd6dac",
+  "issuer": "b69b669dda920179ec86a45fe1ce7e72a6347916",
+  "runner": "f9f374ac7ea8f2996c07f61c115d085a85454128",
+  "fixed_array_prototype": "4134be479a46646bc8cab6ff3a68930de77a978b",
+  "paired": {
+    "sources": {
+      "fixed": "4134be479a46646bc8cab6ff3a68930de77a978b",
+      "vive": "421d5dc620d31f9020b94bff25a9b35beccd6dac",
+      "rust": "421d5dc620d31f9020b94bff25a9b35beccd6dac",
+      "runner": "f9f374ac7ea8f2996c07f61c115d085a85454128"
+    },
+    "cells": 64,
+    "attempted_groups": 471,
+    "accepted_groups": 384,
+    "accepted_children": 1152,
+    "sample_children": 1797,
+    "pilots": 384,
+    "min_cpu_wall": 0.9818384650807679,
+    "max_sibling_ticks": 0,
+    "observed_ids": 1799,
+    "remaining": [],
+    "point_ns": 1793161410694010559,
+    "exact_executables": 12,
+    "material_rule": "Both medians at least 5 percent in the same direction and both IQRs on that side of one."
+  },
+  "fixed_only": {
+    "source": "4134be479a46646bc8cab6ff3a68930de77a978b",
+    "cells": 64,
+    "attempted_pairs": 632,
+    "accepted_pairs": 512,
+    "accepted_children": 1024,
+    "min_cpu_wall": 0.9809356745537319,
+    "max_sibling_ticks": 0,
+    "sample_children": 1520,
+    "observed_ids": 1522,
+    "remaining": [],
+    "exact_matched_inputs": 8,
+    "point_ns": 1793159813350583648
+  },
+  "layout": {
+    "vive_size_align": [
+      "16",
+      "8"
+    ],
+    "rust_fixed_size_align": [
+      "8",
+      "8"
+    ],
+    "rust_slice_size_align": [
+      "16",
+      "8"
+    ],
+    "same": [
+      "suffix_word.c",
+      "suffix_word.o",
+      "suffix_word-vive-clock-first",
+      "suffix_word-vive-kernel-first",
+      "suffix_word-vive-audit",
+      "suffix_word-rust-driver.o",
+      "suffix_owner.c",
+      "suffix_owner.o",
+      "suffix_owner-vive-clock-first",
+      "suffix_owner-vive-kernel-first",
+      "suffix_owner-vive-audit",
+      "suffix_owner-rust-driver.o",
+      "whole allocation and digest TSV"
+    ],
+    "sources": [
+      "4134be479a46646bc8cab6ff3a68930de77a978b",
+      "b5e181c7fd6061639c104fad418cbc30ebb90694"
+    ]
+  },
+  "integrated_inputs": {
+    "baseline": "b5e181c7fd6061639c104fad418cbc30ebb90694",
+    "candidate": "421d5dc620d31f9020b94bff25a9b35beccd6dac",
+    "matched": [
+      "remapped Rust archive",
+      "suffix_word-rust-driver.o",
+      "suffix_word-rust-clock-first",
+      "suffix_word-rust-kernel-first",
+      "suffix_owner-rust-driver.o",
+      "suffix_owner-rust-clock-first",
+      "suffix_owner-rust-kernel-first",
+      "suffix-allocations.tsv"
+    ],
+    "comparison_role": "C/object/Vive ELF equality across benchmark source inputs",
+    "units": {
+      "suffix_word.c": true,
+      "suffix_word.o": true,
+      "suffix_word-vive-clock-first": true,
+      "suffix_word-vive-kernel-first": true,
+      "suffix_owner.c": true,
+      "suffix_owner.o": true,
+      "suffix_owner-vive-clock-first": true,
+      "suffix_owner-vive-kernel-first": true
+    },
+    "old289e_current_b69": {}
+  },
+  "scope": "Full allocation, construction, operation and disposal for each sample; distinct control layouts. Reference lemmas cover the specified checked operation sequence under their premises."
+}

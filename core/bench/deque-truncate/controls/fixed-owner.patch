@@ -1,0 +1,12 @@
+diff --git a/core/bench/deque-truncate/clock.rs b/core/bench/deque-truncate/clock.rs
+index 4df60f36..5d0fa1c9 100644
+--- a/core/bench/deque-truncate/clock.rs
++++ b/core/bench/deque-truncate/clock.rs
+@@ -34,6 +34,6 @@ pub extern "C" fn run_suffix_word(n: u64, mode: u64, result: &mut u64) -> bool {
+ 
+ #[no_mangle]
+ pub extern "C" fn run_suffix_owner(n: u64, mode: u64, result: &mut u64) -> bool {
+-    *result = run(n as usize, mode, |x| Box::<[u64]>::from([x,x^90]), |x| x[0]);
++    *result = run(n as usize, mode, |x| Box::new([x,x^90]), |x| x[0]);
+     true
+ }
