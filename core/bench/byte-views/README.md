@@ -8,7 +8,7 @@ The [call proof](../../Vive/Values/ByteCalls.lean) shows that every byte formal 
 |---|---|
 | `bytes.len n view` | Writes the length in bytes to a word slot. |
 | `bytes.load n view index else bad` | Reads one unsigned byte as a word. An out-of-bounds index takes `bad` and leaves `n` unchanged. |
-| `bytes.read n view offset layout else bad` | Reads one unsigned element at a byte offset. The layout is `u8` or an explicit `u16`, `u24`, `u32`, or `u64` endian layout such as `u24be`. A short view or out-of-range offset takes `bad` and leaves `n` unchanged. Unaligned reads are valid on both read-only and writable views. |
+| `bytes.read n view offset layout else bad` | Reads one unsigned element at a byte offset. The layout is `u8` or an explicit `u16`, `u24`, `u32`, `u48`, or `u64` endian layout such as `u48be`. A short view or out-of-range offset takes `bad` and leaves `n` unchanged. Unaligned reads are valid on both read-only and writable views. |
 | `bytes.write view offset layout n else bad` | Writes a word in the chosen unsigned byte layout. The whole field must fit the view without wrapping, and the word must fit the field. Either failure takes `bad` before any byte changes. Accepts only `mutbytes`; offsets need no alignment. |
 | `bytes.store view index n else bad` | Writes through `mutbytes`. An out-of-bounds index or a value above 255 takes `bad` and leaves the buffer unchanged. |
 

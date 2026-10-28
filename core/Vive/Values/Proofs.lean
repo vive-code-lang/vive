@@ -7,6 +7,7 @@ import Vive.Values.ForeignWords
 import Vive.Values.CallBounds
 import Vive.Values.RemainingBounds
 import Vive.Values.FixedByteBounds
+import Vive.Values.FieldSlice
 import Vive.Values.PackedLane.Semantics
 import Vive.Values.StoredWordBounds
 import Vive.Values.SignedProductBounds

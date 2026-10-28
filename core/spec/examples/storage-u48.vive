@@ -1,0 +1,18 @@
+import storage
+import ../../std/byte_layouts.vive
+
+proc swap_field in src:bytes dst:mutbytes result?:word ok = result err =
+  locals value:word
+  bytes.read value src 0 u48be ?
+  bytes.write dst 0 u48le value ?
+  set result value
+  return ok
+end
+
+private proc select_pair in value:word shift:word ok = err =
+  shr value value shift
+  and value value 65535
+  return ok
+end
+
+map pair_{I} I:U48Order u16le select_pair with word

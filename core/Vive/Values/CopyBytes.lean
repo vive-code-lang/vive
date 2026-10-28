@@ -57,6 +57,10 @@ theorem value_fits (view : ByteView) (m : Memory) (i : Nat) (layout : ByteLayout
     (unshifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))
   case u32be => exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow
     (shifted_lt (bits := 32) _ (by decide)) (shifted_lt _ (by decide))) (shifted_lt _ (by decide))) (unshifted_lt _ (by decide))
+  case u48le | u48be =>
+    refine Nat.or_lt_two_pow (n := 48) (Nat.or_lt_two_pow (Nat.or_lt_two_pow
+      (Nat.or_lt_two_pow (Nat.or_lt_two_pow ?_ ?_) ?_) ?_) ?_) ?_
+    all_goals first | exact shifted_lt (bits := 48) _ (by decide) | exact unshifted_lt (bits := 48) _ (by decide)
 
 def writeBytes (data : ByteArray) (start : Nat) (byte : Nat → UInt8) : Nat → ByteArray
   | 0 => data

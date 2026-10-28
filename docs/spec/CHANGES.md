@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.38 - contract revision 37
+
+Core typed storage admits `u48le` and `u48be` for checked field reads, writes and maps. Each layout occupies exactly six bytes and carries its unsigned value in an existing word. A short view or an oversized write leaves the destination untouched. The standard `U48Order` family supplies both orders. The [example](../../core/spec/examples/storage-u48.vive) reads and writes a field and declares two maps that extract a pair of bytes.
+
+This addition changes Core source admission under VC-007 and VC-016. Surface has no byte-map connector in this edition. Existing Surface and Core programs keep their current syntax and calling conventions.
+
 ## 0.1-draft.37 - contract revision 36
 
 Core typed storage admits an owned or shared compaction cursor as the source of `slice.open`. The existing range and origin checks now cover the unread interval. The range is relative to the next item, including after either endpoint has moved. Even an empty result holds the loan until it is dropped. The Vec consuming iterator and bounded drain use this operation to lend their unread elements without transferring ownership. [Core rule](../../core/spec/SPEC.md#vc-005) · [Rust and native checks](../../core/bench/vector-cursor-slice/README.md)
@@ -870,3 +876,5 @@ Interface review at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`: Reviewed procedu
 Interface review at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`: Reviewed explicit live word inputs, their private copies and both ordinary exits, checked declaration names, generic specialization and scalar call admission. The intervening reference API, indexed-fill proofs and guarded C rendering keep their separate execution and trust boundaries.
 
 Interface review at `4ad9f71d5679c7337f00151131ea07d4f7dffe68`: Reviewed the added compaction cursor sources of slice.open, their result origins, the Reference projection, native bounds, and checked IntoIter and Drain wrappers against the existing compaction and borrow rules. The component proof, pointer observations and complete lifecycle clocks retain their separate scopes.
+
+Interface review at `501b1499b64e492a4ed3e2cf466667f8bdff1f6e`: Reviewed exact six-byte scalar storage in both byte orders, checked refusal, the U48Order library family, and the reference field-slice proof. Surface byte-map lowering remains pending.
