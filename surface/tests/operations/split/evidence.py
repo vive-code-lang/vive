@@ -8,11 +8,13 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE = Path(__file__).resolve().parent
 
 
-def validate(run, *, planned=False):
+def validate(run, *, planned=False, surface=False):
+    assert not (planned and surface)
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
-    assert run['source_kind'] == ('generated internal literal plan; no Surface source admission' if planned
+    assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'generated internal literal plan; no Surface source admission' if planned
                                  else 'hand-Core split-result control; Surface candidate not compiled')
     assert (run['reference_observations'], run['native_observations']) == (6, 48)
     assert (run['mutant_reference_observations'], run['mutant_native_observations']) == (18, 18)
@@ -33,6 +35,13 @@ def validate(run, *, planned=False):
                 for edge in roles} == roles
     groups = set()
     for label in ('baseline', *corpus['mutants']):
+        if surface:
+            name = label+'-surface'; expected_receipts.add(name); passed(receipts[name])
+            argv = receipts[name]['argv']
+            assert 'emit-core-unit' in argv and '--within' not in argv
+            assert argv[argv.index('--entry')+1] == 'finish'
+            assert argv[argv.index('--core-library')+1] == '$RUNS/'+label+'/protocol.vive'
+            assert argv[argv.index('--output')+1] == '$RUNS/'+label+'/client.vive'
         wanted_disagreements = [] if label == 'baseline' else corpus['mutants'][label]
         for suffix in ('-check', '-reference', '-export'):
             name = label+suffix; expected_receipts.add(name); passed(receipts[name])
@@ -67,3 +76,48 @@ def validate(run, *, planned=False):
             assert run['observations'][stem] == actual_rows
             assert disagreements == wanted_disagreements
     assert set(receipts) == expected_receipts and set(run['observations']) == groups
+
+
+def validate_forwarding(run):
+    """Admission receipts remain distinct from the independently observed runtime."""
+    assert run['status'] == 'passed' and not run['working_changes']
+    assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
+    assert run['source_revision'] == run['core_tools_built_from']
+    assert run['source_kind'] == 'public CLI private operation forwarding admission; no runtime execution'
+    corpus = json.loads((HERE/'forwarding-source.json').read_text())
+    assert run['source_positive'] == [c['id'] for c in corpus['positive']]
+    assert run['source_rejections'] == [c['id'] for c in corpus['negative']]
+    receipts = commands(run, 'label'); expected = set(); mapped = set()
+    for case in corpus['positive']:
+        name = case['id']+'-source'; expected.add(name); passed(receipts[name])
+        assert json.loads(receipts[name]['stdout'])['core_admission'] == 'not-run'
+        if case['id'] == 'legacy-core-import': continue
+        mapped.add(case['id'])
+        for suffix in ('-emit', '-core', '-api'):
+            name = case['id']+suffix; expected.add(name); passed(receipts[name])
+        assert json.loads(receipts[case['id']+'-api']['stdout'])['functions'] == {}
+        locations = run['source_maps'][case['id']]
+        assert locations and all(p['line'] == 2 and p['source'] == 'client.vive' for p in locations)
+    assert set(run['source_maps']) == mapped
+    for case in corpus['negative']:
+        for suffix in ('-source', '-emit'):
+            name = case['id']+suffix; expected.add(name); receipt = receipts[name]
+            assert receipt['exit_code'] == 2
+            assert json.loads(receipt['stderr'])['diagnostic']['code'] == case['diagnostic']
+    for name in ('forwarder-positive', 'exact-root-positive'):
+        expected.add(name); passed(receipts[name])
+    boundary = ['private-api', 'private-emit-core', 'private-emit-core-export',
+                'private-emit-core-export-shared', 'raw-host-export', 'private-core-client', 'different-root']
+    assert run['boundary_rejections'] == boundary
+    for name in boundary:
+        expected.add(name); receipt = receipts[name]
+        if name in boundary[:4]:
+            assert receipt['exit_code'] == 2
+            assert json.loads(receipt['stderr'])['diagnostic']['code'] == 'S_ENTRY'
+        else:
+            assert receipt['exit_code'] == 1
+            if name == 'raw-host-export': assert 'slice' in receipt['stderr'] or 'word' in receipt['stderr']
+            elif name == 'private-core-client':
+                assert "procedure 'surface_finish' is private to its module" in receipt['stderr']
+            else: assert 'belongs to a different view' in receipt['stderr']
+    assert set(receipts) == expected
