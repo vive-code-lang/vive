@@ -20,22 +20,22 @@ checked packed reads and writes. Its one-to-three-pixel tail uses the ordinary
 fixed-width map. Big-endian RGB48 conversion passes through stock's
 limited-range BT.601 intermediate in both directions. Gray and YA have
 different luma and alpha rounding rules. Monochrome output preserves the
-stock dither phase and fills unused bits of the last active byte from neutral
-luma. External row padding remains untouched.
+stock dither phase. The scalar scaler uses neutral luma beyond the right
+edge. FFmpeg's x86 horizontal scaler repeats the last pixel to finish each
+four-lane group, then uses neutral luma for the remaining bits. The checked
+converter reads only the active pixels in either mode. A caller using an
+explicit FFmpeg CPU policy can pass its horizontal lane count to
+`vive_sws_image_lanes`. External row padding remains untouched.
 [Four-pixel loop](block.vive) · [Packed maps](packed.vive) · [Fixed-point matrix](matrix.vive)
 
 ## Pixel comparison
 
-The checker reports how many raw frames match FFmpeg's default CPU dispatch
-byte for byte. On the x86 replay, 237 of 255 matched. The remaining 18 frames
-differed in 54 bytes, all in unused bits at the end of monochrome rows. The
-first difference was a 1×1 RGBA to `monow` frame. Vive wrote `0xd5` and FFmpeg
-wrote `0xf5`.
-
-A separate check compares every visible pixel against default dispatch and the
-unused monochrome bits against FFmpeg's scalar converter. It also checks that
-the bytes between rows remain untouched. All 510 conversions passed this check
-on the x86 replay.
+The checker compares all 255 raw frames to FFmpeg's default CPU dispatch in
+tight and padded layouts. It also compares the 20 partial-width monochrome
+frames to FFmpeg with `-cpuflags 0` using the one-lane checked path. Both
+comparisons include the unused bits in the last active byte and check that
+stride padding remains untouched. For the 1×1 RGBA to `monow` case, the
+original x86 scaler produces `0xf5` and the scalar scaler produces `0xd5`.
 
 In the linked historical run, the pinned FFmpeg CLI supplied 255 independent
 rawvideo frame outputs across all 17 directions. The 510 conversions matched
