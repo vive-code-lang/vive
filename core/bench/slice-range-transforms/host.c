@@ -14,7 +14,7 @@ int main(void) {
 #ifdef AUDIT
         trace_begin(deny);entered=inspected=moved=expected_success=0;
 #endif
-        result=0;bool ok=run_ranges(n,m,a,b,c,d,mode,same,&result);
+        result=0;bool ok=vive_ranges(n,m,a,b,c,d,mode,same,&result);
 #ifdef AUDIT
         printf("%u %u %u %u|",entered,expected_success,moved,inspected);trace_print(ok,result);
 #else

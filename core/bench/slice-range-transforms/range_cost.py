@@ -62,12 +62,12 @@ driver.write_text("""#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-extern bool run_ranges(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t*);
+extern bool vive_ranges(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t*);
 int main(int argc, char** argv) {
     if (argc != 9) return 2;
     uint64_t a[8], h = 0;
     for (int i = 0; i < 8; ++i) a[i] = strtoull(argv[i+1], NULL, 10);
-    if (!run_ranges(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],&h)) return 1;
+    if (!vive_ranges(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],&h)) return 1;
     printf("%" PRIu64 "\\n", h);
     return 0;
 }
@@ -79,7 +79,7 @@ for kind in ("word", "owner"):
     d.mkdir()
     src = make(d, kind)
     (d/"checked.stdout").write_text(run([bins/"vive", "check", src]))
-    unit = run([bins/"nativeC", "export", src, "ranges", "run_ranges"])
+    unit = run([bins/"nativeC", "export", src, "ranges", "vive_ranges"])
     (d/"pristine.c").write_text(unit)
     outlined = unit
     for op, exported in symbols[:3 if kind == "word" else 2]:
@@ -111,7 +111,7 @@ for kind in ("word", "owner"):
             op = symbols[case[6]][1]
             row = dict(kind=kind, n=n, operation=label)
             for role in ("vive", "clang"):
-                for scope, root in [("whole", "run_ranges"), ("region", op)]:
+                for scope, root in [("whole", "vive_ranges"), ("region", op)]:
                     profile = d/f"{role}-{n}-{label}-{scope}.callgrind"
                     argv = ["valgrind", "--tool=callgrind", "--quiet", "--collect-atstart=no",
                             "--toggle-collect="+root, "--callgrind-out-file="+str(profile), d/role, *map(str, case)]

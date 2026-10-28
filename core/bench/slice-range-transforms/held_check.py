@@ -9,7 +9,7 @@ def run(*args,data=None):
     if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stderr[-1200:]))
     return p.stdout
 (out/"checked.stdout").write_text(run(bins/"vive","check",src))
-(out/"unit.c").write_text(run(bins/"nativeC","export",src,"held_ranges","run_ranges"))
+(out/"unit.c").write_text(run(bins/"nativeC","export",src,"held_ranges","vive_ranges"))
 host=out/"host.c";host.write_text((here/"host.c").read_text().replace('#include "observed.c"','#include "unit.c"')
     .replace("entered=inspected=moved=expected_success=0;","").replace('printf("%u %u %u %u|",entered,expected_success,moved,inspected);',""))
 run(os.environ.get("CC","clang-18"),"-DAUDIT","-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all",

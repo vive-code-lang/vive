@@ -56,7 +56,7 @@ summary={}
 for kind in ("word","owner"):
     d=out/kind;d.mkdir();src=make(d,kind)
     (d/"checked.stdout").write_text(run(bins/"vive","check",src))
-    unit=run(bins/"nativeC","export",src,"ranges","run_ranges");(d/"unit.c").write_text(unit)
+    unit=run(bins/"nativeC","export",src,"ranges","vive_ranges");(d/"unit.c").write_text(unit)
     marked,symbols=observe(unit,src,kind);(d/"observed.c").write_text(marked);(d/"symbols.json").write_text(json.dumps(symbols)+"\n")
     flags=["-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all","-I",issuer/"runtime","-I",d,"-I",here]
     for label in ("pristine","audit"):

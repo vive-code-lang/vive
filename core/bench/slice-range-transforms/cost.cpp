@@ -59,7 +59,7 @@ static Word drain(Bank& values, Word h) {
     }
     return h;
 }
-extern "C" bool run_ranges(Word n, Word m, Word a, Word b, Word c, Word d,
+extern "C" bool vive_ranges(Word n, Word m, Word a, Word b, Word c, Word d,
                            Word mode, Word same, Word* result) {
     auto left = bank(n, 0, same);
     auto right = bank(m, 32, same);
