@@ -119,7 +119,7 @@ def main():
             for name, data, seed, mode, expected in rows:
                 raw = ",".join(map(str, data)) or "-"
                 print(name, raw, seed, mode, "-" if expected is None else expected, file=stream)
-        subprocess.run([args.lake, "env", "lean", "--run", HERE / "Reference.lean", PROGRAM, casefile],
+        subprocess.run([args.lake, "exe", "wordNarrowReference", PROGRAM, casefile],
                        cwd=CORE, check=True)
         sources = []
         for name in NAMES + PRODUCTS:
