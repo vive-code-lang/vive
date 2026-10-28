@@ -1,0 +1,253 @@
+{
+  "status": "passed",
+  "source_revision": "55c67a2a7df35a952b5a7038e11498e73f3d9022",
+  "core_tools_built_from": "684f68b6da5686f74a936b946344a59d5ecd2b96",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "checks": [
+    {
+      "id": "late-duty-cannot-drop",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-cannot-drop-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-cannot-drop-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-duty-cannot-drop-negative.vive:10: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "refusal-keeps-original-read",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/refusal-keeps-original-read-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/refusal-keeps-original-read-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/refusal-keeps-original-read-negative.vive:13: 'Read<Both>' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "receipt-cannot-return-on-refusal",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/receipt-cannot-return-on-refusal-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/receipt-cannot-return-on-refusal-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/receipt-cannot-return-on-refusal-negative.vive:13: 'notice' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "success-consumes-original-read",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/success-consumes-original-read-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/success-consumes-original-read-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/success-consumes-original-read-negative.vive:10: 'both' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "pending-input-cannot-fault",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-input-cannot-fault-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-input-cannot-fault-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/pending-input-cannot-fault-negative.vive:7: 'Read<Both>' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "split-success-cannot-fault",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-success-cannot-fault-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-success-cannot-fault-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/split-success-cannot-fault-negative.vive:10: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "split-roles-cannot-swap",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-roles-cannot-swap-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-roles-cannot-swap-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/split-roles-cannot-swap-negative.vive:7: 'late': expected buffer<word>, found LateAck\n"
+      }
+    },
+    {
+      "id": "wrong-receipt-kind",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-receipt-kind-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-receipt-kind-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/wrong-receipt-kind-negative.vive:7: 'notice': expected Receipt<Target>, found Receipt<Ack>\n"
+      }
+    },
+    {
+      "id": "wrong-read-phase",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-read-phase-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-read-phase-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/wrong-read-phase-negative.vive:7: 'both': expected Read<Both>, found Read<Submitted>\n"
+      }
+    },
+    {
+      "id": "late-is-not-a-settled-identity",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-is-not-a-settled-identity-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-is-not-a-settled-identity-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-is-not-a-settled-identity-negative.vive:7: 'late': expected LateAck, found Settled\n"
+      }
+    }
+  ],
+  "source_only": true,
+  "surface_lowering": false,
+  "reference_execution": false,
+  "native_execution": false,
+  "working_changes": []
+}

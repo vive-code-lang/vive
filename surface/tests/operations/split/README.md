@@ -35,7 +35,11 @@ There is no third ordinary trap edge that may abandon custody.
 This differs from the existing private terminal connector, which publishes a
 closed scalar Result as tag/payload on Core `ok` and reserves Core `err` for its
 post-consumption domain trap. Neither transport silently defines a universal
-Result ABI. An owning caller must consume the exact branch's live set; generic
+Result ABI. `Completed` is a source grouping flattened directly onto the private
+success slots, **not an ordinary Core record**: Core cannot store the scoped
+LateAck or Read<Both> in such a record or a generic stored Result. The exact view
+dependency must survive any later destructuring. An owning caller must consume
+the exact branch's live set; generic
 propagation or a word-only host wrapper cannot erase it. No box, allocation,
 scheduler, cancellation or implicit wait is introduced by the proposed product.
 
@@ -63,3 +67,9 @@ remain in local logs; neither compiler nor intended rule was relaxed.
 
 The candidate must still fail Surface compilation at this stage. These are Core
 source-admission controls, not generated programs or native behavior evidence.
+
+Frozen source `55c67a2a` passes all ten pairs with tools `684f68b6`; the
+[retained source report](../../../../docs/spec/results/surface-operation-split-source.json)
+contains all twenty checker commands and source-located rejection diagnostics.
+The current Surface parser rejects the candidate at its record declaration;
+that failure is not counted as an implemented ownership check.
