@@ -87,3 +87,20 @@ change. Do not change the language or tune the primers partway through the
 cohort. A required compiler fix ends that cohort; preserve its failures before
 a separately labeled rerun. Minimum 2x aggregate source and whole-agent gates,
 broader safety/resource coverage and cross-language comparisons stay open.
+
+## Primer correction before the second cohort
+
+The first completed cohort at `0cd92a26` had an inaccurate Core teaching rule:
+it required vacating scalar locals at return and omitted compact `?` refusal
+propagation. Core's checker permits live scalar locals at return. Every first
+submission passed behavior, but this teaching was not a fair strong-Core setup.
+Its complete results remain [retained](../../../docs/spec/results/surface-agent-pilot-first.json)
+as diagnostic evidence, with that limitation; do not promote its ratios.
+
+`02a68d58` corrects the primer and adds six compact handwritten Core controls.
+All six pass the original oracles through Reference and all four native profiles,
+in addition to the twelve original controls. The second cohort repeats the full
+fixed task/order/budget/model protocol with the corrected primer. No compiler,
+Surface primer, oracle or grading behavior changes between cohorts. This
+teaching correction is not a language optimization or a controlled causal
+ablation; stochastic model variation remains part of both development samples.

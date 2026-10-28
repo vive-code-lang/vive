@@ -123,7 +123,12 @@ def main():
     subprocess.run(['git','diff','--exit-code',args.core_tools_built_from,'--','core'],cwd=ROOT,check=True)
     if args.resume:
         report = json.loads(path.read_text())
-        assert report['source']==revision and report['core_tools_built_from']==args.core_tools_built_from
+        assert report['core_tools_built_from']==args.core_tools_built_from
+        subprocess.run(['git','diff','--exit-code',report['source'],'--',
+            'core','surface/compiler','surface/vive','surface/authoring/agent-pilot',
+            'surface/authoring/tasks.json','surface/authoring/oracles.py',
+            'surface/tests/results/Reference.lean','surface/tests/propagation/transport.py'],cwd=ROOT,check=True)
+        report.setdefault('resume_revisions',[]).append(revision)
     else:
         report = dict(status='running', source=revision, core_tools_built_from=args.core_tools_built_from,
             protocol='110a74d3', qualification_source=qualified['source'],
