@@ -118,6 +118,14 @@ class OperationBodies(unittest.TestCase):
                       self.library, syntax='continuation')
             self.assertEqual(caught.exception.code, 'S_BODY_PLAN')
 
+    def test_retained_continuation_receiver_requires_its_own_source_profile(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-continuation-probe.json').read_text())
+        validate(record, body_probe=True, continuation=True)
+        with self.assertRaises(AssertionError): validate(record, body_probe=True)
+        changed = deepcopy(record)
+        changed['source_maps']['baseline'][0]['source'] = 'unrelated.vive'
+        with self.assertRaises(AssertionError): validate(changed, body_probe=True, continuation=True)
+
 
 if __name__ == '__main__':
     unittest.main()

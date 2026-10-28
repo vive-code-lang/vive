@@ -211,3 +211,10 @@ Run `../split/control.py --body-probe --body-syntax continuation` for the separa
 public-query/Core/reference/native receiver. Its metadata identifies the source
 form, and source maps follow the shorter source's actual lines. Both source forms
 remain outside the public loader pending paired specification review.
+
+Frozen source/tools `b2a8c640` pass all five Core admissions, 26 source refusals,
+6 Reference/48 native observations and the three admitted policies (18/18).
+The [continuation record](../../../../docs/spec/results/surface-operation-continuation-probe.json)
+retains its own public queries, context, source maps and actual public-CLI refusal;
+it cannot be validated as the earlier explicit-source profile. The full suite
+passed 417 tests before its additional evidence test was added and checked.
