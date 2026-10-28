@@ -1,0 +1,139 @@
+{
+  "status": "counted-after-qualification",
+  "git_base": "3cce15b947fd7e6a2cb2c26c1536c13b74652508",
+  "qualified_sources": {
+    "surface": "d2c819386555d2566f5896ca233f60f015d899db",
+    "core_direct": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae",
+    "core_adapter": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae"
+  },
+  "tokenizer_version": "0.12.0",
+  "inputs": [
+    "core/std/compaction.vive",
+    "core/std/owned_vector.vive",
+    "docs/spec/results/surface-vector-core.json",
+    "docs/spec/results/surface-vector.json",
+    "surface/tests/collections/vector/ACCOUNTING.md",
+    "surface/tests/collections/vector/cases.json",
+    "surface/tests/collections/vector/core-adapter.vive",
+    "surface/tests/collections/vector/core-direct.vive",
+    "surface/tests/collections/vector/count.py",
+    "surface/tests/collections/vector/evidence.py",
+    "surface/tests/collections/vector/library.vive",
+    "surface/tests/collections/vector/program.vive"
+  ],
+  "builtin_profiles": {
+    "surface": [
+      "storage"
+    ],
+    "core_direct": [
+      "storage"
+    ],
+    "core_adapter": [
+      "storage"
+    ]
+  },
+  "authored_paths": {
+    "surface": [
+      "surface/tests/collections/vector/library.vive",
+      "surface/tests/collections/vector/program.vive"
+    ],
+    "core_direct": [
+      "surface/tests/collections/vector/core-direct.vive"
+    ],
+    "core_adapter": [
+      "surface/tests/collections/vector/core-adapter.vive",
+      "surface/tests/collections/vector/library.vive"
+    ]
+  },
+  "complete_paths": {
+    "surface": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/vector/library.vive",
+      "surface/tests/collections/vector/program.vive"
+    ],
+    "core_direct": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/vector/core-direct.vive"
+    ],
+    "core_adapter": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/vector/core-adapter.vive",
+      "surface/tests/collections/vector/library.vive"
+    ]
+  },
+  "counts": {
+    "cl100k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1559,
+        "surface/tests/collections/vector/core-adapter.vive": 402,
+        "surface/tests/collections/vector/core-direct.vive": 377,
+        "surface/tests/collections/vector/library.vive": 270,
+        "surface/tests/collections/vector/program.vive": 432
+      },
+      "authored": {
+        "tokens": {
+          "surface": 702,
+          "core_direct": 377,
+          "core_adapter": 672
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.8620689655172413,
+        "core_surface_efficiency": 0.5370370370370371
+      },
+      "complete": {
+        "tokens": {
+          "surface": 2372,
+          "core_direct": 2047,
+          "core_adapter": 2342
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.1587689301416708,
+        "core_surface_efficiency": 0.8629848229342327
+      }
+    },
+    "o200k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1561,
+        "surface/tests/collections/vector/core-adapter.vive": 401,
+        "surface/tests/collections/vector/core-direct.vive": 376,
+        "surface/tests/collections/vector/library.vive": 270,
+        "surface/tests/collections/vector/program.vive": 432
+      },
+      "authored": {
+        "tokens": {
+          "surface": 702,
+          "core_direct": 376,
+          "core_adapter": 671
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.8670212765957446,
+        "core_surface_efficiency": 0.5356125356125356
+      },
+      "complete": {
+        "tokens": {
+          "surface": 2374,
+          "core_direct": 2048,
+          "core_adapter": 2343
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.1591796875,
+        "core_surface_efficiency": 0.8626790227464195
+      }
+    }
+  },
+  "held_out": false,
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "binary_size": "unmeasured",
+  "limitations": [
+    "One visible value/allocation workload; no aggregate or whole-agent gate.",
+    "Both boundaries retain task-specific adapters; complete closure counts whole imported files, including unused bodies.",
+    "No generated Core authoring denominator; both Core arms independently qualified against the same oracle.",
+    "Common observers, compiler implementation and teaching are outside source accounting; actual agent costs remain open."
+  ]
+}
