@@ -3,7 +3,7 @@
   "edition": "0.1-draft.47",
   "contract_revision": 46,
   "passed": true,
-  "git_base": "8b50afd7a606468c14dc9dae2bf2e4f73edd822b",
+  "git_base": "8d2d742afca0e7fb2632bb9a75f6d21961edd843",
   "reviewed_core_revision": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
