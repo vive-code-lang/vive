@@ -1,0 +1,181 @@
+import ../../std/slice_chunk_by.vive
+
+private proc record in wanted:word events:word token:word result:word ok = err =
+  select.eq result wanted events token result
+  add events events 1
+  return ok
+end
+
+private proc compare_pair in left:ref<owner> right:ref<owner> mode:word calls:word yes?:word token?:word ok = yes token err =
+  locals li:word ri:word lkey:word rkey:word tmp:word
+  ref.load li left 0 ?
+  ref.load ri right 0 ?
+  ref.load lkey left 1 ?
+  ref.load rkey right 1 ?
+  eq mode 0 -> all test_none
+all:
+  set yes 1
+  jump emit
+test_none:
+  eq mode 1 -> none test_equal
+none:
+  set yes 0
+  jump emit
+test_equal:
+  eq mode 2 -> equal test_order
+equal:
+  select.eq yes lkey rkey 1 0
+  jump emit
+test_order:
+  eq mode 3 -> ordered stateful
+ordered:
+  select.lt yes rkey lkey 0 1
+  jump emit
+stateful:
+  mul tmp ri 3
+  add tmp tmp li
+  add tmp tmp calls
+  and tmp tmp 3
+  select.eq yes tmp 0 0 1
+emit:
+  shl token li 17
+  shl tmp ri 1
+  or token token tmp
+  or token token yes
+  or token token 1152921504606846976
+  return ok
+end
+
+private proc chunk_event in part:slice<owner> token?:word ok = token err =
+  locals n:word first:ref<owner> last:ref<owner> a:word b:word
+  slice.len n part
+  slice.get first part 0 ?
+  sub n n 1
+  slice.get last part n else drop_first
+  ref.load a first 0 else release
+  ref.load b last 0 else release
+  drop first
+  drop last
+  shl token a 16
+  add b b 1
+  or token token b
+  or token token 2305843009213693952
+  return ok
+release:
+  drop last
+drop_first:
+  drop first
+  return err
+end
+
+private proc traverse in data:slice<owner> mode:word schedule:word wanted:word out?:word ok = out err =
+  locals groups:ChunkGroups<owner>@data scan:GroupScan<owner>@data probe:GroupProbe<owner>@data part:slice<owner> left:ref<owner> right:ref<owner> events:word calls:word result:word token:word low:word high:word yes:word turn:word side:word mix:word n:word
+  set events 0
+  set calls 0
+  set result 0
+  set turn 0
+  slice.len n data
+  call slice_chunk_by<owner> data groups ?
+next:
+  call slice_chunk_by_size_hint<owner> data groups low high else failed_groups
+  eq schedule 4 -> direction hint
+hint:
+  shl token low 16
+  or token token high
+  or token token 3458764513820540928
+  call record wanted events token result else failed_groups
+  drop token
+direction:
+  drop low
+  drop high
+  and side schedule 1
+  shr mix schedule 1
+  and mix mix turn
+  and mix mix 1
+  xor side side mix
+  eq side 0 -> front back
+front:
+  call slice_chunk_by_next<owner> data groups scan -> pair exhausted
+back:
+  call slice_chunk_by_next_back<owner> data groups scan -> pair exhausted
+pair:
+  call slice_chunk_by_probe<owner> data scan probe left right -> predicate finish
+predicate:
+  call compare_pair left right mode calls yes token else failed_probe
+  drop left
+  drop right
+  call record wanted events token result else failed_pending
+  drop token
+  add calls calls 1
+  call slice_chunk_by_answer<owner> data probe yes scan else failed_pending
+  drop yes
+  jump pair
+finish:
+  call slice_chunk_by_finish<owner> data scan groups part else failed_scan
+  eq schedule 4 -> sorted chunk
+sorted:
+  slice.len high part
+  select.eq token n high 1 0
+  drop part
+  jump answer
+chunk:
+  call chunk_event part token else failed_part
+  drop part
+  call record wanted events token result else failed_groups
+  drop token
+  add turn turn 1
+  jump next
+exhausted:
+  eq schedule 4 -> empty done
+empty:
+  set token 1
+answer:
+  or token token 4611686018427387904
+  call record wanted events token result else failed_groups
+done:
+  drop groups
+  set out result
+  return ok
+failed_probe:
+  drop left
+  drop right
+failed_pending:
+  drop probe
+  return err
+failed_part:
+  drop part
+failed_groups:
+  drop groups
+  return err
+failed_scan:
+  drop scan
+  return err
+end
+
+proc group_trace in n:word mode:word schedule:word ordinal:word out?:word ok = out err =
+  locals cells:buffer<owner> box:owner data:slice<owner> i:word key:word
+  buffer.init cells n ?
+  set i 0
+fill:
+  lt i n else ready
+  shr key i 1
+  and key key 3
+  owner.from box i key else failed
+  buffer.put cells box else unplaced
+  add i i 1
+  jump fill
+ready:
+  slice.open data cells 0 n else failed
+  call traverse data mode schedule ordinal out else close
+  drop data
+  drop cells
+  return ok
+close:
+  drop data
+failed:
+  drop cells
+  return err
+unplaced:
+  drop box
+  jump failed
+end
