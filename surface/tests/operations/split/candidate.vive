@@ -1,0 +1,20 @@
+module completion;
+domain Written = 0..0;
+resource Slot;
+resource ReadBoth;
+resource TargetReceipt;
+resource Backing;
+resource LateAck;
+
+record Completed {
+    data:Backing;
+    late:LateAck;
+}
+
+target_first(view slot:Slot, take both:ReadBoth, take notice:TargetReceipt,
+             value:Written) -> Result[Completed,ReadBoth];
+
+finish(view slot:Slot, take both:ReadBoth, take notice:TargetReceipt)
+    -> Result[Completed,ReadBoth] {
+    return target_first(slot,both,notice,0);
+}

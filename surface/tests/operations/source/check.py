@@ -15,10 +15,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--corpus', type=Path, default=HERE/'rejections.json')
     args = parser.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    corpus = json.loads((HERE/'rejections.json').read_text())
+    corpus_path = args.corpus.resolve()
+    corpus = json.loads(corpus_path.read_text())
+    fixtures = corpus_path.parent
     provider = ROOT/corpus['provider']
     shutil.copy2(provider, out/'protocol.vive')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -29,7 +32,8 @@ def main():
         provider=corpus['provider'], checks=[], source_only=True,
         surface_lowering=False, reference_execution=False, native_execution=False)
     report['working_changes'] = subprocess.check_output(
-        ['git', 'status', '--porcelain', '--', str(HERE.relative_to(ROOT)), corpus['provider']],
+        ['git', 'status', '--porcelain', '--', str(HERE.relative_to(ROOT)),
+         str(fixtures.relative_to(ROOT)), corpus['provider']],
         cwd=ROOT, text=True).splitlines()
     def save():
         temp = out/'report.tmp'
@@ -38,7 +42,7 @@ def main():
     save()
     try:
         for case in corpus['cases']:
-            source = (HERE/case['control']).read_text()
+            source = (fixtures/case['control']).read_text()
             if case.get('issuer_fixture'):
                 source = provider.read_text()+'\n'+source
             altered = source

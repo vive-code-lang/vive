@@ -74,17 +74,14 @@ attempts to advance custody with an invented fault/cancellation edge.
 .venv/bin/python -m unittest discover -s surface/tests -p test_operation_calls.py
 ```
 
-This internal compiler component is not yet connected to the Surface parser or
-emitter. It supplies no finalizer, event authority, private-constructor grant,
-fault effect or host representation. In particular, `resource: false` does not
-make a duty disposable. Paired D47/C46 remains compatible: neither language's
-admitted syntax, outcome policy nor ABI changes in this step.
+The original D47 projection supplied no finalizer, event authority, constructor
+grant, fault effect or host representation. In particular, `resource: false`
+does not make a duty disposable. The later D50/C49
+[private terminal connector](../retire/README.md) now connects its bounded
+one-view/one-duty subset to checked Surface source and emission. Its independent
+frozen controls and native evidence are separate from these thirteen source pairs.
 
-The next proposed executable slice is a Surface-defined internal procedure that
-retains one exact view, consumes a Ready duty through public `close_ready` and
-returns closed values. A Core scripted driver supplies that duty; no private
-issuer becomes a Surface API. This is a smaller bring-up case than completion's
-split owning return, which remains a separate required step. Surface spelling,
-pending-trap rejection and typed-unit emission still need implementation and
-paired contract review. No early completion, automatic wait or cancellation
-cleanup is introduced.
+The next [split completion candidate](../split/README.md) returns backing and a
+late-ack duty on success, or the original read on refusal. Its Surface product
+and owning Result remain unimplemented. No early completion, automatic wait or
+cancellation cleanup is introduced.
