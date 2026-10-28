@@ -67,5 +67,5 @@ if __name__=="__main__":
     controls(dest)
     if args.cpu is not None:
         measure(dest,args.cpu,list(product(KINDS,SIZES,MODES,LAYOUTS)),lambda k,n,m:model(n,m)[0],
-                args.target_ms,modes=ARMS,seed=809243,name="hash")
+                args.target_ms,modes=ARMS,seed=809243,name="hash",per_arm_time=True)
         write_ratios(dest,"hash")

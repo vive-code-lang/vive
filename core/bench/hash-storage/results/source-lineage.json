@@ -1,0 +1,42 @@
+{
+  "production": "86faae73afdcd1bcb539e55782c1f687a92f9b93",
+  "timed": "df1c23a5958204d90d791d0679124d7147466c95",
+  "calibrator": "f9833054e0fa3b9a739b524dd836f82802b1cfb1",
+  "original_equal_repeat": {
+    "status": "retired incomplete",
+    "pairs": 794,
+    "admitted": 534,
+    "small_empty_attempts": 59,
+    "small_empty_admitted": 0
+  },
+  "current_receiver": "a9944a030913ac89c83d0198bac281ba19b8e5a4",
+  "current_public_parent": "7bbbf84e1cd371e71c670323aefbe21c4d4b50ad",
+  "elapsed_known_ids": 1828,
+  "elapsed_remaining": [],
+  "receiver_raw_artifacts": {
+    "matched": 60,
+    "total": 60
+  },
+  "receiver_raw_scored_executables": {
+    "map_word-vive-clock-first": true,
+    "map_word-vive-kernel-first": true,
+    "map_word-rust-clock-first": true,
+    "map_word-rust-kernel-first": true,
+    "map_owner-vive-clock-first": true,
+    "map_owner-vive-kernel-first": true,
+    "map_owner-rust-clock-first": true,
+    "map_owner-rust-kernel-first": true,
+    "set_word-vive-clock-first": true,
+    "set_word-vive-kernel-first": true,
+    "set_word-rust-clock-first": true,
+    "set_word-rust-kernel-first": true,
+    "set_owner-vive-clock-first": true,
+    "set_owner-vive-kernel-first": true,
+    "set_owner-rust-clock-first": true,
+    "set_owner-rust-kernel-first": true
+  },
+  "additional_path_mapped_rust_artifacts": {
+    "matched": 16,
+    "total": 16
+  }
+}
