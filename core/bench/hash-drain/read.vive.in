@@ -1,0 +1,25 @@
+
+private proc drain_cap in table:@TABLE@ cap?:word ok table cap err table
+  locals root:ref<@TABLE@>
+  ref.local root table
+  call @CAP@ root cap -> got missing
+got:
+  drop root
+  return ok
+missing:
+  drop root
+  return err
+end
+
+private proc drain_size in cursor:@CURSOR@ n?:word ok cursor n err cursor
+  locals root:ref<@CURSOR@>
+  ref.local root cursor
+  call @DLEN@ root n -> got missing
+got:
+  drop root
+  return ok
+missing:
+  drop root
+  return err
+end
+

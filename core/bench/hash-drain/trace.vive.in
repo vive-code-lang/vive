@@ -1,28 +1,3 @@
-
-private proc drain_cap in table:@TABLE@ cap?:word ok table cap err table
-  locals root:ref<@TABLE@>
-  ref.local root table
-  call @CAP@ root cap -> got missing
-got:
-  drop root
-  return ok
-missing:
-  drop root
-  return err
-end
-
-private proc drain_size in cursor:@CURSOR@ n?:word ok cursor n err cursor
-  locals root:ref<@CURSOR@>
-  ref.local root cursor
-  call @DLEN@ root n -> got missing
-got:
-  drop root
-  return ok
-missing:
-  drop root
-  return err
-end
-
 proc drain_trace in reserve:word count:word holes:word take:word refill:word result?:word ok = result err =
   locals table:@TABLE@ cursor:@CURSOR@ old:word before:word after:word consumed:word seen:word tag:word bit:word test:word valid:word remaining:word expected:word again:word h:word @YIELDED@
   call @INIT@ table reserve else refused
