@@ -1,0 +1,40 @@
+# Public typed outcomes
+
+Status: implementation and unit checks in progress; the full Reference/native
+qualification and paired-spec update are still pending. This page is not a
+completed integration claim. The independent [contract](PROTOCOL.md), 79 literal
+cases, eleven refusal witnesses and four historical promotions were frozen at
+`7ab539a4`, before compiler edits. `34ccf770` corrects only the filename expectation
+for two legacy import-free diagnostics; codes and behavior remain unchanged.
+
+Public functions use existing Result and named-sum annotations. Imported policies
+can accept the complete typed value, preserving nominal domains, copy semantics
+and closed API retrieval. No policy keyword, match expression, runtime outcome
+object or public owner is added. Source and whole-agent token effects remain
+unmeasured.
+
+Callable exports flatten input words in parameter order and validate the declared
+tag, selected payload domains and zero inactive padding before executing the
+body. Invalid or unused malformed inputs trap without publishing any output.
+Standalone execution remains scalar-only. See the frozen protocol for exact
+limits and the planned actual Surface → Core → Reference/native checks.
+
+```sh
+python3 surface/tests/public-outcomes/replay.py --lake /path/to/pinned/lake \
+  --cc clang --core-tools-built-from FULL_BUILD_COMMIT \
+  --artifacts /tmp/vive-public-outcomes-clang --report /tmp/vive-public-outcomes-clang.json
+```
+
+Use committed, unchanged source and fresh artifact paths. Repeat with GCC.
+Qualification includes both call strategies, O0/O2/ASan+UBSan, all frozen
+observations, explicit promotions, located refusals, standalone refusals and
+admitted tag/padding/argument mutations. Initial failed attempts stay separate.
+
+An authorized read-only Opus 5.5 max-effort review recommended deriving imported
+provider declarations instead. The live checked query at `06a1e940` exposes word
+types and custody for this provider, but no Surface numeric bounds, nominal error
+domains or chosen trap finalizer. Those semantic contracts cannot be inferred
+from a word signature. Keep them explicit; do not treat a proposed derivation
+as available metadata or ask Core to guess client semantics. Public outcome
+interfaces expand ordinary checked composition while that separate question
+remains open.

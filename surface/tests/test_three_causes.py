@@ -22,6 +22,12 @@ class ThreeCauseContracts(unittest.TestCase):
 
     def test_frozen_refusals_keep_owned_and_copy_contracts_distinct(self):
         for case in json.loads((HERE / 'cases.json').read_text())['rejected']:
+            if case['id'] == 'public-outcome-input':
+                # Kept in the old record; public-outcomes/promotions.json adds
+                # independent boundary observations for this exact source.
+                checked = Checked(case['source'])
+                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+                continue
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
                 Checked(case['source'])
             self.assertEqual(caught.exception.code, case['diagnostic'])

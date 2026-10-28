@@ -290,8 +290,8 @@ class Graph:
                 for param, token in fn.params:
                     annotation = annotations.get(param.text)
                     if public:
-                        if isinstance(annotation, OutcomeType) or annotation in sums or annotation in resources:
-                            fail('S_UNSUPPORTED', 'public module inputs remain scalar', param)
+                        if annotation in resources:
+                            fail('S_UNSUPPORTED', 'public module inputs cannot carry owners', param)
                         closed(annotation, param)
                     params.append((param, replace(token, text=str(annotation)) if token else None))
                 if public:
@@ -332,6 +332,9 @@ class Graph:
             args = []
             for formal,_ in target.params:
                 if formal.text in bound:
+                    kind = target.annotations[formal.text]
+                    if isinstance(kind, OutcomeType) or kind in sums:
+                        fail('S_FORWARD', 'forwarding literals require scalar parameter contracts', bound[formal.text].token)
                     args.append(bound[formal.text])
                 else:
                     token = replace(fn.token, text=formal.text)
@@ -359,13 +362,13 @@ class Graph:
         public_sums = {entry.name + '.' + name for name in entry.parser.sums if name in entry.parser.public}
         for fn in checked.functions.values():
             if fn.public:
-                used.update(kind.root().name for kind in fn.parameter_types)
-                if isinstance(fn.result, OutcomeType):
-                    used.update(field for _, fields in fn.result.variants() for field in fields)
-                    if isinstance(fn.result, SumType):
-                        public_sums.add(fn.result.name)
-                else:
-                    used.add(fn.result)
+                for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
+                    if isinstance(kind, OutcomeType):
+                        used.update(field for _, fields in kind.variants() for field in fields)
+                        if isinstance(kind, SumType):
+                            public_sums.add(kind.name)
+                    else:
+                        used.add(kind)
         for name in public_sums:
             used.update(field for _, fields in sums[name].variants() for field in fields)
         checked.api_domain_names = used

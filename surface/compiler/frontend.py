@@ -531,8 +531,8 @@ class Checked:
                 mode = fn.modes.get(param.text)
                 annotation = fn.annotations.get(param.text)
                 if isinstance(annotation, OutcomeType) or annotation in self.sums:
-                    if fn.public or fn.body is None or mode:
-                        fail('S_UNSUPPORTED', 'outcome inputs require an explicitly typed private Surface helper', param)
+                    if fn.body is None or mode:
+                        fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
                     fn.parameter_types.append(self.named_type(annotation, kind))
                 elif kind and kind.text in self.resources:
                     if fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
@@ -934,13 +934,19 @@ class Checked:
                 fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
             functions = {entry: functions[entry]}
             fn = functions[entry]
-            returns = tuple(t for _, fields in fn.result.variants() for t in fields) if isinstance(fn.result, OutcomeType) else (fn.result,)
-            used = {*returns, *(kind.text for _, kind in fn.params)}
+            used, sums = set(), {}
+            for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
+                if isinstance(kind, OutcomeType):
+                    used.update(field for _, fields in kind.variants() for field in fields)
+                    if isinstance(kind, SumType):
+                        sums[kind.name] = kind
+                else:
+                    used.add(kind)
             domains = {name: bounds for name, bounds in domains.items() if name in used}
-            sums = {fn.result.name: fn.result} if isinstance(fn.result, SumType) else {}
         contract = {'profile': PROFILE, 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
-                    'functions': {n: {'parameters': [[t.text, k.text] for t, k in f.params],
+                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, OutcomeType) else k.root().name]
+                                                      for (t, _), k in zip(f.params, f.parameter_types)],
                                       'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
                                   for n, f in sorted(functions.items())}}
         if sums:
@@ -1339,14 +1345,37 @@ class Emitter:
         self.returns.pop()
         self.mark(returned)
 
+    def guard_outcome_inputs(self, fn, arguments):
+        """Validate the complete canonical word contract at an exported boundary."""
+        for (token, _), inferred, values in zip(fn.params, fn.parameter_types, arguments):
+            kind = inferred.root().name
+            if not isinstance(kind, OutcomeType):
+                continue
+            variants = kind.variants()
+            self.emit(f'le {values[0]} {len(variants)-1} else {self.trap}', token)
+            done = self.label()
+            for index, (_, fields) in enumerate(variants):
+                if index + 1 < len(variants):
+                    selected, next_case = self.label(), self.label()
+                    self.emit(f'eq {values[0]} {index} -> {selected} {next_case}', token)
+                    self.mark(selected)
+                for value, field in zip(values[1:], fields):
+                    self.guard(value, field, token)
+                for value in values[1+len(fields):]:
+                    self.emit(f'eq {value} 0 else {self.trap}', token)
+                self.emit(f'jump {done}', token)
+                if index + 1 < len(variants):
+                    self.mark(next_case)
+            self.mark(done)
+
     def program(self, entry, args):
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
-        if isinstance(fn.result, OutcomeType):
-            fail('S_UNSUPPORTED', 'Result entries require emit-core-export; standalone execution is scalar-only', fn.token)
+        if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
+            fail('S_UNSUPPORTED', 'outcome boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
         if len(args) != len(fn.params):
             fail('S_INPUT', f'entry needs {len(fn.params)} input values', fn.token)
         values = []
@@ -1377,8 +1406,12 @@ class Emitter:
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
-        values = [self.slot() for _ in fn.params]
-        self.function(fn, values, outputs if isinstance(fn.result, OutcomeType) else self.result)
+        arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
+                     if isinstance(kind.root().name, OutcomeType) else self.slot()
+                     for kind in fn.parameter_types]
+        values = [slot for argument in arguments for slot in (argument if isinstance(argument, tuple) else (argument,))]
+        self.guard_outcome_inputs(fn, arguments)
+        self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if self.slot_types[slot] == 'word':

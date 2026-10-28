@@ -383,3 +383,19 @@ public copyable outcome inputs are not implemented yet. No semantic or ABI
 change follows from this screen, so paired D35/C34 remains compatible and the
 shared spec paths remain released. Any implementation needs its own frozen
 behavior/custody/API contract and paired review before admission.
+
+## Public copyable outcome interface contract
+
+`7ab539a4` freezes 79 literal boundary cases, eleven source refusals and four
+historical public-input promotions before implementation. This extends existing
+typed public functions and module interfaces, using the established tag and
+payload word transport. Tags, active domains and zero inactive input padding
+must validate before the body; ordinary values copy, and traps publish nothing.
+Public owners, nested outcomes, Core-library outcome inputs and standalone
+outcome-boundary execution remain excluded. See [the contract](tests/public-outcomes/PROTOCOL.md).
+
+No new syntax is selected by the routing study. This slice expands reusable
+typed library composition; full qualification, paired review and efficiency
+accounting remain separate gates. The independent consultation's alternative
+of deriving provider domains is not supported by the current checked word/custody
+query. Numeric bounds and nominal error roles remain explicit semantic contracts.

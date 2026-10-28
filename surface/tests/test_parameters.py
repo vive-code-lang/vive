@@ -15,6 +15,11 @@ PREFIX = 'module t; domain N=0..3; '
 class OutcomeParameters(unittest.TestCase):
     def test_frozen_rejections(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            if case['id'] in ('public-result-parameter', 'public-sum-parameter'):
+                # Explicitly promoted, with independent public-outcomes ABI cases.
+                checked = Checked(case['source'])
+                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+                continue
             if case['id'] == 'unresolved-private-outcome':
                 continue  # Exact call-site outcome facts now resolve this old source.
             with self.subTest(case=case['id']):

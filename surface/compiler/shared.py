@@ -36,6 +36,8 @@ class ProcedureEmitter(Emitter):
                      self.slot(kind.root().name if kind.root().name in self.checked.resources else 'word')
                      for kind in fn.parameter_types]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
+        if entry:
+            self.guard_outcome_inputs(fn, arguments)
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:

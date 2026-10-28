@@ -22,6 +22,26 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The public copyable outcome input extension is implemented locally, with full
+qualification pending. Contract freeze `7ab539a4` supplies 79 literal cases,
+eleven refusals and four specific historical promotions; `34ccf770` corrects
+two legacy filename expectations without changing acceptance or values. All
+254 unit groups pass. APIs, inline/shared emissions and source maps for 94 older
+exports match their preimplementation snapshots exactly. Three initial real
+Core observations cover a valid wide input, an invalid tag and bad padding;
+they are not the complete native qualification.
+
+Next run `surface/tests/public-outcomes/replay.py` from committed clean source
+with Clang and GCC, using coherent Core tools built at `06a1e940`. Preserve
+literal outputs, six admitted mutation controls per compiler, output sentinels,
+and failure logs. Then obtain the shared spec handoff and update both editions
+before publishing the capability. Core's later drain/lookup changes are pending
+integration; preserve their commits and keep execution/tool pins distinct.
+The [prospective contract](tests/public-outcomes/PROTOCOL.md) excludes public
+owners, nested outcomes and Core-library outcome inputs. No token gain follows.
+
+### Previously published resource and research checkpoint
+
 Private-resource forwarding is qualified at `e7eda420`, after the `96e6bbd1`
 contract freeze and `20f9b172` implementation. Clang/GCC each pass **608 Reference
 and 1,824 native observations**, seven located refusals, absent-provider refusal,

@@ -60,7 +60,6 @@ class StructuredContracts(unittest.TestCase):
             ('pub f()->S{return Two(true,20);}', 'S_TYPE'),
             ('pub f()->S{return Err(20);}', 'S_TYPE'),
             ('pub f()->S{return 0;}', 'S_RESULT'),
-            ('pub f(s:S)->N{return 0;}', 'S_UNSUPPORTED'),
             ('pub f()->Result[S,E]{return Ok(0);}', 'S_UNSUPPORTED'),
             ('g()->S{return Ready();} pub f()->N{return g();}', 'S_UNSUPPORTED'),
             ('pub f()->S{r:S:=Ready();r=0;return r;}', 'S_RESULT'),
@@ -68,6 +67,9 @@ class StructuredContracts(unittest.TestCase):
         ]:
             with self.subTest(body=body):
                 self.rejected(SUMS + body, code)
+
+    def test_previous_public_sum_input_refusal_is_promoted(self):
+        Checked(PREFIX + SUMS + 'pub f(s:S)->N{return 0;}')
 
     def test_exhaustive_patterns_and_binding_scope(self):
         arms = ['Ready=>{return 0;} One(v)=>{return v;}',
