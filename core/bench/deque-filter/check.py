@@ -146,7 +146,7 @@ for kind in ('word','owner'):
         copied+=sum(g for _,g,_ in survivors)
         if j%101==0:
             args=[bins/'nativeC','reference',source,'retained',*map(str,c),'--fuel','300000']
-            if denied>=0:args+=['--deny',str(denied)]
+            if denied>=0:args+=['--deny-allocation',str(denied)]
             ref=json.loads(run(args))
             assert ref==dict(status='ok' if ok else 'err',result=h if ok else None),(trial,ref)
             refs.append([trial,ref])
@@ -154,6 +154,46 @@ for kind in ('word','owner'):
     qual['roots'][kind]=dict(normal_histories=len(cases),histories=len(trials),setup_refusals=denied_setup,
                              replacement_refusals=interrupted,wrapped=wrapped,visits=visits_total,
                              survivors=kept,replacement_survivors=copied,releases=releases,reference=len(refs))
+# Malformed clients are rejected before either interpretation or export.
+failures={
+    'abandon-scan':('disposer',"""proc bad in scan:DequeFilter<word> ok - err -
+  drop scan
+  return ok
+end"""),
+    'abandon-visit':('disposer',"""proc bad in visit:DequeFilterVisit<word> ok - err -
+  drop visit
+  return ok
+end"""),
+    'private-position':('private',"""proc bad in scan:ref<DequeFilter<word>> pos?:ref<word>@scan ok = pos err =
+  ref.field pos scan read
+  return ok
+end"""),
+    'live-probe':('live read span or reference',"""proc bad in scan:DequeFilter<word> ok = err =
+  locals anchor:ref<DequeFilter<word>> value:ref<word>
+  ref.local anchor scan
+  call deque_filter_probe<word> anchor value else no_value
+  drop anchor
+  call deque_filter_keep_current<word> scan else held
+  drop value
+  return ok
+held:
+  drop value
+  return err
+no_value:
+  drop anchor
+  return err
+end"""),
+}
+diagnostics={}
+for label,(reason,body) in failures.items():
+    src=out/(label+'.vive')
+    src.write_text('import '+os.path.relpath(CORE/'std/owned_deque.vive',out)+'\n'+body+'\n')
+    for name,argv in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','bad'])]:
+        result=sp.run(argv,text=True,capture_output=True)
+        assert result.returncode==1 and reason in result.stderr.lower(),(label,name,result.stderr)
+        diagnostics[label+'-'+name]=result.stderr
+(out/'refusals.json').write_text(json.dumps(diagnostics,indent=2)+'\n')
+qual['rejected_clients']=list(failures)
 qual.update(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip())
 (out/'qualification.json').write_text(json.dumps(qual,indent=2)+'\n')
 print(qual)
