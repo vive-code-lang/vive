@@ -1,0 +1,61 @@
+{
+  "base": "df1c23a5958204d90d791d0679124d7147466c95",
+  "candidate": "136e62e5745a58c23c7f64fda531409fbe801a60",
+  "kinds": {
+    "map_word": {
+      "input_equality": {
+        "map_word-rust-clock-first": true,
+        "map_word-rust-kernel-first": true,
+        "map_word-vive-clock-first": true,
+        "map_word-vive-kernel-first": true,
+        "rust.a": true
+      },
+      "emitted_changes": [
+        "-  for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_drop_1(&(((vv_type_1 *)(*p).data)[i])); }",
+        "+  if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_drop_1(&(((vv_type_1 *)(*p).data)[i])); } }"
+      ],
+      "controls_equal": true
+    },
+    "map_owner": {
+      "input_equality": {
+        "map_owner-rust-clock-first": true,
+        "map_owner-rust-kernel-first": true,
+        "map_owner-vive-clock-first": false,
+        "map_owner-vive-kernel-first": false,
+        "rust.a": true
+      },
+      "emitted_changes": [
+        "-  for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_drop_2(&(((vv_type_2 *)(*p).data)[i])); }",
+        "+  if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_drop_2(&(((vv_type_2 *)(*p).data)[i])); } }"
+      ],
+      "controls_equal": true
+    },
+    "set_word": {
+      "input_equality": {
+        "set_word-rust-clock-first": true,
+        "set_word-rust-kernel-first": true,
+        "set_word-vive-clock-first": true,
+        "set_word-vive-kernel-first": true,
+        "rust.a": true
+      },
+      "emitted_changes": [],
+      "controls_equal": true
+    },
+    "set_owner": {
+      "input_equality": {
+        "set_owner-rust-clock-first": true,
+        "set_owner-rust-kernel-first": true,
+        "set_owner-vive-clock-first": false,
+        "set_owner-vive-kernel-first": false,
+        "rust.a": true
+      },
+      "emitted_changes": [
+        "-  for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_owner_drop(&(((vv_owner *)(*p).data)[i])); }",
+        "+  if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { vv_owner_drop(&(((vv_owner *)(*p).data)[i])); } }"
+      ],
+      "controls_equal": true
+    }
+  },
+  "compiler": "e533c044eb3ae405bf0139f3befed6da233d5354",
+  "note": "Scored Vive executables and generated C comparison. Stock executables and allocation audits compare directly."
+}
