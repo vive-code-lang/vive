@@ -1,11 +1,25 @@
 """Validate split-control receipts against independent literal outcomes."""
 import json
+from copy import deepcopy
 from pathlib import Path
 import re
 
 from surface.tests.operations.retire.evidence import commands, passed
 
 HERE = Path(__file__).resolve().parent
+
+
+def expand_literal(baseline, record):
+    """Reconstruct the separately executed literal run without duplicate receipts."""
+    assert record['schema_version'] == 1 and record['format'] == 'split-literal-identical-receipts'
+    assert record['base_record'] == 'surface-operation-split-compact.json'
+    assert re.fullmatch(r'[0-9a-f]{40}', record['source_and_tools'])
+    validate(baseline, compact=True)
+    result = deepcopy(baseline)
+    result.update(source_revision=record['source_and_tools'], core_tools_built_from=record['source_and_tools'],
+        source_kind='literal hand-Core split-result control; Surface candidate not compiled')
+    validate(result, literal=True)
+    return result
 
 
 def validate(run, *, planned=False, surface=False, compact=False, literal=False):

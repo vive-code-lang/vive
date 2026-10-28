@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.operations.split.evidence import validate
+from surface.tests.operations.split.evidence import expand_literal, validate
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -23,6 +23,17 @@ class SplitEvidence(unittest.TestCase):
         for mode in ({}, {'planned': True}, {'surface': True}):
             with self.subTest(mode=mode), self.assertRaises(AssertionError):
                 validate(record, **mode)
+
+    def test_literal_receiver_retains_the_complete_matching_receipts(self):
+        base = json.loads((ROOT/'docs/spec/results/surface-operation-split-compact.json').read_text())
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-split-literal.json').read_text())
+        expanded = expand_literal(base, record)
+        self.assertEqual(expanded['commands'], base['commands'])
+        self.assertEqual(expanded['observations'], base['observations'])
+        self.assertNotEqual(expanded['source_revision'], base['source_revision'])
+        broken = deepcopy(base)
+        broken['commands'].pop()
+        with self.assertRaises((AssertionError, KeyError)): expand_literal(broken, record)
 
     def test_generated_plan_is_distinct_and_preserves_public_query_exits(self):
         record = json.loads((ROOT/'docs/spec/results/surface-operation-split-planned.json').read_text())

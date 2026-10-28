@@ -150,3 +150,19 @@ it failed before native execution and is not counted in the qualification.
 Use this stronger control for subsequent source accounting. Count the complete
 provider, required context and any adapters too; a short alias alone does not
 establish the minimum source or whole-agent acceptance gate.
+
+The Core team's subsequent review supplies a stronger literal control:
+`direct-literal.vive` calls the same provider with `0` directly and retains the
+original private header. At `a0c82ac8` its local receiver passes all 6/48 baseline
+and 18/18 mutant observations. Every retained receipt and all four generated C
+products match the concise-local run; only the source/tool pins and source-kind
+label differ. The [lossless record](../../../../docs/spec/results/surface-operation-split-literal.json)
+reconstructs this separately executed run without duplicating its receipts.
+Core's independent observations remain peer evidence, separate from this replay.
+
+A direct Core literal requires a verified read-only scalar parameter. Retention
+alone is weaker: a provider may change its retained word before returning.
+`forwarding.py` includes that positive provider/source case and the corresponding
+rejected literal Core call. Surface specialization keeps a private local for
+such providers, then discards that local on both ordinary exits. Do not replace
+it universally with a direct literal merely to shorten generated code.

@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "format": "split-literal-identical-receipts",
+  "base_record": "surface-operation-split-compact.json",
+  "source_and_tools": "a0c82ac84d7d51ffbcfba9d521eeb771924d7c08",
+  "note": "The separately executed literal-control run has identical commands, compiler versions and observations to the referenced concise-local run. Only source_revision, core_tools_built_from and source_kind differ. Expanding the record reconstructs the full actual report exactly; it does not relabel an unexecuted program. All four generated C products also compare byte-for-byte locally."
+}
