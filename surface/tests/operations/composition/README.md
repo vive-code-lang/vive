@@ -19,9 +19,11 @@ receipt/generation-exhaustion behavior remains identical. This is still a script
 receiver, not a real I/O adapter or complete Surface lifecycle implementation.
 
 The source neighbors reject abandoned LateAck, receipt reuse, wrong phases,
-backing use after release and faults before or after release. Ordinary Core may
-implicitly dispose of a disposable local buffer on return; omitting an explicit
-`drop data` is not an ownership failure. The non-disposable LateAck is different.
+backing use after release and faults before or after release. Checked storage
+returns require this local buffer to be vacant: removing `drop data` rejects at
+`return ok`. This corrects the earlier assertion that ordinary returns implicitly
+dispose of that backing. Fault disposal is a separate policy; LateAck still has
+no implicit disposer.
 
 Run the source neighbors with `../source/check.py --corpus` pointing to
 `rejections.json`. Run the existing receiver with its distinct composition mode:

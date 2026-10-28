@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "cases": [
+    {
+      "id": "ordinary-return-requires-vacant-buffer",
+      "control": "compact.vive",
+      "edits": [
+        {
+          "old": "  drop data\n",
+          "new": ""
+        }
+      ],
+      "at": "  return ok",
+      "diagnostic": "'data' must be vacant"
+    }
+  ]
+}
