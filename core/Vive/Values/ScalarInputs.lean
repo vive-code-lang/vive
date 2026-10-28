@@ -58,7 +58,7 @@ def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) :
     let selected := args.zipIdx.filter fun (slot, _) =>
       slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
     if selected.isEmpty then continue
-    let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+    let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
     for (slot, position) in selected do
       let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
       problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
