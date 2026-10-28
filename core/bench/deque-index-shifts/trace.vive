@@ -85,11 +85,11 @@ refused:
 end
 
 private proc insert_one in q:Deque<ShiftItem> index:word tag:word h:word ok = err =
-  locals item:ShiftItem box:owner tail:word
-  and tag tag 1
-  xor tail tag 90
-  owner.from box tag tail else refused
-  pack item tag box
+  locals item:ShiftItem box:owner key:word tail:word
+  and key tag 1
+  xor tail key 90
+  owner.from box key tail else refused
+  pack item key box
   mul h h 33
   call deque_insert<ShiftItem> q index item -> inserted retained
 inserted:
