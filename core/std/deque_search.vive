@@ -1,0 +1,17 @@
+import owned_deque.vive
+
+# The position is the first equal key or its insertion index.
+proc deque_binary_search<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word found?:word ok = pos found err =
+  locals item:ref<T>
+  call deque_lower_bound<T> data key pos else invalid
+  call deque_get<T> data pos item else missing
+  ref.cmp found item key
+  select.eq found found 1 1 0
+  drop item
+  return ok
+missing:
+  set found 0
+  return ok
+invalid:
+  return err
+end

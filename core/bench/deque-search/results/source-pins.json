@@ -1,0 +1,142 @@
+{
+  "source_input": "4ea2dcf35d859805a6b6a3842acc20a034c43d55",
+  "qualified_issuer": "501b1499b64e492a4ed3e2cf466667f8bdff1f6e",
+  "edition_public_pin": "9574b3de0468aedaf2b54be72c7c6b52958e8c54",
+  "historical_issuer": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+  "logical": "579039fb3020ae29c83b82fbe61b26b49e833121",
+  "anchored": "066b5d9a33d0a5c652963dd0a6b196cec244fa2b",
+  "selected": "ba043c5775bc7a457bf60e9d9792a369bba75fc2",
+  "selected_source_checks": {
+    "logical": {
+      "executed": "0c70630cf3162f4920175f2a09e2244476e00250",
+      "exact": [
+        "remapped stock archive",
+        "search_word.c",
+        "search_word.o",
+        "search_word-vive-driver.o",
+        "search_word-vive-kernel-first",
+        "search_word-vive-clock-first",
+        "search_word-vive-audit",
+        "search_word-rust-driver.o",
+        "search_word-rust-clock-first (source remap)",
+        "search_word-rust-kernel-first (source remap)",
+        "search_owner.c",
+        "search_owner.o",
+        "search_owner-vive-driver.o",
+        "search_owner-vive-kernel-first",
+        "search_owner-vive-clock-first",
+        "search_owner-vive-audit",
+        "search_owner-rust-driver.o",
+        "search_owner-rust-clock-first (source remap)",
+        "search_owner-rust-kernel-first (source remap)",
+        "whole allocation and digest TSV"
+      ]
+    },
+    "anchored": {
+      "executed": "f2ea40f2e3b543363061b87c1a4617d2d197927f",
+      "exact": [
+        "remapped stock archive",
+        "search_word.c",
+        "search_word.o",
+        "search_word-vive-driver.o",
+        "search_word-vive-kernel-first",
+        "search_word-vive-clock-first",
+        "search_word-vive-audit",
+        "search_word-rust-driver.o",
+        "search_word-rust-clock-first (source remap)",
+        "search_word-rust-kernel-first (source remap)",
+        "search_owner.c",
+        "search_owner.o",
+        "search_owner-vive-driver.o",
+        "search_owner-vive-kernel-first",
+        "search_owner-vive-clock-first",
+        "search_owner-vive-audit",
+        "search_owner-rust-driver.o",
+        "search_owner-rust-clock-first (source remap)",
+        "search_owner-rust-kernel-first (source remap)",
+        "whole allocation and digest TSV"
+      ]
+    },
+    "selected": {
+      "executed": "4ea2dcf35d859805a6b6a3842acc20a034c43d55",
+      "exact": [
+        "remapped stock archive",
+        "search_word.c",
+        "search_word.o",
+        "search_word-vive-driver.o",
+        "search_word-vive-kernel-first",
+        "search_word-vive-clock-first",
+        "search_word-vive-audit",
+        "search_word-rust-driver.o",
+        "search_word-rust-clock-first (source remap)",
+        "search_word-rust-kernel-first (source remap)",
+        "search_owner.c",
+        "search_owner.o",
+        "search_owner-vive-driver.o",
+        "search_owner-vive-kernel-first",
+        "search_owner-vive-clock-first",
+        "search_owner-vive-audit",
+        "search_owner-rust-driver.o",
+        "search_owner-rust-clock-first (source remap)",
+        "search_owner-rust-kernel-first (source remap)",
+        "whole allocation and digest TSV"
+      ]
+    }
+  },
+  "cohorts": {
+    "logical": {
+      "source": "579039fb3020ae29c83b82fbe61b26b49e833121",
+      "cells": 64,
+      "attempted_pairs": 602,
+      "accepted_pairs": 512,
+      "accepted_children": 1024,
+      "min_cpu_wall": 0.9808012214154087,
+      "max_sibling_ticks": 0,
+      "sample_children": 1460,
+      "observed_ids": 1462,
+      "remaining": [],
+      "exact_matched_inputs": 8,
+      "point_ns": 1793158116422780499
+    },
+    "anchored": {
+      "sources": {
+        "logical": "579039fb3020ae29c83b82fbe61b26b49e833121",
+        "runs": "066b5d9a33d0a5c652963dd0a6b196cec244fa2b",
+        "runner": "579039fb3020ae29c83b82fbe61b26b49e833121"
+      },
+      "cells": 64,
+      "attempted_groups": 485,
+      "accepted_groups": 384,
+      "accepted_children": 1152,
+      "sample_children": 1839,
+      "pilots": 384,
+      "min_cpu_wall": 0.9842635983082336,
+      "max_sibling_ticks": 0,
+      "observed_ids": 1841,
+      "remaining": [],
+      "point_ns": 1793159813142081974,
+      "exact_executables": 12,
+      "material_rule": "Both medians at least 5 percent in the same direction and both IQRs on that side of one."
+    },
+    "selected": {
+      "sources": {
+        "logical": "579039fb3020ae29c83b82fbe61b26b49e833121",
+        "hoisted": "ba043c5775bc7a457bf60e9d9792a369bba75fc2",
+        "runner": "579039fb3020ae29c83b82fbe61b26b49e833121"
+      },
+      "cells": 64,
+      "attempted_groups": 500,
+      "accepted_groups": 384,
+      "accepted_children": 1152,
+      "sample_children": 1884,
+      "pilots": 384,
+      "min_cpu_wall": 0.987095347990653,
+      "max_sibling_ticks": 0,
+      "observed_ids": 1886,
+      "remaining": [],
+      "point_ns": 1793161801012452206,
+      "exact_executables": 12,
+      "material_rule": "Both medians at least 5 percent in the same direction and both IQRs on that side of one."
+    }
+  }
+}

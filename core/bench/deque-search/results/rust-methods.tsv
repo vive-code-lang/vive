@@ -1,0 +1,6 @@
+rust_method	rust_source	status	operations	scope
+as_slices	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L1338	limited	deque_runs deque_run_len deque_run_get	Two anchored ranges checked per index; they are not slice<T> values.
+partition_point	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L2850	limited	deque_lower_bound deque_upper_bound	The two sorted structural bounds implement fixed monotone predicates; no arbitrary caller predicate.
+binary_search	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L2694	direct	deque_binary_search	Finds the first equal resident or its insertion index; Rust may return any equal resident.
+binary_search_by	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L2740	missing		No caller-supplied comparator.
+binary_search_by_key	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L2798	missing		No caller-supplied key projection.

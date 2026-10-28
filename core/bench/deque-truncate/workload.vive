@@ -1,0 +1,155 @@
+import ../../std/owned_deque.vive
+
+private proc front_count in n:word mode:word count?:word ok = count err =
+  set count 0
+  eq mode 0 -> done contig
+contig:
+  eq mode 2 -> done wrapped
+wrapped:
+  shr count n 2
+done:
+  return ok
+end
+
+private proc change<T> in ring:Deque<T> n:word mode:word extra?:word ok = extra err =
+  locals keep:word
+  set extra 0
+  lt mode 2 -> done choose
+choose:
+  eq mode 4 -> clear empty_refill
+empty_refill:
+  eq mode 6 -> refill full
+refill:
+  set extra n
+clear:
+  call deque_clear<T> ring -> done refused
+full:
+  eq mode 7 -> noop half
+noop:
+  set keep n
+  jump shorten
+half:
+  shr keep n 1
+  eq mode 5 -> add_back shorten
+add_back:
+  sub extra n keep
+shorten:
+  call deque_truncate<T> ring keep -> done refused
+done:
+  return ok
+refused:
+  drop extra
+  return err
+end
+
+private proc fill_word in ring:Deque<word> count:word base:word front:word ok = err =
+  locals i:word tag:word item:word
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  mul tag tag 2654435761
+  add tag tag 97
+  set item tag
+  lt i front -> first back
+first:
+  call deque_push_front<word> ring item -> advanced held
+back:
+  call deque_push_back<word> ring item -> advanced held
+advanced:
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+proc suffix_word in n:word mode:word result?:word ok = result err =
+  locals ring:Deque<word> front:word zero:word extra:word kept:word h:word tag:word item:word
+  set zero 0
+  call front_count n mode front else refused
+  call deque_init<word> ring n else refused
+  call fill_word ring n zero front else cleanup
+  call change<word> ring n mode extra else cleanup
+  call deque_len<word> ring kept else cleanup
+  set h 7
+  mul h h 33
+  add h h kept
+  call fill_word ring extra n zero else cleanup
+next:
+  call deque_pop_front<word> ring item else done
+  set tag item
+  mul h h 33
+  add h h tag
+  drop item
+  jump next
+done:
+  call deque_release_empty<word> ring else cleanup
+  set result h
+  return ok
+cleanup:
+  drop ring
+refused:
+  return err
+end
+
+private proc fill_owner in ring:Deque<owner> count:word base:word front:word ok = err =
+  locals i:word tag:word item:owner tail:word
+  set i 0
+next:
+  lt i count else done
+  add tag base i
+  mul tag tag 2654435761
+  add tag tag 97
+  xor tail tag 90
+  owner.from item tag tail else refused
+  lt i front -> first back
+first:
+  call deque_push_front<owner> ring item -> advanced held
+back:
+  call deque_push_back<owner> ring item -> advanced held
+advanced:
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+proc suffix_owner in n:word mode:word result?:word ok = result err =
+  locals ring:Deque<owner> front:word zero:word extra:word kept:word h:word tag:word item:owner
+  set zero 0
+  call front_count n mode front else refused
+  call deque_init<owner> ring n else refused
+  call fill_owner ring n zero front else cleanup
+  call change<owner> ring n mode extra else cleanup
+  call deque_len<owner> ring kept else cleanup
+  set h 7
+  mul h h 33
+  add h h kept
+  call fill_owner ring extra n zero else cleanup
+next:
+  call deque_pop_front<owner> ring item else done
+  owner.load tag item 0 else bad_item
+  mul h h 33
+  add h h tag
+  drop item
+  jump next
+done:
+  call deque_release_empty<owner> ring else cleanup
+  set result h
+  return ok
+bad_item:
+  drop item
+  jump cleanup
+cleanup:
+  drop ring
+refused:
+  return err
+end

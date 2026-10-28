@@ -1,0 +1,167 @@
+--- a/core/std/owned_deque.vive
++++ b/core/std/owned_deque.vive
+@@ -506,83 +506,6 @@
+   return err
+ end
+ 
+-# Select a physical run once. The binary-search loop holds a shared view of
+-# the indexed storage and probes physical indices directly.
+-private proc deque_bound<T:ord> in data:ref<Deque<T>> key:ref<T> limit:word pos?:word ok = pos err =
+-  locals cells:ref<slots<T>> front:ref<word> head:word cap:word len:word first:word size:word base:word offset:word half:word mid:word order:word zero:word item:ref<T>
+-  ref.field cells data cells
+-  slots.len len cells
+-  slots.capacity cap cells
+-  ref.field front data head
+-  ref.word head front
+-  drop front
+-  sub first cap head
+-  select.lt first len first len first
+-  eq first len -> left seam
+-seam:
+-  set zero 0
+-  slots.borrow item cells zero else invalid
+-  ref.cmp order item key
+-  drop item
+-  lt order limit -> right left
+-right:
+-  set base 0
+-  set offset first
+-  sub size len first
+-  jump start
+-left:
+-  set base head
+-  set offset 0
+-  set size first
+-start:
+-  set pos base
+-  eq size 0 -> finish narrow
+-narrow:
+-  lt 1 size else last
+-  shr half size 1
+-  add mid pos half
+-  slots.borrow item cells mid else bad_pos
+-  ref.cmp order item key
+-  drop item
+-  select.lt pos order limit mid pos
+-  sub size size half
+-  jump narrow
+-last:
+-  slots.borrow item cells pos else bad_pos
+-  ref.cmp order item key
+-  drop item
+-  add mid pos 1
+-  select.lt pos order limit mid pos
+-finish:
+-  drop cells
+-  sub pos pos base
+-  add pos pos offset
+-  return ok
+-bad_pos:
+-  drop pos
+-invalid:
+-  drop cells
+-  return err
+-end
+-
+-proc deque_lower_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+-  locals limit:word
+-  set limit 1
+-  call deque_bound<T> data key limit pos else invalid
+-  return ok
+-invalid:
+-  return err
+-end
+-
+-proc deque_upper_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+-  locals limit:word
+-  set limit 2
+-  call deque_bound<T> data key limit pos else invalid
+-  return ok
+-invalid:
+-  return err
+-end
+-
+ # The physical front and remaining count describe a half-open logical interval
+ # in the ring. The fixed view prevents growth or rotation during the scan.
+ private record DequeIter<T> anchored Deque<T> front:word mask:word left:word
+--- a/core/std/deque_search.vive
++++ b/core/std/deque_search.vive
+@@ -1,4 +1,78 @@
+ import owned_deque.vive
++
++# Search logical indices across a wrapped ring without moving its elements.
++private proc deque_run_bound<T:ord> in data:ref<Deque<T>> run:DequeRun<T>@data key:ref<T> limit:word pos?:word ok = pos err =
++  locals size:word half:word mid:word order:word item:ref<T>
++  call deque_run_len<T> data run size else empty_output
++  set pos 0
++  eq size 0 -> done narrow
++narrow:
++  lt 1 size else last
++  shr half size 1
++  add mid pos half
++  call deque_run_get<T> data run mid item else refused
++  ref.cmp order item key
++  drop item
++  select.lt pos order limit mid pos
++  sub size size half
++  jump narrow
++last:
++  call deque_run_get<T> data run pos item else refused
++  ref.cmp order item key
++  drop item
++  add mid pos 1
++  select.lt pos order limit mid pos
++done:
++  return ok
++refused:
++  drop pos
++empty_output:
++  return err
++end
++
++private proc deque_bound<T:ord> in data:ref<Deque<T>> key:ref<T> limit:word pos?:word ok = pos err =
++  locals first:DequeRun<T>@data second:DequeRun<T>@data zero:word offset:word order:word item:ref<T>
++  call deque_runs<T> data first second else invalid
++  set zero 0
++  call deque_run_get<T> data second zero item else left
++  ref.cmp order item key
++  drop item
++  lt order limit -> right left
++right:
++  call deque_run_len<T> data first offset else release
++  call deque_run_bound<T> data second key limit pos else release
++  add pos pos offset
++  jump done
++left:
++  call deque_run_bound<T> data first key limit pos else release
++done:
++  drop first
++  drop second
++  return ok
++release:
++  drop first
++  drop second
++invalid:
++  return err
++end
++
++proc deque_lower_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
++  locals limit:word
++  set limit 1
++  call deque_bound<T> data key limit pos else invalid
++  return ok
++invalid:
++  return err
++end
++
++proc deque_upper_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
++  locals limit:word
++  set limit 2
++  call deque_bound<T> data key limit pos else invalid
++  return ok
++invalid:
++  return err
++end
+ 
+ # The position is the first equal key or its insertion index.
+ proc deque_binary_search<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word found?:word ok = pos found err =
