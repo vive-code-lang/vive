@@ -3,8 +3,8 @@ mod api { include!(env!("VIVE_HOST_OWNED_API")); }
 use api::*;
 use host_owned_example as host;
 
-fn accepted<T,E>(result: Call<T,E>) -> T {
-    match result { Call::Ok(v) => v, _ => panic!("unexpected refusal") }
+fn accepted<T,E,I>(result: Call<T,E,I>) -> T {
+    match result { Call::Success(v) => v, _ => panic!("unexpected refusal") }
 }
 fn main() {
     let mut cases=0;
@@ -12,7 +12,7 @@ fn main() {
     for cap in [0u64,1,8,64] {
         for n in [0u64,1,3,8] {
             for cut in [0,n/2,n] {
-                let (mut q,)=accepted(Queue::new(cap));
+                let (mut q,_)=accepted(Queue::new(cap));
                 for id in 0..n { accepted(q.push(host::value(id))); }
                 for id in 0..cut {
                     let (value,)=accepted(q.pop());
