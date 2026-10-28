@@ -1,0 +1,89 @@
+{
+  "status": "independent expectations frozen before refusal-path harness",
+  "receiver_cases": {
+    "settlement": "../cases.json",
+    "generation": "../generation/cases.json"
+  },
+  "profiles": [
+    {
+      "id": "close-refuses",
+      "generation": false,
+      "procedures_return_err": [
+        "close_ready"
+      ]
+    },
+    {
+      "id": "generation-close-refuses",
+      "generation": true,
+      "procedures_return_err": [
+        "close_ready"
+      ]
+    },
+    {
+      "id": "observer-refuses",
+      "generation": true,
+      "procedures_return_err": [
+        "fixture_read_generation"
+      ]
+    },
+    {
+      "id": "both-refuse",
+      "generation": true,
+      "procedures_return_err": [
+        "close_ready",
+        "fixture_read_generation"
+      ]
+    }
+  ],
+  "client_modes": [
+    "hand-Core",
+    "internal-plan"
+  ],
+  "expected": "Every normal observation is identical to the unchanged independent receiver, including allocation denial. Both declared terminal exits consume Ready; both test-observer exits retain Ready and return the actual word.",
+  "mutation_controls": [
+    {
+      "id": "wrong-close-refusal-result",
+      "profile": "close-refuses",
+      "client": "internal-plan",
+      "mutation": "Set reused=0 only on close_ready err; keep duties and successful close arm unchanged.",
+      "different_cases": [
+        "zero-fresh",
+        "zero-stale",
+        "seven-fresh",
+        "seven-stale"
+      ]
+    },
+    {
+      "id": "erase-observer-refusal-word",
+      "profile": "observer-refuses",
+      "client": "internal-plan",
+      "mutation": "Set following=0 only after observer err, then still close the returned Ready.",
+      "different_cases": [
+        "zero-fresh",
+        "zero-stale",
+        "seven-fresh",
+        "seven-stale",
+        "last-reuse-fresh",
+        "last-reuse-stale"
+      ]
+    }
+  ],
+  "native_profiles": [
+    "Clang O0",
+    "Clang O2",
+    "fatal ASan/UBSan with leak detection"
+  ],
+  "source_refusals": [
+    {
+      "id": "retain-consumed-ready-on-close-refusal",
+      "change": "Add next to a close_ready err return list.",
+      "expected": "reject: Ready is consumed on either declared exit"
+    },
+    {
+      "id": "use-vacant-ready-after-recycle-refusal",
+      "change": "Call close_ready from recycle err.",
+      "expected": "reject: no Ready exists on that exit"
+    }
+  ],
+  "limits": "Test-only same-origin provider edits preserve complete checked signatures. No physical raw_ack failure, new public provider API, Surface syntax admission, scheduler proof or whole-agent token measurement."
+}
