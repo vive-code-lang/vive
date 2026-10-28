@@ -42,14 +42,17 @@ def cases():
             for n in range(len(data)+1):
                 ok=n>=12 and bad<0 and size>=12
                 add('wav_stream_start',data[:n],[MAX if size==0xffffffff else size-4] if ok else [])
-    for w,h,ch,inter in ((1,1,2,0),(31,57,6,1),(0,1,2,0),(0x4000001,1,2,0),(2,2,3,0),(2,2,6,2)):
-        ihdr=b'IHDR'+struct.pack('>IIBBBBB',w,h,8,ch,0,0,inter)
+    headers=[(1,1,2,0),(31,57,6,1),(0,1,2,0),(0x4000001,1,2,0)]
+    headers.extend((2,2,color,0) for color in range(7))
+    headers.append((2,2,6,2))
+    for w,h,color,inter in headers:
+        ihdr=b'IHDR'+struct.pack('>IIBBBBB',w,h,8,color,0,0,inter)
         png=b'\x89PNG\r\n\x1a\n'+struct.pack('>I',13)+ihdr+struct.pack('>I',binascii.crc32(ihdr))
         for bad in (-1,0,11,13,31):
             data=bytearray(png+b'abcd')
             if bad>=0:data[bad]^=32
             for n in range(len(data)+1):
-                ok=n>=33 and bad<0 and 0<w and 0<h and w*h<=0x4000000 and ch in (2,6) and inter<=1
+                ok=n>=33 and bad<0 and 0<w and 0<h and w*h<=0x4000000 and color in (0,2,3,4,6) and inter<=1
                 add('png_file_header',data[:n],[w,h] if ok else [])
     state=bytes.fromhex('0123456789abcdeffedcba9876543210')+bytes(72)
     for n in range(99):
