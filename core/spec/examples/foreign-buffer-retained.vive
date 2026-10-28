@@ -1,0 +1,2 @@
+import storage
+private foreign trusted nounwind proc remember c vive_remember in data:buffer<word> ok = err =

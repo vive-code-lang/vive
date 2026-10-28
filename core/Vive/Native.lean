@@ -6,6 +6,7 @@ import Vive.Optimize.Descriptors
 import Vive.Optimize.RangeVersion
 import Vive.Optimize.Plan
 import Vive.Optimize.ScalarFrame
+import Vive.Optimize.SilentReturns
 import Vive.Optimize.Scratch
 import Vive.Std.Native
 
@@ -120,7 +121,7 @@ private def sharedPrefix (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.
     | .tail callee => if callee == id then shared else f.entry.1.1.length
     | _ => shared
 
-/-- An immediate return touches neither the child's frame nor shared state.
+/-- A certified silent return touches neither the child's frame nor shared state.
 The FIFO join keeps the right child's observations, so only an active left
 child needs the ordinary call's save/restore. Both children run even on error. -/
 private def forkCode (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
@@ -265,9 +266,7 @@ def emitOpenHeap (p : LowLevel.Checked) (roots : List Nat) : Frontend.Result Str
 
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
     (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
-  let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
-    | some (.ret ok) => some ok
-    | _ => none
+  let entryReturns := Optimize.SilentReturns.entries p.image
   let (procedures, scratch) ← Optimize.nativePlan p.core id entryReturns
   let ops := procedures.flatMap Optimize.Reach.Procedure.ops
   let libs := Std.Native.link grants ops

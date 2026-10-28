@@ -35,13 +35,13 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.fpEnvironment)
   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
-  let mut providers : Std.HashMap String (List Bool) := {}
+  let mut providers : Std.HashMap String (List Foreign.Param) := {}
   let mut declarations := #[]
   for unit in units do
     for (name, byValue) in unit.providers do
       if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
         throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
-      if ieee && (name.startsWith "vv_ieee_" || ["fma","fmaf"].contains name) then
+      if ieee && Native.fpRuntimeSymbol name then
         throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
       if let some prior := providers[name]? then
         unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"

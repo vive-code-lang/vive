@@ -62,6 +62,20 @@ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside
   rw [← eq]
   exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)
 
+/-- With repeated actuals, only the last corresponding formal determines the restored slot. -/
+theorem restore_last_actual (saved returned : Slots) (front later : List Nat) (slot : Nat)
+    (inside : slot < saved.size) (last : slot ∉ later) :
+    (restoreArgs saved (front ++ slot :: later) returned)[slot]? = some returned[front.length]! := by
+  let prior := restoreArgs saved front returned
+  have fits : slot < prior.size := by simpa only [prior, restoreArgs_size] using inside
+  rw [restoreArgs, List.zipIdx_append, List.foldl_append, Nat.zero_add, List.zipIdx_cons, List.foldl_cons]
+  change ((later.zipIdx (front.length + 1)).foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!)
+    (prior.set! slot returned[front.length]!))[slot]? = _
+  rw [assigned_other]
+  · simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt fits]
+  · intro pair member same
+    exact last (same ▸ List.fst_mem_of_mem_zipIdx member)
+
 
 theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
   simp [word,h,Except.toOption]

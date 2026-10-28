@@ -23,6 +23,7 @@ import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
 import Vive.Values.Optimize.LiteralBranches
+import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
@@ -158,6 +159,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
   | .bits _ i => return r i
   | .convert p q i => return bits q (cast q (load p i))
   | .neg p i => return r i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
+  | .sqrt p i =>
+    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    return bits p (fn ++ load p i ++ ")")
   | .binary p fn i j =>
     let token := match fn with | .add => " + " | .sub => " - " | .mul => " * " | .div => " / "
     return bits p (load p i ++ token ++ load p j)
@@ -441,10 +445,10 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
   let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
-  let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+  let params := args.map fun (s, i) => foreignObjectType (Foreign.param s) ++ " *restrict " ++ arg i
   let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
     cParameters params ++ ")"
-  let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+  let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
     "    *" ++ arg i ++ " = " ++ out i ++ ";"
@@ -467,23 +471,23 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
 private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
+    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
   let generated := workers.zip (names.map (procName namePrefix names))
-  let mut shapes : List (String × List Bool) := []
+  let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if fpEnvironment && (symbol.startsWith "vv_ieee_" || ["fma","fmaf"].contains symbol) then
+      if fpEnvironment && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           widths.any (fun width => signedName namePrefix width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-      let shape := proc.decl.args.map (·.live)
+      let shape := proc.decl.args.map Foreign.param
       if let some prior := shapes.lookup symbol then
         unless prior == shape do
-          throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+          throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
       else
         shapes := (symbol, shape) :: shapes
   return shapes.reverse
@@ -650,6 +654,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
+  let cycles := CounterCycles.analyze e.proc
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -660,7 +665,14 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         if e.strips.any (fun l => l.finish-1 == i) then
           pure (.target gccX86Speed (.jump (label pc ++ "_scalar")) (go pc))
         else pure (go pc)
-      | .step op yes no => emitOp p e plans i op yes no window ranges hot
+      | .step op yes no =>
+        match cycles.rewrite? i op yes no with
+        | some (.advance key) =>
+          let index := e.place key.index
+          let limit := e.arg key.limit
+          pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
+        | some (.jump target) => pure (go target)
+        | none => emitOp p e plans i op yes no window ranges hot
     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
     let stmt := match ins with
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
@@ -817,7 +829,7 @@ end Native
 structure RenderedExport where
   symbol : String
   code : String
-  providers : List (String × List Bool)
+  providers : List (String × List Foreign.Param)
   fpEnvironment : Bool
 
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
