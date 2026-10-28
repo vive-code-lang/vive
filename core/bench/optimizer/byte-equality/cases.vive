@@ -1,0 +1,114 @@
+import storage
+
+# Equal UTF-8 strings have equal bytes. Stop at the first unequal byte.
+proc text_equal in left:bytes right:bytes equal?:word ok = equal err =
+  locals n:word m:word i:word a:word b:word
+  bytes.len n left
+  bytes.len m right
+  eq n m else different
+  set i 0
+scan:
+  lt i n -> read same
+read:
+  bytes.load a left i ?
+  bytes.load b right i ?
+  eq a b -> advance different
+advance:
+  add i i 1
+  jump scan
+same:
+  set equal 1
+  return ok
+different:
+  set equal 0
+  return ok
+end
+
+proc prefix_exit in left:bytes right:bytes start:word limit:word value?:word ok = value err =
+  locals i:word n:word a:word b:word
+  bytes.len n right
+  set i start
+head:
+  eq i limit -> same room
+room:
+  lt i n -> read exhausted
+read:
+  bytes.load a left i else short
+  bytes.load b right i else short
+  eq a b -> advance different
+advance:
+  add i i 1
+  jump head
+same:
+  set value 7
+  return ok
+different:
+  set value 4
+  return ok
+short:
+  set value 11
+  return ok
+exhausted:
+  set value i
+  return ok
+end
+
+# A consumer of the last byte must still see the real source assignment.
+proc observed in left:bytes right:bytes start:word limit:word value?:word ok = value err =
+  locals i:word a:word b:word
+  set i start
+  set a 173
+head:
+  lt i limit -> read same
+read:
+  bytes.load a left i else short
+  bytes.load b right i else short
+  eq a b -> advance different
+advance:
+  add i i 1
+  jump head
+same:
+  set value a
+  return ok
+different:
+  set value 300
+  return ok
+short:
+  set value 301
+  return ok
+end
+
+proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  locals a:word b:word
+  bytes.read a left start u24be ?
+  bytes.read b right limit u32le ?
+  xor result a b
+  return ok
+end
+
+proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  locals a:word b:word
+  bytes.read a left start u48le ?
+  bytes.read b right limit u48be ?
+  xor result a b
+  return ok
+end
+
+proc alternate in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  locals i:word
+  set i start
+  eq start 0 -> first second
+first:
+  lt i limit -> inc_first done
+inc_first:
+  add i i 1
+  jump second
+second:
+  lt i limit -> inc_second done
+inc_second:
+  add i i 1
+  jump first
+done:
+  set result i
+  return ok
+end

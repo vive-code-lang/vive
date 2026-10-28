@@ -392,9 +392,11 @@ def conformance(lake=None):
     for fixture in manifest['fixtures']:
         path = relative(ROOT / fixture['path'], core)
         status = 1 if fixture['kind'] == 'negative' else 0
-        if fixture['profile'] == 'rust-host':
-            out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status)
-            if status == 0:
+        if fixture['profile'] in ('rust-host', 'rust-values'):
+            out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
+            if status:
+                assert not out, 'refused Rust export produced code'
+            elif fixture['profile'] == 'rust-host':
                 assert 'pub trait Host' in out and 'pub fn evaluate' in out
         elif fixture['profile'] == 'owning-rust-host':
             check_owning_fixture(fixture, binaries['nativeOwn'], run)
@@ -441,6 +443,18 @@ def conformance(lake=None):
         exe = temporary / 'host'
         run([rustc, '--edition=2021', '-O', rust, '-o', exe])
         run([exe])
+        borrowed = run([binaries['nativeRust'], 'export', 'spec/examples/borrowed-fields.vive', 'field_pair'])
+        rust.write_text(borrowed + '''
+fn main() {
+    let bytes = [0xaa, 1, 2, 0x80, 0xfe, 0xff, 0x7f];
+    assert_eq!(evaluate(&bytes, 1), Some((0x010280feff7f, 0x7ffffe800201)));
+    assert_eq!(evaluate(&bytes[..6], 1), None);
+    assert_eq!(evaluate(&bytes, u64::MAX), None);
+}
+''')
+        run([rustc, '--edition=2021', '-O', rust, '-o', exe])
+        run([exe])
+        borrowed_frames = run([sys.executable, core / 'bench/optimizer/byte-equality/rust_check.py']).strip()
         env['CC'] = compiler
         run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         run([sys.executable, core / 'bench/host-results/check.py'])
@@ -487,6 +501,8 @@ def conformance(lake=None):
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases,
               'native_storage_examples': [Path(f['path']).stem for f in native_storage],
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
+              'borrowed_rust_fields': 'both six-byte orders, declaration-order tuple, short slice and maximal offset',
+              'borrowed_rust_reference': borrowed_frames,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
               'packed_byte_reads': packed_reads,
