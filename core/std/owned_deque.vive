@@ -601,6 +601,23 @@ proc deque_iter<T> in deq:ref<Deque<T>> iter?:DequeIter<T>@deq ok = iter err =
   return ok
 end
 
+# A checked half-open logical range uses the same borrowed position as the
+# complete deque. Crossing the physical wrap does not split the iterator.
+proc deque_range<T> in deq:ref<Deque<T>> start:word stop:word iter?:DequeIter<T>@deq ok = iter err =
+  locals all:DequeIter<T>@deq front:word mask:word left:word
+  le start stop else invalid
+  call deque_iter<T> deq all else invalid
+  unpack all front mask left
+  le stop left else invalid
+  add front front start
+  and front front mask
+  sub left stop start
+  pack iter front mask left
+  return ok
+invalid:
+  return err
+end
+
 proc deque_iter_len<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq n?:word ok = n err =
   locals front:word mask:word left:word
   unpack iter front mask left

@@ -1,0 +1,15 @@
+{
+  "production": "afd3f476eb41a78a0e2cf31bd750cc03efa21cff",
+  "checked_probe": "27b69da4e40db8468ab8d84bc54fd54988d6710b",
+  "selected_build": "d2fe942da7699f51f2a217a1b18c31dd83025e39",
+  "elapsed_source": "44a62a6c2ec18a8ef42642bb5e282cb7cd4df3fb",
+  "compiler": "0c21ccab81242415dddb9a517ca2da3933b139ee",
+  "original_range_production": "e80a73fe562f42abf0bcff2e769ec744914b2764",
+  "base": "1c74855d8cc3cfe52d91ba6394c523a661e3569c",
+  "rust_1_88_vecdeque_rows": 49,
+  "source_refs": 45,
+  "distinct_decls": 32,
+  "missing": 17,
+  "current_prebuilt_files": 28,
+  "actual_timed_executables": 8
+}
