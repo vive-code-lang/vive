@@ -89,3 +89,22 @@ control deliberately keeps two expressible exits and leaves settlement outside.
 No token-efficiency, binary-size or performance result follows from this control.
 Provider-query/context, adapters, branch bodies and repair costs remain charged
 when complete clients are compared. The stopped paid authoring cohort stays stopped.
+
+## Raw-word boundary holdouts
+
+`words.json` freezes four independent values at the unsigned 32-bit limit,
+immediately above it, above the signed 64-bit limit and at the unsigned 64-bit
+limit. `word_holdouts.py` specializes the internal plan with each value and uses
+the same driver and unchanged allocation observer. It checks Reference execution
+and Clang O0/O2/fatal sanitizers with allocation allowed and denied. It requires
+committed source and records source state before and after execution.
+
+```sh
+python3 surface/tests/operations/composition/word_holdouts.py \
+  --artifacts .local/branch-word-run --lake /path/to/core/lake \
+  --core-tools-built-from ACTUAL_BUILD_REVISION
+```
+
+These are internal Core-word holdouts, not an extension of Surface's admitted
+numeric domains. The [source-form comparison](SOURCE.md) keeps checked conversion
+and live late-acknowledgement duties explicit before any body syntax is admitted.
