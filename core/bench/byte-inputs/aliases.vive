@@ -1,0 +1,88 @@
+import ../../std/owned_vector.vive
+
+private proc shared in a:bytes b:bytes result?:word ok = result err =
+  locals x:word y:word na:word nb:word
+  bytes.load x a 0 ?
+  bytes.load y b 0 ?
+  bytes.len na a
+  bytes.len nb b
+  mul x x 257
+  add x x y
+  add x x na
+  add result x nb
+  return ok
+end
+
+private proc write_read in a:mutbytes b:bytes result?:word ok = result err =
+  locals x:word y:word
+  bytes.load x b 0 ?
+  bytes.store a 0 x ?
+  bytes.load y a 0 ?
+  set result y
+  return ok
+end
+
+proc aliases in src:bytes dst:mutbytes result?:word ok = result err =
+  locals same?:word overlap?:word changed?:word sum:word
+  call shared src src same ?
+  call shared src[0,4] src[1,4] overlap ?
+  call write_read dst[0,2] dst[2,2] changed ?
+  add sum same overlap
+  add result sum changed
+  return ok
+end
+
+private proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
+  slice.open child parent first count else miss
+  bytes.len width src
+  return ok
+miss: return err
+end
+
+proc lifetime in src:bytes first:word count:word result?:word ok = result err =
+  locals vec:Vector<word> parent:slice<word> child:slice<word> i:word element:word width?:word n:word
+  buffer.init vec 3 else refused
+  set i 0
+fill:
+  eq i 3 -> borrow insert
+insert:
+  add element i 10
+  buffer.put vec element else bad_element
+  add i i 1
+  jump fill
+borrow:
+  slice.open parent vec 0 3 else bad_vec
+  call loan src parent first count child width else bad_parent
+  slice.len n child
+  add result width n
+  drop child
+  drop parent
+  drop vec
+  return ok
+bad_parent:
+  drop parent
+  jump bad_vec
+bad_element:
+  drop element
+bad_vec:
+  drop vec
+refused: return err
+end
+
+# Each recursive call gets a shorter view. Refusal keeps writes from callers.
+proc walk in view:mutbytes depth:word result?:word ok = result err =
+  locals length:word remaining:word next:word subtotal?:word
+  bytes.len length view
+  eq depth 0 -> leaf nested
+nested:
+  bytes.store view 0 depth ?
+  sub remaining length 1
+  sub next depth 1
+  call walk view[1,remaining] next subtotal ?
+  add result length subtotal
+  return ok
+leaf:
+  bytes.store view 0 173 ?
+  set result length
+  return ok
+end

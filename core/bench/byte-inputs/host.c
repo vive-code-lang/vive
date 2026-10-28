@@ -1,0 +1,23 @@
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stddef.h>
+#include <string.h>
+extern bool vive_aliases(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+extern bool vive_lifetime(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+extern bool vive_walk(uint8_t *, size_t, uint64_t, uint64_t *);
+int main(void) {
+    uint8_t data[12] = {1,2,3,4,5,6,7,8,9,10,11,12};
+    uint8_t saved[12]; uint64_t n=0;
+    if (!vive_aliases(data,5,data+5,4,&n) || n!=543 || data[5]!=8) return 1;
+    memcpy(saved,data,sizeof(data));n=12345;
+    if (vive_aliases(data,5,data+4,4,&n) || n!=12345 || memcmp(saved,data,sizeof(data))) return 2;
+    if (!vive_lifetime(data,5,1,2,&n) || n!=7) return 3;
+    if (!vive_lifetime(data,5,3,0,&n) || n!=5) return 4;
+    n=12345;if (vive_lifetime(data,5,2,2,&n) || n!=12345) return 5;
+    uint8_t window[] = {9,8,7,6,5};
+    if (!vive_walk(window,5,2,&n) || n!=12 || memcmp(window,(uint8_t[]){2,1,173,6,5},5)) return 6;
+    n=12345;
+    if (vive_walk(window,2,4,&n) || n!=12345 || memcmp(window,(uint8_t[]){4,3,173,6,5},5)) return 7;
+    puts("shared reads, overlapping read windows, disjoint writes, returned slices, recursive windows and refusal prefix passed");
+}
