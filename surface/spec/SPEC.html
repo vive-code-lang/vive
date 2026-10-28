@@ -1381,7 +1381,7 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-019">VC-019</a> - Checking is bounded and reproducible</td>
 <td>scalar-0-subset</td>
-<td>bounded inference, generic checks and table evaluation; declaration queries share the whole-program check and name scope; production parallel checking pending</td>
+<td>bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal.</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
