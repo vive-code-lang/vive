@@ -48,19 +48,32 @@ private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat
   if accepted then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
 
-/-- Repeated positions and literals have no separate caller places available
-    for writeback. Validate their actual target bodies after every call is resolved. -/
-def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) : Result Unit := do
-  let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
+private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × String × List Nat) := Id.run do
+  let mut calls := []
   for h : pc in [:caller.code.size] do
-    let .step (.call name _ args _) .. := caller.code[pc] | continue
-    if args.Nodup && (slots.size == firstLiteral || args.all (· < firstLiteral)) then continue
-    let selected := args.zipIdx.filter fun (slot, _) =>
-      slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
-    if selected.isEmpty then continue
-    let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
-    for (slot, position) in selected do
-      let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
-      problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
+    if let .step (.call name _ args _) .. := caller.code[pc] then
+      unless args.Nodup && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
+        calls := (pc, name, args) :: calls
+  return calls.reverse
+
+/-- Repeated positions and literals have no separate caller places available
+    for writeback. Once a resolved parameter is verified, every call in this
+    checked program can use that result. -/
+def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
+  let mut verified : Std.HashSet Formal := {}
+  for (caller, source) in program.procs.zip sources do
+    let firstLiteral := source.slots.length
+    let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
+    for (pc, name, args) in candidateCalls caller slots.size firstLiteral do
+      let selected := args.zipIdx.filter fun (slot, _) =>
+        slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
+      if selected.isEmpty then continue
+      let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
+      for (slot, position) in selected do
+        let key := (name, position)
+        if verified.contains key then continue
+        let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
+        problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
+        verified := verified.insert key
 
 end Vive.Values.ScalarInputs
