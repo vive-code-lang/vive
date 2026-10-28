@@ -112,4 +112,151 @@ theorem advance_selected_store (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c
   rw [selected_byte l j withOr a b c d min max inside] at actual
   simp [advance,hit,actual,bind,Except.bind,pure,Except.pure]
 
+private def byteAt (src : ByteView) (j : Nat) (m : Memory) : UInt8 :=
+  (m.regions[src.region]!)[src.start+j]!
+private theorem get_byte_data (b : ByteArray) (j : Nat) : b[j]! = b.data[j]! := by
+  cases b with
+  | mk xs =>
+    by_cases inside : j < xs.size
+    · rw [getElem!_pos (ByteArray.mk xs) j (show j < (ByteArray.mk xs).size by exact inside),getElem!_pos xs j inside]
+      rfl
+    · rw [getElem!_neg (ByteArray.mk xs) j (show ¬ j < (ByteArray.mk xs).size by exact inside),getElem!_neg xs j inside]
+
+private theorem bytes_other (b : ByteArray) (off : i ≠ j) : (b.set! i v)[j]! = b[j]! := by
+  cases b with
+  | mk xs =>
+    rw [get_byte_data,get_byte_data]
+    change (xs.set! i v)[j]! = xs[j]!
+    simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,off]
+
+private theorem otherByte (separate : dst.region ≠ src.region ∨ dst.start+i ≠ src.start+j)
+    (valid : src.region < m.regions.size) :
+    byteAt src j (putByte dst i v m) = byteAt src j m := by
+  rcases separate with region | offset
+  · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
+  · by_cases region : dst.region = src.region
+    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region,Array.getElem?_setIfInBounds_self_of_lt valid,bytes_other _ offset]
+    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
+
+/-- Native writes only the selected output prefix, in increasing address order. -/
+private def writes (dst : ByteView) (pos : Nat) (m : Memory) : List UInt8 → Memory
+  | [] => m
+  | b :: rest => writes dst (pos+1) (putByte dst pos b m) rest
+
+private theorem source_unchanged_aux (bytes : List UInt8)
+    (valid : src.region < m.regions.size)
+    (disjoint : ∀ k, k < bytes.length → dst.region ≠ src.region ∨ dst.start+(pos+k) ≠ src.start+j) :
+    byteAt src j (writes dst pos m bytes) = byteAt src j m := by
+  induction bytes generalizing m pos with
+  | nil => rfl
+  | cons b rest ih =>
+    have stillValid : src.region < (putByte dst pos b m).regions.size := by
+      simpa [putByte,Array.set!_eq_setIfInBounds] using valid
+    have next : ∀ k, k < rest.length → dst.region ≠ src.region ∨ dst.start+(pos+1+k) ≠ src.start+j := by
+      intro k bound
+      have h := disjoint (k+1) (by simp;omega)
+      simpa [Nat.add_assoc,Nat.add_comm 1 k] using h
+    change byteAt src j (writes dst (pos+1) (putByte dst pos b m) rest) = _
+    rw [ih stillValid next]
+    exact otherByte (by simpa using disjoint 0 (by simp)) valid
+
+/-- Separate backing or disjoint byte intervals suffice for every source byte
+    to survive an arbitrary output prefix, including adjacent views of one backing. -/
+theorem source_after_prefix (bytes : List UInt8) (valid : src.region < m.regions.size)
+    (inside : j < src.length)
+    (separate : dst.region ≠ src.region ∨ dst.start+pos+bytes.length ≤ src.start ∨
+      src.start+src.length ≤ dst.start+pos) :
+    byteAt src j (writes dst pos m bytes) = byteAt src j m := by
+  apply source_unchanged_aux bytes valid
+  intro k bound
+  rcases separate with region|before|after
+  · exact Or.inl region
+  · exact Or.inr (by omega)
+  · exact Or.inr (by omega)
+
+private def laneIndex (l : ByteLayout) (j : Nat) :=
+  if l.bigEndian then l.bytes-1-j else j
+
+private theorem lane_lt (jlt : j < l.bytes) : laneIndex l j < l.bytes := by
+  unfold laneIndex
+  split <;> omega
+
+private def octet (src : ByteView) (r : Nat) (l : ByteLayout) (m : Memory) (k : Nat) : UInt8 :=
+  if k < l.bytes then byteAt src (r+k) m else 0
+
+private def mappedByte (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory) :=
+  let b := octet src r l m
+  (Bin.band.eval (Bin.shr.eval (assemble l withOr (b 0) (b 1) (b 2) (b 3)) (8*j).toUInt64) 255).toUInt8
+
+private theorem map_reads_lane (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :
+    mappedByte src r l j withOr m = byteAt src (r+laneIndex l j) m := by
+  let b := octet src r l m
+  have select := selected_byte l j withOr (b 0) (b 1) (b 2) (b 3) min max inside
+  change _ = [b 0,b 1,b 2,b 3].getD (laneIndex l j) 0 at select
+  rw [show mappedByte src r l j withOr m = _ from select]
+  have fits := lane_lt inside
+  have choices : laneIndex l j=0 ∨ laneIndex l j=1 ∨ laneIndex l j=2 ∨ laneIndex l j=3 := by omega
+  rcases choices with h|h|h|h <;> rw [h] at fits ⊢ <;> simp [List.getD,b,octet,fits]
+
+/-- The checked loop reads each packed element from the current memory and
+    writes its projection before starting the next element. -/
+private def runPrefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (n r pos : Nat) (m : Memory) : Memory :=
+  match n with
+  | 0 => m
+  | count+1 =>
+    let next := putByte dst pos (mappedByte src r l j withOr m) m
+    runPrefix src dst l j withOr count (r+l.bytes) (pos+1) next
+
+/-- The counted native loop can take every source byte from its entry memory.
+    Disjoint ranges permit this even when both views belong to one backing. -/
+private def sampledPrefix (src : ByteView) (l : ByteLayout) (j : Nat) (entry : Memory) (n r : Nat) : List UInt8 :=
+  match n with
+  | 0 => []
+  | count+1 => byteAt src (r+laneIndex l j) entry :: sampledPrefix src l j entry count (r+l.bytes)
+
+private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+    (n r pos : Nat) (entry m : Memory) (live : src.region < m.regions.size)
+    (extent : r+n*l.bytes ≤ src.length)
+    (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos)
+    (agree : ∀ off, off < src.length → byteAt src off m = byteAt src off entry) :
+    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j entry n r) := by
+  induction n generalizing r pos m with
+  | zero => rfl
+  | succ n ih =>
+    have ext : r + n*l.bytes+l.bytes ≤ src.length := by simpa [Nat.succ_mul,Nat.add_assoc] using extent
+    have lane : r+laneIndex l j < src.length := by have := lane_lt inside; omega
+    have same := (map_reads_lane src r l j withOr m min max inside).trans (agree _ lane)
+    let v := byteAt src (r+laneIndex l j) entry
+    let next := putByte dst pos v m
+    have stillLive : src.region < next.regions.size := by simpa [next,putByte,Array.set!_eq_setIfInBounds] using live
+    have nextAgree : ∀ off, off < src.length → byteAt src off next = byteAt src off entry := by
+      intro off bound
+      have sep : dst.region ≠ src.region ∨ dst.start+pos ≠ src.start+off := by
+        rcases ranges with different|before|after
+        · exact Or.inl different
+        · exact Or.inr (by omega)
+        · exact Or.inr (by omega)
+      exact (otherByte (v := v) sep live).trans (agree off bound)
+    have nextRanges : dst.region ≠ src.region ∨ dst.start+(pos+1)+n ≤ src.start ∨ src.start+src.length ≤ dst.start+(pos+1) := by
+      rcases ranges with different|before|after
+      · exact Or.inl different
+      · exact Or.inr (Or.inl (by omega))
+      · exact Or.inr (Or.inr (by omega))
+    simp only [runPrefix,sampledPrefix,writes,same]
+    exact ih (r+l.bytes) (pos+1) next stillLive (by omega) nextRanges nextAgree
+
+/-- At any length, the ordinary sequential pixel reads and writes produce the
+    same entire memory as copying the selected lane out of the entry buffer.
+    The caller's remaining computation can observe that same memory. -/
+theorem projected_prefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (withOr : Bool)
+    (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
+    (n r pos : Nat) (m : Memory) (live : src.region < m.regions.size)
+    (extent : r+n*l.bytes ≤ src.length)
+    (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos) :
+    runPrefix src dst l j withOr n r pos m = writes dst pos m (sampledPrefix src l j m n r) :=
+  prefix_agrees src dst l j withOr min max inside n r pos m m live extent ranges (fun _ _ => rfl)
+
 end Vive.Values.PackedLane
