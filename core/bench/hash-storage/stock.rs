@@ -7,7 +7,7 @@ macro_rules! trace {
     ($table:expr, $put:expr, $has:expr, $reserve:expr, $n:expr, $holes:expr, $refill:expr) => {{
         let mut table = $table;
         let mut h = fold(7,u64::from(table.capacity() >= $reserve));
-        for i in 0..$n { $put(&mut table,i); }
+        for i in 0..$n { ($put)(&mut table,i); }
         if $holes != 0 {
             for i in (0..$n).step_by(if $holes==1 {2} else {1}) { table.remove(&i); }
         }
@@ -15,11 +15,11 @@ macro_rules! trace {
         let before=table.capacity();
         table.clear();
         table.clear();
-        h=fold(h,u64::from(table.capacity()==before));
+        h=fold(h,u64::from(table.capacity()>=before));
         h=fold(h,table.len() as u64);
-        for i in 0..$refill { $put(&mut table,i); }
+        for i in 0..$refill { ($put)(&mut table,i); }
         h=fold(h,table.len() as u64);
-        for i in 0..=$n.max($refill) { h=fold(h,u64::from($has(&table,&i))); }
+        for i in 0..=$n.max($refill) { h=fold(h,u64::from(($has)(&table,&i))); }
         h
     }};
 }

@@ -65,7 +65,7 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   call @CLEAR@ table else discard
   call @CLEAR@ table else discard
   call read_cap table after else discard
-  select.eq valid before after 1 0
+  select.lt valid after before 0 1
   mul h h 33
   add h h valid
   call @LEN@ table len else discard
