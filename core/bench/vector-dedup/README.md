@@ -25,3 +25,14 @@ The Rust 1.88 comparison covers 3,484 histories, including a first duplicate at 
 The elapsed comparison used the Values issuer at `cea48e72`, structural scan `4ff928a6`, and the fresh-vector driver at `e5209674`. Each operation received a freshly constructed vector. The clock excluded construction and destruction of the returned vector. Clang++ 18 used libstdc++ `std::unique` followed by `erase`. Two link layouts each contributed eight admitted pairs per case. Across 24 cases, 192 of 765 pairs passed the CPU controls.
 
 For 65,536 distinct items, the new scan took 0.501–0.502 times the previous Vive elapsed time for words and 0.764–0.771 times for owners. With runs of eight words the ratios were 0.556 and 1.076. For owning values the largest repeated-key regression was 2.5%. The instruction table uses mode 0 for distinct keys, 1 for runs of eight, 2 for all equal, and 3 for alternating keys. [Paired timings](results/borrow-scan/elapsed.tsv) · [Instructions](results/borrow-scan/instructions.tsv)
+
+To rebuild a measured subject, use `fresh.py` from the checkout containing the driver. `LIBRARY` is the core directory at `ecc84913` for the original Vive scan or `4ff928a6` for the alternating scan. `ISSUER` is the core directory built at `cea48e72`. With Lean 4.19 on PATH, run the following from `core`. The two executables differ only in object link order. Change `words` to `owners` for the independently allocated payload case, or `--arm vive` to `--arm clang` to rebuild the C++ comparison. Use a fresh output directory for each combination.
+
+```sh
+export LEAN_PATH="$ISSUER/.lake/build/lib/lean"
+python3 bench/vector-dedup/fresh.py "$LIBRARY" "$ISSUER" /tmp/dedup-fresh-words --kind words --arm vive
+/tmp/dedup-fresh-words/clock-first 65536 0 1
+/tmp/dedup-fresh-words/kernel-first 65536 0 1
+```
+
+The executable prints the sum of the per-repeat digests and the elapsed nanoseconds inside the deduplication calls. Each repeat constructs a fresh original vector. The generated `timed.c` or `timed.cpp` retains the exact boundary calls around the outlined operation.
