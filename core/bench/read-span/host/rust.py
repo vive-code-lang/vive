@@ -11,6 +11,8 @@ with TemporaryDirectory() as tmp:
                "recover": CORE / "bench/optimizer/entry-spans/frames.vive",
                "partial_words": HERE / "calls.vive",
                "observe": CORE / "bench/optimizer/strip-loops/prefix.vive"}
+    for entry in ("gather", "mixed_fields", "redirected"):
+        sources[entry] = HERE / "calls.vive"
     for entry, source in sources.items():
         with (run / f"{entry}.rs").open("w") as stream:
             subprocess.run([CORE / ".lake/build/bin/nativeRust", "export", source, entry],
@@ -20,6 +22,9 @@ with TemporaryDirectory() as tmp:
 mod recover;
 mod partial_words;
 mod observe;
+mod gather;
+mod mixed_fields;
+mod redirected;
 fn main() {
     let data = [11, u64::MAX, 9, 81, 222];
     let words = &data[1..4];
@@ -36,6 +41,20 @@ fn main() {
     let (left, right) = ([1, 0, 9, 0], [0, 3, 0, 2]);
     assert_eq!(observe::evaluate(&left, &right[..2], 0, 2, 7), Some((0, 10, 2, 9)));
     assert_eq!(observe::evaluate(&left, &right, 0, 2, 7), Some((1, 28, 4, 9)));
+    let input = [3, 8, 13, 21, 34];
+    for (n, last) in [(0, 99), (1, 20), (2, 8), (3, 8), (4, 21)] {
+        assert_eq!(gather::evaluate(&input[..n], 0, 0), Some(last));
+    }
+    assert_eq!(gather::evaluate(&input, 1, 0), Some(34));
+    assert_eq!(gather::evaluate(&input, 1, 1), Some(25));
+    assert_eq!(gather::evaluate(&input, u64::MAX, 0), Some(99));
+    assert_eq!(redirected::evaluate(&input, 0, 4), Some(34));
+    assert_eq!(redirected::evaluate(&input, 0, u64::MAX), Some(8));
+    let bytes = [0x80, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x11];
+    assert_eq!(mixed_fields::evaluate(&bytes[..1], 0), Some(99));
+    assert_eq!(mixed_fields::evaluate(&bytes[..7], 0), Some(0x8001));
+    assert_eq!(mixed_fields::evaluate(&bytes[..8], 0), Some(0xcdab89674523));
+    assert_eq!(mixed_fields::evaluate(&bytes, 1), Some(0xcdef11));
 }
 ''')
     subprocess.run(["rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)

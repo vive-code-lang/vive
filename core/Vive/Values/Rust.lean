@@ -2,6 +2,7 @@ import Vive.RustControl
 import Vive.Values.Tabulate
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
+import Vive.Values.Optimize.ReadWindows
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -40,9 +41,9 @@ private def lookup (table : WordTable) (index : String) (hit miss : String) : St
   "{\n" ++ s!"static TABLE: [u{table.width.bits}; {table.words.size}] = [{rows}];\n" ++
     s!"if let Some(&value) = TABLE.get({index} as usize)" ++ " { " ++ hit ++ " } " ++ miss ++ "\n}"
 
-private def opCode (edge : Nat → Nat → String) (op : Op) (pc yes no : Nat) : Result String := do
-  let next := fun msg => msg ++ " " ++ edge pc yes
-  let branch := fun cond => "if " ++ cond ++ " { " ++ edge pc yes ++ " } " ++ edge pc no
+private def opCode (op : Op) (yes no : String) : Result String := do
+  let next := fun msg => msg ++ " " ++ yes
+  let branch := fun cond => "if " ++ cond ++ " { " ++ yes ++ " } " ++ no
   match op with
   | .set dst a => return next s!"v{dst} = {arg a};"
   | .bin f dst a b => return next s!"v{dst} = {binary f a b};"
@@ -50,22 +51,22 @@ private def opCode (edge : Nat → Nat → String) (op : Op) (pc yes no : Nat) :
   | .select f dst a b x y =>
     return next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
   | .lookup i table =>
-    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") (edge pc no)
+    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") no
   | .countZeros side dst a =>
     let count := match side with | .high => "leading_zeros" | .low => "trailing_zeros"
     return next s!"v{dst} = u64::from({arg a}.{count}());"
   | .move src dst => return next s!"v{dst} = v{src};"
-  | .drop _ => return edge pc yes
+  | .drop _ => return yes
   | .len dst view => return next s!"v{dst} = v{view}.len() as u64;"
   | .load dst view index =>
     let load := s!"v{view}.get({arg index} as usize)"
-    return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ edge pc no
+    return "if let Some(&value) = " ++ load ++ " { " ++ next s!"v{dst} = value;" ++ " } " ++ no
   | .byteLoad dst view index layout =>
     let load := s!"v{view}.get({arg index} as usize..).and_then(|s| s.first_chunk::<{layout.bytes}>())"
-    return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ edge pc no
+    return "if let Some(b) = " ++ load ++ " { " ++ next s!"v{dst} = {decoded layout};" ++ " } " ++ no
   | .divmod q rem a b =>
     let x := arg a; let y := arg b
-    return "if " ++ y ++ " == 0 { " ++ edge pc no ++ " } " ++
+    return "if " ++ y ++ " == 0 { " ++ no ++ " } " ++
       s!"let (q, r) = ({x} / {y}, {x} % {y}); " ++ next s!"v{q} = q; v{rem} = r;"
   | _ => throw "borrowed Rust export needs read-only byte and word operations"
 
@@ -106,8 +107,28 @@ private def call (workers : Workers) (name : String) (args : List Nat) : Result 
     if (args.drop (j+1)).contains i then none else some s!"v{i} = r{j};"
   return String.intercalate " " (invoke :: writes)
 
+/-- Run the same straight-line instructions on one checked array. A short
+    view takes the scalar path, including any earlier writes on refusal. -/
+private def readWindow (edge : Nat → Nat → String) (workers : Workers)
+    (first : Nat) (plan : ReadWindows.Plan) (scalar : String) : Result (String × List Nat) := do
+  let mut lines := #[]
+  let mut exits := [plan.finish]
+  for step in plan.steps do
+    match step with
+    | .read dst offset none => lines := lines.push s!"v{dst} = window[{offset}];"
+    | .read dst offset (some layout) =>
+      let bytes := (List.range layout.bytes).map fun i => s!"window[{offset+i}]"
+      lines := lines.push ("{ let b = &[" ++ String.intercalate ", " bytes ++ s!"]; v{dst} = {decoded layout};" ++ " }")
+    | .invoke name args no =>
+      lines := lines.push ((← call workers name args) ++ " if !ok { " ++ edge first no ++ " }")
+      exits := no :: exits
+    | .calculate op => lines := lines.push (← opCode op "" "")
+  let slice := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|s| s.first_chunk::<{plan.width}>())"
+  return ("if let Some(window) = " ++ slice ++ " {\n" ++
+    String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ scalar,exits)
+
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
-    (result : Bool → String) (pc : Nat) :
+    (windows : Array (Option ReadWindows.Plan)) (result : Bool → String) (pc : Nat) :
     Instr → Result (String × List Nat)
   | .jump dst => pure (edge pc dst,[dst])
   | .ret ok => pure ("return " ++ result ok ++ ";",[])
@@ -115,7 +136,10 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
   | .step (.call name _ args []) yes no => do
     return ((← call workers name args) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
   | .step op yes no => do
-    let scalar ← opCode edge op pc yes no
+    let scalar ← opCode op (edge pc yes) (edge pc no)
+    if let some window := windows[pc]! then
+      let (code,extra) ← readWindow edge workers pc window scalar
+      return (code,yes :: no :: extra)
     let plan := match op with
       | .cmp .lt (.reg _) _ => EqualFields.find? p pc yes
       | .cmp .eq (.reg _) _ => EqualFields.find? p pc no
@@ -151,7 +175,8 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
     | .worker callee =>
       ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
        fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
-  let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers result i ins
+  let windows := ReadWindows.select proc
+  let blocks edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers windows result i ins
   let labelled ← blocks RustControl.edge
   let body ← match RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst) with
     | .ok body => pure body

@@ -1,0 +1,79 @@
+import Vive.Values.ScalarInputs.Preservation
+
+/-! Straight-line reads from a shared view at constant offsets from one cursor. -/
+namespace Vive.Values.ReadWindows
+
+inductive Step where
+  | read (dst offset : Nat) (layout : Option ByteLayout)
+  | calculate (op : Op)
+  | invoke (name : String) (args : List Nat) (refused : Nat)
+
+structure Plan where
+  view : Nat
+  cursor : Nat
+  finish : Nat
+  width : Nat
+  steps : List Step
+
+private def access? : Op → Option (Nat × Nat × Nat × Option ByteLayout)
+  | .load dst view (.reg cursor) => some (dst,view,cursor,none)
+  | .byteLoad dst view (.reg cursor) layout => some (dst,view,cursor,some layout)
+  | _ => none
+
+/-- Success falls through. Ordinary calls may still leave by their original
+    refusal edge after restoring their actuals. A write to the view or cursor
+    ends the window unless it advances the cursor by a constant. -/
+private def scan (proc : CheckedProc) (first view cursor : Nat) : Option Plan := Id.run do
+  let mut offset := 0
+  let mut width := 0
+  let mut reads := 0
+  let mut steps : List Step := []
+  let mut best : Option Plan := none
+  for pc in [first:min proc.code.size (first+64)] do
+    let some (.step op yes no) := proc.code[pc]? | break
+    if yes != pc+1 then break
+    if let some (dst,source,index,layout) := access? op then
+      let size := (layout.map ByteLayout.bytes).getD 1
+      if source != view || index != cursor || dst == cursor || dst == view || offset+size > 64 then break
+      width := max width (offset+size)
+      reads := reads+1
+      steps := .read dst offset layout :: steps
+      if reads ≥ 3 && offset > 0 then best := some ⟨view,cursor,yes,width,steps⟩
+    else
+      match op with
+      | .bin .add dst (.reg src) (.lit n) =>
+        if dst == cursor && src == cursor then
+          offset := offset+n.toNat
+          if offset ≥ 64 then break
+        else if !ScalarInputs.untouched view op || !ScalarInputs.untouched cursor op then break
+      | .set .. | .bin .. | .select .. | .len .. | .countZeros .. | .call _ _ _ [] =>
+        if !ScalarInputs.untouched view op || !ScalarInputs.untouched cursor op then break
+      | _ => break
+      steps := (match op with | .call name _ args [] => .invoke name args no | _ => .calculate op) :: steps
+  return best.map fun plan => { plan with steps := plan.steps.reverse }
+
+/-- Select disjoint regions so that one instruction is copied at most once. -/
+def select (proc : CheckedProc) : Array (Option Plan) := Id.run do
+  let mut plans := Array.replicate proc.code.size none
+  let mut next := 0
+  for h : pc in [:proc.code.size] do
+    if pc < next then continue
+    if let .step op _ _ := proc.code[pc] then
+      if let some (_,view,cursor,_) := access? op then
+        if let some plan := scan proc pc view cursor then
+          plans := plans.set! pc (some plan)
+          next := plan.finish
+  return plans
+
+/-- A complete window makes each covered cursor addition representable. -/
+theorem cursor_offset (start len : UInt64) (width offset : Nat)
+    (full : start.toNat+width ≤ len.toNat) (inside : offset < width) :
+    (start + offset.toUInt64).toNat = start.toNat + offset := by
+  have bound : len.toNat < 2^64 := len.toNat_lt
+  have fits : start.toNat + offset < 2^64 := by omega
+  have small : offset < 2^64 := by omega
+  rw [UInt64.toNat_add]
+  change (start.toNat + offset % 2^64) % 2^64 = _
+  simp [Nat.mod_eq_of_lt small, Nat.mod_eq_of_lt fits]
+
+end Vive.Values.ReadWindows

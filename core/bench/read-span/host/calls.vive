@@ -7,6 +7,51 @@ private proc read_three in data:span seen:word ok = err =
   return ok
 end
 
+private proc mark in seen:word refuse:word ok = err =
+  add seen seen 17
+  eq refuse 0 ?
+  return ok
+end
+
+proc gather in data:span pos:word refuse:word seen?:word ok = seen err =
+  set seen 99
+  span.load seen data pos else done
+  add pos pos 1
+  call mark seen refuse else done
+  span.load seen data pos else done
+  add pos pos 2
+  span.load seen data pos else done
+done:
+  return ok
+end
+
+proc mixed_fields in data:bytes pos:word seen?:word ok = seen err =
+  set seen 99
+  bytes.read seen data pos u16be else done
+  add pos pos 2
+  bytes.read seen data pos u48le else done
+  add pos pos 4
+  bytes.read seen data pos u24be else done
+done:
+  return ok
+end
+
+private proc seek in pos:word target:word ok = err =
+  set pos target
+  return ok
+end
+
+proc redirected in data:span pos:word target:word seen?:word ok = seen err =
+  set seen 99
+  span.load seen data pos else done
+  add pos pos 1
+  span.load seen data pos else done
+  call seek pos target else done
+  span.load seen data pos else done
+done:
+  return ok
+end
+
 proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
   call read_three data seed -> full short
 full:
