@@ -56,7 +56,7 @@ next:
   lt count limit else close
   call map_filter_next<@T@,@T@> scan visit value else close
   ref.local root visit
-  call map_filter_key<@T@,@T@> root view else broken
+  call map_filter_key<@T@,@T@> root view else bad_root
   @READ_KEY_REF@
   drop view
   drop root
@@ -64,12 +64,12 @@ next:
   set bit 1
   shl bit bit tag
   and overlap seen bit
-  eq overlap 0 else broken
+  eq overlap 0 else abort_visit
   or seen seen bit
-  @READ_VALUE@
+  @VISIT_VALUE@
   xor head tag 256
-  eq read head else broken
-  call choose tag predicate selected else broken
+  eq read head else abort_visit
+  call choose tag predicate selected else abort_visit
   eq change 0 -> decide update
 update:
   xor head tag 512
@@ -86,13 +86,13 @@ recorded:
 decide:
   eq selected 0 -> keep take
 keep:
-  call map_filter_keep<@T@,@T@> visit value scan else broken
+  call map_filter_keep<@T@,@T@> visit value scan else keep
   jump next
 take:
-  call map_filter_take<@T@,@T@> visit scan key else broken
-  @READ_KEY@
+  call map_filter_take<@T@,@T@> visit scan key else abort_visit
+  @TAKEN_KEY@
   shr read read 6
-  eq read tag else broken
+  eq read tag else abort_taken
   or removed removed bit
   drop key
   drop value
@@ -100,14 +100,25 @@ take:
   jump next
 restore:
   set interrupted 1
-  call map_filter_keep<@T@,@T@> visit value scan else broken
+refill:
+  call map_filter_keep<@T@,@T@> visit value scan else refill
 close:
-  call map_filter_close<@T@,@T@> scan table else broken
+  call map_filter_close<@T@,@T@> scan table else close
   return ok
+bad_borrow:
+  drop view
+bad_root:
+  drop root
+abort_visit:
+  call map_filter_keep<@T@,@T@> visit value scan else abort_visit
+  jump abort_scan
+abort_taken:
+  drop key
+  drop value
+abort_scan:
+  call map_filter_close<@T@,@T@> scan table else abort_scan
 refused:
   return err
-broken:
-  fault
 end
 
 proc map_filter_trace in reserve:word n:word salt:word predicate:word limit:word change:word report:word result?:word ok = result err =
@@ -120,30 +131,30 @@ proc map_filter_trace in reserve:word n:word salt:word predicate:word limit:word
   set interrupted 0
   call apply table predicate limit change seen removed changed interrupted else discard
   set remains 0
-  call map_into_iter<@T@,@T@> table iter else broken
+  call map_into_iter<@T@,@T@> table iter else discard
 drain:
   call map_into_next<@T@,@T@> iter key value else empty
-  @READ_KEY@
+  @DRAIN_KEY@
   and tag read 63
-  eq tag salt else broken
+  eq tag salt else bad_pair
   shr tag read 6
-  lt tag n else broken
+  lt tag n else bad_pair
   set bit 1
   shl bit bit tag
   or overlap remains removed
   and overlap overlap bit
-  eq overlap 0 else broken
+  eq overlap 0 else bad_pair
   or remains remains bit
   and overlap changed bit
   select.eq head overlap 0 256 512
   xor head tag head
-  @READ_VALUE@
-  eq read head else broken
+  @DRAIN_VALUE@
+  eq read head else bad_pair
   drop key
   drop value
   jump drain
 empty:
-  call map_into_release_empty<@T@,@T@> iter else broken
+  call map_into_release_empty<@T@,@T@> iter else bad_iter
   eq report 0 -> visits one
 one:
   eq report 1 -> removals two
@@ -165,6 +176,10 @@ discard:
   drop table
 refused:
   return err
-broken:
-  fault
+bad_pair:
+  drop key
+  drop value
+bad_iter:
+  drop iter
+  return err
 end
