@@ -1,0 +1,83 @@
+{
+  "standard_library": "core/std/owned_deque.vive",
+  "implementations": {
+    "preserve": {
+      "source_commit": "289e617abda3382d3a466446e351a9ce68ed6e6c",
+      "stdlib_blob": "6fc46c7f5cc562cfcbd12cbc37acb5d3c3a36113"
+    },
+    "masked": {
+      "source_commit": "579e8e8fc531a8fecb1ef18fd8fc8695b3f7a52f",
+      "stdlib_blob": "d8d6e2dec5c375c7f673890b7e469c15b5a68c52",
+      "replay_from_selected": "policies/masked.patch"
+    },
+    "chunks": {
+      "source_commit": "d0a4865729d3d8d53d557ce2355fddd36c134fe0",
+      "stdlib_blob": "dd259868b0dc12c4e8692c308ce1f28ccc1327e0",
+      "replay_from_selected": "policies/chunks.patch"
+    },
+    "full": {
+      "source_commit": "e822ed8bcc7cf722c68455ff2f1e34e92ce3945f",
+      "stdlib_blob": "8e48b120e4190d169db4f98525d78aaae9554c5b",
+      "replay_from_selected": "policies/full.patch"
+    },
+    "spare": {
+      "source_commit": "05c02aac56666e490db8566d7a361846e52032fa",
+      "stdlib_blob": "05731c8c29f97d487f9b73c802996b606634ef0b",
+      "replay_from_selected": "policies/spare.patch"
+    },
+    "public_existing": {
+      "source_commit": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+      "stdlib_blob": "0973b0a289a4b3955653d0ed7e8c4fb233181720"
+    }
+  },
+  "compiler_source": "b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087",
+  "stock_rust": "1.88.0 (6b00bc388 2025-06-23)",
+  "host": "Clang 18.1.3, x86-64-v3, -O3",
+  "policy_comparisons": [
+    {
+      "runner": "084072bc831a1aff0d5c344ebcbb0d73cb7b84f8",
+      "arms": [
+        "masked",
+        "chunks",
+        "rust"
+      ],
+      "seed": 614883,
+      "orders": "all six permutations"
+    },
+    {
+      "arms": [
+        "public_existing",
+        "masked",
+        "rust"
+      ],
+      "seed": 614911,
+      "orders": "all six permutations",
+      "client": "core/bench/deque-gap"
+    },
+    {
+      "runner": "745010c6df884df0c94e9e185d6b81af40d5ee1e",
+      "arms": [
+        "preserve",
+        "full",
+        "spare",
+        "rust"
+      ],
+      "seed": 614951,
+      "orders": "two repeats of four position-balanced orders"
+    },
+    {
+      "runner": "745010c6df884df0c94e9e185d6b81af40d5ee1e",
+      "arms": [
+        "preserve",
+        "full",
+        "spare",
+        "rust"
+      ],
+      "seed": 614957,
+      "orders": "two repeats of four position-balanced orders",
+      "client": "core/bench/deque-gap"
+    }
+  ],
+  "compilation": "The timings use the private source pins above. The newer release qualification reproduced the selected Vive C, objects, drivers and executables and reproduced the pinned Rust archive and executables with a source-path remap.",
+  "replay": "In a separate checkout with the selected standard library, git apply core/bench/deque-transfer/policies/<role>.patch reproduces the complete measured owned_deque.vive for that role. The new transfer workload.vive and clock.rs are identical in these profiles."
+}

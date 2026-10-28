@@ -1,0 +1,118 @@
+import ../../std/owned_deque.vive
+
+resource Held tag:word box:owner
+
+private proc fill in q:Deque<Held> n:word front:word base:word ok = err =
+  locals i:word tag:word tail:word box:owner item:Held
+  set i 0
+next:
+  lt i n else done
+  add tag base i
+  xor tail tag 90
+  owner.from box tag tail else refused
+  pack item tag box
+  lt i front -> push_front push_back
+push_front:
+  call deque_push_front<Held> q item -> advanced held
+push_back:
+  call deque_push_back<Held> q item -> advanced held
+advanced:
+  add i i 1
+  jump next
+held:
+  unpack item tag box
+  drop box
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc consume in q:Deque<Held> h:word ok h err h
+  locals n:word item:Held tag:word box:owner value:word
+  call deque_len<Held> q n else next
+  mul h h 33
+  add h h n
+next:
+  call deque_pop_front<Held> q item else empty
+  unpack item tag box
+  mul h h 33
+  add h h tag
+  owner.load value box 0 else settle
+  mul h h 33
+  add h h value
+  owner.load value box 1 else settle
+  mul h h 33
+  add h h value
+settle:
+  drop box
+  jump next
+empty:
+  call deque_release_empty<Held> q -> done next
+done:
+  return ok
+end
+
+# Construct independently wrapped sequences, then consume the resulting
+# owners in logical order. Refused transfers leave both sequences observable.
+proc transfer_trace in cap:word n:word m:word front_a:word front_b:word mode:word arg:word result?:word ok = result err =
+  locals a:Deque<Held> b:Deque<Held> suffix:Deque<Held> view:ref<Deque<Held>> item:Held tag:word box:owner h:word flag:word zero:word hundred:word need:word actual:word
+  set h 7
+  set zero 0
+  set hundred 100
+  call deque_init<Held> a cap else failed
+  call fill a n front_a zero else clean_a
+  call deque_init<Held> b m else clean_a
+  call fill b m front_b hundred else clean_b
+  eq mode 3 -> reuse dispatch
+reuse:
+  call deque_append<Held> a b else refused
+  call deque_pop_back<Held> a item else clean_b
+  call deque_push_back<Held> b item -> success held
+held:
+  unpack item tag box
+  drop box
+  jump clean_b
+dispatch:
+  eq mode 0 -> append split
+append:
+  call deque_append<Held> a b -> success refused
+split:
+  eq mode 1 -> split_off reserve
+split_off:
+  call deque_split_off<Held> a arg suffix else refused
+  mul h h 33
+  add h h 1
+  call consume suffix h -> finish finish
+reserve:
+  call deque_reserve<Held> a arg else refused
+  add need n arg
+  ref.local view a
+  call deque_capacity_ref<Held> view actual else bad_capacity
+  drop view
+  le need actual -> success clean_b
+bad_capacity:
+  drop view
+  jump clean_b
+success:
+  set flag 1
+  jump status
+refused:
+  set flag 0
+status:
+  mul h h 33
+  add h h flag
+finish:
+  call consume b h -> finish_a finish_a
+finish_a:
+  call consume a h -> done done
+done:
+  set result h
+  return ok
+clean_b:
+  call consume b h -> clean_a clean_a
+clean_a:
+  call consume a h -> failed failed
+failed:
+  return err
+end
