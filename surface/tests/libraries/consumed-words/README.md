@@ -35,6 +35,12 @@ observer also checks that every output sentinel remains unchanged on a trap.
 Ordinary payload errors, invalid inputs, repeated arguments and nested-helper
 overflow remain distinct cases.
 
+After the worker-planning refactor, a [separate reconciliation](../../../../docs/spec/results/surface-consumed-words-reconciled.json)
+at `c6ddbb13`, using coherent tools built at `08a55ff9`, repeats the complete
+matrix and controls under both compilers. Every original normal observation
+matches, including the explicit-val control. This adds current compatibility
+evidence; it does not replace the first execution's source/tool pins.
+
 Before implementation, all three providers passed real Core admission and the
 checked query, but Surface rejected their consumed-input shape specifically.
 The retaining provider separately passed 64 Reference / 192 native observations
