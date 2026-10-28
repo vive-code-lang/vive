@@ -32,7 +32,14 @@ python3 surface/tests/public-outcomes/reconcile.py --lake /path/to/pinned/lake \
   --report /tmp/reconciled.json
 ```
 
-Artifact custody remains a runner obligation; equality is not attestation.
+Artifact custody remains a runner obligation; equality is not attestation. The
+[committed-writer reproduction](../../../docs/spec/results/surface-public-outcomes-reproduced.json)
+at `6235ea7f` passes the same 28 byte comparisons and 182 Reference observations,
+using the same `d3b571f7` Core tools. The earlier record remains unchanged.
+
+Later [physical-effect holdouts](effects/README.md) add 248 Reference and 744
+native observations per compiler, including a delayed guard detected only by
+the file-event observer. They retain all earlier public-input cases separately.
 
 The first Clang/GCC replay attempts remain failed at the fourth promotion:
 its original `[2,1,3]` input contains error code 3, outside the preexisting

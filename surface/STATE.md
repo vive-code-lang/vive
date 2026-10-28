@@ -23,13 +23,27 @@ recovery point, not an instruction to stop autonomous development.
 ## Current continuation
 
 Published checkpoint `4fd7ab84` and its mandatory board receipt are verified;
-paired D36/C35 paths are released. The next frozen holdouts are
-`tests/public-outcomes/effects/` at `247a1067`: retain all 42 existing resource
-histories plus 20 literal public-input cases. The later adapter/harness runs
-both direct and static-forwarded entries, both call strategies and native
-compilers. A delayed padding guard must still trap with untouched outputs, yet
-be caught by the independent file-event observer. Reference words alone cannot
-detect those effects. Full replay is pending; do not call this a pass yet.
+paired D36/C35 paths are released. Later [physical-effect holdouts](tests/public-outcomes/effects/README.md)
+are frozen at `247a1067` and qualified at `82fcc0d8` with Core tools `d3b571f7`.
+Clang/GCC each pass 248 Reference and 744 native observations, eight grant
+refusals and four admitted late-guard controls. All 496 sanitizer execution logs
+are empty. Native file events detect the mutation; Reference trap words agree.
+Evidence at `e78e723e` retains the four duplicated admission-log labels; both
+process records survive, only the latter raw logs remain. `f93ebce4` separates
+those names prospectively without relabeling observations.
+
+The public reconciliation writer at `6235ea7f` reproduces 28 Core/C byte
+comparisons and 182 Reference observations, retained separately at `e75c7de0`.
+Jeff's independent source review reported no material boundary issue. Neither
+source review nor repeated finite observations establish a native proof.
+
+All 258 unit groups and paired checks pass; the atlas checks 240 pages and
+41,245 local links. Next publish this focused evidence/checkpoint and continue
+beyond forwarding:
+inspect a monomorphic adapter to the existing Core vector library, freeze an
+independent allocation/retained-owner workload, and include the entire adapter
+and provider in source accounting. Broader collection support and whole-agent
+costs remain open; do not infer a new capability from an available Core library.
 
 Public copyable outcome inputs are qualified at `8e9c8718`, with implementation
 `0ca7ab88`, freeze `7ab539a4` and coherent Core tools `06a1e940`. Clang/GCC each
