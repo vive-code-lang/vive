@@ -26,8 +26,20 @@ luma. External row padding remains untouched.
 
 ## Pixel comparison
 
-The pinned FFmpeg CLI supplied 255 independent rawvideo frame outputs across
-all 17 directions. The 510 checked conversions matched all 3,850,374 active
+The checker reports how many raw frames match FFmpeg's default CPU dispatch
+byte for byte. On the x86 replay, 237 of 255 matched. The remaining 18 frames
+differed in 54 bytes, all in unused bits at the end of monochrome rows. The
+first difference was a 1×1 RGBA to `monow` frame. Vive wrote `0xd5` and FFmpeg
+wrote `0xf5`.
+
+A separate check compares every visible pixel against default dispatch and the
+unused monochrome bits against FFmpeg's scalar converter. It also checks that
+the bytes between rows remain untouched. All 510 conversions passed this check
+on the x86 replay.
+
+In the linked historical run, the pinned FFmpeg CLI supplied 255 independent
+rawvideo frame outputs across all 17 directions. The 510 conversions matched
+all 3,850,374 active
 oracle bytes (1,206,541 pixels), both tightly packed and with odd address
 offsets and row padding. Widths include every tail length for the four-pixel
 loop, and wide input channels independently traverse all 65,536 codes in a
