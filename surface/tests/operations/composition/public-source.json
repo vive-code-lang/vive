@@ -1,0 +1,57 @@
+{
+  "status": "frozen public-loader requirements before admission; not a passing CLI report",
+  "base": "continuation-candidate.vive",
+  "reuse": "All five positives and 26 source-located refusals from continuation-source.json remain required, with their original diagnostics and locations.",
+  "negative": [
+    {"id": "no-provider", "core_library": false, "diagnostic": "S_LIBRARY"},
+    {
+      "id": "explicit-core-import-has-precedence",
+      "insert_after_module": "import provider as core;\n",
+      "files": {"provider.vive": "module provider; pub domain D=0..0; pub target_first(value:D)->Bool { return true; }\n"},
+      "diagnostic": "S_BODY_SCOPE"
+    },
+    {
+      "id": "other-import",
+      "insert_after_module": "import provider as p;\n",
+      "files": {"provider.vive": "module provider; pub ping()->Bool { return true; }\n"},
+      "diagnostic": "S_BODY_SCOPE"
+    },
+    {"id": "local-domain", "insert_after_module": "domain D=0..1;\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "local-resource", "insert_after_module": "resource Other;\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "local-sum", "insert_after_module": "sum Other { Here, There }\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "ordinary-function", "append": "helper()->Bool { return true; }\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "alias-after-body", "append": "retire = core.close_ready();\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "alias-before-body", "insert_after_module": "retire = core.close_ready();\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "second-body", "append": "another = core.target_first(value:0) { return (data, late); }\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "reserved-entry", "old": "finish =", "new": "export =", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "unknown-operation", "old": "core.target_first", "new": "core.missing", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "private-issuer", "old": "core.target_first", "new": "core.fixture_ready", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "empty-written-success", "source": "module completion; finish = core.target_first(value:0) {}\n", "diagnostic": "S_BODY_PLAN"},
+    {"id": "empty-written-refusal", "source": "module completion; finish = core.target_first(value:0) else {}\n", "diagnostic": "S_BODY_PLAN"},
+    {"id": "explicit-arm-alternative", "source": "module completion; finish = core.target_first(value:0) { ok { return (data, late); } };\n", "diagnostic": "S_BODY_SCOPE"},
+    {"id": "trailing-semicolon", "append": ";\n", "diagnostic": "S_SYNTAX"},
+    {"id": "generic-selector", "old": "core.target_first", "new": "core.target_first[word]", "diagnostic": "S_SYNTAX"}
+  ],
+  "tool_boundaries": {
+    "check": "success, private body profile named accurately",
+    "api_without_entry": "success, empty public functions",
+    "api_selected_finish": "S_ENTRY",
+    "emit_core_unit_finish": "success, same Core and action/declaration maps as the qualified probe",
+    "emit_core_unit_unknown": "S_OPERATION",
+    "emit_core_export_finish": "S_ENTRY",
+    "run_finish": "S_ENTRY",
+    "emit_core_finish": "S_ENTRY",
+    "import_body_module": "S_OPERATION",
+    "source_changed_after_parse": "S_STALE",
+    "structured_source_auto_context": "complete types, anchors, literal bindings, both ordinary exits and identity-forwarded exits; body must not be labeled a static alias",
+    "context_provider_changes": "fresh metadata; written exit missing a new duty rejects, omitted exit retains it",
+    "context_does_not_certify_core": "core_admission remains not-run until actual Core admission; source revision does not bind external provider"
+  },
+  "remaining_controls": [
+    "Keep the existing forwarding corpus and explicit Surface import named core unchanged.",
+    "Check full 256-slot frame budget, including hidden literals, through the module loader.",
+    "Preserve dependency refusal and no provider/body authority for imported modules.",
+    "Use real CLI calls and a fresh actual provider query for the source qualification.",
+    "Repeat all independent Reference/native cases and admitted behavior mutations through the public entrypoint; a probe record is not that result."
+  ]
+}

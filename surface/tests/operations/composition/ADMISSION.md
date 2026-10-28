@@ -96,6 +96,13 @@ the existing forwarding and all older source rejection fixtures. Record where
 custody-valid intent drift and a new provider duty affect the derived contract;
 neither must be misreported as an ownership error.
 
+`public-source.json` now freezes eighteen additional module/source refusals and
+the tool/context boundaries before integration. Its expectations are prospective,
+not a passing CLI report. Reuse the original five positives and 26 source-located
+refusals without changing their diagnostics to accommodate the loader. In
+particular, literal parsing must not turn the body's word diagnostics into an
+unrelated forwarding error, and explicit imports must not erase an attached body.
+
 Rebuild both specification editions, run affected conformance and reader checks,
 and retain the actual source/tool pins before publishing with a verified board
 handoff. No general Surface/Core proof, full lifecycle implementation or OS
