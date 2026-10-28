@@ -1,0 +1,141 @@
+import ../../std/owned_hash_set.vive
+
+# Whole lifecycles include table construction, optional replacement, and drop.
+private proc hash_capacity in n:word mode:word cap?:word ok = cap err =
+  add cap n n
+  select.eq cap mode 6 n cap
+  return ok
+end
+
+private proc replace_id in n:word i:word mode:word id?:word ok = id err =
+  locals mask:word rank:word odd:word
+  eq mode 2 -> permute plain
+permute:
+  sub mask n 1
+  mul rank i 4099
+  and rank rank mask
+  add id rank rank
+  return ok
+plain:
+  add id i i
+  eq mode 5 -> hot mixed
+hot:
+  set id 0
+  return ok
+mixed:
+  and odd i 1
+  select.eq odd mode 4 odd 1
+  select.eq odd mode 1 0 odd
+  add id id odd
+  return ok
+end
+
+private proc replace_count<T:key> in set:HashSet<T> key:T h:word ok set h err set h
+  locals returned:HashSetReturned<T> recovered:T flag:word
+  call set_replace<T> set key returned -> inserted returned_key
+inserted:
+  set flag 0
+  jump count
+returned_key:
+  call set_replace_result<T> returned recovered -> replaced declined
+replaced:
+  drop recovered
+  set flag 1
+count:
+  mul h h 33
+  add h h flag
+  return ok
+declined:
+  drop recovered
+  return err
+end
+
+proc replace_word in n:word mode:word h?:word ok = h err =
+  locals set:HashSet<word> cap:word i:word id:word key:word inserted:word size:word
+  call hash_capacity n mode cap ?
+  call set_init<word> set cap else empty
+  set id 0
+  set i 0
+fill:
+  lt i n else queries
+  add id i i
+  set key id
+  call set_insert<word> set key inserted else bad_key
+  drop inserted
+  add i i 1
+  jump fill
+queries:
+  set h 7
+  eq mode 0 -> finish begin
+begin:
+  set i 0
+next:
+  lt i n else finish
+  drop id
+  call replace_id n i mode id else discard_result
+  set key id
+  call replace_count<word> set key h else discard_result
+  add i i 1
+  jump next
+finish:
+  call set_len<word> set size else discard_result
+  mul h h 33
+  add h h size
+  drop set
+  return ok
+discard_result:
+  drop h
+discard:
+  drop set
+empty:
+  return err
+bad_key:
+  drop key
+  jump discard
+end
+
+proc replace_owner in n:word mode:word h?:word ok = h err =
+  locals set:HashSet<owner> cap:word i:word id:word key:owner inserted:word size:word tail:word
+  call hash_capacity n mode cap ?
+  call set_init<owner> set cap else empty
+  set id 0
+  set i 0
+fill:
+  lt i n else queries
+  add id i i
+  xor tail id 90
+  owner.from key id tail else discard
+  call set_insert<owner> set key inserted else bad_key
+  drop inserted
+  add i i 1
+  jump fill
+queries:
+  set h 7
+  eq mode 0 -> finish begin
+begin:
+  set i 0
+next:
+  lt i n else finish
+  drop id
+  call replace_id n i mode id else discard_result
+  xor tail id 90
+  owner.from key id tail else discard_result
+  call replace_count<owner> set key h else discard_result
+  add i i 1
+  jump next
+finish:
+  call set_len<owner> set size else discard_result
+  mul h h 33
+  add h h size
+  drop set
+  return ok
+discard_result:
+  drop h
+discard:
+  drop set
+empty:
+  return err
+bad_key:
+  drop key
+  jump discard
+end
