@@ -1,0 +1,113 @@
+import ../../std/owned_hash_map.vive
+
+resource Duty payload:owner
+
+private proc make_duty in tag:word duty?:Duty ok = duty err =
+  locals data:owner tail:word
+  xor tail tag 90
+  owner.from data tag tail ?
+  pack duty data
+  return ok
+end
+
+private proc settle in duty:Duty total:word ok total err total
+  locals data:owner tag:word
+  unpack duty data
+  owner.load tag data 0 else malformed
+  drop data
+  add total total tag
+  add total total 1
+  return ok
+malformed:
+  drop data
+  return err
+end
+
+# A vacant entry can accept a mandatory value without ever disposing another.
+private proc insert_new in map:HashMap<word,Duty> key:word value:Duty ok map err map value
+  locals occupied:MapEntry<word,Duty> old:Duty vacant:MapVacant<word,Duty>
+  call map_entry<word,Duty> map key occupied old vacant -> occupied_slot vacant_slot
+occupied_slot:
+  call map_close<word,Duty> occupied old map else occupied_slot
+  return err
+vacant_slot:
+  call map_vacant_insert<word,Duty> vacant value map else restore
+  return ok
+restore:
+  call map_vacant_close<word,Duty> vacant map key else restore
+  return err
+end
+
+private proc settle_map in map:HashMap<word,Duty> total:word ok total err total
+  locals it:HashMapIntoIter<word,Duty> key:word item:Duty
+open:
+  call map_into_iter<word,Duty> map it else open
+next:
+  call map_into_next<word,Duty> it key item else empty
+  drop key
+  call settle item total -> next next
+empty:
+  call map_into_release_empty<word,Duty> it -> done next
+done:
+  return ok
+end
+
+# Keep an extracted or replaced original obligation alive through close and
+# a later allocation. Every refused allocation has a settlement path.
+proc held_filter in n:word mode:word refill:word result?:word ok = result err =
+  locals map:HashMap<word,Duty> scan:HashMapFilter<word,Duty> visit:HashMapFilterVisit<word,Duty> item:Duty held:Duty extra:Duty i:word key:word reserve:word total:word
+  set reserve 0
+  set i 0
+  set total 0
+  call map_init<word,Duty> map reserve else refused
+fill:
+  lt i n else open
+  call make_duty i item else discard
+  set key i
+  call insert_new map key item else discard_item
+  add i i 1
+  jump fill
+open:
+  call map_filter<word,Duty> map scan else discard
+  call map_filter_next<word,Duty> scan visit held else close_empty
+  eq mode 0 -> keep choose
+choose:
+  eq mode 1 -> extract replace
+keep:
+  call map_filter_keep<word,Duty> visit held scan else keep
+close_empty:
+  call map_filter_close<word,Duty> scan map else close_empty
+  jump drain
+extract:
+  call map_filter_take<word,Duty> visit scan key else keep
+  drop key
+  jump close_held
+replace:
+  set key 47
+  call make_duty key extra else keep
+keep_extra:
+  call map_filter_keep<word,Duty> visit extra scan else keep_extra
+close_held:
+  call map_filter_close<word,Duty> scan map else close_held
+  eq refill 0 -> release add_extra
+add_extra:
+  set key 32
+  call make_duty key item else release
+  call insert_new map key item else settle_extra
+  jump release
+settle_extra:
+  call settle item total -> release release
+release:
+  call settle held total -> drain drain
+drain:
+  call settle_map map total -> done done
+done:
+  set result total
+  return ok
+discard_item:
+  call settle item total -> discard discard
+discard:
+  call settle_map map total -> refused refused
+refused:
+  return err
+end
