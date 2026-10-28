@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"inputs": [0, 0], "expected": {"status": "returned", "words": [0]}},
+    {"inputs": [0, 9], "expected": {"status": "returned", "words": [9]}},
+    {"inputs": [1, 63], "expected": {"status": "returned", "words": [63]}},
+    {"inputs": [3, 18446744073709551615], "expected": {"status": "returned", "words": [18446744073709551615]}}
+  ],
+  "scope": "Direct Core roundtrips before a Surface mapping. No allocation denial or general ownership qualification."
+}
