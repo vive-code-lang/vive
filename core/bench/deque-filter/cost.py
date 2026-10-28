@@ -7,9 +7,9 @@ import subprocess as sp
 import sys
 from client import CORE,HERE,make
 
-issuer,out,reader=map(Path,sys.argv[1:])
+issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
-sys.path.insert(0,str(reader))
+sys.path.insert(0,str(CORE/'bench/owned-vector'))
 from scoped_ir import read
 bins=issuer/'.lake/build/bin'
 cc,cxx='/usr/bin/clang-18','/usr/bin/clang++-18'
