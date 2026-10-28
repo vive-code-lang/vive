@@ -137,6 +137,8 @@ def main():
     assert len(qualified['accepted']) == 6 and len(qualified['mutants']) == 8
     assert all(c['grade']['accepted'] for c in qualified['accepted'])
     assert all(not c['grade']['accepted'] and c['grade']['stage'] == 'reference' for c in qualified['mutants'])
+    assert len(qualified.get('release_controls', [])) == 1, 'Qualify wrapper-only release before a new cohort'
+    assert qualified['release_controls'][0]['grade']['accepted']
     assert not git('status', '--porcelain'), 'Freeze the entire tracked checkout before model requests'
     subprocess.run(['git', 'diff', '--exit-code', args.core_tools_built_from, '--', 'core'], cwd=ROOT, check=True)
     subprocess.run(['git', 'diff', '--exit-code', qualified['source_start'], '--',
@@ -152,7 +154,8 @@ def main():
         report.setdefault('resume_revisions', []).append(git('rev-parse', 'HEAD'))
     else:
         report = dict(status='running', source=git('rev-parse', 'HEAD'),
-            protocol='7a811c81', qualification_source=qualified['source_start'],
+            protocol='resource-generation-v2', protocol_document='surface/authoring/resource-pilot/PROTOCOL-v2.md',
+            qualification_source=qualified['source_start'],
             core_tools_built_from=args.core_tools_built_from,
             model='claude-opus-5-5', effort='max', tasks=[],
             cli_version=subprocess.check_output([args.claude, '--version'], text=True).strip(),

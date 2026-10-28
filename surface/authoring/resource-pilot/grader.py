@@ -41,7 +41,8 @@ def shape(language, source):
     return (set(imports) == {'storage', 'library.vive'}
             and all(re.search(r'\bcall\s+vector_'+name+r'<word>(?:\s|$)', text)
                     for name in ('init', 'push', 'pop'))
-            and re.search(r'\bdrop\s+\w+', text) is not None)
+            and (re.search(r'\bdrop\s+\w+', text) is not None
+                 or re.search(r'\bcall\s+vector_drop<word>(?:\s|$)', text) is not None))
 
 
 def grade(task, language, source, out, lake):

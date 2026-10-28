@@ -41,21 +41,20 @@ Instructions use live slots or unsigned literal operands, not expressions:
   is live, branch to its cleanup path rather than leak it through `?`.
 - `lt a b -> yes no` (also le/eq) branches to two labels. `le a b else failed`
   falls through if true. Labels are `name:` on their own line; use `jump name`.
-- `call helper arguments -> success refusal` applies the callee's declared live
+- Every procedure invocation starts with `call`; bare `vector_push<word> ...`
+  is not an instruction. `call helper arguments -> success refusal` applies the callee's declared live
   slots at each branch. `call helper arguments else failed` falls through on
   success; `call helper arguments ?` directly returns enclosing error on refusal.
   The latter is valid only when its occupancy/cleanup obligations permit it.
 - `return ok` and `return err` finish the procedure. Define ordinary helpers with
   their own declared arguments and exits; compact loops/selects need no helper.
 
-For this library, `vector_init<word> owner capacity` creates the owner on success
-and retains capacity on both exits. `vector_push<word> owner item` retains owner,
-consumes item on success, and retains item on refusal. Pass a live local item;
-an input argument retained by the caller's return contract must not be consumed.
-`vector_pop<word> owner item` requires vacant item, makes it live on success and
-leaves it vacant on refusal. Drop/move a previous popped local before reusing
-that vacant output slot. `drop owner` is the provider's exact terminal behavior;
-no need to call a forwarding wrapper or reconstruct a Surface match tree.
+The supplied signatures and operation contract specify each vector call's live
+slots. Copy a retained input to a local before push; reuse a pop output only
+after vacating it. Release with `drop owner` or the supplied
+`call vector_drop<word> owner ...`; both consume the vector and residents.
+Use either direct operations or ordinary helpers; no Surface-shaped match tree
+is required.
 
 Publish all task output words, including zero inactive payloads, on ordinary
 reports. A trap returns error with those outputs vacant; the native exporter

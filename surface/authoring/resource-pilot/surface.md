@@ -4,9 +4,12 @@ Return only one complete `.vive` client. The harness supplies `bag.vive`; import
 it as `b`. Do not redefine it or implement a substitute vector. Begin with
 `module client; import bag as b;`. Declare the task's named sum and public
 function, with the exact argument order and explicit public input/result types.
+Every domain or sum reachable from that public signature must be declared `pub`
+or imported from the public library; use `pub sum Report { ... }`, not a private
+`sum Report`. Private body-only domains and sums need no `pub`.
 The complete library source accompanies this primer.
 
-Domains use inclusive nonnegative bounds: `domain Total = 0..1071;`. Arithmetic
+Domains use inclusive nonnegative bounds: `pub domain Total = 0..1071;`. Arithmetic
 `+ - *` checks its exact nominal domain; different domains need a conversion
 such as `Total(item)`. Conversions trap outside their bounds. The exporter checks
 public domains and Bool 0..1 before the body. `Bool`, `true` and `false` are built
@@ -20,7 +23,7 @@ Statements end in semicolons; braces delimit bodies. No implicit final expressio
 or ternary expression is supported. Inference uses all constraints, not only the
 initial literal. An empty match arm is `{}`.
 
-`sum Answer { Got(b.Item), Missing }` introduces named closed variants; construct
+`pub sum Answer { Got(b.Item), Missing }` introduces named closed variants; construct
 them as `Got(value)` or `Missing()`. Use the task's exact variant order and fields.
 `Result[A,B]` has `Ok(A)` and `Err(B)`; match calls or saved results:
 

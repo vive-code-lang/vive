@@ -14,8 +14,13 @@ def validate(record):
     assert {c['label'] for c in record['accepted']} == {
         task+'-'+language for task in cases for language in ('surface', 'core')}
     assert len(record['accepted']) == 6 and len(record['mutants']) == 8
-    for control in record['accepted']:
-        task, language = control['label'].rsplit('-', 1)
+    release = record.get('release_controls', [])
+    if release:
+        assert len(release) == 1 and release[0]['label'] == 'release-wrapper'
+        assert release[0]['task'] == 'larger_roundtrip' and release[0]['language'] == 'core'
+    for control in record['accepted'] + release:
+        task, language = ((control['task'], control['language']) if 'task' in control else
+                          control['label'].rsplit('-', 1))
         grade = control['grade']
         assert grade['accepted'] and grade['stage'] == 'accepted'
         expected = [case['expected'] for case in cases[task]]
@@ -60,12 +65,12 @@ def main():
     args = parser.parse_args()
     if args.check:
         validate(expand(json.loads(args.check.read_text())))
-        print('PASS: six actual client controls and eight admitted policy mutants')
+        print('PASS: actual client/release controls and eight admitted policy mutants')
         return
     assert args.raw and args.output
     raw = json.loads(args.raw.read_text())
     validate(raw)
-    for control in raw['accepted']+raw['mutants']:
+    for control in raw['accepted']+raw['mutants']+raw.get('release_controls', []):
         for command in control['grade']['commands']:
             command['stdout_bytes'] = len(command['stdout'].encode())
             if command['label'].endswith('-export'):

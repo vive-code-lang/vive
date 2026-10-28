@@ -19,7 +19,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     path = out / 'qualification.json'
     record = dict(status='running', core_tools_built_from=args.core_tools_built_from,
-                  accepted=[], mutants=[])
+                  accepted=[], mutants=[], release_controls=[])
     def state():
         subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--'], cwd=ROOT, capture_output=True, check=True)
         return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -74,6 +74,16 @@ def main():
                     assert 'expected' in result['feedback'] and 'observed' in result['feedback']
                     assert all(c['exit_code'] == 0 and not c['timed_out'] for c in result['commands'])
                 print(label, 'accepted and wrong-policy controls detected', flush=True)
+        task = next(task for task in tasks if task['id'] == 'larger_roundtrip')
+        source = (HERE / 'controls/core-wrapper.vive').read_text()
+        assert not re.search(r'\bdrop\s+\w+', source)
+        result = grade(task, 'core', source, out / 'release-wrapper', args.lake)
+        record['release_controls'].append(dict(label='release-wrapper', task=task['id'],
+            language='core', source=source, grade=result,
+            provenance='Core-authored review witness retained unchanged; not a model submission'))
+        save()
+        assert result['accepted'], result['feedback']
+        print('wrapper-only release accepted', flush=True)
         record['source_end'] = state()
         assert record['source_start'] == record['source_end']
         record['status'] = 'passed'

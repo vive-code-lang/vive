@@ -13,6 +13,7 @@ try:
     spec = importlib.util.spec_from_file_location('resource_pilot_runner', HERE / 'run.py')
     RUN = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(RUN)
+    GRADER = sys.modules['grader']
 finally:
     sys.path.pop(0)
     for name, module in previous.items():
@@ -21,6 +22,12 @@ finally:
 
 
 class ResourcePilotAccounting(unittest.TestCase):
+    def test_wrapper_only_release_is_an_admissible_source_shape(self):
+        source = (HERE / 'controls/core-wrapper.vive').read_text()
+        self.assertNotRegex(source, r'\bdrop\s+\w+')
+        self.assertTrue(GRADER.shape('core', source))
+        self.assertFalse(GRADER.shape('core', source.replace('call vector_drop<word>', '# omitted terminal')))
+
     def test_provider_mismatch_and_refusal_never_reach_language_grading(self):
         usage = dict(input_tokens=10, cache_creation_input_tokens=20,
                      cache_read_input_tokens=0, output_tokens=30)
