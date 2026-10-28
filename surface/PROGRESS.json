@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "public-copyable-outcome-inputs-qualified",
+  "phase": "bounded-vector-integration-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -296,13 +296,13 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Publish qualified vector loss and evaluate the next bounded improvement",
+    "step": "Publish current-Core vector qualification, then measure declaration workflow and agent costs",
     "published_checkpoint": "1ab8d04f7afff301355a42672d0c2ad2494c8a00",
-    "contract_freeze": "7ab539a4",
+    "contract_freeze": "61e26a79",
     "diagnostic_correction": "34ccf770",
-    "core_tools_built_from": "06a1e9405e32c09674f19a0f381256aa54e393f4",
-    "execution_source": "8e9c8718ed81f64410705777708f01b28f0ef3c6",
-    "qualification": "passed-clang-and-gcc",
+    "core_tools_built_from": "052102420373da3d616964d0aefd00d71b4d4913",
+    "execution_source": "052102420373da3d616964d0aefd00d71b4d4913",
+    "qualification": "vector-and-Core-controls-passed-clang-and-gcc",
     "verified_this_checkpoint": [
       "Each Clang/GCC: 182 Reference and 546 native observations, 11 source refusals, 3 standalone refusals, 4 historical promotions and 6 admitted mutations",
       "56 empty sanitizer execution batch logs",
@@ -317,17 +317,19 @@
       "Vector: each Clang/GCC 64 Reference / 192 native, 3 custody refusals, 4 admitted mutations at d2c81938/61e26a79",
       "Direct and same-adapter Core: each Clang/GCC 64 Reference / 192 native and 4 admitted controls at 9cff7e25/61e26a79",
       "Source counter 3cce15b9: Surface authored 702 vs direct Core 377/376; complete closure 2372/2374 vs 2047/2048",
-      "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass"
+      "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass",
+      "Separate full vector replay at 05210242 with coherent current tools: both Surface and Core treatments each pass 64 Reference /192 native per compiler, original refusals/mutations, eight empty sanitizer batch logs",
+      "262 unit groups and paired D37/C36, 282 reviewed sources; original execution/count pins retained"
     ],
     "remaining": [
-      "Run aggregate unit/paired/atlas checks, reconcile peers and publish exact bounded evidence",
-      "Evaluate typed-binding/source repetition without treating a free adapter as sufficient",
-      "Measure optional compiled declaration queries on a real Surface workflow with cold setup counted",
-      "Preserve independent controls and continue broader source/whole-agent improvements beyond 2.15x"
+      "Regenerate atlas/link report after D37/C36 integration, fetch and publish cohesive vector commits with verified broadcast",
+      "Measure optional compiled declaration queries on a real Surface workflow with cold setup and binary size counted",
+      "Run a visible development agent pilot with actual failures, teaching, tools and repair costs; not held-out S3 acceptance",
+      "Continue evaluating typed-binding/source repetition without treating a free adapter as sufficient or settling at 2.15x"
     ],
-    "paired_files": "Xatu owns D37/C36 for borrowed unread slices; collection fixture changes no rule",
+    "paired_files": "D37/C36 published by Xatu and released; vector fixture changes no rule or borrowed-view support",
     "continue_after_checkpoint": true,
-    "evidence": "docs/spec/results/surface-public-outcomes.json",
+    "evidence": "docs/spec/results/surface-vector-reconciled.json",
     "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
     "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json",
     "effects_freeze": "247a1067",
@@ -343,7 +345,13 @@
     "collection_core_controls": "passed-clang-and-gcc",
     "collection_core_control_source": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae",
     "collection_core_control_evidence": "docs/spec/results/surface-vector-core.json",
-    "collection_counts": "docs/spec/results/surface-vector-counts.json"
+    "collection_counts": "docs/spec/results/surface-vector-counts.json",
+    "collection_reconciliation": {
+      "source": "052102420373da3d616964d0aefd00d71b4d4913",
+      "tools": "052102420373da3d616964d0aefd00d71b4d4913",
+      "evidence": "docs/spec/results/surface-vector-reconciled.json",
+      "evidence_commit": "93806973"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

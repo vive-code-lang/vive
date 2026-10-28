@@ -36,23 +36,29 @@ Surface authored tokens versus direct Core 377/376, and complete closures
 2,372/2,374 versus 2,047/2,048. This loses: even a free adapter leaves the current
 432-token client larger than direct Core. No 2x or whole-agent gate is met.
 
-All 261 unit groups, paired checks and 243 atlas pages / 41,748 links pass.
-Next reconcile peer publications, verify affected generated behavior and publish
-this bounded result without relabeling execution/tool pins. Xatu owns D37/C36
-and the paired specs for borrowed unread slices; this vector fixture changes
-no existing rule. The optional compiled Core declaration query is published at
-`c56931d6`; measure its real Surface workflow and cold cost before adoption.
-A read-only Opus design consultation is optional input, not an execution gate.
-Continue scrutinizing typed bindings and source repetition, preserving the
-32 literal cases, strong Core controls and complete costs.
+The merged compiler and unread-slice work is separately qualified at `05210242`
+with coherent tools from that same revision. Both Surface strategies and both
+handwritten Core arms pass the entire unchanged matrix: each compiler has
+64 Reference /192 native observations per treatment, with the original refusals
+and admitted mutations. All eight sanitizer batch logs are empty. The fresh
+record at `93806973` preserves the earlier reports and source-count provenance.
+All 262 unit groups and paired D37/C36 checks pass. Xatu released the paired paths;
+this fixture changes no language rule or Surface borrowed-view support.
 
-Correct the initial protocol's module selection to typed `std/owned_vector.vive`:
-`std/vector.vive` is a separate System-frame facade and does not parse in this
-profile. Initial admission failures are retained locally; no expected output or
-allocation case changed. Run the full Clang/GCC matrix next, including original
-values after refused growth, forced relocation, traps and leaked-owner controls.
-Keep all adapter/library source in later accounting and give direct Core the
-same opportunity to use the library.
+Next publish the vector checkpoint and send DefraLens the frozen commits,
+replay/validator paths and bounded observations for independent source review.
+Continue with an actual Surface-workflow measurement of the optional compiled
+Core declaration query (`c56931d6`), including cold setup, artifact size and
+unchanged error/refresh behavior. Then run a visible agent-development pilot
+before choosing more syntax: preserve strong Core controls, actual failed-run
+costs and teaching/repair costs. This is development evidence, not held-out S3
+acceptance. The read-only Opus consultation supports measuring workflow costs;
+its recommendations are hypotheses, not execution or proof. Do not weaken the
+aggregate source/whole-agent gates or discard the vector loss.
+
+The adapter targets typed `std/owned_vector.vive`; `std/vector.vive` is a separate
+System-frame facade. The initial missing-profile/wrong-facade admission failures
+remain retained, and no expected output or allocation case changed.
 
 ### Public outcome checkpoint
 

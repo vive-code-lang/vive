@@ -18,6 +18,14 @@ observers detect lost values. The checker separately rejects abandonment, double
 release and use after release. Release itself is infallible in this adapter;
 its declared Surface refusal branch is not an exercised real-library path.
 
+A separate full replay at `05210242`, with all Core tools rebuilt from that
+same revision, passes both Surface strategies and both handwritten Core arms
+after the one-bit compiler optimization and unread-slice integration. Each
+compiler repeats 64 Reference / 192 native observations per treatment, with
+the original refusal and mutation controls. All eight sanitizer batch logs are
+empty. The original reports and source-count pins stay unchanged.
+[Reconciled evidence](../../../../docs/spec/results/surface-vector-reconciled.json)
+
 ## Strong Core controls and complete costs
 
 Handwritten Core can use either the same adapter or the library directly.
@@ -68,7 +76,8 @@ selection of the separate System-frame vector facade. The corrected target is
 on their first committed replay attempts.
 
 This is finite integration evidence under existing S-LIBRARY-001/S-OWNER-001/005
-rules; paired D36/C35 remains compatible. It does not add borrowed elements,
+rules; paired D37/C36 remains compatible. Its new borrowed unread slices do
+not change this client or expose general Surface borrowed views. It does not add borrowed elements,
 Surface generics, public owners, concurrency, cancellation or arbitrary foreign
 fault safety. Runtime speed, binary footprint and actual agent costs remain
 unmeasured here.
