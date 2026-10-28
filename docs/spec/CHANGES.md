@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.48 - contract revision 47
+
+A private Core procedure can declare one parameter `T:float`. Core checks its body at both `f32` and `f64`, including each ordinary exit and the handling of live resources on fault. A concrete call reaches the body for its own precision. The defining module's declaration query reports the authored family once, with its finite domain. Public queries omit that family. [Core rules](../../core/spec/SPEC.md#vc-001) · [Defining-module example](../../core/bench/declarations/finite-float.vive)
+
+Surface's scalar selector accepts its existing word instances and rejects unsupported finite-family metadata. A private Core declaration grants no caller new access. The [execution and proof record](results/core-float-families.json) names the source reviewed for this lexical extension. The shared source inventory retains its separately reviewed revision.
+
 ## 0.1-draft.47 - contract revision 46
 
 Surface's explicit word-instance selector additionally rejects nonempty or

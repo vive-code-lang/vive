@@ -1,0 +1,14 @@
+import storage
+
+private proc decode<T:float> in raw:word value?:T ok = value err =
+  fp.from_bits value raw
+  return ok
+end
+
+proc decode64 in raw:word value?:f64 ok = value err =
+  call decode<f64> raw value -> done refused
+done:
+  return ok
+refused:
+  return err
+end

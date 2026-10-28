@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.47",
-  "contract_revision": 46,
+  "edition": "0.1-draft.48",
+  "contract_revision": 47,
   "passed": true,
-  "git_base": "8d2d742afca0e7fb2632bb9a75f6d21961edd843",
+  "git_base": "223741ea76cdc905fc2e94c5a6ad7db83e2937c2",
   "reviewed_core_revision": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
@@ -32,6 +32,8 @@
     "core/spec/examples/storage-byte-map.vive",
     "core/spec/examples/storage-byte-map-context.vive",
     "core/spec/examples/storage-byte-map-context-invalid.vive",
+    "core/spec/examples/storage-float-family.vive",
+    "core/spec/examples/storage-float-family-invalid.vive",
     "core/spec/examples/storage-layout-family.vive",
     "core/spec/examples/storage-u48.vive",
     "core/spec/examples/storage-u48-readonly-invalid.vive",
@@ -254,6 +256,18 @@
     },
     {
       "id": "storage-byte-map-context-invalid",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "storage-float-family",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-float-family-invalid",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"

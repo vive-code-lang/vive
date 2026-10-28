@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "edition": "0.1-draft.48",
+  "contract_revision": 47,
+  "feature": "One private Core type parameter with the finite domain f32 and f64.",
+  "compiler_source": "4cbc0d52d0e552f5b6ec643dbb35bdb55fc2321a",
+  "proof_source": "c99a59e4aba9eb4fce32d395850bde19c83b7bce",
+  "surface_boundary_source": "1fc8bfde0c87aaa43e50543ff14f74ed9f927f25",
+  "source_examples": {
+    "query": "core/bench/declarations/finite-float.vive",
+    "check_query": "core/bench/declarations/check.py",
+    "ownership": "core/spec/examples/storage-float-family.vive",
+    "unused_invalid_width": "core/spec/examples/storage-float-family-invalid.vive",
+    "proof": "core/Vive/Values/FloatFamilyProof.lean"
+  },
+  "formal_scope": {
+    "materialized": "Successful floatImplementations produces exactly one procedure per width and substitutes that width into every formal and local. It preserves the other slot fields, source origin, visibility, labels and ordinary exit masks.",
+    "distinctNames": "The two concrete procedure names for the same source declaration differ.",
+    "lookupAtWidth": "Looking up either name in the materialized pair returns the procedure with that width's signature.",
+    "boundary": "These statements concern materialization and lookup in its result. Translation of instructions and nested call type arguments, whole-program admission, execution and native lowering have separate checks."
+  },
+  "scope": "The Lean theorems describe compiler materialization and lookup. The native results concern the named inputs, compilers and profiles. Elapsed execution time was not measured. Surface remains word-only for this selector. The broad source inventory records its own earlier review.",
+  "qualified_source": {
+    "compiler": "1548b8f5cce3add66d98e947f28b45600d8f798e",
+    "compiler_tree": "cd5c4bf76197aa06a4bc76f34fd70b2d153ecde6",
+    "public_compiler_base": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+    "paired_fixture_parent": "223741ea76cdc905fc2e94c5a6ad7db83e2937c2",
+    "surface_parent": "15193fa174b3bf7e2ebfbc6010c2ea667db9617e",
+    "original_compiler_trial": "5ad895050c0d0f904c7689f90f132fcd52824358",
+    "scope": "The paired checkout and the clean Surface operation fixtures used the same compiled executables. The newer Surface parent changes ten Surface and site paths. The Core implementation and runtime match the compiler tree."
+  },
+  "build": {
+    "lean": "4.19.0",
+    "default_targets": 487,
+    "extra_targets_including_nativeOwn_and_declarations": 195,
+    "audited_public_declarations": 6957,
+    "audit_axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "named_proof_axioms": {
+      "materialized": [
+        "propext",
+        "Quot.sound"
+      ],
+      "distinctNames": [
+        "propext"
+      ],
+      "lookupAtWidth": [
+        "propext",
+        "Quot.sound"
+      ]
+    }
+  },
+  "resource_ownership": {
+    "case_counts": {
+      "inputs": 128,
+      "outer_success": 52,
+      "outer_refusal": 76,
+      "inner_success": 13,
+      "inner_refusal_returning_both_owners": 39,
+      "denied_allocation": 64,
+      "invalid_f32_bits_after_allocation": 12
+    },
+    "source": "Two nested private families carry a non-disposable Permit and a buffer<T> through ordinary success and refusal. Concrete callers decode words at their declared width. An independent, explicitly expanded control uses ordinary procedures.",
+    "admission": {
+      "valid_sources": 6,
+      "misuse_sources": 7,
+      "paired_spec_examples": 2,
+      "hidden_host_export_rejected": true
+    },
+    "reference": "Both arms agreed on the first completing instruction budget, outcome, returned words, allocation attempts and final held elements for every input.",
+    "emitted_c_bytes": {
+      "32": 3402,
+      "64": 3373
+    },
+    "native_profiles": {
+      "gcc-13-optimized": {
+        "observation": "128 physical cases, 52 outer returns, 64 denied allocations, 32 four-byte/32 eight-byte releases",
+        "objects_equal": [
+          true,
+          true
+        ],
+        "executables_equal": true,
+        "object_bytes": [
+          1856,
+          1816
+        ],
+        "executable_bytes": 17048,
+        "candidate_calls": 128,
+        "control_calls": 128
+      },
+      "gcc-13-sanitized": {
+        "observation": "128 physical cases, 52 outer returns, 64 denied allocations, 32 four-byte/32 eight-byte releases",
+        "objects_equal": [
+          true,
+          true
+        ],
+        "executables_equal": true,
+        "object_bytes": [
+          12160,
+          11824
+        ],
+        "executable_bytes": 48816,
+        "candidate_calls": 128,
+        "control_calls": 128
+      },
+      "clang-18-optimized": {
+        "observation": "128 physical cases, 52 outer returns, 64 denied allocations, 32 four-byte/32 eight-byte releases",
+        "objects_equal": [
+          true,
+          true
+        ],
+        "executables_equal": true,
+        "object_bytes": [
+          1760,
+          1760
+        ],
+        "executable_bytes": 16936,
+        "candidate_calls": 128,
+        "control_calls": 128
+      },
+      "clang-18-sanitized": {
+        "observation": "128 physical cases, 52 outer returns, 64 denied allocations, 32 four-byte/32 eight-byte releases",
+        "objects_equal": [
+          true,
+          true
+        ],
+        "executables_equal": true,
+        "object_bytes": [
+          7696,
+          7512
+        ],
+        "executable_bytes": 1663976,
+        "candidate_calls": 128,
+        "control_calls": 128
+      }
+    },
+    "native_commands": 36,
+    "native_invocations": 1024,
+    "allocator": "Each arm released 32 four-byte allocations and 32 eight-byte allocations per profile. Four host output sentinels survived every outer refusal."
+  },
+  "audio": {
+    "native_candidate_calls": 3664,
+    "reference_minimum_budget_rows": 72,
+    "programs": {
+      "biquad": {
+        "c_bytes": {
+          "vive_biquad_f32_mix.c": 1603,
+          "vive_biquad_f64_mix.c": 1455
+        },
+        "objects": {
+          "biquad_f32_mix-gcc-13.o": 1544,
+          "biquad_f64_mix-gcc-13.o": 1520,
+          "biquad_f32_mix-clang-18.o": 1080,
+          "biquad_f64_mix-clang-18.o": 1056
+        },
+        "calls": {
+          "gcc-13/biquad_f32_mix": {
+            "calls": 520,
+            "refused": 4
+          },
+          "gcc-13/biquad_f64_mix": {
+            "calls": 516,
+            "refused": 0
+          },
+          "clang-18/biquad_f32_mix": {
+            "calls": 520,
+            "refused": 4
+          },
+          "clang-18/biquad_f64_mix": {
+            "calls": 516,
+            "refused": 0
+          }
+        },
+        "fuel_and_outputs": 24
+      },
+      "swr": {
+        "c_bytes": {
+          "vive_swr_lane_f32_split.c": 2299,
+          "vive_swr_lane_f32_fused.c": 2232,
+          "vive_swr_lane_f64_split.c": 2228,
+          "vive_swr_lane_f64_fused.c": 2160
+        },
+        "objects": {
+          "swr_lane_f32_split-gcc-13.o": 1864,
+          "swr_lane_f32_fused-gcc-13.o": 1936,
+          "swr_lane_f64_split-gcc-13.o": 1832,
+          "swr_lane_f64_fused-gcc-13.o": 1920,
+          "swr_lane_f32_split-clang-18.o": 1208,
+          "swr_lane_f32_fused-clang-18.o": 1400,
+          "swr_lane_f64_split-clang-18.o": 1192,
+          "swr_lane_f64_fused-clang-18.o": 1376
+        },
+        "calls": {
+          "gcc-13/swr_lane_f32_split": {
+            "calls": 200,
+            "refused": 4
+          },
+          "gcc-13/swr_lane_f32_fused": {
+            "calls": 200,
+            "refused": 4
+          },
+          "gcc-13/swr_lane_f64_split": {
+            "calls": 198,
+            "refused": 2
+          },
+          "gcc-13/swr_lane_f64_fused": {
+            "calls": 198,
+            "refused": 2
+          },
+          "clang-18/swr_lane_f32_split": {
+            "calls": 200,
+            "refused": 4
+          },
+          "clang-18/swr_lane_f32_fused": {
+            "calls": 200,
+            "refused": 4
+          },
+          "clang-18/swr_lane_f64_split": {
+            "calls": 198,
+            "refused": 2
+          },
+          "clang-18/swr_lane_f64_fused": {
+            "calls": 198,
+            "refused": 2
+          }
+        },
+        "fuel_and_outputs": 48
+      }
+    },
+    "shared_images": {
+      "biquad/gcc-13": {
+        "bytes": 15704,
+        "monomorphic_bytes_equal": true,
+        "private5ad_bytes_equal": true
+      },
+      "biquad/clang-18": {
+        "bytes": 15456,
+        "monomorphic_bytes_equal": true,
+        "private5ad_bytes_equal": true
+      },
+      "swr/gcc-13": {
+        "bytes": 15984,
+        "monomorphic_bytes_equal": true,
+        "private5ad_bytes_equal": true
+      },
+      "swr/clang-18": {
+        "bytes": 15736,
+        "monomorphic_bytes_equal": true,
+        "private5ad_bytes_equal": true
+      }
+    },
+    "result": "Six C exports, twelve objects and four shared libraries matched the explicit-width controls. The factored resampler takes two more Reference instructions on successful calls than its older unfactored source."
+  },
+  "declaration_queries": {
+    "resource_public": [
+      "run32",
+      "run64"
+    ],
+    "resource_lexical_domains": {
+      "take_neg": {
+        "U": [
+          "f32",
+          "f64"
+        ]
+      },
+      "forward": {
+        "T": [
+          "f32",
+          "f64"
+        ]
+      }
+    },
+    "biquad_bytes": {
+      "public": 1049,
+      "within": 1688
+    },
+    "previous_owned_read_queries_equal_bytes": {
+      "public": 8587,
+      "within": 11495
+    }
+  },
+  "paired_checks": {
+    "admission_fixtures": 96,
+    "bounded_oracle_inputs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      18446744073709551615
+    ],
+    "native_storage_programs": [
+      "owned-records",
+      "owned-collections",
+      "storage-table-arithmetic",
+      "compaction-finish",
+      "compact-endpoints",
+      "compact-unread-slice",
+      "sqrt-zero"
+    ],
+    "native_rust_host_inputs": [
+      "0",
+      "1",
+      "42",
+      "u64::MAX"
+    ],
+    "surface_word_instance_tests": 6,
+    "surface_operation_planner_tests": 7,
+    "operation_source_positive_and_misuse_pairs": 13,
+    "public_operations_checked_on_both_exits": 11,
+    "chromium_views": 16,
+    "html_pages": 286,
+    "local_links": 50097
+  }
+}
