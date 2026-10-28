@@ -264,7 +264,12 @@
         "live output",
         "nonstorable type argument",
         "phantom parameter"
-      ]
+      ],
+      "matching_slots": {
+        "same_word_types": "explicit and inferred calls accepted",
+        "word_and_owner": "inferred call rejected conflicting evidence, explicit word call rejected its owner operand",
+        "issuer": "88b159574a8209a01d81bea86f163d288517e39f"
+      }
     },
     "common_clang_driver": {
       "owner-index": {
