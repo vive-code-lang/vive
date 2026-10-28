@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavcodec/pcm.c. Copyright (c) 2001 Fabrice Bellard.
+import ../linear.vive
+import ../../../../core/std/byte_swap.vive
+import ../../../../core/std/byte_copy.vive
+
+# Wire width is in bits 0..3; bit 4 selects big endian, bit 5 the sign
+# bit bias, bit 6 planar storage. Bits 8..11 select an ABI sample format.
+# Indices follow AVCodecID starting at AV_CODEC_ID_PCM_S16LE. Zero leaves
+# a non-linear or separately registered ID to its original callback.
+# Sample format tags are U8/S16/S16P/S32/S32P/S64/FLT/DBL/U8P.
+table pcm_layout u16
+  0x102 0x112 0x122 0x132 0x021 0x001 0 0
+  0x304 0x314 0x324 0x334 0x303 0x313 0x323 0x333
+  0 0 0x242 0 0x614 0x604 0x718 0x708
+  0 0 0 0x861 0x443 0x444 0x252 0x508 0x518
+end
+
+proc pcm_codec_kind in id:word kind?:word ok = kind err =
+  locals value:word
+  set value id
+  call pcm_layout value -> found unknown
+found: set kind value
+  return ok
+unknown: set kind 0
+  return ok
+end
+
+proc pcm_codec_init in kind:word channels:word rate:word format?:word width?:word bits?:word align?:word bitrate?:word frame_size?:word raw_bits?:word ok = format width bits align bitrate frame_size raw_bits err =
+  locals unit:word sample:word block:word coded:word octets:word
+  and unit kind 15
+  shr sample kind 8
+  mul block channels unit
+  mul coded unit 8
+  mul octets block rate
+  mul bitrate octets 8
+  set format sample
+  set width unit
+  set bits coded
+  set align block
+  set frame_size 0
+  eq sample 3 -> raw unspecified
+raw: set raw_bits coded
+  return ok
+unspecified: set raw_bits 0
+  return ok
+end
+
+# Equal-width integer maps may treat the input as little endian. When the
+# real input is big endian its high sign bit is in byte zero. This leaves
+# just two operations for each width: preserve or reverse the byte order.
+proc pcm_codec_bytes in src:bytes dst:mutbytes kind:word encode:word host_big:word written?:word ok = written err =
+  locals width:word wire_big:word input_big:word output_big:word swap:word biased:word mask:word shift:word
+  and width kind 15
+  shr wire_big kind 4
+  and wire_big wire_big 1
+  eq encode 0 -> from_wire to_wire
+from_wire:
+  set input_big wire_big
+  set output_big host_big
+  jump select
+to_wire:
+  set input_big host_big
+  set output_big wire_big
+select:
+  xor swap input_big output_big
+  and biased kind 32
+  set mask 0
+  eq width 3 -> convert24 equal_width
+equal_width:
+  eq biased 0 -> unbiased signbit
+unbiased:
+  eq width 1 -> copy order
+order:
+  eq swap 0 -> copy reverse
+reverse:
+  eq width 2 -> reverse16 larger
+reverse16: call byte_swap16 src dst written ?
+  return ok
+larger: eq width 4 -> reverse32 reverse64
+reverse32: call byte_swap32 src dst written ?
+  return ok
+reverse64: call byte_swap64 src dst written ?
+  return ok
+signbit:
+  eq input_big 0 -> last_byte first_byte
+first_byte:
+  set mask 0x80
+  jump mapped
+last_byte:
+  mul shift width 8
+  sub shift shift 1
+  shl mask 1 shift
+mapped:
+  eq width 1 -> map8 choose16
+map8: call pcm_u8 src dst mask written ?
+  return ok
+choose16: eq width 2 -> map16 choose32
+map16: eq swap 0 -> keep16 swap16
+keep16: call pcm_16_ll src dst mask written ?
+  return ok
+swap16: call pcm_16_lb src dst mask written ?
+  return ok
+choose32: eq width 4 -> map32 map64
+map32: eq swap 0 -> keep32 swap32
+keep32: call pcm_32_ll src dst mask written ?
+  return ok
+swap32: call pcm_32_lb src dst mask written ?
+  return ok
+map64: eq swap 0 -> keep64 swap64
+keep64: call pcm_64_ll src dst mask written ?
+  return ok
+swap64: call pcm_64_lb src dst mask written ?
+  return ok
+copy: call byte_copy src dst written ?
+  return ok
+convert24:
+  eq biased 0 -> choose24 sign24
+sign24:
+  set mask 0x800000
+choose24:
+  eq encode 0 -> expand24 shrink24
+expand24: eq input_big 0 -> expand24l expand24b
+expand24l: eq output_big 0 -> expand24ll expand24lb
+expand24ll: call pcm_unpack24_ll src dst mask written ?
+  return ok
+expand24lb: call pcm_unpack24_lb src dst mask written ?
+  return ok
+expand24b: eq output_big 0 -> expand24bl expand24bb
+expand24bl: call pcm_unpack24_bl src dst mask written ?
+  return ok
+expand24bb: call pcm_unpack24_bb src dst mask written ?
+  return ok
+shrink24: eq input_big 0 -> shrink24l shrink24b
+shrink24l: eq output_big 0 -> shrink24ll shrink24lb
+shrink24ll: call pcm_pack24_ll src dst mask written ?
+  return ok
+shrink24lb: call pcm_pack24_lb src dst mask written ?
+  return ok
+shrink24b: eq output_big 0 -> shrink24bl shrink24bb
+shrink24bl: call pcm_pack24_bl src dst mask written ?
+  return ok
+shrink24bb: call pcm_pack24_bb src dst mask written ?
+  return ok
+end
+
+# The native codec owns a reusable output shell. Once FFmpeg allocates its
+# buffer, exactly one of publish or discard must consume this obligation.
+resource BuiltPcm handle:word
+private foreign trusted nounwind proc allocate c ff_vive_codec_alloc in job:word frames:word bytes:word status?:word ok = status err =
+private foreign trusted nounwind proc transfer c ff_vive_codec_transfer in job:word index:word offset:word wire:word native:word kind:word status?:word ok = status err =
+private foreign trusted nounwind proc publish c ff_vive_codec_publish in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_vive_codec_discard in job:word ok = err =
+private foreign trusted nounwind proc refuse c ff_vive_codec_refuse in job:word reason:word minimum:word code?:word ok = code err =
+
+private proc copy_plane in item:BuiltPcm index:word offset:word wire:word native:word kind:word code?:word ok item index offset wire native kind code err item index offset wire native kind
+  locals handle:word result?:word
+  unpack item handle
+  call transfer handle index offset wire native kind result -> transferred refused
+transferred:
+  pack item handle
+  set code result
+  return ok
+refused:
+  pack item handle
+  return err
+end
+
+private proc deliver in item:BuiltPcm ok - err -
+  locals handle:word
+  unpack item handle
+  call publish handle -> done done
+done: return ok
+end
+
+private proc release in item:BuiltPcm ok - err -
+  locals handle:word
+  unpack item handle
+  call discard handle -> done done
+done: return ok
+end
+
+proc pcm_codec_frame in job:word kind:word requested:word channels:word count:word encode:word status?:word ok = status err =
+  locals unit:word planar_store:word minimum:word frames:word bytes:word remainder:word span:word native_span:word lanes:word planes:word i:word offset:word handle:word reason:word code?:word item:BuiltPcm
+  and unit kind 15
+  mul minimum channels unit
+  eq channels 0 -> no_channels match
+match:
+  eq kind requested -> size mismatch
+size:
+  eq encode 0 -> decode encoded
+encoded:
+  set frames count
+  mul bytes frames minimum
+  le bytes 0x7fffffff -> setup too_large
+decode:
+  divmod frames remainder count minimum ?
+  eq frames 0 -> tiny decoded
+tiny:
+  eq count 0 -> decoded short_packet
+decoded:
+  sub bytes count remainder
+setup:
+  and planar_store kind 64
+  eq planar_store 0 -> packed planar
+planar:
+  set planes channels
+  set lanes frames
+  jump spans
+packed:
+  set planes 1
+  mul lanes frames channels
+spans:
+  mul span lanes unit
+  eq unit 3 -> wider equal
+wider:
+  mul native_span lanes 4
+  jump reserve
+equal:
+  set native_span span
+reserve:
+  call allocate job frames bytes code ?
+  eq code 0 -> take failed
+take:
+  set handle job
+  pack item handle
+  set i 0
+  set offset 0
+copy:
+  lt i planes else complete
+  drop code
+  call copy_plane item i offset span native_span kind code else conversion_error
+  eq code 0 -> advance conversion_failed
+advance:
+  add offset offset span
+  add i i 1
+  jump copy
+complete:
+  call deliver item -> success success
+success:
+  eq encode 0 -> consumed accepted
+consumed:
+  set status bytes
+  return ok
+accepted:
+  set status 0
+  return ok
+conversion_error:
+  call release item -> internal internal
+internal: return err
+conversion_failed:
+  call release item -> failed failed
+failed:
+  set status code
+  return ok
+no_channels: set reason 1
+  jump invalid
+mismatch: set reason 2
+  jump invalid
+short_packet: set reason 3
+  jump invalid
+too_large: set reason 4
+invalid:
+  call refuse job reason minimum code ?
+  set status code
+  return ok
+end
