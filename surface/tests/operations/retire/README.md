@@ -77,6 +77,11 @@ Generated C, binaries and copied fixture modules stay outside Git. A failed or
 interrupted report is not a pass; original controls are never relabeled as
 Surface execution.
 
+Frozen implementation and Core tools `4d36c1e8` pass the generated route and
+the independent peer receiver. The [retained qualification](../../../../docs/spec/results/surface-private-duty.json)
+contains every command receipt and observation; `evidence.py` reconciles them
+with the literal expected outcomes. The original control retains its own pin.
+
 The [independent Core-team receiver](peer/README.md) keeps a different scalar-73
 observer, real allocation denial before minting and exact release assertions.
 Its explicit Result adapter counts as test glue; its evidence stays separate.

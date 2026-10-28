@@ -201,7 +201,7 @@ def check():
         elif rule['id'] == 'VC-005':
             assert rule['connector_status'] == 'private-typed-unit-only'
             assert rule['surface_status'] == 'private-incoming-view-duty'
-            assert rule['evidence'] == manifest['surface_development_profile']['private_unit_guide']
+            assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -221,6 +221,12 @@ def check():
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
     from surface.tests.collections.opaque import evidence as opaque_evidence
+    from surface.tests.operations.retire.evidence import validate as check_private_unit
+    unit_path = manifest['surface_development_profile']['private_unit_evidence']
+    check_private_unit(read_json(ROOT / unit_path))
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-004', 'VC-013'):
+            assert rule['private_unit_evidence'] == unit_path
     opaque_path = manifest['surface_development_profile']['opaque_resource_module_evidence']
     opaque_records = opaque_evidence.expand(read_json(ROOT / opaque_path))
     assert set(opaque_records['vector']) == {'clang', 'gcc'}

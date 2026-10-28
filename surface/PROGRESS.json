@@ -293,8 +293,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-duty-committed-replay-next",
-    "summary": "D50/C49 implements the bounded private incoming-duty connector. All365 unit tests, paired static checks and16 Chromium spec layouts pass; e35c172b native preflight passes30 Reference/120 native plus the independent6/24 receiver. D49 tools are built. Next freeze and replay from committed source before publishing retained qualification.",
+    "status": "private-duty-qualified-reconciliation",
+    "summary": "Frozen4d36c1e8 source/tools pass30 Reference/120 native plus generated boundary/source refusals, and the independent6/24 peer receiver. Core fixture conformance passes97 source fixtures/23 numeric oracles/8 native storage programs/4 Rust-host inputs. Reconcile the new Core compiler carry before publication; independent review and later zero-step holdout remain distinct.",
     "paths": [
       "surface/compiler",
       "surface/tools/context.py",
@@ -1521,13 +1521,13 @@
       "limits": "One retained exact word-slice root, closed opaque positions and complete ordinary exits only; no disposal/fault/event/host authority"
     },
     "retire_receiver": {
-      "status": "Original frozen hand-Core control preserved; generated and independent peer receivers qualified locally",
+      "status": "Frozen implementation replay passed; original hand-Core and all preflight records remain distinct",
       "guide": "surface/tests/operations/retire/README.md",
       "reference_observations": 20,
       "native_observations": 80,
       "privacy_rejections": 2,
       "qualification": "Frozen47fc0239 passes20 Reference/80 native and two privacy refusals with tools15193fa1",
-      "next": "Preserve private provider/client origins; implement one exact retained view plus consumed duty without a synthetic finalizer",
+      "next": "Retain one-literal zero holdout, integrate latest Core carry and extend the split-result source corpus",
       "report": "docs/spec/results/surface-retire-control.json",
       "historical_status": "preimplementation candidate and hand-Core control; Surface not admitted",
       "generated_local": {
@@ -1548,7 +1548,16 @@
           "original hand-Core",
           "generated Surface plus explicit Result adapter"
         ],
-        "limits": "Original host assertions unchanged; local compiler versions and source pins distinct from peer run"
+        "limits": "Original host assertions unchanged; local compiler versions and source pins distinct from peer run",
+        "frozen_generated_source_and_tools": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7"
+      },
+      "generated_frozen": {
+        "source_and_tools": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7",
+        "report": "docs/spec/results/surface-private-duty.json",
+        "reference_observations": 30,
+        "native_observations": 120,
+        "source_refusals": 7,
+        "generated_boundary_refusals": 4
       }
     }
   }

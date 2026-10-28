@@ -71,7 +71,8 @@
       "core": "core/spec/SPEC.md#vc-004",
       "evidence": "docs/spec/results/surface-nested-owners.json",
       "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json",
-      "private_unit_guide": "surface/tests/operations/retire/README.md"
+      "private_unit_guide": "surface/tests/operations/retire/README.md",
+      "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
     },
     {
       "id": "VC-005",
@@ -87,7 +88,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-005",
       "core": "core/spec/SPEC.md#vc-005",
-      "evidence": "surface/tests/operations/retire/README.md"
+      "evidence": "docs/spec/results/surface-private-duty.json"
     },
     {
       "id": "VC-006",
@@ -205,7 +206,8 @@
       "evidence": "docs/spec/results/surface-exports.json",
       "named_export_evidence": "docs/spec/results/surface-named-exports.json",
       "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json",
-      "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup"
+      "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
+      "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
     },
     {
       "id": "VC-014",
@@ -1833,6 +1835,7 @@
     "private_unit_guide": "surface/tests/operations/retire/README.md",
     "private_unit_receiver": "surface/tests/operations/retire/control.py",
     "private_unit_peer_receiver": "surface/tests/operations/retire/peer.py",
-    "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup"
+    "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
+    "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
   }
 }
