@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-branch-source-comparison",
-    "summary": "Internal branch plan and independent control agree; frozen full-width word holdouts pass 4 Reference/24 Clang native observations. Compare closed result-role transforms against explicit branches before admitting Surface body syntax.",
+    "status": "operation-explicit-body-source-corpus",
+    "summary": "Independent Opus review completed; closed role experiment qualified but syntax deferred. Positional return-order defect reproduced and repaired with independent 3 Reference/18 native evidence; 409 tests pass. Next freeze explicit-body source cases with identity-forwarded unbodied exits.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -305,12 +305,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze selective-role misuse neighbors before implementation; preserve untouched duties and exact root by identity",
-      "Review the optional independent source-form advice; owning body syntax remains unadmitted and shared specs remain with Core"
+      "Freeze explicit operation-body source cases and source-located rejections; preserve complete derived context and raw-word restrictions",
+      "Prototype parsing/elaboration without source admission until paired-spec handoff; compare exact Core units and strongest direct-Core controls"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "ecc84913b5a0ae70dce7a4c86e442deeb3f90e81"
+    "published_checkpoint": "2fd3586aa88d29f4f2a4c6ed97beae7514265fed"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1759,6 +1759,36 @@
         "numeric_domain_widened": false,
         "limits": "Internal Core words only; unchanged independent allocation observer; no owning Surface body admission"
       }
+    },
+    "selected_role_experiment": {
+      "implementation": "surface/compiler/operation_roles.py",
+      "corpus": "surface/tests/operations/composition/role-cases.json",
+      "negative_neighbors": 20,
+      "source_and_tools": "9875af7e653445aa72c57f4e7041b68375a48137",
+      "record": "docs/spec/results/surface-operation-role-plan.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "surface_admitted": false,
+      "source_decision": "defer selector syntax until measured savings justify it"
+    },
+    "branch_review": {
+      "model": "claude-opus-5-5",
+      "effort": "max",
+      "scope": "optional read-only architecture review; separate from stopped authoring cohort",
+      "recommendation": "derived explicit bodies with identity-forwarded unbodied exit",
+      "confirmed_repairs": [
+        "positional formal order no longer follows return-list order",
+        "malformed role names reject without TypeError",
+        "branch/action and missing/unavailable role diagnostics"
+      ],
+      "ordering_source_and_tools": "eeec0f6f2171db28313e58319df61a6c9828dd4b",
+      "ordering_record": "docs/spec/results/surface-operation-branch-ordering.json",
+      "reference_observations": 3,
+      "native_observations": 18,
+      "full_unit_tests": 409,
+      "guide": "surface/tests/operations/composition/SOURCE.md"
     }
   }
 }

@@ -22,9 +22,25 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**D52/C51 is published at `6f11b504`; continue operation composition.**
+**D52/C51 is published; continue the explicit-body source corpus.**
 The board accepted the push announcement and the shared spec paths are handed
 back to Core. No Core implementation scope is claimed by this checkout.
+
+The optional Opus 5.5 max design review is complete. Its confirmed positional
+return-order defect is repaired at `eeec0f6f`: an independent receiver observed
+2010 before repair and the required 1020 for all three permutations afterward
+(three Reference/18 native observations). Diagnostics now carry branch/action
+locations and name missing/unavailable roles; malformed names reject normally.
+All 409 project-environment tests pass. Unchanged backing and an extra refusal
+word also pass local Core admission; those are source checks, not runtime evidence.
+
+The closed selected-role experiment is qualified at `9875af7e` with the usual
+6/48 and 18/18 receiver, but selector syntax is deferred: its current saving is
+unestablished. Follow the [reviewed source comparison](tests/operations/composition/SOURCE.md):
+freeze derived explicit body cases, with an unbodied ordinary exit forwarded by
+identity. Surface literals stay within their existing bound; observed Core words
+remain private and cannot silently enter Surface arithmetic or domain guards.
+Source parsing, maps, complete context and paired-spec handoff remain next.
 
 The next [independent Core control](tests/operations/composition/README.md)
 uses and releases returned backing inside the client while retaining LateAck.
