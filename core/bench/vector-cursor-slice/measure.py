@@ -1,4 +1,4 @@
-"""Compare complete public Vec iterator and drain lifecycles with stock Rust."""
+"""Compare complete public vector iterator and drain lifecycles with Rust and C++."""
 from functools import cache
 from pathlib import Path
 import sys
@@ -49,4 +49,4 @@ def model(n, mode):
 
 if __name__ == "__main__":
     compare(HERE, {"cursor_word": False, "cursor_owner": True}, range(7), model,
-            "cursor", 349879, __doc__)
+            "cursor", 349879, __doc__, cpp=HERE / "clock.cpp")

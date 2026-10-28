@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -310,4 +310,5 @@
+   --enable-libxavs         enable AVS encoding via xavs [no]
+   --enable-libxavs2        enable AVS2 encoding via xavs2 [no]
++  --enable-libvive-rawenc   enable the checked raw packet writer [no]
+   --enable-libxcb          enable X11 grabbing using XCB [autodetect]
+   --enable-libxcb-shm      enable X11 grabbing shm communication [autodetect]
+@@ -2102,4 +2103,5 @@
+     libvorbis
+     libvpx
++    libvive_rawenc
+     libvvenc
+     libwebp
+@@ -7434,4 +7436,6 @@
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_rawenc    && { require libvive_rawenc vive_rawenc.h "" -lvive_rawenc;
++                               avformat_extralibs="$avformat_extralibs libvive_rawenc_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+--- a/libavformat/rawenc.c
++++ b/libavformat/rawenc.c
+@@ -29,4 +29,7 @@
+ #include "mux.h"
+ 
++#if CONFIG_LIBVIVE_RAWENC
++#include "rawenc_vive.h"
++#else
+ int ff_raw_write_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+@@ -34,4 +37,5 @@
+     return 0;
+ }
++#endif
+ 
+ /* Note: Do not forget to add new entries to the Makefile as well. */

@@ -30,6 +30,7 @@ from y4m_build import library as y4m_library
 sys.path.insert(0, str(PORT))
 from reference import CACHE, REVISION, configure_args
 from pcm.build import MAPS as PCM_MAPS, PACKED, PLANAR, library as linear_pcm_library
+from pcm.codec.build import NAMES as PCM_CODEC_NAMES, library as pcm_codec_library
 from pcm.special.build import DECODERS as SPECIAL_DECODERS, ENCODERS as SPECIAL_ENCODERS, ENTRIES as SPECIAL_ENTRIES, library as special_pcm_library
 from pcm.disc.build import EXPORTS as DISC_ENTRIES, library as disc_pcm_library
 from pcm.disc.framing.build import library as disc_framing_library
@@ -47,7 +48,7 @@ from fftools.build import library as fftools_library
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
            "png": "png", "flac-encode": "flac_encode", "qtrle": "qtrle",
-           "linear-pcm": "../pcm/linear-pcm", "h264-pred": "h264_pred", "h264-cavlc": "../h264_entropy/ffmpeg",
+           "linear-pcm": "../pcm/linear-pcm", "pcm-codec": "../pcm/codec/ffmpeg", "h264-pred": "h264_pred", "h264-cavlc": "../h264_entropy/ffmpeg",
            "bsf": "../bsf/ffmpeg", "special-pcm": "../pcm/special/special-pcm",
            "disc-pcm": "../pcm/disc/disc-pcm", "swr": "../swresample/ffmpeg",
            "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered",
@@ -64,7 +65,7 @@ DISC_FRAMING = (("dvd_header", "dvd_receive", "dvd_preserve"), ("dvd_config", "d
                 ("bd_header",), ("bd_config", "bd_send"))
 MP3 = ("mpa_header", "mp3_side_info", "mp3_scalefactor_bits", "mp3_scalefactors", "mp3_huff_try", "mp3_exponents", "mp3_reorder")
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be",
-                              *PCM_MAPS, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
+                              *PCM_MAPS, *PCM_CODEC_NAMES, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
            **{"libavcodec/" + unit: (entry, *framing) for unit, entry, framing in zip(DISC_CALLERS, DISC_ENTRIES, DISC_FRAMING)},
            "libavcodec/s302m": ("aes3_header", "aes3_unpack"), "libavcodec/s302menc": ("aes3_format", "aes3_pack", "aes3_packet_size"),
            "libavcodec/ffv1dec": ("ffv1_rice_get", "ffv1_line_get", "ffv1_range_predict", "ffv1_range_restore",
@@ -141,6 +142,7 @@ def libraries(out, compiler, cc):
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
                     nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library, bsf_library, mpaudio_library):
         library(link, compiler, cc)
+    pcm_codec_library(link, compiler, ROOT / "core/runtime", cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)
     s302m_library(link, compiler, cc, ROOT / "core/runtime")
@@ -224,7 +226,7 @@ def build(args):
             link = libraries(out, args.native_c.resolve(), args.cc)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
-            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
+            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),

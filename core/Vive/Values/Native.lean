@@ -4,7 +4,7 @@ import Vive.Values.Native.HostABI
 import Vive.Values.Native.Target
 import Vive.Values.Native.Statement
 import Vive.Values.Foreign
-import Vive.Values.IdentityMap
+import Vive.Values.PackedLane
 import Vive.Values.CByteIO
 import Vive.Values.BytePrefix
 import Vive.Values.WindowBounds
@@ -628,6 +628,28 @@ private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar 
   Statement.text ("if (" ++ String.intercalate " && " tests ++ ") {\n" ++
     String.intercalate "\n" steps ++ "\n} ") ++ scalar
 
+/-- The selector is constant across the map, but can change between calls. The
+    original final element restores all private temporaries before the continuation. -/
+private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : ByteLayout)
+    (scalar : Statement) : Statement :=
+  let src := e.place b.source
+  let dst := e.place b.dest
+  let read := e.place b.read
+  let written := e.place b.written
+  let length := e.place b.length
+  let selector := e.place (b.dest+1)
+  let w := layout.bytes
+  let guards := [s!"{read} == 0", s!"{written} == 0", s!"{length} > {w}", s!"{length} == {src}.len",
+    s!"{length} % {w} == 0", s!"{length} / {w} <= {dst}.len", s!"({selector} & 7) == 0",
+    s!"{selector} < {w*8}", s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length} / {w})"]
+  let byte := if layout.bigEndian then s!"{w-1} - ({selector} >> 3)" else s!"({selector} >> 3)"
+  let steps := [s!"const size_t last = (size_t){length} / {w} - 1;",
+    s!"const uint8_t *restrict lane = {src}.data + ({byte});", s!"uint8_t *restrict out = {dst}.data;",
+    s!"for (size_t i = 0; i < last; ++i) out[i] = lane[i * {w}];",
+    s!"{read} = last * {w};", s!"{written} = last;"]
+  Statement.text ("\n#ifndef __OPTIMIZE_SIZE__\nif (" ++ String.intercalate " && " guards ++ ") {\n" ++
+    String.intercalate "\n" steps ++ "\n}\n#endif\n") ++ scalar
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -640,6 +662,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
         | none => ""
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
+  let packed := PackedLane.analyze p e.proc
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -656,6 +679,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
         (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
       | _ => stmt
+    let stmt := match packed with
+      | some plan => if plan.head == i then e.packedPrefix plan.body plan.spec.input stmt else stmt
+      | none => stmt
     let stmt := match identity with
       | some map => Id.run do
         let b := map.body
@@ -771,15 +797,17 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) : Result (List String) := do
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
-    let arity := Reference.incomingArity p w.proc
+    let narrow := WordNarrow.select p w.proc
+    let cursors := CursorBounds.select w.proc
+    let arity := (!narrow.isEmpty || !cursors.isEmpty) && Reference.incomingArity p w.proc
     let low := LowWord.select w.proc
     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
-       narrowWords := if arity then WordNarrow.select p w.proc else [],
+       narrowWords := if arity then narrow else [],
        lowWords := low, strips := StripLoop.select w.proc low,
-       cursors := if arity then CursorBounds.select w.proc else [],
+       cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])

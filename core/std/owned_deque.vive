@@ -158,6 +158,119 @@ empty:
   return err
 end
 
+# Reserve before moving the shorter of the two occupied runs. An unwrapped
+# sequence already occupies the right positions in the enlarged allocation.
+proc deque_reserve<T> in deq:Deque<T> additional:word ok = err =
+  locals cells:slots<T> head:word len:word cap:word required:word next:word suffix:word prefix:word pos:word limit:word shift:word dest:word
+  unpack deq cells head
+  slots.len len cells
+  add required len additional
+  le len required else refused
+  slots.capacity cap cells
+  le required cap -> done choose
+choose:
+  set next cap
+  eq next 0 -> first round
+first:
+  set next 4
+round:
+  le required next -> allocate double
+double:
+  le next 9223372036854775807 else refused
+  add next next next
+  jump round
+allocate:
+  slots.reserve cells next else refused
+  sub suffix cap head
+  le len suffix -> done wrapped
+wrapped:
+  sub prefix len suffix
+  le prefix suffix -> lift_prefix lift_suffix
+lift_prefix:
+  set pos 0
+  set limit prefix
+  set shift cap
+  jump lift
+lift_suffix:
+  set pos head
+  set limit cap
+  sub shift next cap
+  add head head shift
+lift:
+  lt pos limit else done
+  add dest pos shift
+  slots.move cells pos cells dest -> advanced advanced
+advanced:
+  add pos pos 1
+  jump lift
+done:
+  pack deq cells head
+  return ok
+refused:
+  pack deq cells head
+  return err
+end
+
+# Move count consecutive occupied slots into a reserved vacant run. The two
+# rings have independent masks, so either run can straddle its physical end.
+private proc deque_transfer_run<T> in src:slots<T> pos:word dst:slots<T> dest:word count:word ok = err =
+  locals smask:word dmask:word i:word from:word to:word
+  slots.capacity smask src
+  slots.capacity dmask dst
+  sub smask smask 1
+  sub dmask dmask 1
+  set i 0
+move_run:
+  lt i count else done
+  add from pos i
+  and from from smask
+  add to dest i
+  and to to dmask
+  slots.move src from dst to -> advanced advanced
+advanced:
+  add i i 1
+  jump move_run
+done:
+  return ok
+end
+
+proc deque_append<T> in deq:Deque<T> donor:Deque<T> ok = err =
+  locals src:slots<T> sh:word dst:slots<T> dh:word count:word dest:word
+  unpack donor src sh
+  slots.len count src
+  call deque_reserve<T> deq count else refused
+  unpack deq dst dh
+  slots.len dest dst
+  add dest dh dest
+  call deque_transfer_run<T> src sh dst dest count -> done done
+done:
+  pack donor src sh
+  pack deq dst dh
+  return ok
+refused:
+  pack donor src sh
+  return err
+end
+
+proc deque_split_off<T> in deq:Deque<T> at:word suffix?:Deque<T> ok = suffix err =
+  locals src:slots<T> sh:word dst:slots<T> dh:word n:word count:word pos:word
+  unpack deq src sh
+  slots.len n src
+  le at n else refused
+  sub count n at
+  call deque_init<T> suffix count else refused
+  unpack suffix dst dh
+  add pos sh at
+  call deque_transfer_run<T> src pos dst dh count -> done done
+done:
+  pack deq src sh
+  pack suffix dst dh
+  return ok
+refused:
+  pack deq src sh
+  return err
+end
+
 proc deque_len<T> in deq:Deque<T> size?:word ok deq size err deq
   locals cells:slots<T> head:word
   unpack deq cells head

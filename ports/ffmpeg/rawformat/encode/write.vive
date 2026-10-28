@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The synchronous host call borrows this packet and its AVIOContext. A slice
+# must be admitted before its offset and length reach the word-only I/O leaf.
+private foreign trusted nounwind proc write_bytes c vive_rawenc_avio_write in io:word offset:word count:word ok = err =
+
+private proc emit_raw_view in view:bytes io:word offset:word ok = err =
+  locals n:word
+  bytes.len n view
+  call write_bytes io offset n ?
+  return ok
+end
+
+proc rawenc_write_range in pkt:bytes io:word offset:word count:word written?:word ok = written err =
+  call emit_raw_view pkt[offset,count] io offset ?
+  set written count
+  return ok
+end
+
+# A raw packet is one AVIO write, including on a zero-byte input. AVIO owns
+# buffering and its latched I/O error. The pinned packet callback returns zero.
+proc rawenc_packet in pkt:bytes io:word written?:word ok = written err =
+  locals n:word offset:word
+  bytes.len n pkt
+  set offset 0
+  call rawenc_write_range pkt io offset n written ?
+  return ok
+end
