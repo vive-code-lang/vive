@@ -1,0 +1,15 @@
+import storage
+
+record Holder value:word
+
+proc holder in h:Holder ok = err =
+  return ok
+end
+
+proc root in raw:word out?:word ok = out err =
+  locals x:f64
+  fp.from_bits x raw
+  fp.sqrt x x
+  fp.bits out x
+  return ok
+end

@@ -1,0 +1,9 @@
+import storage
+
+proc mixed in raw:word out?:word ok = out err =
+  locals x:f32 y:f64
+  fp.from_bits x raw ?
+  fp.sqrt y x
+  fp.bits out y
+  return ok
+end
