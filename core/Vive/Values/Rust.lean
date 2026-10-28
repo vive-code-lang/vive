@@ -273,13 +273,20 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
   let body ← match direct with
     | some body => pure body
     | none => do
-      -- An irreducible graph can have an entry into the middle of a loop.
+      -- Retry in graph order before falling back to dispatch for irreducible control.
       let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
-      let live ← RustControl.reachable (states.map (·.targets))
-      let arms := states.zipIdx.filterMap fun (b,i) =>
-        if live[i]! then some (s!"{i} => " ++ "{ " ++ b.code ++ " }") else none
-      pure ⟨"let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
-        ",\n_ => unreachable!(),\n} }",liveUses states live⟩
+      let targets := states.map (·.targets)
+      let live ← RustControl.reachable targets
+      let reordered ← RustControl.emitReordered targets.toArray fun edge => do
+        pure ((← blocks windows scans edge).map (·.code)).toArray
+      let body := match reordered with
+        | some text => text
+        | none =>
+          let arms := states.zipIdx.filterMap fun (b,i) =>
+            if live[i]! then some (s!"{i} => " ++ "{ " ++ b.code ++ " }") else none
+          "let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
+            ",\n_ => unreachable!(),\n} }"
+      pure ⟨body,liveUses states live⟩
   -- At a public entry a refusal hides its words. A worker can publish earlier writes on that edge.
   let minimum := match fn with | .entry _ => LoadRuns.entryMinimum? proc | .worker _ => none
   let guard := minimum.toList.map fun m =>
