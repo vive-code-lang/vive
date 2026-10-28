@@ -4,6 +4,25 @@ import shutil
 import subprocess
 
 
+def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+                    library: str, groups, flags=()):
+    """Build the external roots using exactly the declaring modules granted by each group."""
+    objects = []
+    for source, names, grants in groups:
+        trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+        for name in names:
+            c, obj = directory / (name + '.c'), directory / (name + '.o')
+            with c.open('w') as output:
+                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
+                               check=True, stdout=output)
+            subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                            directory / header, '-c', c, '-o', obj], check=True)
+            objects.append(obj)
+    archive = directory / library
+    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+    return archive
+
+
 def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
