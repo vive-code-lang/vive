@@ -50,3 +50,16 @@ Retain losses as well as wins. A new encoding is justified only if it saves enou
 tokens to warrant its extra schema and does not lose information. Even a large
 retrieval reduction cannot establish the minimum whole-agent gate without actual
 failure-inclusive authoring and broader independent behavior tasks.
+
+Run the offline comparison with the project environment:
+
+```sh
+.venv/bin/python surface/authoring/operations/context_count.py \
+  --output /tmp/vive-operation-context.json
+```
+
+`context_cards.py` preserves selected query facts and traverses nominal
+dependencies; its tabular candidate round-trips the formal objects. The runner
+requires both qualified finite receivers before comparing their clients. Dirty
+study source produces a labeled preflight. Retain a clean committed-source
+result separately; this never reruns or relabels the original native evidence.
