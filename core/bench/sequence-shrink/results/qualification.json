@@ -1,0 +1,16 @@
+{
+  "cells": 120,
+  "calibrations": 240,
+  "attempts": 1216,
+  "admitted": 960,
+  "admitted_subjects": 1920,
+  "subjects": 2912,
+  "min_cpu_wall": 0.9814310828970183,
+  "max_sibling_ticks": 0,
+  "source": "f96a3ee3de21ca4dc23d64ddcf997fbe7c9667c3",
+  "portable_grader_source": "2abe227ef83b3d1683599e75e3ebafb045feb4de",
+  "scored_products": 24,
+  "known_subject_ids": 2914,
+  "remaining": [],
+  "point_ns": 1793190271403069286
+}

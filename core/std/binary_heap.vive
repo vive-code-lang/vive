@@ -1,4 +1,5 @@
 import vector_into_iter.vive
+import vector_transfer.vive
 
 # Every initialized cell belongs to the heap. Read loans compare residents
 # without vacating them; each swap transfers both complete owned values.
@@ -77,6 +78,25 @@ proc heap_reserve_exact<T> in heap:BinaryHeap<T> additional:word ok = err =
 refused:
   pack heap cells
   return err
+end
+
+# Preserving vector order also preserves the heap, without comparing any key.
+proc heap_shrink_to<T> in heap:BinaryHeap<T> minimum:word ok = err =
+  locals cells:Vector<T>
+  unpack heap cells
+  call vector_shrink_to<T> cells minimum else refused
+  pack heap cells
+  return ok
+refused:
+  pack heap cells
+  return err
+end
+
+proc heap_shrink_to_fit<T> in heap:BinaryHeap<T> ok = err =
+  locals zero:word
+  set zero 0
+  call heap_shrink_to<T> heap zero ?
+  return ok
 end
 
 proc heap_clear<T> in heap:BinaryHeap<T> ok = err =
