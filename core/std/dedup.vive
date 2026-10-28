@@ -7,27 +7,22 @@ proc vector_dedup<T:key> in vec:Vector<T> ok = err =
   locals cur:compact<T> first:T item:T prior:ref<T> candidate:ref<T> same:word n:word pos:word begin:word
   buffer.len n vec
   lt 1 n else done
-  buffer.borrow prior vec 0 else refused
   set pos 1
 prefix:
+  sub begin pos 1
+  buffer.borrow prior vec begin else refused
   buffer.borrow candidate vec pos else bad_prefix
   ref.eq same prior candidate
+  drop candidate
   drop prior
   eq same 0 -> distinct_prefix duplicate
 distinct_prefix:
   add pos pos 1
-  lt pos n else unique
-  move candidate prior
-  jump prefix
-unique:
-  drop candidate
-  return ok
+  lt pos n -> prefix done
 bad_prefix:
   drop prior
   return err
 duplicate:
-  drop candidate
-  sub begin pos 1
   compact.open cur vec begin else refused
   compact.next cur first else finish
   ref.local prior first
