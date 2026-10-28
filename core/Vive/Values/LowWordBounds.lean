@@ -1,5 +1,5 @@
 import Vive.Values.LowWordPlan
-import Vive.Values.RangeReference
+import Vive.Values.Reference.Operations
 
 namespace Vive.Values.LowWord
 open Reference
