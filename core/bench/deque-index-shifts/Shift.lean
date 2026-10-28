@@ -90,6 +90,21 @@ theorem remove_paths (room : len ≤ cap) (live : index < len) :
   · have eq := slot_injective (by omega) (by omega) same
     omega
 
+/-- Repacking after a prefix shift advances the head by one. Each surviving old
+    item occupies precisely its new logical position, across either wrap. -/
+theorem remove_order (valid : head < cap) (room : len ≤ cap)
+    (survivor : j < len) (kept : j ≠ index) (prefixSide : Bool) :
+    let newHead := if prefixSide then (if head+1 = cap then 0 else head+1) else head
+    let newOffset := if j < index then j else j-1
+    let moved := if prefixSide then (if j < index then j+1 else j)
+                 else (if j < index then j else j-1)
+    slot cap newHead newOffset = slot cap head moved := by
+  cases prefixSide <;> simp only [Bool.false_eq_true, Bool.true_eq, if_false, if_true]
+  unfold slot
+  repeat' split
+  all_goals omega
+
+#print axioms remove_order
 #print axioms move_hole
 #print axioms walk_prefix
 #print axioms remove_paths

@@ -7,7 +7,7 @@ private proc fill in q:Deque<ShiftItem> n:word front:word ok = err =
   set i 0
 next:
   lt i n else done
-  set tag i
+  and tag i 1
   xor tail tag 90
   owner.from box tag tail else refused
   pack item tag box

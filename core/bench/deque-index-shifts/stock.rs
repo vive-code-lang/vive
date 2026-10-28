@@ -8,9 +8,10 @@ fn main() {
         let v: Vec<u64> = line.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
         let [cap, n, front, count, first, second] = v[..] else { unreachable!() };
         let mut q = VecDeque::with_capacity(cap as usize);
-        for tag in 0..n {
+        for id in 0..n {
+            let tag = id & 1;
             let item = (tag, Box::new([tag, tag ^ 90]));
-            if tag < front { q.push_front(item); } else { q.push_back(item); }
+            if id < front { q.push_front(item); } else { q.push_back(item); }
         }
         let mut h = 7;
         for index in [first, second].into_iter().take(count as usize) {

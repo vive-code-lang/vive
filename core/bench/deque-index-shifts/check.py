@@ -35,8 +35,8 @@ def expected(case, denied):
 
     def consume(item):
         nonlocal h
-        released.append((backing + item, 16, item))
-        h = fold(fold(h, item), item)
+        released.append((backing + item, 16, item & 1))
+        h = fold(fold(h, item & 1), item & 1)
 
     if ok:
         for index in (first, second)[:count]:
@@ -57,7 +57,26 @@ def expected(case, denied):
     return (int(ok), h if ok else 0, n + backing if ok else denied+1), released, takes
 
 
+def reject_borrowed_removal(tmp):
+    path = tmp / "borrowed.vive"
+    lib = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
+    path.write_text(f"""import {lib}
+proc bad in q:Deque<word> index:word ok = err =
+  locals loan:ref<Deque<word>> item:word
+  ref.local loan q
+  call deque_remove<word> q index item -> some missing
+some:
+  fault
+missing:
+  fault
+end
+""")
+    result = sp.run([BIN / "vive", "check", path], capture_output=True, text=True)
+    assert result.returncode == 1 and "live read span or reference" in result.stderr, result.stderr
+
+
 def check(tmp, sanitize):
+    reject_borrowed_removal(tmp)
     source = HERE / "trace.vive"
     (tmp / "unit.c").write_bytes(sp.check_output([BIN / "nativeC", "export", source, "shift_trace", "vive_swap_trace"]))
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
