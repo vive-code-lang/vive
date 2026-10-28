@@ -162,6 +162,7 @@ next:
   buffer.take vec tag else close
   mul h h 33
   add h h tag
+  drop tag
   jump next
 close:
   buffer.release_empty vec else next
