@@ -72,7 +72,8 @@ private def exitNames (args : List Slot) (words : List String) : Result (List St
   return names
 
 private def header (resolve : Resolve) (loc origin name : String) (isPrivate : Bool) (sig : List String) : Result Proc := do
-  let (name, params, keyParams, orderParams) ← declaredProc name
+  let declaration ← declaredProc name
+  let params := declaration.params
   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← clause "ok" sig
   let (yes, no) ← clause "err" rest
@@ -93,8 +94,9 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
   distinct "argument name" (args.map (·.name))
   let yes ← exitNames args yes
   let no ← exitNames args no
-  return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate, keyParams, orderParams, valueInputs := valueInputs.toList }
+  return { name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
+           origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
+           floatFamily := declaration.floatFamily, valueInputs := valueInputs.toList }
 
 private structure RecordSource where
   location : String

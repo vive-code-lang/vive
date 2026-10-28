@@ -281,9 +281,17 @@ structure Proc where
   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
       of foreign unwinding are trusted assumptions, not a checked body. -/
   foreignSymbol : Option String := none
+  /-- Its sole type parameter ranges over the two IEEE precisions. -/
+  floatFamily : Bool := false
   deriving Repr, Inhabited
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
+
+def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
+
+/-- Source identifiers cannot contain the separator in a concrete private implementation name. -/
+def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
+  d.name ++ "@" ++ precision.spelling
 
 /-- Initially vacant formals keep their original parameter indices. -/
 def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.live
