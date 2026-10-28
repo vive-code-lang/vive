@@ -23,9 +23,9 @@ recovery point, not an instruction to stop autonomous development.
 ## Current continuation
 
 **D54/C53 admits bounded private operation continuations through the public
-Surface loader.** Core handed back the shared specs after D53. Shahzad/Codex owns
-both references, generated HTML, compatibility/changelog and atlas reconciliation
-until this checkpoint is published and the board handoff returns them to Core.
+Surface loader.** The checkpoint is published at `e202ada3`. Both references, generated HTML,
+compatibility/changelog and atlas paths were explicitly returned to Core.
+Jeff is preparing the parallel-worker contract; do not edit those shared paths.
 Core implementation remains with Jeff. D53 contraction and the reviewed source
 inventory at `9d34bbe4` (312 paths) are preserved.
 
@@ -82,9 +82,17 @@ Both generated references and static contract checks pass. Chromium passed all
 `0d1366be`; the atlas checks 294 pages and 51,632 local links. No new cross-engine
 or complete accessibility audit is claimed.
 
-Next publish the focused D54 checkpoint and return shared paths explicitly.
-Then integrate ordinary selected-contract retrieval and freeze larger
-useful-client controls before further syntax work.
+The next slice adds repeatable `core-api --select NAME` without a new query
+encoding or admission grant. Clean-source qualification at `a2d10418` passes 46 actual CLI commands across
+both engines, opaque/readable types, exact exit roles and imported-provider
+changes. Evidence is in `docs/spec/results/surface-query-selection.json`. All
+447 unit tests and paired static checks pass; publish this focused checkpoint. See
+`surface/tests/interfaces/selection.json` for the preimplementation controls.
+Next freeze a larger private settlement client: stale acknowledgement must
+return the original late duty; accepted acknowledgement can recycle and explicitly
+close the next identity, while exhaustion retires it. Qualify hand-Core behavior
+before adding nested Surface calls or choosing a new spelling. Core parallel
+workers remain outside automatic Surface lowering pending separate qualification.
 The independent driver still issues receipts and settles/recycles late duties;
 complete Surface lifecycle authoring and event adapters remain open.
 
