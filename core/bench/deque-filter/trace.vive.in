@@ -1,0 +1,126 @@
+import @LIB@
+
+@CLIENT@
+
+# A zero limit closes before the first call. Unvisited residents are kept.
+private proc filter_trace in q:Deque<@T@> limit:word predicate:word mode:word h:word ok = err =
+  locals scan:DequeFilter<@T@> visit:DequeFilterVisit<@T@> item:@T@ anchor:ref<DequeFilter<@T@>> view:ref<@T@> seen:word tag:word keep:word
+  call deque_filter<@T@> q scan else refused
+  set seen 0
+next:
+  lt seen limit else close
+  ref.local anchor scan
+  call deque_filter_probe<@T@> anchor view else end_anchor
+  call read_tag view tag else unreadable
+  drop view
+  drop anchor
+  mul h h 33
+  add h h tag
+  eq mode 0 -> readonly mutable
+readonly:
+  call decide tag predicate keep -> chose chose
+chose:
+  eq keep 0 -> remove keep_current
+keep_current:
+  call deque_filter_keep_current<@T@> scan -> advance close
+remove:
+  call deque_filter_next<@T@> scan visit item else close
+  jump omit
+mutable:
+  call deque_filter_next<@T@> scan visit item else close
+  call revise item mode tag else interrupted
+  call decide tag predicate keep -> decision decision
+decision:
+  eq keep 0 -> omit refill
+refill:
+  call deque_filter_put<@T@> visit item scan -> advance refill
+omit:
+  call deque_filter_omit<@T@> visit scan -> discard omit
+discard:
+  call dispose_item item -> advance advance
+advance:
+  add seen seen 1
+  jump next
+interrupted:
+  call deque_filter_put<@T@> visit item scan -> close interrupted
+unreadable:
+  drop view
+end_anchor:
+  drop anchor
+close:
+  call deque_filter_close<@T@> scan q -> finish close
+finish:
+  mul h h 33
+  add h h seen
+  return ok
+refused:
+  return err
+end
+
+private proc decide in tag:word predicate:word keep?:word ok = keep err =
+  eq predicate 0 -> yes some
+some:
+  eq predicate 1 -> no parity
+parity:
+  eq predicate 2 -> even rare
+even:
+  and keep tag 1
+  xor keep keep 1
+  return ok
+rare:
+  eq tag 1 -> no yes
+yes:
+  set keep 1
+  return ok
+no:
+  set keep 0
+  return ok
+end
+
+proc retained in cap:word n:word front:word limit:word predicate:word mode:word result?:word ok = result err =
+  locals q:Deque<@T@> item:@T@ i:word h:word size:word view:ref<Deque<@T@>>
+  call deque_init<@T@> q cap else refused
+  set i 0
+fill:
+  lt i n else run
+  call create_item i item else cleanup
+  lt i front -> prepend append
+prepend:
+  call deque_push_front<@T@> q item -> advance lost
+append:
+  call deque_push_back<@T@> q item -> advance lost
+advance:
+  add i i 1
+  jump fill
+run:
+  set h 11
+  call filter_trace q limit predicate mode h else cleanup
+  ref.local view q
+  call deque_capacity_ref<@T@> view size else bad_view
+  drop view
+  mul h h 33
+  add h h size
+  call deque_len<@T@> q size else cleanup
+  mul h h 33
+  add h h size
+drain:
+  call deque_pop_front<@T@> q item else empty
+  call fold_item item h -> drain drain
+empty:
+  call deque_release_empty<@T@> q -> done drain
+done:
+  set result h
+  return ok
+bad_view:
+  drop view
+  jump cleanup
+lost:
+  call dispose_item item -> cleanup cleanup
+cleanup:
+  call deque_pop_front<@T@> q item else release
+  call dispose_item item -> cleanup cleanup
+release:
+  call deque_release_empty<@T@> q -> refused cleanup
+refused:
+  return err
+end
