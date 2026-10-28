@@ -20,6 +20,13 @@ instance : Append Statement := ⟨append⟩
 instance : HAppend String Statement Statement := ⟨fun s r => append (text s) r⟩
 instance : HAppend Statement String Statement := ⟨fun l s => append l (text s)⟩
 
+def retarget (old newName : String) : Statement → Statement
+  | .jump name => .jump (if name == old then newName else name)
+  | .append l r => .append (retarget old newName l) (retarget old newName r)
+  | .whenTarget test y => .whenTarget test (retarget old newName y)
+  | .target test y n => .target test (retarget old newName y) (retarget old newName n)
+  | s => s
+
 def join (sep : String) : List Statement → Statement
   | [] => text ""
   | x :: xs => xs.foldl (fun p q => p ++ sep ++ q) x
