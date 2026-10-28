@@ -35,6 +35,7 @@ fill:
 apply:
   set h 7
   call apply_pop vec mode item else drain
+  add h h 1
   @READ@
   mul h h 33
   add h h tag

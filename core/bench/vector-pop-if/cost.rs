@@ -39,6 +39,7 @@ pub extern "C" fn rust_pop_work(n: u64, mode: u64, seed: u64, spare: u64, result
     for i in 0..n { vec.push(make(i.wrapping_add(seed))); }
     let mut h = 7u64;
     if let Some(item) = xatu_pop_region(&mut vec,mode) {
+        h += 1;
         h = h.wrapping_mul(33).wrapping_add(tag(&item));
     }
     while let Some(item) = vec.pop() {
