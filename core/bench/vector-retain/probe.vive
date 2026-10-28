@@ -78,6 +78,7 @@ remove:
   call vector_retain_remove<owner> scan box else failed_scan
   drop box
 advanced:
+  drop keep
   add i i 1
   jump next
 empty:
