@@ -1,0 +1,164 @@
+import ../../../std/slice_iter.vive
+
+private proc iter_walk<T:ord> in data:slice<T> iter:SliceIter<T>@data pivot:ref<T> mode:word h:word ok = err =
+  locals item:ref<T> code:word back:word mixed:word stride:word
+  select.eq back mode 2 1 0
+  select.eq back mode 5 1 back
+  select.eq mixed mode 3 1 0
+  select.eq stride mode 4 3 0
+  select.eq stride mode 5 31 stride
+again:
+  eq stride 0 -> single jump_step
+single:
+  eq back 0 -> forward reverse
+forward:
+  call slice_iter_next<T> data iter item -> consume done
+reverse:
+  call slice_iter_next_back<T> data iter item -> consume done
+jump_step:
+  eq back 0 -> nth nth_back
+nth:
+  call slice_iter_nth<T> data iter stride item -> consume done
+nth_back:
+  call slice_iter_nth_back<T> data iter stride item -> consume done
+consume:
+  ref.cmp code item pivot
+  drop item
+  mul h h 33
+  add h h code
+  xor back back mixed
+  jump again
+done:
+  return ok
+end
+
+private proc iter_probe<T:ord> in data:slice<T> iter:SliceIter<T>@data pivot:ref<T> mode:word h:word ok = err =
+  locals clone:SliceIter<T>@data item:ref<T> view:slice<T> len:word skip:word code:word
+  eq mode 6 -> clone_one exhaust
+clone_one:
+  slice.len len data
+  shr skip len 2
+  call slice_iter_clone<T> data iter clone else refused
+  call slice_iter_nth<T> data clone skip item else bad_clone
+  drop clone
+  ref.cmp code item pivot
+  drop item
+  mul h h 33
+  add h h code
+  jump unread
+bad_clone:
+  drop clone
+  return err
+exhaust:
+  set skip 18446744073709551615
+  call slice_iter_nth<T> data iter skip item -> unexpected unread
+unexpected:
+  drop item
+  return err
+unread:
+  call slice_iter_as_slice<T> data iter view else refused
+  slice.len len view
+  drop view
+  mul h h 33
+  add h h len
+  return ok
+refused:
+  return err
+end
+
+private proc traverse<T:ord> in data:slice<T> mode:word h?:word ok = h err =
+  locals iter:SliceIter<T>@data pivot:ref<T> first:ref<T> n:word mid:word code:word
+  set h 7
+  slice.len n data
+  eq n 0 -> done read
+read:
+  shr mid n 1
+  slice.get pivot data mid else invalid
+  eq mode 0 -> baseline iterator
+baseline:
+  slice.get first data 0 else bad_pivot
+  ref.cmp code first pivot
+  drop first
+  mul h h 33
+  add h h code
+  jump finish
+iterator:
+  call slice_iter<T> data iter else bad_pivot
+  lt mode 6 -> walk probe
+walk:
+  call iter_walk<T> data iter pivot mode h -> close bad_iter
+probe:
+  call iter_probe<T> data iter pivot mode h -> close bad_iter
+close:
+  drop iter
+finish:
+  drop pivot
+done:
+  return ok
+bad_iter:
+  drop iter
+bad_pivot:
+  drop pivot
+invalid:
+  drop h
+  return err
+end
+
+proc iter_word in n:word mode:word h?:word ok = h err =
+  locals vec:Vector<word> i:word id:word item:word data:slice<word>
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  set item id
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<word> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end
+
+proc iter_owner in n:word mode:word h?:word ok = h err =
+  locals vec:Vector<owner> i:word id:word item:owner data:slice<owner> tail:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  xor tail id 90
+  owner.from item id tail else discard
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<owner> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end
