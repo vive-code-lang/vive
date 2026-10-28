@@ -1,0 +1,277 @@
+{
+  "status": "passed",
+  "source_revision": "6f00d9be73cbaecbc3d5b17fd53f17bd22991665",
+  "core_tools_built_from": "6f00d9be73cbaecbc3d5b17fd53f17bd22991665",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "checks": [
+    {
+      "id": "late-duty-is-not-a-buffer",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-is-not-a-buffer-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-is-not-a-buffer-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-duty-is-not-a-buffer-negative.vive:10: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "released-backing-is-not-live",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/released-backing-is-not-live-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/released-backing-is-not-live-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/released-backing-is-not-live-negative.vive:10: 'data' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "consumed-target-receipt-is-not-live",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/consumed-target-receipt-is-not-live-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/consumed-target-receipt-is-not-live-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/consumed-target-receipt-is-not-live-negative.vive:10: 'notice' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "success-consumes-original-read",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/success-consumes-original-read-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/success-consumes-original-read-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/success-consumes-original-read-negative.vive:10: 'both' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "cannot-drop-retained-root",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/cannot-drop-retained-root-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/cannot-drop-retained-root-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/cannot-drop-retained-root-negative.vive:10: a borrowed parameter cannot be dropped\n"
+      }
+    },
+    {
+      "id": "pending-input-cannot-fault",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-input-cannot-fault-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-input-cannot-fault-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/pending-input-cannot-fault-negative.vive:5: 'Read<Both>' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "released-backing-does-not-settle-duty",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/released-backing-does-not-settle-duty-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/released-backing-does-not-settle-duty-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/released-backing-does-not-settle-duty-negative.vive:10: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "exchange-refusal-must-retain-duty",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/exchange-refusal-must-retain-duty-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/exchange-refusal-must-retain-duty-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/exchange-refusal-must-retain-duty-negative.vive:9: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "wrong-receipt-kind",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-receipt-kind-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-receipt-kind-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/wrong-receipt-kind-negative.vive:5: 'notice': expected Receipt<Target>, found Receipt<Ack>\n"
+      }
+    },
+    {
+      "id": "wrong-incoming-phase",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-incoming-phase-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-incoming-phase-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/wrong-incoming-phase-negative.vive:5: 'both': expected Read<Both>, found Read<Submitted>\n"
+      }
+    },
+    {
+      "id": "late-duty-is-not-settled",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-is-not-settled-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-duty-is-not-settled-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-duty-is-not-settled-negative.vive:5: 'late': expected LateAck, found Settled\n"
+      }
+    }
+  ],
+  "source_only": true,
+  "surface_lowering": false,
+  "reference_execution": false,
+  "native_execution": false,
+  "working_changes": []
+}

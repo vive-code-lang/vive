@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-composition-control-freeze",
-    "summary": "D52/C51 published at 6f11b504 with accepted push broadcast and shared spec handback. Freeze independent client-side backing-use/release and retained-LateAck controls before implementing owning Surface bodies.",
+    "status": "operation-composition-source-design",
+    "summary": "Independent Core branch composition at 6f00d9be passes eleven source pairs and the unchanged 6/48 runtime oracle plus three admitted policy controls. Surface owning bodies remain unimplemented; next preserve branch roles in a syntax-independent plan and compare source forms.",
     "paths": [
       "surface/tests/operations/composition",
       "surface/tests/operations/split",
@@ -304,9 +304,10 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Qualify the frozen hand-Core composition control against the unchanged literal runtime oracle and allocation observer",
+      "Freeze a syntax-independent branch plan that preserves exact-root roles and complete exit live sets",
       "Compare named-product matching with inferred branch-role authoring before admitting a source form",
-      "Retain every branch duty and actual view; complete lifecycle and whole-agent efficiency gates remain open"
+      "Keep raw provider words distinct from bounded Surface numerics; fallible conversion cannot abandon a live duty",
+      "Retain complete lifecycle and whole-agent cost gates, including provider/context and repairs"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1722,13 +1723,20 @@
       }
     },
     "composition_control": {
-      "status": "source-admission-preflight; freezing before Surface implementation",
+      "status": "frozen-Core-source-and-runtime-qualified",
       "guide": "surface/tests/operations/composition/README.md",
       "corpus": "surface/tests/operations/composition/rejections.json",
       "positive_misuse_pairs": 11,
-      "runtime_qualified": false,
+      "runtime_qualified": true,
       "surface_admitted": false,
-      "scope": "Client consumes backing on success and returns observation plus LateAck; refusal returns original Read<Both>; scripted driver still settles/recycles"
+      "scope": "Client consumes backing on success and returns observation plus LateAck; refusal returns original Read<Both>; scripted driver still settles/recycles",
+      "source_and_tools": "6f00d9be73cbaecbc3d5b17fd53f17bd22991665",
+      "source_evidence": "docs/spec/results/surface-operation-composition-source.json",
+      "runtime_evidence": "docs/spec/results/surface-operation-composition-runtime.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18
     }
   }
 }

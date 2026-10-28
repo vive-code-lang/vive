@@ -28,9 +28,10 @@ back to Core. No Core implementation scope is claimed by this checkout.
 
 The next [independent Core control](tests/operations/composition/README.md)
 uses and releases returned backing inside the client while retaining LateAck.
-Target refusal returns the original read. Eleven positive/misuse pairs pass
-source-admission preflight; they are being frozen before new Surface body
-admission. Native qualification of this composition control is next. Its source
+Target refusal returns the original read. Frozen source/tools `6f00d9be` pass eleven positive/misuse pairs and the
+unchanged six Reference/48 native observations plus three admitted policy
+controls (18/18). The new source and runtime records are linked from the guide.
+A syntax-independent branch plan and source-form comparison are next. Its source
 is not yet accepted Surface syntax, and the complete lifecycle is still partly
 in the scripted driver. Preserve the existing split oracle and allocation observer.
 

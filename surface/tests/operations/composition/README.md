@@ -38,6 +38,15 @@ neither the whole-operation Surface alias nor a prospective owning body is
 compiled by this mode. Freeze a clean source revision and build the matching
 Core tools before retaining qualification evidence.
 
+Frozen source/tools `6f00d9be` pass all eleven source pairs and the complete
+runtime receiver. The [source record](../../../../docs/spec/results/surface-operation-composition-source.json)
+keeps all 22 commands and source-located refusals. The
+[runtime record](../../../../docs/spec/results/surface-operation-composition-runtime.json)
+keeps every observation, including real allocation denial and three admitted
+wrong policies. `evidence.py` checks the source receipts; the shared runtime
+validator requires `composition=True` and rejects a Surface-admission claim.
+The earlier dirty preflight remains separate from these committed-source runs.
+
 ## Before choosing source syntax
 
 Compare S0's named-product match with inferred role bindings against this same
