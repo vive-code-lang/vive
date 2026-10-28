@@ -331,5 +331,27 @@
     "chromium_views": 16,
     "html_pages": 286,
     "local_links": 50097
+  },
+  "publication_composition": {
+    "qualified_edition_source": "a91d6ea659f15e5503733c1f469615d7dc40e4dd",
+    "incoming_surface_source": "0b84c843b3ef6481dae21ac834c9d2c5c57a185c",
+    "composed_source": "6f6a77b85aa73c258474d3991faf7db65f48596a",
+    "composed_tree": "68344dfe0e8870b105555251b1431fc5f222e8ac",
+    "incoming_paths": 14,
+    "original_compiler": "1548b8f5cce3add66d98e947f28b45600d8f798e",
+    "independent_surface_control": {
+      "source_revision": "47fc0239e76ce4d7840225375e9b74ecfcc14ad0",
+      "core_tools_built_from": "15193fa174b3bf7e2ebfbc6010c2ea667db9617e",
+      "source_kind": "hand-Core control; Surface candidate not compiled",
+      "reference_observations": 20,
+      "native_observations": 80,
+      "private_boundary_rejections": 2
+    },
+    "reader": {
+      "chromium_views": 16,
+      "html_pages": 287,
+      "local_links": 50267
+    },
+    "scope": "The incoming Surface commit records its own handwritten Core control. The compiler, runtime, D48 source examples and executable conformance inputs match the previously qualified edition. Only the combined reader and site were rerun for this join."
   }
 }
