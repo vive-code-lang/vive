@@ -5,9 +5,9 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 | Coverage | Methods |
 | --- | ---: |
 | Direct | 14 |
-| Limited by input type, output type or failure behavior | 30 |
-| Composable from existing operations | 4 |
-| Missing | 48 |
+| Limited by input type, output type or failure behavior | 32 |
+| Composable from existing operations | 5 |
+| Missing | 45 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -18,5 +18,9 @@ Shared windows, chunks and reverse chunks iterate from either end without copyin
 A standalone shared slice can now create a double-ended iterator. Its elements and unread suffix borrow the original descriptor, so a caller can keep an element reference after dropping the cursor. [Iterator implementation](../slice_iter.vive) · [Ownership and Rust checks](../../bench/slice-iter/README.md)
 
 The four shared predicate splitters return borrowed chunks of the original slice. Unbounded cursors can advance from either end. Bounded cursors yield the final remainder without invoking the predicate. The caller evaluates the predicate on each borrowed probe and passes its answer back, so these four methods count as limited. [Predicate splitting](../../bench/slice-split/README.md)
+
+Inclusive splitting keeps a separator at the end of its chunk. Forward traversal tests the final element. Reverse traversal begins its search one element earlier because the last element already belongs to the chunk being returned. Empty input yields no chunk. The Rust and Vive receivers compare predicate calls, chunk bounds and addresses in the original backing. [Checked implementation](../slice_split_inclusive.vive) · [Rust receiver](../../bench/slice-split-inclusive/stock.rs)
+
+Adjacent grouping asks the caller about two neighboring elements in their original order, even during reverse traversal. The caller may retain a completed group or an earlier element reference while asking for the next group. An empty slice is sorted. For a nonempty slice, `is_sorted_by` needs only the first forward group and succeeds when that group covers the whole input. The receiver compares each predicate call and result with Rust for stateful and stateless predicates. [Checked implementation](../slice_chunk_by.vive) · [Rust receiver](../../bench/slice-chunk-by/stock.rs) · [Held-reference client](../../bench/slice-chunk-by/held.vive.in)
 
 A caller can supply the ordering or partition predicate for each borrowed resident. A projected-key search uses the same probe and computes its key in the caller. The search table cites `56a166fc` for these three rows. Its checks compare each comparison ordinal and the final position with Rust 1.88. [Checked search](../slice_search_by.vive) · [Rust comparison cases](../../bench/slice-search-by/check.py)

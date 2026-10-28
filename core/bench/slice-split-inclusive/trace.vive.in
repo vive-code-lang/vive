@@ -1,0 +1,87 @@
+@COMMON@
+
+private proc visit in data:slice<owner> mode:word walk:word stop:word h:word ok = err =
+  locals it:InclusiveSplit<owner>@data scan:InclusiveScan<owner>@data probe:InclusiveProbe<owner>@data part:slice<owner> item:ref<owner> yes:word calls:word i:word side:word alternating:word low:word high:word
+  call slice_split_inclusive<owner> data it ?
+  set i 0
+  set calls 0
+next:
+  lt i stop else done
+  call slice_split_inclusive_size_hint<owner> data it low high else bad_it
+  mul h h 33
+  add h h low
+  mul h h 33
+  add h h high
+  drop low
+  drop high
+  and side walk 1
+  shr alternating walk 1
+  and alternating alternating i
+  and alternating alternating 1
+  xor side side alternating
+  eq side 0 -> front back
+front:
+  call slice_split_inclusive_next<owner> data it scan -> scan_next done
+back:
+  call slice_split_inclusive_next_back<owner> data it scan -> scan_next done
+scan_next:
+  call slice_split_inclusive_finish<owner> data scan it part -> emit inspect
+inspect:
+  call slice_split_inclusive_probe<owner> data scan probe item else bad_scan
+  call predicate item mode h calls yes else bad_item
+  drop item
+  call slice_split_inclusive_answer<owner> data probe yes scan else bad_probe
+  drop yes
+  jump scan_next
+emit:
+  call read_chunk part h else bad_part
+  drop part
+  add i i 1
+  jump next
+done:
+  drop it
+  return ok
+bad_item:
+  drop item
+bad_probe:
+  drop probe
+  return err
+bad_scan:
+  drop scan
+  return err
+bad_part:
+  drop part
+bad_it:
+  drop it
+  return err
+end
+
+proc split_trace in n:word first:word amount:word kind:word limit:word walk:word pred:word stop:word h?:word ok = h err =
+  locals vec:buffer<owner> data:slice<owner> box:owner i:word tail:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else open
+  xor tail i 90
+  owner.from box i tail else discard
+  buffer.put vec box else pending
+  add i i 1
+  jump fill
+open:
+  slice.open data vec first amount else discard
+  set h 7
+  call visit data pred walk stop h else failed
+  drop data
+  drop vec
+  return ok
+failed:
+  drop h
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+pending:
+  drop box
+  jump discard
+end
