@@ -142,6 +142,7 @@ def build():
     sources += sorted((SURFACE / 'authoring/agent-pilot/repairs').glob('*.md'))
     sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
     sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
+    sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
     for source in sources:
         if source.is_relative_to(SURFACE):
             relative = Path('surface') / source.relative_to(SURFACE)
