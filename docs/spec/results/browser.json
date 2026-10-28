@@ -309,9 +309,9 @@
   ],
   "errors": [],
   "requestOrigins": [
-    "http://127.0.0.1:44163"
+    "http://127.0.0.1:40061"
   ],
-  "git_base": "36cc294ae83f961cc59f337dd83e3e1ea691ef55",
+  "git_base": "7cc5b96e318cb911d91246a768b8204b457fcff1",
   "reviewed_core_revision": "b728584090b75bf14b57a75e95706a3f4c767c56",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
