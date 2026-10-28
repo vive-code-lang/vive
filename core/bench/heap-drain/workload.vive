@@ -1,0 +1,163 @@
+import ../../std/binary_heap.vive
+
+# Choose how many originals to transfer before early close. Both full
+# directions explicitly finish the exhausted drain.
+private proc drain_cutoff in n:word mode:word limit?:word ok = limit err =
+  set limit n
+  eq mode 4 -> zero early
+early:
+  eq mode 5 -> prefix half
+prefix:
+  select.lt limit n 16 n 16
+  return ok
+half:
+  eq mode 6 else done
+  shr limit n 1
+  return ok
+zero:
+  set limit 0
+done:
+  return ok
+end
+
+private proc drain_step<T> in drain:HeapDrain<T> mode:word step:word item?:T ok = item err =
+  locals back:word
+  eq mode 1 -> front fixed
+fixed:
+  eq mode 2 -> tail mixed
+mixed:
+  and back step 1
+  eq back 0 -> front tail
+front:
+  call heap_drain_next<T> drain item ?
+  return ok
+tail:
+  call heap_drain_next_back<T> drain item ?
+  return ok
+end
+
+private proc recover<T> in drain:HeapDrain<T> n:word limit:word heap?:BinaryHeap<T> ok n limit heap err drain n limit
+  eq n limit -> exhaust close
+exhaust:
+  call heap_drain_finish_empty<T> drain heap ?
+  return ok
+close:
+  call heap_drain_close<T> drain heap ?
+  return ok
+end
+
+proc drain_word in n:word mode:word h?:word ok = h err =
+  locals heap:BinaryHeap<word> drain:HeapDrain<word> item:word value:word i:word limit:word size:word step:word
+  call heap_init<word> heap n ?
+  set h 7
+  set i 0
+fill:
+  lt i n else begin
+  sub value n i
+  set item value
+  call heap_push<word> heap item else failed_item
+  add i i 1
+  jump fill
+begin:
+  eq mode 0 -> length transfer
+transfer:
+  call drain_cutoff n mode limit else cleanup
+  call heap_drain<word> heap drain else cleanup
+  set step 0
+next:
+  lt step limit else finish
+  call drain_step<word> drain mode step item else bad_drain
+  set value item
+  mul h h 33
+  add h h value
+  drop item
+  add step step 1
+  jump next
+finish:
+  call recover<word> drain n limit heap else bad_drain
+  eq mode 7 -> refill length
+refill:
+  shr limit n 1
+  set i 0
+more:
+  lt i limit else length
+  sub value limit i
+  set item value
+  call heap_push<word> heap item else failed_item
+  add i i 1
+  jump more
+length:
+  call heap_len<word> heap size else cleanup
+  mul h h 33
+  add h h size
+  drop heap
+  return ok
+bad_drain:
+  call heap_drain_close<word> drain heap -> cleanup bad_drain
+failed_item:
+  drop item
+cleanup:
+  drop heap
+  drop h
+  return err
+end
+
+proc drain_owner in n:word mode:word h?:word ok = h err =
+  locals heap:BinaryHeap<owner> drain:HeapDrain<owner> item:owner value:word tail:word i:word limit:word size:word step:word
+  call heap_init<owner> heap n ?
+  set h 7
+  set i 0
+fill:
+  lt i n else begin
+  sub value n i
+  xor tail value 90
+  owner.from item value tail else cleanup
+  call heap_push<owner> heap item else failed_item
+  add i i 1
+  jump fill
+begin:
+  eq mode 0 -> length transfer
+transfer:
+  call drain_cutoff n mode limit else cleanup
+  call heap_drain<owner> heap drain else cleanup
+  set step 0
+next:
+  lt step limit else finish
+  call drain_step<owner> drain mode step item else bad_drain
+  owner.load value item 0 else bad_item
+  mul h h 33
+  add h h value
+  drop item
+  add step step 1
+  jump next
+finish:
+  call recover<owner> drain n limit heap else bad_drain
+  eq mode 7 -> refill length
+refill:
+  shr limit n 1
+  set i 0
+more:
+  lt i limit else length
+  sub value limit i
+  xor tail value 90
+  owner.from item value tail else cleanup
+  call heap_push<owner> heap item else failed_item
+  add i i 1
+  jump more
+length:
+  call heap_len<owner> heap size else cleanup
+  mul h h 33
+  add h h size
+  drop heap
+  return ok
+bad_item:
+  drop item
+bad_drain:
+  call heap_drain_close<owner> drain heap -> cleanup bad_drain
+failed_item:
+  drop item
+cleanup:
+  drop heap
+  drop h
+  return err
+end

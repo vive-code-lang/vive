@@ -1,0 +1,11 @@
+{
+  "measured_source": "9dbdb6a5f7c2256d7189c114ffbe59f62c5140c1",
+  "compiler": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
+  "production_source": "c9bc634abc59832c11c1d4189dd44ddff5151bfa",
+  "controls_source": "a39e4d362d9dbb71aec4ed969bb873e99d50eb7d",
+  "cases": 64,
+  "accepted_pairs": 512,
+  "attempted_pairs": 568,
+  "minimum_cpu_wall": 0.9843848712312572,
+  "maximum_sibling_ticks": 0
+}

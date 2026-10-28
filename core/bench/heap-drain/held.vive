@@ -1,0 +1,83 @@
+import ../../std/binary_heap.vive
+
+resource Duty order rank:word payload:owner
+
+private proc make_duty in tag:word d?:Duty ok = d err =
+  locals copy:word tail:word box:owner
+  xor tail tag 90
+  owner.from box tag tail ?
+  set copy tag
+  pack d copy box
+  return ok
+end
+
+private proc settle in d:Duty h:word ok h err h
+  locals rank:word tag:word box:owner
+  unpack d rank box
+  owner.load tag box 0 else bad
+  drop box
+  mul h h 33
+  add h h tag
+  return ok
+bad:
+  drop box
+  return err
+end
+
+# The first obligation lives outside the heap while the same backing takes
+# and returns a different one. Only the explicit settlement consumes either.
+proc held_trace in first:word second:word mode:word unused:word result?:word ok = result err =
+  locals heap:BinaryHeap<Duty> drain:HeapDrain<Duty> cells:Vector<Duty> held:Duty item:Duty cap:word h:word ok:word
+  set cap 2
+  set ok 0
+  set h 7
+  call heap_init<Duty> heap cap ?
+  call make_duty first item else clean
+  call heap_push<Duty> heap item else failed_item
+  call heap_drain<Duty> heap drain else clean
+  call heap_drain_finish_empty<Duty> drain heap -> clean take
+take:
+  eq mode 0 -> front back
+front:
+  call heap_drain_next<Duty> drain held -> finish none
+back:
+  call heap_drain_next_back<Duty> drain held -> finish none
+finish:
+  call heap_drain_finish_empty<Duty> drain heap -> recovered unread
+unread:
+  call heap_drain_next<Duty> drain item -> unexpected finish
+unexpected:
+  call settle item h -> finish finish
+recovered:
+  call make_duty second item else lose_held
+  call heap_push<Duty> heap item else both
+  call heap_pop<Duty> heap item else lose_held
+  call settle item h -> settle_held settle_held
+settle_held:
+  call settle held h -> success clean
+success:
+  set ok 1
+  jump clean
+both:
+  call settle item h -> lose_held lose_held
+lose_held:
+  call settle held h -> clean clean
+none:
+  call heap_drain_finish_empty<Duty> drain heap -> clean take
+failed_item:
+  call settle item h -> clean clean
+clean:
+  call heap_pop<Duty> heap item else empty
+  call settle item h -> clean clean
+empty:
+  call heap_into_vector<Duty> heap cells else clean
+  call vector_release_empty<Duty> cells -> done impossible
+impossible:
+  call heap_from_vector<Duty> cells heap -> clean impossible
+done:
+  eq ok 1 else fail
+  set result h
+  return ok
+fail:
+  return err
+end
