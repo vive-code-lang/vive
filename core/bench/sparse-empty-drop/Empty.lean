@@ -1,4 +1,4 @@
-import Vive.OwnedSlots
+import Vive.Values.Reference.Operations
 
 namespace Vive.Std.SparseDrop
 
@@ -26,5 +26,14 @@ theorem skip_empty (drop : α → σ → σ) (mem : σ) (cells : List (Option α
   · simpa [h] using (empty_release drop mem cells (counted ▸ h)).symm
   · simp [h]
 
+/-- Specialize the branch to the Reference disposer, which can append owner
+    and host-token receipts to memory. Releasing the backing is separate. -/
+theorem reference_cells (mem : Vive.Values.Reference.Memory)
+    (cells : List (Option Vive.Values.Reference.Value)) (counted : live = (cells.filterMap id).length) :
+    (if live = 0 then mem else releaseDescending Vive.Values.Reference.release cells mem) =
+      releaseDescending Vive.Values.Reference.release cells mem :=
+  skip_empty Vive.Values.Reference.release mem cells counted
+
 #print axioms skip_empty
+#print axioms reference_cells
 end Vive.Std.SparseDrop
