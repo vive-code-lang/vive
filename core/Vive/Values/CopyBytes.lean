@@ -1,4 +1,4 @@
-import Vive.Values.Reference.Operations
+import Vive.Values.CopyBytes.Writes
 
 /-! Byte identity and the committed prefix of a checked copy loop. -/
 namespace Vive.Values.CopyBytes
@@ -61,16 +61,6 @@ theorem value_fits (view : ByteView) (m : Memory) (i : Nat) (layout : ByteLayout
     refine Nat.or_lt_two_pow (n := 48) (Nat.or_lt_two_pow (Nat.or_lt_two_pow
       (Nat.or_lt_two_pow (Nat.or_lt_two_pow ?_ ?_) ?_) ?_) ?_) ?_
     all_goals first | exact shifted_lt (bits := 48) _ (by decide) | exact unshifted_lt (bits := 48) _ (by decide)
-
-def writeBytes (data : ByteArray) (start : Nat) (byte : Nat → UInt8) : Nat → ByteArray
-  | 0 => data
-  | len+1 => (writeBytes data start byte len).set! (start + len) (byte len)
-
-/-- Write a field's original source bytes in address order. -/
-def copyField (src dst : ByteView) (m : Memory) (i width : Nat) : Memory :=
-  let source := m.regions[src.region]!
-  let data := writeBytes m.regions[dst.region]! (dst.start+i) (fun j => source[src.start+i+j]!) width
-  {m with regions := m.regions.set! dst.region data}
 
 /-- The reference store of the word just read has the same byte effect as a
     field copy. If the destination is short, that entire field stays untouched. -/
