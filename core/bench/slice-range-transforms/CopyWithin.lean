@@ -28,6 +28,19 @@ theorem refused (live : Array Value) (first stop dest : UInt64)
   rw [step]
   simp only [IndexedBuffer.copyWithin, if_neg invalid] <;> rfl
 
+theorem preserves_size {live after : Array α} {first stop dest : Nat}
+    (copied : IndexedBuffer.copyWithin live first stop dest = some after) :
+    after.size = live.size := by
+  unfold IndexedBuffer.copyWithin at copied
+  split at copied
+  · rename_i bounds
+    obtain ⟨_, _, _, _⟩ := bounds
+    cases copied
+    simp only [Array.size_append, Array.size_extract]
+    omega
+  · contradiction
+
+#print axioms preserves_size
 #print axioms accepted
 #print axioms refused
 end Vive.Std.ScalarCopy
