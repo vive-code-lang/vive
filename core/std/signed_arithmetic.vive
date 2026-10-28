@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# A sum of different signs always fits. With equal signs, the sum must keep
+# that sign. Leave the output vacant when the mathematical sum overflows i64.
+proc i64_checked_add in a:word b:word out?:word ok = out err =
+  locals sum:word sign:word other:word
+  add sum a b
+  shr sign a 63
+  shr other b 63
+  eq sign other -> same ready
+same:
+  shr other sum 63
+  eq sign other ?
+ready:
+  set out sum
+  return ok
+end
+
+proc i64_saturating_add in a:word b:word out?:word ok = out err =
+  locals sign:word
+  call i64_checked_add a b out -> done clamp
+clamp:
+  shr sign a 63
+  add out 0x7fffffffffffffff sign
+done:
+  return ok
+end
