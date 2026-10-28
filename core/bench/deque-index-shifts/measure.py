@@ -13,6 +13,8 @@ MODES = range(6)
 
 @cache
 def model(n, mode):
+    insert = bool(mode & 8)
+    mode &= 7
     front = n // 4
     q = list(range(front, 0, -1)) + list(range(front + 1, n + 1))
     for i in range(min(n, 64) if mode else 0):
@@ -20,11 +22,15 @@ def model(n, mode):
         near = min(i % 8, n - 1)
         index = {1: (0, n - 1)[side], 2: near, 3: n-1-near,
                  4: n//2, 5: (4099*i+17) & (n-1)}[mode]
-        item = q.pop(index)
-        if side:
-            q.insert(0, item)
+        if insert:
+            item = q.pop(-1 if side else 0)
+            q.insert(index, item)
         else:
-            q.append(item)
+            item = q.pop(index)
+            if side:
+                q.insert(0, item)
+            else:
+                q.append(item)
     h = 7
     for item in q:
         h = (33*h + item) % (1 << 64)
