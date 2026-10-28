@@ -66,7 +66,7 @@ extern "C" __attribute__((noinline)) void xatu_map_filter_region(Map& table,std:
         ++erased;
     }
 }
-extern "C" bool xatu_map_cost(std::uint64_t n,std::uint64_t mode,std::uint64_t sparse,std::uint64_t* result) {
+extern "C" bool vive_map_cost(std::uint64_t n,std::uint64_t mode,std::uint64_t sparse,std::uint64_t* result) {
     Map table;
     table.reserve(sparse ? n*4 : n);
     for (std::uint64_t i=0; i<n; ++i) table.emplace(Item((i<<6)|11),Item(i^256));

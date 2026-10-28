@@ -35,6 +35,7 @@ vacant_slot:
   return ok
 restore:
   call map_vacant_close<word,Duty> vacant map key else restore
+  drop key
   return err
 end
 
