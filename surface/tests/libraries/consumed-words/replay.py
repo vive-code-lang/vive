@@ -55,6 +55,9 @@ def main():
         if sanitized:assert not result.stderr
         return observations(result)
     corpus=json.loads((HERE.parent/'writeback/cases.json').read_text())
+    # Fail on a fixture-selection typo before compiling the execution matrix.
+    assert all(any(c['entry']=='exits' and c['inputs']==value for c in corpus['cases'])
+               for value in ([1,0],[1,1],[3,2]))
     profiles={'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fno-pie','-no-pie',
         '-fsanitize=address,undefined','-fno-sanitize-recover=all']}
     save()
@@ -103,7 +106,7 @@ def main():
             mutations=[('bypass-copy',bypass,
                         ([1,0],[1,1]),[[0,0,3],[1,0,3]]),
                        ('missing-payload-guards',re.sub(r'(?m)^\s*le \w+ 31 else \w+\n','',text),
-                        ([1,2],),[[1,1,32]])]
+                        ([3,2],),[[1,3,32]])]
             for kind,changed,values,wrong_words in mutations:
                 assert changed!=text
                 label=strategy+'-'+kind;program=out/(label+'.vive');program.write_text(changed)
