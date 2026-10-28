@@ -1,0 +1,11 @@
+{
+  "measured_source": "93f2f51ae98c758dddaf8f42621b85ac4bdf93dd",
+  "production_source": "6bf85d8a12c5328150d410d03793edfd7ab60246",
+  "normal_compiler": "20254fbc7e978ec9b85394f6779ec9d6a59e10d8",
+  "rust": "1.88.0",
+  "cases": 64,
+  "admitted_pairs": 512,
+  "attempted_pairs": 547,
+  "min_cpu_wall": 0.9860014006598429,
+  "max_sibling_ticks": 0
+}
