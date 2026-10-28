@@ -1,0 +1,63 @@
+import owned_vector.vive
+import compaction.vive
+
+# The cursor owns the original backing until the caller returns the vector.
+resource VectorRetain<T> cursor:compact<T>
+
+proc vector_retain<T> in vec:Vector<T> scan?:VectorRetain<T> ok scan err vec
+  locals cursor:compact<T>
+  compact.open cursor vec
+  pack scan cursor
+  return ok
+end
+
+# The predicate reads the next original slot before either decision moves it.
+proc vector_retain_probe<T> in scan:ref<VectorRetain<T>> item?:ref<T>@scan ok = item err =
+  locals cursor:ref<compact<T>> first:slice<T>
+  ref.field cursor scan cursor
+  slice.open first cursor 0 1 else empty
+  slice.get item first 0 else release
+  drop first
+  drop cursor
+  return ok
+release:
+  drop first
+empty:
+  drop cursor
+  return err
+end
+
+proc vector_retain_keep<T> in scan:VectorRetain<T> ok = err =
+  locals cursor:compact<T> item:T
+  unpack scan cursor
+  compact.next cursor item else empty
+keep:
+  compact.keep cursor item -> kept keep
+kept:
+  pack scan cursor
+  return ok
+empty:
+  pack scan cursor
+  return err
+end
+
+# Returning the removed value lets the caller settle a mandatory element.
+proc vector_retain_remove<T> in scan:VectorRetain<T> item?:T ok = item err =
+  locals cursor:compact<T>
+  unpack scan cursor
+  compact.next cursor item else empty
+  pack scan cursor
+  return ok
+empty:
+  pack scan cursor
+  return err
+end
+
+# Preserve the unread suffix in its original order when the caller stops early.
+proc vector_retain_finish<T> in scan:VectorRetain<T> vec?:Vector<T> ok vec err vec
+  locals cursor:compact<T>
+  unpack scan cursor
+  call compact_finish<T> cursor vec -> done done
+done:
+  return ok
+end
