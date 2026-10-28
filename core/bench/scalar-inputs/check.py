@@ -19,6 +19,7 @@ def invoke(*args):
 
 
 observations = [
+    ("mixed_divisor", 0, None), ("mixed_divisor", 9, 5),
     ("repeated", 0, None), ("repeated", 17, 1), ("integer", 1, 0),
     ("integer", 2**64-1, 1), ("looped", 35, 0), ("float_bits", 0x40000000, 0x40800000),
     ("float_bits", 2**32, None), ("record_literal", 73, 73),
@@ -54,7 +55,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
 with tempfile.TemporaryDirectory() as scratch:
     temp = Path(scratch)
     units = []
-    for name in ("repeated", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words"):
+    for name in ("repeated", "mixed_divisor", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words"):
         unit = temp / f"{name}.c"
         with unit.open("w") as output:
             subprocess.run([TOOL, "export", SOURCE, name, "vive_" + name], stdout=output, check=True)

@@ -161,6 +161,15 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
       child j calleeRow.2,initial]
     rfl
 
+/-- Every position selected by the group check retains its input on every reference visit. -/
+theorem verifiedForwarding_slot (found : p.procs.find? (·.decl.name == name) = some proc)
+    (member : (name,i) ∈ verifiedForwardings p roots) (path : History p policy proc start pc s) :
+    s[i]? = start[i]? := by
+  have closed := verifiedForwardings_closed p roots
+  have row : eligible proc i = true ∧ proc.code.all (permits (verifiedForwardings p roots) i) = true := by
+    simpa [validates,found] using List.all_eq_true.mp closed (name,i) member
+  exact plan_slot closed path i row.2
+
 /-- Literal and repeated actuals retain their value and occupancy at every
     reference-machine visit, including calls that return on the error edge. -/
 theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc)
