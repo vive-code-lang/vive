@@ -1,0 +1,697 @@
+{
+  "status": "preimplementation internal-plan corpus; no public source admission",
+  "baseline": {
+    "operation": "late_ack",
+    "arms": {
+      "ok": [
+        {
+          "set": "reused",
+          "value": 0
+        },
+        {
+          "call": "recycle",
+          "actuals": {
+            "slot": "slot",
+            "done": "done",
+            "next": "next"
+          },
+          "ok": [
+            {
+              "call": "close_ready",
+              "actuals": {
+                "slot": "slot",
+                "ready": "next"
+              },
+              "ok": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "return": "ok",
+              "roles": [
+                "reused"
+              ]
+            }
+          ]
+        }
+      ],
+      "err": [
+        {
+          "return": "err",
+          "roles": [
+            "late"
+          ]
+        }
+      ]
+    }
+  },
+  "generation": {
+    "operation": "late_ack",
+    "arms": {
+      "ok": [
+        {
+          "set": "reused",
+          "value": 0
+        },
+        {
+          "call": "recycle",
+          "actuals": {
+            "slot": "slot",
+            "done": "done",
+            "next": "next"
+          },
+          "ok": [
+            {
+              "call": "fixture_read_generation",
+              "actuals": {
+                "slot": "slot",
+                "ready": "next",
+                "value": "following"
+              },
+              "ok": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused",
+                        "following"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused",
+                        "following"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "call": "close_ready",
+                  "actuals": {
+                    "slot": "slot",
+                    "ready": "next"
+                  },
+                  "ok": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused",
+                        "following"
+                      ]
+                    }
+                  ],
+                  "err": [
+                    {
+                      "set": "reused",
+                      "value": 1
+                    },
+                    {
+                      "return": "ok",
+                      "roles": [
+                        "reused",
+                        "following"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "set": "following",
+              "value": 0
+            },
+            {
+              "return": "ok",
+              "roles": [
+                "following",
+                "reused"
+              ]
+            }
+          ]
+        }
+      ],
+      "err": [
+        {
+          "return": "err",
+          "roles": [
+            "late"
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "entry": [
+      "slot",
+      "late",
+      "notice"
+    ],
+    "ok": [
+      "slot",
+      "reused"
+    ],
+    "err": [
+      "slot",
+      "late"
+    ],
+    "generation_ok": [
+      "slot",
+      "reused",
+      "following"
+    ],
+    "root": "slot",
+    "types": {
+      "late": "LateAck",
+      "notice": "Receipt<Ack>",
+      "done": "Settled",
+      "next": "Ready",
+      "reused": "word",
+      "following": "word"
+    }
+  },
+  "negative": [
+    {
+      "id": "missing-initial-refusal",
+      "remove": [
+        "arms",
+        "err"
+      ]
+    },
+    {
+      "id": "missing-child-refusal",
+      "remove": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ]
+    },
+    {
+      "id": "missing-formal-role",
+      "remove": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "next"
+      ]
+    },
+    {
+      "id": "extra-formal-role",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "ignored"
+      ],
+      "with": "unused"
+    },
+    {
+      "id": "no-private-provider-authority",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "call"
+      ],
+      "with": "fixture_ready"
+    },
+    {
+      "id": "unknown-provider",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "call"
+      ],
+      "with": "not_a_provider"
+    },
+    {
+      "id": "cannot-replace-root",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "slot"
+      ],
+      "with": "other"
+    },
+    {
+      "id": "cannot-invent-incoming-duty",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "done"
+      ],
+      "with": "invented"
+    },
+    {
+      "id": "wrong-phase-input",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "done"
+      ],
+      "with": "late"
+    },
+    {
+      "id": "out-type-collision",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "next"
+      ],
+      "with": "done"
+    },
+    {
+      "id": "duplicate-actual-slot",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "next"
+      ],
+      "with": "slot"
+    },
+    {
+      "id": "live-word-as-owner",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "actuals",
+        "next"
+      ],
+      "with": "reused"
+    },
+    {
+      "id": "opaque-duty-not-disposable",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "ok"
+      ],
+      "with": [
+        {
+          "drop": "next"
+        },
+        {
+          "return": "ok",
+          "roles": [
+            "reused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambient-result-must-return",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": [
+        {
+          "return": "ok",
+          "roles": []
+        }
+      ]
+    },
+    {
+      "id": "unfinished-ready-must-return",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "ok",
+        0
+      ],
+      "with": {
+        "return": "ok",
+        "roles": [
+          "reused"
+        ]
+      }
+    },
+    {
+      "id": "two-success-live-sets",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": [
+        {
+          "set": "extra",
+          "value": 9
+        },
+        {
+          "return": "ok",
+          "roles": [
+            "reused",
+            "extra"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "word-not-live-on-refusal",
+      "replace": [
+        "arms",
+        "err"
+      ],
+      "with": [
+        {
+          "return": "err",
+          "roles": [
+            "late",
+            "reused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duplicate-return-role",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": [
+        {
+          "return": "ok",
+          "roles": [
+            "reused",
+            "reused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explicit-root-return",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": [
+        {
+          "return": "ok",
+          "roles": [
+            "slot",
+            "reused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "return-before-call",
+      "replace": [
+        "arms",
+        "ok"
+      ],
+      "with": [
+        {
+          "return": "ok",
+          "roles": [
+            "done"
+          ]
+        },
+        {
+          "call": "recycle",
+          "actuals": {
+            "slot": "slot",
+            "done": "done",
+            "next": "next"
+          },
+          "ok": [
+            {
+              "call": "close_ready",
+              "actuals": {
+                "slot": "slot",
+                "ready": "next"
+              },
+              "ok": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "return": "ok",
+              "roles": [
+                "reused"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fallthrough-after-call",
+      "replace": [
+        "arms",
+        "ok"
+      ],
+      "with": [
+        {
+          "set": "reused",
+          "value": 0
+        },
+        {
+          "call": "recycle",
+          "actuals": {
+            "slot": "slot",
+            "done": "done",
+            "next": "next"
+          },
+          "ok": [
+            {
+              "call": "close_ready",
+              "actuals": {
+                "slot": "slot",
+                "ready": "next"
+              },
+              "ok": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ],
+              "err": [
+                {
+                  "set": "reused",
+                  "value": 1
+                },
+                {
+                  "return": "ok",
+                  "roles": [
+                    "reused"
+                  ]
+                }
+              ]
+            }
+          ],
+          "err": [
+            {
+              "return": "ok",
+              "roles": [
+                "reused"
+              ]
+            }
+          ]
+        },
+        {
+          "return": "ok",
+          "roles": [
+            "reused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-terminal-return",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": []
+    },
+    {
+      "id": "root-not-a-word",
+      "replace": [
+        "arms",
+        "ok",
+        0
+      ],
+      "with": {
+        "set": "slot",
+        "value": 0
+      }
+    },
+    {
+      "id": "word-out-of-range",
+      "replace": [
+        "arms",
+        "ok",
+        0,
+        "value"
+      ],
+      "with": 18446744073709551616
+    },
+    {
+      "id": "boolean-not-word",
+      "replace": [
+        "arms",
+        "ok",
+        0,
+        "value"
+      ],
+      "with": true
+    },
+    {
+      "id": "identifier-injection",
+      "replace": [
+        "arms",
+        "ok",
+        0,
+        "set"
+      ],
+      "with": "x\nend"
+    },
+    {
+      "id": "unknown-action",
+      "replace": [
+        "arms",
+        "ok",
+        0
+      ],
+      "with": {
+        "magic": "dispose-all"
+      }
+    },
+    {
+      "id": "unsupported-outer-exit",
+      "replace": [
+        "arms",
+        "ok",
+        1,
+        "err"
+      ],
+      "with": [
+        {
+          "return": "cancel",
+          "roles": [
+            "reused"
+          ]
+        }
+      ]
+    }
+  ],
+  "additional_holdouts": [
+    "a newly added checked output duty cannot disappear",
+    "a callee output cannot overwrite a live slot of the same type",
+    "changed nominal anchor cannot rebind to an equal-looking view",
+    "different branches may initialize the same declared word result",
+    "return-list order cannot reorder the positional word contract",
+    "frame/action/depth budgets reject before recursion or emission",
+    "fresh provider queries must fail after invalid edits; no cache fallback"
+  ],
+  "independent_receivers": [
+    "../cases.json",
+    "../generation/cases.json",
+    "../rejections.json"
+  ],
+  "limits": "Internal tree only. Preserve unchanged receivers and trusted provider distinction. No Surface source nesting, implicit opaque cleanup, physical acknowledgement proof, raw arithmetic, or token-efficiency claim."
+}
