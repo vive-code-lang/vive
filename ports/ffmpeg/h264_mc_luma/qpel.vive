@@ -2,6 +2,7 @@
 # H.264 quarter-pixel interpolation, adapted from FFmpeg's h264qpel_template.c.
 # Copyright (c) 2003-2010 Michael Niedermayer.
 import storage
+import six_tap_u8.vive
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
 private proc sample in data:bytes at:word unit:word v?:word ok = v err =
@@ -86,6 +87,11 @@ quarter: add near at step
   return ok
 end
 
+private proc diagonal_precision in shift?:word ok = shift err =
+  set shift 10
+  return ok
+end
+
 private proc interpolate in src:bytes sums:bytes at:word mid:word stride:word row:word unit:word maximum:word x:word y:word out?:word ok = out err =
   locals a:word b:word sy:word sx:word total:word temp_unit:word shift:word column:word
   set column unit
@@ -109,7 +115,7 @@ corner: call half src sy column unit maximum a ?
   call half src sx stride unit maximum b ?
   jump mean
 center: set temp_unit 4
-  set shift 10
+  call diagonal_precision shift ?
   call six sums mid row temp_unit total ?
   call clipped total shift maximum a ?
   eq x 2 -> cross vertical_mix
@@ -281,6 +287,26 @@ integer:
   call transfer src prediction at zero stride dense side unit op ?
   jump done
 fractional:
+  eq depth 8 -> phase scalar
+phase: eq y 0 -> horizontal vertical
+horizontal:
+  set op 1
+  call qpel_u8_axis src prediction at stride side x op ?
+  jump done
+vertical: eq x 0 -> vertical_axis mixed
+vertical_axis:
+  call qpel_u8_axis src prediction at stride side y stride ?
+  jump done
+mixed: eq x 2 -> center8 check_center
+check_center: eq y 2 -> center8 corners
+center8:
+  call qpel_u8_sums src sums at stride side ?
+  call diagonal_precision mid ?
+  call qpel_u8_centers src prediction sums at stride side x y mid ?
+  jump done
+corners: call qpel_u8_corners src prediction at stride side x y ?
+  jump done
+scalar:
   mul row side 4
   mul mid row 2
   eq x 0 -> start nonzero_x

@@ -10,12 +10,14 @@ The initial scalar Linux replay rebuilt both exports from luma source `870fa66cc
 
 The selected packed-row implementation reproduced that complete record. Full-decoder measurements compare stock FFmpeg, the scalar port and the packed port on six streams. [Performance, harness and raw data](performance.md)
 
+The four-sample 8-bit filters subsequently reduced full-decoder CPU time on three upstream streams. Stock FFmpeg remained faster, and the 10-bit vertical callbacks regressed. [Fractional filtering and conformance results](fractional.md)
+
 For a full replay, set `STOCK` to a matching pinned H.264 stock build, `WORK` to a scratch directory and `EXTENDED` to the 20-stream reconstruction corpus specified in [the predictor comparison](../upstream/h264_pred.md). The default comparison without `--extended` still includes Baseline, High, High10, all six generated B-picture streams and both complementary-field streams.
 
 ```sh
 PORT=ports/ffmpeg/h264_mc_luma
 python3 "$PORT/native_build.py" --out "$WORK" --archive "$FFMPEG_ARCHIVE" \
-  --native-c "$CORE/.lake/build/bin/nativeC" --cc clang
+  --core "$CORE" --cc clang
 python3 "$PORT/check.py" --stock "$STOCK" --vive "$WORK/vive" --extended "$EXTENDED" \
   --native-c "$CORE/.lake/build/bin/nativeC" --runtime "$CORE/runtime" \
   --cc clang --guard-cc gcc --report "$WORK/qualification.json"

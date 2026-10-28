@@ -80,6 +80,7 @@ def mutation(tmp, build, native, runtime, cc):
     marker = "set shift 10"
     assert source.count(marker) == 1
     path.write_text(source.replace(marker, "set shift 9"))
+    (tmp / "six_tap_u8.vive").write_bytes((HERE / "six_tap_u8.vive").read_bytes())
     archive = library(tmp / "mutation-link", native, cc, runtime, path)
     return relink(build, archive, tmp / "mutated-ffmpeg")
 
