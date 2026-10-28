@@ -409,13 +409,16 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
-private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
+private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
+    (inlineRoot : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  let qualifier := if outlined then "static __attribute__((noinline)) " else if e.strips.isEmpty then "static inline "
-    else "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
+  let qualifier := if outlined then "static __attribute__((noinline)) "
+    else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
+    else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
+    else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
     cParameters params ++ ")"
 
@@ -727,7 +730,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
   let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
-private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
   let e := { e with discardedDivResults := SlotUse.discardedDivResults e.proc }
   let code ← e.proc.reachable
@@ -735,7 +738,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let window := Window.select e.proc
   let plan := e.ranges
   let ordinary := {e with stores := none}
-  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false e.prototype
+  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false prototype
   let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
@@ -746,11 +749,11 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
-    let body ← ordinary.emitBody p code plans window plan false e.prototype [dispatch]
+    let body ← ordinary.emitBody p code plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
   let fallback := {ordinary with valueWords := WordInputs.select e.proc}
   let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
-  let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
+  let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
     bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
@@ -778,11 +781,18 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
   return (widths.toList, fixedReads, fpEnvironment)
 
 private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) : Result (List String) := do
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inlineRoot : Option String := none) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment workers
+  -- The specialization contains only this root and its dependencies. A call back
+  -- to the root could recurse, which GCC cannot promise to inline.
+  let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
+    | .step (.call name ..) .. => name == root
+    | _ => false
+  let prototype := fun (e : Emitter) => e.prototype (inlineRoot :=
+    selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
   let declarations := emitters.flatMap fun e =>
-    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
-  let definitions ← emitters.mapM (·.emit p)
+    [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+  let definitions ← emitters.mapM fun e => e.emit p (prototype e)
   return String.intercalate "\n" declarations :: definitions
 
 /-- Shared checked worker emission for the separately admitted owning profile.
@@ -813,12 +823,19 @@ structure RenderedExport where
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
 
+inductive ExportPlacement where
+  | external
+  | embedded (inlineRoot : Bool)
+
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
 def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (embedded : Bool) : Result RenderedExport := do
+    (placement : ExportPlacement) : Result RenderedExport := do
   let p ← lowerKeys p proc
   checkForeignOrigins p trustedModules
+  let (embedded, inlineRoot) := match placement with
+    | .external => (false, none)
+    | .embedded requested => (true, if requested then some proc else none)
   let decl ← Native.lookupProc p proc
   let names := p.procs.map (·.decl.name)
   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
@@ -831,7 +848,7 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
     (faulty.contains proc) fixedReads fpEnvironment
   let types ← layout.emit p
-  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers
+  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inlineRoot
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
   let wrapper := (if embedded then "static inline " else "") ++ wrapper
@@ -842,14 +859,14 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   return { symbol, code, providers, fpEnvironment }
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
-  return (← renderExport p proc symbol trustedModules false).code
+  return (← renderExport p proc symbol trustedModules .external).code
 
 /-- Successful native export authorizes every foreign leaf in the reachable
     specialization by the leaf's own module identity. The host supplies the
     module identities for programmatic inputs and the foreign ABI itself. -/
-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {embedded : Bool} {unit : RenderedExport}
+theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {placement : ExportPlacement} {unit : RenderedExport}
     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
-    (emitted : renderExport p proc symbol trusted embedded = .ok unit) {leaf : CheckedProc}
+    (emitted : renderExport p proc symbol trusted placement = .ok unit) {leaf : CheckedProc}
     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
     leaf.decl.origin ∈ trusted := by
   cases grant : checkForeignOrigins specialized trusted with
@@ -868,7 +885,7 @@ theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : 
     (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
     leaf.decl.origin ∈ trusted := by
-  cases h : renderExport p proc symbol trusted false with
+  cases h : renderExport p proc symbol trusted .external with
   | error message =>
     unfold emitExport at emitted
     rw [h] at emitted

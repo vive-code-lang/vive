@@ -63,15 +63,19 @@ int main(void) {
         subprocess.run([*cc, host, '-o', exe], check=True)
         subprocess.run([exe], check=True)
 
-        supplied = generate('--host-prototypes', *first, '--from', *second)
+        supplied = generate('--inline-root', 'vive_a', '--host-prototypes', *first, '--from', *second)
         assert supplied.returncode == 0, supplied.stderr
         (work / 'generated.h').write_bytes(supplied.stdout)
         providers = work / 'providers.h'
         includes = '#include <stdint.h>\n#include <stdbool.h>\n'
         providers.write_text(includes + 'bool host_adjust(uint64_t, uint64_t *);\n')
         host.write_text('#include "providers.h"\n' + host.read_text())
-        subprocess.run([*cc, '-Werror=missing-prototypes', host, '-o', exe], check=True)
+        subprocess.run([*cc, '-fno-inline', '-Werror=missing-prototypes', host, '-o', exe], check=True)
         subprocess.run([exe], check=True)
+        symbols = subprocess.check_output(['nm', exe], text=True)
+        assert 'vv_local_6_vive_a_p_0' not in symbols
+        assert 'vv_local_10_vive_a_p_0_p_0' in symbols
+        refused(generate('--inline-root', 'vive_unknown', *first), 'unknown local export symbol')
         probe = work / 'probe.c'
         probe.write_text('#include "providers.h"\n#include "generated.h"\n')
         wrong = 'bool host_adjust(int64_t, uint64_t *);'
@@ -79,7 +83,7 @@ int main(void) {
             providers.write_text(includes + prototype + '\n')
             result = subprocess.run([*cc, '-c', probe, '-o', work / 'probe.o'], capture_output=True)
             assert result.returncode and diagnostic.encode() in result.stderr, result.stderr
-        for options in ([], ['--host-prototypes']):
+        for options in ([], ['--host-prototypes'], ['--inline-root', 'vive_a_p_0']):
             refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
         right.write_text("""import storage

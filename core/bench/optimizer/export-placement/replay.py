@@ -44,9 +44,10 @@ def sites(count):
     return "\n".join(source) + "\n"
 
 
-def render(native, source, names):
+def render(native, source, names, inline=None):
     pairs = [arg for name in names for arg in (name, "vive_" + name)]
-    return command(native, "export-local", source, *pairs)
+    options = ["--inline-root", inline] if inline else []
+    return command(native, "export-local", *options, source, *pairs)
 
 
 def main():
@@ -56,6 +57,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--jpeg-header", type=Path, help="prepared checked.h, beside its runtime headers")
     group.add_argument("--jpeg-source", type=Path, help="Vive module defining jls_regular and jls_downscale")
+    parser.add_argument("--issued-roots", action="store_true", help="also measure compiler-issued worker inlining for supplied sources")
     parser.add_argument("--output", type=Path, required=True, help="output TSV")
     args = parser.parse_args()
     core = args.core.resolve()
@@ -66,6 +68,9 @@ def main():
     cases = [("db", "default", db, runtime)]
     for symbol in ["vive_limit_action", "vive_backward_next"]:
         cases.append(("db", symbol, hint(db, symbol, worker=True), runtime))
+        if args.issued_roots:
+            issued = render(native, db_source, ["limit_action", "backward_next"], inline=symbol)
+            cases.append(("db", "issued-" + symbol, issued, runtime))
 
     if args.jpeg_header or args.jpeg_source:
         if args.jpeg_header:
@@ -79,6 +84,9 @@ def main():
         both = hint(worker, "vive_jls_regular", worker=False)
         for placement, header in [("default", jpeg), ("root", worker), ("wrapper", wrapper), ("both", both)]:
             cases.append(("jpeg", placement, header, include))
+        if args.issued_roots and args.jpeg_source:
+            issued = render(native, args.jpeg_source, ["jls_downscale", "jls_regular"], inline="vive_jls_regular")
+            cases.append(("jpeg", "issued-root", issued, include))
 
     with tempfile.TemporaryDirectory(prefix="vive-export-placement-") as tmp, args.output.open("w") as sink:
         work = Path(tmp)
