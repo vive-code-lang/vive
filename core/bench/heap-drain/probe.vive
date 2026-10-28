@@ -1,0 +1,141 @@
+import ../../std/binary_heap.vive
+
+private proc insert in heap:BinaryHeap<owner> id:word ok = err =
+  locals x:owner tail:word
+  xor tail id 90
+  owner.from x id tail ?
+  call heap_push<owner> heap x else retained
+  return ok
+retained:
+  drop x
+  return err
+end
+
+private proc snapshot in heap:ref<BinaryHeap<owner>> h:word ok = err =
+  locals view:slice<owner> size:word cap:word
+  call heap_capacity_ref<owner> heap cap ?
+  call heap_as_slice<owner> heap view ?
+  slice.len size view
+  drop view
+  mul h h 33
+  add h h cap
+  mul h h 33
+  add h h size
+  return ok
+end
+
+private proc count in drain:HeapDrain<owner> left?:word ok = left err =
+  locals r:ref<HeapDrain<owner>>
+  ref.local r drain
+  call heap_drain_len<owner> r left else refused
+  drop r
+  return ok
+refused:
+  drop r
+  return err
+end
+
+private proc observe in item:owner h:word ok h err h
+  locals id:word
+  owner.load id item 0 else failed
+  mul h h 33
+  add h h id
+  drop item
+  return ok
+failed:
+  drop item
+  return err
+end
+
+proc heap_drain_trace in n:word shape:word limit:word mode:word result?:word ok = result err =
+  locals heap:BinaryHeap<owner> drain:HeapDrain<owner> r:ref<BinaryHeap<owner>> item:owner i:word id:word cap:word left:word step:word side:word h:word
+  add cap n 2
+  call heap_init<owner> heap cap ?
+  set i 0
+fill:
+  lt i n else before
+  eq shape 0 -> ascending order
+order:
+  eq shape 1 -> descending interleave
+ascending:
+  set id i
+  jump push
+descending:
+  sub id n 1
+  sub id id i
+  jump push
+interleave:
+  shr id i 1
+  and side i 1
+  eq side 0 -> push high
+high:
+  sub id n id
+  sub id id 1
+push:
+  call insert heap id else fail_heap
+  add i i 1
+  jump fill
+before:
+  set h 7
+  ref.local r heap
+  call snapshot r h else bad_ref
+  drop r
+  call heap_drain<owner> heap drain else fail_heap
+  set step 0
+next:
+  call count drain left else fail_drain
+  mul h h 33
+  add h h left
+  eq left 0 -> exhausted nonempty
+nonempty:
+  drop left
+  call heap_drain_finish_empty<owner> drain heap -> fail_heap retained
+retained:
+  eq step limit -> close direction
+direction:
+  and side mode 1
+  lt mode 2 -> choose mixed
+mixed:
+  xor side side step
+  and side side 1
+choose:
+  eq side 0 -> front back
+front:
+  call heap_drain_next<owner> drain item -> consume fail_drain
+back:
+  call heap_drain_next_back<owner> drain item -> consume fail_drain
+consume:
+  call observe item h else fail_drain
+  add step step 1
+  jump next
+exhausted:
+  call heap_drain_next<owner> drain item -> extra check_back
+check_back:
+  call heap_drain_next_back<owner> drain item -> extra finish
+finish:
+  call heap_drain_finish_empty<owner> drain heap -> empty fail_drain
+close:
+  call heap_drain_close<owner> drain heap -> empty fail_drain
+empty:
+  ref.local r heap
+  call snapshot r h else bad_ref
+  drop r
+  call insert heap n else fail_heap
+  ref.local r heap
+  call snapshot r h else bad_ref
+  drop r
+  call heap_pop<owner> heap item else fail_heap
+  call observe item h else fail_heap
+  drop heap
+  set result h
+  return ok
+extra:
+  drop item
+fail_drain:
+  call heap_drain_close<owner> drain heap -> fail_heap fail_drain
+bad_ref:
+  drop r
+fail_heap:
+  drop heap
+  return err
+end
