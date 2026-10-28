@@ -17,7 +17,7 @@ again:
 exchange:
   sub right mask left
   select.eq right mode 2 left right
-  call deque_swap<T> q left right else refused
+  call deque_swap_control<T> q left right else refused
   jump advance
 removal:
   eq mode 7 -> invalid choose
