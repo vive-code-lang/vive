@@ -296,12 +296,12 @@
       "surface/compiler/core_calls.py",
       "surface/tests/libraries/consumed-words"
     ],
-    "step": "Reconcile D39 Core, publish D40/C39 snapshot bindings, then implement a checked collection mapping",
+    "step": "Publish D40/C39, then freeze and implement explicit checked collection instances",
     "published_checkpoint": "c8e540471625d1315f5f6428a6f73bd93eb5fac8",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
-    "core_tools_built_from": "8b75c70c39e88bed27885048a209851ab17fd461",
+    "core_tools_built_from": "ec535fc6d8ad3e630bae3035e2326b024aef7d2e",
     "verified": [
       "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
       "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
@@ -313,11 +313,16 @@
       "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links",
       "Consumed snapshots: unchanged192 Reference/576 native per compiler plus explicit val4/12, four admitted mutation detections, two alias refusals; 19 empty sanitizer logs each",
       "Worker-planning merge08a55ff9: coherent rebuild; complete consumed-word replay at c6ddbb13 matches original values and controls under both compilers",
-      "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge"
+      "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge",
+      "D40/C39 on D39/Core source e077e698 passes paired checks; reviewed inventory285 preserved",
+      "Complete consumed-copy D40 replay at adc29464 under both compilers matches original observations and controls",
+      "Direct vector/deque boundary probes at ec535fc6: two real checked interfaces,8 Reference/32 native observations,four exact type/privacy refusals; no Surface collection mapping yet",
+      "D40 paired checks and all258 atlas pages/44274 local links pass; local specification route returns200"
     ],
     "remaining": [
-      "Run affected checks after the D39 integration and publish generated paired D40/C39 references",
-      "Publish focused checkpoint with verified board broadcast, then continue direct typed-collection bindings and complete client/task measurements"
+      "Publish checked D40 checkpoint and verified board broadcast",
+      "Freeze explicit collection-binding spelling and independent identity/allocator/refusal gates, then implement the bounded mapping",
+      "Compare complete clients and failure-inclusive task costs; generation/repair minimum gates remain open"
     ],
     "paired_files": "D40/C39 composes on public452c50e8; existing Core occupancy and ABI unchanged, reviewed e077e698 preserved",
     "continue_after_checkpoint": true,
@@ -1249,6 +1254,22 @@
       "core_tools": "08a55ff935ff67c2d21594664fc7a98501197fc8",
       "record": "docs/spec/results/surface-consumed-words-reconciled.json",
       "status": "same complete matrix and controls pass under both compilers; normal observations match original"
+    },
+    "current_reconciliation": {
+      "source": "adc29464",
+      "core_tools": "adc294647421dca206d5b41723a63ca52d3dd281",
+      "record": "docs/spec/results/surface-consumed-words-current.json",
+      "status": "same complete matrix and controls pass under both compilers; normal observations match original"
     }
+  },
+  "direct_collection_boundary": {
+    "status": "Core-only probes qualified; Surface mapping unimplemented",
+    "source": "ec535fc6",
+    "protocol": "surface/tests/collections/direct/PROTOCOL.md",
+    "evidence": "docs/spec/results/surface-direct-collections.json",
+    "reference": 8,
+    "native": 32,
+    "refusals": 4,
+    "review": "Optional Opus5.5 max consultation timed out at900seconds without a final response; no review endorsement claimed. Continue from checked Core projections and independent tests."
   }
 }

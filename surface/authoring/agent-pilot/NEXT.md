@@ -45,3 +45,5 @@ Anonymous range spelling is not yet selected. Reused names can be cheaper than
 repeated bounds, and structural range equality must not silently replace nominal
 meaning. Public contracts contain necessary information. Their retrieval and
 placement may be improved; they may not disappear from the cost boundary.
+
+The copied-word slice is now qualified; see [its complete evidence](../../tests/libraries/consumed-words/README.md). Actual vector/deque projections and concrete Core controls are recorded in the [direct collection boundary](../../tests/collections/direct/README.md). The Surface mapping is the next implementation, not an existing capability.

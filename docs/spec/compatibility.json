@@ -1517,6 +1517,7 @@
     "public_outcome_evidence": "docs/spec/results/surface-public-outcomes.json",
     "core_library_consumed_corpus": "surface/tests/libraries/consumed-words/PROTOCOL.md",
     "core_library_consumed_evidence": "docs/spec/results/surface-consumed-words.json",
-    "core_library_consumed_reconciliation": "docs/spec/results/surface-consumed-words-reconciled.json"
+    "core_library_consumed_reconciliation": "docs/spec/results/surface-consumed-words-current.json",
+    "core_library_consumed_worker_reconciliation": "docs/spec/results/surface-consumed-words-reconciled.json"
   }
 }

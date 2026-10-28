@@ -42,23 +42,30 @@ attempts are retained at `d833d8d9`; all 279 compiler and retained-evidence unit
 groups pass. No emitter change or efficiency win is claimed.
 Owner/transition bindings still require their scalar inputs on both exits.
 
-The last verified publication is `c8e54047`. Worker-planning refactor `2acd7896`
-is merged at `08a55ff9`, and coherent tools are rebuilt there; its full
-qualification replay passes at `c6ddbb13` under both compilers with identical
-normal observations and intact controls. Original execution pins remain intact.
-Core owns the pending D39/C38 release. Compose the reserved **D40/C39** after it
-lands, updating S-LIBRARY-001 and both paired references without replacing the
-incoming Core review metadata. Do not publish this admission extension without
-its immediate contract documentation. Continue after the next push.
+The last verified publication is `c8e54047`; the new checkpoint is ready for
+publication: 258 atlas pages / 44,274 local links and the local spec route pass. D39/C38 is merged at `cdf1a7b0`, and paired
+**D40/C39** is committed at `adc29464`, preserving reviewed Core `e077e698` and
+all 285 reviewed paths. The full consumed-copy matrix and controls repeat at
+`adc29464` with coherent tools at that revision. Original and worker-refactor
+execution pins remain separate. Latest deque additions through `fc96406d` are
+preserved in merge `ec535fc6`; they do not affect the word-only providers.
 
-Read-only queries confirm `owned_vector` exposes `buffer<T>` with no nominal,
-while `owned_deque` exposes opaque `Deque<T>` plus an anchored iterator type.
-Both insertion calls consume the item on success. The next mapping must account
-for exact type instantiation, explicit terminal policy and isolated word copies;
-it cannot simply treat every collection as the existing opaque nongeneric owner.
-[The next-step decision](authoring/agent-pilot/NEXT.md) preserves the larger plan.
-The vector client still exceeds direct Core even with a free adapter. No private
-return inference, anonymous ranges or general Surface generics are selected.
+[Direct collection probes](tests/collections/direct/README.md) now pass at
+`ec535fc6`: two real checked interfaces, 8 Reference / 32 native observations
+and four type/privacy refusals. Vector exposes `buffer<T>` with no nominal;
+Deque exposes opaque `Deque<T>` and an anchored iterator excluded from ordinary
+owners. Both insertion calls consume the item on success. This is Core boundary
+evidence, not an implemented Surface mapping.
+
+Continue by freezing explicit private Core-instance declarations and deriving
+an exact resource representation from its selected terminal operation. Preserve
+nominal Surface identity, ordinary error policy, domain guards and existing
+implicit owner/transition gates. Reuse the complete vector allocation/refusal
+corpus and add deque/identity/module holdouts before qualification. Read
+[the protocol](tests/collections/direct/PROTOCOL.md) for the exact boundaries. The optional Opus review timed out at 900 seconds
+without a final response; do not treat it as an endorsement or a blocker. Removing the adapter alone still leaves the Surface client above
+direct Core. No general Surface generics, private return inference or anonymous
+ranges are selected. Publish with a verified board receipt and keep going.
 
 The sections below retain prior checkpoints; their next-step wording is historical.
 
