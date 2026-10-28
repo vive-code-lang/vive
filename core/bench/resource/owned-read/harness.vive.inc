@@ -69,6 +69,8 @@ final_target:
 first_target:
   call decode_target slot gen target else first_target
   call target_first slot both target payload data late else first_target
+  eq mode 6 -> wait_ack overwrite
+overwrite:
   set changed 77
   buffer.exchange data 0 changed else wait_ack
   eq changed 23 else wait_ack

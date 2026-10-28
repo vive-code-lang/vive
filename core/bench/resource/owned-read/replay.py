@@ -23,8 +23,8 @@ def run(args, **kwargs):
 def expected(mode, generation, deny):
     if deny:
         return [0, 29, 29, 29, 29, 1, 0, 0, 0]
-    value = 11 if mode == 0 else 77 if mode in (3, 6) else 23
-    mark = int(mode in (3, 4, 5, 6, 7))
+    value = 11 if mode == 0 else 77 if mode == 3 else 23
+    mark = int(mode in (3, 4, 5, 7))
     advanced = int(mode != 0 and generation < MAX)
     next_generation = generation if not mode else generation+1 if advanced else 0
     return [1, value, mark, advanced, next_generation, 1, 1, 1, value]

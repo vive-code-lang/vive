@@ -10,9 +10,11 @@ def run(out):
     import replay
     import exclusions
     import countermodels
+    import histories
     replay.main()
     exclusions.main()
     countermodels.main()
+    histories.main()
     proof = subprocess.run(["lake","env","lean",replay.HERE/"Source.lean"], cwd=replay.CORE,
                            check=True, capture_output=True, text=True)
     (out/"proof.log").write_text(proof.stdout+proof.stderr)
