@@ -12,6 +12,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+bool vive_natural_schema_version_order(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
+
 static char *path_join(const char *base, const char *leaf) {
     size_t n = strlen(base) + strlen(leaf) + 2;
     char *path = malloc(n);
@@ -32,13 +34,23 @@ static void free_collection(struct collection *entry) {
     if (entry) { free(entry->store); free(entry); }
 }
 
-static void insert(struct registry *registry, struct collection *entry) {
+static bool insert(struct registry *registry, struct collection *entry) {
     struct collection **at = &registry->first;
-    // The checked bind frame carries the 59-byte VersionID text at offset 4.
-    while (*at && memcmp((*at)->schema.bind + 4, entry->schema.bind + 4, 59) < 0)
+    while (*at) {
+        const struct schema *prior = &(*at)->schema;
+        uint64_t order;
+        if (prior->version_prefix != entry->schema.version_prefix) {
+            order = prior->version_prefix < entry->schema.version_prefix ? 0 : 2;
+        } else if (!vive_natural_schema_version_order(prior->bind, prior->bind_size,
+                entry->schema.bind, entry->schema.bind_size, &order)) {
+            return false;
+        }
+        if (order != 0) break;
         at = &(*at)->next;
+    }
     entry->next = *at;
     *at = entry;
+    return true;
 }
 
 struct collection *registry_find(struct registry *registry, const uint8_t *name, size_t length) {
@@ -69,8 +81,8 @@ static bool load_collection(struct registry *registry, const char *name, const c
             NULL, 0, 0, entry->metadata, sizeof(entry->metadata), work, sizeof(work),
             &status, &entry->metadata_size) && status == 200;
     }
-    if (ok) insert(registry, entry);
-    else free_collection(entry);
+    if (ok) ok = insert(registry, entry);
+    if (!ok) free_collection(entry);
     free(sdl);
     free(dir);
     return ok;
@@ -142,7 +154,7 @@ bool registry_create(struct registry *registry, const struct schema *schema, con
     entry->schema = *schema;
     memcpy(entry->metadata, metadata, metadata_size);
     entry->metadata_size = metadata_size;
-    insert(registry, entry);
+    if (!insert(registry, entry)) goto done;
     entry = NULL;
     ok = true;
 done:
