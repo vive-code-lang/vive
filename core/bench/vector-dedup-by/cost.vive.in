@@ -1,17 +1,26 @@
 import @MODULE@
 
 private proc apply_dedup in vec:Vector<@T@> method:word result?:word ok = result err =
-  locals scan:VectorDedupBy<@T@> pair:VectorDedupPair<@T@> later:@T@ earlier:@T@ a:word b:word tail:word calls:word
+  locals scan:VectorDedupBy<@T@> pair:VectorDedupPair<@T@> later:@T@ earlier:@T@ a:word b:word l:ref<@T@> e:ref<@T@> equal:word calls:word
   set calls 0
   call vector_dedup_by<@T@> vec scan else done
 next:
   call vector_dedup_pair<@T@> scan pair later earlier else finish
+  eq method 0 -> compare project
+compare:
+  ref.local l later
+  ref.local e earlier
+  ref.eq equal l e
+  drop e
+  drop l
+  add calls calls 1
+  eq equal 0 -> distinct same
+project:
   @LATER@
   @EARLIER@
-  add calls calls 1
-  add calls calls method
   and a a 255
   and b b 255
+  add calls calls 2
   eq a b -> same distinct
 same:
   call vector_dedup_same<@T@> pair earlier scan -> discard discard
@@ -40,6 +49,8 @@ fill:
   select.eq tag shape 3 alt tag
   select.eq tag shape 1 0 tag
   select.eq tag shape 0 i tag
+  mul alt i 256
+  select.eq tag shape 4 alt tag
   @MAKE@
   buffer.put vec item else bad_item
   add i i 1
