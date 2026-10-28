@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 #[cfg(owned)]
 type Item = Box<[u64]>;
 #[cfg(not(owned))]
@@ -22,6 +22,7 @@ fn change(x: &mut Item) -> u64 {
 fn change(x: &mut Item) -> u64 { *x ^= 256; *x }
 fn fold(h: u64, x: u64) -> u64 { h.wrapping_mul(33).wrapping_add(x) }
 
+#[allow(unsafe_code)]
 #[cfg_attr(markers, no_mangle)]
 #[cfg_attr(markers, inline(never))]
 #[cfg_attr(not(markers), inline(always))]
@@ -48,6 +49,7 @@ fn xatu_filter_region(vec: &mut Vec<Item>, first: usize, end: usize, action: u64
     fold(removed, calls)
 }
 
+#[allow(unsafe_code)]
 #[no_mangle]
 #[inline(never)]
 pub extern "C" fn rust_extract_work(n: u64, first: u64, end: u64, action: u64, result: &mut u64) -> bool {
