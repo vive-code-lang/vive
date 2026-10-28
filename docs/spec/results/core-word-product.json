@@ -46,5 +46,20 @@
     "client_C_products_equal_to_qualified_prototype": 10,
     "safe_Rust_rescale_product_equal": true,
     "finite_float_family_checked": true
+  },
+  "paired_acceptance": {
+    "paired_doc_input": "987f49dac9b555f451ab12e6d682c5c724df5ba6",
+    "source_case": {
+      "status": "ok",
+      "result": 1
+    },
+    "fixture_count": 97,
+    "bounded_sum_inputs": 23,
+    "native_storage": 8,
+    "rust_host": 4,
+    "atlas_pages": 287,
+    "atlas_links": 50272,
+    "chromium_views": 16,
+    "cold_c_and_rust_equal": true
   }
 }
