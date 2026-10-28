@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 PACKED = CORE / 'bench/byte-views'
 sys.path.insert(0, str(PACKED))
-from packed import DATA, LAYOUTS, MAX
+from field_layouts import DATA, LAYOUTS, MAX, export_fields
 
 def octets(data):
     return ','.join(map(str, data)) or '-'
@@ -72,12 +72,8 @@ def main():
         for driver,rows in [('Packed.lean','reads'),('packed-write.lean','writes')]:
             subprocess.run(['lake','env','lean','--run',PACKED/driver,source,work/rows],cwd=core,check=True)
         print(f'{reads} read and {writes} write reference cases',flush=True)
-        units=[]
-        for read,write,*_ in entries:
-            for fn in (read,write):
-                unit=work/(fn+'.c'); units.append(unit)
-                with unit.open('w') as out:
-                    subprocess.run([core/'.lake/build/bin/nativeC','export',source,fn,'vive_'+fn],stdout=out,check=True)
+        names = [name for read,write,*_ in entries for name in (read,write)]
+        units = export_fields(core/'.lake/build/bin/nativeC', source, work, names)
         flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie'] if args.sanitize else []
         for order in ([],['-U__BYTE_ORDER__']):
             exe=work/'host'
