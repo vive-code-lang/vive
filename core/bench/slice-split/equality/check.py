@@ -30,14 +30,20 @@ end'''),
 bad:
   fault
 end'''),
-        'held-subslice': ('live read span or reference', '''proc bad in data:slice<word> it:SliceSplit<word,SplitBothEnds>@data k:ref<word> ok = err =
-  locals part:slice<word>
+        'held-subslice': ('live read span or reference', '''proc bad in vec:buffer<word> k:ref<word> n:word ok = err =
+  locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data part:slice<word>
+  slice.open data vec 0 n else failed
+  call slice_split<word> data it else failed_open
   call slice_split_next_equal<word,SplitBothEnds> data it k part else exhausted
   drop it
   drop data
   fault
 exhausted:
-  return ok
+  fault
+failed_open:
+  fault
+failed:
+  fault
 end''')}
     for name, (reason, body) in fixtures.items():
         path = out / (name + '.vive')
