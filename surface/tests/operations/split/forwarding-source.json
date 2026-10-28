@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "status": "prospective source admission; currently unimplemented",
+  "origin": "Frozen requirements before source admission; expected diagnostics belong to the proposed profile, not current unsupported-syntax errors. Literal bounds, privacy and complete custody remain mandatory.",
+  "positive": [
+    {
+      "id": "split-zero",
+      "source": "module completion;\nfinish = core.target_first(value:0);\n"
+    },
+    {
+      "id": "split-upper",
+      "source": "module completion;\nfinish = core.target_first(value:4294967295);\n"
+    },
+    {
+      "id": "consuming-terminal",
+      "source": "module completion;\nretire = core.close_ready();\n"
+    },
+    {
+      "id": "submit-ready-and-backing",
+      "source": "module completion;\nstart = core.submit(allow:1);\n"
+    },
+    {
+      "id": "legacy-core-import",
+      "source": "module completion;\nimport provider as core;\nfinish = core.target_first(value:0);\n",
+      "files": {
+        "provider.vive": "module provider;\npub domain D=0..0;\npub target_first(value:D)->Bool { return true; }\n"
+      },
+      "profile": "ordinary Surface forwarding, not a Core operation unit"
+    }
+  ],
+  "negative": [
+    {
+      "id": "private-issuer",
+      "source": "module completion;\nfinish = core.fixture_ready(generation:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "unknown-operation",
+      "source": "module completion;\nfinish = core.missing_operation(value:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "public-owning-forward",
+      "source": "module completion;\npub finish = core.target_first(value:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "unbound-scalar",
+      "source": "module completion;\nfinish = core.target_first();\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "bound-duty",
+      "source": "module completion;\nfinish = core.target_first(value:0,both:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "unknown-role",
+      "source": "module completion;\nfinish = core.target_first(value:0,missing:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "bool-is-not-word",
+      "source": "module completion;\nfinish = core.target_first(value:true);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "outside-surface-bound",
+      "source": "module completion;\nfinish = core.target_first(value:4294967296);\n",
+      "diagnostic": "S_UNSUPPORTED"
+    },
+    {
+      "id": "negative-literal",
+      "source": "module completion;\nfinish = core.target_first(value:-1);\n",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "expression-is-not-literal",
+      "source": "module completion;\nfinish = core.target_first(value:0+0);\n",
+      "diagnostic": "S_FORWARD"
+    },
+    {
+      "id": "missing-provider",
+      "source": "module completion;\nfinish = core.target_first(value:0);\n",
+      "diagnostic": "S_LIBRARY",
+      "core_library": false
+    },
+    {
+      "id": "local-type-declaration",
+      "source": "module completion;\ndomain D=0..0;\nfinish = core.target_first(value:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "mixed-source-body",
+      "source": "module completion;\nfinish = core.target_first(value:0);\nhelper()->Bool { return true; }\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "reserved-generated-entry",
+      "source": "module completion;\nexport = core.target_first(value:0);\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "local-provider-qualifier",
+      "source": "module completion;\nfinish = core.target_first(value:0);\ncore = core.close_ready();\n",
+      "diagnostic": "S_OPERATION"
+    },
+    {
+      "id": "other-import",
+      "source": "module completion;\nimport provider as p;\nfinish = core.target_first(value:0);\n",
+      "diagnostic": "S_OPERATION",
+      "files": {
+        "provider.vive": "module provider;\npub ping()->Bool { return true; }\n"
+      }
+    }
+  ]
+}
