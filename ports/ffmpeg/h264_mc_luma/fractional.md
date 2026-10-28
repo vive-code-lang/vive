@@ -4,6 +4,8 @@ The 8-bit H.264 quarter-pixel predictor processes four adjacent samples per chec
 
 On the R17 release, swapping only the predictor archive reproduced all 681,160,704 decoded bytes across 226 streams. The previous and four-sample decoders both differed from stock at the same 6,388 bytes in `tail-shift-temporal-high.h264`, a known IDCT difference. All four builds passed the same three upstream H.264 FATE references. Changing only the half-pixel bias or diagonal shift changed decoded output on the three conformance streams below.
 
+In a separate build with only the Vive luma predictor enabled, all 226 streams matched stock FFmpeg byte for byte. The same predictor objects linked into the full R17 decoder also reproduced its archived outputs. The maintained suite exercised 87,591 registered callbacks on 28 streams. GCC 13 and Clang 18 sanitizer guards each passed 3,840 comparisons against the original portable callbacks and four short-view refusals.
+
 Each entry is median process CPU time in milliseconds on the recovered R17 release. The four executables ran in all 24 orders per stream. The native-luma column uses stock luma with the other checked providers installed. The timing source was `282e2e0c1065006d57441fb30d8cfd83a17f9f01`.
 
 | Upstream conformance stream | Stock FFmpeg | Native luma | Earlier Vive | Four-sample Vive |
