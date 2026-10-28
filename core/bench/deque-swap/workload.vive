@@ -1,0 +1,133 @@
+import ../../std/owned_deque.vive
+
+# Each removal immediately returns the same item to the opposite end.
+# The logical length and original allocation stay fixed throughout the batch.
+private proc swap_batch<T> in q:Deque<T> n:word mode:word ok = err =
+  locals i:word mask:word left:word right:word side:word item:T
+  eq mode 0 -> done start
+start:
+  sub mask n 1
+  set i 0
+again:
+  lt i n else done
+  mul left i 13
+  add left left 7
+  and left left mask
+  lt mode 3 -> exchange removal
+exchange:
+  sub right mask left
+  select.eq right mode 2 left right
+  call deque_swap<T> q left right else refused
+  jump advance
+removal:
+  eq mode 7 -> invalid choose
+choose:
+  lt mode 5 -> fixed alternating
+fixed:
+  select.eq side mode 4 1 0
+  jump take
+alternating:
+  and side i 1
+  eq mode 6 else take
+  select.eq left side 0 0 mask
+take:
+  eq side 0 -> front back
+front:
+  call deque_swap_remove_front<T> q left item else refused
+  call deque_push_back<T> q item -> advance held
+back:
+  call deque_swap_remove_back<T> q left item else refused
+  call deque_push_front<T> q item -> advance held
+invalid:
+  call deque_swap_remove_back<T> q n item -> held advance
+advance:
+  add i i 1
+  jump again
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+proc swap_word in n:word mode:word h?:word ok = h err =
+  locals q:Deque<word> i:word quarter:word value:word item:word
+  call deque_init<word> q n else refused
+  shr quarter n 2
+  set i 0
+fill:
+  lt i n else run
+  add value i 1
+  set item value
+  lt i quarter -> first last
+first:
+  call deque_push_front<word> q item -> advance bad_item
+last:
+  call deque_push_back<word> q item -> advance bad_item
+advance:
+  add i i 1
+  jump fill
+run:
+  call swap_batch<word> q n mode else discard
+  set h 7
+drain:
+  call deque_pop_front<word> q item else finish
+  set value item
+  mul h h 33
+  add h h value
+  drop item
+  jump drain
+finish:
+  call deque_release_empty<word> q -> done drain
+done:
+  return ok
+bad_item:
+  drop item
+discard:
+  drop q
+refused:
+  return err
+end
+
+proc swap_owner in n:word mode:word h?:word ok = h err =
+  locals q:Deque<owner> i:word quarter:word value:word item:owner tail:word
+  call deque_init<owner> q n else refused
+  shr quarter n 2
+  set i 0
+fill:
+  lt i n else run
+  add value i 1
+  xor tail value 90
+  owner.from item value tail else discard
+  lt i quarter -> first last
+first:
+  call deque_push_front<owner> q item -> advance bad_item
+last:
+  call deque_push_back<owner> q item -> advance bad_item
+advance:
+  add i i 1
+  jump fill
+run:
+  call swap_batch<owner> q n mode else discard
+  set h 7
+drain:
+  call deque_pop_front<owner> q item else finish
+  owner.load value item 0 else bad_read
+  mul h h 33
+  add h h value
+  drop item
+  jump drain
+finish:
+  call deque_release_empty<owner> q -> done drain
+done:
+  return ok
+bad_read:
+  drop h
+bad_item:
+  drop item
+discard:
+  drop q
+refused:
+  return err
+end

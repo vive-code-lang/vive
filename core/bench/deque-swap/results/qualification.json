@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "source": "d6bf6ecb580bf24ef4e38051a8a021929cec4794",
+    "occupied": "78399705e836b7a15626cff5628335afa54f13f1",
+    "rust": "d6bf6ecb580bf24ef4e38051a8a021929cec4794"
+  },
+  "cells": 64,
+  "attempted_groups": 508,
+  "accepted_groups": 384,
+  "accepted_children": 1152,
+  "sample_children": 1908,
+  "pilots": 384,
+  "min_cpu_wall": 0.9830097739418029,
+  "max_sibling_ticks": 0,
+  "observed_ids": 1910,
+  "remaining": [],
+  "point_ns": 1793175972721019642,
+  "exact_executables": 12,
+  "material_rule": "Both medians at least 5 percent in the same direction and both IQRs on that side of one."
+}
