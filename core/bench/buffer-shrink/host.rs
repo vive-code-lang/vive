@@ -11,7 +11,7 @@ fn accepted<O,E,I>(result: Call<O,E,I>) -> O {
 fn main() {
     let mut cases = 0;
     let mut refusals = 0;
-    for cap in [0, 1, 7, 32, 65] {
+    for cap in [0u64, 1, 7, 32, 65] {
         for n in BTreeSet::from([0, cap.min(1), cap / 2, cap]) {
             for floor in BTreeSet::from([0, n, cap.saturating_sub(1), cap, cap+1, u64::MAX]) {
                 let target = n.max(floor).min(cap);
