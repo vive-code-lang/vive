@@ -61,8 +61,13 @@ private table sws_bayer_columns u8
   0 48 12 60 3 51 15 63
 end
 
-private proc sws_mono_row in src:bytes dst:mutbytes w:word y:word to:word ok = err =
-  locals x:word d:word phase:word col:word rank:word v:word i:word byte:word pixel:word
+private proc sws_mono_row in src:bytes dst:mutbytes w:word y:word to:word lanes:word ok = err =
+  locals x:word d:word phase:word col:word rank:word v:word i:word byte:word pixel:word edge:word
+  set edge w
+  eq lanes 4 else ready
+  add edge w 3
+  and edge edge 0xfffffffffffffffc
+ready:
   set x 0
   set d 0
   and phase y 7
@@ -74,13 +79,19 @@ next_byte:
 bit:
   lt x w else pad
   shl i x 2
+sample:
   bytes.read pixel src i u32be ?
   call sws_luma14 pixel v ?
   add v v 32
   shr v v 6
   jump choose
 pad:
-  # Stock completes its last byte using neutral samples for unused positions.
+  # The native four-lane filter repeats the last pixel before the neutral tail.
+  lt x edge else neutral
+  sub i w 1
+  shl i i 2
+  jump sample
+neutral:
   set v 128
 choose:
   set rank col
@@ -181,7 +192,7 @@ end
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.
-private proc sws_row in src:bytes dst:mutbytes from:word to:word w:word y:word ok = err =
+private proc sws_row in src:bytes dst:mutbytes from:word to:word w:word y:word lanes:word ok = err =
   locals n:word
   eq from 6 -> encode decode
 decode:
@@ -213,7 +224,7 @@ ya16:
   return ok
 encode:
   le to 1 else to_gray
-  call sws_mono_row src dst w y to ?
+  call sws_mono_row src dst w y to lanes ?
   return ok
 to_gray:
   eq to 2 else to_gray16
@@ -244,8 +255,12 @@ to_ya16:
   return ok
 end
 
-proc sws_image in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word written?:word ok = written err =
+proc sws_image_lanes in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word lanes:word written?:word ok = written err =
   locals size:word sr:word dr:word read:word end:word y:word sb:word db:word count:word
+  eq lanes 1 else four_lanes
+  jump dimensions
+four_lanes: eq lanes 4 ?
+dimensions:
   lt 0 height ?
   le height 0x7fffffff ?
   eq from 6 -> inputs output
@@ -264,15 +279,20 @@ check_stride:
   eq sr src_stride else row
   eq dr dst_stride else row
   mul count width height
-  call sws_row src[0,read] dst[0,end] from to count y ?
+  call sws_row src[0,read] dst[0,end] from to count y lanes ?
   jump done
 row:
   lt y height else done
   mul sb y src_stride
   mul db y dst_stride
-  call sws_row src[sb,sr] dst[db,dr] from to width y ?
+  call sws_row src[sb,sr] dst[db,dr] from to width y lanes ?
   add y y 1
   jump row
 done: set written end
+  return ok
+end
+
+proc sws_image in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word written?:word ok = written err =
+  call sws_image_lanes src dst from to width height src_stride dst_stride 1 written ?
   return ok
 end
