@@ -459,6 +459,130 @@ refused:
   return err
 end
 
+# Two contiguous runs cover the logical ring. Their positions are tied to
+# this deque, so it cannot be changed while either run or an element is live.
+private record DequeRun<T> anchored Deque<T> start:word length:word
+
+proc deque_runs<T> in deq:ref<Deque<T>> first?:DequeRun<T>@deq second?:DequeRun<T>@deq ok = first second err =
+  locals cells:ref<slots<T>> head:ref<word> start:word len:word cap:word a:word b:word zero:word
+  ref.field cells deq cells
+  slots.len len cells
+  slots.capacity cap cells
+  drop cells
+  ref.field head deq head
+  ref.word start head
+  drop head
+  sub a cap start
+  select.lt a len a len a
+  sub b len a
+  set zero 0
+  pack first start a
+  pack second zero b
+  return ok
+end
+
+proc deque_run_len<T> in deq:ref<Deque<T>> run:DequeRun<T>@deq n?:word ok = n err =
+  locals start:word len:word
+  unpack run start len
+  set n len
+  pack run start len
+  return ok
+end
+
+proc deque_run_get<T> in deq:ref<Deque<T>> run:DequeRun<T>@deq index:word item?:ref<T>@deq ok = item err =
+  locals start:word len:word pos:word cells:ref<slots<T>>
+  unpack run start len
+  lt index len else missing
+  add pos start index
+  ref.field cells deq cells
+  slots.borrow item cells pos else vacant
+  drop cells
+  pack run start len
+  return ok
+vacant:
+  drop cells
+missing:
+  pack run start len
+  return err
+end
+
+# Select a physical run once. The binary-search loop holds a shared view of
+# the indexed storage and probes physical indices directly.
+private proc deque_bound<T:ord> in data:ref<Deque<T>> key:ref<T> limit:word pos?:word ok = pos err =
+  locals cells:ref<slots<T>> front:ref<word> head:word cap:word len:word first:word size:word base:word offset:word half:word mid:word order:word zero:word item:ref<T>
+  ref.field cells data cells
+  slots.len len cells
+  slots.capacity cap cells
+  ref.field front data head
+  ref.word head front
+  drop front
+  sub first cap head
+  select.lt first len first len first
+  eq first len -> left seam
+seam:
+  set zero 0
+  slots.borrow item cells zero else invalid
+  ref.cmp order item key
+  drop item
+  lt order limit -> right left
+right:
+  set base 0
+  set offset first
+  sub size len first
+  jump start
+left:
+  set base head
+  set offset 0
+  set size first
+start:
+  set pos base
+  eq size 0 -> finish narrow
+narrow:
+  lt 1 size else last
+  shr half size 1
+  add mid pos half
+  slots.borrow item cells mid else bad_pos
+  ref.cmp order item key
+  drop item
+  select.lt pos order limit mid pos
+  sub size size half
+  jump narrow
+last:
+  slots.borrow item cells pos else bad_pos
+  ref.cmp order item key
+  drop item
+  add mid pos 1
+  select.lt pos order limit mid pos
+finish:
+  drop cells
+  sub pos pos base
+  add pos pos offset
+  return ok
+bad_pos:
+  drop pos
+invalid:
+  drop cells
+  return err
+end
+
+proc deque_lower_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+  locals limit:word
+  set limit 1
+  call deque_bound<T> data key limit pos else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc deque_upper_bound<T:ord> in data:ref<Deque<T>> key:ref<T> pos?:word ok data key pos err data key
+  locals limit:word
+  set limit 2
+  call deque_bound<T> data key limit pos else invalid
+  return ok
+invalid:
+  return err
+end
+
 # The physical front and remaining count describe a half-open logical interval
 # in the ring. The fixed view prevents growth or rotation during the scan.
 private record DequeIter<T> anchored Deque<T> front:word mask:word left:word

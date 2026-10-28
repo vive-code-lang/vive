@@ -1,0 +1,222 @@
+import ../../std/deque_search.vive
+import ../../std/owned_vector.vive
+
+# Even modes build a contiguous ring. Odd modes push the first quarter
+# in reverse onto the front, giving the same sorted logical sequence.
+private proc geometry in n:word mode:word pivot?:word queries?:word ok = pivot queries err =
+  locals wrapped:word
+  and wrapped mode 1
+  shr pivot n 2
+  select.eq pivot wrapped 0 0 pivot
+  set queries 0
+  lt mode 2 -> done more
+more:
+  lt mode 6 else done
+  set queries n
+done:
+  return ok
+end
+
+private proc ranks in i:word pivot:word rank:word query:word ok = err =
+  locals id:word parity:word
+  set id i
+  lt i pivot -> front value
+front:
+  sub id pivot i
+  sub id id 1
+value:
+  shr rank id 2
+  shl rank rank 1
+  shr query i 2
+  shl query query 1
+  and parity i 1
+  add query query parity
+  return ok
+end
+
+private proc probes<T:ord> in ring:ref<Deque<T>> queries:ref<Vector<T>> n:word mode:word h:word ok = err =
+  locals i:word op:word index:word mask:word pos:word found:word needle:ref<T>
+  lt mode 2 -> done begin
+begin:
+  set i 0
+  set op 0
+  sub mask n 1
+next:
+  lt i n else done
+  set index i
+  lt mode 4 -> key permute
+permute:
+  mul index i 2654435761
+  add index index 109
+  and index index mask
+key:
+  lt mode 6 -> external resident
+external:
+  call vector_get<T> queries index needle -> operation refused
+resident:
+  call deque_get<T> ring index needle -> operation refused
+operation:
+  set found 0
+  eq op 0 -> lower upper_or_binary
+lower:
+  call deque_lower_bound<T> ring needle pos -> observe bad_key
+upper_or_binary:
+  eq op 1 -> upper binary
+upper:
+  call deque_upper_bound<T> ring needle pos -> observe bad_key
+binary:
+  drop found
+  call deque_binary_search<T> ring needle pos found -> observe bad_binary
+observe:
+  drop needle
+  mul h h 33
+  add h h pos
+  mul h h 33
+  add h h found
+  drop pos
+  drop found
+  add i i 1
+  add op op 1
+  select.eq op op 3 0 op
+  jump next
+bad_key:
+  drop found
+bad_binary:
+  drop needle
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc place<T> in ring:Deque<T> i:word pivot:word value:T ok ring i pivot err =
+  lt i pivot -> front back
+front:
+  call deque_push_front<T> ring value -> done held
+back:
+  call deque_push_back<T> ring value -> done held
+done:
+  return ok
+held:
+  return err
+end
+
+proc search_word in n:word mode:word result?:word ok = result err =
+  locals ring:Deque<word> queries:Vector<word> r:ref<Deque<word>> q:ref<Vector<word>> value:word pivot:word qn:word rank:word key:word i:word h:word
+  call geometry n mode pivot qn else refused
+  call deque_init<word> ring n else refused
+  call vector_init<word> queries qn else bad_ring
+  set i 0
+  set rank 0
+  set key 0
+fill:
+  lt i n else lookup
+  call ranks i pivot rank key else cleanup
+  set value rank
+  call place<word> ring i pivot value else bad_value
+  lt i qn else advance
+  set value key
+  call vector_push<word> queries value else bad_value
+advance:
+  add i i 1
+  jump fill
+lookup:
+  ref.local r ring
+  ref.local q queries
+  set h 7
+  call probes<word> r q n mode h else bad_view
+  drop q
+  drop r
+drain_queries:
+  call vector_pop<word> queries value else drain_ring
+  set rank value
+  mul h h 33
+  add h h rank
+  drop value
+  jump drain_queries
+drain_ring:
+  call deque_pop_front<word> ring value else done
+  set rank value
+  mul h h 33
+  add h h rank
+  drop value
+  jump drain_ring
+done:
+  drop queries
+  drop ring
+  set result h
+  return ok
+bad_view:
+  drop q
+  drop r
+  jump cleanup
+bad_value:
+  drop value
+cleanup:
+  drop queries
+bad_ring:
+  drop ring
+refused:
+  return err
+end
+
+proc search_owner in n:word mode:word result?:word ok = result err =
+  locals ring:Deque<owner> queries:Vector<owner> r:ref<Deque<owner>> q:ref<Vector<owner>> value:owner pivot:word qn:word rank:word key:word i:word h:word tail:word
+  call geometry n mode pivot qn else refused
+  call deque_init<owner> ring n else refused
+  call vector_init<owner> queries qn else bad_ring
+  set i 0
+  set rank 0
+  set key 0
+fill:
+  lt i n else lookup
+  call ranks i pivot rank key else cleanup
+  xor tail rank 90
+  owner.from value rank tail else cleanup
+  call place<owner> ring i pivot value else bad_value
+  lt i qn else advance
+  xor tail key 90
+  owner.from value key tail else cleanup
+  call vector_push<owner> queries value else bad_value
+advance:
+  add i i 1
+  jump fill
+lookup:
+  ref.local r ring
+  ref.local q queries
+  set h 7
+  call probes<owner> r q n mode h else bad_view
+  drop q
+  drop r
+drain_queries:
+  call vector_pop<owner> queries value else drain_ring
+  owner.load rank value 0 else bad_value
+  mul h h 33
+  add h h rank
+  drop value
+  jump drain_queries
+drain_ring:
+  call deque_pop_front<owner> ring value else done
+  owner.load rank value 0 else bad_value
+  mul h h 33
+  add h h rank
+  drop value
+  jump drain_ring
+done:
+  drop queries
+  drop ring
+  set result h
+  return ok
+bad_view:
+  drop q
+  drop r
+  jump cleanup
+bad_value:
+  drop value
+cleanup:
+  drop queries
+bad_ring:
+  drop ring
+refused:
+  return err
+end

@@ -1,0 +1,181 @@
+import ../../std/deque_search.vive
+
+resource Ticket order rank:word payload:owner
+
+private proc ticket in priority:word id:word item?:Ticket ok = item err =
+  locals rank:word tail:word box:owner
+  set rank priority
+  xor tail id 90
+  owner.from box id tail ?
+  pack item rank box
+  return ok
+end
+
+private proc settle in item:Ticket ok - err -
+  locals rank:word box:owner
+  unpack item rank box
+  drop box
+  return ok
+end
+
+private proc settle_ring in ring:Deque<Ticket> ok - err -
+  locals item:Ticket
+next:
+  call deque_pop_front<Ticket> ring item else empty
+  call settle item -> next next
+empty:
+  call deque_release_empty<Ticket> ring -> done next
+done:
+  return ok
+end
+
+# Push the prefix backwards onto the front, then the suffix onto the back.
+# The logical sequence stays sorted while the physical break varies.
+private proc fill in ring:Deque<Ticket> n:word pivot:word ok = err =
+  locals id:word rank:word item:Ticket
+  set id pivot
+front:
+  eq id 0 -> middle prepend
+prepend:
+  sub id id 1
+  shr rank id 2
+  shl rank rank 1
+  call ticket rank id item else refused
+  call deque_push_front<Ticket> ring item -> front held
+middle:
+  set id pivot
+back:
+  lt id n else done
+  shr rank id 2
+  shl rank rank 1
+  call ticket rank id item else refused
+  call deque_push_back<Ticket> ring item else held
+  add id id 1
+  jump back
+held:
+  call settle item -> refused refused
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc lookup in view:ref<Deque<Ticket>> needle:ref<Ticket> result?:word ok = result err =
+  locals lo:word hi:word pos:word found:word id:word resident:ref<Ticket> payload:ref<owner>
+  call deque_lower_bound<Ticket> view needle lo ?
+  call deque_upper_bound<Ticket> view needle hi ?
+  call deque_binary_search<Ticket> view needle pos found ?
+  mul result lo 257
+  add result result hi
+  mul result result 257
+  add result result pos
+  mul result result 2
+  add result result found
+  mul result result 257
+  eq found 0 -> done read
+read:
+  call deque_get<Ticket> view pos resident else invalid
+  ref.field payload resident payload
+  ref.load id payload 0 else bad_payload
+  drop payload
+  drop resident
+  add result result id
+done:
+  return ok
+bad_payload:
+  drop payload
+  drop resident
+invalid:
+  drop result
+  return err
+end
+
+proc search_trace in n:word pivot:word query:word resident:word result?:word ok = result err =
+  locals ring:Deque<Ticket> outside:Ticket view:ref<Deque<Ticket>> needle:ref<Ticket> id:word
+  le pivot n else refused
+  call deque_init<Ticket> ring n else refused
+  call fill ring n pivot else clean_ring
+  ref.local view ring
+  eq resident 0 -> independent alias
+independent:
+  set id 1000
+  call ticket query id outside else bad_view
+  ref.local needle outside
+  call lookup view needle result else bad_external
+  drop needle
+  call settle outside -> success success
+bad_external:
+  drop needle
+  call settle outside -> bad_view bad_view
+alias:
+  call deque_get<Ticket> view query needle else bad_view
+  call lookup view needle result else bad_alias
+  drop needle
+success:
+  drop view
+  call settle_ring ring -> done done
+done:
+  return ok
+bad_alias:
+  drop needle
+bad_view:
+  drop view
+clean_ring:
+  call settle_ring ring -> refused refused
+refused:
+  return err
+end
+
+private proc read_run in view:ref<Deque<Ticket>> run:DequeRun<Ticket>@view index:word value?:word ok = value err =
+  locals item:ref<Ticket> payload:ref<owner>
+  call deque_run_get<Ticket> view run index item else absent
+  ref.field payload item payload
+  ref.load value payload 0 else bad
+  add value value 1
+  drop payload
+  drop item
+  return ok
+absent:
+  set value 0
+  return ok
+bad:
+  drop payload
+  drop item
+  return err
+end
+
+proc run_trace in n:word pivot:word index:word side:word result?:word ok = result err =
+  locals ring:Deque<Ticket> view:ref<Deque<Ticket>> first:DequeRun<Ticket>@view second:DequeRun<Ticket>@view a:word b:word value:word
+  le pivot n else refused
+  call deque_init<Ticket> ring n else refused
+  call fill ring n pivot else clean_ring
+  ref.local view ring
+  call deque_runs<Ticket> view first second else bad_view
+  call deque_run_len<Ticket> view first a else bad_runs
+  call deque_run_len<Ticket> view second b else bad_runs
+  eq side 0 -> left right
+left:
+  call read_run view first index value -> digest bad_runs
+right:
+  call read_run view second index value else bad_runs
+digest:
+  mul result a 257
+  add result result b
+  mul result result 257
+  add result result value
+  drop first
+  drop second
+  drop view
+  call settle_ring ring -> done done
+done:
+  return ok
+bad_runs:
+  drop first
+  drop second
+bad_view:
+  drop view
+clean_ring:
+  call settle_ring ring -> refused refused
+refused:
+  return err
+end
