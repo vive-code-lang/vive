@@ -3,6 +3,8 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import unittest
+import subprocess
+import sys
 
 from surface.tests.operations.split.evidence import expand_literal, validate
 
@@ -16,6 +18,13 @@ class SplitEvidence(unittest.TestCase):
 
     def test_literal_outputs_and_mutant_disagreement_sets(self):
         validate(self.record)
+
+    def test_optimized_python_cannot_turn_missing_evidence_into_a_pass(self):
+        command = [sys.executable, '-O', '-c',
+            "from surface.tests.operations.split.evidence import validate; validate({'status':'not-run'})"]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('evidence validation requires Python assertions', result.stderr)
 
     def test_concise_core_control_keeps_the_same_independent_oracle(self):
         record = json.loads((ROOT/'docs/spec/results/surface-operation-split-compact.json').read_text())

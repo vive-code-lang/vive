@@ -12,6 +12,8 @@ CORE = ROOT/'core'
 
 
 def main():
+    if not __debug__:
+        raise SystemExit('qualification requires Python assertions; do not use -O or PYTHONOPTIMIZE')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
@@ -95,7 +97,7 @@ def main():
 
         emitted = (out/'split-zero/generated.vive').read_text()
         forward = (HERE/'forward.vive.inc').read_text()
-        client = out/'split-zero/generated.vive'
+        client = out/'split-zero/forwarder.vive'
         client.write_text(emitted+'\n'+forward)
         run('forwarder-positive', [CORE/'.lake/build/bin/vive', 'check', client])
         _, error = run('raw-host-export', [CORE/'.lake/build/bin/nativeC', 'export', client,
@@ -103,7 +105,7 @@ def main():
         assert 'slice' in error or 'word' in error
         report['boundary_rejections'].append('raw-host-export')
         foreign = out/'split-zero/foreign.vive'
-        foreign.write_text('import generated.vive\n'+forward.replace('fixture_finish', 'external_finish'))
+        foreign.write_text('import forwarder.vive\n'+forward.replace('fixture_finish', 'external_finish'))
         _, error = run('private-core-client', [CORE/'.lake/build/bin/vive', 'check', foreign], 1)
         assert "procedure 'surface_finish' is private to its module" in error
         report['boundary_rejections'].append('private-core-client')
@@ -118,10 +120,11 @@ refused:
   return err
 end
 '''
-        client.write_text(emitted+'\n'+sibling)
-        run('exact-root-positive', [CORE/'.lake/build/bin/vive', 'check', client])
-        client.write_text(emitted+'\n'+sibling.replace('call surface_finish root ', 'call surface_finish other '))
-        _, error = run('different-root', [CORE/'.lake/build/bin/vive', 'check', client], 1)
+        exact = out/'split-zero/exact-root.vive'; exact.write_text(emitted+'\n'+sibling)
+        run('exact-root-positive', [CORE/'.lake/build/bin/vive', 'check', exact])
+        different = out/'split-zero/different-root.vive'
+        different.write_text(emitted+'\n'+sibling.replace('call surface_finish root ', 'call surface_finish other '))
+        _, error = run('different-root', [CORE/'.lake/build/bin/vive', 'check', different], 1)
         assert 'belongs to a different view' in error
         report['boundary_rejections'].append('different-root')
 
@@ -147,6 +150,7 @@ end
         _, error = run('literal-to-written-word', [CORE/'.lake/build/bin/vive', 'check', literal], 1)
         assert 'requires a verified read-only scalar parameter' in error
         report['boundary_rejections'].append('literal-to-written-word')
+        assert (out/'split-zero/generated.vive').read_text() == emitted
         report.update(status='passed', limits='Source admission and private boundaries only; runtime evidence is separate.')
         save()
         print('PASS: 5 source positives, 16 refusals, 4 generated Core units, retained-word writeback and 8 boundary refusals')

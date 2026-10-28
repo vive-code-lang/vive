@@ -15,6 +15,8 @@ CORE = ROOT/'core'
 
 
 def main():
+    if not __debug__:
+        raise SystemExit('qualification requires Python assertions; do not use -O or PYTHONOPTIMIZE')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)

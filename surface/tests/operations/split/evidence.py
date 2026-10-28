@@ -8,6 +8,9 @@ from surface.tests.operations.retire.evidence import commands, passed
 
 HERE = Path(__file__).resolve().parent
 
+if not __debug__:
+    raise RuntimeError('evidence validation requires Python assertions; do not use -O or PYTHONOPTIMIZE')
+
 
 def expand_literal(baseline, record):
     """Reconstruct the separately executed literal run without duplicate receipts."""
@@ -104,6 +107,9 @@ def validate_forwarding(run):
     assert run['source_positive'] == [c['id'] for c in corpus['positive']]
     assert run['source_rejections'] == [c['id'] for c in corpus['negative']]
     receipts = commands(run, 'label'); expected = set(); mapped = set()
+    core_inputs = [tuple(r['argv']) for r in receipts.values()
+                   if r['argv'][:2] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check']]
+    assert len(core_inputs) == len(set(core_inputs)), 'each Core case must retain a separate input file'
     for case in corpus['positive']:
         name = case['id']+'-source'; expected.add(name); passed(receipts[name])
         assert json.loads(receipts[name]['stdout'])['core_admission'] == 'not-run'
