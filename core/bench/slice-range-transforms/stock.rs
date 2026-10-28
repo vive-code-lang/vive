@@ -27,7 +27,7 @@ fn trial(a:&[u64])->(bool,u64) {
         return (ok,digest(231+u64::from(ok),&words,&other));
     }
     let original:Vec<_>=left.iter().chain(&right).map(|v|(v.id,v.box_.as_ptr())).collect();
-    let valid=i<=j && j<=n && k<=l && l<=if mode==0 {m} else {n} && j-i==l-k;
+    let valid=i<=j && j<=n && k<=l && l<=(if mode==0 {m} else {n}) && j-i==l-k;
     let ok=valid && (mode==0 || j==i || j<=k || l<=i);
     if ok {
         if mode==0 {left[i..j].swap_with_slice(&mut right[k..l]);}
