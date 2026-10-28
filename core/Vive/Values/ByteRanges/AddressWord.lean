@@ -107,7 +107,7 @@ theorem guarded_pair_iff (hw : 0 < w) (a b : Range w) (ma mb : Mode)
 
 /-- The same guard-row selector the emitter uses checks exactly the open
     extents and pairwise permissions of any list of descriptors. An output
-    word can be supplied as an eight-byte write descriptor. -/
+    word has an eight-byte extent when its width can represent 8. -/
 theorem rows_iff (hw : 0 < w) (args : List α) (range : α → Range w) (mode : α → Mode) :
     (∀ row ∈ guardRows (fun x => mode x == .write) args,
       (range row.1).opens = true ∧ ∀ b ∈ row.2, overlap (range row.1) (range b) = false) ↔
@@ -148,6 +148,8 @@ theorem word_extent {base count : BitVec w} {r : Range w} {alignment : Nat}
 
 def Range.fits (r : Range w) := r.bytes = 0 ∨ (r.base ≠ 0 ∧ r.base.toNat + r.bytes.toNat ≤ 2^w)
 def Range.loan (r : Range w) (m : Mode) : Loan := ⟨r.span, m⟩
+/-- A scalar result uses the width's representation of the byte count 8.
+    Its mathematical extent is eight bytes under the premise of `wordAt_span`. -/
 def wordAt (p : BitVec w) : Range w := ⟨p, 8⟩
 
 theorem wordAt_span (space : 8 < 2^w) (p : BitVec w) :
@@ -172,6 +174,9 @@ private theorem output_pair (hw : 0 < w) (a b : Range w) (oa : a.opens = true) (
     overlap a b = false ↔ (a.loan .write).compatible (b.loan .write) := by
   simp [no_overlap_iff hw a b oa ob, Range.loan, Loan.compatible]
 
+/-- This relates rows of represented descriptors at every positive width.
+    Interpreting each result as eight physical bytes also requires `8 < 2^w`.
+    At widths 1, 2 and 3 its represented length is zero. -/
 theorem splitChecks_iff (hw : 0 < w) (view : α → Range w) (mode : α → Mode)
     (args : List α) (outs : List (BitVec w)) : splitChecks view mode args outs ↔
     (∀ o ∈ outs, (wordAt o).fits) ∧ (∀ a ∈ args, (view a).fits) ∧
