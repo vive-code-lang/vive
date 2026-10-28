@@ -43,16 +43,22 @@ def expandLiterals (d : Proc) : Result Proc := do
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
 
+private def literalPlaces (i : Nat) : List Slot → List Nat
+  | [] => []
+  | slot :: rest =>
+    let next := literalPlaces (i + 1) rest
+    if isLiteralSlot slot.name then i :: next else next
+
 /-- Positions that receive a materialized word literal in this checked program. -/
 def literalFormals (p : Checked) : List Formal := Id.run do
   let mut formals := []
   for proc in p.procs do
-    if proc.decl.locals.any (fun s => isLiteralSlot s.name) then
-      let slots := (ValueInputs.bodyScope proc.decl).slots.toArray
+    let literals := literalPlaces proc.decl.args.length proc.decl.locals
+    if !literals.isEmpty then
       for line in proc.code do
         if let .step (.call name _ args _) .. := line then
           for (actual,i) in args.zipIdx do
-            if isLiteralSlot slots[actual]!.name then formals := (name,i) :: formals
+            if literals.contains actual then formals := (name,i) :: formals
   return formals.eraseDups
 
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
