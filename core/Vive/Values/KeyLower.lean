@@ -40,8 +40,8 @@ private def kindName : Keys.Kind → String
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
-private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
-    (instanceName : ProcInstance → String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
+private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
+    (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
   let proc ← procedure p at_.name
   -- The checked instructions already initialize private copies. Clone the
   -- body's actual bindings so the ordinary recheck does not copy them twice.
@@ -49,12 +49,13 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.foreignSymbol.isSome then
-    return { d with name := instanceName at_, args := d.args.map concrete }
+    return { d with name := ownName, args := d.args.map concrete }
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
-    return { d with
-      name := instanceName at_
-      byteMap := some { spec with mapper := instanceName ⟨spec.mapper, []⟩ } }
+    let mapper := match named.lookup ⟨spec.mapper, []⟩ with
+      | some name => name
+      | none => nameAt named.length
+    return { d with name := ownName, byteMap := some { spec with mapper } }
   let slot := fun i => d.slots[i]!.name
   let mut locals := d.locals.map concrete
   let mut labels := []
@@ -74,13 +75,13 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
         match op with
         | .call name types args windows =>
           let target := ProcInstance.ofCall name types bindings
-          unless all.contains target do throw s!"missing procedure instance '{name}'"
+          let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
           let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
           let actuals := args.zipIdx.map fun (i, position) =>
             match windows.find? (·.position == position) with
             | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
             | none => slot i
-          pure ([(["call", instanceName target] ++ actuals) ++ targets], none)
+          pure ([(["call", symbol] ++ actuals) ++ targets], none)
         | .hashRef dst key =>
           let .ref t := (d.slots[key]!.ty).subst bindings | throw "expected a borrowed key"
           pure ([["set", slot dst, "0"], ["call", keyName .hashRef t, slot key, slot dst] ++ targets], none)
@@ -116,7 +117,7 @@ private def clone (p : Checked) (all : List ProcInstance) (at_ : ProcInstance)
     if let some fresh := extra then locals := locals ++ [fresh]
     for words in words do body := body.push { line with words, resolvedCall := none }
   return { d with
-    name := instanceName at_
+    name := ownName
     params := []
     keyParams := []
     orderParams := []
@@ -151,11 +152,12 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
         | _ => pure ()
   if keepConcrete && requests.isEmpty && all.all (·.types.isEmpty) then return p
   let stem := freshPrefix entry
-  let instanceName := fun (i : ProcInstance) =>
-    if i == ⟨entry, []⟩ then entry else stem ++ "proc_" ++ toString (all.idxOf i)
+  let nameAt := fun (index : Nat) => stem ++ "proc_" ++ toString index
+  let named := all.mapIdx fun index inst =>
+    (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let types := (requests.map Prod.snd).eraseDups
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
-  let procs ← all.mapM (clone p all · instanceName keyName)
+  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
   let derived ← Keys.generate p.records requests keyName (fun n => stem ++ "lib_" ++ n)
   let checked ← check { records := p.records, procs := procs ++ derived }
   -- Borrowed key operations can run while an unrelated resource is unsettled.
@@ -171,8 +173,8 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
   let procs ← used.mapM (procedure checked ·.name)
   let values := p.procs.filter fun proc => !proc.decl.valueInputs.isEmpty
   if values.isEmpty then return { checked with procs }
-  let sources := all.filterMap fun i =>
-    (values.find? (·.decl.name == i.name)).map fun src => (instanceName i, src.decl)
+  let sources := named.filterMap fun (inst, symbol) =>
+    (values.find? (·.decl.name == inst.name)).map fun src => (symbol, src.decl)
   return { checked with procs := procs.map fun proc =>
     match sources.lookup proc.decl.name with
     | some source => { proc with decl := ValueInputs.publicScope proc.decl source }
