@@ -1,0 +1,26 @@
+{
+  "provenance": "Public development tasks reuse the unchanged 32/60/192 resource-reuse case tapes; no held-out claim.",
+  "tasks": [
+    {
+      "id": "application",
+      "surface_entry": "run",
+      "inputs": ["count", "seed", "capacity", "guard"],
+      "outputs": 4,
+      "contract": "Inputs: count and capacity in 0..17, seed in 0..63, guard Bool 0..1. Validate all inputs before allocation. Acquire a vector at capacity. If acquisition refuses, return OpenRefused. Otherwise push seed+i for i=0..count-1 in an increasing loop, stopping on the first refused push. Check each item is in 0..63 before pushing; an out-of-range item traps. After pushing, including after refusal, if guard is true require seed<=3 or trap. Drain the vector by repeated pop until empty, preserving the LIFO first popped item, sum and number drained; all are zero if empty. Consume the vector. Return PushRefused(total,first,drained) if pushing stopped early, otherwise Complete(total,first,drained). A terminal refusal would return ReleaseRefused(total,first,drained). Surface declares Report in this exact variant order: Complete(Total,b.Item,b.Count), OpenRefused, PushRefused(Total,b.Item,b.Count), ReleaseRefused(Total,b.Item,b.Count), with Total=0..1071. Core returns words tag,total,first,drained, tags 0/1/2/3 in that order; zero inactive words. A trap must release any acquired vector and leave every caller output untouched. An allocation refusal is an ordinary report, not a trap. Use actual checked vector operations and loops; do not precompute the output without the vector."
+    },
+    {
+      "id": "probe",
+      "surface_entry": "run",
+      "inputs": ["seed", "capacity"],
+      "outputs": 2,
+      "contract": "Inputs: seed in 0..63 and capacity in 0..17, checked before allocation. Acquire a vector at capacity. Refused acquisition returns OpenRefused. Otherwise push seed, then if push succeeds pop the value. Always consume an acquired vector before an ordinary return. Report the popped value on success, PushRefused if push refuses, PopRefused if pop refuses, or ReleaseRefused if the terminal refuses. A terminal refusal takes precedence. Surface declares Probe in this order: Observed(b.Item), OpenRefused, PushRefused, PopRefused, ReleaseRefused. Core returns tag,value with tags 0/1/2/3/4 in that order and value zero for nullary reports. Invalid inputs trap with untouched output words. Perform the real vector operations; no mathematical replacement."
+    },
+    {
+      "id": "larger_roundtrip",
+      "surface_entry": "larger",
+      "inputs": ["first", "second"],
+      "outputs": 2,
+      "contract": "Inputs: first and second each in 0..63, checked before allocation. Choose their maximum. Acquire a vector with capacity one, push that chosen value and pop it. Return the popped value after consuming the vector. Refused acquisition returns OpenDenied; otherwise retain PushDenied or EmptyBag if push/pop refuses, then consume the vector. Terminal refusal returns CloseDenied with precedence over the earlier result. Surface declares Answer in this order: Got(b.Item), OpenDenied, PushDenied, EmptyBag, CloseDenied. Core returns tag,value with tags 0/1/2/3/4 in that order and zero inactive payload. Invalid inputs trap with untouched output words. Use actual vector operations; selecting the maximum does not replace storing and retrieving it. Helpers are optional and neither language must mirror the other's control-flow form."
+    }
+  ]
+}
