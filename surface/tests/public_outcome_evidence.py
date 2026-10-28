@@ -41,17 +41,17 @@ def expected_api(entry):
         contract,sort_keys=True,separators=(',',':')).encode()).hexdigest())
 
 
-def validate(evidence):
+def validate(evidence, *, source=SOURCE, tree=TREE, tools=TOOLS, original_attempts=True):
     require(evidence['status']=='passed','not passed')
-    require(evidence['execution_source']==SOURCE and evidence['core_tools_built_from']==TOOLS,'wrong source/tool pin')
+    require(evidence['execution_source']==source and evidence['core_tools_built_from']==tools,'wrong source/tool pin')
     require(evidence['promotion_correction']=='8e9c8718','promotion correction missing')
     require(set(evidence['runs'])=={'clang','gcc'},'both compilers required')
     refusals=json.loads((HERE/'rejections.json').read_text())['cases']
     promotions=json.loads((HERE/'promotions.json').read_text())['cases']
     lookup={case['id']:case for case in CORPUS['cases']}
     for compiler,run in evidence['runs'].items():
-        require(run['status']=='passed' and run['core_tools_built_from']==TOOLS,compiler+' failed/stale')
-        require(run['source_state_start']==run['source_state_end']==dict(commit=SOURCE,tree=TREE),'dirty/mixed source')
+        require(run['status']=='passed' and run['core_tools_built_from']==tools,compiler+' failed/stale')
+        require(run['source_state_start']==run['source_state_end']==dict(commit=source,tree=tree),'dirty/mixed source')
         require(run['reference_count']==182 and run['native_count']==546,'incomplete count')
         require(run['apis']=={entry:expected_api(entry) for entry in CORPUS['dimensions']},'public API closure')
         rows=run['runs']; require(len(rows)==20,'missing/duplicate source groups')
@@ -100,11 +100,12 @@ def validate(evidence):
             require(command['exit_code']==(2 if command['label'] in expected_failures else 0),'failed command')
         batches=[row for row in commands if row['label'].endswith('-sanitized')]
         require(len(batches)==28 and all(row['stderr_bytes']==0 for row in batches),'sanitizer execution stderr')
-        initial=evidence['initial_attempts'][compiler]
-        require(initial['status']=='failed' and initial['completed_main_groups']==10
-                and initial['completed_promotion_groups']==3,'initial failure erased')
-        require(initial['failing_reference'][0]==dict(inputs=[2,1,3],ok=False,words=[],fault=None),
-                'initial domain refusal changed')
+        if original_attempts:
+            initial=evidence['initial_attempts'][compiler]
+            require(initial['status']=='failed' and initial['completed_main_groups']==10
+                    and initial['completed_promotion_groups']==3,'initial failure erased')
+            require(initial['failing_reference'][0]==dict(inputs=[2,1,3],ok=False,words=[],fault=None),
+                    'initial domain refusal changed')
     return dict(reference_per_compiler=182,native_per_compiler=546,
                 admitted_mutations_per_compiler=6,empty_sanitizer_batches=56)
 
