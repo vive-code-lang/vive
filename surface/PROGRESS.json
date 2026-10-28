@@ -292,8 +292,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-call-plan-qualified-before-source-admission",
-    "summary": "Thirteen source neighbors and eleven actual declaration plans pass; all353 Surface groups pass. Exact root identity and complete ordinary exit roles are represented internally. Next qualify a narrow Surface Ready-consuming internal procedure before split returns. No new syntax or host ABI is admitted.",
+    "status": "typed-unit-fixture-freeze",
+    "summary": "Internal call plan and atlas fix published15193fa1. The Core-reviewed Ready-consuming sink now has two-origin direct controls passing20 Reference/80 native observations and two private-boundary refusals. Candidate Surface files remain unimplemented; freeze and repeat before code changes.",
     "paths": [
       "surface/tests/operations/source",
       "surface/compiler",
@@ -306,7 +306,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d620f34a6c9dd98307cc1d8b4f059f0f81430d28"
+    "published_checkpoint": "15193fa174b3bf7e2ebfbc6010c2ea667db9617e"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1515,6 +1515,15 @@
       "unit_groups": 7,
       "surface_unit_groups": 353,
       "limits": "One retained exact word-slice root, closed opaque positions and complete ordinary exits only; no disposal/fault/event/host authority"
+    },
+    "retire_receiver": {
+      "status": "preimplementation candidate and hand-Core control; Surface not admitted",
+      "guide": "surface/tests/operations/retire/README.md",
+      "reference_observations": 20,
+      "native_observations": 80,
+      "privacy_rejections": 2,
+      "qualification": "preflight with uncommitted fixture sources, tools15193fa1; freeze and repeat before implementation",
+      "next": "Preserve private provider/client origins; implement one exact retained view plus consumed duty without a synthetic finalizer"
     }
   }
 }

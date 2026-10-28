@@ -58,7 +58,13 @@ exact slot identity and complete exit roles for all eleven queried public calls;
 seven focused groups and all 353 Surface groups pass. It is not connected to
 source syntax or emission yet. Next freeze a small Ready-consuming internal
 procedure and scripted Core driver, then add typed-unit emission and pending
-trap rejection under a paired contract. Split completion returns remain next. This
+trap rejection under a paired contract. Split completion returns remain next.
+The [typed-unit receiver](tests/operations/retire/README.md) now has proposed
+Surface inputs and independent hand-Core controls. Preflight passes 20 Reference
+and 80 native observations plus two private-boundary rejections, with Core tools
+`15193fa1`. These are uncommitted-fixture preflight results; freeze and repeat
+before implementing the Surface checker/emitter. The real terminal always
+succeeds; the refusal provider is explicitly controlled. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates
 remain open. Latest verified local publication is joined `d620f34a` (source boundary checks);

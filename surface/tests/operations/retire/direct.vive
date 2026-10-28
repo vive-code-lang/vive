@@ -1,0 +1,13 @@
+import provider.vive
+
+private proc surface_retire in slot:slice<word> ready:Ready@slot tag?:word value?:word ok slot tag value err slot
+  call close_ready slot ready -> succeeded refused
+succeeded:
+  set tag 0
+  set value 0
+  return ok
+refused:
+  set tag 1
+  set value 0
+  return ok
+end

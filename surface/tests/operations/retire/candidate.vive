@@ -1,0 +1,10 @@
+module retire;
+domain Done = 0..0;
+resource Slot;
+resource Ready;
+
+close_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];
+
+retire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {
+    return close_ready(slot,ready);
+}

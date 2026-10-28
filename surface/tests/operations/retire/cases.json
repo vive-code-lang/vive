@@ -1,0 +1,14 @@
+{
+  "generations": [0, 1, 127, 9223372036854775808, 18446744073709551615],
+  "expected": {
+    "actual": {
+      "returned": {"ok": true, "words": [0, 0]},
+      "trapped": {"ok": false, "words": [777, 888]}
+    },
+    "refusal-control": {
+      "returned": {"ok": true, "words": [1, 0]},
+      "trapped": {"ok": false, "words": [777, 888]}
+    }
+  },
+  "boundary": "The actual published close_ready always succeeds. The refusal-control changes only its ordinary return after consuming Ready/Permit. Trap expectations leave host outputs at their literal sentinels. The original private issuer remains provider-local."
+}
