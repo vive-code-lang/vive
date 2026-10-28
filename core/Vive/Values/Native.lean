@@ -797,15 +797,17 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
     (fpEnvironment : Bool) (workers : List CallBounds.Worker) : Result (List String) := do
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
-    let arity := Reference.incomingArity p w.proc
+    let narrow := WordNarrow.select p w.proc
+    let cursors := CursorBounds.select w.proc
+    let arity := (!narrow.isEmpty || !cursors.isEmpty) && Reference.incomingArity p w.proc
     let low := LowWord.select w.proc
     ({ layout, names, faulty, fpEnvironment, proc := w.proc, remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, storedWords := StoredWord.analyze w.proc,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
-       narrowWords := if arity then WordNarrow.select p w.proc else [],
+       narrowWords := if arity then narrow else [],
        lowWords := low, strips := StripLoop.select w.proc low,
-       cursors := if arity then CursorBounds.select w.proc else [],
+       cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
