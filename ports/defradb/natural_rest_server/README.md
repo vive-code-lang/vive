@@ -1,0 +1,57 @@
+# Run the local DefraDB document service
+
+On Linux, build from the repository root with Lake and a C compiler. The service listens on IPv4 loopback. A new data directory starts with no collections.
+
+```sh
+work=$(mktemp -d)
+(cd core && lake build nativeC)
+ports/defradb/natural_rest_server/build.sh "$PWD/core" "$work/build"
+mkdir "$work/database"
+"$work/build/natural-rest-server" --directory "$work/database" \
+  "$work/build/client/typed-client" 0
+```
+
+The service prints its loopback address. In a second shell, replace `PORT` below with the printed port and use the stock Go `defradb` client to register one collection and write a document. John’s returned DocID is stable for this schema and these values.
+
+```sh
+client_root=$(mktemp -d)
+addr=127.0.0.1:PORT
+doccli() { defradb --rootdir "$client_root" --url "$addr" client "$@"; }
+doccli collection add 'type Users { name: String age: Int }'
+doccli document add --collection-name Users '{"name":"John","age":27}'
+doc=bae-03f1335f-0558-5c3d-8f5f-c688330cccc9
+doccli document get --collection-name Users "$doc"
+doccli document update --collection-name Users --docID "$doc" --updater '{"age":-25}'
+doccli document delete --collection-name Users --docID "$doc"
+doccli document get --collection-name Users --show-deleted "$doc"
+```
+
+Stop the service with Ctrl-C and run the same launch command to reopen the directory. Set `addr` to its newly printed host and port before reading the saved document. Each collection has a `schema.graphql` and a `documents.store`. To start with a fixed schema instead, use `natural-rest-server SDL_FILE STORE TYPED_CLIENT PORT`.
+
+The directory example registers Users, People and Flags through the stock CLI. It checks collection isolation, reopens the service twice and updates a saved Boolean. Run these examples from the build shell. [Directory example](directory_example.py) · [Configured document and error example](example.py)
+
+```sh
+python3 -B ports/defradb/natural_rest_server/directory_example.py "$work/build" "$(command -v defradb)"
+python3 -B ports/defradb/natural_rest_server/example.py "$work/build"
+```
+
+## Request scope
+
+Register one scalar collection per schema POST, with one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
+
+Seven measured array POSTs return HTTP 400 here. Stock Go returned 200 for `[]`, `[{}]` on a fresh collection and an array of two new objects. It returned 409 for the repeated empty document and 400 with different error bodies for three arrays containing non-object members.
+
+Schema creation uses the display metadata returned by Go `a19570c8`. On Go `53f0e76a`, the Flags and Items schema-add bodies instead used numeric field-kind and CRDT enums and placed the `Fields` member earlier in the response object. The older stock CLI decoded both. Its other 86 of 88 responses in the Boolean workflow matched.
+
+## Run the parser regressions
+
+The syntax test checks nested failures, trailing input and exact output capacity. The value-span test checks token kinds, offsets and bounded inputs. Both accept a locally built shared library and use Python’s standard library. [Syntax regression](../natural_json/test_syntax_error.py) · [Value-span regression](../natural_json/test_value_span.py)
+
+```sh
+VIVE_STDLIB="$PWD/core/std" core/.lake/build/bin/nativeC export \
+  ports/defradb/natural_json/value_span.vive json_value_span vive_json_value_span > "$work/value_span.c"
+cc -std=c11 -O2 -fPIC -shared -Icore/runtime "$work/build/syntax_error.c" \
+  "$work/value_span.c" -o "$work/parser_checks.so"
+python3 -B ports/defradb/natural_json/test_syntax_error.py "$work/parser_checks.so"
+python3 -B ports/defradb/natural_json/test_value_span.py "$work/parser_checks.so"
+```

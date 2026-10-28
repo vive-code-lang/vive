@@ -1,0 +1,59 @@
+"""Register scalar collections with the Go client and reopen without an SDL argument."""
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlsplit
+
+build, cli = (Path(arg).resolve() for arg in sys.argv[1:])
+users = 'type Users { name: String age: Int }'
+people = 'type People { nick: String }'
+
+@contextmanager
+def server(directory):
+    proc = subprocess.Popen([build / 'natural-rest-server', '--directory', directory,
+                             build / 'client/typed-client', '0'], stdout=subprocess.PIPE, text=True)
+    try:
+        address = urlsplit(proc.stdout.readline().strip()).netloc
+        assert address
+        yield address
+    finally:
+        proc.terminate()
+        assert proc.wait(timeout=5) == 0
+
+def request(address, config, *args, status=0):
+    result = subprocess.run([cli, '--rootdir', config, '--url', address, 'client', *args],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == status, result.stderr
+    return json.loads(result.stdout) if result.stdout else None
+
+with tempfile.TemporaryDirectory() as temporary:
+    root = Path(temporary)
+    directory = root / 'database'
+    directory.mkdir()
+    config = root / 'client'
+    with server(directory) as address:
+        assert request(address, config, 'collection', 'describe') == []
+        request(address, config, 'collection', 'add', users)
+        request(address, config, 'collection', 'add', people)
+        john, = request(address, config, 'document', 'add', '--collection-name', 'Users',
+                        '{"name":"John","age":27}')
+        ada, = request(address, config, 'document', 'add', '--collection-name', 'People',
+                       '{"nick":"Ada"}')
+    with server(directory) as address:
+        assert [c['Name'] for c in request(address, config, 'collection', 'describe')] == ['People', 'Users']
+        request(address, config, 'collection', 'add', users, status=1)
+        assert request(address, config, 'document', 'get', '--collection-name', 'Users', john)['age'] == 27
+        assert request(address, config, 'document', 'get', '--collection-name', 'People', ada)['nick'] == 'Ada'
+        request(address, config, 'document', 'get', '--collection-name', 'Users', ada, status=1)
+        request(address, config, 'collection', 'add', 'type Flags { flag: Boolean }')
+        flag, = request(address, config, 'document', 'add', '--collection-name', 'Flags',
+                        '{"flag":false}')
+    with server(directory) as address:
+        assert request(address, config, 'document', 'get', '--collection-name', 'Flags', flag)['flag'] is False
+        request(address, config, 'document', 'update', '--collection-name', 'Flags',
+                '--docID', flag, '--updater', '{"flag":true}')
+        assert request(address, config, 'document', 'get', '--collection-name', 'Flags', flag)['flag'] is True
+        print('Reopened Users, People and Flags and updated the Boolean field.')
