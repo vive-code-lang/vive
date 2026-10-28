@@ -56,7 +56,7 @@ next:
 earlier_key:
   add calls calls method
   add steps steps 1
-  call touch earlier steps rule b else broken_pair
+  call touch earlier steps rule b else broken_after_later
   eq steps stop -> interrupted_both decide
 decide:
   eq a b -> same distinct
@@ -118,8 +118,12 @@ empty:
   buffer.release_empty vec else invalid
 refused:
   return err
+broken_after_later:
+  drop a
 broken_pair:
-  fault
+  call vector_dedup_distinct<owner> pair later earlier scan -> broken_finish broken_finish
+broken_finish:
+  call vector_dedup_finish<owner> scan vec -> clean clean
 invalid:
   fault
 initial_snapshot_failed:
