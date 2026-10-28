@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/strided_copy.vive
+import ../../../core/std/byte_swap.vive
+
+# Tags follow the declared FFmpeg BMP encoder formats, independent of the
+# native enum values and the host endianness of RGB555, RGB565 and RGB444.
+table bmp_bit_depth u8
+  32 24 16 16 16 8 8 8 8 8 8 1
+end
+
+table bmp_entries u16
+  0 0 3 0 3 256 256 256 256 256 256 2
+end
+
+proc bmp_encode_depth in fmt:word depth?:word ok = depth err =
+  call bmp_bit_depth fmt ?
+  set depth fmt
+  return ok
+end
+
+proc bmp_encode_layout in fmt:word width:word height:word row?:word stride?:word header?:word packet?:word ok = row stride header packet err =
+  locals bits:word entries:word bytes:word padded:word start:word size:word remainder:word
+  lt 0 width ?
+  le width 0x7fffffff ?
+  lt 0 height ?
+  le height 0x7fffffff ?
+  set bits fmt
+  call bmp_bit_depth bits ?
+  set entries fmt
+  call bmp_entries entries ?
+  mul bytes width bits
+  add bytes bytes 7
+  shr bytes bytes 3
+  add padded bytes 3
+  and padded padded 0xfffffffffffffffc
+  shl start entries 2
+  add start start 54
+  # The original FFmpeg allocation API reserves its own packet padding.
+  sub size 0x7fffffbf start
+  divmod size remainder size height ?
+  le padded size ?
+  mul size padded height
+  add size size start
+  set row bytes
+  set stride padded
+  set header start
+  set packet size
+  return ok
+end
+
+proc bmp_encode_header in dst:mutbytes fmt:word width:word height:word header:word total:word ok = err =
+  locals bits:word compression:word image:word
+  set bits fmt
+  call bmp_bit_depth bits ?
+  select.eq compression fmt 2 3 0
+  select.eq compression fmt 4 3 compression
+  sub image total header
+  bytes.write dst 0 u16le 0x4d42 ?
+  bytes.write dst 2 u32le total ?
+  bytes.write dst 6 u32le 0 ?
+  bytes.write dst 10 u32le header ?
+  bytes.write dst 14 u32le 40 ?
+  bytes.write dst 18 u32le width ?
+  bytes.write dst 22 u32le height ?
+  bytes.write dst 26 u16le 1 ?
+  bytes.write dst 28 u16le bits ?
+  bytes.write dst 30 u32le compression ?
+  bytes.write dst 34 u32le image ?
+  bytes.write dst 38 u64le 0 ?
+  bytes.write dst 46 u64le 0 ?
+  return ok
+end
+
+# Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
+# RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
+private proc bmp_systematic in fmt:word index:word color?:word ok = color err =
+  locals red:word green:word blue:word
+  eq fmt 5 -> rgb8 isbgr8
+isbgr8: eq fmt 6 -> bgr8 isrgb4
+isrgb4: eq fmt 7 -> rgb4 isbgr4
+isbgr4: eq fmt 8 -> bgr4 gray
+rgb8: shr red index 5
+  mul red red 36
+  shr green index 2
+  and green green 7
+  mul green green 36
+  and blue index 3
+  mul blue blue 85
+  jump pack
+bgr8: shr blue index 6
+  mul blue blue 85
+  shr green index 3
+  and green green 7
+  mul green green 36
+  and red index 7
+  mul red red 36
+  jump pack
+rgb4: shr red index 3
+  mul red red 255
+  and blue index 1
+  mul blue blue 255
+  jump green4
+bgr4: shr blue index 3
+  mul blue blue 255
+  and red index 1
+  mul red red 255
+green4: shr green index 1
+  and green green 3
+  mul green green 85
+  jump pack
+gray: set red index
+  set green index
+  set blue index
+pack: shl red red 16
+  shl green green 8
+  add red red green
+  add red red blue
+  and color red 0xffffff
+  return ok
+end
+
+# Caller palettes contain native uint32_t. Alpha is stripped from every entry.
+# The mono palette and 16-bit masks are format data.
+proc bmp_encode_palette in src:bytes dst:mutbytes fmt:word big:word ok = err =
+  locals n:word i:word offset:word color:word at:word
+  set n fmt
+  call bmp_entries n ?
+  set i 0
+  set offset 54
+loop: lt i n else done
+  eq fmt 2 -> rgb565 is444
+is444: eq fmt 4 -> rgb444 ismono
+ismono: eq fmt 11 -> mono from_palette
+from_palette: eq fmt 10 -> native systematic
+systematic: call bmp_systematic fmt i color ?
+  jump store
+rgb565: select.eq color i 0 0xf800 0x001f
+  select.eq color i 1 0x07e0 color
+  jump store
+rgb444: select.eq color i 0 0x0f00 0x000f
+  select.eq color i 1 0x00f0 color
+  jump store
+mono: select.eq color i 0 0 0xffffff
+  jump store
+native: shl at i 2
+  call read_u32_order src at big color ?
+  and color color 0xffffff
+store: bytes.write dst offset u32le color ?
+  drop color
+  add i i 1
+  add offset offset 4
+  jump loop
+done: return ok
+end
+
+# Both views name the same input plane with the output packet excluded. A
+# codec allocator can put that packet in a stride gap between the input rows.
+proc bmp_encode_rows in prefix:bytes suffix:bytes dst:mutbytes origin:word pitch:word suffix_at:word row:word stride:word height:word big16:word ok = err =
+  locals first:word travel:word left:word right:word cap:word rows:word rest:word pos:word y:word count:word pad:word end:word at:word value:word
+  sub travel height 1
+  mul travel travel pitch
+  add first origin travel
+  sub pitch 0 pitch
+  bytes.len left prefix
+  bytes.len right suffix
+  call byte_rows_readable first left suffix_at right row height pitch ?
+  le row stride ?
+  bytes.len cap dst
+  divmod rows rest cap stride ?
+  le height rows ?
+  sub pad stride row
+  eq pad 0 -> no_padding init
+no_padding: eq big16 0 else init
+  call byte_copy_rows prefix suffix dst first pitch row height suffix_at count ?
+  return ok
+init: set y 0
+  set pos 0
+line: lt y height else done
+  lt first left -> from_prefix from_suffix
+from_prefix: call byte_copy_bulk prefix[first,row] dst[pos,row] count ?
+  jump copied
+from_suffix: sub at first suffix_at
+  call byte_copy_bulk suffix[at,row] dst[pos,row] count ?
+copied: drop count
+  add end pos row
+  eq big16 0 -> padding swap
+swap: set at pos
+pair: lt at end else padding
+  bytes.read value dst at u16be ?
+  bytes.write dst at u16le value ?
+  add at at 2
+  jump pair
+padding: call byte_fill dst end pad 0 ?
+  add first first pitch
+  add pos pos stride
+  add y y 1
+  jump line
+done: return ok
+end
