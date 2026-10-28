@@ -22,6 +22,7 @@ import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.SlotUse
+import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.LoadRuns
 import Vive.Values.CallBounds.Plan
 import Vive.Values.CursorBounds
@@ -224,7 +225,14 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
-  | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
+  | .cmp f x y =>
+    let test := a x ++ cmpExpr f ++ a y
+    if let some choice := LiteralBranches.find? e.proc yes no then
+      unless e.discardedDivResults.contains choice.onTrue.dst do
+        let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
+        return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
+          " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
+    return cond test yes no
   | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
       ", " ++ a t ++ ", " ++ a v ++ ");")
   | .lookup index t =>
@@ -285,8 +293,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .openSlice dst src start count =>
     let store ← e.contents src
     let elem := e.layout.ctype (← elemType e dst)
-    return cond ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len, " ++
-      a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
+    let source ← match ← e.typeAt src with
+      | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
+      | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
+    return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
   | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")

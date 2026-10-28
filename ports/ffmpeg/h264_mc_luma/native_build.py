@@ -31,7 +31,7 @@ def library(link, native, cc, runtime=None, source=None):
     return archive
 
 
-def build(out, archive, native, cc, jobs):
+def build(out, archive, native, cc, jobs, runtime=None):
     out.mkdir(parents=True, exist_ok=True)
     src, target, link = out / "src-vive", out / "vive", out / "link"
     prepare(src, archive)
@@ -41,7 +41,7 @@ def build(out, archive, native, cc, jobs):
     if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
                       env=env, capture_output=True).returncode:
         subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
-    library(link, native, cc)
+    library(link, native, cc, runtime=runtime)
     subprocess.run([src / "configure", *FLAGS, "--cc=" + cc, "--enable-version3",
                     "--enable-libvive-h264-mc-luma", f"--extra-cflags=-I{HERE}",
                     f"--extra-ldflags=-L{link}"], cwd=target, env=env, check=True)
@@ -53,8 +53,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, default=CACHE / "h264-mc-luma")
     p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
-    p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
+    p.add_argument("--core", type=Path, default=ROOT / "core",
+                   help="Vive Core directory supplying the compiler and runtime headers")
+    p.add_argument("--native-c", type=Path, help="override nativeC from --core")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("-j", type=int, default=2)
     a = p.parse_args()
-    print(build(a.out.resolve(), a.archive.resolve(), a.native_c.resolve(), a.cc, a.j))
+    core = a.core.resolve()
+    native = (a.native_c or core / ".lake/build/bin/nativeC").resolve()
+    print(build(a.out.resolve(), a.archive.resolve(), native, a.cc, a.j, core / "runtime"))

@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.37 - contract revision 36
+
+Core typed storage admits an owned or shared compaction cursor as the source of `slice.open`. The existing range and origin checks now cover the unread interval. The range is relative to the next item, including after either endpoint has moved. Even an empty result holds the loan until it is dropped. The Vec consuming iterator and bounded drain use this operation to lend their unread elements without transferring ownership. [Core rule](../../core/spec/SPEC.md#vc-005) · [Rust and native checks](../../core/bench/vector-cursor-slice/README.md)
+
+Existing buffer and slice sources retain their behavior. Surface syntax, lowering and callable ABIs keep their D36 scope. Existing callers need no migration. Core callers using this new operand type must declare a checked range and end the loan before moving the cursor.
+
 ## 0.1-draft.36 - contract revision 35
 
 S-OUTCOME-006 admits explicitly typed public copyable Result/named-sum inputs.
@@ -862,3 +868,5 @@ Interface review at `a2ceedc336ef5568cceb0e3474bc7e394042ac3b`: Reviewed the exa
 Interface review at `714823395e1f1a3115f8ea6912a313cbcb11bdd4`: Reviewed procedure scope, primitive slot use, host overlap guards, the repeated-store selector and its field and counter proofs. The recovering B-tree entry returns the candidate on a hit and transfers it to the vacant ticket on a miss. Reviewed editable heap roots and the intervening checker and native changes under the existing Core and Surface contracts.
 
 Interface review at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`: Reviewed explicit live word inputs, their private copies and both ordinary exits, checked declaration names, generic specialization and scalar call admission. The intervening reference API, indexed-fill proofs and guarded C rendering keep their separate execution and trust boundaries.
+
+Interface review at `4ad9f71d5679c7337f00151131ea07d4f7dffe68`: Reviewed the added compaction cursor sources of slice.open, their result origins, the Reference projection, native bounds, and checked IntoIter and Drain wrappers against the existing compaction and borrow rules. The component proof, pointer observations and complete lifecycle clocks retain their separate scopes.

@@ -1,0 +1,15 @@
+import storage
+
+# An empty slice still borrows the cursor whose storage would be transferred.
+proc invalid in cur:compact<word> vec?:buffer<word> ok vec err cur
+  locals view:slice<word>
+  slice.open view cur 0 0 else refused
+  compact.close vec cur -> closed retained
+closed:
+  drop view
+  return ok
+retained:
+  drop view
+refused:
+  return err
+end

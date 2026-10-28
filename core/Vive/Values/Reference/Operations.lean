@@ -239,6 +239,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .openSlice dst source start count => do
     let cells ← match ← liveAt slots source with
       | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
+      | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.unread.toArray.toSubarray
       | .slice values lo hi => pure (values.toSubarray lo hi)
       | _ => throw "reference: expected elements for a slice"
     let first := (← readArg slots start).toNat

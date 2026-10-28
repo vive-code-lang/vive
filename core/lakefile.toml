@@ -71,3 +71,7 @@ root = "RustHostMain"
 [[lean_exe]]
 name = "nativeOwn"
 root = "HostOwnMain"
+
+[[lean_exe]]
+name = "declarations"
+srcDir = "tools"
