@@ -1,0 +1,8 @@
+module pilot.tariff;
+domain Count = 0..20;
+domain Cost = 0..200;
+pub solve(n: Count) -> Cost {
+    x := Cost(n);
+    if n <= 5 { return x * 2; }
+    return (x - 5) * 2 + 10;
+}

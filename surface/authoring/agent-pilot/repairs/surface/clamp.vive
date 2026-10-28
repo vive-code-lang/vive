@@ -1,0 +1,6 @@
+module pilot.clamp;
+domain Wide = 0..4294967295;
+domain Tiny = 0..10;
+pub solve(n: Wide) -> Tiny {
+    if n > 10 { return 10; }
+    return Tiny(n);
