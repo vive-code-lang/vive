@@ -1,0 +1,20 @@
+{
+  "cells": 80,
+  "rows": 240,
+  "calibrations": 240,
+  "attempts": 742,
+  "accepted": 480,
+  "admitted_subjects": 1440,
+  "subjects": 2706,
+  "min_cpu_wall": 0.9800290743895335,
+  "max_sibling_ticks": 0,
+  "sources": {
+    "original": "df1c23a5958204d90d791d0679124d7147466c95",
+    "guarded": "136e62e5745a58c23c7f64fda531409fbe801a60",
+    "rust": "1.88.0"
+  },
+  "scored_products": 24,
+  "observed_ids": 2708,
+  "remaining": [],
+  "point_ns": 1793187606031633475
+}

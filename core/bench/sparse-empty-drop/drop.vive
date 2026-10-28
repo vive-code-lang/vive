@@ -1,0 +1,62 @@
+import storage
+
+# Each owner is tagged with its original position. Some values move to a second
+# table before both tables are destroyed. The allocator records final order.
+proc drop_slots in cap:word mask:word mode:word h?:word ok = h err =
+  locals src:slots<owner> dst:slots<owner> i:word bit:word tail:word item:owner target:word n:word m:word
+  slots.init src cap else refused
+  slots.init dst cap else drop_src
+  set i 0
+fill:
+  lt i cap else visit
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> advance put
+put:
+  xor tail i 90
+  owner.from item i tail else cleanup
+  slots.put src i item else retained
+advance:
+  add i i 1
+  jump fill
+visit:
+  set i 0
+scan:
+  lt i cap else finish
+  eq mode 0 -> finish take_or_move
+take_or_move:
+  eq mode 1 -> take choose
+choose:
+  eq mode 2 -> move sparse
+sparse:
+  and bit i 1
+  eq bit 0 -> move next
+move:
+  sub target cap 1
+  sub target target i
+  slots.move src i dst target -> next next
+take:
+  slots.take src i item else next
+  drop item
+next:
+  add i i 1
+  jump scan
+finish:
+  slots.len n src
+  slots.len m dst
+  mul h n 33
+  add h h m
+  drop src
+  drop dst
+  return ok
+retained:
+  drop item
+cleanup:
+  drop src
+  drop dst
+  return err
+drop_src:
+  drop src
+refused:
+  return err
+end
