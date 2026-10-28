@@ -62,7 +62,7 @@ private def actionFor (spec : MapSpec) : Option Action :=
     if spec.inPlace || spec.capturesWord then none else some .swapPair
   | _, _ => none
 
-private def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
+def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
   let .step (.cmp .lt (.reg read) (.reg length)) body finish ← p.code[head]? | none
   let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
   let .ret true ← p.code[ret]? | none
