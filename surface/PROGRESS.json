@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "compiled-query-option-qualified",
+  "phase": "nullary-input-optimization-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -292,40 +292,37 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/core_interface.py",
-      "surface/compiler/cli.py",
-      "surface/tests/interfaces",
-      "surface/authoring/declaration-query"
+      "surface/compiler/frontend.py",
+      "surface/tests/public-outcomes/nullary"
     ],
-    "step": "Publish measured query option, then review nullary guard optimization",
-    "published_checkpoint": "c34c133c5038b6956032a354b00abdc7e1aa9665",
-    "protocol_freeze": "b931107c",
-    "execution_source": "044b8d1cf369d996bccd6274636361536b966218",
-    "evidence": "docs/spec/results/surface-declaration-workflow.json",
-    "implementation": "0a24f76e",
-    "production_replay": "818170ae",
-    "production_evidence": "docs/spec/results/surface-declaration-option.json",
+    "step": "Publish qualified nullary guard optimization, then continue whole-agent and binding work",
+    "published_checkpoint": "cf9a0f4d245ec988096c81d173707b4aef6ba1b2",
+    "implementation": "e21b35a8",
+    "execution_source": "f6fff5c41dcc80c1c48f0bf4797a186c736d6af3",
+    "core_tools_built_from": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
+    "freezes": [
+      "8ab8d6d9",
+      "449fa142"
+    ],
+    "baseline_source": "e90a99b951bbee6adf00c0a49b50889f91ea4ede",
+    "evidence": "docs/spec/results/surface-nullary-inputs.json",
+    "evidence_commit": "7cd1bfad",
     "verified": [
-      "8 paired warm workflows, 2 cold workflows, 12 independent scope/edit/refusal observations",
-      "Public CLI reproduces six responses and both emitted Core files per engine",
-      "Compiled interface corpus: 4 original views, 2 later holdouts, 4 refusals, 4 corruption controls",
-      "266 unit groups and paired D37/C36 checks",
-      "Merged Core tools at e0a6a02a; 4e83f94e repeats public CLI byte comparisons and compiled interface corpus",
-      "245 atlas pages /42092 local links"
-    ],
-    "limits": [
-      "Timing is local development tooling, not token efficiency or application speed",
-      "Compiled queries cost a 145340560-byte executable and a larger cold build",
-      "Interpreted remains default; no stale metadata cache or skipped refresh"
+      "Maintained public outcomes per Clang/GCC: 182 Reference/546 native,11 source/3 standalone refusals,6 admitted controls",
+      "New unused bounds per Clang/GCC: 90 Reference/270 native,4 admitted controls",
+      "Physical first/last tags:136 Reference/544 native combined,16 delayed-guard detections; all sanitizer execution logs empty",
+      "Original-emitter physical and Clang bounds controls pass at e90a99b9",
+      "Real policy Core824/828 to639/643 bytes; C1610 to1331; GCC .text71/Clang56 unchanged",
+      "50 evidence-validator unit groups pass",
+      "268 unit groups; 247 atlas pages /42425 local links"
     ],
     "remaining": [
-      "Publish query option, measurement and reconciliation with verified broadcast",
-      "Review peer nullary guard optimization with physical effects and unchanged payload/tag checks",
-      "Run visible development agent pilot with failure-inclusive actual consumption; broader S3 remains open"
+      "Reconcile proof-import cleanup, check paired references and publish with verified broadcast",
+      "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
+      "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
     ],
-    "continue_after_checkpoint": true,
-    "reconciled_core_tools": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
-    "reconciled_workflow": "4e83f94e"
+    "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1130,5 +1127,43 @@
       "cl100k_base": 0.9633802816901409,
       "o200k_base": 0.9628783552255854
     }
+  },
+  "declaration_workflow": {
+    "owner": "Shahzad/Codex",
+    "scope": [
+      "surface/compiler/core_interface.py",
+      "surface/compiler/cli.py",
+      "surface/tests/interfaces",
+      "surface/authoring/declaration-query"
+    ],
+    "step": "Publish measured query option, then review nullary guard optimization",
+    "published_checkpoint": "c34c133c5038b6956032a354b00abdc7e1aa9665",
+    "protocol_freeze": "b931107c",
+    "execution_source": "044b8d1cf369d996bccd6274636361536b966218",
+    "evidence": "docs/spec/results/surface-declaration-workflow.json",
+    "implementation": "0a24f76e",
+    "production_replay": "818170ae",
+    "production_evidence": "docs/spec/results/surface-declaration-option.json",
+    "verified": [
+      "8 paired warm workflows, 2 cold workflows, 12 independent scope/edit/refusal observations",
+      "Public CLI reproduces six responses and both emitted Core files per engine",
+      "Compiled interface corpus: 4 original views, 2 later holdouts, 4 refusals, 4 corruption controls",
+      "266 unit groups and paired D37/C36 checks",
+      "Merged Core tools at e0a6a02a; 4e83f94e repeats public CLI byte comparisons and compiled interface corpus",
+      "245 atlas pages /42092 local links"
+    ],
+    "limits": [
+      "Timing is local development tooling, not token efficiency or application speed",
+      "Compiled queries cost a 145340560-byte executable and a larger cold build",
+      "Interpreted remains default; no stale metadata cache or skipped refresh"
+    ],
+    "remaining": [
+      "Publish query option, measurement and reconciliation with verified broadcast",
+      "Review peer nullary guard optimization with physical effects and unchanged payload/tag checks",
+      "Run visible development agent pilot with failure-inclusive actual consumption; broader S3 remains open"
+    ],
+    "continue_after_checkpoint": true,
+    "reconciled_core_tools": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
+    "reconciled_workflow": "4e83f94e"
   }
 }

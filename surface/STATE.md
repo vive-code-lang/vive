@@ -22,6 +22,30 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Query option checkpoint `cf9a0f4d` and its board receipt are verified. The next
+optimization is now implemented: `e21b35a8` applies Mogball's exact two-line
+nullary-input guard shortcut, preserving the tag bound and mixed payload checks.
+Physical cases freeze at `8ab8d6d9`; unused 1/3/5-tag and singleton-payload bounds
+freeze at `449fa142`. Original-emitter controls pass at `e90a99b9`.
+
+At `f6fff5c4`, with coherent Core tools `e0a6a02a`, each Clang/GCC passes the
+maintained 182 Reference /546 native outcomes and the additional 90 Reference
+/270 native bounds. Physical controls pass 136 Reference /544 native across both
+compilers, with 16 detections of delayed guards that return the expected trap
+but perform five forbidden file operations. Evidence and a reversible committed
+writer are retained at `7cd1bfad`; all 268 unit groups pass (including 50 evidence-validation groups).
+
+The real five-event policy's generated Core falls 824/828→639/643 bytes; C falls
+1610→1331. GCC `.text` remains 71 bytes and Clang 56, byte-identical. This is no
+application size, runtime speed or source/whole-agent token win. Paired D37/C36
+semantics stay unchanged. The atlas checks 247 pages /42,425 local links.
+Next reconcile peer proof-import cleanup and publish this focused checkpoint
+with attribution, retaining the actual execution/tool pins.
+Then proceed to the visible agent-development pilot and typed-binding research;
+keep the vector loss and stronger direct Core controls. Do not stop at 2.15x.
+
+### Earlier query and vector checkpoints
+
 Vector checkpoint `c34c133c` is published, with board receipt verified. DefraLens
 reviewed the exact source mappings, outer statuses/counters, command receipts
 and token arithmetic; that peer review does not rerun values or allocator traces.
