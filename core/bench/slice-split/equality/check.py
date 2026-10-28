@@ -63,6 +63,11 @@ def run(out, issuer):
     signature = r'(static inline bool vv_p_\d+\(const (vv_ref_\d+) \*restrict a0, const \2 \*restrict a1, uint64_t \*restrict a2\) \{)'
     observed, count = re.subn(signature, r'\1\n  observe_equal(*a0, *a1);', unit)
     assert count == 1, [s for s in unit.splitlines() if 'const vv_ref_' in s and 'static inline' in s]
+    # A local search window is borrowed internally. Only the finish output is a
+    # yielded part, and both views must still point into the original source.
+    observed, windows = re.subn(r'vv_slice_open\((&s\d+), \(\*a0\)\.data, \(\*a0\)\.len,',
+                                r'original_window(\1, (*a0).data, (*a0).len,', observed)
+    assert windows == 2, windows
     for name, text in [('pristine', unit), ('observed', observed)]:
         arm = out / name
         arm.mkdir()
