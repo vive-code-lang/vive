@@ -1,0 +1,98 @@
+import @MODULE@
+
+private proc apply_filter in set:HashSet<@T@> mode:word operation:word removed?:word ok = removed err =
+  locals scan:HashSetFilter<@T@> probe:HashSetProbe<@T@> root:ref<HashSetProbe<@T@>> resident:ref<@T@> key:@T@ id:word low:word
+  set removed 0
+  call set_filter<@T@> set scan else failure
+next:
+  call set_filter_next<@T@> scan probe else close
+  ref.local root probe
+  call set_filter_item<@T@> root resident else bad_probe
+  @BORROW@
+  drop resident
+  drop root
+  eq mode 0 -> keep choose
+choose:
+  eq mode 1 -> take parity
+parity:
+  and low id 1
+  eq low 0 -> take keep
+keep:
+  call set_filter_keep<@T@> probe scan -> next next
+take:
+  call set_filter_take<@T@> probe scan key else bad_take
+  eq operation 0 -> fold read_key
+read_key:
+  @READ@
+fold:
+  add id id 1
+  add removed removed id
+  drop key
+  jump next
+close:
+  call set_filter_close<@T@> scan set -> done done
+done:
+  return ok
+failure:
+  drop removed
+  return err
+bad_probe:
+  fault
+bad_read:
+  fault
+bad_take:
+  fault
+bad_key:
+  fault
+end
+
+proc hash_filter_cost in n:word reserve:word mode:word operation:word result?:word ok = result err =
+  locals set:HashSet<@T@> iter:HashSetIntoIter<@T@> key:@T@ root:ref<HashSet<@T@>> i:word added:word tag:word tail:word removed:word remaining:word cap:word
+  call set_init<@T@> set reserve ?
+  set i 0
+fill:
+  lt i n else run
+  @MAKE@
+  call set_insert<@T@> set key added else discard_key
+  drop added
+  add i i 1
+  jump fill
+run:
+  eq operation 2 -> capacity filter
+capacity:
+  ref.local root set
+  call set_capacity_ref<@T@> root cap else bad_capacity
+  drop root
+  set result cap
+  drop set
+  return ok
+filter:
+  call apply_filter set mode operation removed else discard
+  call set_into_iter<@T@> set iter else bad_set
+  set remaining 0
+drain:
+  call set_into_next<@T@> iter key else finish
+  @TAG@
+  add tag tag 1
+  add remaining remaining tag
+  drop key
+  jump drain
+finish:
+  call set_into_release_empty<@T@> iter else bad_iter
+  mul result removed 33
+  add result result remaining
+  return ok
+discard_key:
+  drop key
+discard:
+  drop set
+  return err
+bad_capacity:
+  fault
+bad_set:
+  fault
+bad_key:
+  fault
+bad_iter:
+  fault
+end
