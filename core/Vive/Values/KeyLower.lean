@@ -40,6 +40,18 @@ private def kindName : Keys.Kind → String
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
+private def keyOperand? : Instr → Option (Keys.Kind × Nat)
+  | .step (.hashRef _ key) .. => some (.hashRef, key)
+  | .step (.hash _ key) .. => some (.hash, key)
+  | .step (.equal key _) .. => some (.equal, key)
+  | .step (.compareKeys _ key _) .. => some (.compare, key)
+  | .step (.relateRefs relation _ key _) .. => some (.ofRef relation, key)
+  | _ => none
+
+private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
+  | .hashRef | .equalRef | .compareRef => true
+  | _ => false
+
 private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
     (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
   let proc ← procedure p at_.name
@@ -136,20 +148,17 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
   let mut requests := []
   for at_ in all do
     let proc ← procedure p at_.name
+    -- Instance discovery already validated this body's reachable graph.
+    if !proc.code.any (fun ins => (keyOperand? ins).isSome) then continue
     let bindings := proc.decl.params.zip at_.types
     for (ins, _) in ← proc.reachable do
-      if let .step op _ _ := ins then
-        match op with
-        | .hashRef _ key =>
-          let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          requests ← request p requests .hashRef t
-        | .hash _ key => requests ← request p requests .hash (proc.decl.slots[key]!.ty.subst bindings)
-        | .equal key _ => requests ← request p requests .equal (proc.decl.slots[key]!.ty.subst bindings)
-        | .compareKeys _ key _ => requests ← request p requests .compare (proc.decl.slots[key]!.ty.subst bindings)
-        | .relateRefs relation _ key _ =>
-          let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          requests ← request p requests (.ofRef relation) t
-        | _ => pure ()
+      if let some (kind, slot) := keyOperand? ins then
+        let ty := proc.decl.slots[slot]!.ty.subst bindings
+        let t ← if kind.isBorrowedOp then do
+          let .ref t := ty | throw "expected a borrowed key"
+          pure t
+        else pure ty
+        requests ← request p requests kind t
   if keepConcrete && requests.isEmpty && all.all (·.types.isEmpty) then return p
   let stem := freshPrefix entry
   let nameAt := fun (index : Nat) => stem ++ "proc_" ++ toString index
@@ -162,9 +171,8 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
   let checked ← check { records := p.records, procs := procs ++ derived }
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
-  let readOps := requests.filterMap fun (kind,t) => match kind with
-    | .compareRef | .equalRef | .hashRef => some (keyName kind t)
-    | _ => none
+  let readOps := requests.filterMap fun (kind,t) =>
+    if kind.isBorrowedOp then some (keyName kind t) else none
   if !readOps.isEmpty then
     let faulty ← checked.faultingProcs
     for op in readOps do
