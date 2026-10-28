@@ -129,14 +129,13 @@ private proc vertical_u8 in src:bytes at:word stride:word raw?:word a?:word b?:w
   return ok
 end
 
-proc qpel_u8_axis in src:bytes dst:mutbytes at:word stride:word side:word phase:word step:word ok = err =
-  locals y:word first:word pos:word x:word di:word raw:word a:word b:word half:word mixed:word value:word
-  set first at
+proc qpel_u8_axis in src:bytes dst:mutbytes val at:word stride:word side:word phase:word step:word ok = err =
+  locals y:word pos:word x:word di:word raw:word a:word b:word half:word mixed:word value:word
   set y 0
   set di 0
 row:
   set x 0
-  set pos first
+  set pos at
 group:
   eq step 1 -> horizontal vertical
 horizontal: call horizontal_u8 src pos raw a b ?
@@ -161,7 +160,7 @@ store: call pack_u8 mixed value ?
   add x x 4
   lt x side -> group advance
 advance:
-  add first first stride
+  add at at stride
   add y y 1
   lt y side -> row done
 done: return ok
@@ -215,31 +214,31 @@ end
 
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
-private proc signed_u32_pair in raw:word out?:word ok = out err =
-  locals t:word low:word
-  and low raw 0xffffffff
-  shl t low 16
-  or t t low
+private proc signed_u32_pair in val raw:word out?:word ok = out err =
+  locals t:word
+  and raw raw 0xffffffff
+  shl t raw 16
+  or t t raw
   and t t 0x0000ffff0000ffff
   add t t 0x7ffff0007ffff000
   xor out t 0x8000000080000000
   return ok
 end
 
-proc qpel_u8_sums in src:bytes sums:mutbytes at:word stride:word side:word ok = err =
-  locals rows:word cap:word size:word i:word j:word dst:word first:word pos:word raw:word a:word b:word pair:word
+proc qpel_u8_sums in src:bytes sums:mutbytes val at:word stride:word side:word ok = err =
+  locals rows:word cap:word size:word i:word j:word dst:word pos:word raw:word a:word b:word pair:word
   add rows side 5
   mul cap rows side
   mul cap cap 4
   bytes.len size sums
   le cap size ?
-  sub first at stride
-  sub first first stride
+  sub at at stride
+  sub at at stride
   set i 0
   set dst 0
 row:
   set j 0
-  set pos first
+  set pos at
 group:
   call horizontal_u8 src pos raw a b ?
   call signed_u32_pair raw pair ?
@@ -258,7 +257,7 @@ group:
   add j j 4
   lt j side -> group advance
 advance:
-  add first first stride
+  add at at stride
   add i i 1
   lt i rows -> row done
 done: return ok
