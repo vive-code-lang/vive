@@ -28,7 +28,7 @@ structure Emitter where
   inputsByName : InputPlan := {}
   narrowWords : List Nat := []
   lowWords : List Nat := []
-  recordFields : Option RecordFields.Plan := none
+  recordFields : List RecordFields.Plan := []
   discardedDivResults : List Nat := []
   strips : List (StripLoop.Loop proc) := []
   remaining : Remaining.Plan proc := []
@@ -58,7 +58,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
        direct := direct.getD w.proc.decl.name [],
        narrowWords := if arity then narrow else [],
-       lowWords := low, recordFields := RecordFields.select p w.proc low,
+       lowWords := low, recordFields := RecordFields.plans p w.proc low,
        strips := StripLoop.select w.proc low,
        cursors := if arity then cursors else [],
        vacancies := CursorVacancy.select w.proc } : Emitter)
