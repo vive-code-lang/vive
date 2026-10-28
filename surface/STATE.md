@@ -30,7 +30,9 @@ Named callable emission is now the active development slice. Frozen contract
 refusals and four admitted wrong-result controls. Default/API comparison at
 `d3291898` also passes. Both complete execution suites repeat after the Core
 checker merge at `06d9611c`, using tools built at that same revision. The checkpoint is published and Jeff independently replayed `4cbe835b`;
-D45/C44 is reserved after Core publishes its owned D44/C43 pair. See `tests/named-exports/README.md`
+D45/C44 is committed at `7393a1a2` on public D44/C43 `c0364581`; all 92 Core
+conformance fixtures pass locally there. Fresh named/collection replay on the
+rebuilt D44 receiver is the remaining publication check. See `tests/named-exports/README.md`
 and the latest `active_work` checkpoint. The earlier collection details below
 retain exact evidence pins; they are not a reason to stop.
 

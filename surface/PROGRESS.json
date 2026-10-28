@@ -1238,11 +1238,12 @@
     "core_tools": "fff8046925b4346d7742c93469e77dede5f6c083",
     "compatibility_source": "d3291898",
     "evidence": "docs/spec/results/surface-named-exports.json",
-    "paired_update": "D45/C44 on public D44/C43; reviewed Core38c543ed and inventory preserved; draft validation in progress",
+    "paired_update": "D45/C44 donor7393a1a2 on public D44/C43 c0364581; reviewed Core38c543ed and 311 inventory paths preserved",
     "peer_replay": "Jeff/Technical Director reports exact public 4cbe835b passed independent frozen application oracle; separate summary and 44 raw helper rows retained",
     "reconciled_source": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880",
     "reconciled_core_tools": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880",
-    "peer_evidence": "docs/spec/results/surface-named-exports-peer.json"
+    "peer_evidence": "docs/spec/results/surface-named-exports-peer.json",
+    "core_conformance": "92 fixtures, 23 bounded inputs, seven native storage programs and four Rust-host inputs passed locally at7393a1a2"
   },
   "prior_development_checkpoint": {
     "owner": "Shahzad/Codex",

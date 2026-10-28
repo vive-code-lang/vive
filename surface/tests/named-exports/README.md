@@ -53,10 +53,11 @@ and HEAD must remain stable and clean throughout execution. Generated Core/C,
 binaries and full logs stay outside Git; the retained JSON preserves original
 pins, observations and command receipts with normalized local paths.
 
-Core owns the forthcoming D44/C43 pair. The named-export paired addition is
-reserved as D45/C44 after that public parent; the command is qualified here
-while the paired reader update remains pending. Default ABI and source APIs
-remain unchanged.
+Core D44/C43 is integrated from public `c0364581`. The paired D45/C44
+addition is committed at `7393a1a2`, preserving its reviewed source and inventory.
+All 92 Core conformance fixtures pass locally at that D45 revision; the named
+Surface replay on its rebuilt tools is the remaining publication check.
+Default ABI and source APIs remain unchanged.
 
 Jeff's Technical Director independently replayed the exact public candidate
 `4cbe835b`, using Core and baseline Surface source at `7bbbf84e`. The

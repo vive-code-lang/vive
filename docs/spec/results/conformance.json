@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.44",
-  "contract_revision": 43,
+  "edition": "0.1-draft.45",
+  "contract_revision": 44,
   "passed": true,
-  "git_base": "62b097a477ab9e6511e99c97815c30d2745739c6",
+  "git_base": "7393a1a25dcfac079be3fd3deab01d1887d89944",
   "reviewed_core_revision": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
@@ -695,8 +695,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",
