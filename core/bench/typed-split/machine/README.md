@@ -41,8 +41,15 @@ The history starts at each worker entry with a valid child extent and enough ins
 
 ```sh
 LEAN_PATH=".:$CORE_LIB" lean -o ExchangeHistory.olean ExchangeHistory.lean
+LEAN_PATH=".:$CORE_LIB" lean -o SiblingOrder.olean SiblingOrder.lean
 LEAN_PATH=".:$CORE_LIB" lean --run HistoryWitness.lean "$LEXICAL/halves.vive" "$LEXICAL/forward_pair.vive"
 ```
+
+## Running both siblings in either order
+
+`SiblingOrder.split_commute` starts with one initialized backing, a valid cut and one replacement per child. It runs the actual checked exchange worker once per child. In either order the final backing is identical, each child receives the same displaced value and status, and all allocator fields retain their initial values. The theorem permits arbitrary nested resource values, indices and valid endpoint cuts. The more general `commute` theorem also permits a gap between the two child ranges.
+
+Both calls execute in this statement. The receiver runs seven disjoint pairs in both orders on each real generated worker, checking six owner identities with identical payloads. Two controls demonstrate the premises. Passing the same resident cell to both calls in a raw worker frame changes which owner each child receives. A caller that stops on the first refusal can skip the sibling’s write. The theorem compares completed reference-machine calls. Thread scheduling and native memory ordering have separate contracts.
 
 ## Returning from a split callback
 
