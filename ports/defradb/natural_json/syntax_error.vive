@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import value_span.vive
+import syntax_quote.vive
+import ../../../core/std/byte_copy.vive
+
+# Fixed words in fastjson v1.6.10 parser errors, with Go JSON escaping.
+private table syntax_octets u8
+  # 0 "{\"error\":\"failed to parse document JSON: "
+  123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 112 97 114
+  115 101 32 100 111 99 117 109 101 110 116 32 74 83 79 78 58 32
+  # 1 "cannot parse JSON: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 74 83 79 78 58 32
+  # 2 "unexpected tail: "
+  117 110 101 120 112 101 99 116 101 100 32 116 97 105 108 58 32
+  # 3 "cannot parse object: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 111 98 106 101 99 116 58 32
+  # 4 "cannot parse array: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 97 114 114 97 121 58 32
+  # 5 "cannot parse object value: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 111 98 106 101 99 116 32 118 97 108
+  117 101 58 32
+  # 6 "cannot parse array value: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 97 114 114 97 121 32 118 97 108 117
+  101 58 32
+  # 7 "cannot parse empty string"
+  99 97 110 110 111 116 32 112 97 114 115 101 32 101 109 112 116 121 32 115 116 114 105
+  110 103
+  # 8 "cannot parse number: unexpected char: "
+  99 97 110 110 111 116 32 112 97 114 115 101 32 110 117 109 98 101 114 58 32 117 110
+  101 120 112 101 99 116 101 100 32 99 104 97 114 58 32
+  # 9 "missing '}'"
+  109 105 115 115 105 110 103 32 39 125 39
+  # 10 "missing ']'"
+  109 105 115 115 105 110 103 32 39 93 39
+  # 11 "unexpected end of object"
+  117 110 101 120 112 101 99 116 101 100 32 101 110 100 32 111 102 32 111 98 106 101 99
+  116
+  # 12 "unexpected end of array"
+  117 110 101 120 112 101 99 116 101 100 32 101 110 100 32 111 102 32 97 114 114 97 121
+  # 13 "missing ',' after object value"
+  109 105 115 115 105 110 103 32 39 44 39 32 97 102 116 101 114 32 111 98 106 101 99
+  116 32 118 97 108 117 101
+  # 14 "missing ',' after array value"
+  109 105 115 115 105 110 103 32 39 44 39 32 97 102 116 101 114 32 97 114 114 97 121
+  32 118 97 108 117 101
+  # 15 "cannot find opening '\"\" for object key"
+  99 97 110 110 111 116 32 102 105 110 100 32 111 112 101 110 105 110 103 32 39 92 34
+  92 34 32 102 111 114 32 111 98 106 101 99 116 32 107 101 121
+  # 16 "missing ':' after object key"
+  109 105 115 115 105 110 103 32 39 58 39 32 97 102 116 101 114 32 111 98 106 101 99
+  116 32 107 101 121
+  # 17 "; unparsed tail: "
+  59 32 117 110 112 97 114 115 101 100 32 116 97 105 108 58 32
+  # 18 "\"}\n"
+  34 125 10
+end
+
+private table syntax_offsets u16
+  0 41 60 77 98 118 145 171 196 234 245 256 280 303 333 362 402 430 447 450
+end
+
+private proc syntax_atom in token:word out:mutbytes at:word next?:word ok = next err =
+  locals first:word stop:word pos:word octet:word
+  set first token
+  call syntax_offsets first ?
+  add stop token 1
+  call syntax_offsets stop ?
+  set pos at
+copy:
+  lt first stop else done
+  set octet first
+  call syntax_octets octet ?
+  bytes.store out pos octet ?
+  add first first 1
+  add pos pos 1
+  jump copy
+done:
+  set next pos
+  return ok
+end
+
+# Each ancestor wraps its parseObject/parseArray failure and the failed child.
+# A missing delimiter in the innermost container has no child-value wrapper.
+private proc syntax_context in stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
+  locals i:word pos:word frame:word token:word end:word
+  set i 0
+  set pos at
+again:
+  lt i depth else done
+  bytes.load frame stack i ?
+  select.eq token frame 6 3 4
+  call syntax_atom token out pos end ?
+  set pos end
+  drop end
+  add i i 1
+  lt i depth -> child leaf
+leaf:
+  le issue 2 else done
+child:
+  add token token 2
+  call syntax_atom token out pos end ?
+  set pos end
+  drop end
+  jump again
+done:
+  set next pos
+  return ok
+end
+
+private proc syntax_reason in src:bytes tail:word stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
+  locals top:word frame:word token:word pos:word
+  eq issue 1 -> empty check_char
+empty:
+  set token 7
+  jump write
+check_char:
+  eq issue 2 -> char structural
+char:
+  call syntax_atom 8 out at pos ?
+  call syntax_quote src[tail,1] out pos next ?
+  return ok
+structural:
+  le issue 5 -> container key
+container:
+  sub top depth 1
+  bytes.load frame stack top ?
+  sub token issue 3
+  shl token token 1
+  add token token 9
+  eq frame 6 -> write array
+array:
+  add token token 1
+  jump write
+key:
+  add token issue 9
+write:
+  call syntax_atom token out at next ?
+  return ok
+end
+
+# startEndString clips byte positions before Go quotes the tail. This can cut
+# a multibyte rune, so the joined bytes pass through the same quote procedure.
+private proc syntax_tail in src:bytes start:word work:mutbytes out:mutbytes at:word next?:word ok = next err =
+  locals size:word width:word final:word copied:word
+  bytes.len size src
+  sub width size start
+  le width 80 -> direct clipped
+direct:
+  call syntax_quote src[start,width] out at next ?
+  return ok
+clipped:
+  call byte_copy src[start,40] work[0,40] copied ?
+  eq copied 40 ?
+  drop copied
+  bytes.write work 40 u16be 0x2e2e ?
+  bytes.store work 42 46 ?
+  sub final size 40
+  call byte_copy src[final,40] work[43,40] copied ?
+  eq copied 40 ?
+  call syntax_quote work[0,83] out at next ?
+  return ok
+end
+
+# Return a complete ordinary REST JSON error entity, including the final LF.
+# A valid document, unsupported token error, or short output returns err.
+proc natural_json_syntax_error in src:bytes work:mutbytes out:mutbytes written?:word ok = written err =
+  locals size:word first:word tail:word kind:word depth:word issue:word pos:word end:word start:word
+  bytes.len size src
+  le size 4096 ?
+  call span_space src 0 first ?
+  call json_span_walk src first work 1 tail kind depth issue ?
+  eq issue 0 -> suffix malformed
+suffix:
+  call span_space src tail start ?
+  lt start size ?
+  call syntax_atom 0 out 0 pos ?
+  call syntax_atom 2 out pos end ?
+  set pos end
+  drop end
+  jump quote_tail
+malformed:
+  set start tail
+  call syntax_atom 0 out 0 pos ?
+  call syntax_atom 1 out pos end ?
+  set pos end
+  drop end
+  call syntax_context work depth issue out pos end ?
+  set pos end
+  drop end
+  call syntax_reason src tail work depth issue out pos end ?
+  set pos end
+  drop end
+  call syntax_atom 17 out pos end ?
+  set pos end
+  drop end
+quote_tail:
+  call syntax_tail src start work out pos end ?
+  set pos end
+  drop end
+  call syntax_atom 18 out pos written ?
+  return ok
+end
