@@ -58,7 +58,7 @@ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
 
 private def Emitter.place (e : Emitter) (i : Nat) : String :=
   if e.valueWords.contains i then "a" ++ toString i
-  else if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")"
+  else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
   else if let some (root, field) := e.recordFields.bind (fun p => (p.field? i).map (p.root, ·)) then
     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
   else "s" ++ toString i
@@ -787,7 +787,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
-    let i := e.proc.decl.args.length + j
+    let i := e.argumentCount + j
     if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
@@ -811,7 +811,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
   let call := fun (suffix : String) (values : List Nat) =>
-    let args := (List.range e.proc.decl.args.length).map fun i =>
+    let args := (List.range e.argumentCount).map fun i =>
       (if values.contains i then "*a" else "a") ++ toString i
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
