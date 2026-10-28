@@ -3,9 +3,12 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
-import tempfile
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from native_exports import export_sources
+
 CORE = HERE.parents[2] / "core"
 EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy", "mkv_data_copy",
            "mkv_head_need", "mkv_open_prefix", "mkv_block", "mkv_pick", "mkv_stream_plan",
@@ -14,15 +17,7 @@ EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mk
 
 
 def build(out, native_c, runtime, sanitize=False):
-    out.mkdir(parents=True, exist_ok=True)
-    pairs = [arg for name in EXPORTS for arg in (name, "vive_" + name)]
-    generated = []
-    with tempfile.TemporaryDirectory(dir=out) as staging:
-        subprocess.run([native_c, "export-many", HERE / "stream.vive", staging, *pairs], check=True)
-        for name in EXPORTS:
-            path = out / (name + ".c")
-            (Path(staging) / ("vive_" + name + ".c")).replace(path)
-            generated.append(path)
+    generated = export_sources(native_c, out, [(HERE / "stream.vive", EXPORTS)])
     exe = out / "mkv-probe"
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all",
              "-fno-omit-frame-pointer"] if sanitize else []
