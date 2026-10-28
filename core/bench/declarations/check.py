@@ -11,7 +11,7 @@ CORE = Path(__file__).resolve().parents[2]
 def run(path, *, within=False):
     flags = ["--within"] if within else []
     return subprocess.run(
-        ["lake", "env", "lean", "--run", "tools/declarations.lean", "--", *flags, path],
+        [CORE / ".lake/build/bin/declarations", *flags, path],
         cwd=CORE, text=True, capture_output=True,
     )
 
@@ -32,6 +32,7 @@ def occupancy(formal):
 
 
 def main():
+    subprocess.run(["lake", "-q", "build", "declarations"], cwd=CORE, check=True)
     surface = CORE.parent / "surface/tests/resources"
     facts = json.loads((surface / "interface-facts.json").read_text())
     cursor = query(CORE.parent / facts["source"])
