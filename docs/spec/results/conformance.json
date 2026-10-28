@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.42",
-  "contract_revision": 41,
+  "edition": "0.1-draft.44",
+  "contract_revision": 43,
   "passed": true,
-  "git_base": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
-  "reviewed_core_revision": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
+  "git_base": "62b097a477ab9e6511e99c97815c30d2745739c6",
+  "reviewed_core_revision": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -84,7 +84,20 @@
     "core/bench/scalar-inputs/value-bindings.vive",
     "core/bench/scoped-records/slice-anchor/probe.vive",
     "core/bench/slice-windows/probe.vive",
-    "core/bench/scoped-records/slice-anchor/file/file.vive"
+    "core/bench/scoped-records/slice-anchor/file/file.vive",
+    "core/spec/examples/sqrt-zero.vive",
+    "core/spec/examples/sqrt-mixed.vive",
+    "core/spec/examples/sqrt-owning.vive",
+    "core/bench/ieee/sqrt.vive",
+    "core/bench/foreign/owned-buffer/read.vive",
+    "core/spec/examples/foreign-buffer-retained.vive",
+    "core/spec/examples/foreign-buffer-reuse.vive",
+    "core/spec/examples/foreign-buffer-borrow.vive",
+    "core/bench/read-span/host/calls.vive",
+    "core/bench/byte-windows/borrowed.vive",
+    "core/spec/examples/borrowed-rust-boundaries.vive",
+    "core/spec/examples/borrowed-rust-boundaries.vive",
+    "core/spec/examples/borrowed-rust-boundaries.vive"
   ],
   "fixtures": [
     {
@@ -560,6 +573,84 @@
       "profile": "rust-values",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "sqrt-negative-zero",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "sqrt-mixed-precision",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "sqrt-owning-refusal",
+      "profile": "owning-rust-host",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "sqrt-rust-values-refusal",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "private-word-buffer-transfer",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "foreign-buffer-retained",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "foreign-buffer-reuse",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "foreign-buffer-borrow",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "borrowed-rust-span-recovery",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "borrowed-rust-nested-window",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "borrowed-rust-recursion",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "borrowed-rust-foreign",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "borrowed-rust-fault",
+      "profile": "rust-values",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -593,7 +684,8 @@
     "storage-table-arithmetic",
     "compaction-finish",
     "compact-endpoints",
-    "compact-unread-slice"
+    "compact-unread-slice",
+    "sqrt-zero"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -603,11 +695,11 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "c": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
     "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
-  "borrowed_rust_reference": "263 borrowed Rust frames\n263 reference frames",
+  "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",
   "storage_boundary_cases": {
     "scalar": 1,
     "maps": 15,
@@ -623,7 +715,7 @@
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "compaction": "6160 compaction custody histories, 40 ordinary interpreter cases, 8 interpreter faults and 8 static refusals passed",
-  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /tmp/vive-spec-khv0a5of/cursor-vacancy",
+  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",

@@ -1,0 +1,30 @@
+import storage
+
+private proc descend in n:word ok = err =
+  eq n 0 -> done again
+again:
+  sub n n 1
+  call descend n ?
+done:
+  return ok
+end
+
+proc recursive in n:word ok = err =
+  call descend n ?
+  return ok
+end
+
+private foreign trusted nounwind proc provider c checked_word_provider in word:word ok = err =
+
+proc external in word:word ok = err =
+  call provider word ?
+  return ok
+end
+
+proc faulting in value:word ok = err =
+  eq value 0 -> trap done
+trap:
+  fault
+done:
+  return ok
+end

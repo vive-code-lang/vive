@@ -1,5 +1,6 @@
 import Vive.Values.ByteRanges.Guards
 import Vive.Values.CLayout
+import Vive.Values.Foreign
 import Vive.Values.Native.Target
 import Vive.Values.Optimize.LoadRuns
 
@@ -118,13 +119,23 @@ end HostABI
 def exportHeader (ieee : Bool) : String :=
   "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
 
-private def foreignParams (byValue : List Bool) : String :=
-  HostABI.cParameters (byValue.map fun input => if input then "uint64_t" else "uint64_t *")
+/-- Names used by the arithmetic support header and its generated libm calls. -/
+def fpRuntimeSymbol (name : String) : Bool :=
+  name.startsWith "vv_ieee_" || ["fma", "fmaf", "sqrt", "sqrtf"].contains name
 
-def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
-  s!"extern bool {symbol}({foreignParams byValue});"
+def foreignObjectType : Foreign.Param → String
+  | .wordIn | .wordOut => "uint64_t"
+  | .bufferIn | .bufferOut => "vv_buffer"
 
-def foreignTypeCheck (symbol : String) (byValue : List Bool) : String :=
-  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams byValue}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+private def foreignParams (params : List Foreign.Param) : String :=
+  HostABI.cParameters (params.map fun p => match p with
+    | .wordIn | .bufferIn => foreignObjectType p
+    | .wordOut | .bufferOut => foreignObjectType p ++ " *")
+
+def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
+  s!"extern bool {symbol}({foreignParams params});"
+
+def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
+  s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 end Vive.Values.Native

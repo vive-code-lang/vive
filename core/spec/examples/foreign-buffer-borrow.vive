@@ -1,0 +1,2 @@
+import storage
+private foreign trusted nounwind proc keep c vive_keep in input:bytes ok = err =
