@@ -1,6 +1,6 @@
 import byte_io.vive
 
-private map byte_copy_bulk u8 u8 word_identity
+map byte_copy_bulk u8 u8 word_identity
 
 # Copy into the destination prefix. A short destination keeps every byte.
 proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
