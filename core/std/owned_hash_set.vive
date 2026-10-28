@@ -66,13 +66,13 @@ private proc set_zero_heads in meta:owner mask:word ok = err =
   set i 0
 zero:
   lt i dirs else done
-  owner.store meta i 0 else broken
+  owner.store meta i 0 else refused
   add i i 1
   jump zero
 done:
   return ok
-broken:
-  fault
+refused:
+  return err
 end
 
 proc set_clear<K> in set:HashSet<K> ok = err =
@@ -83,12 +83,14 @@ proc set_clear<K> in set:HashSet<K> ok = err =
 clear:
   call sparse_clear<K> cells -> heads heads
 heads:
-  call set_zero_heads meta mask -> reset reset
+  call set_zero_heads meta mask else broken
 reset:
   set top 0
   set free 0
   pack set cells meta mask top free
   return ok
+broken:
+  fault
 end
 
 proc set_drop<K> in set:HashSet<K> ok - err -
@@ -776,7 +778,7 @@ proc set_drain_finish_empty<K> in drain:HashSetDrain<K> set?:HashSet<K> ok set e
   eq left 0 else pending
   eq initial 0 -> restore clear
 clear:
-  call set_zero_heads meta mask -> restore restore
+  call set_zero_heads meta mask else pending
 restore:
   set top 0
   set free 0
