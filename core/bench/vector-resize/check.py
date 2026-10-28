@@ -11,7 +11,7 @@ CORE = HERE.parents[1]
 MASK = (1 << 64) - 1
 
 
-def model(case, deny):
+def model(case, deny, *, stock=False):
     n, cap, target, stop, extra = case
     items, drops = [], []
     attempts = calls = 0
@@ -44,7 +44,7 @@ def model(case, deny):
         if target == MASK or allocate() is None:
             phase = 3
         else:
-            cap = max(target, 2 * cap if cap else 4)
+            cap = max(target, 2 * cap, 4 if stock or cap == 0 else 0)
     while phase == 1 and len(items) < target:
         calls += 1
         if calls == stop:
@@ -86,7 +86,7 @@ def run(out, issuer):
     rows = sp.check_output([stock], input=tape(cases), text=True)
     (out / 'rust.tsv').write_text(rows)
     for case, row in zip(cases, rows.splitlines(), strict=True):
-        ok, h, _, drops = model(case, -1)
+        ok, h, _, drops = model(case, -1, stock=True)
         assert ok and list(map(int, row.split())) == [h, *(v[2] for v in drops)], (case, row, h, drops)
     rows = sp.check_output([out / 'native'], input=tape([(*c, -1) for c in cases]), text=True)
     (out / 'native.tsv').write_text(rows)
@@ -132,7 +132,8 @@ def run(out, issuer):
         assert result.returncode == 1 and reason in result.stderr, (name, result.stderr)
     summary = dict(source=sp.check_output(['git', '-C', CORE, 'rev-parse', 'HEAD'], text=True).strip(),
                    issuer=sp.check_output(['git', '-C', issuer, 'rev-parse', 'HEAD'], text=True).strip(),
-                   cases=len(cases), allocation_histories=len(trials), reference=len(refs), typed_refusals=list(negative))
+                   cases=len(cases), differing_growth_capacity=sum(model(c, -1)[1] != model(c, -1, stock=True)[1] for c in cases),
+                   allocation_histories=len(trials), reference=len(refs), typed_refusals=list(negative))
     (out / 'qualification.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(summary)
 
