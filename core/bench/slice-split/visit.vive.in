@@ -1,0 +1,25 @@
+private proc @NAME@ in data:slice<owner> it:SliceSplit<owner,@D@>@data mode:word walk:word stop:word h:word ok data mode walk stop h err data mode walk stop h
+  locals scan:SplitScan<owner,@D@>@data part:slice<owner> i:word calls:word back:word
+  set i 0
+  set calls 0
+again:
+  lt i stop else done
+  @DIRECTION@
+forward:
+  call slice_split_next<owner,@D@> data it scan -> search done
+search:
+  call scan_one<@D@> data scan mode h calls it part else bad
+  call read_chunk part h -> consumed bad_part
+consumed:
+  drop part
+  add i i 1
+  jump again
+done:
+  drop it
+  return ok
+bad_part:
+  drop part
+  drop it
+bad:
+  return err
+end
