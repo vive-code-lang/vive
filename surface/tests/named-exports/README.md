@@ -26,6 +26,11 @@ admitted wrong-result controls remain distinct. All nine sanitizer execution
 logs per compiler are empty. Native traps leave both output sentinels untouched,
 including when the first call succeeds and the second fails.
 
+After integrating Core checker traversal, lookup and diagnostic changes, both
+complete suites repeat at `06d9611c` with tools built from that same revision.
+All observations and wrong-result controls agree with the original run; the
+retained report preserves both cohorts and their separate source/tool pins.
+
 At `d3291898`, a separate executable comparison against the preimplementation
 compiler preserves all eight default source/map pairs byte for byte and all
 four public APIs. Both call strategies reject a collision obtained from the

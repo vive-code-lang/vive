@@ -21,6 +21,17 @@ class NamedExportEvidence(unittest.TestCase):
         for record in records['qualified'].values(): evidence.validate(record)
         evidence.validate_compatibility(records['compatibility'])
 
+    def test_integrated_checker_repeats_the_original_observations(self):
+        records = self.records()
+        self.assertEqual(set(records['reconciled']), {'clang', 'gcc'})
+        for cc, record in records['reconciled'].items():
+            evidence.validate(record)
+            self.assertEqual(record['source_state_start']['commit'],
+                             '06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880')
+            self.assertEqual(record['core_tools_built_from'], record['source_state_start']['commit'])
+            for field in ('reference', 'native', 'controls'):
+                self.assertEqual(record[field], records['qualified'][cc][field])
+
     def test_missing_or_changed_execution_rejects(self):
         for kind in ('value', 'mixed', 'total', 'pin', 'private'):
             with self.subTest(kind=kind), self.assertRaises((AssertionError, KeyError)):

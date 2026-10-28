@@ -81,17 +81,21 @@ def expand(record):
     return visit(record['records'])
 
 
-def retain(raw):
+def retain(raw, reconciled_suffix=None):
     records = dict(qualified={})
-    for cc in ('clang', 'gcc'):
-        name = 'run-'+cc+'-1'; report = json.loads((raw/(name+'.json')).read_text())
-        for command in report['commands']:
-            label = command['label']
-            command['stderr'] = (raw/name/(label+'.stderr')).read_text()
-            if label.endswith('-export'):
-                command['stdout_artifact'] = 'Generated C remains outside retained evidence.'
-            else: command['stdout'] = (raw/name/(label+'.stdout')).read_text()
-        validate(report); records['qualified'][cc] = report
+    cohorts = [('qualified', '1')]
+    if reconciled_suffix: cohorts.append(('reconciled', reconciled_suffix))
+    for cohort, suffix in cohorts:
+        records[cohort] = {}
+        for cc in ('clang', 'gcc'):
+            name = 'run-'+cc+'-'+suffix; report = json.loads((raw/(name+'.json')).read_text())
+            for command in report['commands']:
+                label = command['label']
+                command['stderr'] = (raw/name/(label+'.stderr')).read_text()
+                if label.endswith('-export'):
+                    command['stdout_artifact'] = 'Generated C remains outside retained evidence.'
+                else: command['stdout'] = (raw/name/(label+'.stdout')).read_text()
+            validate(report); records[cohort][cc] = report
     records['compatibility'] = json.loads((raw/'compatibility-1.json').read_text())
     validate_compatibility(records['compatibility'])
 
@@ -130,16 +134,23 @@ def main():
     parser.add_argument('--raw', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check', type=Path)
+    parser.add_argument('--reconciled-suffix')
     args = parser.parse_args()
     if args.check:
         records = expand(json.loads(args.check.read_text()))
         assert set(records['qualified']) == {'clang', 'gcc'}
         for record in records['qualified'].values(): validate(record)
+        if 'reconciled' in records:
+            assert set(records['reconciled']) == {'clang', 'gcc'}
+            for cc, record in records['reconciled'].items():
+                validate(record)
+                for field in ('reference', 'native', 'controls'):
+                    assert record[field] == records['qualified'][cc][field]
         validate_compatibility(records['compatibility'])
         print('PASS: frozen composition outcomes, admission, controls, native receipts and compatibility')
     else:
         assert args.raw and args.output
-        args.output.write_text(json.dumps(retain(args.raw.resolve()), indent=2)+'\n')
+        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.reconciled_suffix), indent=2)+'\n')
 
 
 if __name__ == '__main__': main()

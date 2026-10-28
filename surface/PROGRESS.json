@@ -1239,7 +1239,9 @@
     "compatibility_source": "d3291898",
     "evidence": "docs/spec/results/surface-named-exports.json",
     "paired_update": "D45/C44 reserved after Core-owned D44/C43; not yet published",
-    "peer_replay": "pending exact public candidate"
+    "peer_replay": "pending exact public candidate",
+    "reconciled_source": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880",
+    "reconciled_core_tools": "06d9611c2f6ddc16a3c60cf37334b7d4ea4e1880"
   },
   "prior_development_checkpoint": {
     "owner": "Shahzad/Codex",
