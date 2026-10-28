@@ -6,6 +6,10 @@ A helper may read a word through a shared reference, project a shared record fie
 
 Packing or unpacking a record changes the record slot and its named fields. A literal can flow through a helper that moves a separate record. Unpacking a field into the literal's parameter still requires a writable argument. The `record_words` example covers both return edges. [Scalar examples](inputs.vive)
 
+`buffer.init` and `slots.init` read their capacity word. A successful allocation initializes the destination. A refused allocation leaves the destination vacant. A helper can therefore receive a literal capacity when its checked calls preserve that word. A helper that writes back to the capacity still needs a writable caller slot. The `storage_literal` example exercises success and refusal at each allocation. [Scalar examples](inputs.vive)
+
+This certification correction fits paired edition D44, contract revision 43. VC-007 already admits preserved word literals. VC-013 continues to govern entry types and foreign grants at the selected host boundary. VC-016 preserves the storage operations, their allocation effects and both return paths. [Core rules](../../spec/SPEC.md#vc-007) · [Surface rules](../../../surface/spec/SPEC.md#vc-007)
+
 When a Vive helper forwards the value, the checker follows each receiving parameter, including through recursion. Each parameter is visited at most once during discovery. The `repeated` example passes one word twice through `forwarded_quotient`; the division may still refuse a zero divisor. A write on either return path requires a named caller slot. [Forwarding proof](../../Vive/Values/ScalarForwarding.lean)
 
 ```vive
