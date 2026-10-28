@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-explicit-body-source-corpus",
-    "summary": "Independent Opus review completed; closed role experiment qualified but syntax deferred. Positional return-order defect reproduced and repaired with independent 3 Reference/18 native evidence; 409 tests pass. Next freeze explicit-body source cases with identity-forwarded unbodied exits.",
+    "status": "operation-body-probe-qualified",
+    "summary": "Explicit source probe 4f4cb2ab qualifies 5 Core-admitted positives, 26 source rejections, maps/context and 6/48 plus18/18 runtime observations. Public loader remains closed; next review paired spec handoff and strongest Core accounting.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -305,12 +305,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze explicit operation-body source cases and source-located rejections; preserve complete derived context and raw-word restrictions",
-      "Prototype parsing/elaboration without source admission until paired-spec handoff; compare exact Core units and strongest direct-Core controls"
+      "Coordinate the next paired-spec slot before public source admission; preserve Core ownership meanwhile",
+      "Compare the qualified source with the strongest admitted Core using identity refusal and implicit disposable-buffer cleanup; charge complete context and helpers"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "2fd3586aa88d29f4f2a4c6ed97beae7514265fed"
+    "published_checkpoint": "012753df35a6b7a9dc0ac994ad35a5c694775007"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1789,6 +1789,23 @@
       "native_observations": 18,
       "full_unit_tests": 409,
       "guide": "surface/tests/operations/composition/SOURCE.md"
+    },
+    "explicit_body_probe": {
+      "status": "experimental-source-qualified; outside public loader",
+      "implementation": "surface/compiler/operation_bodies.py",
+      "corpus": "surface/tests/operations/composition/body-source.json",
+      "source_and_tools": "4f4cb2ab0ddf4a4c162ac2dcc4a73c348c49c9ec",
+      "record": "docs/spec/results/surface-operation-body-probe.json",
+      "positive_core_admissions": 5,
+      "source_rejections": 26,
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "public_cli_admitted": false,
+      "limits": "One private operation; bounded authored literals; private raw-word observations; no nested calls, stored products, generic role rows, numeric conversion or host grant",
+      "last_full_unit_suite": 412,
+      "added_evidence_test": "passes separately after full suite"
     }
   }
 }

@@ -22,9 +22,19 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**D52/C51 is published; continue the explicit-body source corpus.**
+**D52/C51 is published; explicit-body source probe is qualified.**
 The board accepted the push announcement and the shared spec paths are handed
 back to Core. No Core implementation scope is claimed by this checkout.
+
+Frozen source/tools `4f4cb2ab` qualify `operation_bodies.probe`: five generated
+positive sources pass Core admission, all 26 frozen refusals retain their source
+locations, and the unchanged receiver passes 6 Reference/48 native observations
+plus the three admitted policies (18/18). The record includes complete contracts,
+action maps and the actual public-CLI refusal. The public loader still rejects
+the body syntax. The last full suite passes 412 tests; its added evidence mutation
+test passes separately. Await Core's paired-spec handback before public admission,
+and continue the strongest-Core comparison while those shared files remain owned.
+Use the [probe guide](tests/operations/composition/README.md#experimental-explicit-body-source).
 
 The optional Opus 5.5 max design review is complete. Its confirmed positional
 return-order defect is repaired at `eeec0f6f`: an independent receiver observed
