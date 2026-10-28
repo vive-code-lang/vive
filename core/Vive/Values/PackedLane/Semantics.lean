@@ -1,3 +1,4 @@
+import Vive.Values.IdentityMap
 import Vive.Values.PackedLane
 
 namespace Vive.Values.PackedLane
