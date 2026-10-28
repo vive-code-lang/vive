@@ -63,7 +63,7 @@ public owner transport, borrowing or a native-refinement proof. Deque holdouts
 check values and final custody without fixing its allocation counts or exhausting
 refusal paths. Core Fault and external-provider obligations retain their existing
 limits. No source-token, whole-agent or deployment advantage is established.
-The paired specification update is coordinated as D43/C42 after Core D42/C41.
+The paired D43/C42 specification adds S-LIBRARY-002 on Core D42/C41.
 
 ```sh
 python3 surface/tests/collections/direct/replay.py \

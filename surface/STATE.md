@@ -22,11 +22,10 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Core's public D41/C40 (`b7885dd5`, reviewed source `aa12c7de`) is merged with
-this work. It adds checked Rust storage exports and preserves the Surface
-consumed-word rules. The new Surface collection connector is in development and
-qualified at the bounded fixture level. Core has reserved D42/C41 for its pending edition and D43/C42 for
-this bounded Surface binding change after execution passes; preserve that order.
+D42/C41 is merged from `b613c6d7`, preserving the reviewed Core `aa6021b9`.
+The collection connector is qualified at the finite fixture level. The paired
+D43/C42 change documents explicit private Core instances; replay against the
+new Core tools before publication. No Core implementation is changed here.
 
 The cross-layer [Nuclei study](../docs/research/async-operation-contracts.md) is
 source-reviewed and independently challenged by Claude Opus 5.5 at xhigh.
@@ -44,8 +43,12 @@ using coherent tools built from `08ebe9d5`. Full replay at `50d3a459` passes
 under Clang/GCC: each 104 Reference/312 native observations, ten refusals, six
 admitted wrong-code controls and ten empty sanitizer logs. The frozen 32-case
 vector oracle is unchanged. Evidence is in `docs/spec/results/surface-collection-instances.json`.
-Next integrate incoming Core, compose reserved D43/C42 after D42, and measure
-complete authored source against freshly qualified Core controls. Nominal
+Replay at `da457d38` preserved all observations; both handwritten Core controls
+also requalified. Source accounting is 451 Surface tokens versus 377/376 Core,
+with complete closures 2,121/2,123 versus 2,047/2,048. Preserve this loss. Next
+finish D43 publication, then freeze named library emission for the published
+two-module composition blocker before further syntax experiments. Review the
+new Core scripted owned-read library against the cross-layer research plan. Nominal
 identities and old implicit owner/transition gates remain; no token win is claimed.
 
 The repair cohort is complete at `136227bb` / Core tools `c11bc1a9`.

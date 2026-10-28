@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.43 - contract revision 42
+
+Surface S-LIBRARY-002 admits private explicit `= target[word];` bindings from the
+checked public Core query. A selected terminal operation determines each
+resource's closed buffer or opaque ordinary representation; source and module
+resource identities remain distinct. The new profile permits consumed scalar
+snapshots while preserving old implicit owner and transition gates. Public
+owners, borrowed/attached values, constraints and general generics remain out
+of scope. Existing sources need no migration.
+
+This extends Surface grammar/admission under VC-003, VC-004 and VC-012. Core's
+companion records compatibility with existing generic substitution, custody,
+privacy, fault and callable ABI rules. No Core implementation change or new
+foreign grant is made. Preserve D42's reviewed `aa6021b9` source and inventory.
+
+Implementation `922dd85b` follows frozen spelling and independent holdouts.
+At `50d3a459` / tools `08ebe9d5`, each compiler passes 104 Reference / 312 native
+observations, ten refusals, six admitted wrong-code controls and ten empty
+sanitizer logs. Replay at `da457d38` repeats the observations with coherent tools.
+[Exact evidence and limits](../../surface/tests/collections/direct/README.md#surface-qualification)
+remain separate from source counting: 451 authored Surface tokens still exceed
+the strongest Core control at 377/376. No minimum efficiency gate is claimed.
+
 ## 0.1-draft.42 - contract revision 41
 
 A private Core position can borrow a particular shared slice slot. Even two empty slices of the same allocation have distinct slots. While the position is live, the program must retain its slot. A position can also own a file and return it on a declared refusal so the caller can retry. The shared windows library uses this rule to traverse both ends of a slice and return overlapping windows over the original storage. [Loans](../../core/spec/SPEC.md#vc-005) · [Resource responsibility](../../core/spec/SPEC.md#vc-007)

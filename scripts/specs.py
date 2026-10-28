@@ -187,14 +187,14 @@ def check():
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         elif rule['id'] == 'VC-012':
             assert rule['surface_status'] == 'bounded-value-and-private-resource-modules'
-            assert rule['connector_status'] == 'closed-values-private-provider-bindings'
+            assert rule['connector_status'] == 'closed-values-private-explicit-provider-instances'
             assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
             assert rule['connector_status'] == 'copyable-outcome-word-boundary' and rule['surface_status'] == 'scalar-and-copyable-outcome-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
         elif rule['id'] == 'VC-004':
-            assert rule['connector_status'] == 'two-owner-nested-synchronous-only'
-            assert rule['surface_status'] == 'two-owner-nested-synchronous-subset'
+            assert rule['connector_status'] == 'bounded-private-synchronous-owner-instances'
+            assert rule['surface_status'] == 'two-owner-private-explicit-word-instances'
             assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
@@ -202,6 +202,12 @@ def check():
         for layer in LAYERS:
             assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
     sys.path.insert(0, str(ROOT))
+    from surface.tests.collections.direct.evidence import expand as expand_instances, validate as check_instances
+    for key in ('explicit_instance_evidence', 'explicit_instance_reconciliation'):
+        instances = expand_instances(read_json(ROOT / manifest['surface_development_profile'][key]))
+        assert set(instances['qualified']) == {'clang', 'gcc'}
+        for run in instances['qualified'].values():
+            check_instances(run)
     from surface.tests.modules.evidence import validate as check_module_evidence
     check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_evidence']))
     check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_edit_evidence']), edited=True)

@@ -35,7 +35,8 @@
     "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
     "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider",
     "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies",
-    "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain"
+    "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain",
+    "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -212,14 +213,14 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.42",
-    "contract_revision": 41,
+    "edition": "0.1-draft.43",
+    "contract_revision": 42,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending",
+    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
     "reviewed_core_revision": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -298,7 +299,7 @@
       "surface/compiler/modules.py",
       "surface/tests/collections/direct"
     ],
-    "step": "Qualify private explicit collection bindings against frozen vector and independent holdouts",
+    "step": "Publish D43/C42, then qualify opt-in named Surface library emission",
     "published_checkpoint": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
@@ -328,13 +329,16 @@
       "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
       "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun",
       "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending",
-      "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged"
+      "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged",
+      "Source accounting ataf484665: Surface451 authored tokens vs strongest Core377/376; full closures2121/2123 vs2047/2048; no minimum gate passes",
+      "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection"
     ],
     "remaining": [
-      "Compose reserved D43/C42 Surface binding rule after Core D42/C41, preserving old implicit profiles",
-      "Measure full source closure and agent task costs; continue beyond the unmet minimum gate"
+      "Replay collection instances against merged D42 tools and preserve original qualification pins",
+      "Publish D43/C42 with paired checks and required board receipt",
+      "Freeze opt-in named library emission against the published two-module collision fixture; preserve default ABI and existing helper/privacy rules"
     ],
-    "paired_files": "D41/C40 current; Core reserves D42/C41, followed by Surface D43/C42 after execution qualification",
+    "paired_files": "D43/C42 adds S-LIBRARY-002 on public D42; reviewed Core aa6021b9 and its inventory preserved",
     "continue_after_checkpoint": true,
     "previous_nullary_work": {
       "owner": "Shahzad/Codex",
@@ -1315,7 +1319,15 @@
     "execution_source": "50d3a459cd11cf65a49d6e76bdda22db9c6a9303",
     "core_tools": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
     "evidence": "docs/spec/results/surface-collection-instances.json",
-    "paired_update": "reserved D43/C42 after Core D42/C41",
-    "token_gate": "unmeasured"
+    "paired_update": "D43/C42 on D42/C41; Core aa6021b9 review preserved",
+    "token_gate": "not-met:451 vs377/376 authored tokens",
+    "accounting": "docs/spec/results/surface-collection-instance-counts.json"
+  },
+  "next_composition_work": {
+    "status": "contract-to-freeze",
+    "trigger": "Core team reports duplicate surface_export in two real DefraDB Surface modules",
+    "source": "ports/defradb/surface",
+    "proposed_direction": "explicit opt-in export name with existing default preserved; exact CLI contract pending independent tests",
+    "core_reproduction": "9bc0a83323bf055c3874ae9db372b8fe3811e282"
   }
 }

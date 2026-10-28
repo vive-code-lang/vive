@@ -546,3 +546,27 @@ agent retrieval or source authored for the task. Preserve nominal domains,
 ordinary refusal, retained contents, cleanup and cold setup in any candidate.
 Records, scopes or infallible-call summaries need independent contracts; an
 absent Core error payload is not a certificate that a call cannot refuse.
+
+
+### Explicit instances qualified; composition comes next
+
+The [bounded instance connector](tests/collections/direct/README.md) now removes
+the vector adapter and preserves the full frozen allocation/value corpus,
+FIFO holdouts and distinct source/module resource identities. Authored Surface
+source falls to 451 tokens, still above the strongest Core control at 377/376.
+Both source and whole-agent minimum gates remain open. Keep earlier routing
+screens and their losses; do not revive an unqualified shorthand as a solution.
+
+An actual application composition issue now precedes further syntax work:
+separately emitted Surface modules both declare `surface_export`. The Core team
+has published a two-module DefraDB reproduction whose header-only renamed
+control composes. Freeze an opt-in named-library emission contract and independent
+multi-module tests before changing the emitter. Preserve the default single-entry
+ABI, reject invalid/reserved/imported collisions, test both call strategies and
+private helper namespaces, and require actual Core/Reference/native admission.
+This is source composition, not a token win or general module linker.
+
+The Core team has also published a scripted owned-read library after the Nuclei
+study. Reconcile its actual source and recorded obligations into the cross-layer
+research plan. It may satisfy a Core prerequisite; scripted receipts do not
+establish an OS adapter or a Surface resource connector.

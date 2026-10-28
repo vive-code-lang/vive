@@ -42,6 +42,12 @@ def provider(deque=False):
 
 
 class CollectionInstances(unittest.TestCase):
+    def test_canonical_grammar_accepts_the_frozen_sources(self):
+        from scripts.spec_grammar import Grammar
+        grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
+        for file in ('candidate.surface.vive', 'identities.surface.vive', 'deque.surface.vive'):
+            self.assertTrue(grammar.accepts((HERE/file).read_text()), file)
+
     def test_frozen_sources_emit_exact_closed_instances(self):
         for file, deque in [('candidate.surface.vive', False), ('identities.surface.vive', False),
                             ('deque.surface.vive', True)]:
