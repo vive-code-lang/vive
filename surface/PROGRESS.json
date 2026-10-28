@@ -293,20 +293,21 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "named-export-publication-and-paired-handoff",
-    "summary": "Named emission passes frozen full-flow and default compatibility controls. Publish candidate for independent peer replay; prepare D45/C44 after Core-owned D44/C43 lands.",
+    "summary": "Named export checkpoint 4cbe835b is public and independently peer-replayed; D45/C44 awaits Core-owned D44. Cross-layer S1 operation model passes frozen intermediate histories and policy mutations.",
     "paths": [
       "surface/compiler",
       "surface/tests/named-exports",
       "docs/spec/results/surface-named-exports.json"
     ],
     "next": [
-      "Publish small implementation/evidence commits with verified broadcast",
+      "Retain peer named-export report separately",
       "Integrate Core D44/C43 and update both references to D45/C44",
-      "Retain independent peer replay on exact candidate",
-      "Continue S1 asynchronous operation contracts and S3 full-task/token accounting"
+      "Review anchored operation and split-result Surface/Core obligations with Core owners",
+      "Continue S3 task/token accounting; no minimum gate has passed"
     ],
     "owner": "Shahzad/Codex",
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "published_checkpoint": "4cbe835bfb9e56c00a54b55aebb613c97c282fee"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1361,5 +1362,16 @@
       "html_pages": 266,
       "local_links_checked": 46427
     }
+  },
+  "operation_contract_corpus": {
+    "status": "passed-model-only",
+    "profile": "owned-read-correlated-1",
+    "freeze": "b18e297d",
+    "model": "5309173c",
+    "histories": 13,
+    "checkpoints": 93,
+    "policy_counterexamples": 10,
+    "evidence": "docs/research/results/operation-contracts-model.json",
+    "next": "Review a bounded Surface/Core profile; preserve anchored/split-result restrictions until actual lowering and native evidence exist."
   }
 }

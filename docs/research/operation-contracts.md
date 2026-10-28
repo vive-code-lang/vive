@@ -83,6 +83,15 @@ A separate trace labels its later explicit drain. Neither trace proves bounded
 shutdown, fairness or eventual device completion. A positive example must be
 reachable; a model that rejects every submission cannot pass this corpus.
 
+## Current evidence
+
+The [independent model](../../tests/operation_contracts/model.py) at `5309173c`
+passes all 13 histories / 93 checkpoints frozen at `b18e297d`. Ten deliberately
+incorrect policies produce concrete mismatches. The [retained report](results/operation-contracts-model.json)
+includes every observed state and each counterexample. The model never imports
+either compiler or the fixture shape table. This validates the finite contract
+exercise; it does not establish actual device quiescence or native memory access.
+
 ## Implementation and proof boundaries
 
 1. Freeze the literal corpus before writing its new transition model or Surface

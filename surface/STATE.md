@@ -22,17 +22,23 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint `87e63615` contains the qualified collection path and D43.
+Published checkpoint `4cbe835b` adds qualified named callable emission on D43.
 Named callable emission is now the active development slice. Frozen contract
 `02b0ca13` defines the opt-in name, private shared helper namespace and independent
 8-case helper/234-case application corpora. Implementation `8dc7a6b0` and full execution at `9204fcdb` pass with Core tools
 `fff80469`: each compiler has 976 Reference / 2,928 native observations, four
 refusals and four admitted wrong-result controls. Default/API comparison at
 `d3291898` also passes. Both complete execution suites repeat after the Core
-checker merge at `06d9611c`, using tools built at that same revision. Publication and independent peer replay are next;
+checker merge at `06d9611c`, using tools built at that same revision. The checkpoint is published and Jeff independently replayed `4cbe835b`;
 D45/C44 is reserved after Core publishes its owned D44/C43 pair. See `tests/named-exports/README.md`
 and the latest `active_work` checkpoint. The earlier collection details below
 retain exact evidence pins; they are not a reason to stop.
+
+The broader S1 operation corpus is frozen at `b18e297d`; its independent model
+at `5309173c` passes 13 histories, 93 intermediate checkpoints and ten policy
+counterexamples. Read `docs/research/operation-contracts.md`. This is model-only
+evidence. Review an anchored/split-result source profile before any S5 lowering;
+current synchronous finalizer rules stay intact.
 
 
 D42/C41 is merged from `b613c6d7`, preserving the reviewed Core `aa6021b9`.

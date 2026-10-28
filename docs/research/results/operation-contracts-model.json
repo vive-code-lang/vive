@@ -1,0 +1,2607 @@
+{
+  "status": "passed-model-only",
+  "profile": "owned-read-correlated-1",
+  "freeze_commit": "b18e297d",
+  "histories": 13,
+  "checkpoints": 93,
+  "observations": [
+    {
+      "history": "submission-refused",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "submission-refused",
+      "event_index": 1,
+      "event": "submit_refuse",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "queued-withdrawal",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "queued-withdrawal",
+      "event_index": 1,
+      "event": "write_caller",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "queued-withdrawal",
+      "event_index": 2,
+      "event": "withdraw",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "queued-withdrawal",
+      "event_index": 3,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 2,
+      "event": "withdraw",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 3,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 4,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ordinary-completion",
+      "event_index": 5,
+      "event": "recycle",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 2,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 2,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 3,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 4,
+      "event": "write_caller",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 5,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 6,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "ack-first-retains-backing",
+      "event_index": 7,
+      "event": "recycle",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 2,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 2,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 3,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 4,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 5,
+      "event": "write_caller",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 77,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 6,
+      "event": "recycle",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 77,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 7,
+      "event": "queue",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 77,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 8,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 77,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "target-first-retains-identity",
+      "event_index": 9,
+      "event": "recycle",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 2,
+          "value": 77,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 2,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 3,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 4,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 5,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 6,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 7,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 8,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "correlation-and-terminal-evidence",
+      "event_index": 9,
+      "event": "target",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 2,
+      "event": "ack",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 3,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 4,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 5,
+      "event": "ack",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 6,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "unsolicited-and-duplicate-ack",
+      "event_index": 7,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 2,
+      "event": "drop_observer",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 3,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 4,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 5,
+      "event": "deadline",
+      "actual": {
+        "accepted": true,
+        "notice": "unresolved",
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "shutdown-unresolved-prefix",
+      "event_index": 6,
+      "event": "exit_pending_scope",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 2,
+      "event": "drop_observer",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 3,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 4,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 5,
+      "event": "deadline",
+      "actual": {
+        "accepted": true,
+        "notice": "unresolved",
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 6,
+      "event": "exit_pending_scope",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 7,
+      "event": "transfer",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 8,
+      "event": "transfer",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "supervisor-A"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 9,
+      "event": "exit_pending_scope",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "supervisor-A"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 10,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "acknowledged",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": false,
+          "responsible": "supervisor-A"
+        }
+      }
+    },
+    {
+      "history": "explicit-supervisor-drain",
+      "event_index": 11,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "supervisor-A",
+          "device_access": false,
+          "observer": false,
+          "responsible": "supervisor-A"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 2,
+      "event": "cancel",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 3,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 4,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": true,
+          "cancellation": "requested",
+          "identity": "held",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 5,
+      "event": "ack",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 6,
+      "event": "recycle",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "retired",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "generation-exhaustion",
+      "event_index": 7,
+      "event": "queue",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 9223372036854775807,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "retired",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 1,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 2,
+      "event": "cancel_refuse",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 3,
+      "event": "ack",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 4,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "cancellation-refused-no-ack",
+      "event_index": 5,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 0,
+      "event": "write_device",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 1,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 2,
+      "event": "write_device",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 3,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 4,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 5,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "external-access-window",
+      "event_index": 6,
+      "event": "write_device",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "admission-budget-refusal",
+      "event_index": 0,
+      "event": "queue",
+      "actual": {
+        "accepted": false,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "ready",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "admission-budget-refusal",
+      "event_index": 1,
+      "event": "queue",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": true,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "admission-budget-refusal",
+      "event_index": 2,
+      "event": "submit",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 11,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "admission-budget-refusal",
+      "event_index": 3,
+      "event": "write_device",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 0,
+          "queued": false,
+          "target_due": true,
+          "ack_due": false,
+          "cancellation": "none",
+          "identity": "held",
+          "buffer_at": "operation",
+          "device_access": true,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    },
+    {
+      "history": "admission-budget-refusal",
+      "event_index": 4,
+      "event": "target",
+      "actual": {
+        "accepted": true,
+        "notice": null,
+        "state": {
+          "generation": 1,
+          "value": 23,
+          "returns": 1,
+          "queued": false,
+          "target_due": false,
+          "ack_due": false,
+          "cancellation": "settled",
+          "identity": "settled",
+          "buffer_at": "caller",
+          "device_access": false,
+          "observer": true,
+          "responsible": "caller"
+        }
+      }
+    }
+  ],
+  "controls": [
+    {
+      "mutation": "accept-unverified-terminal",
+      "detected": true,
+      "witness": {
+        "history": "correlation-and-terminal-evidence",
+        "event_index": 6,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "settled",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "ack-releases-backing",
+      "detected": true,
+      "witness": {
+        "history": "ack-first-retains-backing",
+        "event_index": 3,
+        "event": "ack",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 0,
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "acknowledged",
+            "identity": "held",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "acknowledged",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "device-write-without-grant",
+      "detected": true,
+      "witness": {
+        "history": "external-access-window",
+        "event_index": 0,
+        "event": "write_device",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 23,
+            "returns": 0,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "ready",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "ready",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "drop-observation-releases-duty",
+      "detected": true,
+      "witness": {
+        "history": "shutdown-unresolved-prefix",
+        "event_index": 2,
+        "event": "drop_observer",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 0,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "ready",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": false,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": false,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "ignore-generation",
+      "detected": true,
+      "witness": {
+        "history": "correlation-and-terminal-evidence",
+        "event_index": 4,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "settled",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "ignore-kind",
+      "detected": true,
+      "witness": {
+        "history": "correlation-and-terminal-evidence",
+        "event_index": 5,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "settled",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "ignore-origin",
+      "detected": true,
+      "witness": {
+        "history": "correlation-and-terminal-evidence",
+        "event_index": 2,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "settled",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "ignore-slot",
+      "detected": true,
+      "witness": {
+        "history": "correlation-and-terminal-evidence",
+        "event_index": 3,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 11,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "settled",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": false,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": true,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "held",
+            "buffer_at": "operation",
+            "device_access": true,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 11,
+            "returns": 0
+          }
+        }
+      }
+    },
+    {
+      "mutation": "target-recycles-identity",
+      "detected": true,
+      "witness": {
+        "history": "target-first-retains-identity",
+        "event_index": 4,
+        "event": "target",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 1,
+            "value": 23,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": true,
+            "cancellation": "requested",
+            "identity": "ready",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": false,
+            "ack_due": true,
+            "cancellation": "requested",
+            "identity": "held",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 1,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      }
+    },
+    {
+      "mutation": "wrap-generation",
+      "detected": true,
+      "witness": {
+        "history": "generation-exhaustion",
+        "event_index": 6,
+        "event": "recycle",
+        "actual": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "generation": 0,
+            "value": 23,
+            "returns": 1,
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "none",
+            "identity": "ready",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller"
+          }
+        },
+        "expected": {
+          "accepted": true,
+          "notice": null,
+          "state": {
+            "queued": false,
+            "target_due": false,
+            "ack_due": false,
+            "cancellation": "settled",
+            "identity": "retired",
+            "buffer_at": "caller",
+            "device_access": false,
+            "observer": true,
+            "responsible": "caller",
+            "generation": 9223372036854775807,
+            "value": 23,
+            "returns": 1
+          }
+        }
+      }
+    }
+  ],
+  "limits": [
+    "Independent finite model only; no Surface compiler or Core/native/OS adapter executed.",
+    "Quiescence and receipt authenticity are modeled input obligations, not established host facts.",
+    "No liveness, bounded-shutdown, general resource or token/performance proof."
+  ],
+  "source_revision": "5309173cdc203b2709b7753c07042557d803df9c",
+  "tracked_sources_clean": true
+}
