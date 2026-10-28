@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import frame.vive
+import ../natural_counter/receiver.vive
+import ../dag_history/edges.vive
+import ../genesis_block/lww.vive
+
+# PN descriptors use family 2, then 1 seed or 2 incoming. The fixed descriptor
+# holds name width, version59, padded name31, and 153 bytes of checked poststate.
+# CID/body slots keep their existing meanings: counter, other genesis LWW, root.
+private proc pn_part in row:bytes slot:word cid?:word body?:word width?:word ok = cid body width err =
+  locals c:word at:word n:word cap:word pad:word rest:word
+  call block_slot row slot c at n ?
+  select.eq cap slot 2 384 320
+  add pad at n
+  sub rest cap n
+  call store_zero row[pad,rest] ?
+  eq n 0 -> empty done
+empty:
+  call store_zero row[c,36] ?
+done:
+  set cid c
+  set body at
+  set width n
+  return ok
+end
+
+# The seed constructor authenticates the mapped counter. If the genesis also
+# names an ordinary field, retain and authenticate its complete canonical LWW
+# body against that other named link. All genesis child links must be supplied.
+private proc pn_seed_children in row:bytes version:bytes name:bytes work:mutbytes ok = err =
+  locals fc:word f:word fw:word ec:word e:word ew:word rc:word r:word rw:word total:word required:word delta:word lww:word at:word end:word major:word width:word text:word same:word data:word first:word limit:word n:word selected:word length:word
+  call pn_part row 0 fc f fw ?
+  call pn_part row 1 ec e ew ?
+  call pn_part row 2 rc r rw ?
+  call dependency_offsets row[r,rw] work[0,24] total ?
+  select.eq required fw 0 0 1
+  eq ew 0 -> finish extra
+extra:
+  add required required 1
+  call pn_claim row[ec,36] row[e,ew] work[46,136] work[182,36] ?
+  call pn_keys work[0,34] ?
+  bytes.write work 34 u16be 0x6c77 ?
+  bytes.store work 36 0x77 ?
+  bytes.write work 37 u64be 0x6669656c644e616d ?
+  bytes.store work 45 0x65 ?
+  call map_value row[e,ew] 0 work[0,5] delta end ?
+  drop end
+  call map_value row[e,ew] delta work[34,3] lww end ?
+  drop end
+  call map_value row[e,ew] lww work[37,9] at end ?
+  call read_head row[e,ew] at major width text ?
+  eq major 3 ?
+  add text e text
+  call byte_equal name row[text,width] same ?
+  eq same 0 ?
+  drop end
+  call map_value row[e,ew] lww work[12,4] data end ?
+  drop end
+  call embedded_value row[e,ew] data first limit ?
+  sub length limit first
+  add first e first
+  call genesis_lww row[text,width] version row[first,length] 1 work[218,320] n ?
+  call pn_equal row[e,ew] work[218,n] ?
+  drop length
+  call pn_genesis_link row[r,rw] version row[text,width] work[0,34] work[538,208] work[746,384] selected length ?
+  eq length 36 ?
+  add selected r selected
+  call pn_equal row[selected,36] row[ec,36] ?
+finish:
+  eq total required ?
+  return ok
+end
+
+private proc pn_transfer in src:bytes dst:mutbytes replay:word ok = err =
+  locals copied:word
+  eq replay 1 -> compare write
+compare:
+  call pn_equal src dst ?
+  return ok
+write:
+  call byte_copy src dst copied ?
+  return ok
+end
+
+# Expand the checked receiver's full state from one immutable seed plus the
+# latest verified poststate. Seed metadata and its two CIDs are stored once.
+private proc expand_pn in seed:bytes latest:bytes out:mutbytes ok = err =
+  locals copied:word n:word base:word
+  call byte_copy latest[96,9] out[0,9] copied ?
+  bytes.load n seed 5 ?
+  bytes.store out 9 n ?
+  bytes.read n seed 370 u16be ?
+  select.eq base n 0 0 1
+  bytes.store out 10 base ?
+  drop copied
+  call byte_copy seed[6,90] out[11,90] copied ?
+  drop copied
+  call byte_copy seed[1050,36] out[101,36] copied ?
+  drop copied
+  call byte_copy seed[334,36] out[137,36] copied ?
+  drop copied
+  call byte_copy seed[258,40] out[173,40] copied ?
+  drop copied
+  call byte_copy latest[105,144] out[213,144] copied ?
+  return ok
+end
+
+proc store_pn_state in past:bytes count:word doc:bytes out:mutbytes position?:word ok = position err =
+  locals n:word first:word last:word seed:word latest:word
+  bytes.len n out
+  eq n 357 ?
+  call store_find_record past count 2 0 doc first last ?
+  eq first count -> done present
+present:
+  mul seed first 1476
+  mul latest last 1476
+  call expand_pn past[seed,1476] past[latest,1476] out ?
+done:
+  set position last
+  return ok
+end
+
+private proc pn_original_receipt in past:bytes count:word row:bytes ticket?:word ok = ticket err =
+  locals i:word base:word pos:word tag:word same:word
+  set i 0
+next:
+  lt i count ?
+  mul base i 1476
+  add pos base 3
+  bytes.read tag past pos u16be ?
+  eq tag 0x0202 -> doc advance
+doc:
+  add pos base 258
+  call byte_equal past[pos,40] row[258,40] same ?
+  eq same 1 -> blocks different
+different:
+  drop same
+  jump advance
+blocks:
+  drop same
+  add pos base 334
+  call byte_equal past[pos,1138] row[334,1138] same ?
+  eq same 1 -> found different
+advance:
+  add i i 1
+  jump next
+found:
+  set ticket i
+  return ok
+end
+
+# The receipt owns the journal ordinal; on a retry the returned state remains
+# current. A physically duplicated record on cold replay is corruption.
+proc store_pn_admit in past:bytes count:word row:mutbytes work:mutbytes post:mutbytes replay:word verdict?:word position?:word ok = verdict position err =
+  locals n:word cmdlen:word kind:word name_width:word rest:word fc:word f:word fw:word field_key_len:word ec:word e:word ew:word rc:word r:word rw:word first:word last:word seed:word latest:word old:word old_last:word result:word same:word ticket:word source:word
+  bytes.len n work
+  le 1947 n ?
+  bytes.len n post
+  eq n 357 ?
+  bytes.len n row
+  eq n 1476 ?
+  le count 4096 ?
+  set ticket count
+  eq replay 1 -> verify classify
+verify:
+  call record_envelope row count 1 else invalid
+classify:
+  bytes.load cmdlen row 2 else invalid
+  eq cmdlen 246 else invalid
+  call store_zero row[249,9] else invalid
+  bytes.read kind row 3 u16be else invalid
+  call pn_part row 0 fc f fw else invalid
+  call pn_part row 1 ec e ew else invalid
+  call pn_part row 2 rc r rw else invalid
+  select.eq field_key_len fw 0 0 36
+  eq kind 0x0201 -> initial incoming
+initial:
+  bytes.load name_width row 5 else invalid
+  lt 0 name_width else invalid
+  le name_width 31 else invalid
+  add source 65 name_width
+  sub rest 31 name_width
+  call store_zero row[source,rest] else invalid
+  call pn_seed row[6,59] row[65,name_width] row[rc,36] row[r,rw] row[fc,field_key_len] row[f,fw] work[0,1590] post result else invalid
+  eq result 0 else finish
+  call pn_seed_children row row[6,59] row[65,name_width] work[0,1590] else bad_children
+  eq replay 1 -> bind_identity supplied_identity
+supplied_identity:
+  call store_zero row[258,40] -> bind_identity compare_identity
+compare_identity:
+  call pn_equal row[258,40] post[173,40] else conflict
+bind_identity:
+  call pn_transfer post[173,40] row[258,40] replay else invalid
+  call store_zero row[298,36] else invalid
+  call store_find_record past count 1 18 row[258,40] old old_last else invalid
+  eq old count else conflict
+  call store_find_record past count 2 0 row[258,40] first last else invalid
+  eq first count -> publish seed_retry
+seed_retry:
+  eq replay 0 else invalid
+  mul seed first 1476
+  add source seed 3
+  call pn_equal row[3,93] past[source,93] else conflict
+  add source seed 334
+  call pn_equal row[334,1138] past[source,1138] else conflict
+  mul latest last 1476
+  call expand_pn past[seed,1476] past[latest,1476] post else invalid
+  set result 1
+  set ticket first
+  jump finish
+incoming:
+  eq kind 0x0202 else invalid
+  eq ew 0 else bad_children
+  call store_find_record past count 2 0 row[258,40] first last else invalid
+  lt first count else missing
+  mul seed first 1476
+  mul latest last 1476
+  call expand_pn past[seed,1476] past[latest,1476] work[1590,357] else invalid
+  call pn_receive work[1590,357] row[fc,field_key_len] row[f,fw] row[rc,36] row[r,rw] work[0,1590] post result else invalid
+  eq result 0 -> incoming_meta repeat
+repeat:
+  eq result 1 else finish
+  eq replay 0 else invalid
+  call pn_original_receipt past count row source else invalid
+  set ticket source
+  jump finish
+incoming_meta:
+  add source seed 5
+  call pn_transfer past[source,91] row[5,91] replay else invalid
+  call pn_transfer post[101,36] row[298,36] replay else invalid
+publish:
+  lt count 4096 else full
+  call pn_transfer post[0,9] row[96,9] replay else invalid
+  call pn_transfer post[213,144] row[105,144] replay else invalid
+  eq replay 1 -> finish seal
+seal:
+  call record_envelope row count 0 else invalid
+  jump finish
+invalid:
+  set result 2
+  jump finish
+bad_children:
+  set result 6
+  jump finish
+full:
+  set result 8
+  jump finish
+conflict:
+  set result 9
+  jump finish
+missing:
+  set result 11
+finish:
+  set verdict result
+  set position ticket
+  return ok
+end

@@ -1,7 +1,7 @@
 import natural_mapping.vive
 import ../genesis_block/create.vive
 
-proc natural_entry in layout:bytes body:bytes limit:word at:word nullable:word slot?:word kind?:word bits?:word name_at?:word name_size?:word text_at?:word text_size?:word next?:word reason?:word ok = slot kind bits name_at name_size text_at text_size next err = reason
+proc natural_entry in layout:bytes body:bytes limit:word at:word slot?:word kind?:word bits?:word name_at?:word name_size?:word text_at?:word text_size?:word next?:word reason?:word ok = slot kind bits name_at name_size text_at text_size next err = reason
   locals width:word value:word s:word k:word num:word pos:word len:word end:word tag:word
   add end at 2
   le end limit else malformed
@@ -11,8 +11,6 @@ proc natural_entry in layout:bytes body:bytes limit:word at:word nullable:word s
   add value value 1
   add end value width
   le end limit else malformed
-  eq nullable 1 -> maybe_null scalar
-maybe_null:
   lt 0 width else malformed
   bytes.load tag body value else malformed
   eq tag 0 -> null scalar
@@ -51,9 +49,20 @@ proc natural_genesis in layout:bytes body:bytes work:mutbytes first_slot?:word a
   locals slot_a:word count:word n:word kind_a:word bits_a:word name_a:word length_a:word text_a:word width_a:word kind_b:word bits_b:word name_b:word length_b:word text_b:word width_b:word second:word next:word end:word
   bytes.len n body
   bytes.load count body 2 else malformed
-  le 1 count else malformed
   le count 2 else malformed
-  call natural_entry layout body n 3 0 slot_a kind_a bits_a name_a length_a text_a width_a next reason -> first refused
+  eq count 0 -> empty field
+empty:
+  set slot_a 0
+  set kind_a 0
+  set bits_a 0
+  set name_a 0
+  set length_a 0
+  set text_a 0
+  set width_a 0
+  set next 3
+  jump only
+field:
+  call natural_entry layout body n 3 slot_a kind_a bits_a name_a length_a text_a width_a next reason -> first refused
 first:
   eq count 2 -> another only
 only:
@@ -66,7 +75,7 @@ only:
   set end next
   jump finish
 another:
-  call natural_entry layout body n next 0 second kind_b bits_b name_b length_b text_b width_b end reason -> distinct refused
+  call natural_entry layout body n next second kind_b bits_b name_b length_b text_b width_b end reason -> distinct refused
 distinct:
   eq second slot_a -> duplicate finish
 duplicate:

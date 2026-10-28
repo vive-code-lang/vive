@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import string.vive
+import ../../../core/std/ascii.vive
+import ../../../core/std/byte_copy.vive
+import ../bootstrap_typed_client/natural_mapping.vive
+
+# JSON whitespace is narrower than the standard ASCII whitespace class.
+private proc json_space in src:bytes at:word next?:word ok = next err =
+  locals pos:word ch:word
+  set pos at
+scan:
+  bytes.load ch src pos else done
+  eq ch 32 -> advance tab
+tab:
+  eq ch 9 -> advance newline
+newline:
+  eq ch 10 -> advance cr
+cr:
+  eq ch 13 -> advance done
+advance:
+  add pos pos 1
+  jump scan
+done:
+  set next pos
+  return ok
+end
+
+private proc json_integer in src:bytes at:word next?:word bits?:word ok = next bits err =
+  locals pos:word ch:word negative:word limit:word end:word magnitude:word
+  bytes.load ch src at ?
+  set pos at
+  eq ch 45 -> minus plus
+minus:
+  add pos pos 1
+  set negative 1
+  set limit 0x8000000000000000
+  jump number
+plus:
+  set negative 0
+  set limit 0x7fffffffffffffff
+number:
+  bytes.load ch src pos ?
+  eq ch 48 -> zero nonzero
+zero:
+  add next pos 1
+  set bits 0
+  return ok
+nonzero:
+  call ascii_uint_exact src pos limit end magnitude ?
+  set next end
+  eq negative 1 -> negate positive
+negate:
+  sub bits 0 magnitude
+  return ok
+positive:
+  set bits magnitude
+  return ok
+end
+
+private proc json_field_slot in layout:bytes key:bytes slot?:word kind?:word ok = slot kind err =
+  locals count:word i:word tag:word start:word width:word same:word
+  bytes.load count layout 0 ?
+  set i 0
+find:
+  lt i count ?
+  call natural_mapping_field layout i tag start width ?
+  call byte_equal key layout[start,width] same ?
+  eq same 1 -> found again
+again:
+  drop tag
+  drop start
+  drop width
+  drop same
+  add i i 1
+  jump find
+found:
+  set slot i
+  set kind tag
+  return ok
+end
+
+private proc json_scalar in src:bytes at:word kind:word dst:mutbytes next?:word width?:word ok = next width err =
+  locals ch:word marker:word end:word length:word bits:word
+  bytes.load ch src at ?
+  eq ch 110 -> nullable declared
+nullable:
+  bytes.read marker src at u32be ?
+  eq marker 0x6e756c6c ?
+  bytes.store dst 0 0 ?
+  add next at 4
+  set width 1
+  return ok
+declared:
+  bytes.store dst 0 kind ?
+  eq kind 3 -> text integer
+text:
+  call json_string src at dst[1,64] end length ?
+  add width length 1
+  jump done
+integer:
+  call json_integer src at end bits ?
+  bytes.write dst 1 u64be bits ?
+  set width 9
+done:
+  set next end
+  return ok
+end
+
+# Validate every occurrence, retaining the last scalar for each declared key.
+private proc json_members in src:bytes layout:bytes work:mutbytes first?:word second?:word ok = first second err =
+  locals at:word pos:word end:word ch:word n:word slot:word kind:word key_width:word width:word offset:word a:word b:word
+  call json_space src 0 pos ?
+  bytes.load ch src pos ?
+  eq ch 123 ?
+  add at pos 1
+  drop pos
+  call json_space src at pos ?
+  set a 0
+  set b 0
+  bytes.load ch src pos ?
+  eq ch 125 -> close member
+member:
+  call json_string src pos work[130,31] end key_width ?
+  call json_field_slot layout work[130,key_width] slot kind ?
+  drop key_width
+  drop pos
+  call json_space src end pos ?
+  bytes.load ch src pos ?
+  eq ch 58 ?
+  add at pos 1
+  drop pos
+  call json_space src at pos ?
+  mul offset slot 65
+  drop end
+  call json_scalar src pos kind work[offset,65] end width ?
+  eq slot 0 -> first_slot second_slot
+first_slot:
+  set a width
+  jump delimiter
+second_slot:
+  set b width
+delimiter:
+  drop slot
+  drop kind
+  drop width
+  drop pos
+  call json_space src end pos ?
+  drop end
+  bytes.load ch src pos ?
+  eq ch 125 -> close more
+more:
+  eq ch 44 ?
+  add at pos 1
+  drop pos
+  call json_space src at pos ?
+  jump member
+close:
+  add at pos 1
+  drop pos
+  call json_space src at pos ?
+  bytes.len n src
+  eq pos n ?
+  set first a
+  set second b
+  return ok
+end
+
+private proc json_emit_field in work:bytes slot:word width:word out:mutbytes at:word next?:word ok = next err =
+  locals start:word pos:word copied:word
+  eq width 0 -> omitted present
+omitted:
+  set next at
+  return ok
+present:
+  bytes.store out at slot ?
+  add pos at 1
+  bytes.store out pos width ?
+  add pos pos 1
+  mul start slot 65
+  call byte_copy work[start,width] out[pos,width] copied ?
+  add next pos copied
+  return ok
+end
+
+# Consume the SDL binder's framed request and emit one framed natural mutation.
+# An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
+proc natural_json_command in bind:bytes doc:bytes src:bytes work:mutbytes out:mutbytes used?:word ok = used err =
+  locals bind_len:word n:word prefix:word opcode:word doc_len:word a:word b:word count:word flag:word at:word after:word end:word copied:word
+  bytes.len n src
+  le n 4096 ?
+  call valid_utf8 src ?
+  bytes.len bind_len bind
+  bytes.load prefix bind 0 ?
+  add n prefix 1
+  eq n bind_len ?
+  bytes.read opcode bind 1 u16be ?
+  eq opcode 0x0111 ?
+  sub n bind_len 3
+  call natural_mapping_valid bind[3,n] ?
+  call json_members src bind[3,n] work a b ?
+  select.eq count a 0 0 1
+  select.eq flag b 0 0 1
+  add count count flag
+  bytes.store out 3 count ?
+  bytes.len doc_len doc
+  eq doc_len 0 -> create patch
+create:
+  bytes.write out 1 u16be 0x0112 ?
+  set at 4
+  jump emit
+patch:
+  eq doc_len 40 ?
+  bytes.write out 1 u16be 0x0118 ?
+  call byte_copy doc out[4,40] copied ?
+  set at 44
+emit:
+  call json_emit_field work 0 a out at after ?
+  call json_emit_field work 1 b out after end ?
+  sub prefix end 1
+  bytes.store out 0 prefix ?
+  set used end
+  return ok
+end

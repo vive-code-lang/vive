@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Fixed JSON syntax and default attributes of an ordinary active scalar collection.
+private table metadata_octets u8
+  # 0 collection "[{\"Name\":\""
+  91 123 34 78 97 109 101 34 58 34
+  # 1 version "\",\"VersionID\":\""
+  34 44 34 86 101 114 115 105 111 110 73 68 34 58 34
+  # 2 collection ID "\",\"CollectionID\":\""
+  34 44 34 67 111 108 108 101 99 116 105 111 110 73 68 34 58 34
+  # 3 initial scalar collection "\",\"CollectionSet\":null,\"Query\":null,\"PreviousVersion\":null,\"Indexes\":[],\"EncryptedIndexes\":[],\"Policy\":null,\"IsActive\":true,\"IsMaterialized\":true,\"IsBranchable\":false,\"IsEmbeddedOnly\":false,\"IsPlaceholder\":false,\"VectorEmbeddings\":[],\"Fields\":["
+  34 44 34 67 111 108 108 101 99 116 105 111 110 83 101 116 34 58 110 117 108 108 44 34
+  81 117 101 114 121 34 58 110 117 108 108 44 34 80 114 101 118 105 111 117 115 86 101 114
+  115 105 111 110 34 58 110 117 108 108 44 34 73 110 100 101 120 101 115 34 58 91 93 44
+  34 69 110 99 114 121 112 116 101 100 73 110 100 101 120 101 115 34 58 91 93 44 34 80
+  111 108 105 99 121 34 58 110 117 108 108 44 34 73 115 65 99 116 105 118 101 34 58 116
+  114 117 101 44 34 73 115 77 97 116 101 114 105 97 108 105 122 101 100 34 58 116 114 117
+  101 44 34 73 115 66 114 97 110 99 104 97 98 108 101 34 58 102 97 108 115 101 44 34
+  73 115 69 109 98 101 100 100 101 100 79 110 108 121 34 58 102 97 108 115 101 44 34 73
+  115 80 108 97 99 101 104 111 108 100 101 114 34 58 102 97 108 115 101 44 34 86 101 99
+  116 111 114 69 109 98 101 100 100 105 110 103 115 34 58 91 93 44 34 70 105 101 108 100
+  115 34 58 91
+  # 4 field "{\"FieldID\":\""
+  123 34 70 105 101 108 100 73 68 34 58 34
+  # 5 field name "\",\"Name\":\""
+  34 44 34 78 97 109 101 34 58 34
+  # 6 implicit ID "_docID\",\"Kind\":\"ID\",\"Typ\":\"none"
+  95 100 111 99 73 68 34 44 34 75 105 110 100 34 58 34 73 68 34 44 34 84 121 112
+  34 58 34 110 111 110 101
+  # 7 nullable Int "\",\"Kind\":\"Int\",\"Typ\":\"lww"
+  34 44 34 75 105 110 100 34 58 34 73 110 116 34 44 34 84 121 112 34 58 34 108 119
+  119
+  # 8 nullable String "\",\"Kind\":\"String\",\"Typ\":\"lww"
+  34 44 34 75 105 110 100 34 58 34 83 116 114 105 110 103 34 44 34 84 121 112 34 58
+  34 108 119 119
+  # 9 initial scalar field "\",\"RelationName\":null,\"IsPrimary\":false,\"DefaultValue\":null,\"Size\":0}"
+  34 44 34 82 101 108 97 116 105 111 110 78 97 109 101 34 58 110 117 108 108 44 34 73
+  115 80 114 105 109 97 114 121 34 58 102 97 108 115 101 44 34 68 101 102 97 117 108 116
+  86 97 108 117 101 34 58 110 117 108 108 44 34 83 105 122 101 34 58 48 125
+  # 10 collection end "]}]\n"
+  93 125 93 10
+  # 11 no matches "[]\n"
+  91 93 10
+end
+
+private table metadata_offsets u16
+  0 10 25 43 287 299 309 340 365 393 462 466 469
+end
+
+proc metadata_literal in token:word out:mutbytes at:word next?:word ok = next err =
+  locals first:word stop:word pos:word octet:word
+  set first token
+  call metadata_offsets first ?
+  add stop token 1
+  call metadata_offsets stop ?
+  set pos at
+copy:
+  lt first stop else finish
+  set octet first
+  call metadata_octets octet ?
+  bytes.store out pos octet ?
+  add pos pos 1
+  add first first 1
+  jump copy
+finish:
+  set next pos
+  return ok
+end

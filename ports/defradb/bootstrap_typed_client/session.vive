@@ -18,12 +18,15 @@ done:
   return ok
 end
 
-# Mode 0 is transient stdin, 1 is journal replay, and 2 is durable stdin.
+# Modes 0, 1 and 2 select transient input, journal replay and journal input.
+# Modes 3 and 4 select canonical replay and canonical input.
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
 private proc settle_record in mode:word op:word response:bytes emit?:word ok = emit err =
   locals reason:word
-  eq mode 0 -> answer inspect
+  eq mode 0 -> answer canonical_live
+canonical_live:
+  eq mode 4 -> answer inspect
 inspect:
   bytes.read reason response 0 u16be else failed
   eq reason 0 else not_mutation
@@ -59,12 +62,16 @@ natural_multi_patch:
 natural_delete:
   eq op 25 -> mutation not_mutation
 mutation:
-  eq mode 1 -> replayed append
+  eq mode 1 -> replayed canonical_replay
+canonical_replay:
+  eq mode 3 -> replayed append
 append:
   call save_record else failed
   jump answer
 not_mutation:
-  eq mode 1 -> bad answer
+  eq mode 1 -> bad reject_canonical
+reject_canonical:
+  eq mode 3 -> bad answer
 bad:
   call invalid_record else failed
 failed:
@@ -77,15 +84,29 @@ answer:
   return ok
 end
 
-private proc dispatch in registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
+private proc dispatch in mode:word registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
   locals version:word op:word
-  bytes.load version body 0 else ordinary
-  eq version 1 else ordinary
-  bytes.load op body 1 else ordinary
-  le 17 op else ordinary
-  le op 26 else ordinary
-  call apply_natural natural op body scratch out size ?
+  bytes.load version body 0 else other
+  eq version 1 else other
+  bytes.load op body 1 else other
+  le 17 op else other
+  le op 26 -> natural maybe_store
+natural:
+  call apply_natural mode natural op body scratch out size ?
   set effective op
+  return ok
+maybe_store:
+  le 3 mode else ordinary
+  le op 30 else unavailable
+  call canonical_query op body scratch[4224,1208] out size ?
+  set effective op
+  return ok
+other:
+  le 3 mode -> unavailable ordinary
+unavailable:
+  bytes.write out 0 u16be 6 ?
+  set size 2
+  set effective 0
   return ok
 ordinary:
   call apply_client registry receipts body scratch[0,64] out size effective ?
@@ -115,7 +136,7 @@ store:
   add at at 1
   jump fill
 apply:
-  call dispatch registry receipts natural input[0,length] scratch out size effective else release
+  call dispatch mode registry receipts natural input[0,length] scratch out size effective else release
   call settle_record mode effective out emit else release
   drop effective
   eq emit 0 -> advance answer
