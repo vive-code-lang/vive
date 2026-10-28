@@ -117,8 +117,8 @@ ordinary:
   return ok
 end
 
-# The cursor is a committed record ordinal. The store exposes one validated
-# record descriptor at a time, including ordinary creates from an atomic batch.
+# The cursor advances across all committed records. Only creation records add
+# a document ID to the page.
 proc canonical_scan_ids in request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
   locals n:word cursor:word reason:word count:word width:word operation:word pos:word copied:word
   bytes.len n request
