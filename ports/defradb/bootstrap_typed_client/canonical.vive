@@ -1,0 +1,179 @@
+import natural_history.vive
+import commands.vive
+import stdio.vive
+
+# Transfer layout in bytes: DocID40, predecessor36, three CID36 frames,
+# field bodies of up to 320 bytes each, and a composite of up to 384 bytes.
+# Only fields whose heights advanced belong in this physical commit.
+private proc canonical_block in op:word slot:word old:bytes image:bytes frame:mutbytes body:mutbytes hash:mutbytes size?:word ok = size err =
+  locals h:word start:word width:word before:word ignored:word unused:word copied:word
+  call generation_at image slot h start width ?
+  eq width 0 -> absent present
+present:
+  eq slot 2 -> emit check_genesis
+check_genesis:
+  eq op 18 -> emit changed
+changed:
+  call generation_at old slot before ignored unused ?
+  eq before h -> absent emit
+emit:
+  call document_block_cid image[start,width] hash frame ?
+  call byte_copy image[start,width] body copied ?
+  set size width
+  return ok
+absent:
+  set size 0
+  return ok
+end
+
+private proc canonical_decision in op:word a:word b:word root:word reason?:word ticket?:word ok = reason ticket err =
+  locals status:word ordinal:word
+  call store_commit_blocks op a b root status ordinal ?
+  le status 1 -> accepted refused
+accepted:
+  set reason 0
+  set ticket ordinal
+  return ok
+refused:
+  select.eq reason status 6 19 21
+  set ticket 0
+  return ok
+end
+
+proc canonical_binding in mode:word reason?:word ticket?:word ok = reason ticket err =
+  le 3 mode -> persist ordinary
+persist:
+  call canonical_decision 17 0 0 0 reason ticket ?
+  return ok
+ordinary:
+  set reason 0
+  set ticket 0
+  return ok
+end
+
+private proc canonical_event in op:word id:bytes old:bytes image:bytes transfer:mutbytes hash:mutbytes reason?:word ticket?:word ok = reason ticket err =
+  locals copied:word h:word at:word width:word a:word b:word root:word
+  call byte_copy id transfer[0,40] copied ?
+  eq op 18 -> blocks predecessor
+predecessor:
+  call generation_at old 2 h at width ?
+  call document_block_cid old[at,width] hash transfer[40,36] ?
+blocks:
+  call canonical_block op 0 old image transfer[76,36] transfer[184,320] hash a ?
+  call canonical_block op 1 old image transfer[112,36] transfer[504,320] hash b ?
+  call canonical_block op 2 old image transfer[148,36] transfer[824,384] hash root ?
+  call canonical_decision op a b root reason ticket ?
+  return ok
+end
+
+# Keep the resident collection until the authoritative record is accepted. The
+# already allocated staged rows and history can then be installed without I/O.
+proc natural_write_row in mode:word rows:TypedCollection command:bytes temp:mutbytes op:word id:bytes old:bytes image:bytes transfer:mutbytes hash:mutbytes reason?:word ticket?:word ok = reason ticket err =
+  locals view:ref<TypedCollection> staged:TypedCollection code:word ordinal:word
+  le 3 mode -> prepare ordinary
+ordinary:
+  call apply_write_member rows 0 command temp reason ?
+  set ticket 0
+  return ok
+prepare:
+  ref.local view rows
+  call typed_collection_copy view temp staged else unavailable
+  drop view
+  call apply_write_member staged 0 command temp code else fail
+  eq code 0 -> commit refused
+commit:
+  drop code
+  call canonical_event op id old image transfer hash code ordinal else fail
+  eq code 0 -> install refused
+install:
+  drop rows
+  move staged rows
+  set reason 0
+  set ticket ordinal
+  return ok
+refused:
+  drop staged
+  set reason code
+  set ticket 0
+  return ok
+unavailable:
+  drop view
+  set reason 3
+  set ticket 0
+  return ok
+fail:
+  drop staged
+  return err
+end
+
+proc canonical_ack in mode:word out:mutbytes base:word ordinal:word size?:word ok = size err =
+  le 3 mode -> receipt ordinary
+receipt:
+  bytes.write out base u64be ordinal ?
+  add size base 8
+  return ok
+ordinary:
+  set size base
+  return ok
+end
+
+proc canonical_query in op:word request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
+  locals n:word offset:word copied:word reason:word total:word width:word ordinal:word text:word
+  bytes.len n request
+  eq op 30 -> binding lookup
+binding:
+  eq n 2 else malformed
+  set offset 0
+  set copied 0
+  jump fetch
+lookup:
+  eq op 27 -> body document
+document:
+  eq op 28 -> latest historical
+historical:
+  eq n 79 else malformed
+  bytes.load offset request 78 else malformed
+  le offset 1 else malformed
+  call byte_copy request[2,76] transfer[0,76] copied ?
+  jump fetch
+body:
+  eq n 40 else malformed
+  bytes.read offset request 2 u16be else malformed
+  call byte_copy request[4,36] transfer[0,36] copied ?
+  jump fetch
+latest:
+  eq n 42 else malformed
+  set offset 0
+  call byte_copy request[2,40] transfer[0,40] copied ?
+fetch:
+  call store_fetch_blocks op offset reason total width ordinal ?
+  bytes.write out 0 u16be reason ?
+  eq reason 0 -> answer refused
+answer:
+  eq op 27 -> chunk document_answer
+document_answer:
+  eq op 28 -> head payload
+payload:
+  drop copied
+  call byte_copy transfer[0,width] out[2,width] copied ?
+  add size 2 width
+  return ok
+chunk:
+  bytes.write out 2 u16be total ?
+  drop copied
+  call byte_copy transfer[0,width] out[4,width] copied ?
+  add size 4 width
+  return ok
+head:
+  bytes.write out 2 u64be ordinal ?
+  drop copied
+  call byte_copy transfer[0,36] out[10,36] copied ?
+  call cid_text transfer[0,36] out[46,59] text ?
+  add size 46 text
+  return ok
+malformed:
+  bytes.write out 0 u16be 1 ?
+refused:
+  set size 2
+  return ok
+end

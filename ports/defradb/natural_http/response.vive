@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_copy.vive
+
+private table http_response_text u8
+  72 84 84 80 47 49 46 49 32  # HTTP/1.1
+  50 48 48 32 79 75  # 200 OK
+  50 48 52 32 78 111 32 67 111 110 116 101 110 116  # 204 No Content
+  52 48 48 32 66 97 100 32 82 101 113 117 101 115 116  # 400 Bad Request
+  52 48 52 32 78 111 116 32 70 111 117 110 100  # 404 Not Found
+  52 48 57 32 67 111 110 102 108 105 99 116  # 409 Conflict
+  53 48 48 32 73 110 116 101 114 110 97 108 32 83 101 114 118 101 114 32 69 114 114 111 114  # 500 Internal Server Error
+  13 10 67 111 110 116 101 110 116 45 84 121 112 101 58 32 97 112 112 108 105 99 97 116 105 111 110 47 106 115 111 110  # Content-Type: application/json
+  13 10 67 111 110 116 101 110 116 45 76 101 110 103 116 104 58 32  # Content-Length:
+  13 10 67 111 110 110 101 99 116 105 111 110 58 32 99 108 111 115 101 13 10 13 10  # Connection: close
+end
+
+private proc http_put_text in dst:mutbytes at:word first:word width:word next?:word ok = next err =
+  locals i:word pos:word ch:word
+  set i 0
+copy:
+  lt i width else done
+  add ch first i
+  call http_response_text ch ?
+  add pos at i
+  bytes.store dst pos ch ?
+  add i i 1
+  jump copy
+done:
+  add next at width
+  return ok
+end
+
+private proc http_status_text in status:word first?:word width?:word ok = first width err =
+  eq status 200 -> ok200 check204
+check204: eq status 204 -> ok204 check400
+check400: eq status 400 -> bad check404
+check404: eq status 404 -> missing check409
+check409: eq status 409 -> conflict internal
+ok200:
+  set first 9
+  set width 6
+  return ok
+ok204:
+  set first 15
+  set width 14
+  return ok
+bad:
+  set first 29
+  set width 15
+  return ok
+missing:
+  set first 44
+  set width 13
+  return ok
+conflict:
+  set first 57
+  set width 12
+  return ok
+internal:
+  eq status 500 ?
+  set first 69
+  set width 25
+  return ok
+end
+
+# The application supplies the status and exact JSON entity. Empty entities
+# omit the media type. A 204 response carries neither content nor a length.
+proc natural_http_response in status:word body:bytes wire:mutbytes written?:word ok = written err =
+  locals size:word first:word width:word at:word next:word pos:word digits:word value:word quotient:word digit:word copied:word
+  bytes.len size body
+  le size 8192 ?
+  call http_status_text status first width ?
+  call http_put_text wire 0 0 9 at ?
+  call http_put_text wire at first width next ?
+  set at next
+  drop next
+  eq status 204 -> empty normal
+empty:
+  eq size 0 ?
+  jump end_header
+normal:
+  eq size 0 -> length media
+media:
+  call http_put_text wire at 94 32 next ?
+  set at next
+  drop next
+length:
+  call http_put_text wire at 126 18 next ?
+  set at next
+  drop next
+  set digits 1
+  set value size
+count:
+  lt value 10 -> decimal divide
+divide:
+  divmod quotient digit value 10 ?
+  set value quotient
+  add digits digits 1
+  jump count
+decimal:
+  add pos at digits
+  set next pos
+  set value size
+encode:
+  divmod quotient digit value 10 ?
+  add digit digit 48
+  sub pos pos 1
+  bytes.store wire pos digit ?
+  set value quotient
+  lt at pos -> encode encoded
+encoded:
+  set at next
+  drop next
+end_header:
+  call http_put_text wire at 144 23 next ?
+  call byte_copy body wire[next,size] copied ?
+  add written next copied
+  return ok
+end

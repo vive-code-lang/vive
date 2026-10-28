@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_schema/bind.vive
+
+# Return the validated binding and its collection name for HTTP routing.
+proc rest_schema in sdl:bytes bind:mutbytes records:mutbytes work:mutbytes bound?:word name_at?:word name_len?:word ok = bound name_at name_len err =
+  locals written:word record_bytes:word keyword:word width:word next:word collection:word length:word
+  call natural_schema_binding sdl bind records work written record_bytes ?
+  call sdl_name sdl 0 keyword width ?
+  add next keyword width
+  call sdl_name sdl next collection length ?
+  set bound written
+  set name_at collection
+  set name_len length
+  return ok
+end

@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_order.vive
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/crc32.vive
+
+# [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
+#  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
+proc block_slot in row:bytes slot:word cid?:word start?:word width?:word ok = cid start width err =
+  locals offset:word cap:word n:word c:word
+  le slot 2 ?
+  mul offset slot 358
+  add c offset 334
+  add offset c 36
+  bytes.read n row offset u16be ?
+  select.eq cap slot 2 384 320
+  le n cap ?
+  set cid c
+  add start offset 2
+  set width n
+  return ok
+end
+
+private proc store_size in past:bytes count:word ok = err =
+  locals n:word expected:word
+  le count 4096 ?
+  bytes.len n past
+  mul expected count 1476
+  eq n expected ?
+  return ok
+end
+
+proc store_zero in span:bytes ok = err =
+  locals size:word at:word v:word
+  bytes.len size span
+  set at 0
+next:
+  eq at size -> done load
+load:
+  bytes.load v span at ?
+  eq v 0 ?
+  add at at 1
+  jump next
+done:
+  return ok
+end
+
+proc record_envelope in row:mutbytes position:word replay:word ok = err =
+  locals n:word stored:word crc:word
+  bytes.len n row
+  eq n 1476 ?
+  eq replay 0 -> set_pos read_pos
+set_pos:
+  bytes.write row 0 u16be position ?
+  jump check
+read_pos:
+  bytes.read stored row 0 u16be ?
+  eq stored position ?
+check:
+  set crc 0xffffffff
+  call crc32_ieee_update row[0,1472] crc ?
+  xor crc crc 0xffffffff
+  eq replay 0 -> write read
+write:
+  bytes.write row 1472 u32be crc ?
+  return ok
+read:
+  bytes.read stored row 1472 u32be ?
+  eq crc stored ?
+  return ok
+end
+
+# Locate any historic body. Zero width means absent; body starts are absolute.
+proc store_body in past:bytes count:word key:bytes at?:word width?:word ok = at width err =
+  locals n:word base:word i:word slot:word c:word start:word size:word same:word
+  call store_size past count ?
+  bytes.len n key
+  eq n 36 ?
+  set i 0
+row:
+  eq i count -> absent begin
+begin:
+  mul base i 1476
+  set slot 0
+one:
+  call block_slot past[base,1476] slot c start size ?
+  eq size 0 -> advance compare
+compare:
+  add c c base
+  call byte_equal past[c,36] key same ?
+  eq same 1 -> found different
+different:
+  drop same
+  jump advance
+found:
+  add at base start
+  set width size
+  return ok
+advance:
+  drop c
+  drop start
+  drop size
+  add slot slot 1
+  lt slot 3 -> one another
+another:
+  add i i 1
+  jump row
+absent:
+  set at 0
+  set width 0
+  return ok
+end
+
+# Return the latest written body of a document's slot, its own local clock,
+# and its journal ordinal. Looking up slot 2 selects the document head.
+proc store_latest in past:bytes count:word doc:bytes slot:word base_out?:word at?:word width?:word height?:word ok = base_out at width height err =
+  locals n:word i:word base:word pos:word family:word same:word cid:word start:word size:word last:word body:word length:word clock:word
+  call store_size past count ?
+  bytes.len n doc
+  eq n 40 ?
+  le slot 2 ?
+  set i 0
+  set last 0
+  set body 0
+  set length 0
+  set clock 0
+next:
+  eq i count -> done scan
+scan:
+  mul base i 1476
+  add pos base 3
+  bytes.load family past pos ?
+  eq family 1 -> local skip
+local:
+  add pos base 258
+  call byte_equal past[pos,40] doc same ?
+  eq same 0 -> advance match
+match:
+  call block_slot past[base,1476] slot cid start size ?
+  eq size 0 -> release remember
+remember:
+  set last base
+  add body base start
+  set length size
+  add clock clock 1
+release:
+  drop cid
+  drop start
+  drop size
+advance:
+  drop same
+skip:
+  add i i 1
+  jump next
+done:
+  set base_out last
+  set at body
+  set width length
+  set height clock
+  return ok
+end
+
+# Retry identity is the complete normalized accepted batch, independently of
+# the current document head. Position and CRC are assigned by the journal.
+proc store_retry in past:bytes count:word row:bytes position?:word ok = position err =
+  locals i:word base:word offset:word same:word
+  call store_size past count ?
+  set i 0
+next:
+  eq i count -> done scan
+scan:
+  mul base i 1476
+  add offset base 2
+  call byte_equal past[offset,1470] row[2,1470] same ?
+  eq same 1 -> done advance
+advance:
+  drop same
+  add i i 1
+  jump next
+done:
+  set position i
+  return ok
+end
+
+# Global journal ordinals include both record families. A zero-length document
+# selects by type alone (used for the single LWW binding).
+proc store_find_record in past:bytes count:word family:word kind:word doc:bytes first?:word last?:word ok = first last err =
+  locals i:word base:word pos:word v:word op:word n:word same:word a:word b:word
+  call store_size past count ?
+  bytes.len n doc
+  set a count
+  set b count
+  set i 0
+next:
+  eq i count -> done row
+row:
+  mul base i 1476
+  add pos base 3
+  bytes.load v past pos ?
+  eq v family -> matches_family advance
+matches_family:
+  eq kind 0 -> check_doc exact
+exact:
+  add pos base 4
+  bytes.load op past pos ?
+  eq op kind -> check_doc advance
+check_doc:
+  eq n 0 -> match compare
+compare:
+  add pos base 258
+  call byte_equal past[pos,40] doc same ?
+  eq same 1 -> matches_doc no_doc
+no_doc:
+  drop same
+  jump advance
+matches_doc:
+  drop same
+match:
+  eq a count -> initial remember
+initial:
+  set a i
+remember:
+  set b i
+advance:
+  add i i 1
+  jump next
+done:
+  set first a
+  set last b
+  return ok
+end

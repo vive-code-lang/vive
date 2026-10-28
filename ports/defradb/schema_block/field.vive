@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../genesis_block/linear.vive
+
+# Canonical DAG-CBOR field-definition tokens.
+private table field_octet u8
+  # {"fieldDefinition": ...}
+  0xa1 0x6f 0x66 0x69 0x65 0x6c 0x64 0x44 0x65 0x66 0x69 0x6e 0x69 0x74 0x69 0x6f 0x6e
+  # "crdt", "name"
+  0x64 0x63 0x72 0x64 0x74
+  0x64 0x6e 0x61 0x6d 0x65
+  # "immutable": true
+  0x69 0x69 0x6d 0x6d 0x75 0x74 0x61 0x62 0x6c 0x65 0xf5
+  # "scalarKind"
+  0x6a 0x73 0x63 0x61 0x6c 0x61 0x72 0x4b 0x69 0x6e 0x64
+  # "relativeID", "collectionID"
+  0x6a 0x72 0x65 0x6c 0x61 0x74 0x69 0x76 0x65 0x49 0x44
+  0x6c 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x49 0x44
+end
+
+private proc field_token in output:mutbytes at:word first:word stop:word next?:word ok = next err =
+  locals pos:word i:word value:word
+  set pos at
+  set i first
+copy:
+  lt i stop else finish
+  set value i
+  call field_octet value ?
+  bytes.store output pos value ?
+  add i i 1
+  add pos pos 1
+  jump copy
+finish:
+  set next pos
+  return ok
+end
+
+# Field kind chooses zero or one extra property. Governance gates immutable in every kind.
+proc field_prefix in name:bytes crdt:word priority:word governed:word immutable:word previous:bytes has_kind:word output:mutbytes next?:word ok = next err =
+  locals head_size:word entries:word committed:word fields:word at:word delta:word variant:word map:word crdt_at:word after_crdt:word name_at:word after_name:word after_priority:word
+  le crdt 255 ?
+  le governed 1 ?
+  le immutable 1 ?
+  and committed governed immutable
+  add fields 3 has_kind
+  add fields fields committed
+  bytes.len head_size previous
+  eq head_size 0 -> genesis update
+genesis:
+  set entries 1
+  jump begin
+update:
+  set entries 2
+begin:
+  call cbor_head_at output 0 5 entries at ?
+  call cbor_delta_key_at output at delta ?
+  call field_token output delta 0 17 variant ?
+  call cbor_head_at output variant 5 fields map ?
+  call field_token output map 17 22 crdt_at ?
+  call cbor_head_at output crdt_at 0 crdt after_crdt ?
+  call field_token output after_crdt 22 27 name_at ?
+  call cbor_text_at output name_at name after_name ?
+  call cbor_priority_at output after_name priority after_priority ?
+  eq committed 1 -> commitment ordinary
+commitment:
+  call field_token output after_priority 27 38 next ?
+  return ok
+ordinary:
+  set next after_priority
+  return ok
+end
+
+proc field_scalar_at in output:mutbytes at:word scalar:word next?:word ok = next err =
+  locals value:word
+  call field_token output at 38 49 value ?
+  call cbor_head_at output value 0 scalar next ?
+  return ok
+end
+
+proc field_relative_at in output:mutbytes at:word relative:word next?:word ok = next err =
+  locals value:word
+  call field_token output at 49 60 value ?
+  call cbor_int_at output value relative next ?
+  return ok
+end
+
+proc field_collection_at in output:mutbytes at:word collection_id:bytes next?:word ok = next err =
+  locals value:word
+  call field_token output at 60 73 value ?
+  call cbor_text_at output value collection_id next ?
+  return ok
+end
+
+proc finish_field in output:mutbytes after_delta:word previous:bytes work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals head_size:word size:word text_len:word
+  bytes.len head_size previous
+  eq head_size 0 -> no_head with_head
+no_head:
+  set size after_delta
+  jump identify
+with_head:
+  call previous_head_at output after_delta previous work size ?
+identify:
+  call document_block_cid output[0,size] work identity[0,36] ?
+  call cid_text identity[0,36] identity[36,59] text_len ?
+  set written size
+  return ok
+end

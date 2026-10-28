@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Single-letter control escapes, indexed from 'b' through 't'.
+private table json_control_escape u8
+  8 0 0 0 12 0 0 0 0 0 0 0 10 0 0 0 13 0 9
+end
+
+private proc json_hex4 in src:bytes at:word unit?:word ok = unit err =
+  locals end:word pos:word ch:word digit:word value:word
+  add end at 4
+  set pos at
+  set value 0
+next:
+  bytes.load ch src pos ?
+  sub digit ch 48
+  lt digit 10 -> append letter
+letter:
+  or ch ch 32
+  sub digit ch 97
+  lt digit 6 ?
+  add digit digit 10
+append:
+  shl value value 4
+  or value value digit
+  add pos pos 1
+  lt pos end -> next done
+done:
+  set unit value
+  return ok
+end
+
+# Decode one UTF-16 escape, including a required low surrogate after a high one.
+private proc json_unicode in src:bytes at:word next?:word scalar?:word ok = next scalar err =
+  locals first:word second:word pos:word marker:word high:word low:word
+  call json_hex4 src at first ?
+  add pos at 4
+  sub high first 0xd800
+  lt high 0x400 -> pair single
+single:
+  sub low first 0xdc00
+  le 0x400 low ?
+  set scalar first
+  jump done
+pair:
+  bytes.read marker src pos u16be ?
+  eq marker 0x5c75 ?
+  add pos pos 2
+  call json_hex4 src pos second ?
+  sub low second 0xdc00
+  lt low 0x400 ?
+  shl high high 10
+  add high high low
+  add scalar high 0x10000
+  add pos pos 4
+done:
+  set next pos
+  return ok
+end
+
+private proc json_utf8_write in dst:mutbytes at:word point:word next?:word ok = next err =
+  locals prefix:word width:word end:word pos:word tail:word bits:word
+  lt point 128 -> ascii wider
+ascii:
+  bytes.store dst at point ?
+  add next at 1
+  return ok
+wider:
+  lt point 0x800 -> two wider_again
+two:
+  set prefix 0xc0
+  set width 2
+  jump tails
+wider_again:
+  lt point 0x10000 -> three four
+three:
+  set prefix 0xe0
+  set width 3
+  jump tails
+four:
+  set prefix 0xf0
+  set width 4
+tails:
+  add end at width
+  set pos end
+  set bits point
+tail:
+  sub pos pos 1
+  eq pos at -> lead continuation
+continuation:
+  and tail bits 63
+  or tail tail 128
+  bytes.store dst pos tail ?
+  shr bits bits 6
+  jump tail
+lead:
+  or bits bits prefix
+  bytes.store dst at bits ?
+  set next end
+  return ok
+end
+
+# The enclosing document has already checked the raw input's UTF-8.
+proc json_string in src:bytes start:word dst:mutbytes next?:word width?:word ok = next width err =
+  locals at:word out:word ch:word index:word end:word point:word after:word
+  bytes.load ch src start ?
+  eq ch 34 ?
+  add at start 1
+  set out 0
+read:
+  bytes.load ch src at ?
+  add at at 1
+  eq ch 34 -> done plain
+plain:
+  le 32 ch ?
+  eq ch 92 -> escape write
+escape:
+  bytes.load ch src at ?
+  add at at 1
+  eq ch 34 -> write slash
+slash:
+  eq ch 47 -> write backslash
+backslash:
+  eq ch 92 -> write unicode
+unicode:
+  eq ch 117 -> code control
+control:
+  sub index ch 98
+  call json_control_escape index ?
+  lt 0 index ?
+  set ch index
+write:
+  bytes.store dst out ch ?
+  add out out 1
+  jump read
+code:
+  call json_unicode src at end point ?
+  call json_utf8_write dst out point after ?
+  set at end
+  set out after
+  drop end
+  drop point
+  drop after
+  jump read
+done:
+  set next at
+  set width out
+  return ok
+end

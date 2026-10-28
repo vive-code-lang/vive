@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../bootstrap_typed_fields/utf8.vive
+
+private table control_escape u8
+  0 0 0 0 0 0 0 0 98 116 110 0 102 114 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+end
+
+private table hex_digit u8
+  48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+end
+
+# Go's JSON encoder uses lowercase hex for controls, HTML and line separators.
+private proc escaped_code in value:word out:mutbytes at:word next?:word ok = next err =
+  locals pos:word digits:word digit:word n:word
+  bytes.write out at u16be 0x5c75 ?
+  add pos at 6
+  set n value
+  set digits 4
+again:
+  and digit n 15
+  call hex_digit digit ?
+  sub pos pos 1
+  bytes.store out pos digit ?
+  shr n n 4
+  sub digits digits 1
+  lt 0 digits -> again done
+done:
+  add next at 6
+  return ok
+end
+
+proc json_string in text:bytes out:mutbytes at:word next?:word ok = next err =
+  locals n:word i:word pos:word ch:word short:word after:word two:word scalar:word
+  call valid_utf8 text ?
+  bytes.len n text
+  bytes.store out at 34 ?
+  add pos at 1
+  set i 0
+again:
+  lt i n else finish
+  bytes.load ch text i ?
+  add i i 1
+  lt ch 32 -> control quote
+control:
+  set short ch
+  call control_escape short ?
+  eq short 0 -> hex pair
+quote:
+  eq ch 34 -> slash backslash
+backslash:
+  eq ch 92 -> slash html
+slash:
+  set short ch
+pair:
+  or short short 0x5c00
+  bytes.write out pos u16be short ?
+  add pos pos 2
+  jump again
+html:
+  eq ch 38 -> hex less
+less:
+  eq ch 60 -> hex greater
+greater:
+  eq ch 62 -> hex separator
+hex:
+  call escaped_code ch out pos after ?
+  set pos after
+  drop after
+  jump again
+separator:
+  eq ch 0xe2 -> unicode copy
+unicode:
+  # UTF-8 was validated, so an E2 lead byte has two following bytes.
+  bytes.read two text i u16be ?
+  eq two 0x80a8 -> line paragraph
+paragraph:
+  eq two 0x80a9 -> line copy
+line:
+  and scalar two 1
+  add scalar scalar 0x2028
+  call escaped_code scalar out pos after ?
+  set pos after
+  drop after
+  add i i 2
+  jump again
+copy:
+  bytes.store out pos ch ?
+  add pos pos 1
+  jump again
+finish:
+  bytes.store out pos 34 ?
+  add next pos 1
+  return ok
+end
+
+# The CBOR argument of a negative integer is -(value + 1). Its magnitude
+# fits an unsigned word even for the signed minimum.
+proc json_integer in major:word argument:word out:mutbytes at:word next?:word ok = next err =
+  locals magnitude:word start:word pos:word quotient:word digit:word left:word right:word a:word b:word
+  le argument 0x7fffffffffffffff ?
+  eq major 0 -> positive negative
+negative:
+  eq major 1 ?
+  bytes.store out at 45 ?
+  add start at 1
+  add magnitude argument 1
+  jump begin
+positive:
+  set start at
+  set magnitude argument
+begin:
+  set pos start
+digit_loop:
+  divmod quotient digit magnitude 10 ?
+  add digit digit 48
+  bytes.store out pos digit ?
+  add pos pos 1
+  set magnitude quotient
+  lt 0 magnitude -> digit_loop reverse
+reverse:
+  set left start
+  sub right pos 1
+swap:
+  lt left right else done
+  bytes.load a out left ?
+  bytes.load b out right ?
+  bytes.store out left b ?
+  bytes.store out right a ?
+  add left left 1
+  sub right right 1
+  jump swap
+done:
+  set next pos
+  return ok
+end

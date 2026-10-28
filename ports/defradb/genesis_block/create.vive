@@ -21,10 +21,16 @@ hash:
   return ok
 end
 
-# Construct one or two unsigned field blocks and their active genesis parent.
+# Construct zero, one or two unsigned field blocks and their active genesis parent.
 # Scratch bytes 136..208 retain both child CID frames for the caller.
 proc document_genesis in version:bytes count:word name_a:bytes kind_a:word number_a:word text_a:bytes name_b:bytes kind_b:word number_b:word text_b:bytes data:mutbytes field_a:mutbytes field_b:mutbytes parent:mutbytes work:mutbytes identity:mutbytes a_size?:word b_size?:word parent_size?:word ok = a_size b_size parent_size err =
   locals a:word b:word size:word
+  eq count 0 -> empty fields
+empty:
+  set a 0
+  set b 0
+  jump parent_block
+fields:
   eq count 1 -> begin require_two
 require_two:
   eq count 2 ?
