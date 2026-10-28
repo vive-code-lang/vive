@@ -50,28 +50,43 @@ around that refusal. Continue ordinary operation-boundary development.
 Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)
-is reviewed with Core and committed at `a6d58fe4`. Thirteen [source neighbors](tests/operations/source/README.md)
-are frozen at `974e10d0` and pass with actual Core tools `1fc8bfde`. They preserve exact view
-dependencies, completion roles, pending custody and receipt consumption. The [record](../docs/spec/results/surface-operation-source.json) retains all
-26 checker invocations. The internal `operation_calls` projection now preserves
-exact slot identity and complete exit roles for all eleven queried public calls;
-seven focused groups and all 353 Surface groups pass. It is not connected to
-source syntax or emission yet. Next freeze a small Ready-consuming internal
-procedure and scripted Core driver, then add typed-unit emission and pending
-trap rejection under a paired contract. Split completion returns remain next.
-The [typed-unit receiver](tests/operations/retire/README.md) now has proposed
-Surface inputs and independent hand-Core controls. Preflight passes 20 Reference
-and 80 native observations plus two private-boundary rejections, with Core tools
-`15193fa1`. Frozen `47fc0239` repeats the same checks; [the retained record](../docs/spec/results/surface-retire-control.json)
-is a hand-Core control, not Surface execution. Jeff has supplied an independent
-scalar73/allocation-denial receiver for a later generated-source replay. The real terminal always
-succeeds; the refusal provider is explicitly controlled. This
-proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
-unchanged. Keep working after publication; the source and whole-agent gates
-remain open. Latest verified local publication is joined `d620f34a` (source boundary checks);
-`1fc8bfde` preserves the finite-family constraint rejection;
-`a05a77f3` retains the refusal. The upstream proof-import carry
-`2a808f62` is merged by fast-forward with both one-line import edits reviewed.
+retains thirteen frozen Core source pairs and the complete eleven-call projection.
+The [private typed-unit connector](tests/operations/retire/README.md) is frozen at
+`4d36c1e8` in paired D50/C49: one exact retained view, one incoming duty and a
+both-exit consuming terminal, without a synthetic finalizer. Its committed-source
+replay passes 30 Reference/120 native observations, seven source refusals and
+four generated Core/host-boundary refusals. Harmless checked locals preserve the
+pending duty; real post-consumption range failures remain guarded.
+
+The original `47fc0239` hand-Core record stays unchanged. The independent
+Core-team receiver is preserved at `b0c665ed`; its unchanged scalar-73, allocator
+and sentinel observer additionally passes six Reference/24 native observations
+and four boundary refusals with the frozen generated client and explicit Result
+adapter. [Record `9cbf266e`](../docs/spec/results/surface-private-duty.json)
+validates every retained command and observation against literal expectations.
+Core conformance at the same frozen revision passes 97 source fixtures, 23
+numeric oracle inputs, eight native storage programs and four Rust-host inputs.
+These are scoped checks, not an async adapter, token win or native correctness proof.
+
+Core independently reproduced the submitted prepublication snapshot and supplied
+a one-literal `n + 0` holdout to isolate the later `n + 1` trap. Preserve that
+source and its peer-reported evidence separately. New Core compiler carries from
+`c74298cd` and `2adc4ec6` are merged normally and their affected receiver replay
+passes at coherent source/tools `4a656d24`: the same 30/120 generated and 6/24
+independent observations, including all source/boundary refusals. The
+[separate record](../docs/spec/results/surface-private-duty-reconciled.json)
+losslessly reconstructs those fresh receipts while preserving the original run.
+
+After publication, continue the split-completion source corpus: returned backing
+and a live late-ack duty remain distinct. Incoming scalar validation cannot
+abandon duties either; the research note records complete refusal alternatives.
+The source and whole-agent minimum gates remain open. No paid authoring request
+is active; the stopped provider refusal remains stopped. A separate optional
+read-only Opus 5.5 max review found no confirmed soundness defect. Its two
+conditional concerns were checked against the omitted frontend: pending-phase
+out-of-domain literals reject with `S_CONSTANT`, and a tail loop without a final
+return rejects with `S_RETURN`. Regression groups at `536de38f` preserve these
+preconditions. This review is not a successful authoring experiment.
 
 Historical resource checkpoint `21bb5ba2` completed D46/C45 and its reader checks.
 The corrected peer D46 receiver was source-inspected: only PUBLIC.md changed;

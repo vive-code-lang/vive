@@ -610,3 +610,14 @@ source neighbors for one anchored transition and a bounded linear result before
 new admission or lowering. General async cleanup, OS adapters and public host
 transport remain outside this proposal; D47/C46 and current synchronous behavior
 are unchanged.
+
+The next bounded step now has a [private typed-unit connector](tests/operations/retire/README.md):
+one retained view, one incoming duty, and a terminal that consumes it on both
+ordinary exits. Frozen source/native controls and the independent Core-team
+receiver distinguish ordinary refusal, a post-consumption domain trap and real
+allocation denial before minting. No implicit pending finalizer is inferred.
+After paired-contract review, extend the independent source corpus toward split
+completion returns: returning backing while retaining a late-ack duty must not
+collapse into one synchronous owner. Freeze that next boundary before emission.
+Keep the minimum source and whole-agent token gates open; this connector is a
+correctness step, not an efficiency result or a general async implementation.

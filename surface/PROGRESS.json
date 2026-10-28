@@ -293,8 +293,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-duty-qualified-reconciliation",
-    "summary": "Frozen4d36c1e8 source/tools pass30 Reference/120 native plus generated boundary/source refusals, and the independent6/24 peer receiver. Core fixture conformance passes97 source fixtures/23 numeric oracles/8 native storage programs/4 Rust-host inputs. Reconcile the new Core compiler carry before publication; independent review and later zero-step holdout remain distinct.",
+    "status": "private-duty-qualified-publication",
+    "summary": "D50/C49 implementation4d36c1e8 and independent receiver passed; fresh coherent source/tools4a656d24 repeat30 Reference/120 native and6/24 peer observations. Opus max review conditional assumptions are pinned by source rejections; broader split outcomes remain next.",
     "paths": [
       "surface/compiler",
       "surface/tools/context.py",
@@ -304,9 +304,9 @@
       "docs/spec"
     ],
     "next": [
-      "Build/verify Core tools at the frozen implementation revision and replay both generated receivers",
-      "Retain exact source/tool reports, publish D50 and obtain independent Core review",
-      "Continue split completion-result source corpus; preserve backing versus late-ack duties and incoming scalar guard obligations"
+      "Publish the small D50 commits after preserving incoming library changes; hand shared edition files back to Core",
+      "Retain and replay the independent one-literal zero-step holdout without replacing the frozen baseline",
+      "Freeze split completion-result source controls, preserving backing, late-ack and input-guard obligations"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1527,7 +1527,7 @@
       "native_observations": 80,
       "privacy_rejections": 2,
       "qualification": "Frozen47fc0239 passes20 Reference/80 native and two privacy refusals with tools15193fa1",
-      "next": "Retain one-literal zero holdout, integrate latest Core carry and extend the split-result source corpus",
+      "next": "Publish the qualified connector, retain the zero-step holdout, and extend split-result source controls",
       "report": "docs/spec/results/surface-retire-control.json",
       "historical_status": "preimplementation candidate and hand-Core control; Surface not admitted",
       "generated_local": {
@@ -1558,7 +1558,30 @@
         "native_observations": 120,
         "source_refusals": 7,
         "generated_boundary_refusals": 4
+      },
+      "generated_reconciled": {
+        "source_and_tools": "4a656d246bb76afabdf127400476cb05aeb13325",
+        "report": "docs/spec/results/surface-private-duty-reconciled.json",
+        "reference_observations": 30,
+        "native_observations": 120,
+        "peer_reference_observations": 6,
+        "peer_native_observations": 24,
+        "source_refusals": 7,
+        "generated_boundary_refusals": 4,
+        "peer_boundary_refusals": 4,
+        "compiler_source_unchanged_from": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7"
       }
-    }
+    },
+    "review_followup": {
+      "reviewer": "Claude Opus 5.5 max, read-only source review",
+      "result": "No confirmed soundness defect in supplied scope; two conditional assumptions verified locally",
+      "regression_commit": "536de38f",
+      "checks": [
+        "S_CONSTANT rejects out-of-domain literals before duty consumption; boundary values admit",
+        "S_RETURN rejects a tail loop without a final return"
+      ],
+      "authoring_cohort": false
+    },
+    "latest_unit_groups": 372
   }
 }

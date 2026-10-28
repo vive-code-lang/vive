@@ -1,6 +1,6 @@
 # Operation source boundary: retain the obligations, infer the plumbing
 
-Proposed S5 boundary · source/query review at `bcb62cb0`, unchanged in D47 · no Surface implementation.
+Broader S5 proposal · source/query review at `bcb62cb0`, unchanged in D47. The later [S-OWNER-007](../../surface/spec/SPEC.md#s-owner-007) implements only one private incoming view/duty and consuming terminal; split outcomes and operation adapters remain pending.
 
 The next connector needs more than a shorter spelling for cancellation. It must
 represent a value that cannot be discarded, a dependency on one exact live view,
@@ -59,8 +59,8 @@ same type. The dependency must survive moves, helper calls and branch joins.
 Reject substitution by two same-typed descriptors, including two empty slices
 from one allocation. Copying a numeric handle cannot reconstruct this fact.
 
-**Separate obligations from finalizable owners.** Today's Surface resource
-declaration selects a synchronous terminal that consumes its owner on both
+**Separate obligations from finalizable owners.** The synchronous Surface owner
+profile selects a terminal that consumes its owner on both
 ordinary exits. Pending work has no such terminal. It must be returned, advanced
 by a valid event or transferred under an explicit policy. Reject a potential
 trap that would abandon it. Do not insert a cancel request and assume cleanup
@@ -124,8 +124,10 @@ win follows from this design proposal.
 The Core reviewer checked all eleven rows against the public D47 interface.
 The local query used tools `1431e7cc`; the reviewer separately reported matching
 public and lexical queries across D46/D47. These are source/interface checks,
-not another execution of the event histories. Paired D47/C46 remains unchanged:
-this proposal introduces no admitted syntax, ABI, cleanup policy or connector.
+not another execution of the event histories. That original review left paired
+D47/C46 unchanged. The later D50/C49 private-terminal subset has its own frozen
+[qualification](../../surface/tests/operations/retire/README.md); it does not
+implement the broader split-result, cleanup or event-adapter proposal.
 
 The first [source neighbors](../../surface/tests/operations/source/README.md) exercise
 thirteen actual Core positive/misuse pairs before Surface admission changes.

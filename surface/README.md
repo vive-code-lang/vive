@@ -8,6 +8,11 @@ This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HT
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
+The experimental [private typed-unit connector](tests/operations/retire/README.md)
+also accepts one incoming view-dependent duty and a checked consuming terminal.
+It rejects paths that abandon that duty, then emits a private Core procedure.
+This adds neither a host owning ABI nor general asynchronous cleanup.
+
 ## Start here
 
 ```sh
