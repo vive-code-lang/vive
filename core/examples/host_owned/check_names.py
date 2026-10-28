@@ -39,3 +39,14 @@ with tempfile.TemporaryDirectory() as temp:
             raise AssertionError(key)
     if expected:
         raise AssertionError(f'missing methods: {list(expected)}')
+
+    source = here/'owners.vive'
+    word = ctypes.c_uint64
+    refused = Path(temp)/'refused'
+    for symbol in ['vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue']:
+        metadata.write_text(f'HostValue {source} ::std::primitive::u64 '
+                            f'{ctypes.sizeof(word)} {ctypes.alignment(word)} {symbol}\n')
+        run = subprocess.run([compiler, source, here/'owners.api', metadata, refused],
+                             capture_output=True, text=True)
+        if run.returncode != 1 or symbol not in run.stderr or refused.exists():
+            raise AssertionError((symbol, run.returncode, run.stderr))

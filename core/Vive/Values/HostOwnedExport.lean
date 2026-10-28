@@ -146,6 +146,7 @@ structure ABIArg where
 
 private def symbol (stem : String) := "vive_host_" ++ stem
 private def typedSymbol (stem : String) := "vive_typed_" ++ stem
+private def dropStem (owner : Owner) := "drop_" ++ owner.name
 
 private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : Slot) (i : Nat) : Result ABIArg := do
   let (kind, apiType) ← if s.ty == .word then pure ("word", "u64") else
@@ -277,7 +278,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   let layout ← Layout.make p types
   let header ← layout.emit p
   let nativeOwners := owners.filter (!·.isHost)
-  let reserved := "own_drop" :: nativeOwners.map fun o => "drop_" ++ o.name
+  let reserved := "own_drop" :: nativeOwners.map dropStem
   let names := methods.map fun m => m.owner ++ "_" ++ m.name
   let plans ← (roots.zip names).mapM fun (root, name) => do
     let args ← root.decl.args.zipIdx.mapM fun (s,i) => planArg layout owners root s i
@@ -286,13 +287,17 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     let stem := if names.count name > 1 || reserved.contains name then
       s!"{root.method.owner.length}_{name}" else name
     return (root, args, stem)
+  for (_, host) in layout.hosts do
+    if nativeOwners.any (fun o => symbol (dropStem o) == host.dropSymbol) ||
+        plans.any (fun (_, _, stem) => symbol stem == host.dropSymbol || typedSymbol stem == host.dropSymbol) then
+      throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
   let units ← plans.mapM fun (root,args,stem) => do
     let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem)
     return (stem ++ ".c", code)
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>
-    "void vive_host_drop_" ++ owner.name ++ "(void *p) {\n  " ++ layout.ctype owner.ty ++
+    "void " ++ symbol (dropStem owner) ++ "(void *p) {\n  " ++ layout.ctype owner.ty ++
     " value; memcpy(&value, p, sizeof value);\n  " ++ layout.drop owner.ty "value" ++ "\n}"
   let geometry := nativeOwners.map fun owner =>
     "  printf(\"" ++ owner.name ++ " %zu %zu\\n\", sizeof(" ++ layout.ctype owner.ty ++ "), _Alignof(" ++ layout.ctype owner.ty ++ "));"
