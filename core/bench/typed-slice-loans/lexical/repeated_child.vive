@@ -1,0 +1,6 @@
+import halves.vive
+
+proc repeated<T> in left:mutslice<T> right:mutslice<T> li:word ri:word first:T second:T reverse:word outcome:word ok = err =
+  call apply_siblings<T> left left li ri first second reverse outcome ?
+  return ok
+end

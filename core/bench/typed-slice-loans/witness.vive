@@ -1,0 +1,142 @@
+import owned_halves.vive
+
+resource Duty tag:word payload:owner
+
+private proc make_duty in tag:word d?:Duty ok = d err =
+  locals id:word tail:word payload:owner
+  xor tail tag 90
+  owner.from payload tag tail ?
+  set id tag
+  pack d id payload
+  return ok
+end
+
+private proc observe in d:Duty index:word ordinal:word result:word ok index ordinal result err index ordinal result
+  locals tag:word payload:owner stored:word tail:word expected:word
+  unpack d tag payload
+  owner.load stored payload 0 else invalid
+  owner.load tail payload 1 else invalid
+  xor expected tag 90
+  eq expected tail else invalid
+  eq stored tag else invalid
+  select.eq result index ordinal stored result
+  drop payload
+  return ok
+invalid:
+  drop payload
+  return err
+end
+
+private proc release_duty in d:Duty ok - err -
+  locals tag:word payload:owner
+  unpack d tag payload
+  drop payload
+  return ok
+end
+
+private proc release_all in root:Vector<Duty> ok - err -
+  locals item:Duty
+next:
+  buffer.take root item else empty
+  call release_duty item -> next next
+empty:
+  buffer.release_empty root -> done next
+done:
+  return ok
+end
+
+private proc build_four in root?:Vector<Duty> ok root err -
+  locals item:Duty i:word tag:word
+  buffer.init root 4 ?
+  set i 0
+fill:
+  eq i 4 -> done add_item
+add_item:
+  add i i 1
+  mul tag i 11
+  call make_duty tag item else clean
+  buffer.put root item -> fill unplaced
+done:
+  return ok
+unplaced:
+  call release_duty item -> clean clean
+clean:
+  call release_all root -> failed failed
+failed:
+  return err
+end
+
+private proc observe_backing in root:Vector<Duty> end:word ordinal:word result:word ok end ordinal result err end ordinal result
+  locals item:Duty
+take:
+  buffer.take root item else empty
+  sub end end 1
+  call observe item end ordinal result -> take clean
+empty:
+  buffer.release_empty root -> done take
+done:
+  return ok
+clean:
+  call release_all root -> failed failed
+failed:
+  return err
+end
+
+# Ordinals 0..3 expose final backing order, 4..5 the two displaced or
+# unconsumed replacements, and 6 the operation outcome.
+proc witness in mid:word li:word ri:word selector:word out?:word ok = out err =
+  locals root:Vector<Duty> first:Duty second:Duty tag:word result:word status:word slot:word ordinal:word reverse:word
+  and ordinal selector 7
+  shr reverse selector 3
+  call build_four root ?
+  set tag 101
+  call make_duty tag first else clean
+  set tag 202
+  call make_duty tag second else clean_first
+  call edit_owned_halves<Duty> root mid li ri first second reverse status else clean_both
+  set result 0
+  select.eq result ordinal 6 status result
+  set slot 4
+  call observe first slot ordinal result else clean_second
+  set slot 5
+  call observe second slot ordinal result else clean
+  set slot 4
+  call observe_backing root slot ordinal result else failed
+  set out result
+  return ok
+clean_both:
+  call release_duty first -> clean_second clean_second
+clean_second:
+  call release_duty second -> clean clean
+clean_first:
+  call release_duty first -> clean clean
+clean:
+  call release_all root -> failed failed
+failed:
+  return err
+end
+
+# Same-shaped owning halves can legally be joined to the other backing.
+proc mixed_witness in ordinal:word out?:word ok = out err =
+  locals a:Vector<Duty> b:Vector<Duty> cut:word end:word result:word
+  call build_four a ?
+  set cut 2
+  call vector_split_off<Duty> a cut b else clean_a
+  set cut 1
+  call mix_owned_halves<Duty> a b cut else clean_both
+  set result 0
+  set end 2
+  call observe_backing a end ordinal result else clean_b
+  set end 4
+  call observe_backing b end ordinal result else failed
+  set out result
+  return ok
+clean_both:
+  call release_all a -> clean_b clean_b
+clean_b:
+  call release_all b -> failed failed
+clean_a:
+  call release_all a -> failed failed
+failed:
+  return err
+end

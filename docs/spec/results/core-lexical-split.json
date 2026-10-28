@@ -1,0 +1,158 @@
+{
+  "profile": "storage",
+  "status": "passed",
+  "compiler_source": "fb46ea13723379e87538fdb720a370b69d2398ef",
+  "compiler_tree": "fe8d90cf835a78793da9bd577f94611d259b6794",
+  "source_revisions": {
+    "checked_child_lowering": "9532f7ae0d7f0db791feded248d5e2e701db173c",
+    "authored_client": "26cd026594e94e0c96073285810e05d8efa75f91",
+    "reference_machine_study": "ed1239c6fe6c59d8c649768b1ab3c0c8187d4279"
+  },
+  "issuer": {
+    "default_targets": 499,
+    "extra_nativeOwn_and_declarations_targets": 202,
+    "audited_public_theorems": 7042
+  },
+  "public_example": {
+    "source": "core/spec/examples/storage-lexical-split.vive",
+    "observed_result": 1,
+    "meaning": "The first exchange commits, the second refuses, the displaced first value and original second replacement remain with the caller."
+  },
+  "authored_roles": {
+    "procedure": "forward_siblings",
+    "leading": [
+      {
+        "kind": "mutslice",
+        "element": {
+          "name": "T",
+          "kind": "parameter"
+        }
+      },
+      {
+        "kind": "mutslice",
+        "element": {
+          "name": "T",
+          "kind": "parameter"
+        }
+      }
+    ],
+    "retained_on_both_exits": true,
+    "generated_links_in_source_projection": false
+  },
+  "refusal_diagnostics": {
+    "repeated_child": "cannot lend the same exclusive child",
+    "wrong_root": "duplicate slot in call",
+    "parked_fault": "has no implicit disposer",
+    "escaping": "exclusive children must be leading borrowed parameters",
+    "scope-external": "is private to its module",
+    "scope-guessed": "unknown procedure"
+  },
+  "native_and_reference": {
+    "direct-gcc": {
+      "controls": 2450,
+      "native_custody_rows": 2562,
+      "reference": 49,
+      "crossed_owner_reference": 4,
+      "generated_c_bytes": 8586,
+      "linked_text_bytes": 1606,
+      "common_driver_elf_bytes": 16224
+    },
+    "direct-clang": {
+      "controls": 2450,
+      "native_custody_rows": 2562,
+      "reference": 49,
+      "crossed_owner_reference": 4,
+      "generated_c_bytes": 8586,
+      "linked_text_bytes": 1683,
+      "common_driver_elf_bytes": 16240
+    },
+    "forward-gcc": {
+      "controls": 2450,
+      "native_custody_rows": 2562,
+      "reference": 49,
+      "crossed_owner_reference": 4,
+      "generated_c_bytes": 9330,
+      "linked_text_bytes": 1606,
+      "common_driver_elf_bytes": 16224
+    },
+    "forward-clang": {
+      "controls": 2450,
+      "native_custody_rows": 2562,
+      "reference": 49,
+      "crossed_owner_reference": 4,
+      "generated_c_bytes": 9330,
+      "linked_text_bytes": 1683,
+      "common_driver_elf_bytes": 16240
+    }
+  },
+  "controls_per_native_arm": {
+    "normal_rust": 2450,
+    "setup_refusal": 98,
+    "eighth_allocation_absent": 14,
+    "mandatory_payload_identities": 6
+  },
+  "word_value_parameters": {
+    "direct": {
+      "reference": 24,
+      "native": {
+        "gcc-13": 24,
+        "clang-18": 24
+      }
+    },
+    "forward": {
+      "reference": 24,
+      "native": {
+        "gcc-13": 24,
+        "clang-18": 24
+      }
+    },
+    "reverse": {
+      "reference": 24,
+      "native": {
+        "gcc-13": 24,
+        "clang-18": 24
+      }
+    },
+    "alias": {
+      "reference": 12,
+      "native": {
+        "gcc-13": 12,
+        "clang-18": 12
+      }
+    }
+  },
+  "common_driver_sizes": {
+    "gcc": {
+      "owner_index_text": 1583,
+      "scoped_text": 1606,
+      "common_driver_whole_elf": 16224,
+      "scoped_elf_with_longer_driver_basename": 16232
+    },
+    "clang": {
+      "owner_index_text": 1662,
+      "scoped_text": 1683,
+      "common_driver_whole_elf": 16240,
+      "scoped_elf_with_longer_driver_basename": 16248
+    }
+  },
+  "size_method": "One identical size_host.c driver and compiler options for the owner-index and scoped entries. Relinking the same scoped object with the longer driver basename reproduced the earlier eight-byte difference in the unstripped symbol table.",
+  "reference_machine": {
+    "exchange_body_instructions": 5,
+    "split_wrapper_instructions": 7,
+    "forwarder_instructions": 3,
+    "authored_direct_and_reversed_packages": 2,
+    "theorems": [
+      "TypedSplit.MachineWorker.refused",
+      "TypedSplit.MachineWorker.accepted",
+      "TypedSplit.SplitWrapper.refuses",
+      "TypedSplit.SplitWrapper.enters",
+      "TypedSplit.SplitWrapper.forwards"
+    ]
+  },
+  "scope": "The machine theorems apply to the checked instruction and frame shapes exercised by the receivers. Native results cover these programs, host compilers and concrete resource histories. Elapsed performance and asynchronous task capture are outside this cohort.",
+  "reproduce": [
+    "python3 scripts/specs.py --conformance --lake PATH_TO_LAKE",
+    "python3 core/bench/typed-slice-loans/check.py --client direct --out FRESH_DIR",
+    "python3 core/bench/typed-slice-loans/check.py --client forward --out FRESH_DIR"
+  ]
+}

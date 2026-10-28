@@ -1,0 +1,16 @@
+import ../../../std/owned_vector.vive
+import replace_child.vive
+
+proc change_other<T> in left:mutslice<T> right:mutslice<T> other:Vector<T> at:word item:T ok = err =
+  call vector_exchange<T> other at item ?
+  return ok
+end
+
+# The same complete owner cannot also stand in for an independent live root.
+proc alias_parked_owner<T> in root:Vector<T> mid:word at:word item:T ok = err =
+  split.call change_other<T> root mid root at item -> done refused
+done:
+  return ok
+refused:
+  return err
+end
