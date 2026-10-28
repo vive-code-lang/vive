@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "scope": "Actual direct control replays after D55/C54; lossless reconstruction, not a relabeled unrun report.",
+  "profiles": [
+    {
+      "base_report": "surface-settlement-runtime.json",
+      "replace_top_level": {
+        "source_revision": "6ea6e1eea710633154372c53ee34fcb91321ab82",
+        "core_tools_built_from": "6ea6e1eea710633154372c53ee34fcb91321ab82"
+      }
+    },
+    {
+      "base_report": "surface-settlement-generation.json",
+      "replace_top_level": {
+        "source_revision": "6ea6e1eea710633154372c53ee34fcb91321ab82",
+        "core_tools_built_from": "6ea6e1eea710633154372c53ee34fcb91321ab82"
+      }
+    }
+  ]
+}
