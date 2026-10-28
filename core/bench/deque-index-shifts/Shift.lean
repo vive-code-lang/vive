@@ -1,0 +1,96 @@
+import Vive.Values.Reference.Operations
+
+namespace Vive.Std.DequeShift
+open Vive.Values Vive.Values.Reference
+
+/-- Actual Reference moves pass the vacancy from the destination to the source. -/
+theorem move_hole (cells : Array (Option Value)) (source hole : UInt64) (item : Value)
+    (resident : cells[source.toNat]? = some (some item)) (vacancy : cells[hole.toNat]? = some none) :
+    runOp policy #[some (.indexed count cells)] mem (.smove 0 (.lit source) 0 (.lit hole)) =
+      .ok ⟨true, #[some (.indexed count ((cells.set! source.toNat none).set! hole.toNat (some item)))], mem⟩ := by
+  simp [runOp, readIndexed, liveAt, readArg, resident, vacancy, bind, Except.bind, pure, Except.pure]
+
+private theorem move_cell {cells : Array (Option α)} (resident : cells[src]? = some (some item))
+    (vacant : cells[dst]? = some none) (different : src ≠ dst) :
+    let moved := (cells.set! src none).set! dst (some item)
+    moved[src]? = some none ∧ moved[dst]? = some (some item) ∧
+      ∀ j, src ≠ j → dst ≠ j → moved[j]? = cells[j]? := by
+  obtain ⟨hs, _⟩ := Array.getElem?_eq_some_iff.mp resident
+  obtain ⟨hd, _⟩ := Array.getElem?_eq_some_iff.mp vacant
+  refine ⟨?_, ?_, ?_⟩
+  · simp [Array.set!_eq_setIfInBounds, Ne.symm different, hs]
+  · simp [Array.set!_eq_setIfInBounds, hd]
+  · intro j hs' hd'
+    simp [Array.set!_eq_setIfInBounds, hs', hd']
+
+/-- path 0 is the removed element's cell. Each remaining path entry is the next
+    live cell on the chosen side, in traversal order. -/
+def walk (policy : RunPolicy) (mem : Memory) (start : Slots) (path : Nat → UInt64) :
+    Nat → Result Effect
+  | 0 => .ok ⟨true, start, mem⟩
+  | k+1 => do
+    let prev ← walk policy mem start path k
+    if !prev.ok then return prev
+    runOp policy prev.slots prev.mem (.smove 0 (.lit (path (k+1))) 0 (.lit (path k)))
+
+/-- At every step there is one hole, the completed prefix contains the original
+    payloads, and all positions outside the visited prefix retain their values. -/
+theorem walk_prefix (initial : Array (Option Value)) (path : Nat → UInt64) (items : Nat → Value)
+    (unique : ∀ i j, i ≤ length → j ≤ length → (path i).toNat = (path j).toNat → i = j)
+    (vacant : initial[(path 0).toNat]? = some none)
+    (resident : ∀ i, i < length → initial[(path (i+1)).toNat]? = some (some (items i)))
+    (k : Nat) (within : k ≤ length) :
+    ∃ cells, walk policy mem #[some (.indexed count initial)] path k =
+        .ok ⟨true, #[some (.indexed count cells)], mem⟩ ∧
+      cells[(path k).toNat]? = some none ∧
+      (∀ i, i < k → cells[(path i).toNat]? = some (some (items i))) ∧
+      (∀ j, (∀ i, i ≤ k → (path i).toNat ≠ j) → cells[j]? = initial[j]?) := by
+  induction k with
+  | zero =>
+    exact ⟨initial, rfl, vacant, by omega, fun _ _ => rfl⟩
+  | succ k ih =>
+    obtain ⟨cells, ran, hole, written, outside⟩ := ih (by omega)
+    have distinct (i j : Nat) (hi : i ≤ length) (hj : j ≤ length) (ne : i ≠ j) :
+        (path i).toNat ≠ (path j).toNat := fun eq => ne (unique i j hi hj eq)
+    have fresh : cells[(path (k+1)).toNat]? = some (some (items k)) := by
+      rw [outside _ (fun i hi => distinct i (k+1) (by omega) within (by omega))]
+      exact resident k (by omega)
+    obtain ⟨next, filled, frame⟩ := move_cell fresh hole (distinct (k+1) k within (by omega) (by omega))
+    refine ⟨_, ?_, next, ?_, ?_⟩
+    · simp only [walk, ran, bind, Except.bind]
+      exact move_hole (policy := policy) cells (path (k+1)) (path k) (items k) fresh hole
+    · intro i hi
+      by_cases eq : i = k
+      · subst i; exact filled
+      · rw [frame _ (distinct (k+1) i within (by omega) (by omega))
+                    (distinct k i (by omega) (by omega) (by omega))]
+        exact written i (by omega)
+    · intro j unseen
+      rw [frame _ (unseen (k+1) (by omega)) (unseen k (by omega))]
+      exact outside j (fun i hi => unseen i (by omega))
+
+private def slot (cap head offset : Nat) : Nat :=
+  if head + offset < cap then head + offset else head + offset - cap
+
+private theorem slot_injective (hi : i < cap) (hj : j < cap)
+    (same : slot cap head i = slot cap head j) : i = j := by
+  unfold slot at same
+  repeat' split at same
+  all_goals omega
+
+/-- Both choices of path in remove visit distinct cells in a possibly wrapped ring. -/
+theorem remove_paths (room : len ≤ cap) (live : index < len) :
+    (∀ i j, i ≤ index → j ≤ index →
+      slot cap head (index-i) = slot cap head (index-j) → i = j) ∧
+    (∀ i j, i < len-index → j < len-index →
+      slot cap head (index+i) = slot cap head (index+j) → i = j) := by
+  constructor <;> intro i j hi hj same
+  · have eq := slot_injective (by omega) (by omega) same
+    omega
+  · have eq := slot_injective (by omega) (by omega) same
+    omega
+
+#print axioms move_hole
+#print axioms walk_prefix
+#print axioms remove_paths
+end Vive.Std.DequeShift
