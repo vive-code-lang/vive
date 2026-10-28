@@ -128,6 +128,7 @@ an exploit claim. [Required ring features](https://github.com/vertexclique/nucle
 | [Reactor](../../core/Vive/Reactor.lean), [DeviceGrants](../../core/Vive/DeviceGrants.lean) | Receipt ordering, finite identities, cancellation preserving device grants, target completion ending access | Preserve these distinctions in source contracts and validate a real adapter |
 | [Capture](../../core/Vive/Capture.lean), [TaskProtocol](../../core/Vive/TaskProtocol.lean) | Modeled capture escape and cleanup obligations distinct from task exit | Scoped source lowering, linear-result recovery and driver-held backing |
 | [Protocol obligations](../../core/design/protocol-obligations/README.md) | Current checker rejects duplicate-shape frame phases; opaque resource phase parameters preserve source distinctions | General Surface protocol exposure and dynamic operation correlation |
+| [Scripted owned read](../../core/bench/resource/owned-read/README.md) | Checked source keeps backing through acknowledgement-first and returns it on target-first while retaining the late-ack identity | Reviewed Surface profile, actual external grant and real device/OS adapter remain open |
 | [Deadlock](../../core/Vive/Deadlock.lean) | Stated finite, reliable, capacity-one straight-line network progress result | No general actor, arbitrary recursion or unresponsive-device liveness claim |
 
 These are different model/source/native profiles. Linking their documentation
@@ -141,8 +142,8 @@ SSH remains an intact application of the general resource model.
 | Milestone | Work | Required exit evidence |
 | --- | --- | --- |
 | S1: contract corpus | Version operation contracts; freeze test histories, observation policies and adapter assumptions before implementation | Independent success/refusal/pending outcomes, misuse neighbors and reachable positive schedules |
-| S2: current connectors | Finish the explicit collection-instance experiment first | Existing vector allocator oracle plus FIFO, source-identity and module holdouts; no async claim |
-| S5: first operation slice | One single-shot owned-buffer read driven by deterministic completion tapes, explicit pending custody and no scheduler | Surface → checked Core → Reference/native scripted adapter; custody/correlation mutations detected; no OS claim |
+| S2: current connectors | Explicit collection instances now have finite qualification; complete named-library composition next | Preserve vector allocator, FIFO and nominal/module holdouts; neither the token gate nor an async connector is established |
+| S5: first operation slice | Reuse the published Core scripted owned read; add a separately reviewed Surface contract with explicit pending custody | Surface → checked Core → Reference/native scripted adapter; custody/correlation mutations detected; no OS claim |
 | S5: real adapter | Connect the qualified contract to one backend, then scoped task/observation handling with one worker | Actual OS completion, timeout and refusal cases with native backing observers; model and host evidence remain distinct |
 | S5: expansion | Partial writes, multiple operation identities, callback drain, bounded channels/permits; later multishot and cross-shard transfer | Separate profile admission, native faults and stated progress assumptions |
 | S6: size and execution | Optional local/sharded executors, shared continuation/drop code and bounded specialization | Matched full deployments, startup/RSS, throughput/p99, allocation and compile-cost evidence |
@@ -157,13 +158,59 @@ automatic asynchronous cleanup under the current synchronous finalizer rule.
 
 The scripted adapter is a prerequisite, not final acceptance. Review how an
 exclusive backing grant crosses the actual source interface. `DeviceGrants`
-contains Lean model functions, not a source/native ABI; the current read-job
-example wraps trusted foreign operations without such a buffer grant. The
-connector therefore needs implementation, independent observations and an
-explicit correspondence argument. First histories cover normal completion,
+contains Lean model functions, not a source/native ABI. The earlier read-job
+example wraps trusted foreign operations without such a buffer grant. The newer
+scripted owned-read source below is a stronger Core prerequisite, while the
+Surface connector and external grant still need implementation, independent
+observations and an explicit correspondence argument. First histories cover normal completion,
 both target/ack orders, withdrawal before submission, stale/foreign/duplicate
 tags, generation exhaustion and missing completion at shutdown. Record access
 rights and remaining identity after every event, not just the final word.
+
+
+## Follow-up: the Core scripted prerequisite now exists
+
+A subsequent source inspection at Vive `0114c3b4` reviewed the owned-read work
+published after this Nuclei study. This follow-up does not change the original
+Nuclei pin or imply another Claude review or local execution. The checked
+[library](../../core/bench/resource/owned-read/protocol.vive) owns the buffer in
+its pending read state. Acknowledgement-first keeps it there; target-first
+returns the backing while a separate `LateAck` obligation keeps the request ID
+occupied. Exact descriptor anchors prevent substitution by an equal empty sibling.
+Generation exhaustion retires the identity instead of wrapping it.
+
+[Source-linked proofs](../../core/bench/resource/owned-read/Source.lean) cover the
+actual generation comparison and recycling instruction sequences. Five checked
+procedure interfaces agree with Reactor's receipt ordering. A separate Reactor
+proof retains identity and the modeled device grant as required. Interface
+agreement is not a simulation of the whole library, and none of these results
+proves C rendering, device quiescence or an OS adapter. The fixture carries kind
+and generation separately; a one-slot backend using Reactor's single-word tag
+reserves a kind bit and must cap generations at `2^63−1`.
+
+The [Core report](../../core/bench/resource/owned-read/README.md) describes frozen
+histories, eleven paired admission controls and five admitted policy mutants,
+with Reference/native observations. Those execution counts are Core-reported,
+not rerun by this research follow-up. Its separately reported native intermediate
+instrumentation needs its own diagnostic receipts; the inspected committed
+runner supplies final native allocation observations and intermediate Reference
+checkpoints.
+
+Keep three boundaries explicit. Submission refusal does not test withdrawal of
+already queued work. `stop_observing` returns pending custody synchronously;
+the shutdown tape later performs an explicitly marked drain, without proving
+bounded shutdown or eventual completion. The scripted target writes its own
+result: no external writer exercises a device grant. Raw event authenticity,
+submission races, target errors/EOF/short reads, budget exhaustion and a missing
+terminal completion remain adapter obligations.
+
+Surface's current instance bridge deliberately excludes this anchored,
+phase-indexed combination of operation, receipt, descriptor and split
+buffer/identity results. Add a reviewed profile and independent Surface histories;
+do not widen the synchronous finalizer rule to pretend it can settle pending
+I/O. S5 remains incomplete. The newly published scoped-task and linear-result
+fixtures are further review leads, not acceptance of their composition with
+this operation protocol.
 
 ## Independent tests before implementation
 
