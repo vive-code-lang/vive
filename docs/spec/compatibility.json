@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.48",
+  "edition": "0.1-draft.49",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 47,
+  "contract_revision": 48,
   "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call.",
+      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -22,6 +22,7 @@
       "surface": "surface/spec/SPEC.md#vc-001",
       "core": "core/spec/SPEC.md#vc-001",
       "finite_float_evidence": "docs/spec/results/core-float-families.json",
+      "word_product_evidence": "docs/spec/results/core-word-product.json",
       "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
@@ -833,6 +834,16 @@
       "check": "check",
       "diagnostic": "a fallible operation requires a failure edge",
       "contracts": ["VC-001", "VC-012"]
+    },
+    {
+      "id": "storage-word-product",
+      "path": "core/spec/examples/storage-word-product.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 1,
+      "contracts": ["VC-001"]
     },
     {
       "id": "storage-layout-family",
