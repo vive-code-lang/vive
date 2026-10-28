@@ -153,7 +153,7 @@
     "SO-011"
   ],
   "preserved_research": {
-    "original_brief": "prompt/1_Intro.txt",
+    "original_brief": "docs/project-brief.txt",
     "first_principles": "docs/vive/17-first-principles.md",
     "numeric_prototype_guide": "docs/vive/18-domain-frontend.md",
     "requirements": "docs/vive/data/requirements.json",
@@ -238,7 +238,7 @@
     "delivery_areas": 9,
     "status": "engineering assessment; scalar-0 now implemented, token/deployment gains unmeasured",
     "next": "Expand independent value/resource cases, then the admitted Rust-host ordering/traversal connector; run agent pilot only on implemented capabilities.",
-    "experiments": "surface/EXPERIMENTS.md",
+    "experiments": "docs/research/agent-authoring-and-deployment.md",
     "research_review_date": "2026-10-26",
     "novelty_status": "Prior art reviewed; unprecedented syntax is not established",
     "new_token_or_deployment_measurements": true,
@@ -322,7 +322,11 @@
       "D40 paired checks and all258 atlas pages/44274 local links pass; local specification route returns200",
       "Final Core integration63942e63 through75888df9: complete consumed-copy matrix and all controls repeat under both compilers with identical observations",
       "Publication site checks: 259 pages/44440 local links; D40/C39 parity passes",
-      "D40 published at c8950413 with verified mandatory board receipt; peer heap updates preserved"
+      "D40 published at c8950413 with verified mandatory board receipt; peer heap updates preserved",
+      "284 Surface unit groups pass with explicit-instance projection controls; source/lowering still unconnected",
+      "Reviewed Nuclei source and independent Opus5.5 xhigh critique retained in docs/research/async-operation-contracts.md",
+      "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
+      "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun"
     ],
     "remaining": [
       "Implement525d2566 candidate without broadening implicit owner/transition profiles",
@@ -393,7 +397,11 @@
       "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged.",
       "d38_baseline": "c5357e47: all three Core admissions/projections and specific Surface refusals repeat with tools8b75c70c"
     },
-    "next_design": "surface/authoring/agent-pilot/NEXT.md"
+    "next_design": "surface/authoring/agent-pilot/NEXT.md",
+    "documentation_check": {
+      "html_pages": 266,
+      "local_links_checked": 46427
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1282,6 +1290,22 @@
     "native": 32,
     "refusals": 4,
     "review": "Optional Opus5.5 max consultation timed out at900seconds without a final response; no review endorsement claimed. Continue from checked Core projections and independent tests.",
-    "candidate": "525d2566: explicit private Core targets, resource representation from selected finalizer; current grammar rejects specifically, implementation pending"
+    "candidate": "525d2566: explicit private Core targets, resource representation from selected finalizer; current grammar rejects specifically, implementation pending",
+    "projection": "90651628: word-only checked declaration projection with five passing unit groups; parser/lowering not connected",
+    "holdouts": "449e6c1f: FIFO, resource identity and module fixtures frozen before implementation; current syntax rejects"
+  },
+  "operation_research": {
+    "status": "source-reviewed-and-independently-challenged; implementation staged",
+    "study": "docs/research/async-operation-contracts.md",
+    "nuclei_revision": "690c937610d2ae17e14fc1bf34007dbc14ba83f3",
+    "independent_review": "Claude Opus5.5 xhigh; source read, no execution",
+    "checks": "Three unchanged isolated Ops tests and one injected generation-boundary test pass; no runtime/proof/performance suite run",
+    "sequence": [
+      "Finish current S2 collection instances",
+      "Version S1 operation contract and independent histories",
+      "S5 scripted source/Core/native adapter before real OS adapter",
+      "S6 optional executor/size trials; S3 task accounting"
+    ],
+    "limits": "No general async connector, mandatory runtime, source syntax freeze or measured efficiency win"
   }
 }

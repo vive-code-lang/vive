@@ -22,6 +22,26 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Core's public D41/C40 (`b7885dd5`, reviewed source `aa12c7de`) is merged with
+this work. It adds checked Rust storage exports and preserves the Surface
+consumed-word rules. The new Surface collection connector is still unimplemented;
+coordinate its later paired edition with the active Core documentation owner.
+
+The cross-layer [Nuclei study](../docs/research/async-operation-contracts.md) is
+source-reviewed and independently challenged by Claude Opus 5.5 at xhigh.
+It plans S1 operation histories, S5 scripted then real adapters and S6 optional
+runtime trials; no async connector or efficiency win is claimed. Documentation
+now starts at [docs/README.md](../docs/README.md), with broad studies under
+`docs/research/` and design context under `docs/design/`.
+
+Current collection work remains first: `449e6c1f` freezes FIFO, same-representation
+resource identity and module holdouts; `90651628` adds checked word-instance
+projection with five passing unit groups. The source grammar and lowering are
+not connected yet. Next wire the frozen spelling and finalizer-derived physical
+types into private bindings, preserving nominal source identities and the old
+implicit owner/transition gates. Qualify the full frozen vector corpus and new
+holdouts before updating paired specifications or counting a token win.
+
 The repair cohort is complete at `136227bb` / Core tools `c11bc1a9`.
 All twelve first repairs pass; each language repeats 227 Reference / 908 native
 observations with empty sanitizer logs. Provider tokens are 20,574 Surface versus
@@ -69,8 +89,8 @@ corpus and add deque/identity/module holdouts before qualification. Read
 [the protocol](tests/collections/direct/PROTOCOL.md) for the exact boundaries. The optional Opus review timed out at 900 seconds
 without a final response; do not treat it as an endorsement or a blocker. Removing the adapter alone still leaves the Surface client above
 direct Core. No general Surface generics, private return inference or anonymous
-ranges are selected. Core owns the pending D41/C40 borrowed-host edition; coordinate the next Surface
-edition after it. Keep going after publication.
+ranges are selected. The D41/C40 borrowed-host edition has since landed as
+recorded above; coordinate the next Surface edition with Core. Keep going after publication.
 
 The sections below retain prior checkpoints; their next-step wording is historical.
 
