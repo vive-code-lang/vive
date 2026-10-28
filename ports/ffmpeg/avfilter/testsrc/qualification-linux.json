@@ -1,0 +1,367 @@
+{
+  "upstream": "FFmpeg n8.1.1, 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "tested_component": "becf59492d633fee2e548cbcd51326dd1637242b",
+  "compiler": "69f8a4a84d9bb100291b1c09e70e09677ce430bd",
+  "roles": {
+    "allrgb": "Full registered demanding source, pixel generation, frame ownership and teardown.",
+    "allyuv": "Checked pixel rows within the original source lifecycle, with the native row retained on overlapping planes."
+  },
+  "application_construction": "Each original whole FFmpeg and FFprobe stock link was repeated byte-identically. The selected link replaces the registered vsrc_testsrc.o in the original libavfilter archive and links the seven compiled public roots. Separately, the actual public media registrar applied all of its checked patches to each original source, configured the two filters and lavfi, and built the caller with zero or seven imports.",
+  "original_sources": {
+    "archive": {
+      "original_and_selected_FFmpeg": [
+        "5acfef219ea118c5638b69846964a4872cf0cd6e",
+        "8d5173c9ecf893fede9d0b4f4bf3988997e63b42"
+      ],
+      "original_and_selected_FFprobe": [
+        "e071db482adde1622c1ab78dddbb87b2baf33c57",
+        "c97642887d8778e7055b246511efe6ba9efe8d76"
+      ],
+      "generated_root_C_bytes": {
+        "allrgb_row": 1353,
+        "allyuv_row": 2497,
+        "allrgb_init": 1858,
+        "allrgb_config": 1458,
+        "allrgb_activate": 19970,
+        "allrgb_paint": 1300,
+        "allrgb_uninit": 1150
+      },
+      "actual_original_caller_imports": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "configure_native_then_selected_import_counts": [
+        0,
+        7
+      ],
+      "FATE": {
+        "allrgb": [
+          "filter-allrgb:0::",
+          "filter-allrgb:0::"
+        ],
+        "allyuv": [
+          "filter-allyuv:0::",
+          "filter-allyuv:0::"
+        ]
+      },
+      "state_pairs": 23,
+      "registered_row_and_lifecycle_calls": {
+        "allrgb": {
+          "vive_allrgb_init": 2,
+          "vive_allrgb_config": 1,
+          "vive_allrgb_activate": 3,
+          "vive_allrgb_paint": 1,
+          "vive_allrgb_uninit": 2,
+          "vive_allrgb_row": 4096,
+          "vive_allyuv_row": 0
+        },
+        "allyuv": {
+          "vive_allrgb_init": 0,
+          "vive_allrgb_config": 0,
+          "vive_allrgb_activate": 0,
+          "vive_allrgb_paint": 0,
+          "vive_allrgb_uninit": 0,
+          "vive_allrgb_row": 0,
+          "vive_allyuv_row": 4096
+        },
+        "testsrc": {
+          "vive_allrgb_init": 0,
+          "vive_allrgb_config": 0,
+          "vive_allrgb_activate": 0,
+          "vive_allrgb_paint": 0,
+          "vive_allrgb_uninit": 0,
+          "vive_allrgb_row": 0,
+          "vive_allyuv_row": 0
+        }
+      },
+      "raw_RGB_bytes_per_frame": 50331648,
+      "five_frame_CRC": "0x9cc26aca",
+      "padded_RGB_bytes_examined": 50855870,
+      "sample_aspect_ratio": "7:5",
+      "FFprobe_lavfi_packet_size": 424,
+      "probe_sequence": {
+        "5": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "30000/1001": [
+          0,
+          1,
+          2
+        ],
+        "7/3": [
+          0,
+          1,
+          2
+        ]
+      },
+      "separate_allyuv_graphs": [
+        [
+          "yuv444p",
+          1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "yuv444p",
+          -1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "yuv444p",
+          2,
+          "ROWS 4096 0"
+        ],
+        [
+          "yuv444p",
+          -2,
+          "ROWS 4096 0"
+        ],
+        [
+          "gbrp",
+          1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "gbrp",
+          -1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "gbrp",
+          2,
+          "ROWS 4096 0"
+        ],
+        [
+          "gbrp",
+          -2,
+          "ROWS 4096 0"
+        ]
+      ],
+      "row_guard_results": {
+        "guarded_rgb_sizes": 7,
+        "guarded_yuv_triples": 8,
+        "overlap_refusals": 2,
+        "invalid_y": 2
+      }
+    },
+    "git": {
+      "original_and_selected_FFmpeg": [
+        "4997b2038cf3a1be3ea6f0e3478323b644762868",
+        "f98636e06fcc074453dfcbb653a6730f10065714"
+      ],
+      "original_and_selected_FFprobe": [
+        "7c51469ca340b6808967fae0225674fee0d8ce33",
+        "7215baff9e651625bdc95a673033b170deabefcc"
+      ],
+      "generated_root_C_bytes": {
+        "allrgb_row": 1353,
+        "allyuv_row": 2497,
+        "allrgb_init": 1858,
+        "allrgb_config": 1458,
+        "allrgb_activate": 19970,
+        "allrgb_paint": 1300,
+        "allrgb_uninit": 1150
+      },
+      "actual_original_caller_imports": [
+        "vive_allrgb_activate",
+        "vive_allrgb_config",
+        "vive_allrgb_init",
+        "vive_allrgb_paint",
+        "vive_allrgb_row",
+        "vive_allrgb_uninit",
+        "vive_allyuv_row"
+      ],
+      "configure_native_then_selected_import_counts": [
+        0,
+        7
+      ],
+      "FATE": {
+        "allrgb": [
+          "filter-allrgb:0::",
+          "filter-allrgb:0::"
+        ],
+        "allyuv": [
+          "filter-allyuv:0::",
+          "filter-allyuv:0::"
+        ]
+      },
+      "state_pairs": 23,
+      "registered_row_and_lifecycle_calls": {
+        "allrgb": {
+          "vive_allrgb_init": 2,
+          "vive_allrgb_config": 1,
+          "vive_allrgb_activate": 3,
+          "vive_allrgb_paint": 1,
+          "vive_allrgb_uninit": 2,
+          "vive_allrgb_row": 4096,
+          "vive_allyuv_row": 0
+        }
+      },
+      "raw_RGB_bytes_per_frame": 50331648,
+      "five_frame_CRC": "0x9cc26aca",
+      "padded_RGB_bytes_examined": 50855870,
+      "sample_aspect_ratio": "7:5",
+      "FFprobe_lavfi_packet_size": 424,
+      "probe_sequence": {
+        "5": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "30000/1001": [
+          0,
+          1,
+          2
+        ],
+        "7/3": [
+          0,
+          1,
+          2
+        ]
+      },
+      "separate_allyuv_graphs": [
+        [
+          "yuv444p",
+          1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "yuv444p",
+          -1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "yuv444p",
+          2,
+          "ROWS 4096 0"
+        ],
+        [
+          "yuv444p",
+          -2,
+          "ROWS 4096 0"
+        ],
+        [
+          "gbrp",
+          1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "gbrp",
+          -1,
+          "ROWS 4096 4096"
+        ],
+        [
+          "gbrp",
+          2,
+          "ROWS 4096 0"
+        ],
+        [
+          "gbrp",
+          -2,
+          "ROWS 4096 0"
+        ]
+      ],
+      "row_guard_results": {
+        "guarded_rgb_sizes": 7,
+        "guarded_yuv_triples": 8,
+        "overlap_refusals": 2,
+        "invalid_y": 2
+      }
+    }
+  },
+  "tested_states": [
+    "no-demand",
+    "eof-zero",
+    "rounded-less",
+    "rounded-equal",
+    "negative-pts",
+    "extreme-rounded",
+    "count-wrap",
+    "pts-overflow",
+    "cold",
+    "cold-alloc",
+    "cold-clone",
+    "cold-queue",
+    "warm-cached",
+    "warm-clone",
+    "warm-queue",
+    "reset-success",
+    "reset-alloc",
+    "reset-clone",
+    "reset-queue",
+    "reset-eof",
+    "uncached-fresh",
+    "uncached-alloc",
+    "uncached-queue"
+  ],
+  "registered_source_inverses": {
+    "selected": {
+      "format": "rgb24",
+      "PTS": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "forced_formats": {
+        "rgb24": 0,
+        "bgr24": 234
+      }
+    },
+    "inverse-format": {
+      "format": "bgr24",
+      "PTS": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "forced_formats": {
+        "rgb24": 234,
+        "bgr24": 0
+      }
+    },
+    "inverse-counter": {
+      "format": "rgb24",
+      "PTS": [
+        0,
+        2,
+        4
+      ],
+      "forced_formats": {
+        "rgb24": 0,
+        "bgr24": 234
+      }
+    }
+  },
+  "focused_signed_overflow": {
+    "native": {
+      "ELF": "e90d7c54657ff3aea80dddcdcfff4253d360d445",
+      "ordinary_cold_exit": 0,
+      "unsigned_count_rollover_exit": 0,
+      "max_signed_PTS_exit": 1,
+      "max_signed_PTS_diagnostic": true
+    },
+    "selected": {
+      "ELF": "6c6076a0169acbcb546a8530c0aa1aa9a9439443",
+      "ordinary_cold_exit": 0,
+      "unsigned_count_rollover_exit": 0,
+      "max_signed_PTS_exit": 1,
+      "max_signed_PTS_diagnostic": true
+    },
+    "scope": "Only the original vsrc_testsrc.c translation unit was compiled with fatal signed-overflow instrumentation; its diagnostic identifies the respective source line. Each ordinary program still wraps at that unrepresentable native input."
+  },
+  "performance": "No elapsed measurement in this study."
+}

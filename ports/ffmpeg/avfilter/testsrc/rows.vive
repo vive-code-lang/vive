@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Both sources enumerate all 24-bit colours in a fixed 4096 by 4096 image.
+proc allrgb_row in dst:mutbytes y:word ok = err =
+  locals x:word pos:word r:word g:word b:word bank:word
+  lt y 4096 ?
+  and g y 255
+  shr bank y 8
+  shl bank bank 4
+  set x 0
+  set pos 0
+next:
+  lt x 4096 else done
+  and r x 255
+  shr b x 8
+  or b b bank
+  bytes.store dst pos r ?
+  add pos pos 1
+  bytes.store dst pos g ?
+  add pos pos 1
+  bytes.store dst pos b ?
+  add pos pos 1
+  add x x 1
+  jump next
+done:
+  return ok
+end
+
+proc allyuv_row in luma:mutbytes u:mutbytes v:mutbytes y:word ok = err =
+  locals x:word mirror:word value:word phase:word
+  lt y 4096 ?
+  set x 0
+luma_pair:
+  lt x 2048 else start_u
+  sub mirror 4095 x
+  shr value x 3
+  bytes.store luma x value ?
+  bytes.store luma mirror value ?
+  add x x 1
+  jump luma_pair
+start_u:
+  and phase y 15
+  set x 0
+u_pair:
+  lt x 2048 else start_v
+  sub mirror 4095 x
+  and value x 7
+  shl value value 4
+  add value value phase
+  bytes.store u x value ?
+  add value value 128
+  bytes.store u mirror value ?
+  add x x 1
+  jump u_pair
+start_v:
+  shr value y 4
+  set x 0
+v_sample:
+  lt x 4096 else done
+  bytes.store v x value ?
+  add x x 1
+  jump v_sample
+done:
+  return ok
+end
