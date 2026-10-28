@@ -1,0 +1,165 @@
+import storage
+
+record Submitted
+record Both
+record AfterAck
+record Target
+record Ack
+
+resource Permit generation:word
+private record Ready anchored slice<word> permit:Permit
+private record Read<P> anchored slice<word> permit:Permit backing:buffer<word>
+private record LateAck anchored slice<word> permit:Permit
+private record Settled anchored slice<word> permit:Permit
+private record Receipt<K> anchored slice<word> generation:word
+
+# The fixture issuer has one permit per slot. Production minting is an adapter duty.
+private proc fixture_ready in slot:slice<word> generation:word ready?:Ready@slot ok = ready err =
+  locals p:Permit n:word
+  set n generation
+  pack p n
+  pack ready p
+  return ok
+end
+
+# The scripted adapter binds an observed notice to its originating reactor.
+private proc decode_target in slot:slice<word> generation:word notice?:Receipt<Target>@slot ok = notice err =
+  locals n:word
+  set n generation
+  pack notice n
+  return ok
+end
+
+private proc decode_ack in slot:slice<word> generation:word notice?:Receipt<Ack>@slot ok = notice err =
+  locals n:word
+  set n generation
+  pack notice n
+  return ok
+end
+
+proc submit in slot:slice<word> ready:Ready@slot data:buffer<word> allow:word op?:Read<Submitted>@slot ok slot allow op err slot ready data allow
+  locals p:Permit n:word
+  lt 0 allow else refuse
+  buffer.len n data
+  lt 0 n else refuse
+  unpack ready p
+  pack op p data
+  return ok
+refuse:
+  return err
+end
+
+proc cancel in slot:slice<word> op:Read<Submitted>@slot waiting?:Read<Both>@slot ok slot waiting err slot op
+  locals p:Permit data:buffer<word>
+  unpack op p data
+  pack waiting p data
+  return ok
+end
+
+private proc matches in p:Permit received:word ok = err =
+  locals n:word
+  unpack p n
+  eq n received else wrong
+  pack p n
+  return ok
+wrong:
+  pack p n
+  return err
+end
+
+proc acknowledge in slot:slice<word> both:Read<Both>@slot notice:Receipt<Ack>@slot pending?:Read<AfterAck>@slot ok slot pending err slot both
+  locals p:Permit data:buffer<word> n:word
+  unpack notice n
+  unpack both p data
+  call matches p n else wrong
+  pack pending p data
+  return ok
+wrong:
+  pack both p data
+  return err
+end
+
+# The script writes one initialized word. A malformed notice returns the same
+# operation on the refusal edge. No caller can extract its backing while pending.
+private proc take_target<P> in slot:slice<word> source:Read<P>@slot notice:Receipt<Target>@slot value:word p?:Permit data?:buffer<word> ok slot value p data err slot source value
+  locals n:word written:word
+  unpack notice n
+  unpack source p data
+  call matches p n else wrong
+  set written value
+  buffer.exchange data 0 written else wrong
+  return ok
+wrong:
+  pack source p data
+  return err
+end
+
+proc target_first in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot value:word data?:buffer<word> late?:LateAck@slot ok slot value data late err slot both value
+  locals p:Permit
+  call take_target<Both> slot both notice value p data else wrong
+  pack late p
+  return ok
+wrong:
+  return err
+end
+
+proc late_ack in slot:slice<word> late:LateAck@slot notice:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
+  locals p:Permit n:word
+  unpack notice n
+  unpack late p
+  call matches p n else wrong
+  pack done p
+  return ok
+wrong:
+  pack late p
+  return err
+end
+
+proc target_alone in slot:slice<word> op:Read<Submitted>@slot notice:Receipt<Target>@slot value:word data?:buffer<word> done?:Settled@slot ok slot value data done err slot op value
+  locals p:Permit
+  call take_target<Submitted> slot op notice value p data else wrong
+  pack done p
+  return ok
+wrong:
+  return err
+end
+
+proc target_after_ack in slot:slice<word> op:Read<AfterAck>@slot notice:Receipt<Target>@slot value:word data?:buffer<word> done?:Settled@slot ok slot value data done err slot op value
+  locals p:Permit
+  call take_target<AfterAck> slot op notice value p data else wrong
+  pack done p
+  return ok
+wrong:
+  return err
+end
+
+proc recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
+  locals p:Permit n:word
+  unpack done p
+  unpack p n
+  lt n 18446744073709551615 else retired
+  add n n 1
+  pack p n
+  pack next p
+  return ok
+retired:
+  return err
+end
+
+proc close_ready in slot:slice<word> ready:Ready@slot ok slot err slot
+  locals p:Permit n:word
+  unpack ready p
+  unpack p n
+  return ok
+end
+
+# A raw duplicate can arrive, even though another successful ack cannot.
+proc duplicate_ack in slot:slice<word> pending:Read<AfterAck>@slot notice:Receipt<Ack>@slot ok slot pending err slot pending
+  drop notice
+  return err
+end
+
+# Leaving a synchronous observation returns the still-pending duty to its caller.
+proc stop_observing in slot:slice<word> pending:Read<AfterAck>@slot ok slot pending err slot pending
+  return ok
+end
