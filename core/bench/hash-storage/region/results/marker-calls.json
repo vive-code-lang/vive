@@ -1,0 +1,162 @@
+{
+  "map_word-vive-clock-first": {
+    "entry": "vive_map_word",
+    "marker_hex": "0x1340",
+    "relocation_offsets": [],
+    "calls": [
+      "17e4:\te8 57 fb ff ff       \tcall   1340 <hash_bench_mark>",
+      "18bc:\te8 7f fa ff ff       \tcall   1340 <hash_bench_mark>"
+    ]
+  },
+  "map_word-vive-kernel-first": {
+    "entry": "vive_map_word",
+    "marker_hex": "0x19c0",
+    "relocation_offsets": [],
+    "calls": [
+      "14f4:\te8 c7 04 00 00       \tcall   19c0 <hash_bench_mark>",
+      "15cc:\te8 ef 03 00 00       \tcall   19c0 <hash_bench_mark>"
+    ]
+  },
+  "map_word-rust-clock-first": {
+    "entry": "run_map_word",
+    "marker_hex": "0x154b0",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "15de4:\tff 15 b6 27 0e 00    \tcall   *0xe27b6(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "15e51:\tff 15 49 27 0e 00    \tcall   *0xe2749(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "map_word-rust-kernel-first": {
+    "entry": "run_map_word",
+    "marker_hex": "0xb3680",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "15af4:\tff 15 a6 2a 0e 00    \tcall   *0xe2aa6(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "15b61:\tff 15 39 2a 0e 00    \tcall   *0xe2a39(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "map_owner-vive-clock-first": {
+    "entry": "vive_map_owner",
+    "marker_hex": "0x1340",
+    "relocation_offsets": [],
+    "calls": [
+      "176d:\te8 ce fb ff ff       \tcall   1340 <hash_bench_mark>",
+      "1882:\te8 b9 fa ff ff       \tcall   1340 <hash_bench_mark>"
+    ]
+  },
+  "map_owner-vive-kernel-first": {
+    "entry": "vive_map_owner",
+    "marker_hex": "0x1ab0",
+    "relocation_offsets": [],
+    "calls": [
+      "147d:\te8 2e 06 00 00       \tcall   1ab0 <hash_bench_mark>",
+      "1592:\te8 19 05 00 00       \tcall   1ab0 <hash_bench_mark>"
+    ]
+  },
+  "map_owner-rust-clock-first": {
+    "entry": "run_map_owner",
+    "marker_hex": "0x154b0",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "16377:\tff 15 23 22 0e 00    \tcall   *0xe2223(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "16484:\tff 15 16 21 0e 00    \tcall   *0xe2116(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "map_owner-rust-kernel-first": {
+    "entry": "run_map_owner",
+    "marker_hex": "0xb3680",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "16087:\tff 15 13 25 0e 00    \tcall   *0xe2513(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "16194:\tff 15 06 24 0e 00    \tcall   *0xe2406(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "set_word-vive-clock-first": {
+    "entry": "vive_set_word",
+    "marker_hex": "0x1350",
+    "relocation_offsets": [],
+    "calls": [
+      "1b83:\te8 c8 f7 ff ff       \tcall   1350 <hash_bench_mark>",
+      "1ce4:\te8 67 f6 ff ff       \tcall   1350 <hash_bench_mark>"
+    ]
+  },
+  "set_word-vive-kernel-first": {
+    "entry": "vive_set_word",
+    "marker_hex": "0x1fc0",
+    "relocation_offsets": [],
+    "calls": [
+      "1893:\te8 28 07 00 00       \tcall   1fc0 <hash_bench_mark>",
+      "19f4:\te8 c7 05 00 00       \tcall   1fc0 <hash_bench_mark>"
+    ]
+  },
+  "set_word-rust-clock-first": {
+    "entry": "run_set_word",
+    "marker_hex": "0x154b0",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "1607d:\tff 15 1d 25 0e 00    \tcall   *0xe251d(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "160ea:\tff 15 b0 24 0e 00    \tcall   *0xe24b0(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "set_word-rust-kernel-first": {
+    "entry": "run_set_word",
+    "marker_hex": "0xb3680",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "15d8d:\tff 15 0d 28 0e 00    \tcall   *0xe280d(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "15dfa:\tff 15 a0 27 0e 00    \tcall   *0xe27a0(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "set_owner-vive-clock-first": {
+    "entry": "vive_set_owner",
+    "marker_hex": "0x1350",
+    "relocation_offsets": [],
+    "calls": [
+      "1ac4:\te8 87 f8 ff ff       \tcall   1350 <hash_bench_mark>",
+      "1cec:\te8 5f f6 ff ff       \tcall   1350 <hash_bench_mark>"
+    ]
+  },
+  "set_owner-vive-kernel-first": {
+    "entry": "vive_set_owner",
+    "marker_hex": "0x24a0",
+    "relocation_offsets": [],
+    "calls": [
+      "17d4:\te8 c7 0c 00 00       \tcall   24a0 <hash_bench_mark>",
+      "19fc:\te8 9f 0a 00 00       \tcall   24a0 <hash_bench_mark>"
+    ]
+  },
+  "set_owner-rust-clock-first": {
+    "entry": "run_set_owner",
+    "marker_hex": "0x154b0",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "16830:\tff 15 6a 1d 0e 00    \tcall   *0xe1d6a(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "16933:\tff 15 67 1c 0e 00    \tcall   *0xe1c67(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  },
+  "set_owner-rust-kernel-first": {
+    "entry": "run_set_owner",
+    "marker_hex": "0xb3680",
+    "relocation_offsets": [
+      "0xf85a0"
+    ],
+    "calls": [
+      "16540:\tff 15 5a 20 0e 00    \tcall   *0xe205a(%rip)        # f85a0 <_DYNAMIC+0x828>",
+      "16643:\tff 15 57 1f 0e 00    \tcall   *0xe1f57(%rip)        # f85a0 <_DYNAMIC+0x828>"
+    ]
+  }
+}

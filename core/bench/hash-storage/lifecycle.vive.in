@@ -1,4 +1,5 @@
 import ../../std/@MODULE@.vive
+@CLOCK_IMPORT@
 
 private proc populate in table:@TABLE@ count:word ok = err =
   locals i:word key:word word:word tail:word item:owner added:word
@@ -42,9 +43,7 @@ init:
   mul h h 33
   add h h len
   drop len
-  eq mode 0 -> measure clear
-clear:
-  call @CLEAR@ table else bad
+@CLEAR_BODY@
 measure:
   call @LEN@ table len else bad
   mul h h 33
