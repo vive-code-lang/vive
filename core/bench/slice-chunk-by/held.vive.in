@@ -1,0 +1,71 @@
+# Keep the first borrowed resident and output across a subsequent reverse group.
+private proc retained in data:slice<Duty> h:word ok = err =
+  locals it:ChunkGroups<Duty>@data scan:GroupScan<Duty>@data probe:GroupProbe<Duty>@data held:ref<Duty> left:ref<Duty> right:ref<Duty> a:slice<Duty> b:slice<Duty> answer:word
+  call slice_chunk_by<Duty> data it else failed
+  call slice_chunk_by_next<Duty> data it scan else bad_it
+  call slice_chunk_by_finish<Duty> data scan it a -> premature first_probe
+premature:
+  drop a
+bad_it:
+  drop it
+  return err
+first_probe:
+  call slice_chunk_by_probe<Duty> data scan probe held right else bad_scan
+  call observe right h else bad_right_probe
+  drop right
+  set answer 0
+  call slice_chunk_by_answer<Duty> data probe answer scan else bad_probe
+  call slice_chunk_by_finish<Duty> data scan it a else bad_scan_held
+  call slice_chunk_by_next_back<Duty> data it scan else bad_it_a
+  call slice_chunk_by_probe<Duty> data scan probe left right else bad_scan_a
+  drop left
+  drop right
+  set answer 1
+  call slice_chunk_by_answer<Duty> data probe answer scan else bad_probe_a
+  call slice_chunk_by_finish<Duty> data scan it b else bad_scan_a
+  drop it
+  slice.get right b 1 else bad_b
+  call observe right h else bad_right_b
+  drop right
+  drop b
+  slice.get left a 0 else bad_a
+  call observe left h else bad_left_a
+  drop left
+  drop a
+  call observe held h else bad_held
+  drop held
+  return ok
+bad_scan:
+  drop scan
+  return err
+bad_right_probe:
+  drop right
+bad_probe:
+  drop probe
+  jump bad_held
+bad_scan_held:
+  drop scan
+  jump bad_held
+bad_it_a:
+  drop it
+  jump bad_a
+bad_probe_a:
+  drop probe
+  jump bad_a
+bad_scan_a:
+  drop scan
+  jump bad_a
+bad_right_b:
+  drop right
+bad_b:
+  drop b
+  jump bad_a
+bad_left_a:
+  drop left
+bad_a:
+  drop a
+bad_held:
+  drop held
+failed:
+  return err
+end
