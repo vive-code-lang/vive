@@ -6,8 +6,7 @@ private def word (s : String) := s.toNat!.toUInt64
 private def bytes (s : String) : ByteArray :=
   if s == "-" then {} else ⟨(s.splitOn ",").toArray.map fun b => b.toNat!.toUInt8⟩
 
-def main (args : List String) : IO Unit := do
-  let [source,rows] := args | throw (IO.userError "expected a source file and case data")
+private def checkRows (source rows : String) : IO Unit := do
   let prog ← IO.ofExcept (check (← readProgram source))
   let mut n := 0
   for row in (← IO.FS.readFile rows).splitOn "\n" do
@@ -19,3 +18,9 @@ def main (args : List String) : IO Unit := do
         memory.map ByteArray.data == #[(bytes after).data] do throw (IO.userError row)
     n := n+1
   IO.println s!"{n} reference store runs matched"
+
+def main : List String → IO Unit
+  | source :: rows :: rest => do
+    checkRows source rows
+    unless rest.isEmpty do main rest
+  | _ => throw (IO.userError "expected a source file and case data")
