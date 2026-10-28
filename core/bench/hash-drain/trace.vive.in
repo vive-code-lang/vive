@@ -1,8 +1,9 @@
 proc drain_trace in reserve:word count:word holes:word take:word refill:word result?:word ok = result err =
-  locals table:@TABLE@ cursor:@CURSOR@ old:word before:word after:word consumed:word seen:word tag:word bit:word test:word valid:word remaining:word expected:word again:word h:word @YIELDED@
+  locals table:@TABLE@ cursor:@CURSOR@ old:word before:word after:word consumed:word seen:word tag:word bit:word test:word valid:word remaining:word expected:word again:word h:word @YIELDED@ @RESIZE_LOCAL@
   call @INIT@ table reserve else refused
   call @FILL@ table count else discard
   call @CUT@ table count holes else discard
+  @BEFORE_DRAIN@
   call @LEN@ table old else discard
   call drain_cap table before else discard
   call @DRAIN@ table cursor else discard
@@ -65,6 +66,7 @@ inspect:
   add h h valid
   mul h h 33
   add h h again
+  @RECORD_RESIZE@
   move h result
   drop table
   return ok
