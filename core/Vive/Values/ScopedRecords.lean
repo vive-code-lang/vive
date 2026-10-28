@@ -3,6 +3,9 @@ import Vive.Values.Loans
 
 namespace Vive.Values
 
+private def findRecord? (records : List Record) (name : String) : Option Record :=
+  findDecl? records Record.name name
+
 private def Record.singleRoot? (r : Record) (args : List Ty) : Option Ty := do
   return (← r.anchor).subst (r.params.zip args)
 
@@ -11,7 +14,7 @@ private def Record.singleRoot? (r : Record) (args : List Ty) : Option Ty := do
 def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
   match ty with
   | .named name args => do
-    let r ← records.find? (·.name == name)
+    let r ← findRecord? records name
     r.singleRoot? args
   | _ => none
 
@@ -36,7 +39,7 @@ inductive ScopedRoots where
 /-- Resolve the exact view roots of a scoped record in their declared order. -/
 def Ty.scopedRoots? (ty : Ty) (records : List Record) : Option ScopedRoots := do
   let .named name args := ty | none
-  let r ← records.find? (·.name == name)
+  let r ← findRecord? records name
   if let some (left, right) := r.pairRoots? records args then
     return .pair left right
   return .single (← r.singleRoot? args)
@@ -45,7 +48,7 @@ def Ty.scopedRoots? (ty : Ty) (records : List Record) : Option ScopedRoots := do
 def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat × Field) := do
   let field ← r.anchorField
   let .named name args ← r.anchor | none
-  let root ← records.find? (·.name == name)
+  let root ← findRecord? records name
   guard (root.canReadFieldFrom (some r.origin) field)
   let fields := root.fieldsAt args
   let index ← fields.findIdx? (·.name == field)
