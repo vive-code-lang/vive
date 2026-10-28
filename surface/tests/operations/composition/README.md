@@ -154,3 +154,8 @@ order, body-local outputs by first initialization, then remaining provider outpu
 in provider order. This preserves the earlier single-word layout and does not
 freeze a public owning ABI. Wrong-order value mutations remain rejected even if
 the report and command output are altered together.
+
+Internal failures carry `BranchPlanError.edge` and zero-based `action_index` for
+the future source mapper. Missing and unavailable return roles are named, and
+malformed exchange/drop role names reject without escaping as Python `TypeError`.
+This is internal diagnostic coverage; no owning-body source location is claimed.

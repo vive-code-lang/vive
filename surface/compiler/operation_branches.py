@@ -18,6 +18,13 @@ class BranchPlan:
     arms: tuple
 
 
+class BranchPlanError(ValueError):
+    def __init__(self, message, edge=None, action_index=None):
+        self.edge, self.action_index = edge, action_index
+        location = f'{edge} action {action_index}: ' if action_index is not None else f'{edge}: ' if edge else ''
+        super().__init__(location + message)
+
+
 def word(value):
     if type(value) is not int or not 0 <= value < 2**64:
         raise ValueError('an internal word must be an exact unsigned Core literal')
@@ -26,12 +33,25 @@ def word(value):
 
 def derive(specialized, arms):
     """Derive complete private exits without discarding unreturned obligations."""
+    edge, action_index = None, None
+
+    def reject(message):
+        raise BranchPlanError(message, edge, action_index)
+
+    def checked_word(value):
+        try:
+            return word(value)
+        except ValueError as error:
+            reject(str(error))
+
     if not isinstance(arms, dict) or set(arms) != {'ok', 'err'}:
-        raise ValueError('provide exactly the two ordinary branch arms')
-    if any(not isinstance(arm, list) for arm in arms.values()) or sum(map(len, arms.values())) > 256:
-        raise ValueError('branch plans require at most 256 explicit actions')
+        reject('provide exactly the two ordinary branch arms')
+    if any(not isinstance(arm, list) for arm in arms.values()):
+        reject('each branch arm must be an action list')
+    if sum(map(len, arms.values())) > 256:
+        reject('branch plans require at most 256 explicit actions')
     if any(f.core_type == 'word' for f in specialized.boundary.formals):
-        raise ValueError('bind every provider word before the branch plan')
+        reject('bind every provider word before the branch plan')
     original = specialized.boundary
     root = Slot(original.root, 'slice<word>')
     slots = {root.name: root}
@@ -45,50 +65,64 @@ def derive(specialized, arms):
     for edge in ('ok', 'err'):
         live = set(bound.advance(entry, edge))
         actions = []
-        for action in arms[edge]:
+        action_index = None
+        for action_index, action in enumerate(arms[edge]):
             if edge in returns:
-                raise ValueError('no action may follow a branch return')
+                reject('no action may follow a branch return')
             if not isinstance(action, dict):
-                raise ValueError('branch action must have an explicit shape')
+                reject('branch action must have an explicit shape')
             if set(action) == {'set', 'value'}:
                 name = action['set']
-                if not isinstance(name, str) or not NAME.fullmatch(name) or name in hidden:
-                    raise ValueError('word locals cannot capture hidden provider operands')
-                value = word(action['value'])
+                if not isinstance(name, str) or not NAME.fullmatch(name):
+                    reject('word local requires a valid identifier')
+                if name in hidden:
+                    reject('word local cannot capture hidden provider operand '+name)
+                value = checked_word(action['value'])
                 if name not in slots:
                     local_order.append(name)
                 slot = slots.setdefault(name, Slot(name, 'word'))
                 if slot.core_type != 'word':
-                    raise ValueError('a word initializer cannot replace a resource role')
+                    reject('word initializer cannot replace resource role '+name)
                 live.add(slot)
                 actions.append(('set', name, value))
             elif set(action) == {'exchange', 'index', 'word', 'refusal'}:
+                if not all(isinstance(action[key], str) for key in ('exchange', 'word')):
+                    reject('exchange buffer and word roles must be names')
                 buffer, scalar = slots.get(action['exchange']), slots.get(action['word'])
                 if (buffer not in live or scalar not in live or buffer.core_type != 'buffer<word>'
                         or scalar.core_type != 'word'):
-                    raise ValueError('exchange requires live word backing and a live word')
+                    reject('exchange requires live word backing '+action['exchange']+' and live word '+action['word'])
                 if action['refusal'] != 'continue':
-                    raise ValueError('this plan supports only an explicit continue-on-refusal policy')
-                actions.append(('exchange', buffer.name, word(action['index']), scalar.name))
+                    reject('this plan supports only an explicit continue-on-refusal policy')
+                actions.append(('exchange', buffer.name, checked_word(action['index']), scalar.name))
             elif set(action) == {'drop'}:
+                if not isinstance(action['drop'], str):
+                    reject('drop role must be a name')
                 slot = slots.get(action['drop'])
                 if slot not in live or slot.core_type not in ('word', 'buffer<word>'):
-                    raise ValueError('only live words and word buffers have disposal in this plan')
+                    reject('cannot dispose of '+action['drop']+': requires a live word or word buffer')
                 live.remove(slot)
                 actions.append(('drop', slot.name))
             elif set(action) == {'return'}:
                 names = action['return']
-                if (not isinstance(names, list) or any(not isinstance(n, str) for n in names)
-                        or len(set(names)) != len(names) or root.name in names
-                        or set(names) != {slot.name for slot in live if slot is not root}
-                        or root not in live):
-                    raise ValueError('return every remaining role exactly once; retain the exact root')
+                if not isinstance(names, list) or any(not isinstance(n, str) for n in names):
+                    reject('return roles must be a list of names')
+                if len(set(names)) != len(names):
+                    reject('duplicate return roles: '+', '.join(sorted(n for n in set(names) if names.count(n) > 1)))
+                if root.name in names:
+                    reject('the exact root '+root.name+' is retained implicitly; omit it from the return list')
+                expected = {slot.name for slot in live if slot is not root}
+                missing, extra = expected - set(names), set(names) - expected
+                if missing or extra or root not in live:
+                    reject('return live roles exactly once; missing: '+(', '.join(sorted(missing)) or 'none')+
+                           '; unavailable: '+(', '.join(sorted(extra)) or 'none'))
                 returns[edge] = (root.name, *names)
                 actions.append(('return', edge))
             else:
-                raise ValueError('unknown branch action or missing explicit refusal policy')
+                reject('unknown branch action or missing explicit refusal policy')
         if edge not in returns:
-            raise ValueError('every branch needs a complete ordinary return')
+            action_index = None
+            reject('branch needs a complete ordinary return')
         emitted.append((edge, tuple(actions)))
     # Return lists assert live membership, not positional ABI order. Preserve the
     # existing single-word layout while making return-list permutations irrelevant.

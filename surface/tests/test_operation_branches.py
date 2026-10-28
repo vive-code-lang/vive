@@ -7,7 +7,7 @@ import unittest
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.operation_calls import project
 from surface.compiler.operation_literals import specialize
-from surface.compiler.operation_branches import derive, emit_private
+from surface.compiler.operation_branches import BranchPlanError, derive, emit_private
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT/'surface/tests/operations/composition'
@@ -84,6 +84,24 @@ class OperationBranches(unittest.TestCase):
         plan = derive(self.selected, arms)
         self.assertEqual(plan.boundary.roles('ok'), ('slot', 'data', 'late'))
         self.assertEqual(plan.boundary.roles('err'), ('slot', 'both', 'hint'))
+
+    def test_diagnostics_identify_missing_roles_and_action_locations(self):
+        arms = deepcopy(self.corpus['positive']['arms'])
+        arms['ok'][-1] = {'return': ['observed', 'unknown']}
+        with self.assertRaises(BranchPlanError) as error:
+            derive(self.selected, arms)
+        self.assertEqual((error.exception.edge, error.exception.action_index), ('ok', 3))
+        self.assertIn('missing: late', str(error.exception))
+        self.assertIn('unavailable: unknown', str(error.exception))
+
+    def test_malformed_names_reject_without_a_python_type_error(self):
+        for action in ({'drop': ['late']}, {'exchange': {}, 'index': 0, 'word': 'observed', 'refusal': 'continue'},
+                       {'set': 'invalid-name', 'value': 0}, {'set': 'local', 'value': True}):
+            arms = deepcopy(self.corpus['positive']['arms'])
+            arms['ok'].insert(0, action)
+            with self.subTest(action=action), self.assertRaises(BranchPlanError) as error:
+                derive(self.selected, arms)
+            self.assertEqual((error.exception.edge, error.exception.action_index), ('ok', 0))
 
 
 if __name__ == '__main__':
