@@ -62,6 +62,21 @@ def run_tests(work, lean):
     (generated / "vive_point.c").write_bytes(run("point", [native, "export", POINT, "swr_point_float_one", "vive_point"]).stdout)
     roots = HERE / 'sqrt.vive'
     run("sqrt-export", [native, "export-many", roots, generated, "root32", "vive_root32", "root64", "vive_root64"])
+    for symbol in ("sqrt", "sqrtf"):
+        provider = work / f"provider-{symbol}.vive"
+        provider.write_text(
+            f"import storage\nprivate foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
+            "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
+            "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
+            "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
+        for label, args in [
+            ("single", ["export", provider, "mixed", "vive_mixed"]),
+            ("grouped", ["export-local", roots, "root32", "vive_root", "--from",
+                         provider, "scalar", "vive_scalar"]),
+        ]:
+            error = run(f"reserved-{symbol}-{label}", [native, *args, "--trust-foreign-module", provider], status=1)
+            assert not error.stdout and b"conflicts with the scalar runtime" in error.stderr
+
     negative = {
         "sqrt-mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.sqrt y x", "expected f64"),
         "mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.from_bits y 0\nfp.add x x y", "expected f32"),

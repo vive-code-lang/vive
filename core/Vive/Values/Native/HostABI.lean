@@ -118,6 +118,10 @@ end HostABI
 def exportHeader (ieee : Bool) : String :=
   "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
 
+/-- Names used by the arithmetic support header and its generated libm calls. -/
+def fpRuntimeSymbol (name : String) : Bool :=
+  name.startsWith "vv_ieee_" || ["fma", "fmaf", "sqrt", "sqrtf"].contains name
+
 private def foreignParams (byValue : List Bool) : String :=
   HostABI.cParameters (byValue.map fun input => if input then "uint64_t" else "uint64_t *")
 
