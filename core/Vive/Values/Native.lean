@@ -57,7 +57,10 @@ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
 
 private def Emitter.place (e : Emitter) (i : Nat) : String :=
   if e.valueWords.contains i then "a" ++ toString i
-  else if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")" else "s" ++ toString i
+  else if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")"
+  else if let some (root, field) := e.recordFields.bind (fun p => (p.field? i).map (p.root, ·)) then
+    "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
+  else "s" ++ toString i
 
 private def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
@@ -230,10 +233,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .move src dst => return success (e.layout.transfer (← e.typeAt src) (r dst) (r src))
   | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
   | .pack dst fields =>
+    if e.recordFields.any (·.root == dst) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       return e.layout.transfer (← e.typeAt i) (r dst ++ ".f" ++ toString f) (r i)
     return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
   | .unpack src fields =>
+    if e.recordFields.any (·.root == src) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
     return success (String.intercalate " " assigns)
@@ -739,7 +744,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
     let i := e.proc.decl.args.length + j
-    if e.discardedDivResults.contains i then none else
+    if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")
       else some ordinary
