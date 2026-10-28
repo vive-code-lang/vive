@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import files.vive
+import ../../../std/owned_vector.vive
+
+# Test-side delivery. Each worker is initially held at its physical gate.
+private foreign trusted nounwind proc deliver c lr_deliver in slot:word key:word ok = err =
+
+private proc inspect in file:OpenFile out?:word ok = out err =
+  locals view:ref<OpenFile>
+  ref.local view file
+  call file_peek view out else fail
+  drop view
+  return ok
+fail:
+  drop view
+  return err
+end
+
+private proc close_file in file:OpenFile ok - err -
+  locals value:word
+again:
+  call file_close file -> done retained
+retained:
+  call inspect file value -> checked again
+checked:
+  drop value
+  jump again
+done:
+  return ok
+end
+
+private proc drain in rest:FileRecovery ok - err -
+  locals selected:Selected file:OpenFile
+next:
+  call recovery_poll rest selected -> chosen idle
+chosen:
+  call recovery_take selected rest file -> found next
+found:
+  call close_file file -> next next
+idle:
+  call recovery_finish rest -> done next
+done:
+  return ok
+end
+
+private proc discard_scope in scope:FileScope ok - err -
+  locals rest:FileRecovery
+  call files_recover scope rest -> recover recover
+recover:
+  call drain rest -> done done
+done:
+  return ok
+end
+
+private proc next_or_end in rest:FileRecovery selected?:Selected ok selected err -
+again:
+  call recovery_poll rest selected -> found wait
+wait:
+  call recovery_finish rest -> empty again
+found:
+  return ok
+empty:
+  return err
+end
+
+private proc dispose_vector in files:Vector<OpenFile> ok - err -
+  locals item:OpenFile
+next:
+  call vector_pop<OpenFile> files item -> found empty
+found:
+  call close_file item -> next next
+empty:
+  call vector_release_empty<OpenFile> files -> done next
+done:
+  return ok
+end
+
+private proc values in first:OpenFile second:OpenFile out?:word ok out err -
+  locals a:word b:word
+  call inspect first a else fail
+  call inspect second b else fail
+  mul out a 33
+  add out out b
+  call close_file first -> one one
+one:
+  call close_file second -> done done
+done:
+  return ok
+fail:
+  call close_file first -> error_one error_one
+error_one:
+  call close_file second -> error_done error_done
+error_done:
+  return err
+end
+
+# The second push may fail after the first file is already in the vector.
+private proc store_pair in first:OpenFile second:OpenFile out?:word ok out err -
+  locals files:Vector<OpenFile>
+  buffer.init files 1 else fail_pair
+  call vector_push<OpenFile> files first else empty_fail
+  call vector_push<OpenFile> files second -> both retained
+both:
+  call vector_pop<OpenFile> files second else lost_second
+retained:
+  call vector_release_empty<OpenFile> files -> lost_first nonempty
+nonempty:
+  call vector_pop<OpenFile> files first else missing
+  call vector_release_empty<OpenFile> files -> released extra
+released:
+  call values first second out ?
+  return ok
+extra:
+  call dispose_vector files -> fail_pair fail_pair
+empty_fail:
+  call dispose_vector files -> fail_pair fail_pair
+fail_pair:
+  call close_file first -> lost_first lost_first
+lost_first:
+  call close_file second -> failed failed
+missing:
+  call dispose_vector files -> lost_first lost_first
+lost_second:
+  call dispose_vector files -> failed failed
+failed:
+  return err
+end
+
+private proc start_two in view:ref<FileScope> a:word b:word mode:word first?:FileObservation@view ok = first err =
+  locals other:FileObservation@view
+  call files_spawn view a mode first ?
+  call files_spawn view b mode other else fail
+  drop other
+  return ok
+fail:
+  drop first
+  return err
+end
+
+private proc await_first in view:ref<FileScope> obs:FileObservation@view slot:word ready?:Finished@view ok view slot ready err view slot
+  locals k:word
+  call file_poll view obs ready -> early pending
+early:
+  drop ready
+  return err
+pending:
+  set k 0
+  call deliver slot k else fail
+  call file_poll view obs ready else fail
+  return ok
+fail:
+  drop obs
+  return err
+end
+
+proc pair in a:word b:word out?:word ok = out err =
+  locals scope:FileScope view:ref<FileScope> obs:FileObservation@view ready:Finished@view rest:FileRecovery selected:Selected first:OpenFile second:OpenFile zero:word
+  call files_open scope ?
+  ref.local view scope
+  set zero 0
+  call start_two view a b zero obs else fail_scope
+  call await_first view obs zero ready else fail_scope
+  call file_take view ready first else fail_scope
+  drop view
+  call files_recover scope rest -> recover recover
+recover:
+  call recovery_finish rest -> fail_first outstanding
+outstanding:
+  call next_or_end rest selected else fail_first
+  call recovery_take selected rest second else no_second
+  call recovery_finish rest -> finished excess
+finished:
+  call store_pair first second out ?
+  return ok
+excess:
+  call drain rest -> close_second close_second
+close_second:
+  call close_file second -> fail_first fail_first
+no_second:
+  call drain rest -> fail_first fail_first
+fail_first:
+  call close_file first -> failed failed
+fail_scope:
+  drop view
+  call discard_scope scope -> failed failed
+failed:
+  return err
+end
+
+proc absence in a:word b:word out?:word ok = out err =
+  locals scope:FileScope view:ref<FileScope> obs:FileObservation@view ready:Finished@view rest:FileRecovery selected:Selected unexpected:OpenFile mode:word slot:word
+  call files_open scope ?
+  ref.local view scope
+  set mode 1
+  set slot 0
+  call start_two view a b mode obs else fail_scope
+  call await_first view obs slot ready else fail_scope
+  call file_take view ready unexpected -> wrong_first terminal
+wrong_first:
+  call close_file unexpected -> fail_scope fail_scope
+terminal:
+  drop view
+  call files_recover scope rest -> recover recover
+recover:
+  call recovery_finish rest -> failed outstanding
+outstanding:
+  call next_or_end rest selected else failed
+  call recovery_take selected rest unexpected -> wrong_second absent
+wrong_second:
+  call close_file unexpected -> fail_recovery fail_recovery
+absent:
+  call recovery_finish rest -> done fail_recovery
+done:
+  set out 2
+  return ok
+fail_recovery:
+  call drain rest -> failed failed
+fail_scope:
+  drop view
+  call discard_scope scope -> failed failed
+failed:
+  return err
+end
+
+private proc single_group in value:word scope?:FileScope ok value scope err value
+  locals view:ref<FileScope> obs:FileObservation@view mode:word
+  call files_open scope ?
+  ref.local view scope
+  set mode 0
+  call files_spawn view value mode obs else fail
+  drop obs
+  drop view
+  return ok
+fail:
+  drop view
+  call discard_scope scope -> failed failed
+failed:
+  return err
+end
+
+private proc single_result in scope:FileScope file?:OpenFile ok file err -
+  locals rest:FileRecovery selected:Selected
+  call files_recover scope rest -> start start
+start:
+  call next_or_end rest selected else failed
+  call recovery_take selected rest file else absent
+  call recovery_finish rest -> done extra
+done:
+  return ok
+extra:
+  call drain rest -> close close
+close:
+  call close_file file -> failed failed
+absent:
+  call drain rest -> failed failed
+failed:
+  return err
+end
+
+proc rejected_spawn in a:word out?:word ok = out err =
+  locals scope:FileScope view:ref<FileScope> unexpected:FileObservation@view mode:word file:OpenFile
+  call single_group a scope ?
+  ref.local view scope
+  set mode 2
+  call files_spawn view a mode unexpected -> wrong refused
+wrong:
+  drop unexpected
+  drop view
+  call discard_scope scope -> failed failed
+refused:
+  drop view
+  call single_result scope file else failed
+  call inspect file out else bad_file
+  call close_file file -> done done
+done:
+  return ok
+bad_file:
+  call close_file file -> failed failed
+failed:
+  return err
+end
+
+# Drop a finished observation after its worker joined. The unclaimed file
+# must still block recovery_finish, independently of thread liveness.
+proc joined_unobserved in a:word out?:word ok = out err =
+  locals scope:FileScope view:ref<FileScope> obs:FileObservation@view ready:Finished@view rest:FileRecovery selected:Selected file:OpenFile zero:word
+  call files_open scope ?
+  ref.local view scope
+  set zero 0
+  call files_spawn view a zero obs else fail_scope
+  call await_first view obs zero ready else fail_scope
+  drop ready
+  drop view
+  call files_recover scope rest -> recover recover
+recover:
+  call recovery_finish rest -> failed outstanding
+outstanding:
+  call next_or_end rest selected else failed
+  call recovery_take selected rest file else fail_recovery
+  call recovery_finish rest -> finished extra
+finished:
+  call inspect file out else bad_file
+  call close_file file -> done done
+done:
+  return ok
+extra:
+  call drain rest -> bad_file bad_file
+bad_file:
+  call close_file file -> failed failed
+fail_recovery:
+  call drain rest -> failed failed
+fail_scope:
+  drop view
+  call discard_scope scope -> failed failed
+failed:
+  return err
+end
+
+proc reuse in a:word b:word out?:word ok = out err =
+  locals left:FileScope peer:FileScope old:OpenFile fresh:OpenFile other:OpenFile before:word folded:word word:word
+  xor before a 1
+  call single_group before left ?
+  call single_group b peer else fail_left
+  call single_result left old else fail_peer
+  call single_group a left else fail_old_peer
+  call single_result left fresh else fail_old_peer
+  call single_result peer other else fail_pair
+  call values old fresh folded else fail_other
+  call inspect other word else fail_other
+  mul out folded 33
+  add out out word
+  call close_file other -> done done
+done:
+  return ok
+fail_other:
+  call close_file other -> failed failed
+fail_pair:
+  call close_file fresh -> fail_old fail_old
+fail_old:
+  call close_file old -> failed failed
+fail_old_peer:
+  call close_file old -> fail_peer fail_peer
+fail_peer:
+  call discard_scope peer -> failed failed
+fail_left:
+  call discard_scope left -> failed failed
+failed:
+  return err
+end
