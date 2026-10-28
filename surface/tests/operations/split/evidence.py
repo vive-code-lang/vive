@@ -38,13 +38,14 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False):
-    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False, continuation=False, body_surface=False):
+    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact, body_surface)) <= 1
     assert not continuation or body_probe
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
-    assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+    assert run['source_kind'] == ('generated Surface private operation body' if body_surface else
+                                 'generated Surface private operation forwarding' if surface else
                                  'compact hand-Core branch composition; Surface body not implemented' if composition_compact else
                                  ('experimental direct-continuation source probe; outside public Surface loader' if continuation
                                   else 'experimental explicit source-body probe; outside public Surface loader') if body_probe else
@@ -88,7 +89,10 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert diagnostic['column'] > 0 and diagnostic['message']
         name = 'body-public-cli'; expected_receipts.add(name)
         assert receipts[name]['exit_code'] == 2 and not receipts[name]['stdout']
-        assert json.loads(receipts[name]['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
+        code = run.get('body_public_cli_diagnostic', 'S_SYNTAX')
+        if 'body_public_cli_diagnostic' in run:
+            assert code == ('S_LIBRARY' if continuation else 'S_BODY_SCOPE')
+        assert json.loads(receipts[name]['stderr'])['diagnostic']['code'] == code
     if planned or composition_plan or role_plan:
         expected_receipts.add('provider-query')
         query = receipts['provider-query']; passed(query)
@@ -127,7 +131,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert {m['line'] for m in maps} == ({2, 3, 4, 5, 6} if continuation else {2, 4, 5, 6, 7})
             assert all(m['source'] == 'client.body.vive' and m['column'] > 0 for m in maps)
             assert [m['core_line'] for m in maps] == list(range(4, 4+len(maps)))
-        if surface:
+        if surface or body_surface:
             name = label+'-surface'; expected_receipts.add(name); passed(receipts[name])
             argv = receipts[name]['argv']
             assert argv[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-unit', '$RUNS/'+label+'/client.surface.vive']
@@ -135,6 +139,31 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert argv[argv.index('--entry')+1] == 'finish'
             assert argv[argv.index('--core-library')+1] == '$RUNS/'+label+'/protocol.vive'
             assert argv[argv.index('--output')+1] == '$RUNS/'+label+'/client.vive'
+        if body_surface:
+            name = label+'-surface-context'; expected_receipts.add(name); passed(receipts[name])
+            argv = receipts[name]['argv']
+            assert argv[1:3] == ['$VIVE_ROOT/surface/tools/context.py', '$RUNS/'+label+'/client.surface.vive']
+            context = json.loads(receipts[name]['stdout'])
+            contract = run['derived_contracts'][label]
+            assert contract == context['functions']['finish']
+            assert context['validation'] == 'surface-check-passed'
+            assert context['boundaries']['core_admission'] == 'not-run'
+            assert contract['public'] is False and contract['admission'] == 'private-operation-continuation'
+            assert contract['source_form'] == 'continuation' and contract['source_target'] == 'core.target_first'
+            assert contract['body'] == 'private operation continuations'
+            assert contract['bound_literals'] == {'value': 1 if label == 'wrong-local-value' else 0}
+            assert contract['ordinary_exits'] == {'ok': ['slot','observed','late'], 'err': ['slot','both']}
+            assert contract['identity_forwarded_exits'] == ['err']
+            fields = contract['roles']
+            assert [f['name'] for f in fields] == ['slot','both','notice','observed','late']
+            assert [f['core_type'] for f in fields] == ['slice<word>','Read<Both>','Receipt<Target>','word','LateAck']
+            assert [f['anchor'] for f in fields] == [None,'slot','slot',None,'slot']
+            for edge, roles in [('entry',['slot','both','notice']), *contract['ordinary_exits'].items()]:
+                assert [f['name'] for f in fields if f[edge]] == roles
+            maps = run['source_maps'][label]
+            assert {m['line'] for m in maps} == {2,3,4,5,6}
+            assert all(m['source']=='client.surface.vive' and m['column']>0 for m in maps)
+            assert [m['core_line'] for m in maps] == list(range(4,4+len(maps)))
         wanted_disagreements = [] if label == 'baseline' else corpus['mutants'][label]
         for suffix in ('-check', '-reference', '-export'):
             name = label+suffix; expected_receipts.add(name); passed(receipts[name])

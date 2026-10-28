@@ -29,14 +29,15 @@ def main():
     parser.add_argument('--composition-plan', action='store_true', help='emit the bounded internal branch plan; no Surface body parsing')
     parser.add_argument('--role-plan', action='store_true', help='emit a closed selected-role plan; no Surface body parsing')
     parser.add_argument('--body-probe', action='store_true', help='compile experimental body source outside the public Surface loader')
+    parser.add_argument('--body-surface', action='store_true', help='compile the continuation through the public Surface CLI')
     parser.add_argument('--composition-compact', action='store_true', help='use the shorter independently admitted Core body with explicit release')
     parser.add_argument('--body-syntax', choices=('explicit', 'continuation'), default='explicit')
     args = parser.parse_args()
     if args.body_syntax != 'explicit' and not args.body_probe:
         parser.error('--body-syntax requires --body-probe')
-    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact)) > 1:
+    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact, args.body_surface)) > 1:
         parser.error('select only one source mode')
-    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact
+    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact or args.body_surface
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -45,7 +46,8 @@ def main():
                    check=True, capture_output=True, text=True)
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-        source_kind=('generated Surface private operation forwarding' if args.surface else
+        source_kind=('generated Surface private operation body' if args.body_surface else
+                     'generated Surface private operation forwarding' if args.surface else
                      'compact hand-Core branch composition; Surface body not implemented' if args.composition_compact else
                      ('experimental direct-continuation source probe; outside public Surface loader' if args.body_syntax == 'continuation'
                       else 'experimental explicit source-body probe; outside public Surface loader') if args.body_probe else
@@ -57,9 +59,9 @@ def main():
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe else []),
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe or args.body_surface else []),
             *(['surface/tests/operations/composition'] if composition else []),
-            *(['surface/tools'] if args.surface else [])],
+            *(['surface/tools'] if args.surface or args.body_surface else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
 
     def save():
@@ -127,7 +129,7 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        if args.literal or args.composition or args.body_probe or args.composition_compact:
+        if args.literal or args.composition or args.body_probe or args.composition_compact or args.body_surface:
             value = '  call target_first slot both notice 0 data late ?'
             assert client.count(value) == 1
             wrong_value = client.replace(value, value.replace('notice 0', 'notice 1'))
@@ -179,22 +181,29 @@ def main():
                         else:
                             raise AssertionError('source refusal admitted: '+case['id'])
                     run('body-public-cli', [ROOT/'surface/vive', 'check', directory/'client.body.vive'], expected_exit=2)
-                    assert json.loads(report['commands'][-1]['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
+                    diagnostic = json.loads(report['commands'][-1]['stderr'])['diagnostic']['code']
+                    assert diagnostic == ('S_LIBRARY' if args.body_syntax == 'continuation' else 'S_BODY_SCOPE')
+                    report['body_public_cli_diagnostic'] = diagnostic
                 body = probe(candidate, library, source_name='client.body.vive', syntax=args.body_syntax)
                 implementation, mappings = body.emit()
                 report.setdefault('source_maps', {})[label] = mappings
                 report.setdefault('derived_contracts', {})[label] = body.contract()
                 implementation += '\n'+(fixtures/'forward.vive.inc').read_text()
-            if args.surface:
+            if args.surface or args.body_surface:
                 path.write_text(provider)
-                candidate = (HERE/'forwarding-candidate.vive').read_text()
+                candidate = (fixtures/('continuation-candidate.vive' if args.body_surface else 'forwarding-candidate.vive')).read_text()
                 assert candidate.count('value:0') == 1
                 if label == 'wrong-local-value': candidate = candidate.replace('value:0', 'value:1')
                 source = directory/'client.surface.vive'; source.write_text(candidate)
                 run(label+'-surface', [ROOT/'surface/vive', 'emit-core-unit', source, '--entry', 'finish',
                     '--core-library', path, '--core-query', 'compiled', '--lake', lake,
-                    '--output', directory/'client.vive'])
-                implementation = (directory/'client.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+                    '--output', directory/'client.vive', *(['--map', directory/'source-map.json'] if args.body_surface else [])])
+                if args.body_surface:
+                    context = json.loads(run(label+'-surface-context', [sys.executable, ROOT/'surface/tools/context.py',
+                        source, '--entry', 'finish', '--core-library', path, '--lake', lake]))
+                    report.setdefault('derived_contracts', {})[label] = context['functions']['finish']
+                    report.setdefault('source_maps', {})[label] = json.loads((directory/'source-map.json').read_text())['mappings']
+                implementation = (directory/'client.vive').read_text()+'\n'+(fixtures/'forward.vive.inc').read_text()
             path.write_text(provider+'\n'+driver)
             (directory/'client.vive').write_text(implementation)
             run(label+'-check', [CORE/'.lake/build/bin/vive', 'check', path])
@@ -234,7 +243,7 @@ def main():
         report.update(status='passed', reference_observations=6, native_observations=48,
             admitted_policy_mutants=list(corpus['mutants']), mutant_reference_observations=18,
             mutant_native_observations=18,
-            limits=('Bounded private Surface forwarding; no real I/O, quiescence proof or timing claim.' if args.surface
+            limits=('Bounded private Surface operation unit; no real I/O, quiescence proof or timing claim.' if args.surface or args.body_surface
                     else 'No Surface source admission, real I/O, quiescence proof or timing claim.'))
         save(); print('PASS: '+report['source_kind']+'; 6 Reference/48 native, three admitted policy mutants (18/18)')
     except Exception as error:
