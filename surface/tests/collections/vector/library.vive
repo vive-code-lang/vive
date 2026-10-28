@@ -1,0 +1,48 @@
+import storage
+import ../../../../core/std/owned_vector.vive
+
+# Monomorphic semantic adapter; the existing vector library owns growth policy.
+resource Numbers data:Vector<word>
+
+proc acquire in numbers?:Numbers capacity:word ok numbers capacity err capacity
+  locals data:Vector<word>
+  call vector_init<word> data capacity -> ready refused
+ready:
+  pack numbers data
+  return ok
+refused:
+  return err
+end
+
+proc push in numbers:Numbers value:word ok numbers value err numbers value
+  locals data:Vector<word> item:word
+  unpack numbers data
+  set item value
+  call vector_push<word> data item -> done refused
+refused:
+  drop item
+  pack numbers data
+  return err
+done:
+  pack numbers data
+  return ok
+end
+
+proc pop in numbers:Numbers value?:word ok numbers value err numbers
+  locals data:Vector<word>
+  unpack numbers data
+  call vector_pop<word> data value -> found empty
+found:
+  pack numbers data
+  return ok
+empty:
+  pack numbers data
+  return err
+end
+
+proc release in numbers:Numbers ok - err -
+  locals data:Vector<word>
+  unpack numbers data
+  drop data
+  return ok
+end

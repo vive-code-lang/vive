@@ -4,7 +4,7 @@ Freeze this independent workload before writing its Surface client, Core adapter
 or replay. This is an integration and complete-cost experiment, not a proposed
 new keyword, generic type implementation or public-owner capability.
 
-Use Core's existing `std/vector.vive` library, including the vector implementation
+Use Core's existing `std/owned_vector.vive` library, including the vector implementation
 published through `210fbd9e`. A small ordinary checked Core module wraps a
 `Vector<word>` in a nongeneric opaque resource. Its public procedures acquire,
 push, pop and release. Surface keeps explicit numeric bounds, ordinary refusal
@@ -72,3 +72,8 @@ concurrent vector, foreign driver, arbitrary native fault or cancellation promis
 Do not turn a successful monomorphic adapter into a broad collection guarantee.
 Source, agent cost, binary size and runtime comparisons are separate measurements;
 count setup and glue before claiming progress toward or beyond the 2x floor.
+
+The initial freeze named `std/vector.vive`, which is the separate System-frame
+word collection. Source inspection corrects that path to the typed-storage
+`std/owned_vector.vive` before qualification. No literal behavior, allocation
+expectation or domain changes with this module-selection correction.

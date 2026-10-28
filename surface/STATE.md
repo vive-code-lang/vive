@@ -22,6 +22,25 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The effect checkpoint is published at `1ab8d04f` with a verified board receipt,
+including peer vector transfer `210fbd9e`. The next corpus is
+`tests/collections/vector/`: `61e26a79` freezes 32 literal value/allocation cases.
+Its ordinary checked Core adapter wraps `Vector<word>` in one opaque Numbers
+resource; the Surface client uses existing retained-owner loops and outcomes.
+No compiler syntax or generic/public-owner rule changed. Both emitted strategies
+admit, and three development Reference/native checks pass; full qualification
+is pending from committed source. Core tools rebuilt coherently at `61e26a79`.
+
+Correct the initial protocol's module selection to typed `std/owned_vector.vive`:
+`std/vector.vive` is a separate System-frame facade and does not parse in this
+profile. Initial admission failures are retained locally; no expected output or
+allocation case changed. Run the full Clang/GCC matrix next, including original
+values after refused growth, forced relocation, traps and leaked-owner controls.
+Keep all adapter/library source in later accounting and give direct Core the
+same opportunity to use the library.
+
+### Public outcome checkpoint
+
 Published checkpoint `4fd7ab84` and its mandatory board receipt are verified;
 paired D36/C35 paths are released. Later [physical-effect holdouts](tests/public-outcomes/effects/README.md)
 are frozen at `247a1067` and qualified at `82fcc0d8` with Core tools `d3b571f7`.
