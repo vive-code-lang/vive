@@ -1,6 +1,5 @@
 """Measure clear inside a fully initialized hash-table lifetime on both arms."""
 import argparse
-import csv
 from itertools import product
 import json
 import os
@@ -93,6 +92,6 @@ if __name__=="__main__":
         (out/"intervals").mkdir()
         os.environ["VIVE_CLEAR_INTERVALS"]=str(out/"intervals")
         measure(out,args.cpu,list(product(KINDS,SIZES,MODES,LAYOUTS)),lambda k,n,m:model(n,m)[0],175,
-                modes=ARMS,seed=SEED,name="lifetime")
+                modes=ARMS,seed=SEED,name="lifetime",per_arm_time=True)
         write_ratios(out,"lifetime")
         grade(out)
