@@ -83,6 +83,14 @@ end'''),
   drop visit
   return ok
 end'''),
+        'forge-visit': ('private to its module', '''proc bad in cursor:compact<word> left:word visit?:VectorRetainVisit<word> ok visit err cursor left
+  pack visit cursor left
+  return ok
+end'''),
+        'open-visit': ('private to its module', '''proc bad in visit:VectorRetainVisit<word> cursor?:compact<word> left?:word ok cursor left err visit
+  unpack visit cursor left
+  return ok
+end'''),
         'private-bound': ('private to its module', '''proc bad in visit:ref<VectorRetainVisit<word>> ok = err =
   locals bound:ref<word>
   ref.field bound visit left

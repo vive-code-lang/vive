@@ -2,8 +2,8 @@ import owned_vector.vive
 import compaction.vive
 
 # The scan owns the backing. Only the selected interval can supply a visit.
-private resource VectorRetain<T> cursor:compact<T> left:word
-private resource VectorRetainVisit<T> cursor:compact<T> left:word
+resource VectorRetain<T> cursor:compact<T> left:word
+resource VectorRetainVisit<T> cursor:compact<T> left:word
 
 proc vector_extract_if<T> in vec:Vector<T> first:word end:word scan?:VectorRetain<T> ok first end scan err vec first end
   locals cursor:compact<T> n:word left:word
