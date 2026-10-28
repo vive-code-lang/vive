@@ -672,3 +672,65 @@ occupied:
   pack iter cells next
   return err
 end
+
+# A drain owns the map until every key and value has been yielded or disposed.
+# Its backing can be returned intact, including after an early close.
+resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
+
+proc map_drain<K,V> in map:HashMap<K,V> drain?:HashMapDrain<K,V> ok drain err map
+  locals entries:HashMapIntoIter<K,V>
+  call map_into_iter<K,V> map entries else refused
+  pack drain entries
+  return ok
+refused:
+  return err
+end
+
+proc map_drain_len<K,V> in drain:ref<HashMapDrain<K,V>> count?:word ok = count err =
+  locals entries:ref<HashMapIntoIter<K,V>> cells:ref<slots<HmBucket<K,V>>>
+  ref.field entries drain entries
+  ref.field cells entries cells
+  slots.len count cells
+  drop cells
+  drop entries
+  return ok
+end
+
+proc map_drain_next<K,V> in drain:HashMapDrain<K,V> key?:K value?:V ok = key value err =
+  locals entries:HashMapIntoIter<K,V>
+  unpack drain entries
+  call map_into_next<K,V> entries key value else empty
+  pack drain entries
+  return ok
+empty:
+  pack drain entries
+  return err
+end
+
+proc map_drain_finish_empty<K,V> in drain:HashMapDrain<K,V> map?:HashMap<K,V> ok map err drain
+  locals entries:HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word count:word mask:word
+  unpack drain entries
+  unpack entries cells next
+  slots.len count cells
+  eq count 0 else pending
+  slots.capacity mask cells
+  sub mask mask 1
+  pack map cells mask
+  return ok
+pending:
+  pack entries cells next
+  pack drain entries
+  return err
+end
+
+proc map_drain_close<K,V> in drain:HashMapDrain<K,V> map?:HashMap<K,V> ok map err drain
+  locals key:K value:V
+next:
+  call map_drain_next<K,V> drain key value else empty
+  drop key
+  drop value
+  jump next
+empty:
+  call map_drain_finish_empty<K,V> drain map ?
+  return ok
+end
