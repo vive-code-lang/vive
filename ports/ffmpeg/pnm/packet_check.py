@@ -457,9 +457,9 @@ def workspace(cc, units, work):
                     '-Dfree=pnm_measured_free','-c',HERE/'stream.c','-o',stream],check=True)
     subprocess.run([*flags,'-Dmain=embedded_media_cli','-c',PORT/'main.c','-o',io],check=True)
     names=['pnm_packet','pnm_packet_decode','pnm_packet_tail','pnm_packet_recover','pnm_packet_cadence',
-           'pam_info','pam_decode','sws_image','sws_row_bytes','sws_resize']
+           'pam_info','pam_decode','sws_image_lanes','sws_row_bytes','sws_resize']
     strip='-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections'
-    subprocess.run([*flags,strip,HERE/'packet_workspace.c',stream,io,PORT/'swscale/image_buffer.c',
+    subprocess.run([*flags,strip,HERE/'packet_workspace.c',stream,io,PORT/'swscale/image_buffer.c',PORT/'swscale/image_dispatch.c',
                     *(units/(n+'.o') for n in names),'-o',binary],check=True)
     raw=b'P5\n2 1\n255\nP#'
     a=b'P2\n2 1\n255\n3 4\n';bad=b'P2\n2 1\n3\n8 #'+b'x'*2100000+b'\n'
