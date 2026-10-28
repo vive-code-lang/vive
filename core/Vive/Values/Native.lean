@@ -898,11 +898,8 @@ inductive ExportPlacement where
   | external
   | embedded (inlineRoot : Bool)
 
-/-- Render one checked root with its own foreign grants. Embedded roots give their
-    wrapper internal linkage and qualify all file-scope private identifiers. -/
-def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : ExportPlacement) : Result RenderedExport := do
-  let p ← lowerKeys p proc
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -929,6 +926,19 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      sections ++ [wrapper]) ++ "\n"
   return { symbol, code, providers, fpEnvironment }
+
+/-- Render one checked root with its own foreign grants. Embedded roots give their
+    wrapper internal linkage and qualify all file-scope private identifiers. -/
+def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+    (placement : ExportPlacement) : Result RenderedExport := do
+  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
+
+/-- Check a source once and retain that origin for its subsequent exports. -/
+def prepareSourceExports (p : Program) (trusted : List String) :
+    Result (String → String → ExportPlacement → Result RenderedExport) := do
+  let lower ← prepareSourceLowering p
+  return fun proc symbol placement => do
+    renderSpecialized (← lower proc) proc symbol trusted placement
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code
