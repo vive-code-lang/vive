@@ -373,6 +373,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let x := cell (a left); let y := cell (a right)
     return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
       (← e.layout.exchange p t x y)
+  | .copyWithin i first stop dest =>
+    let elem := e.layout.ctype (← elemType e i)
+    return cond (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))") yes no
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))

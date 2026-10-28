@@ -184,6 +184,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
+  | .copyWithin buf first stop dest => unchanged do
+    need buf; word first; word stop; word dest; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
