@@ -30,6 +30,17 @@ preserves its entry occupancy and a retained input keeps its original descriptor
 def transfersOnSuccess (d : Proc) (s : Slot) : Bool :=
   s.ty != .buf .word || (d.liveOnExit true s == !s.live && d.liveOnExit false s == s.live)
 
+/-- Check the declaration and transfer rules for a foreign leaf. -/
+def checkDeclaration (d : Proc) (symbol : String) : Result Unit := do
+  unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+      d.args.all (fun s => s.ty == .word || s.ty == .buf .word) && d.locals.isEmpty && d.labels.isEmpty &&
+      d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
+    throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
+  unless d.args.all (transfersOnSuccess d) do
+    throw "a foreign word buffer must transfer on success and keep its entry occupancy on refusal"
+  unless isCSymbol symbol do
+    throw "foreign symbol must be an ASCII C identifier, not a C keyword"
+
 theorem word_buffer_exits (d : Proc) (s : Slot) (h : s.ty = .buf .word) :
     transfersOnSuccess d s = true ↔
     d.liveOnExit true s = !s.live ∧ d.liveOnExit false s = s.live := by
