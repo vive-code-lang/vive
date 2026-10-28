@@ -1,0 +1,8 @@
+import protocol.vive
+
+private proc surface_finish in s:slice<word> p:Read<Both>@s r:Receipt<Target>@s b?:buffer<word> a?:LateAck@s ok s b a err s p
+  locals v:word
+  set v 0
+  call target_first s p r v b a ?
+  return ok
+end
