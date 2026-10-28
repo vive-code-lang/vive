@@ -30,7 +30,7 @@ append:
   add i i 1
   jump fill
 copy:
-  call vector_copy_within<@T@> vec first stop dst -> accepted invalid
+  call vector_copy_within_@T@ vec first stop dst -> accepted invalid
 accepted:
   set status 1
   jump inspect
