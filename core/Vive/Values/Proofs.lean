@@ -26,5 +26,7 @@ import Vive.Values.CursorVacancy
 import Vive.Values.ResultRanges
 import Vive.Values.ByteRanges.NativeWordBounds
 
+import Vive.Values.FloatFamilyProof
+
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/
