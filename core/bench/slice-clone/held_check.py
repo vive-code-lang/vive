@@ -66,7 +66,7 @@ bad={
 refused:
   fault
 end"""),
-    "repeat-owner":("word","""proc bad in view:slice<owner> count:word result?:Vector<word> ok = result err =
+    "repeat-owner":("expected slice<word>, found slice<owner>","""proc bad in view:slice<owner> count:word result?:Vector<word> ok = result err =
   call slice_repeat_word view count result ?
   return ok
 end"""),
@@ -74,7 +74,7 @@ end"""),
   drop scan
   return ok
 end"""),
-    "implicit-clone":("type","""proc bad in view:slice<Duty> slot:SliceCloneSlot<Duty>@view item:ref<Duty> scan?:SliceClone<Duty>@view ok view item scan err view slot item
+    "implicit-clone":("expected duty, found ref<duty>","""proc bad in view:slice<Duty> slot:SliceCloneSlot<Duty>@view item:ref<Duty> scan?:SliceClone<Duty>@view ok view item scan err view slot item
   call slice_clone_put<Duty> view slot item scan ?
   return ok
 end"""),
