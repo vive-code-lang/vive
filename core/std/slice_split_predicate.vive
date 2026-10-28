@@ -163,7 +163,7 @@ end
 # A fixed borrowed key can be compared directly through the inner loop. The
 # common finish operation still creates the borrowed subslice and updates bounds.
 private proc split_equal_part<T:key,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> other:word part?:slice<T>@data ok = part err =
-  locals bounds:SplitBounds scan:SplitScan<T,D>@data first:word end:word left:word reverse:word capped:word pos:word back:word matched:word last:word resident:ref<T>
+  locals bounds:SplitBounds scan:SplitScan<T,D>@data first:word end:word left:word reverse:word capped:word pos:word back:word matched:word last:word resident:ref<T> window:slice<T> width:word offset:word
   unpack it bounds
   unpack bounds first end left reverse capped
   eq left 0 -> refused start
@@ -174,16 +174,27 @@ start:
   set matched 0
   eq last 1 -> finish direction
 direction:
-  eq back 0 -> front tail
+  eq back 0 -> front_window tail
+front_window:
+  sub width end first
+  slice.open window data first width else refused
+  set offset 0
 front:
-  lt pos end else finish
-  slice.get resident data pos else refused
+  slice.get resident window offset else exhausted_window
   ref.eq matched resident needle
   drop resident
-  eq matched 0 -> advance finish
+  eq matched 0 -> advance found_window
 advance:
-  add pos pos 1
+  add offset offset 1
   jump front
+found_window:
+  add pos first offset
+  drop window
+  jump finish
+exhausted_window:
+  set pos end
+  drop window
+  jump finish
 tail:
   lt first pos else finish
   sub pos pos 1
