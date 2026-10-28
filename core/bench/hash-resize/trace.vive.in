@@ -1,0 +1,69 @@
+proc resize_trace in reserve:word count:word holes:word mode:word bound:word result?:word ok = result err =
+  locals table:@TABLE@ root:ref<@TABLE@> before:word after:word live:word success:word valid:word needed:word h:word i:word key:word present:word
+  call @INIT@ table reserve else refused
+  call @FILL@ table count else discard
+  call @CUT@ table count holes else discard
+  call @LEN@ table live else discard
+  ref.local root table
+  call @CAP@ root before else bad_root
+  drop root
+  eq mode 0 -> reserve_more choose_shrink
+reserve_more:
+  call @RESERVE@ table bound -> accepted rejected
+choose_shrink:
+  eq mode 1 -> shrink fit
+shrink:
+  call @SHRINK@ table bound -> accepted rejected
+fit:
+  call @FIT@ table -> accepted rejected
+accepted:
+  set success 1
+  jump read
+rejected:
+  set success 0
+read:
+  ref.local root table
+  call @CAP@ root after else bad_root
+  drop root
+  eq success 0 -> same grown
+same:
+  select.eq valid before after 1 0
+  jump observe
+grown:
+  eq mode 0 -> room lower_bound
+room:
+  add needed live bound
+  select.lt valid after needed 0 1
+  jump observe
+lower_bound:
+  eq mode 2 -> fits kept
+fits:
+  select.lt valid after live 0 1
+  jump observe
+kept:
+  lt before bound -> same minimum
+minimum:
+  select.lt needed live bound bound live
+  select.lt valid after needed 0 1
+observe:
+  set h 7
+  mul h h 33
+  add h h success
+  mul h h 33
+  add h h valid
+  drop live
+  call @LEN@ table live else discard
+  mul h h 33
+  add h h live
+  @OBSERVE@
+finish:
+  move h result
+  drop table
+  return ok
+bad_root:
+  drop root
+discard:
+  drop table
+refused:
+  return err
+end
