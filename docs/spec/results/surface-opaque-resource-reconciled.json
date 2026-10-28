@@ -1,0 +1,1421 @@
+{
+  "status": "passed",
+  "core_tools_built_from": "5a06bc7810d430439d26de4a7e76d47139b8ef34",
+  "commands": [
+    {
+      "label": "tool-source",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code",
+        "5a06bc7810d430439d26de4a7e76d47139b8ef34",
+        "--",
+        "."
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-runtime-and-library-source",
+      "argv": [
+        "git",
+        "diff",
+        "--exit-code",
+        "7d5a76c4",
+        "--",
+        "../surface/compiler",
+        "runtime",
+        "std"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-query",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/core/std/owned_vector.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 6541,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_init\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cap\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_reserve\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"additional\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_reserve_exact\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"additional\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_push\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_insert_reserved\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"index\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_insert\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"index\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_remove\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"index\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"item\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_swap_remove\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"index\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"item\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_pop\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"item\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_len\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"size\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_truncate\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"length\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_clear\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_exchange\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"i\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"T\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_swap\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"i\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"j\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_release_empty\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":false,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_drop\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":false,\"name\":\"vec\",\"loanFrom\":null,\"err\":false,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[\"T\"],\"name\":\"vector_order_at\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"a\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"b\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"order\",\"loanFrom\":null,\"err\":true,\"entry\":true}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"vector_get\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"ref\",\"element\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"index\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"ref\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"item\",\"loanFrom\":\"vec\",\"err\":false,\"entry\":false}]},{\"params\":[\"T\"],\"orderParams\":[],\"name\":\"compact_finish\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"compact\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":false,\"name\":\"cur\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"buffer\",\"element\":{\"name\":\"T\",\"kind\":\"parameter\"}},\"ok\":true,\"name\":\"vec\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-inline-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-inline-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-inline-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-inline-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-inline-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11943,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-inline-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-inline-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-inline-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-inline-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12769,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-shared-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-shared-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-shared-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-shared-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-shared-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-shared-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-shared-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-shared-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-shared-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-shared-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11943,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/library-shared-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/library-shared-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/library-shared-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/library-shared-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12769,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-inline-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-inline-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12869,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-inline-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-inline-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13695,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-shared-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-shared-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13168,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-clang-1/guarded-shared-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-clang-1/guarded-shared-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13994,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-inline-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-inline-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11943,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-inline-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-inline-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-inline-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12769,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11907,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-shared-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-shared-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 11943,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/library-shared-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/library-shared-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/library-shared-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12769,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-inline.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12833,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-inline-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-inline-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 12869,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-inline-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-inline-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13695,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O0-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O0-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O2-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O2-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-sanitized-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-sanitized-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-shared.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13132,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-wrong-pop-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-shared-wrong-pop.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-wrong-pop-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-shared-wrong-pop.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13168,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-lost-refused-prefix-native-export-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/vector-gcc-1/guarded-shared-lost-refused-prefix.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-lost-refused-prefix-native-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/vector-gcc-1/guarded-shared-lost-refused-prefix.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 13994,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "peer/inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/peer-replay-2/inline/lowered.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "peer/inline",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/peer-replay-2/inline/lowered.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 7255,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "forgery/inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/forgery-2/inline/lowered.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "forgery/inline",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/forgery-2/inline/lowered.vive",
+        "surface_export",
+        "vive_forged"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 5629,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "peer/shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/peer-replay-2/shared/lowered.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 23 typed procedures\n"
+    },
+    {
+      "label": "peer/shared",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/peer-replay-2/shared/lowered.vive",
+        "surface_export",
+        "vive_vector"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 7561,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    },
+    {
+      "label": "forgery/shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/forgery-2/shared/lowered.vive"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 28,
+      "stderr": "",
+      "stdout": "checked 22 typed procedures\n"
+    },
+    {
+      "label": "forgery/shared",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/forgery-2/shared/lowered.vive",
+        "surface_export",
+        "vive_forged"
+      ],
+      "exit_code": 0,
+      "stdout_bytes": 5629,
+      "stderr": "",
+      "stdout": "Compared generated C remains outside Git"
+    }
+  ],
+  "comparisons": [
+    {
+      "label": "vector-clang-1/library-inline-O0-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-inline-O2-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-inline-sanitized-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-inline-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 11943
+    },
+    {
+      "label": "vector-clang-1/library-inline-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 12769
+    },
+    {
+      "label": "vector-clang-1/library-shared-O0-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-shared-O2-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-shared-sanitized-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-clang-1/library-shared-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 11943
+    },
+    {
+      "label": "vector-clang-1/library-shared-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 12769
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O0-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-O2-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-sanitized-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 12869
+    },
+    {
+      "label": "vector-clang-1/guarded-inline-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 13695
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O0-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-O2-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-sanitized-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 13168
+    },
+    {
+      "label": "vector-clang-1/guarded-shared-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 13994
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O0-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-inline-O2-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-inline-sanitized-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-inline-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 11943
+    },
+    {
+      "label": "vector-gcc-1/library-inline-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 12769
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O0-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-shared-O2-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-shared-sanitized-export",
+      "equal": true,
+      "bytes": 11907
+    },
+    {
+      "label": "vector-gcc-1/library-shared-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 11943
+    },
+    {
+      "label": "vector-gcc-1/library-shared-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 12769
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O0-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-O2-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-sanitized-export",
+      "equal": true,
+      "bytes": 12833
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 12869
+    },
+    {
+      "label": "vector-gcc-1/guarded-inline-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 13695
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O0-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-O2-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-sanitized-export",
+      "equal": true,
+      "bytes": 13132
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-wrong-pop-native-export",
+      "equal": true,
+      "bytes": 13168
+    },
+    {
+      "label": "vector-gcc-1/guarded-shared-lost-refused-prefix-native-export",
+      "equal": true,
+      "bytes": 13994
+    },
+    {
+      "label": "peer/inline",
+      "equal": true,
+      "bytes": 7255
+    },
+    {
+      "label": "forgery/inline",
+      "equal": true,
+      "bytes": 5629
+    },
+    {
+      "label": "peer/shared",
+      "equal": true,
+      "bytes": 7561
+    },
+    {
+      "label": "forgery/shared",
+      "equal": true,
+      "bytes": 5629
+    }
+  ],
+  "source_start": "17b4994372cd13b739bba3b7bf0580a10506a8f9",
+  "provider_interface_equal": true,
+  "source_end": "17b4994372cd13b739bba3b7bf0580a10506a8f9",
+  "limits": "Rendered C and unchanged Surface/runtime/stdlib source comparison only; prior native executions retain their original pins. No new timing or binary execution claim.",
+  "normalization": "Private run root is labeled $RUNS and repository root $VIVE_ROOT. Original command output lengths are retained; no native run is relabeled.",
+  "native_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
+}

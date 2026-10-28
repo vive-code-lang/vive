@@ -38,9 +38,12 @@ tools; the unchanged independent client passes its 384 Reference/960 native
 observations there. The separate opacity receiver at `2361978b` executes the old
 private prototype and rejects it with corrected source authority. Evidence and
 two failed harness attempts are retained at `ec0e9fbd`. Core accepts the original
-D46 boundary wording. Reconcile upstream, verify readers and publish, then
-continue complete source/closure and whole-agent cost work. Independent author source/cases and a receiver have
-arrived privately; inspect and retain their provenance before running them.
+D46 boundary wording. Renderer reconciliation at `17b49943`, using rebuilt
+Core tools `5a06bc78`, admits all 44 programs and reproduces their exact qualified
+C inputs; the provider query is unchanged. Native execution pins remain separate.
+Finish reader verification and publication, then continue complete source/closure
+and whole-agent cost work. The independent client packet is retained unchanged
+under `surface/tests/collections/opaque/peer/` and its local replay is complete.
 The old private-helper inference gap is repaired at `a4bfc72c`:
 inferred owner types must not bypass declared access or one-owner limits.
 D46/C45 is reserved for this bounded module contract; host transport, anchored

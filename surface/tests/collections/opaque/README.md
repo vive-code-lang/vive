@@ -75,6 +75,13 @@ a C export name without the required `vive_` prefix. Absolute host compiler path
 and a corrected observer symbol resolved them without changing a value oracle.
 Generated Core/C and binaries remain ignored build artifacts.
 
+The [renderer reconciliation](../../../../docs/spec/results/surface-opaque-resource-reconciled.json)
+at `17b49943`, using tools rebuilt from merged Core `5a06bc78`, admits all
+44 generated programs and reproduces the exact C inputs compiled in those
+receivers. The checked provider query is unchanged. This compares rendered
+inputs after Core's sparse-drop and foreign-name changes; the native executions
+retain their original revisions and are not claimed as fresh runs.
+
 ```sh
 python3 surface/tests/collections/opaque/evidence.py \
   --check docs/spec/results/surface-opaque-resource-modules.json

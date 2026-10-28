@@ -293,7 +293,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "opaque-resource-module-qualification",
-    "summary": "Opaque resource modules pass local Reference/native receivers, independent client replay and Core D46 boundary review. Retained evidence includes the old provider-scope forgery and rejected corrected source. Publication/reconciliation and full cost accounting are next.",
+    "summary": "D46 opaque resource receivers and Core boundary review pass. Rebuilt Core admits all 44 programs and reproduces their qualified C inputs; finish reader/publication checkpoint, then complete source and closure cost accounting.",
     "paths": [
       "surface/compiler",
       "surface/tests/collections/opaque",
@@ -1399,6 +1399,12 @@
     "forgery_receiver": "2361978bff5dfed949ec5f1a96a19ef676c633d8",
     "qualification": "Each compiler128 Reference/384 native vector+helper cases, eight admitted controls and four empty sanitizer logs; independent client384 Reference/960 native including192 sanitized, all seven peer streams identical; separate historical forgery6 Reference/12 native and two corrected source refusals",
     "core_review": "Core accepts exact7d5a76c4 paired boundary; public readback remains pending",
-    "failed_attempts": "Peer PATH selected bundled Clang without headers; initial forgery receiver used wrong C symbol prefix. Both failures retained separately; no oracle change."
+    "failed_attempts": "Peer PATH selected bundled Clang without headers; initial forgery receiver used wrong C symbol prefix. Both failures retained separately; no oracle change.",
+    "render_reconciliation": {
+      "source": "17b4994372cd13b739bba3b7bf0580a10506a8f9",
+      "tools": "5a06bc7810d430439d26de4a7e76d47139b8ef34",
+      "evidence": "docs/spec/results/surface-opaque-resource-reconciled.json",
+      "scope": "44 admitted generated programs reproduce the exact previously compiled C inputs; provider query unchanged. Earlier native execution pins remain separate."
+    }
   }
 }
