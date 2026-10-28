@@ -465,9 +465,9 @@ private def callActual (d : Proc) (token : String) (position : Nat) : Result (Na
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
 private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec : String) (names : List String)
-    (resolved : Option (List Ty)) : Result Op := do
+    (resolved : Option (List Ty)) (origin : Option String) : Result Op := do
   let (name, spellings) ← nameArg spec
-  let callee ← scope.resolve d.origin name
+  let callee ← scope.resolve (origin.getD d.origin) name
   -- Keep nominal identities chosen inside aliases; a caller may bind the very
   -- same spelling as a type parameter. Hand-built lines have only raw syntax.
   let types ← match resolved with
@@ -530,7 +530,8 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
-private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
+private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String)
+    (callTypes : Option (List Ty)) (callOrigin : Option String) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
@@ -575,7 +576,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | "call" :: spec :: names => resolveCall p scope d spec names callTypes
+  | "call" :: spec :: names => resolveCall p scope d spec names callTypes callOrigin
   | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
   | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
@@ -726,7 +727,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceS
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
         pure (.lookup (← typedSlot d index .word) table)
-      | none => resolveOp p scope d words line.resolvedCall
+      | none => resolveOp p scope d words line.resolvedCall line.callOrigin
     match suffix with
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"

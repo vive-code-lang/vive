@@ -1,0 +1,29 @@
+import ../owned_halves.vive
+import exchange.vive
+
+private proc edit_children<T> in left:mutslice<T> right:mutslice<T> li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
+  eq reverse 0 -> left_first right_first
+left_first:
+  call replace_child<T> left li first else left_failed
+  call replace_child<T> right ri second -> edited right_failed
+right_first:
+  call replace_child<T> right ri second else right_failed
+  call replace_child<T> left li first -> edited left_failed
+edited:
+  set outcome 0
+  return ok
+left_failed:
+  set outcome 2
+  return ok
+right_failed:
+  set outcome 3
+  return ok
+end
+
+proc edit_exclusive_halves<T> in root:Vector<T> mid:word li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
+  split.call edit_children<T> root mid li ri first second reverse outcome -> done refused
+refused:
+  set outcome 1
+done:
+  return ok
+end

@@ -1,0 +1,4 @@
+proc replace_child<T> in child:mutslice<T> index:word replacement:T ok = err =
+  slice.exchange child index replacement ?
+  return ok
+end

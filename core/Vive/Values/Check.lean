@@ -1,4 +1,5 @@
 import Vive.Values.Check.Resolve
+import Vive.Values.ExclusiveSlices
 import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
@@ -322,6 +323,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
+  let p ← ExclusiveSlices.lower p
   -- A map's definition is its canonical loop, even for programmatic clients.
   let sources ← p.procs.mapM fun d => match d.byteMap with
     | some spec =>
