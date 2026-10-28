@@ -805,10 +805,11 @@ end
 # The value stays with the caller. Return the matching original key and
 # inspect this same position again if deletion moved another resident here.
 proc map_filter_take<K,V> in visit:HashMapFilterVisit<K,V> scan?:HashMapFilter<K,V> key?:K ok scan key err visit
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word hash:word
+  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word hash:word hole:word
   unpack visit scan hash key
   unpack scan cells mask pos left
-  call hm_close<K,V> cells mask pos -> done done
+  set hole pos
+  call hm_close<K,V> cells mask hole -> done done
 done:
   pack scan cells mask pos left
   return ok
