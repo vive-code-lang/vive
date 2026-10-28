@@ -1,6 +1,6 @@
 # Forward two-byte endian maps
 
-The Netpbm decoder calls an ordinary map whose scalar procedure returns the input unchanged. Core elaborates it into two byte loads, shifts and XORs to assemble the sample, followed by the checked mapper and two stores. The native compiler recognizes both 16-bit endian directions from the actual instructions, register identities, successor edges, backedge and result assignment. [Checked map matcher](../../Vive/Values/IdentityMap.lean)
+The Netpbm decoder calls an ordinary map whose scalar procedure returns the input unchanged. Core elaborates it into two byte loads, shifts and XORs to assemble the sample, followed by the checked mapper and two stores. The native compiler recognizes both 16-bit endian directions from the actual instructions, register identities, successor edges, backedge and result assignment. [Checked map matcher](../../Vive/Values/IdentityMap/Plan.lean)
 
 At the loop header, a counted loop may swap the prefix if both cursors start at zero, the input is an even number of bytes greater than two, the complete output fits and the two ranges are disjoint. It uses fixed-size `memcpy` for unaligned words. The final pair executes the original scalar instructions. They overwrite the private sample and byte temporaries, advance both cursors, and reach the checked result assignment and the caller’s continuation. Short inputs, overlapping internal views, fallible mappers and captured contexts keep their source behavior. [Native emitter](../../Vive/Values/Native.lean)
 
