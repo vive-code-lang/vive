@@ -30,3 +30,24 @@ LEAN_PATH=".:$CORE_LIB" lean --run SplitReceiver.lean \
 ```
 
 These statements bind the observed callback arity and two forwarding orders. General source elaboration, native refinement and task lifetime remain separate obligations.
+
+## Custody across successive exchanges
+
+`ExchangeHistory.lean` uses the returned registers of `Reference.Machine.exec` to determine the backing and displaced item at each step. `call_has_step` establishes an ordinary return for every valid incoming extent and every local index, including an out-of-range index. `history_preserves` covers an empty history or any finite sequence of these worker calls. The backing length and allocator state stay equal, and the caller’s replacements together with the resident values form a permutation of their original contents. `obligations_preserved` applies any projection from a value to a list of obligations. It preserves the multiplicity of nested owners even when payloads are equal.
+
+The history starts at each worker entry with a valid child extent and enough instruction fuel. It models the caller selecting one existing replacement slot and retaining its other slots. Establishing this call discipline for an arbitrary callback body is a separate proof obligation.
+
+`HistoryWitness.lean` reads the two real checked source packages. In each generated worker it executes eight exchanges over six nested owners with identical word payloads and distinct owner IDs. The sequence alternates child ranges and replacement slots, refuses an out-of-range index, the largest word and an empty child, and observes every intermediate owner position and the allocator state.
+
+```sh
+LEAN_PATH=".:$CORE_LIB" lean -o ExchangeHistory.olean ExchangeHistory.lean
+LEAN_PATH=".:$CORE_LIB" lean --run HistoryWitness.lean "$LEXICAL/halves.vive" "$LEXICAL/forward_pair.vive"
+```
+
+## Returning from a split callback
+
+`returns` and `returnsForwarded` start at the callback’s actual return instruction with its declared child formals. They execute that instruction and the generated wrapper’s return in the reference machine. On success and refusal the outer continuation receives the edited backing, the returned ordinary operands and the original order of child descriptors. The split wrapper passes the cut twice. The left length and right start restore the same word to that one caller slot. The transfer reads only the formals, so a private local tail does not change the caller’s result. The callback’s own checker determines which local obligations it may carry to a return.
+
+The two source packages also run five complete callback histories each. A cut at one leaves child lengths one and three. The cases observe both return edges, a refusal after an earlier write, a cut that refuses before entry, and an index admitted only when the forwarder reverses the two children. Each run observes the full backing and all seven caller operands after return. These concrete histories start at the wrapper entry. The two theorems quantify over callback return states with the declared descriptor words, arbitrary private locals and arbitrary outer continuations.
+
+`cut_retained` uses the compiler’s two certificates for the repeated scalar argument. The left child’s length and the right child’s start both equal the incoming cut at every visit in the callback’s reference history. `returns_checked_cut` therefore allows the two returned words to be supplied independently. The receiver checks both certificates on the real direct and reversed forwarding packages. The return theorem still starts at a reached ordinary return with the declared backing and other formals in place.
