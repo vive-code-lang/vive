@@ -6,6 +6,7 @@ import json
 from itertools import product
 import os
 from pathlib import Path
+import shutil
 from statistics import median, quantiles
 import sys
 
@@ -44,7 +45,7 @@ def build(out, here, kinds):
                 rust=run(rust, "--version", "--verbose").stdout.strip(), cflags=cflags, rustflags=rflags)
 
 
-def check(out, here, kinds, modes, model, name):
+def check(out, here, kinds, modes, model, name, storage_counts=None):
     native = refs = allocations = 0
     with (out / f"{name}-allocations.tsv").open("w") as f:
         table = csv.writer(f, delimiter="\t", lineterminator="\n")
@@ -67,8 +68,9 @@ def check(out, here, kinds, modes, model, name):
                     counts = list(map(int, result.stderr.split()))
                     payloads = created if kinds[kind] else 0
                     assert int(result.stdout.split()[0]) == expected
-                    assert sum(counts[:3]) == counts[3] == payloads + 1 and counts[4:] == [0, payloads], (
-                        kind, n, mode, arm, counts, payloads)
+                    backings, resizes = storage_counts(n, mode) if storage_counts else (1, 0)
+                    assert sum(counts[:3]) == counts[3] == payloads + backings
+                    assert counts[4:] == [resizes, payloads], (kind, n, mode, arm, counts)
                     table.writerow((kind, n, mode, arm, *counts, payloads, expected))
                     allocations += 1
     print(f"{native} native/stock lifecycles, {refs} Reference, {allocations} allocation histories", flush=True)
@@ -93,7 +95,40 @@ def write_ratios(out, name):
                             *(f"{q:.5f}" for q in quartiles)))
 
 
-def compare(here, kinds, modes, model, name, seed, description):
+def strategy_ratios(out, baseline, candidate):
+    rows = {r["pid"]: r for r in map(json.loads, (out / "strategies-samples.jsonl").read_text().splitlines())}
+    cells = defaultdict(list)
+    for group in map(json.loads, (out / "strategies-groups.jsonl").read_text().splitlines()):
+        if group["accepted"]:
+            members = [rows[p] for p in group["pids"]]
+            cells[tuple(group["case"])].append({r["arm"]: r["elapsed_ns"] / r["repeats"] for r in members})
+    with (out / "strategies-ratios.tsv").open("w") as f:
+        table = csv.writer(f, delimiter="\t", lineterminator="\n")
+        table.writerow(("kind", "n", "mode", "layout", "arm", "relative_to", "blocks", "arm_ns", "other_ns",
+                        "q25", "median", "q75"))
+        for key, groups in sorted(cells.items()):
+            for a, b in ((candidate, baseline), (baseline, "rust"), (candidate, "rust")):
+                quartiles = quantiles([t[a] / t[b] for t in groups], n=4, method="inclusive")
+                table.writerow((*key, a, b, len(groups), round(median(t[a] for t in groups)),
+                                round(median(t[b] for t in groups)), *(f"{v:.5f}" for v in quartiles)))
+
+
+def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_ms, seed):
+    """Compare two prebuilt Vive variants and one stock Rust arm in all six orders."""
+    (base_name, base_dir), (variant_name, variant_dir) = baseline, candidate
+    sources = {base_name: (base_dir, "vive"), variant_name: (variant_dir, "vive"),
+               "rust": (base_dir, "rust")}
+    out.mkdir(parents=True)
+    for kind, layout, arm in product(kinds, LAYOUTS, sources):
+        directory, language = sources[arm]
+        shutil.copy2(directory / f"{kind}-{language}-{layout}", out / f"{kind}-{arm}-{layout}")
+    measure(out, cpu, list(product(kinds, SIZES, modes, LAYOUTS)),
+            lambda kind, n, mode: model(n, mode)[0], target_ms,
+            modes=dict.fromkeys(sources, 0), seed=seed, name="strategies")
+    strategy_ratios(out, base_name, variant_name)
+
+
+def compare(here, kinds, modes, model, name, seed, description, *, storage_counts=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cpu", type=int)
@@ -102,7 +137,7 @@ def compare(here, kinds, modes, model, name, seed, description):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     environment = build(out, here, kinds)
-    check(out, here, kinds, modes, model, name)
+    check(out, here, kinds, modes, model, name, storage_counts)
     (out / "environment.json").write_text(json.dumps(environment, indent=2) + "\n")
     if args.cpu is not None:
         measure(out, args.cpu, list(product(kinds, SIZES, modes, LAYOUTS)),

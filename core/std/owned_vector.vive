@@ -13,22 +13,63 @@ refused:
   return err
 end
 
+# Geometric growth from an empty allocation starts at four. A doubled
+# capacity outside the word range lets bulk requests try their exact total.
+private proc vector_growth in cap:word next?:word ok = next err =
+  eq cap 0 -> first double
+first:
+  set next 4
+  return ok
+double:
+  le cap 9223372036854775807 else refused
+  add next cap cap
+  return ok
+refused:
+  return err
+end
+
 private proc vector_room<T> in vec:Vector<T> ok = err =
   locals len:word cap:word next:word
   buffer.len len vec
   buffer.capacity cap vec
-  lt len cap -> done full
-full:
-  eq cap 0 -> first double
-first:
-  set next 4
-  jump reserve
-double:
-  le cap 9223372036854775807 else refused
-  add next cap cap
+  lt len cap -> done grow
+grow:
+  call vector_growth cap next else refused
+  buffer.reserve vec next else refused
+done:
+  return ok
+refused:
+  return err
+end
+
+# Reserve room for additional elements without changing the live prefix.
+proc vector_reserve<T> in vec:Vector<T> additional:word ok = err =
+  locals len:word cap:word required:word next:word
+  buffer.len len vec
+  add required len additional
+  le len required else refused
+  buffer.capacity cap vec
+  le required cap -> done grow
+grow:
+  call vector_growth cap next -> choose exact
+choose:
+  le required next -> reserve exact
+exact:
+  set next required
 reserve:
   buffer.reserve vec next else refused
 done:
+  return ok
+refused:
+  return err
+end
+
+proc vector_reserve_exact<T> in vec:Vector<T> additional:word ok = err =
+  locals len:word required:word
+  buffer.len len vec
+  add required len additional
+  le len required else refused
+  buffer.reserve vec required else refused
   return ok
 refused:
   return err
