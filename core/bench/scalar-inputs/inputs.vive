@@ -12,6 +12,14 @@ proc repeated in value:word out?:word ok = out err =
   return ok
 end
 
+proc mixed_divisor in value:word out?:word ok = out err =
+  locals fixed?:word varying?:word
+  call forwarded_quotient 2 value fixed ?
+  call forwarded_quotient value value varying ?
+  add out fixed varying
+  return ok
+end
+
 private proc forwarded_quotient in a:word b:word out?:word ok = out err =
   call quotient a b out ?
   return ok

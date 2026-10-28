@@ -92,7 +92,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
 
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
-    (mayFault fixedReads fpEnvironment : Bool) (valueBytes : List Nat) : Result String := do
+    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) : Result String := do
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   let outputs ← entry.hostEntryResults
@@ -105,7 +105,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
     let n := toString i
     "  " ++ layout.ctype s.ty ++
       " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };"
-  let passed := args.map fun (_,i) => (if valueBytes.contains i then "x" else "&x") ++ toString i
+  let passed := args.map fun (_,i) => (if valueInputs.contains i then "x" else "&x") ++ toString i
   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"

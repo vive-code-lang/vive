@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+bool vive_mixed_divisor(uint64_t value, uint64_t *out);
 bool vive_repeated(uint64_t input, uint64_t *out);
 bool vive_integer(uint64_t input, uint64_t *out);
 bool vive_looped(uint64_t input, uint64_t *out);
@@ -40,6 +41,9 @@ int main(void) {
         uint64_t n = words[i], out = sentinel;
         assert(vive_repeated(n, &out) == (n != 0));
         assert(out == (n ? 1 : sentinel));
+        out = sentinel;
+        assert(vive_mixed_divisor(n, &out) == (n != 0));
+        assert(out == (n ? n / 2 + 1 : sentinel));
         assert(vive_integer(n, &out) && out == (n == UINT64_MAX));
         assert(vive_looped(n, &out) && out == 0);
         assert(vive_foreign_inputs(n, &out) && out == ((n & 1) ? n : 3 * n + 43));
