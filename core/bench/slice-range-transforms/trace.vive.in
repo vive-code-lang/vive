@@ -1,0 +1,72 @@
+import @LIB@
+
+private proc fill in vec:Vector<@T@> n:word base:word same:word ok = err =
+  locals i:word head:word tail:word item:@T@
+  set i 0
+next:
+  lt i n else done
+  add head base i
+  eq same 0 -> make collide
+collide:
+  and head head 3
+make:
+  @MAKE@
+  buffer.put vec item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc drain in vec:Vector<@T@> h:word ok h err h
+  locals value:@T@ head:word
+next:
+  buffer.take vec value else done
+  @READ@
+  mul h h 33
+  add h h head
+  drop value
+  jump next
+done:
+  drop vec
+  return ok
+end
+
+proc ranges in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
+  locals left:Vector<@T@> right:Vector<@T@> base:word h:word
+  buffer.init left n else refused
+  set base 0
+  call fill left n base same else discard_left
+  buffer.init right m else discard_left
+  set base 32
+  call fill right m base same else discard_pair
+  eq mode 0 -> separate sibling_test
+separate:
+  call vector_swap_with_slice<@T@> left a b right c d -> accepted rejected
+sibling_test:
+  @SAME_OR_COPY@
+accepted:
+  set h 232
+  jump fold
+rejected:
+  set h 231
+fold:
+  call drain left h -> right_side right_side
+right_side:
+  mul h h 33
+  add h h 999
+  call drain right h -> finish finish
+finish:
+  set result h
+  return ok
+discard_pair:
+  drop right
+discard_left:
+  drop left
+refused:
+  return err
+end

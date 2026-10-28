@@ -1,0 +1,131 @@
+import owned_vector.vive
+import compaction.vive
+
+# Validate both half-open ranges and their equal lengths before moving a value.
+private proc swap_count in val a:word val b:word val left_len:word val c:word val d:word val right_len:word count?:word ok = count err =
+  locals other:word
+  le a b else invalid
+  le b left_len else invalid
+  le c d else invalid
+  le d right_len else invalid
+  sub count b a
+  sub other d c
+  eq count other -> valid mismatch
+mismatch:
+  drop count
+invalid:
+  return err
+valid:
+  return ok
+end
+
+# Each compaction cursor takes and refills one original slot per pair. The
+# two buffers retain their original allocations, lengths and capacities.
+proc vector_swap_with_slice<T> in left:Vector<T> a:word b:word right:Vector<T> c:word d:word ok = err =
+  locals ln:word rn:word count:word lc:compact<T> rc:compact<T> x:T y:T
+  buffer.len ln left
+  buffer.len rn right
+  call swap_count a b ln c d rn count else invalid
+  eq count 0 -> done open
+open:
+  compact.open lc left a else invalid
+  compact.open rc right c else restore_left
+next:
+  compact.next lc x else restore_both
+  compact.next rc y else replace_left
+put_left:
+  compact.keep lc y else put_left
+put_right:
+  compact.keep rc x else put_right
+  sub count count 1
+  eq count 0 -> close next
+close:
+  call compact_finish<T> lc left -> close_right close_right
+close_right:
+  call compact_finish<T> rc right -> done done
+done:
+  return ok
+replace_left:
+  compact.keep lc x else replace_left
+restore_both:
+  call compact_finish<T> rc right -> restore_left restore_left
+restore_left:
+  call compact_finish<T> lc left -> invalid invalid
+invalid:
+  return err
+end
+
+# Two ranges of a single owning vector may be swapped only when disjoint.
+proc vector_swap_disjoint_slices<T> in vec:Vector<T> a:word b:word c:word d:word ok = err =
+  locals n:word count:word i:word j:word
+  buffer.len n vec
+  call swap_count a b n c d n count else invalid
+  eq count 0 -> done ranges
+ranges:
+  le b c -> begin other
+other:
+  le d a else invalid
+begin:
+  set i a
+  set j c
+swap:
+  buffer.swap vec i j else invalid
+  add i i 1
+  add j j 1
+  lt i b -> swap done
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Read the source word through a shared loan, release that loan, then replace
+# the destination. This never duplicates a move-only element.
+private proc copy_word_at in vec:Vector<word> src:word dst:word ok = err =
+  locals item:ref<word> value:word
+  buffer.borrow item vec src else refused
+  ref.word value item
+  drop item
+  buffer.exchange vec dst value else refused
+  return ok
+refused:
+  return err
+end
+
+proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
+  locals n:word count:word room:word i:word j:word
+  buffer.len n vec
+  le first end else invalid
+  le end n else invalid
+  le dst n else invalid
+  sub count end first
+  sub room n dst
+  le count room else invalid
+  eq count 0 -> done same
+same:
+  eq first dst -> done direction
+direction:
+  le dst first -> forward overlap
+overlap:
+  le end dst -> forward backward
+forward:
+  set i first
+  set j dst
+front:
+  call copy_word_at vec i j else invalid
+  add i i 1
+  add j j 1
+  lt i end -> front done
+backward:
+  set i end
+  add j dst count
+back:
+  sub i i 1
+  sub j j 1
+  call copy_word_at vec i j else invalid
+  lt first i -> back done
+done:
+  return ok
+invalid:
+  return err
+end
