@@ -282,7 +282,7 @@ The original Regolith write, flush, read and reopen test passed. The port
 matched stock Rust on 30 captured SSTable blocks and all 210 full or truncated
 decoder responses. On that tape, the checked periodic-copy lowering reduced
 whole-decoder guest instructions by 6.85% against the earlier Vive compiler.
-Stock Rust used 0.72% fewer instructions relative to its own count. This
+The optimized port used 0.72% more instructions than stock Rust. This
 comparison counts decoder work. Elapsed database throughput requires its own
 measurement.
 [Host renderer](../../core/Vive/RustHost.lean).
