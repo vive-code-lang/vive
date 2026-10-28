@@ -1,6 +1,6 @@
 # Adjacent deduplication
 
-`vector_dedup<T:key>` preserves the first original element of each consecutive equal run. A later equal element separated by another key is retained. The algorithm scans the live vector once through a typed compaction cursor. It holds the first owner of each run in a local, drops later equals as they are encountered, and moves that survivor into the kept prefix when the run ends. It retains the vector's allocation and uses constant extra space. [Checked implementation](../../std/dedup.vive) · [Compaction cursor](../vector-compact/README.md)
+`vector_dedup<T:key>` preserves the first original element of each consecutive equal run. A later equal element separated by another key is retained. It alternates two shared loans while scanning the distinct prefix. If every adjacent pair differs, the original vector stays in place. At the first equal pair it starts compaction at that pair's left element, keeps the first original in each run and drops later equals. It retains the original allocation and uses constant extra storage.
 
 The native tests cover all ternary inputs through length seven, longer runs, nonadjacent duplicates, alternating words and mixed runs. Equal-content owners receive independent allocations. The oracle verifies the retained physical addresses in order, every discarded pointer exactly once, and zero extra allocations. Refused construction exercises every allocation boundary. Selected traces also run through the reference interpreter.
 
@@ -17,3 +17,11 @@ Each arm constructs a reserved vector, compacts adjacent equal values, folds eve
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/vector-dedup/measure.py \
   --out /tmp/vive-dedup --source-revision "$(git rev-parse HEAD)" --cpu 30
 ```
+
+## First-duplicate scan
+
+The Rust 1.88 comparison covers 3,484 histories, including a first duplicate at either end or in the middle of a 32-element vector. Across words and separately allocated owners, the alternating scan matched 6,968 native histories and 23,746 original owner releases. The Reference interpreter matched 210 selected cases.
+
+The elapsed comparison used the Values issuer at `cea48e72`, structural scan `4ff928a6`, and the fresh-vector driver at `e5209674`. Each operation received a freshly constructed vector. The clock excluded construction and destruction of the returned vector. Clang++ 18 used libstdc++ `std::unique` followed by `erase`. Two link layouts each contributed eight admitted pairs per case. Across 24 cases, 192 of 765 pairs passed the CPU controls.
+
+For 65,536 distinct items, the new scan took 0.501–0.502 times the previous Vive elapsed time for words and 0.764–0.771 times for owners. With runs of eight words the ratios were 0.556 and 1.076. For owning values the largest repeated-key regression was 2.5%. The instruction table uses mode 0 for distinct keys, 1 for runs of eight, 2 for all equal, and 3 for alternating keys. [Paired timings](results/borrow-scan/elapsed.tsv) · [Instructions](results/borrow-scan/instructions.tsv)
