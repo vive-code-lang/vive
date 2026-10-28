@@ -69,7 +69,6 @@ next:
   @VISIT_VALUE@
   xor head tag 256
   eq read head else abort_visit
-  drop selected
   call choose tag predicate selected else abort_visit
   eq change 0 -> decide update
 update:
@@ -87,9 +86,12 @@ recorded:
 decide:
   eq selected 0 -> keep take
 keep:
-  call map_filter_keep<@T@,@T@> visit value scan else keep
+  drop selected
+keep_value:
+  call map_filter_keep<@T@,@T@> visit value scan else keep_value
   jump next
 take:
+  drop selected
   call map_filter_take<@T@,@T@> visit scan key else abort_visit
   @TAKEN_KEY@
   shr read read 6
