@@ -1,0 +1,240 @@
+import ../../std/vector_into_iter.vive
+
+resource Member tag:word data:owner
+
+private proc fill in vec:Vector<Member> n:word ok = err =
+  locals i:word tag:word tail:word box:owner item:Member
+  set i 0
+next:
+  lt i n else done
+  set tag i
+  xor tail i 90
+  owner.from box i tail else refused
+  pack item tag box
+  call vector_push<Member> vec item else held
+  add i i 1
+  jump next
+held:
+  unpack item tag box
+  drop box
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc settle in item:Member h:word ok h err h
+  locals tag:word box:owner
+  unpack item tag box
+  mul h h 33
+  add h h tag
+  drop box
+  return ok
+end
+
+private proc finish_vec in vec:Vector<Member> h:word ok h err h
+  locals size:word item:Member
+  buffer.len size vec
+  mul h h 33
+  add h h size
+pop:
+  call vector_pop<Member> vec item else finish
+  call settle item h -> pop pop
+finish:
+  call vector_release_empty<Member> vec -> done finish
+done:
+  return ok
+end
+
+# Keep a sub-slice and its element/field loans live while reading the payload.
+private proc scan in view:slice<Member> h:word ok = err =
+  locals n:word i:word child:slice<Member> elem:ref<Member> data:ref<owner> tag:word
+  slice.len n view
+  mul h h 33
+  add h h n
+  slice.open child view 0 n else refused
+  set i 0
+next:
+  lt i n else done
+  slice.get elem child i else bad_child
+  ref.field data elem data
+  ref.load tag data 0 else bad_data
+  mul h h 33
+  add h h tag
+  drop data
+  drop elem
+  add i i 1
+  jump next
+bad_data:
+  drop data
+  drop elem
+bad_child:
+  drop child
+refused:
+  return err
+done:
+  drop child
+  return ok
+end
+
+private proc inspect in drain:VectorDrain<Member> h:word ok = err =
+  locals parent:ref<VectorDrain<Member>> view:slice<Member>
+  ref.local parent drain
+  call vector_drain_slice<Member> parent view else refused
+  call scan view h -> done failed
+done:
+  drop view
+  drop parent
+  return ok
+failed:
+  drop view
+refused:
+  drop parent
+  return err
+end
+
+# Inspect before each move, including an exhausted drain. Mix the returned
+# vector's survivors into the same digest and explicitly settle every Member.
+proc drain_view in n:word first:word end:word mode:word result?:word ok = result err =
+  locals vec:Vector<Member> drain:VectorDrain<Member> item:Member cap:word h:word side:word step:word
+  add cap n 2
+  set h 7
+  call vector_init<Member> vec cap else failed
+  call fill vec n else cleanup
+  call vector_drain<Member> vec first end drain else refused
+  mul h h 33
+  add h h 1
+  set step 0
+next:
+  call inspect drain h else recover
+  lt mode 2 -> fixed alternate
+fixed:
+  set side mode
+  jump choose
+alternate:
+  xor side mode step
+  and side side 1
+choose:
+  eq side 0 -> front back
+front:
+  call vector_drain_next<Member> drain item -> moved exhausted
+back:
+  call vector_drain_next_back<Member> drain item -> moved exhausted
+moved:
+  call settle item h -> inc inc
+inc:
+  add step step 1
+  jump next
+exhausted:
+  call vector_drain_finish_empty<Member> drain vec -> finish recover
+recover:
+  call vector_drain_next<Member> drain item -> discard exhausted
+discard:
+  call settle item h -> recover recover
+refused:
+  mul h h 33
+finish:
+  call finish_vec vec h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call finish_vec vec h -> failed failed
+failed:
+  return err
+end
+
+# Inspect a consuming iterator after front and back withdrawals, then recover
+# the remaining owners. Empty withdrawals leave custody with the iterator.
+proc into_view in n:word front:word back:word unused:word result?:word ok = result err =
+  locals vec:Vector<Member> iter:VectorIntoIter<Member> item:Member parent:ref<VectorIntoIter<Member>> view:slice<Member> cap:word h:word i:word
+  add cap n 2
+  set h 7
+  call vector_init<Member> vec cap else failed
+  call fill vec n else cleanup
+  call vector_into_iter<Member> vec iter else cleanup
+  set i 0
+front_loop:
+  lt i front else begin_back
+  call vector_into_next<Member> iter item else begin_back
+  call settle item h -> inc_front inc_front
+inc_front:
+  add i i 1
+  jump front_loop
+begin_back:
+  set i 0
+back_loop:
+  lt i back else inspect_range
+  call vector_into_next_back<Member> iter item else inspect_range
+  call settle item h -> inc_back inc_back
+inc_back:
+  add i i 1
+  jump back_loop
+inspect_range:
+  ref.local parent iter
+  call vector_into_slice<Member> parent view else missing
+  call scan view h -> observed observed
+observed:
+  drop view
+missing:
+  drop parent
+  call vector_into_remaining<Member> iter vec -> result_vec result_vec
+result_vec:
+  call finish_vec vec h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call finish_vec vec h -> failed failed
+failed:
+  return err
+end
+
+# Both raw spellings observe the unread interval after removing its first
+# and last owners, even when the kept prefix is separated by a vacancy.
+proc raw_view in n:word position:word start:word count:word result?:word ok = result err =
+  locals vec:Vector<Member> cursor:compact<Member> parent:ref<compact<Member>> a:slice<Member> b:slice<Member> item:Member h:word cap:word
+  add cap n 2
+  set h 7
+  call vector_init<Member> vec cap else failed
+  call fill vec n else cleanup
+  compact.open cursor vec position else invalid
+  mul h h 33
+  add h h 1
+  compact.next cursor item else inspect_slices
+  call settle item h -> rear rear
+rear:
+  compact.next_back cursor item else inspect_slices
+  call settle item h -> inspect_slices inspect_slices
+inspect_slices:
+  ref.local parent cursor
+  slice.open a cursor start count else no_direct
+  slice.open b parent start count else no_shared
+  mul h h 33
+  add h h 1
+  call scan a h -> second second
+second:
+  call scan b h -> release release
+release:
+  drop b
+  drop a
+  jump finish
+no_shared:
+  drop a
+no_direct:
+  mul h h 33
+finish:
+  drop parent
+  call compact_finish<Member> cursor vec -> observe observe
+invalid:
+  mul h h 33
+observe:
+  call finish_vec vec h -> done done
+done:
+  set result h
+  return ok
+cleanup:
+  call finish_vec vec h -> failed failed
+failed:
+  return err
+end

@@ -46,6 +46,21 @@ proc vector_into_len<T> in iter:VectorIntoIter<T> n?:word ok = n err =
   return ok
 end
 
+# Borrow only the contiguous interval between the two consuming endpoints.
+proc vector_into_slice<T> in iter:ref<VectorIntoIter<T>> view?:slice<T>@iter ok = view err =
+  locals cursor:ref<compact<T>> count:ref<word> n:word
+  ref.field cursor iter cursor
+  ref.field count iter left
+  ref.word n count
+  drop count
+  slice.open view cursor 0 n else refused
+  drop cursor
+  return ok
+refused:
+  drop cursor
+  return err
+end
+
 # Recover the remaining owners in their original order and capacity.
 proc vector_into_remaining<T> in iter:VectorIntoIter<T> vec?:Vector<T> ok vec err vec
   locals cursor:compact<T> left:word
@@ -98,6 +113,17 @@ proc vector_drain_len<T> in drain:ref<VectorDrain<T>> n?:word ok = n err =
   drop count
   drop inner
   return ok
+end
+
+proc vector_drain_slice<T> in drain:ref<VectorDrain<T>> view?:slice<T>@drain ok = view err =
+  locals inner:ref<VectorIntoIter<T>>
+  ref.field inner drain inner
+  call vector_into_slice<T> inner view else refused
+  drop inner
+  return ok
+refused:
+  drop inner
+  return err
 end
 
 proc vector_drain_next<T> in drain:VectorDrain<T> item?:T ok = item err =
