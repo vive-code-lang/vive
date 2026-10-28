@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "origin": "Literal oracle authored from the split custody contract: target mismatch refuses and consumes its receipt, successful target writes0, stale ack refuses, generation exhaustion retires the identity. No emitter output supplies these expectations.",
+  "cases": [
+    {
+      "id": "0-0",
+      "inputs": [
+        0,
+        0
+      ],
+      "words": [
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "0-1",
+      "inputs": [
+        0,
+        1
+      ],
+      "words": [
+        1,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "7-0",
+      "inputs": [
+        7,
+        0
+      ],
+      "words": [
+        0,
+        0,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "7-1",
+      "inputs": [
+        7,
+        1
+      ],
+      "words": [
+        1,
+        0,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "18446744073709551615-0",
+      "inputs": [
+        18446744073709551615,
+        0
+      ],
+      "words": [
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "18446744073709551615-1",
+      "inputs": [
+        18446744073709551615,
+        1
+      ],
+      "words": [
+        1,
+        0,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "allocation_allowed": {
+    "attempts": 1,
+    "allocations": 1,
+    "releases": 1,
+    "final_word": 777
+  },
+  "allocation_denied": {
+    "ok": false,
+    "words": [
+      17,
+      29,
+      41,
+      53,
+      65
+    ],
+    "attempts": 1,
+    "allocations": 0,
+    "releases": 0,
+    "final_word": 0
+  },
+  "mutants": {
+    "wrong-local-value": [
+      "0-0",
+      "0-1",
+      "7-0",
+      "7-1",
+      "18446744073709551615-0",
+      "18446744073709551615-1"
+    ],
+    "accept-stale-target": [
+      "0-1",
+      "7-1",
+      "18446744073709551615-1"
+    ],
+    "accept-stale-ack": [
+      "0-0",
+      "0-1",
+      "7-0",
+      "7-1",
+      "18446744073709551615-0",
+      "18446744073709551615-1"
+    ]
+  }
+}

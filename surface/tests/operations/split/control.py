@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Qualify independent split-result behavior before Surface implementation."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+CORE = ROOT/'core'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifacts', type=Path, required=True)
+    parser.add_argument('--lake', type=Path, required=True)
+    parser.add_argument('--core-tools-built-from', required=True)
+    args = parser.parse_args()
+    out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
+    lake = args.lake.resolve()
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    tools = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
+    subprocess.run(['git', 'diff', '--exit-code', tools, '--', 'core'], cwd=ROOT,
+                   check=True, capture_output=True, text=True)
+    corpus = json.loads((HERE/'cases.json').read_text())
+    report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
+        source_kind='hand-Core split-result control; Surface candidate not compiled',
+        working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
+            str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).splitlines(), commands=[], observations={})
+
+    def save():
+        path = out/'report.tmp'; path.write_text(json.dumps(report, indent=2)+'\n')
+        os.replace(path, out/'report.json')
+
+    def run(label, argv):
+        command = list(map(str, argv))
+        result = subprocess.run(command, cwd=CORE, text=True, capture_output=True, timeout=180)
+        (out/(label+'.stdout')).write_text(result.stdout)
+        (out/(label+'.stderr')).write_text(result.stderr)
+        norm = lambda s: s.replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
+        receipt = dict(label=label, argv=[norm(s) for s in command], exit_code=result.returncode,
+                       stdout=norm(result.stdout), stderr=norm(result.stderr))
+        if label.endswith('-export'):
+            receipt['stdout_bytes'] = len(result.stdout.encode())
+            receipt['stdout'] = 'Generated C remains outside Git.'
+        report['commands'].append(receipt); save()
+        assert result.returncode == 0 and not result.stderr, (label, result.returncode, result.stderr)
+        return result.stdout
+
+    save()
+    try:
+        original = (CORE/'bench/resource/owned-read/protocol.vive').read_text()
+        client = (HERE/'direct.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+        driver = (HERE/'driver.vive.inc').read_text()
+        compilers = {name: shutil.which(name) for name in ('clang', 'gcc')}
+        assert all(compilers.values()), 'Clang and GCC are required'
+        for name, cc in compilers.items(): run(name+'-version', [cc, '--version'])
+        profiles = {'clang_O0': ('clang', ['-O0']), 'clang_O2': ('clang', ['-O2']),
+            'gcc_O2': ('gcc', ['-O2']), 'sanitized': ('clang', ['-O1', '-g',
+            '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer'])}
+
+        def without_generation_check(procedure):
+            start = original.index(procedure)
+            end = original.index('\nend', start)
+            body = original[start:end]
+            check = '  call matches p n else wrong\n'
+            assert body.count(check) == 1
+            return original[:start]+body.replace(check, '')+original[end:]
+
+        assert client.count('  set value 0') == 1
+        controls = {'baseline': (original, client),
+            'wrong-local-value': (original, client.replace('  set value 0', '  set value 1')),
+            'accept-stale-target': (without_generation_check('private proc take_target<P>'), client),
+            'accept-stale-ack': (without_generation_check('proc late_ack in'), client)}
+        for label, (provider, implementation) in controls.items():
+            directory = out/label; directory.mkdir()
+            path = directory/'protocol.vive'; path.write_text(provider+'\n'+driver)
+            (directory/'client.vive').write_text(implementation)
+            run(label+'-check', [CORE/'.lake/build/bin/vive', 'check', path])
+            inputs = [','.join(map(str, case['inputs'])) for case in corpus['cases']]
+            raw = run(label+'-reference', [lake, 'env', 'lean', '--run',
+                ROOT/'surface/tests/results/Reference.lean', path, 'fixture_observe', *inputs])
+            reference = [json.loads(line) for line in raw.splitlines()]
+            assert len(reference) == len(corpus['cases'])
+            disagreement = []
+            for case, observed in zip(corpus['cases'], reference):
+                assert observed['ok'] and observed['fault'] is None and observed['inputs'] == case['inputs']
+                if observed['words'] != case['words']: disagreement.append(case['id'])
+            assert disagreement == ([] if label == 'baseline' else corpus['mutants'][label])
+            report['observations'][label+'-reference'] = reference
+            (directory/'generated.c').write_text(run(label+'-export', [CORE/'.lake/build/bin/nativeC',
+                'export', path, 'fixture_observe', 'vive_split_observe']))
+            for profile in (profiles if label == 'baseline' else ('clang_O2',)):
+                compiler, flags = profiles[profile]
+                binary = directory/(profile+'.bin')
+                run(label+'-'+profile+'-cc', [compilers[compiler], '-std=c11', *flags,
+                    '-I', CORE/'runtime', '-I', directory, HERE/'observer.c', '-o', binary])
+                rows, disagreement = [], []
+                for denied in ((0, 1) if label == 'baseline' else (0,)):
+                    for case in corpus['cases']:
+                        observed = json.loads(run(label+'-'+profile+'-'+case['id']+'-'+str(denied),
+                            [binary, *case['inputs'], denied]))
+                        expected = corpus['allocation_denied'] if denied else dict(
+                            ok=True, words=case['words'], **corpus['allocation_allowed'])
+                        if label == 'baseline': assert observed == expected, (case, denied, observed, expected)
+                        else:
+                            assert observed['ok'] and {k:v for k,v in observed.items() if k != 'words'} == {
+                                k:v for k,v in expected.items() if k != 'words'}
+                            if observed['words'] != case['words']: disagreement.append(case['id'])
+                        rows.append(dict(case=case['id'], denied=denied, observed=observed))
+                if label != 'baseline': assert disagreement == corpus['mutants'][label]
+                report['observations'][label+'-'+profile] = rows; save()
+        report.update(status='passed', reference_observations=6, native_observations=48,
+            admitted_policy_mutants=list(corpus['mutants']), mutant_reference_observations=18,
+            mutant_native_observations=18,
+            limits='Hand-Core physical control only; no Surface lowering, real I/O, quiescence proof or timing claim.')
+        save(); print('PASS: split Core control; 6 Reference/48 native, three admitted policy mutants (18/18)')
+    except Exception as error:
+        report.update(status='failed', error=repr(error)); save()
+        raise
+
+
+if __name__ == '__main__':
+    main()

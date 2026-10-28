@@ -73,3 +73,34 @@ Frozen source `55c67a2a` passes all ten pairs with tools `684f68b6`; the
 contains all twenty checker commands and source-located rejection diagnostics.
 The current Surface parser rejects the candidate at its record declaration;
 that failure is not counted as an implemented ownership check.
+
+## Independent runtime receiver
+
+`cases.json` supplies literal expected results; neither compiler supplies the
+oracle. `driver.vive.inc` is appended only to the scripted provider module,
+which retains private issuer authority. It calls the separate client forwarder,
+observes the returned buffer's zero, releases that buffer, rejects a stale late
+acknowledgement, then settles with a matching receipt and recycles or retires
+the identity. A stale target receipt must return the original read for retry.
+Generations zero, seven and the full-word maximum cover ordinary reuse and
+exhaustion. Those words stay in the Core fixture, not Surface domain inputs.
+
+The C observer requires one real allocation and exact single release; its freed
+word must be 777 after observing the original zero. Forced allocator refusal
+happens before minting and leaves all five output sentinels unchanged. The source
+orders backing release before late acknowledgement; native observations cover
+contents and final allocation counts, not an external device timing claim.
+
+```sh
+.venv/bin/python surface/tests/operations/split/control.py \
+  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
+  --artifacts /tmp/vive-split-runtime
+```
+
+The required baseline is six Reference and 48 native observations over Clang
+O0/O2, GCC O2 and fatal Clang ASan/UBSan, including actual allocator denial.
+Three deliberately wrong but Core-admitted controls change the written value,
+accept stale target receipts or accept stale acknowledgements. Each runs six
+Reference and six native cases; its exact expected disagreement set is frozen
+in `cases.json`. A crash or source rejection cannot satisfy this mutation check.
+The Surface candidate is not compiled by this harness.
