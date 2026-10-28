@@ -16,13 +16,21 @@ Corrected [protocol v2](PROTOCOL-v2.md) is now physically qualified at source/to
 `8ddef579`: the six original clients plus the Core-authored wrapper-only release
 control pass **1,044 Reference / 4,176 native observations**. The same eight
 admitted wrong-policy controls are detected. The [separate v2 record](../../../docs/spec/results/surface-resource-agent-qualification-v2.json)
-preserves that run; it is not another model cohort. No corrected model request
-has run at this checkpoint.
+preserves that run; it is not another model cohort.
 The same seven controls and eight mutants repeat after the deque carry at
 source/tools `9b94ea41`, with identical expected observations. Its [reconciled
 record](../../../docs/spec/results/surface-resource-agent-qualification-v2-reconciled.json)
 keeps that execution separate from `8ddef579`; the compiler, vector and compaction
 source files were unchanged by the carry.
+
+The separately frozen v2 cohort at `a276418b`, using those `9b94ea41` tools,
+stopped on its first request: Opus 5.5 returned an explicit provider refusal,
+with no program and **12,303 reported tokens**. Both usage views agree. No
+language grading or native execution ran for that request, no Core request ran,
+and no retry or alternate model followed. The [stopped record](../../../docs/spec/results/surface-resource-agent-stopped-v2.json)
+preserves the exact prompt, refusal and accounting; `stopped.py --check RECORD
+--counts` independently validates it. This is neither a Surface rejection nor
+a token comparison. The CLI's $0.174128 list estimate is not an invoice.
 
 The original qualification at source/tools `1431e7cc` has six client controls passing **852 Reference /
 3,408 native observations**. Eight admitted wrong-value or wrong-allocation

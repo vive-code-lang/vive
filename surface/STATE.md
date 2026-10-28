@@ -36,12 +36,17 @@ D47 and the benchmark-only carry are merged normally; coherent source/tools
 `8ddef579` pass the corrected physical qualification: seven clients, 1,044
 Reference / 4,176 native observations and eight admitted policy mutations.
 All 343 Surface tests pass; four affected byte-map source cases pass, and the
-public owned-read query is byte-identical to the original tools. No corrected
-model request has run yet. The same qualification repeats after the deque carry
+public owned-read query is byte-identical to the original tools. The same qualification repeats after the deque carry
 at coherent source/tools `9b94ea41`; its separate record preserves the original
 `8ddef579` run. Compiler, vector and compaction source files are unchanged by
-the carry, and the complete deque library passes Core checking. Publish and run
-a separate frozen v2 cohort.
+the carry, and the complete deque library passes Core checking.
+
+The separate v2 cohort at `a276418b`, using `9b94ea41` tools, stopped on its first
+request with an explicit provider refusal: no program, no language grade and
+12,303 reported tokens. The refusal and exact prompt are retained separately in
+`docs/spec/results/surface-resource-agent-stopped-v2.json`; `stopped.py` validates
+the accounting and absence of a successful comparison. Do not resume or route
+around that refusal. Continue ordinary operation-boundary development.
 Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)
@@ -49,7 +54,8 @@ is reviewed with Core and committed at `a6d58fe4`. Next freeze positive/misuse
 neighbors for exact view dependencies and multiple returned obligations. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates
-remain open. The latest published checkpoint is `bcb62cb0` until a verified push.
+remain open. Latest verified local publication is `a276418b`; the upstream proof-import carry
+`2a808f62` is merged by fast-forward with both one-line import edits reviewed.
 
 Historical resource checkpoint `21bb5ba2` completed D46/C45 and its reader checks.
 The corrected peer D46 receiver was source-inspected: only PUBLIC.md changed;

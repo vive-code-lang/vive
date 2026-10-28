@@ -292,21 +292,21 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "corrected-resource-pilot-qualified-ready",
-    "summary": "Original resource diagnostic retained with six behavior passes and mixed model/usage limitations. Corrected v2 qualification repeats all seven controls and eight mutants at coherent joined source/tools9b94ea41, preserving D47 and deque4c931864. All343 Surface tests pass. Publish and start a separately frozen corrected cohort; then continue reviewed operation-boundary source neighbors.",
+    "status": "operation-source-neighbors-in-progress",
+    "summary": "V2 stopped on its first provider refusal with 12,303 reported tokens and no language grading. Retain the refusal; do not retry or reroute. Continue Core-reviewed anchored operation and split-result neighbors. Published a276418b includes seven-control physical qualification; upstream proof-import carry2a808f62 is preserved.",
     "paths": [
       "surface/authoring/resource-pilot",
       "surface/tests/test_resource_pilot_accounting.py",
       "docs/spec/results"
     ],
     "next": [
-      "Publish the diagnostic, provider safeguards, corrected qualification and reviewed S5 proposal with verified push receipt",
-      "Run protocol v2 from a frozen source with qualification-v2; stop and retain any provider mismatch/refusal",
-      "Freeze anchored transition and split-result positive/misuse neighbors before broader S5 admission"
+      "Publish the stopped v2 evidence with a verified push receipt",
+      "Freeze exact-view transition and split-result positive/misuse neighbors",
+      "Develop bounded Surface admission against independent expectations; preserve ordinary cleanup behavior"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "bcb62cb0a461ef45cc236a970b874d46c60587cd"
+    "published_checkpoint": "a276418bae80c7f12b6377eb738407fc14cd114d"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1427,7 +1427,7 @@
     }
   },
   "resource_agent_pilot": {
-    "status": "corrected-v2-qualified-model-not-started",
+    "status": "corrected-v2-stopped-provider-refusal",
     "protocol": "surface/authoring/resource-pilot/PROTOCOL.md",
     "guide": "surface/authoring/resource-pilot/README.md",
     "qualification_source": "1431e7cc06f328dbcc589ef0d13cb1c91d328752",
@@ -1482,7 +1482,18 @@
         "reason": "Preserve upstream checked deque4c931864 and rerun against the joined full-Core source pin; compiler/vector/compaction sources unchanged"
       }
     },
-    "latest_unit_groups": 343
+    "latest_unit_groups": 343,
+    "stopped_v2": {
+      "source": "a276418bae80c7f12b6377eb738407fc14cd114d",
+      "tools": "9b94ea4152327f46072df3c31ed0d59d20993ccc",
+      "report": "docs/spec/results/surface-resource-agent-stopped-v2.json",
+      "requests": 1,
+      "provider_tokens": 12303,
+      "language_grading_run": false,
+      "accepted_clients": 0,
+      "controlled_single_model_comparison": false,
+      "next": "No retry or routing workaround; continue ordinary compiler work"
+    }
   },
   "operation_source_boundary": {
     "status": "Core-reviewed proposal; no Surface implementation",

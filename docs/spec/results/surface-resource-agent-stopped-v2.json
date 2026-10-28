@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "record": {
+    "cohort": {
+      "$ref": "value-5"
+    },
+    "classification": "provider-refused; no language submission",
+    "language_grading_run": false,
+    "controlled_single_model_comparison": false,
+    "comparison_ratio": null,
+    "provider_tokens": 12303
+  },
+  "pool": {
+    "value-0": "# Surface resource client primer\n\nReturn only one complete `.vive` client. The harness supplies `bag.vive`; import\nit as `b`. Do not redefine it or implement a substitute vector. Begin with\n`module client; import bag as b;`. Declare the task's named sum and public\nfunction, with the exact argument order and explicit public input/result types.\nEvery domain or sum reachable from that public signature must be declared `pub`\nor imported from the public library; use `pub sum Report { ... }`, not a private\n`sum Report`. Private body-only domains and sums need no `pub`.\nThe complete library source accompanies this primer.\n\nDomains use inclusive nonnegative bounds: `pub domain Total = 0..1071;`. Arithmetic\n`+ - *` checks its exact nominal domain; different domains need a conversion\nsuch as `Total(item)`. Conversions trap outside their bounds. The exporter checks\npublic domains and Bool 0..1 before the body. `Bool`, `true` and `false` are built\nin. Comparison and `&&`, `||`, `!` produce Bool; logical operators short-circuit.\nDo not widen required domains or use division/remainder, which are unsupported.\n\n`x := expression;` introduces an inferred mutable local; `x:Type := expression;`\nis explicit. Assignment is `x = expression;`. Use `if condition { ... } else\n{ ... }`, `while condition { ... }`, `break;`, `continue;`, `return expression;`.\nStatements end in semicolons; braces delimit bodies. No implicit final expression\nor ternary expression is supported. Inference uses all constraints, not only the\ninitial literal. An empty match arm is `{}`.\n\n`pub sum Answer { Got(b.Item), Missing }` introduces named closed variants; construct\nthem as `Got(value)` or `Missing()`. Use the task's exact variant order and fields.\n`Result[A,B]` has `Ok(A)` and `Err(B)`; match calls or saved results:\n\n```text\nmatch operation(arguments) {\n    Ok(value) => { statements }\n    Err(reason) => { statements }\n}\n```\n\nUse `_` for an unused matched payload. A local can hold a copyable complete\noutcome: `observed := helper(arguments); return observed;`. Both branches must\nterminate or join consistently. `match` is a statement, not an expression. Tags\nare not scalar flags; do not cast a sum to an integer. ABI inactive words are\nautomatically zeroed.\n\nSuccessful `b.acquire(capacity)` introduces a unique owner in its `Ok` arm.\n`b.push(owner,item)` and `b.pop(owner)` retain it on both ordinary exits.\n`b.release(owner)` consumes it on both. Every ordinary exit must explicitly\nconsume each acquired owner exactly once. There is no copy/cast construction or\nsecond release. A modeled trap with a live owner invokes the declared terminal\nonce and publishes no output. Failed acquisition creates no owner.\n\nPrivate helpers may return a copyable sum and retain one explicit owner:\n`helper(edit owner:b.Numbers, item:b.Item) -> Answer { ... }`. Do not infer that\nowner's type or access mode; do not consume it, return it or acquire another in\nsuch a helper. Ordinary scalar private parameters may infer. Acyclic helpers\nand local outcomes are supported; recursion, resource-valued locals, exceptions,\n`try`, implicit ordinary scope cleanup, borrowing and async are not.\n\nImported resource functions appear in the source API but cannot be native entry\npoints. Export only the requested closed-valued client function. Private library\nimplementation facts do not grant permission to redeclare raw Core bindings.\nPrefer compact correct code; keep the required ordinary errors and real effects.\n\n\n# Shared operation contract\n\nThe test environment supplies the checked word-vector provider, not a\ntask-specific native helper. Acquisition with capacity zero makes an empty vector\nwithout allocation; positive capacity allocates `capacity * 8` bytes. Pushing\ninto a full vector grows zero capacity to four, otherwise doubles it. A denied\nallocation preserves the previous vector and every resident item. Push consumes\nits passed item on success and returns it on refusal. Pop removes the last item;\nempty pop refuses without an item. The item domain in these tasks is 0..63.\n\nThe provided drop/release consumes the vector and every remaining resident on\nboth ordinary exits. This exact word-vector implementation does not refuse\ndrop, but it is not a universal guarantee about arbitrary resource finalizers.\nNo error payload, inactive zero word or zero-valued failure is a trap marker.\nThe host records allocations, requested bytes, release counts and output words.\nThe observer can deny one selected allocation attempt. Do not special-case its\nfinite input tape or implement the vector algorithm in the observation driver.\n\n\nSupplied library interface (exact source):\nmodule bag;\npub domain Count = 0..17;\npub domain Item = 0..63;\npub domain Done = 0..0;\npub domain Refused = 0..0;\npub domain Empty = 0..0;\npub resource Numbers using release;\npub acquire(cap:Count) -> Result[Numbers,Refused] = vector_init[word];\npub push(edit numbers:Numbers, item:Item) -> Result[Done,Refused] = vector_push[word];\npub pop(edit numbers:Numbers) -> Result[Item,Empty] = vector_pop[word];\npub release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];\n\nTask: application\nInputs: count and capacity in 0..17, seed in 0..63, guard Bool 0..1. Validate all inputs before allocation. Acquire a vector at capacity. If acquisition refuses, return OpenRefused. Otherwise push seed+i for i=0..count-1 in an increasing loop, stopping on the first refused push. Check each item is in 0..63 before pushing; an out-of-range item traps. After pushing, including after refusal, if guard is true require seed<=3 or trap. Drain the vector by repeated pop until empty, preserving the LIFO first popped item, sum and number drained; all are zero if empty. Consume the vector. Return PushRefused(total,first,drained) if pushing stopped early, otherwise Complete(total,first,drained). A terminal refusal would return ReleaseRefused(total,first,drained). Surface declares Report in this exact variant order: Complete(Total,b.Item,b.Count), OpenRefused, PushRefused(Total,b.Item,b.Count), ReleaseRefused(Total,b.Item,b.Count), with Total=0..1071. Core returns words tag,total,first,drained, tags 0/1/2/3 in that order; zero inactive words. A trap must release any acquired vector and leave every caller output untouched. An allocation refusal is an ordinary report, not a trap. Use actual checked vector operations and loops; do not precompute the output without the vector.\nEntry: run. Input order: count, seed, capacity, guard. Return only the complete client source.\n",
+    "value-1": "API Error: Opus 5.5's safeguards flagged this session (https://www.anthropic.com/legal/aup). You may be seeing this for the first time: Opus 5.5 is more capable and has stronger safeguards as a result, which can sometimes flag non-cybersecurity work. We're improving these safeguards to reduce the amount of incorrectly flagged messages. Claude Code can't respond to your last message with Opus 5.5.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[cyber]`\n\nRequest ID: req_011CgUpqTMXBWapo8dqscEjm\n\nMessage ID: msg_011CgUpqTdPhxp6R6F29JZDS",
+    "value-2": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 5989,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 6310,
+      "output_tokens_details": {
+        "thinking_tokens": 6310
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 5989,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 4225,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 3028,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 3028
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "value-3": {
+      "duration_api_ms": 62123,
+      "stop_reason": "refusal",
+      "total_cost_usd": 0.174128,
+      "usage": {
+        "$ref": "value-2"
+      },
+      "modelUsage": {
+        "claude-opus-5-5": {
+          "inputTokens": 4,
+          "outputTokens": 6310,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 5989,
+          "webSearchRequests": 0,
+          "costUSD": 0.174128,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 6310,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 5989,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "permission_denials": [],
+      "terminal_reason": "api_error",
+      "fast_mode_state": "off",
+      "fast_mode_disabled_reason": "sdk_opt_in_required",
+      "subagent_stats": {
+        "spawned": 0,
+        "requested": {
+          "background": 0,
+          "foreground": 0,
+          "unset": 0
+        },
+        "started_in_background": 0,
+        "max_depth": 0,
+        "spawned_by_subagents": 0,
+        "completed": 0,
+        "failed": 0,
+        "killed": {
+          "parent": 0,
+          "user": 0,
+          "system": 0
+        },
+        "refused": {
+          "depth_limit": 0,
+          "concurrency_limit": 0,
+          "budget": 0
+        },
+        "by_type": {}
+      },
+      "safety_stops": 2,
+      "is_error": true,
+      "num_turns": 2,
+      "subtype": "success",
+      "api_error_status": null,
+      "result": {
+        "$ref": "value-1"
+      },
+      "type": "result",
+      "duration_ms": 62229,
+      "queued_turn_count": 0,
+      "result_index": 0
+    },
+    "value-4": {
+      "number": 1,
+      "system": "Implement the task using the supplied language and library contract. Return only the complete source file. You have no tools. Do not simulate tool calls or claim tests were run.",
+      "prompt": {
+        "$ref": "value-0"
+      },
+      "response": {
+        "$ref": "value-1"
+      },
+      "source": {
+        "$ref": "value-1"
+      },
+      "normalization": "none",
+      "exit_code": 1,
+      "timed_out": false,
+      "seconds": 63.33306437400461,
+      "provider": {
+        "$ref": "value-3"
+      },
+      "usage": {
+        "complete": true,
+        "input": 5993,
+        "output": 6310,
+        "total": 12303,
+        "raw": {
+          "$ref": "value-2"
+        }
+      },
+      "stderr": "",
+      "visible_tokens": {
+        "cl100k_base": 1681,
+        "o200k_base": 1674
+      },
+      "provider_audit": {
+        "requested_model": "claude-opus-5-5",
+        "models": {
+          "claude-opus-5-5": {
+            "complete": true,
+            "total": 12303,
+            "canonical_model": "claude-opus-5-5"
+          }
+        },
+        "single_requested_model": true,
+        "top_level_total": 12303,
+        "per_model_total": 12303,
+        "accounting_complete": true,
+        "differences": {},
+        "comparable": true
+      },
+      "grade": {
+        "accepted": false,
+        "stage": "provider-error",
+        "feedback": "No successful source submission returned."
+      },
+      "model_feedback": "No successful source submission returned.",
+      "feedback_truncated": false
+    },
+    "value-5": {
+      "status": "interrupted",
+      "source": "a276418bae80c7f12b6377eb738407fc14cd114d",
+      "protocol": "resource-generation-v2",
+      "protocol_document": "surface/authoring/resource-pilot/PROTOCOL-v2.md",
+      "qualification_source": "9b94ea4152327f46072df3c31ed0d59d20993ccc",
+      "core_tools_built_from": "9b94ea4152327f46072df3c31ed0d59d20993ccc",
+      "model": "claude-opus-5-5",
+      "effort": "max",
+      "tasks": [
+        {
+          "id": "application",
+          "language": "surface",
+          "attempts": [
+            {
+              "$ref": "value-4"
+            }
+          ],
+          "accepted": false
+        }
+      ],
+      "cli_version": "2.1.311 (Claude Code)",
+      "tokenizers": [
+        "cl100k_base",
+        "o200k_base"
+      ],
+      "tokenizer_version": "0.12.0",
+      "max_requests_per_task": 3,
+      "timeout_seconds": 900,
+      "cli_request_budget_usd": 2,
+      "limits": "Public, fixed-context resource development cohort. No held-out, adaptive retrieval or aggregate gate claim.",
+      "summary": {
+        "surface": {
+          "tasks_started": 1,
+          "accepted": 0,
+          "requests": 1,
+          "first_pass": 0,
+          "usage_complete": true,
+          "known_provider_tokens": 12303,
+          "tokens_per_accepted_task": null,
+          "visible_exchange_tokens": {
+            "cl100k_base": 1681,
+            "o200k_base": 1674
+          }
+        },
+        "core": {
+          "tasks_started": 0,
+          "accepted": 0,
+          "requests": 0,
+          "first_pass": 0,
+          "usage_complete": false,
+          "known_provider_tokens": 0,
+          "tokens_per_accepted_task": null,
+          "visible_exchange_tokens": {
+            "cl100k_base": 0,
+            "o200k_base": 0
+          }
+        }
+      },
+      "error": "RuntimeError('provider-error retained; inspect before continuation')"
+    }
+  },
+  "provenance": "Actual model prompts, replies, provider usage, command receipts and finite observations. Generated C and local process/session identifiers omitted; private path prefixes normalized; repeated values reversibly pooled. Retention and recounting are not new model/native execution."
+}

@@ -8,13 +8,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / 'surface/authoring/resource-pilot'
-names = ('grader', 'retain', 'provider')
+names = ('grader', 'retain', 'provider', 'cohort')
 saved = {name: sys.modules.pop(name, None) for name in names}
 sys.path.insert(0, str(HERE))
 try:
     spec = importlib.util.spec_from_file_location('resource_diagnostic', HERE / 'cohort.py')
     COHORT = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(COHORT)
+    spec = importlib.util.spec_from_file_location('resource_stopped', HERE / 'stopped.py')
+    STOPPED = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(STOPPED)
 finally:
     sys.path.pop(0)
     for name in names:
@@ -68,6 +71,30 @@ class ResourcePilotDiagnostic(unittest.TestCase):
         audit = COHORT.audit(provider)
         self.assertFalse(audit['accounting_complete'])
         self.assertIsNone(audit['per_model_total'])
+
+
+class ResourcePilotStopped(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = COHORT.expand(json.loads((ROOT / 'docs/spec/results/surface-resource-agent-stopped-v2.json').read_text()))
+
+    def test_refused_request_retains_cost_without_language_grade(self):
+        STOPPED.validate(self.data, counts=True)
+        self.assertEqual(self.data['provider_tokens'], 12303)
+        self.assertIsNone(self.data['comparison_ratio'])
+
+    def test_false_success_free_failure_and_hidden_retry_refuse(self):
+        for mutation in ('grade', 'zero', 'retry', 'success', 'ratio', 'provider'):
+            data = copy.deepcopy(self.data)
+            task = data['cohort']['tasks'][0]
+            if mutation == 'grade': task['attempts'][0]['grade']['accepted'] = True
+            elif mutation == 'zero': data['provider_tokens'] = 0
+            elif mutation == 'retry': task['attempts'].append(copy.deepcopy(task['attempts'][0]))
+            elif mutation == 'success': data['cohort']['status'] = 'complete'
+            elif mutation == 'ratio': data['comparison_ratio'] = 0
+            else: task['attempts'][0]['provider']['stop_reason'] = 'end_turn'
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                STOPPED.validate(data)
 
 
 if __name__ == '__main__':
