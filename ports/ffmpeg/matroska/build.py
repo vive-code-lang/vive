@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
@@ -14,13 +15,14 @@ EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mk
 
 def build(out, native_c, runtime, sanitize=False):
     out.mkdir(parents=True, exist_ok=True)
+    pairs = [arg for name in EXPORTS for arg in (name, "vive_" + name)]
     generated = []
-    for name in EXPORTS:
-        path = out / (name + ".c")
-        with path.open("wb") as f:
-            subprocess.run([native_c, "export", HERE / "stream.vive", name, "vive_" + name],
-                           stdout=f, check=True)
-        generated.append(path)
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        subprocess.run([native_c, "export-many", HERE / "stream.vive", staging, *pairs], check=True)
+        for name in EXPORTS:
+            path = out / (name + ".c")
+            (Path(staging) / ("vive_" + name + ".c")).replace(path)
+            generated.append(path)
     exe = out / "mkv-probe"
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all",
              "-fno-omit-frame-pointer"] if sanitize else []
