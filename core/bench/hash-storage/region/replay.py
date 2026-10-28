@@ -1,6 +1,7 @@
 """Reconstruct lifetime and clear-interval ratios from the same measured processes."""
 import argparse
 import csv
+import gzip
 from itertools import product
 import json
 from math import ceil
@@ -14,7 +15,9 @@ from measure import ARMS, KINDS, LAYOUTS, SIZES, model
 
 
 def records(path):
-    return [json.loads(row) for row in path.read_text().splitlines()]
+    stream = path.open() if path.is_file() else gzip.open(str(path) + ".gz", "rt")
+    with stream:
+        return [json.loads(row) for row in stream]
 
 
 def compare_table(path, blocks, field):
@@ -46,7 +49,15 @@ def replay(path):
     rows = records(path / "lifetime-samples.jsonl")
     by_pid = {r["pid"]: r for r in rows}
     assert len(by_pid) == len(rows)
-    assert {int(f.stem) for f in (path / "intervals").glob("*.tsv")} == by_pid.keys()
+    if (path / "intervals").is_dir():
+        totals = {int(f.stem): tuple(map(int, f.read_text().split()))
+                  for f in (path / "intervals").glob("*.tsv")}
+    else:
+        with gzip.open(path / "intervals.tsv.gz", "rt") as stream:
+            values = [tuple(map(int, row.split())) for row in stream]
+        totals = {pid: (count, ns) for pid, count, ns in values}
+        assert len(totals) == len(values)
+    assert totals.keys() == by_pid.keys()
     joined = records(path / "region-samples.jsonl")
     assert len(joined) == len(rows)
     pilots = {}
@@ -54,7 +65,7 @@ def replay(path):
     for r, region in zip(rows, joined, strict=True):
         case = tuple(r["case"])
         n, mode = case[1:3]
-        count, ns = map(int, (path / "intervals" / f"{r['pid']}.tsv").read_text().split())
+        count, ns = totals[r["pid"]]
         assert count == r["repeats"] and 0 < ns <= r["elapsed_ns"]
         assert region == r | {"elapsed_ns": ns, "lifetime_ns": r["elapsed_ns"]}
         digest, duration = map(int, r["stdout"].split())
@@ -94,5 +105,10 @@ def replay(path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("data", type=Path)
-    print(json.dumps(replay(ap.parse_args().data), indent=2))
+    ap.add_argument("data", type=Path, nargs="?", default=HERE / "results")
+    data = ap.parse_args().data
+    report = replay(data)
+    if (data / "qualification.json").is_file():
+        retained = json.loads((data / "qualification.json").read_text())
+        assert all(retained[key] == value for key, value in report.items())
+    print(json.dumps(report, indent=2))
