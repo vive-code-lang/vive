@@ -6,6 +6,8 @@ fn run<T>(n: usize, mode: u64, make: impl Fn(u64) -> T, read: impl Fn(&T) -> u64
         let item = make(i as u64 + 1);
         if i < n / 4 { q.push_front(item); } else { q.push_back(item); }
     }
+    let insert = mode & 8 != 0;
+    let mode = mode & 7;
     if mode != 0 {
         for i in 0..n.min(64) {
             let last = n - 1;
@@ -19,8 +21,13 @@ fn run<T>(n: usize, mode: u64, make: impl Fn(u64) -> T, read: impl Fn(&T) -> u64
                 5 => (4099 * i + 17) & last,
                 _ => unreachable!(),
             };
-            let item = q.remove(index).unwrap();
-            if side == 0 { q.push_back(item); } else { q.push_front(item); }
+            if insert {
+                let item = if side == 0 { q.pop_front() } else { q.pop_back() }.unwrap();
+                q.insert(index, item);
+            } else {
+                let item = q.remove(index).unwrap();
+                if side == 0 { q.push_back(item); } else { q.push_front(item); }
+            }
         }
     }
     let mut h = 7u64;

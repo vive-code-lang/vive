@@ -761,10 +761,27 @@ proc deque_swap_remove_back<T> in deq:Deque<T> index:word item?:T ok = item err 
   return ok
 end
 
+# Walk a vacancy through an occupied run and return its final position in hole.
+private proc deque_shift_hole<T> in cells:slots<T> hole:word step:word count:word mask:word ok = err =
+  locals source:word
+next:
+  eq count 0 -> done advance
+advance:
+  add source hole step
+  and source source mask
+  slots.move cells source cells hole -> moved moved
+moved:
+  set hole source
+  sub count count 1
+  jump next
+done:
+  return ok
+end
+
 # The hole walks toward the nearer endpoint, preserving the other residents'
 # logical order. Moving the prefix advances the head past its last vacancy.
 proc deque_remove<T> in deq:Deque<T> index:word item?:T ok = item err =
-  locals cells:slots<T> head:word len:word mask:word hole:word from:word left:word step:word
+  locals cells:slots<T> head:word len:word mask:word hole:word left:word step:word
   unpack deq cells head
   slots.len len cells
   lt index len else missing
@@ -785,19 +802,47 @@ prefix:
   add head head 1
   and head head mask
 shift:
-  eq left 0 -> done next
-next:
-  add from hole step
-  and from from mask
-  slots.move cells from cells hole -> advance advance
-advance:
-  set hole from
-  sub left left 1
-  jump shift
+  call deque_shift_hole<T> cells hole step left mask -> done done
 done:
   pack deq cells head
   return ok
 missing:
+  pack deq cells head
+  return err
+end
+
+# Refuse an index beyond the end before growing or moving any resident.
+proc deque_insert<T> in deq:Deque<T> index:word item:T ok deq index err deq index item
+  locals cells:slots<T> head:word len:word cap:word mask:word count:word hole:word step:word
+  unpack deq cells head
+  slots.len len cells
+  le index len else refused
+  slots.capacity cap cells
+  lt len cap -> choose grow
+grow:
+  call deque_grow<T> cells head cap else refused
+choose:
+  sub mask cap 1
+  sub count len index
+  lt count index -> suffix prefix
+suffix:
+  add hole head len
+  and hole hole mask
+  set step 18446744073709551615
+  jump shift
+prefix:
+  sub head head 1
+  and head head mask
+  set hole head
+  set count index
+  set step 1
+shift:
+  call deque_shift_hole<T> cells hole step count mask -> place place
+place:
+  slots.put cells hole item else refused
+  pack deq cells head
+  return ok
+refused:
   pack deq cells head
   return err
 end

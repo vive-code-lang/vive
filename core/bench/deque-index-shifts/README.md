@@ -1,4 +1,4 @@
-# Order-preserving deque removal
+# Order-preserving deque insertion and removal
 
 `deque_remove<T>` returns the element at a logical index. If the index is outside the deque, the operation refuses and the deque stays unchanged. For a valid index it takes that element and shifts the shorter of the prefix and suffix into the hole. It allocates no storage and requires no disposer for the element type. [Vive implementation](../../std/owned_deque.vive) · [Rust 1.88 inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
 
@@ -22,3 +22,24 @@ Each timed call creates a wrapped queue, removes and reinserts an item 64 times,
 For middle word removal, Vive took 2.517 and 2.542 ms, compared with Rust's 0.539 and 0.547 ms. At 4,096 elements the corresponding ratios were 8.066 and 8.107. The Vive emitter checks source occupancy and destination vacancy on each individual move. Rust 1.88 moves the shorter run with its wrapped-copy routine. The study admitted 384 of 500 elapsed pairs. Every accepted sample had at least 99.01% CPU/wall and zero busy ticks on its sibling. A separate grader reproduced the reported ratios from the saved rows. [Protocol](results/shift-protocol.json) · [Groups](results/shift-groups.jsonl.gz) · [Samples](results/shift-samples.jsonl.gz) · [Source lineage](results/source-lineage.json)
 
 From `core/`, run `python3 bench/deque-index-shifts/check.py --sanitize` for the ownership probes. Run `python3 bench/deque-index-shifts/measure.py --out OUT` for native, Rust, Reference and allocation controls. Adding `--cpu ID` starts a fresh elapsed comparison.
+
+
+## Indexed insertion
+
+`deque_insert<T>` accepts any boundary from zero through the current length. It checks that boundary before growing. If growth refuses or the index is outside the deque, the caller retains the original item and deque. Otherwise it shifts the shorter prefix or suffix and fills the resulting vacancy. It uses the same checked scalar walk as ordered removal. Rust 1.88 panics for an index beyond the length. [Source](../../std/owned_deque.vive) · [Rust method inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
+
+The Lean checks cover the actual final slot placement, refusal at an occupied target, and the new logical positions across wrap. GCC 13 and Clang 18 each checked 2,352 stock Rust comparisons, 3,347 sanitized native histories and 39 Reference runs. The native observer followed 26,158 original position/payload events. It saw 35 refused growth attempts and 1,281 out-of-bounds insertions that returned the supplied owner. A further 856 allocation failures occurred before insertion. The earlier removal corpus also passed against the shared scalar walk. [Proofs](Shift.lean) · [Insertion checks](insert_check.py)
+
+The insertion benchmark removes an endpoint and reinserts that same element at the selected logical index. Each 65,536-element call performs 64 such operations before draining the table. The table gives both link layouts, clock-first and kernel-first, for the ordinary scalar implementation.
+
+| Insertion position | Word Vive/Rust | Owning Vive/Rust |
+| --- | ---: | ---: |
+| Alternating endpoints | 0.976 / 1.029 | 0.964 / 0.969 |
+| Within seven of front | 0.993 / 1.025 | 0.959 / 0.975 |
+| Within seven of back | 0.995 / 0.979 | 0.964 / 0.967 |
+| Middle | 4.363 / 4.504 | 1.743 / 1.765 |
+| Scattered | 3.528 / 3.469 | 1.404 / 1.416 |
+
+These numbers come from a separate three-arm run that included Rust, the shared scalar loop, and a private compiler with a checked bulk move. The eight original scalar/Rust executables matched the selection builds, including the path remap for Rust. The third arm retains its own source and language-review status. The earlier 57dc2738 removal-only study above remains a separate comparison. [96 scalar/Rust ratios](results/indexed-insert/scalar-rust.tsv) · [Sample records](results/indexed-insert/strategies-samples.jsonl.gz) · [Group records](results/indexed-insert/strategies-groups.jsonl.gz) · [Source lineage](results/indexed-insert/source-lineage.json)
+
+Run `python3 bench/deque-index-shifts/insert_check.py --sanitize` and `python3 bench/deque-index-shifts/measure_insert.py --out OUT` from `core/` to rerun the insertion controls.
