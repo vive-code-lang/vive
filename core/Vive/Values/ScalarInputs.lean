@@ -7,6 +7,8 @@ namespace Vive.Values.ScalarInputs
 
 private def literalSlot (value : UInt64) := s!"(call word {value})"
 
+private def isLiteralSlot (name : String) := name.startsWith "(call word "
+
 /-- Materialize each distinct literal in an unspellable local at entry. Branches
     to the original first line skip that prelude, and the caller's instructions
     keep their original source locations. Checked calls cannot write this local. -/
@@ -32,8 +34,7 @@ def expandLiterals (d : Proc) : Result Proc := do
   if values.isEmpty then return d
   let slots : List Slot := values.toList.map fun value =>
     { name := literalSlot value, ty := .word, location := some d.location }
-  let reserved := fun (s : String) => s.startsWith "(call word "
-  if d.slots.any (fun slot => reserved slot.name) || d.body.any (fun line => line.words.any reserved) then
+  if d.slots.any (fun slot => isLiteralSlot slot.name) || d.body.any (fun line => line.words.any isLiteralSlot) then
     throw "reserved call literal name in procedure"
   let initializers : Array Line := values.map fun value =>
     { location := d.location, words := ["set", literalSlot value, toString value] }
@@ -41,6 +42,18 @@ def expandLiterals (d : Proc) : Result Proc := do
     locals := d.locals ++ slots
     body := initializers ++ body
     labels := d.labels.map fun (label, pc) => (label, pc + values.size) }
+
+/-- Positions that receive a materialized word literal in this checked program. -/
+def literalFormals (p : Checked) : List Formal := Id.run do
+  let mut formals := []
+  for proc in p.procs do
+    if proc.decl.locals.any (fun s => isLiteralSlot s.name) then
+      let slots := (ValueInputs.bodyScope proc.decl).slots.toArray
+      for line in proc.code do
+        if let .step (.call name _ args _) .. := line then
+          for (actual,i) in args.zipIdx do
+            if isLiteralSlot slots[actual]!.name then formals := (name,i) :: formals
+  return formals.eraseDups
 
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
   let accepted := if target.decl.foreignSymbol.isSome then Foreign.retainedInput target.decl position
