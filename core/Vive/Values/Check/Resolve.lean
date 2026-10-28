@@ -181,9 +181,11 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if let some symbol := d.foreignSymbol then
     unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
-        d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
+        d.args.all (fun s => s.ty == .word || s.ty == .buf .word) && d.locals.isEmpty && d.labels.isEmpty &&
         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
-      throw "foreign leaves must be private, non-generic, word-only declarations without a body"
+      throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
+    unless d.args.all (Foreign.transfersOnSuccess d) do
+      throw "a foreign word buffer must transfer on success and keep its entry occupancy on refusal"
     unless Foreign.isCSymbol symbol do
       throw "foreign symbol must be an ASCII C identifier, not a C keyword"
   else if d.body.isEmpty then throw "empty procedure"

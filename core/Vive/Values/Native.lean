@@ -444,10 +444,10 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
   let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
-  let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+  let params := args.map fun (s, i) => foreignObjectType (Foreign.param s) ++ " *restrict " ++ arg i
   let signature := "static inline bool " ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ "(" ++
     cParameters params ++ ")"
-  let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+  let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (Foreign.param s) ++ " " ++ out i ++ ";"
   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
     "    *" ++ arg i ++ " = " ++ out i ++ ";"
@@ -470,9 +470,9 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
 private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Bool)) := do
+    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
   let generated := workers.zip (names.map (procName namePrefix names))
-  let mut shapes : List (String × List Bool) := []
+  let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
       if symbol == exported then
@@ -483,10 +483,10 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
           widths.any (fun width => signedName namePrefix width == symbol) ||
           generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-      let shape := proc.decl.args.map (·.live)
+      let shape := proc.decl.args.map Foreign.param
       if let some prior := shapes.lookup symbol then
         unless prior == shape do
-          throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+          throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
       else
         shapes := (symbol, shape) :: shapes
   return shapes.reverse
@@ -820,7 +820,7 @@ end Native
 structure RenderedExport where
   symbol : String
   code : String
-  providers : List (String × List Bool)
+  providers : List (String × List Foreign.Param)
   fpEnvironment : Bool
 
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/

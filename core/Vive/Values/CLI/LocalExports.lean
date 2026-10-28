@@ -35,7 +35,7 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.fpEnvironment)
   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
-  let mut providers : Std.HashMap String (List Bool) := {}
+  let mut providers : Std.HashMap String (List Foreign.Param) := {}
   let mut declarations := #[]
   for unit in units do
     for (name, byValue) in unit.providers do
