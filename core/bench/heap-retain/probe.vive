@@ -1,0 +1,127 @@
+import ../../std/binary_heap.vive
+
+private proc snapshot in heap:ref<BinaryHeap<owner>> h:word ok = err =
+  locals view:slice<owner> len:word cap:word
+  call heap_as_slice<owner> heap view ?
+  slice.len len view
+  drop view
+  call heap_capacity_ref<owner> heap cap ?
+  mul h h 33
+  add h h len
+  mul h h 33
+  add h h cap
+  return ok
+end
+
+private proc decide in item:ref<owner> mode:word step:word yes?:word ok = yes err =
+  locals id:word key:word
+  ref.load id item 0 else failed
+  add key id step
+  and key key 3
+  select.eq yes key 0 0 1
+  eq mode 3 -> done pure
+pure:
+  and key id 1
+  select.eq yes key 0 1 0
+  select.eq yes mode 0 1 yes
+  select.eq yes mode 1 0 yes
+done:
+  return ok
+failed:
+  return err
+end
+
+proc retain_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
+  locals heap:BinaryHeap<owner> scan:HeapRetain<owner> heap_ref:ref<BinaryHeap<owner>> scan_ref:ref<HeapRetain<owner>> item:ref<owner> box:owner i:word id:word tail:word size:word yes:word k:word
+  add size n 2
+  call heap_init<owner> heap size ?
+  set i 0
+fill:
+  lt i n else before
+  eq shape 0 -> ascending other
+ascending:
+  set id i
+  jump push
+other:
+  eq shape 1 -> descending duplicate
+descending:
+  sub id n i
+  sub id id 1
+  jump push
+duplicate:
+  and id i 3
+push:
+  xor tail id 90
+  owner.from box id tail else fail_heap
+  call heap_push<owner> heap box else fail_box
+  add i i 1
+  jump fill
+before:
+  set h 7
+  ref.local heap_ref heap
+  call snapshot heap_ref h else failed_ref
+  drop heap_ref
+  call heap_retain<owner> heap scan else failed_live
+  set i 0
+again:
+  eq i limit -> close probe
+probe:
+  ref.local scan_ref scan
+  call heap_retain_item<owner> scan_ref item else exhausted
+  call decide item mode i yes else bad_item
+  drop item
+  drop scan_ref
+  eq yes 0 -> remove keep
+keep:
+  drop yes
+  call heap_retain_keep<owner> scan else bad_scan
+  jump advanced
+remove:
+  drop yes
+  and k i 1
+  eq k 0 -> discard take
+discard:
+  call heap_retain_discard<owner> scan else bad_scan
+  jump advanced
+take:
+  call heap_retain_remove<owner> scan box else bad_scan
+  drop box
+advanced:
+  add i i 1
+  jump again
+exhausted:
+  drop scan_ref
+close:
+  call heap_retain_close<owner> scan heap else bad_scan
+  ref.local heap_ref heap
+  call snapshot heap_ref h else failed_ref
+  drop heap_ref
+pop:
+  call heap_pop<owner> heap box else done
+  owner.load id box 0 else bad_box
+  drop box
+  mul h h 33
+  add h h id
+  jump pop
+done:
+  drop heap
+  return ok
+bad_box:
+  drop box
+  jump failed_live
+bad_item:
+  drop item
+  drop scan_ref
+bad_scan:
+  call heap_retain_close<owner> scan heap -> failed_live bad_scan
+failed_ref:
+  drop heap_ref
+failed_live:
+  drop h
+fail_heap:
+  drop heap
+  return err
+fail_box:
+  drop box
+  jump fail_heap
+end
