@@ -6,6 +6,7 @@ import json
 from itertools import product
 import os
 from pathlib import Path
+import shutil
 from statistics import median, quantiles
 import sys
 
@@ -92,6 +93,39 @@ def write_ratios(out, name):
             vive, rust = zip(*values)
             table.writerow((*key, len(values), round(median(vive)), round(median(rust)),
                             *(f"{q:.5f}" for q in quartiles)))
+
+
+def strategy_ratios(out, baseline, candidate):
+    rows = {r["pid"]: r for r in map(json.loads, (out / "strategies-samples.jsonl").read_text().splitlines())}
+    cells = defaultdict(list)
+    for group in map(json.loads, (out / "strategies-groups.jsonl").read_text().splitlines()):
+        if group["accepted"]:
+            members = [rows[p] for p in group["pids"]]
+            cells[tuple(group["case"])].append({r["arm"]: r["elapsed_ns"] / r["repeats"] for r in members})
+    with (out / "strategies-ratios.tsv").open("w") as f:
+        table = csv.writer(f, delimiter="\t", lineterminator="\n")
+        table.writerow(("kind", "n", "mode", "layout", "arm", "relative_to", "blocks", "arm_ns", "other_ns",
+                        "q25", "median", "q75"))
+        for key, groups in sorted(cells.items()):
+            for a, b in ((candidate, baseline), (baseline, "rust"), (candidate, "rust")):
+                quartiles = quantiles([t[a] / t[b] for t in groups], n=4, method="inclusive")
+                table.writerow((*key, a, b, len(groups), round(median(t[a] for t in groups)),
+                                round(median(t[b] for t in groups)), *(f"{v:.5f}" for v in quartiles)))
+
+
+def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_ms, seed):
+    """Compare two prebuilt Vive variants and one stock Rust arm in all six orders."""
+    (base_name, base_dir), (variant_name, variant_dir) = baseline, candidate
+    sources = {base_name: (base_dir, "vive"), variant_name: (variant_dir, "vive"),
+               "rust": (base_dir, "rust")}
+    out.mkdir(parents=True)
+    for kind, layout, arm in product(kinds, LAYOUTS, sources):
+        directory, language = sources[arm]
+        shutil.copy2(directory / f"{kind}-{language}-{layout}", out / f"{kind}-{arm}-{layout}")
+    measure(out, cpu, list(product(kinds, SIZES, modes, LAYOUTS)),
+            lambda kind, n, mode: model(n, mode)[0], target_ms,
+            modes=dict.fromkeys(sources, 0), seed=seed, name="strategies")
+    strategy_ratios(out, base_name, variant_name)
 
 
 def compare(here, kinds, modes, model, name, seed, description, *, storage_counts=None):
