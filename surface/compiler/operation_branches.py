@@ -136,7 +136,7 @@ def derive(specialized, arms):
     return BranchPlan(specialized, boundary, tuple(slots.values()), tuple(emitted))
 
 
-def emit_private(plan, entry):
+def emit_private(plan, entry, *, origins=None):
     if not isinstance(entry, str) or not NAME.fullmatch(entry):
         raise ValueError('invalid private branch entry name')
     target = 'surface_'+entry
@@ -168,6 +168,7 @@ def emit_private(plan, entry):
         lines.append('branch_'+edge+':')
         lines.extend('  drop '+ids[name] for name, _ in plan.specialized.literals)
         for index, action in enumerate(actions):
+            start = len(lines)
             kind, *args = action
             if kind == 'set': lines.append(f'  set {ids[args[0]]} {args[1]}')
             elif kind == 'drop': lines.append('  drop '+ids[args[0]])
@@ -175,4 +176,9 @@ def emit_private(plan, entry):
                 label = f'exchange_{edge}_{index}'
                 lines.extend([f'  buffer.exchange {ids[args[0]]} {args[1]} {ids[args[2]]} -> {label} {label}', label+':'])
             else: lines.append('  return '+edge)
-    return '\n'.join(lines+['end', ''])
+            if origins is not None:
+                origins.update({line: (edge, index) for line in range(start+1, len(lines)+1)})
+    lines.append('end')
+    if origins is not None:
+        for line in range(1, len(lines)+1): origins.setdefault(line, None)
+    return '\n'.join(lines+[''])

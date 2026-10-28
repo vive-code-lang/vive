@@ -38,12 +38,13 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False):
-    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False):
+    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'experimental explicit source-body probe; outside public Surface loader' if body_probe else
                                  'generated closed selected-role plan; no Surface body admission' if role_plan else
                                  'generated internal branch plan; no Surface body admission' if composition_plan else
                                  'hand-Core branch composition; Surface body not implemented' if composition else
@@ -58,6 +59,30 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
     receipts = commands(run, 'label')
     expected_receipts = {'clang-version', 'gcc-version'}
     for name in expected_receipts: passed(receipts[name])
+    if body_probe:
+        source_corpus = json.loads((HERE.parent/'composition/body-source.json').read_text())
+        rows = run['body_sources']
+        for kind in ('positive', 'negative'):
+            assert [r['id'] for r in rows[kind]] == [c['id'] for c in source_corpus[kind]]
+        for row, case in zip(rows['positive'], source_corpus['positive']):
+            name = 'body-source-'+case['id']; expected_receipts.add(name); passed(receipts[name])
+            assert receipts[name]['argv'] == ['$VIVE_ROOT/core/.lake/build/bin/vive', 'check',
+                                              '$RUNS/baseline/'+case['id']+'.core.vive']
+            contract = row['contract']
+            assert contract['experimental'] is True and contract['public'] is False
+            assert contract['bound_literals'] == {'value': 0}
+            expected_ok = ['slot', 'observed', 'late'] if case['plan'] == 'existing explicit branch positive' else ['slot', 'data', 'late']
+            expected_err = ['slot', 'both', 'hint'] if case['id'] == 'extra-refusal-word' else ['slot', 'both']
+            assert contract['ordinary_exits'] == {'ok': expected_ok, 'err': expected_err}
+            assert row['source_map'] and all(m['source'] == case['id']+'.body.vive' for m in row['source_map'])
+        for row, case in zip(rows['negative'], source_corpus['negative']):
+            diagnostic = row['diagnostic']
+            assert (diagnostic['code'], diagnostic['line'], diagnostic['source']) == (
+                case['code'], case['line'], case['id']+'.body.vive')
+            assert diagnostic['column'] > 0 and diagnostic['message']
+        name = 'body-public-cli'; expected_receipts.add(name)
+        assert receipts[name]['exit_code'] == 2 and not receipts[name]['stdout']
+        assert json.loads(receipts[name]['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
     if planned or composition_plan or role_plan:
         expected_receipts.add('provider-query')
         query = receipts['provider-query']; passed(query)
@@ -70,6 +95,29 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
                 for edge in roles} == roles
     groups = set()
     for label in ('baseline', *corpus['mutants']):
+        if body_probe:
+            name = label+'-body-query'; expected_receipts.add(name); query = receipts[name]; passed(query)
+            assert query['argv'][:3] == ['$VIVE_ROOT/surface/vive', 'core-api', '$RUNS/'+label+'/protocol.vive']
+            assert '--within' not in query['argv']
+            procedures = {p['name']: p for p in json.loads(query['stdout'])['procedures']}
+            assert not {'fixture_ready', 'decode_target'} & procedures.keys()
+            expected_roles = json.loads((HERE.parent/'source/roles.json').read_text())['procedures']['target_first']
+            assert {edge: [f['name'] for f in procedures['target_first']['formals'] if f[edge]]
+                    for edge in expected_roles} == expected_roles
+            contract = run['derived_contracts'][label]
+            assert contract['public'] is False and contract['experimental'] is True
+            assert contract['source_target'] == 'core.target_first'
+            assert contract['bound_literals'] == {'value': 1 if label == 'wrong-local-value' else 0}
+            assert contract['identity_forwarded_exits'] == ['err']
+            assert contract['ordinary_exits'] == {'ok': ['slot', 'observed', 'late'], 'err': ['slot', 'both']}
+            assert [f['name'] for f in contract['roles']] == ['slot', 'both', 'notice', 'observed', 'late']
+            assert next(f for f in contract['roles'] if f['name'] == 'observed')['core_type'] == 'word'
+            for role in ('both', 'notice', 'late'):
+                assert next(f for f in contract['roles'] if f['name'] == role)['anchor'] == 'slot'
+            maps = run['source_maps'][label]
+            assert {m['line'] for m in maps} == {2, 4, 5, 6, 7}
+            assert all(m['source'] == 'client.body.vive' and m['column'] > 0 for m in maps)
+            assert [m['core_line'] for m in maps] == list(range(4, 4+len(maps)))
         if surface:
             name = label+'-surface'; expected_receipts.add(name); passed(receipts[name])
             argv = receipts[name]['argv']
@@ -112,6 +160,8 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert run['observations'][stem] == actual_rows
             assert disagreements == wanted_disagreements
     assert set(receipts) == expected_receipts and set(run['observations']) == groups
+    if body_probe:
+        assert set(run['source_maps']) == set(run['derived_contracts']) == {'baseline', *corpus['mutants']}
 
 
 def validate_forwarding(run):

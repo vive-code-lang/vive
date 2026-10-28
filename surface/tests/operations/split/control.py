@@ -28,10 +28,11 @@ def main():
     parser.add_argument('--composition', action='store_true', help='use the independent client that releases backing while retaining LateAck')
     parser.add_argument('--composition-plan', action='store_true', help='emit the bounded internal branch plan; no Surface body parsing')
     parser.add_argument('--role-plan', action='store_true', help='emit a closed selected-role plan; no Surface body parsing')
+    parser.add_argument('--body-probe', action='store_true', help='compile experimental body source outside the public Surface loader')
     args = parser.parse_args()
-    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan)) > 1:
+    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe)) > 1:
         parser.error('select only one source mode')
-    composition = args.composition or args.composition_plan or args.role_plan
+    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -41,6 +42,7 @@ def main():
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         source_kind=('generated Surface private operation forwarding' if args.surface else
+                     'experimental explicit source-body probe; outside public Surface loader' if args.body_probe else
                      'generated closed selected-role plan; no Surface body admission' if args.role_plan else
                      'generated internal branch plan; no Surface body admission' if args.composition_plan else
                      'hand-Core branch composition; Surface body not implemented' if args.composition else
@@ -49,7 +51,7 @@ def main():
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan else []),
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe else []),
             *(['surface/tests/operations/composition'] if composition else []),
             *(['surface/tools'] if args.surface else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
@@ -58,7 +60,7 @@ def main():
         path = out/'report.tmp'; path.write_text(json.dumps(report, indent=2)+'\n')
         os.replace(path, out/'report.json')
 
-    def run(label, argv):
+    def run(label, argv, expected_exit=0):
         command = list(map(str, argv))
         result = subprocess.run(command, cwd=CORE, text=True, capture_output=True, timeout=180)
         (out/(label+'.stdout')).write_text(result.stdout)
@@ -70,7 +72,7 @@ def main():
             receipt['stdout_bytes'] = len(result.stdout.encode())
             receipt['stdout'] = 'Generated C remains outside Git.'
         report['commands'].append(receipt); save()
-        assert result.returncode == 0 and not result.stderr, (label, result.returncode, result.stderr)
+        assert result.returncode == expected_exit and (expected_exit != 0 or not result.stderr), (label, result.returncode, result.stderr)
         return result.stdout
 
     save()
@@ -118,7 +120,7 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        if args.literal or args.composition:
+        if args.literal or args.composition or args.body_probe:
             value = '  call target_first slot both notice 0 data late ?'
             assert client.count(value) == 1
             wrong_value = client.replace(value, value.replace('notice 0', 'notice 1'))
@@ -133,6 +135,49 @@ def main():
         for label, (provider, implementation) in controls.items():
             directory = out/label; directory.mkdir()
             path = directory/'protocol.vive'
+            if args.body_probe:
+                sys.path.insert(0, str(ROOT/'surface'))
+                from compiler.core_calls import CoreLibrary
+                from compiler.operation_bodies import probe
+                path.write_text(provider)
+                interface = json.loads(run(label+'-body-query', [ROOT/'surface/vive', 'core-api', path,
+                    '--core-query', 'compiled', '--lake', lake]))
+                candidate = (fixtures/'body-candidate.vive').read_text()
+                assert candidate.count('value:0') == 1
+                if label == 'wrong-local-value': candidate = candidate.replace('value:0', 'value:1')
+                (directory/'client.body.vive').write_text(candidate)
+                library = CoreLibrary(path, interface, directory)
+                if label == 'baseline':
+                    from compiler.frontend import Diagnostic
+                    sources = json.loads((fixtures/'body-source.json').read_text())
+                    rows = report['body_sources'] = {'positive': [], 'negative': []}
+                    for case in sources['positive']:
+                        source_name = case['id']+'.body.vive'
+                        (directory/source_name).write_text(case['source'])
+                        parsed = probe(case['source'], library, source_name=source_name)
+                        emitted, mapped = parsed.emit()
+                        unit_path = directory/(case['id']+'.core.vive'); unit_path.write_text(emitted)
+                        run('body-source-'+case['id'], [CORE/'.lake/build/bin/vive', 'check', unit_path])
+                        rows['positive'].append(dict(id=case['id'], contract=parsed.contract(), source_map=mapped))
+                    for case in sources['negative']:
+                        assert candidate.count(case['old']) == 1
+                        source_name = case['id']+'.body.vive'
+                        source = candidate.replace(case['old'], case['new'])
+                        (directory/source_name).write_text(source)
+                        try:
+                            probe(source, library, source_name=source_name)
+                        except Diagnostic as error:
+                            assert (error.code, error.token.line) == (case['code'], case['line'])
+                            rows['negative'].append(dict(id=case['id'], diagnostic=error.record()))
+                        else:
+                            raise AssertionError('source refusal admitted: '+case['id'])
+                    run('body-public-cli', [ROOT/'surface/vive', 'check', directory/'client.body.vive'], expected_exit=2)
+                    assert json.loads(report['commands'][-1]['stderr'])['diagnostic']['code'] == 'S_SYNTAX'
+                body = probe(candidate, library, source_name='client.body.vive')
+                implementation, mappings = body.emit()
+                report.setdefault('source_maps', {})[label] = mappings
+                report.setdefault('derived_contracts', {})[label] = body.contract()
+                implementation += '\n'+(fixtures/'forward.vive.inc').read_text()
             if args.surface:
                 path.write_text(provider)
                 candidate = (HERE/'forwarding-candidate.vive').read_text()

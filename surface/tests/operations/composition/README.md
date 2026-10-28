@@ -159,3 +159,19 @@ Internal failures carry `BranchPlanError.edge` and zero-based `action_index` for
 the future source mapper. Missing and unavailable return roles are named, and
 malformed exchange/drop role names reject without escaping as Python `TypeError`.
 This is internal diagnostic coverage; no owning-body source location is claimed.
+
+## Experimental explicit-body source
+
+`operation_bodies.probe` parses the separately frozen `body-source.json` cases
+outside the public module loader. Five positives and 26 source-located refusals
+cover explicit bodies, identity-forwarded exits and the existing numeric bound.
+The three equivalent spellings emit identical Core to the explicit plan.
+`BodyProbe.emit` maps explicit actions to their source locations and generated
+identity forwarding to the declaration; `contract` exposes every exit role and
+marks returned words as private Core words without Surface numeric operations.
+
+`../split/control.py --body-probe` queries each actual provider and recompiles
+the candidate for the baseline and all admitted policy mutants before ordinary
+Core admission and the unchanged runtime receiver. This experimental parser path
+does not make the candidate valid through `surface/vive`: the public loader still
+rejects its body syntax. Source admission requires the next paired-spec review.
