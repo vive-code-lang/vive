@@ -1,0 +1,98 @@
+# Choosing owning-operation body syntax
+
+Research comparison, not admitted syntax. The independent Core client and the
+internal branch plan already have separate runtime qualification. A shorter
+spelling must preserve that behavior before it can count as a language feature.
+
+## The work the source must express
+
+The selected operation has two ordinary results. On success, the client observes
+and releases returned backing while a separate LateAck stays live. On refusal,
+the original Read<Both> returns. The receipt is spent on both paths, and the exact
+view stays live. Exchange refusal continues with the original observation word;
+this policy must remain explicit. The test driver still supplies receipts and
+settles the duty afterward, so this is not a complete Surface lifecycle client.
+
+The observed word comes from Core storage. No declared Surface interval proves
+its range. Keeping it in a private checked provider contract is different from
+admitting it to ordinary Surface arithmetic or a bounded public numeric API.
+A failing conversion while LateAck remains live needs a path accounting for that
+duty. It cannot become an ordinary trap merely to reuse today's scalar emitter.
+
+## Three authoring forms to compare
+
+| Form | What the agent writes | What remains to establish |
+| --- | --- | --- |
+| Explicit products and matching | Local type/product declarations, the call, both branch bindings and complete returned roles | Source groupings must flatten to Core slots without pretending scoped duties are storable; charge repeated declarations |
+| Derived boundary and explicit branches | Select the checked provider contract, bind literals, then write both branch bodies and complete return roles | The branches must retain exact dependencies and expose their derived result types without a second handwritten signature |
+| Selected result-role transformation | Select one ordinary result and the role to consume/replace; write that bounded transformation | Every unselected role must be forwarded unchanged, and the other ordinary result must be preserved by an explicit rule; omission must never mean disposal |
+
+The third form is a candidate for removing repeated custody plumbing. In this
+case its semantic change would be:
+
+```text
+success: (exact view, backing, LateAck)
+         replace backing with observed word after explicit exchange and release
+       → (same exact view, observed word, same LateAck)
+refusal: (exact view, Read<Both>) → unchanged
+```
+
+This describes a typed transformation, not a final operator or parser grammar.
+The first experiment can be closed and monomorphic: infer the complete remaining
+roles from one actual provider query, rather than introduce general polymorphic
+rows, stored closures or a new runtime representation. That is a design hypothesis
+to check against the explicit branch control, not a soundness result.
+
+## Conditions for preserving the other roles
+
+The transformed role must be live on the selected result. The body may consume
+it only through admitted operations, and must produce its declared replacement.
+An unselected obligation cannot be captured, dropped, renamed into a different
+identity or reconstructed from its representation. The exact retained root stays
+protected. The first profile should reject transformations requiring a larger
+dependency scope rather than guess that their captures are independent.
+
+Private agent context must display the complete before/after contracts, including
+untouched roles and the preserved refusal. A short source fragment is not license
+to hide those facts in tool responses. Source maps must attribute any generated
+identity forwarding and branch checks to the declaration that requested them.
+Ordinary Core admission remains mandatory for the whole generated graph.
+
+Keep the twenty frozen misuse neighbors. Add controls for changing an unselected
+duty, selecting a role absent on refusal, substituting an equal-typed root,
+introducing a new result without consuming its predecessor, and omitting an
+exchange-refusal policy. Compare complete contracts and intermediate observations,
+not only the final scalar result or number of frees.
+
+## Where the small form stops
+
+Calling `late_ack` after target completion introduces a third live set: target
+refusal retains Read<Both>, late refusal retains LateAck, and settlement returns
+Settled. A scalar tag alone cannot make those different owners inhabit one
+ordinary Core refusal contract. The next comparison must consider explicit
+continuations or another separately admitted transport; do not allocate a boxed
+outcome solely to make a syntax sketch convenient.
+
+Helpers are an equally important control. If a proposed role transformation hides
+exchange/release inside a helper, the Core comparison gets the same helper, and
+both sides pay its source, discovery and context costs. Do not compare a short
+library call with an artificially expanded Core body. Count failed submissions,
+teaching, diagnostics and repairs when the authoring study is eventually run.
+The stopped paid cohort is not restarted by this design comparison.
+
+## Relevant prior art and its limits
+
+Gleam's `use` moves the following code into a callback, reducing nesting. It is
+a useful precedent for separating concise syntax from explicit control flow;
+it does not supply Vive's exact-view or affine-custody obligations.
+[Official Gleam tour](https://tour.gleam.run/advanced-features/use/).
+
+Leijen's Koka paper uses row polymorphism to infer and compose effect signatures.
+It motivates examining whether information can be preserved without repeating
+the entire signature. It does not establish the correctness of an affine result
+transformation, and Vive should not import a general effect-row system merely
+for this closed experiment.
+[Koka: Programming with Row Polymorphic Effect Types](https://arxiv.org/abs/1406.2061).
+
+These are inspirations, not a novelty claim or a dependency choice. The next
+decision depends on matched behavior, source cost and agent reliability.
