@@ -44,10 +44,10 @@ private proc emit_field in name:bytes declared:word data:bytes out:mutbytes at:w
   eq width 0 -> omitted present
 present:
   call read_head data 0 major arg payload ?
-  eq major 7 -> null member
-null:
-  eq arg 22 ?
+  eq major 7 -> simple member
+simple:
   eq payload width ?
+  eq arg 22 -> omitted member
 omitted:
   set next at
   return ok
@@ -60,7 +60,23 @@ member:
   add pos key copied
   bytes.write out pos u16be 0x223a ?
   add value pos 2
-  eq declared 3 -> string integer
+  eq declared 3 -> string number_or_boolean
+number_or_boolean:
+  eq declared 2 -> boolean integer
+boolean:
+  eq major 7 ?
+  eq arg 21 -> true false
+true:
+  bytes.write out value u32be 0x74727565 ?
+  add next value 4
+  return ok
+false:
+  eq arg 20 ?
+  bytes.write out value u32be 0x66616c73 ?
+  add end value 4
+  bytes.store out end 101 ?
+  add next end 1
+  return ok
 string:
   eq major 3 ?
   le arg 64 ?

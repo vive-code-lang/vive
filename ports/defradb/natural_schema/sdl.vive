@@ -87,7 +87,9 @@ end
 proc sdl_scalar in name:bytes scalar?:word tag?:word ok = scalar tag err =
   locals size:word part:word
   bytes.len size name
-  eq size 3 -> integer string
+  eq size 3 -> integer other
+other:
+  eq size 7 -> boolean string
 integer:
   bytes.read part name 0 u16be ?
   eq part 0x496e ?
@@ -104,6 +106,16 @@ string:
   eq part 0x6e67 ?
   set scalar 11
   set tag 3
+  return ok
+boolean:
+  bytes.read part name 0 u32be ?
+  eq part 0x426f6f6c ?
+  bytes.read part name 4 u16be ?
+  eq part 0x6561 ?
+  bytes.load part name 6 ?
+  eq part 0x6e ?
+  set scalar 2
+  set tag 2
   return ok
 end
 

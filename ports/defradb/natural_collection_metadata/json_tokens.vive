@@ -41,10 +41,13 @@ private table metadata_octets u8
   93 125 93 10
   # 11 no matches "[]\n"
   91 93 10
+  # 12 nullable Boolean
+  34 44 34 75 105 110 100 34 58 34 66 111 111 108 101 97 110 34 44 34 84 121 112 34
+  58 34 108 119 119
 end
 
 private table metadata_offsets u16
-  0 10 25 43 287 299 309 340 365 393 462 466 469
+  0 10 25 43 287 299 309 340 365 393 462 466 469 498
 end
 
 proc metadata_literal in token:word out:mutbytes at:word next?:word ok = next err =
