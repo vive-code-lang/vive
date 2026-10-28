@@ -194,9 +194,14 @@ def check():
             assert rule['connector_status'] == 'copyable-outcome-word-boundary' and rule['surface_status'] == 'scalar-and-copyable-outcome-subset'
             assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
         elif rule['id'] == 'VC-004':
-            assert rule['connector_status'] == 'bounded-synchronous-module-owners'
-            assert rule['surface_status'] == 'two-owner-explicit-word-instances'
+            assert rule['connector_status'] == 'bounded-owners-and-private-typed-units'
+            assert rule['surface_status'] == 'bounded-synchronous-and-view-dependent-owners'
             assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
+            assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
+        elif rule['id'] == 'VC-005':
+            assert rule['connector_status'] == 'private-typed-unit-only'
+            assert rule['surface_status'] == 'private-incoming-view-duty'
+            assert rule['evidence'] == manifest['surface_development_profile']['private_unit_guide']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -338,6 +343,10 @@ def check():
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    unit = manifest['surface_development_profile']
+    for key in ('private_unit_guide', 'private_unit_receiver', 'private_unit_peer_receiver'):
+        assert (ROOT / unit[key]).is_file(), key
+    assert grammar.accepts((ROOT / unit['private_unit_corpus']).read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
     for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus', 'owner_helper_corpus', 'owner_loop_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())

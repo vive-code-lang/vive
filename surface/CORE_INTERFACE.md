@@ -368,7 +368,31 @@ source/transport profile. D47/C46 and the admitted word-only contract are unchan
 
 The internal `operation_calls` projection preserves one exact retained word-slice
 root, closed opaque phase types, ordered formal roles and both whole exits. Its
-slot identities distinguish equal-looking views. It has no Surface syntax or
-emission route yet and grants no disposal, private construction, fault or host
-authority. The [source neighbors and query checks](tests/operations/source/README.md)
-are the boundary for subsequent typed-unit work; D47/C46 is unchanged.
+slot identities distinguish equal-looking views. The bounded private typed-unit
+route below uses only its one-view, one-duty, both-exit consuming terminal shape.
+Other split-return plans remain internal projections and grant no disposal,
+private construction, fault or host authority. The [source neighbors and query
+checks](tests/operations/source/README.md) preserve the broader pending boundary.
+
+### Private incoming-duty units
+
+`emit-core-unit --entry NAME --core-library FILE --output FILE` emits a private
+`surface_NAME` Core procedure from one private Surface module. Two explicit
+source parameters identify the retained `view` and its dependent `take` duty;
+the checked provider supplies their physical types and exact anchor. Parameter
+order does not select the dependency. The terminal's full formal roles and
+ordinary exit masks must match; its outputless exits reconstruct declared
+singleton Result payloads without merging success and refusal.
+
+The duty has no automatic finalizer. Every ordinary source exit consumes it;
+arithmetic/conversion and other calls while it is pending reject. Checked local
+values and comparisons add no trap edge. A modeled trap after consumption takes
+Core's ordinary `err`, retains the view and publishes no result words. Missing
+or repeated consumption, copied duties, foreign private issuers and substituting
+an equal-range sibling view reject. Core admits the complete generated graph.
+
+This route does not change `emit-core-export`, standalone execution or native
+host transport. No source constructor, imported pending resource, split owning
+return, cancel/wait policy or asynchronous adapter is added. The [frozen receiver
+and independent peer control](tests/operations/retire/README.md) keep their source,
+reference, native and provider-refusal evidence separate.

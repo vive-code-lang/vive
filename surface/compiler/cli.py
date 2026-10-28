@@ -46,9 +46,9 @@ def observe(text, result_type):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
-    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'run', 'build'])
+    parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
     parser.add_argument('source', type=Path)
-    parser.add_argument('--entry', help='public function; defaults to main for execution, all exports for api')
+    parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')
     parser.add_argument('--export-name', help='emit-core-export: opt-in public Core name with private shared helpers')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
@@ -80,7 +80,7 @@ def main(argv=None):
             raise ValueError('--calls shared is supported only by emit-core-export')
         library = None
         if args.core_library:
-            if args.command == 'emit-core-export' and not args.output:
+            if args.command in ('emit-core-export', 'emit-core-unit') and not args.output:
                 raise ValueError('library emission requires --output to anchor relative Core imports')
             from .core_interface import query
             from .core_calls import CoreLibrary
@@ -98,7 +98,12 @@ def main(argv=None):
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):
             raise ValueError('--inputs must be a JSON array')
-        if args.command == 'emit-core-export':
+        if args.command == 'emit-core-unit':
+            if inputs:
+                raise ValueError('emit-core-unit binds typed inputs at runtime; omit --inputs')
+            from .operation_units import emit_unit
+            generated, mapping = emit_unit(checked, args.entry)
+        elif args.command == 'emit-core-export':
             if inputs:
                 raise ValueError('emit-core-export binds inputs at runtime; omit --inputs')
             generated, mapping = (emit_shared(checked, args.entry, export_name=args.export_name) if args.calls == 'shared'
@@ -108,7 +113,7 @@ def main(argv=None):
         if args.source_map:
             args.source_map.write_text(json.dumps({'source': args.source.name,
                 'mappings': mapping}, indent=2) + '\n')
-        if args.command in ('emit-core', 'emit-core-export'):
+        if args.command in ('emit-core', 'emit-core-export', 'emit-core-unit'):
             if args.output:
                 args.output.write_text(generated)
             else:

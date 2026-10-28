@@ -1,62 +1,82 @@
-# First typed-unit receiver: consume Ready, retain its view
+# Private typed units: consume Ready, retain its view
 
-This is the **preimplementation fixture** for a small Surface operation path.
-`candidate.vive` and `candidate-trap.vive` are proposed source inputs and are not
-yet accepted by the development compiler. The existing S0 grammar permits a
-resource declaration without `using`; scalar-0 currently requires a finalizer.
-Admitting a duty without one needs a new bounded contract, not a fake terminal.
+This bounded connector accepts one private `view` and one `take` duty tied to
+that view. Private `resource` declarations without `using` select no implicit
+finalizer. The checked Core terminal must consume the duty on both ordinary
+exits and retain the original view. Its source declaration returns a closed
+Result with explicit singleton payload domains.
 
-The proposed private function takes exactly one view and a Ready duty tied to
-that view. Its external terminal consumes Ready on both declared ordinary exits
-and retains the original view. It returns a closed Result. A typed compilation
-unit would keep this function private; it is not a native host entry. No new
-public owning ABI or raw constructor follows from this bring-up step.
+`candidate.vive` consumes the incoming duty. `candidate-trap.vive` then takes
+a real `n + 1` domain failure in `Done = 0..0`. `candidate-values.vive` uses
+checked locals and branches before consumption. Arithmetic/conversion, other
+calls and early exits that could abandon a pending duty reject. Literals, copies
+and comparisons of already checked values introduce no failure edge. After
+consumption, ordinary closed-value work retains its normal guards. The rule is
+conservative: even constant arithmetic before consumption remains unsupported.
 
-The direct Core controls preserve two source origins:
+Emit and admit a private unit through the normal authoring command:
 
-1. The client module contains the private sink and a test-only ordinary forwarder
-   that can call it. The forwarder takes an already-owned `Ready@slot`.
-2. The provider module contains the original private issuer and the scripted
-   scalar driver. It mints one Ready, calls the forwarder and observes the Result.
+```sh
+./surface/vive emit-core-unit surface/tests/operations/retire/candidate.vive \
+  --entry retire --core-library core/bench/resource/owned-read/protocol.vive \
+  --output /tmp/retire.vive
+core/.lake/build/bin/vive check /tmp/retire.vive
+```
 
-Core links each canonical file once, so this checked test graph can contain
-mutual imports without merging the modules' private authority. Import-cycle
-support here is a Core fact, not new Surface module-cycle admission. A future
-Surface replay queries the original provider before appending these driver
-declarations, then checks the complete final graph with Core.
+The emitted `surface_retire` stays private. This is not a native host entry,
+public owning ABI, constructor grant, general pending-operation finalizer or
+async scheduler. The empty backing view and logical permit are not an OS read.
 
-The published `close_ready` body always succeeds. Its successful path and declared
-refusal custody are checked, but a real refused call is not claimed. A separate
-controlled provider changes that terminal's final ordinary return to `err` after
-the same consumption. Both continuations must preserve distinct Result tags.
-The trap variant consumes Ready first and then reports failure without publishing
-either caller output; the Surface candidate must accomplish that through a real
-checked domain failure. A corresponding trap before consumption must reject.
+## Two source origins
 
-The five generations deliberately exercise the Core driver's full-word transport;
-the Surface candidate never receives or manipulates that generation word. This
-does not add wide Surface numeric domains or event-authentication guarantees.
-The empty backing view and logical permit are not an OS read or device grant.
+The client contains the private sink and a test-only ordinary forwarder accepting
+an already-owned `Ready@slot`. The provider contains the original private issuer
+and a scripted scalar driver. Only that provider mints Ready. Core links each
+canonical file once, so these test origins can mutually import without merging
+private authority. This adds no Surface module-cycle support.
 
-The next implementation must preserve the direct controls, reject missing or
-double consumption, keep private issuers private and reject any modeled trap
-that would lose Ready. Native comparison is a required later stage, not something
-this candidate source inherits from the Core control.
+The Surface replay queries the original provider before appending the driver,
+then admits the complete graph with Core. The published `close_ready` body always
+succeeds. A separate controlled provider changes only its final return to `err`
+after the same consumption. Success produces `Ok(0)` and this controlled refusal
+produces `Err(0)`; both are ordinary Surface results. The post-consumption trap
+publishes neither output, leaving the host's **777/888** sentinels untouched.
 
-Run the independent hand-Core receiver with built Core tools:
+The five generations exercise full-word Core driver transport. Surface never
+receives that generation word; this does not widen Surface numeric domains or
+provide event-authentication guarantees.
+
+## Reproduce both controls
+
+With the matching Core tools already built:
 
 ```sh
 .venv/bin/python surface/tests/operations/retire/control.py \
   --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
   --artifacts /tmp/vive-retire-control
+
+.venv/bin/python surface/tests/operations/retire/control.py --surface \
+  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
+  --artifacts /tmp/vive-retire-surface
 ```
 
-It requires 20 Reference and 80 native observations (Clang O0/O2, GCC O2 and
-Clang ASan/UBSan), plus separate client/provider private-boundary rejections.
-Every command, input and output is retained. Generated C, binaries and copied
-fixture modules stay outside Git. This qualifies the control before Surface
-implementation; it is not a generated-source success claim.
+The original hand-Core control requires 20 Reference and 80 native observations,
+plus two private-boundary refusals. Frozen `47fc0239` passed on tools `15193fa1`;
+[its original record](../../../../docs/spec/results/surface-retire-control.json)
+remains hand-Core evidence.
 
-Frozen `47fc0239` passes the full control with Core tools `15193fa1`. The
-[record](../../../../docs/spec/results/surface-retire-control.json) retains all
-commands and observations without generated C. Earlier draft runs stay separate.
+The generated Surface route requires **30 Reference and 120 native observations**
+across Clang O0/O2, GCC O2 and fatal Clang ASan/UBSan. It additionally requires
+seven literal source refusals and four generated-program boundary refusals:
+private issuer, private sink, a different empty sibling view and raw trampoline
+host export. The paired sibling control uses two zero-length views of the same
+backing. Equal bounds do not make their identities interchangeable.
+
+Every command, input and output is retained in the chosen artifact directory.
+Generated C, binaries and copied fixture modules stay outside Git. A failed or
+interrupted report is not a pass; original controls are never relabeled as
+Surface execution.
+
+The [independent Core-team receiver](peer/README.md) keeps a different scalar-73
+observer, real allocation denial before minting and exact release assertions.
+Its explicit Result adapter counts as test glue; its evidence stays separate.

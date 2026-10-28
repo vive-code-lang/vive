@@ -1,5 +1,23 @@
 # Specification changes
 
+## 0.1-draft.50 - contract revision 49
+
+Surface S-OWNER-007 admits one private incoming view and its dependent take duty,
+with a checked public terminal that consumes the duty on both ordinary exits.
+The source needs no fabricated finalizer. Paths that can trap or return before
+consumption reject; already checked closed locals do not introduce a failing
+guard. After consumption, normal range guards remain. `emit-core-unit` emits a
+private typed procedure, distinct from the unchanged host export route.
+
+Both references review VC-004/005/011/013. Core's existing anchor, visibility,
+occupancy and host-admission rules remain unchanged; neither its instructions
+nor its reviewed source inventory need a new contract. D49 word products and
+D48 finite float families are preserved without a new Surface dependency.
+Existing source needs no migration. Public/imported pending resources, split
+owning returns, general pending cleanup and async adapters remain unsupported.
+The [independent receivers](../../surface/tests/operations/retire/README.md)
+retain preimplementation controls and generated qualification separately.
+
 ## 0.1-draft.49 - contract revision 48
 
 Typed storage can read the upper word of an unsigned 64-bit multiplication with `mulhi`. An ordinary Vive library combines it with the existing low-word multiply. Surface multiplication retains its declared-domain checks. [Core rule](../../core/spec/SPEC.md#vc-001) · [Executable square of the largest word](../../core/spec/examples/storage-word-product.vive) · [Compiler and library qualification](results/core-word-product.json)

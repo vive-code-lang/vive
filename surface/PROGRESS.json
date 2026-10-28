@@ -36,7 +36,8 @@
     "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider",
     "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies",
     "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain",
-    "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities"
+    "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
+    "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -213,8 +214,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.49",
-    "contract_revision": 48,
+    "edition": "0.1-draft.50",
+    "contract_revision": 49,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -292,21 +293,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "typed-unit-source-checker-next",
-    "summary": "The Ready-consuming private receiver is frozen47fc0239 and qualified with tools15193fa1:20 Reference/80 native and two privacy refusals. Jeff supplied a separate scalar73/allocator-denial receiver. Keep its assertions unchanged; next implement private one-view/one-duty source checking and typed-unit emission under paired review.",
+    "status": "private-duty-committed-replay-next",
+    "summary": "D50/C49 implements the bounded private incoming-duty connector. All365 unit tests, paired static checks and16 Chromium spec layouts pass; e35c172b native preflight passes30 Reference/120 native plus the independent6/24 receiver. D49 tools are built. Next freeze and replay from committed source before publishing retained qualification.",
     "paths": [
-      "surface/tests/operations/source",
       "surface/compiler",
-      "docs/research/operation-source-boundary.md"
+      "surface/tools/context.py",
+      "surface/tests/operations/retire",
+      "surface/spec",
+      "core/spec",
+      "docs/spec"
     ],
     "next": [
-      "Publish the bounded call plan and freeze its query projection evidence",
-      "Freeze a Ready-consuming Surface/Core source and independent scripted driver with paired contract review",
-      "Implement typed-unit emission and pending-trap rejection, then extend to split completion returns"
+      "Build/verify Core tools at the frozen implementation revision and replay both generated receivers",
+      "Retain exact source/tool reports, publish D50 and obtain independent Core review",
+      "Continue split completion-result source corpus; preserve backing versus late-ack duties and incoming scalar guard obligations"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "15193fa174b3bf7e2ebfbc6010c2ea667db9617e"
+    "published_checkpoint": "4a6d08df14df1e68b351d6f11b69993c3f784244"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1496,19 +1500,19 @@
     }
   },
   "operation_source_boundary": {
-    "status": "Core-reviewed proposal; no Surface implementation",
+    "status": "Broader operation proposal; private consuming-terminal connector qualified locally",
     "document": "docs/research/operation-source-boundary.md",
     "source": "bcb62cb0; owned-read protocol unchanged in D47",
     "public_procedures": 11,
     "review": "Exact ordinary exit masks, disposable receipts, permit duties and explicit backing disposal reviewed with Core",
-    "next": "Freeze checked Core source neighbors, then implement bounded exact-view and whole-exit binding plans before Surface lowering",
-    "paired_specs": "D47/C46 unchanged by this proposal",
+    "next": "Publish S-OWNER-007 and freeze split completion results before broader lowering",
+    "paired_specs": "D50/C49 adds only the bounded private consuming-terminal connector; broader split results pending",
     "source_neighbors": "surface/tests/operations/source/README.md",
     "source_pairs": 13,
     "source_neighbor_status": "13 pairs passed at frozen974e10d0 with tools1fc8bfde; source admission only",
     "source_neighbor_report": "docs/spec/results/surface-operation-source.json",
     "call_plan": {
-      "status": "internal projection implemented; not connected to Surface parser/emitter",
+      "status": "Complete internal projection; only the one-view/one-duty consuming terminal is connected to source",
       "implementation": "surface/compiler/operation_calls.py",
       "tests": "surface/tests/test_operation_calls.py",
       "actual_public_declarations": 11,
@@ -1517,14 +1521,35 @@
       "limits": "One retained exact word-slice root, closed opaque positions and complete ordinary exits only; no disposal/fault/event/host authority"
     },
     "retire_receiver": {
-      "status": "preimplementation candidate and hand-Core control; Surface not admitted",
+      "status": "Original frozen hand-Core control preserved; generated and independent peer receivers qualified locally",
       "guide": "surface/tests/operations/retire/README.md",
       "reference_observations": 20,
       "native_observations": 80,
       "privacy_rejections": 2,
       "qualification": "Frozen47fc0239 passes20 Reference/80 native and two privacy refusals with tools15193fa1",
       "next": "Preserve private provider/client origins; implement one exact retained view plus consumed duty without a synthetic finalizer",
-      "report": "docs/spec/results/surface-retire-control.json"
+      "report": "docs/spec/results/surface-retire-control.json",
+      "historical_status": "preimplementation candidate and hand-Core control; Surface not admitted",
+      "generated_local": {
+        "core_tools": "e35c172bb7dc4cc33f57050fd8b791bc5146ebe5",
+        "reference_observations": 30,
+        "native_observations": 120,
+        "source_refusals": 7,
+        "generated_boundary_refusals": 4,
+        "limits": "Uncommitted Surface implementation preflight; committed-source replay and paired publication still pending"
+      },
+      "independent_peer": {
+        "guide": "surface/tests/operations/retire/peer/README.md",
+        "source": "b0c665ed",
+        "reference_observations_per_client": 6,
+        "native_observations_per_client": 24,
+        "boundary_refusals_per_client": 4,
+        "clients": [
+          "original hand-Core",
+          "generated Surface plus explicit Result adapter"
+        ],
+        "limits": "Original host assertions unchanged; local compiler versions and source pins distinct from peer run"
+      }
     }
   }
 }

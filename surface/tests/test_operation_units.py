@@ -1,0 +1,165 @@
+"""Private incoming-duty contracts independent of the generated Core text."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.modules import load
+from surface.compiler.operation_units import emit_unit
+from surface.tools.context import describe
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = ROOT/'surface/tests/operations/retire'
+SOURCE = (HERE/'candidate.vive').read_text()
+PROVIDER = ROOT/'core/bench/resource/owned-read/protocol.vive'
+
+
+def interface():
+    view = {'kind': 'slice', 'element': {'kind': 'word'}}
+    return dict(nominals=[dict(name='Ready', params=[], anchor=view, anchorView=view,
+        constructible=False, fields=[], hostOwned=False, resource=False)],
+        procedures=[dict(name='close_ready', params=[], keyParams=[], orderParams=[], formals=[
+            dict(name='slot', ty=view, loanFrom=None, entry=True, ok=True, err=True),
+            dict(name='ready', ty=dict(kind='nominal', name='Ready', arguments=[]),
+                 loanFrom='slot', entry=True, ok=False, err=False)])])
+
+
+def check(source=SOURCE, data=None):
+    return Checked(source, CoreLibrary(PROVIDER, data if data is not None else interface()))
+
+
+class OperationUnits(unittest.TestCase):
+    def refused(self, source, code, text, data=None):
+        with self.assertRaises(Diagnostic) as caught:
+            check(source, data)
+        self.assertEqual(caught.exception.code, code)
+        self.assertIn(text, str(caught.exception))
+
+    def test_frozen_sources_preserve_private_and_host_boundary(self):
+        for file in ('candidate.vive', 'candidate-trap.vive', 'candidate-values.vive'):
+            checked = check((HERE/file).read_text())
+            self.assertEqual(checked.api()['functions'], {})
+            self.assertEqual(checked.resources, {'Slot': None, 'Ready': None})
+            self.assertEqual(checked.pending_roots, {'Ready': 'Slot'})
+            text, mapping = emit_unit(checked, 'retire')
+            self.assertIn('private proc surface_retire', text)
+            self.assertIn('duty:Ready@root', text)
+            self.assertTrue(mapping)
+            with self.assertRaises(Diagnostic) as caught:
+                Emitter(checked).program_export('retire')
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+
+    def test_parameter_order_and_source_names_do_not_choose_the_anchor(self):
+        source = SOURCE.replace('view slot:Slot, take ready:Ready', 'take ready:Ready, view slot:Slot')
+        source = source.replace('close_ready(slot,ready)', 'close_ready(ready,slot)')
+        text, _ = emit_unit(check(source), 'retire')
+        self.assertIn('call close_ready root duty', text)
+        source = SOURCE.replace('retire(view slot:Slot, take ready:Ready)', 'retire(take task:Ready, view home:Slot)')
+        source = source.replace('close_ready(slot,ready)', 'close_ready(home,task)')
+        emit_unit(check(source), 'retire')
+        data = interface()
+        data['procedures'][0]['formals'].reverse()
+        text, _ = emit_unit(check(SOURCE, data), 'retire')
+        self.assertIn('call close_ready duty root', text)
+
+    def test_consumption_is_required_once_on_every_return(self):
+        for body, fragment in [('return Ok(0);', 'consume its take duty'),
+            ('x:=close_ready(slot,ready); return close_ready(slot,ready);', 'already consumed'),
+            ('if true { return Ok(0); } return close_ready(slot,ready);', 'consume its take duty')]:
+            self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', fragment)
+
+    def test_real_trap_before_consumption_is_rejected_but_after_is_admitted(self):
+        for expr in ('n+1', 'n-0', 'n*1', 'Done(n)'):
+            body = f'n:Done:=0; n={expr}; return close_ready(slot,ready);'
+            self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', 'modeled trap')
+        check((HERE/'candidate-trap.vive').read_text())
+
+    def test_literal_source_refusals(self):
+        import json
+        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
+                check(case['source'])
+            self.assertEqual(caught.exception.code, case['diagnostic'])
+
+    def test_no_other_call_or_propagation_can_abandon_a_pending_duty(self):
+        helper = '\nhelper()->Done { return 0; }\n'
+        self.refused(SOURCE.replace('return close_ready(slot,ready);',
+            'n:=helper(); return close_ready(slot,ready);')+helper, 'S_RESOURCE', 'only the checked terminal')
+        self.refused(SOURCE.replace('return close_ready(slot,ready);',
+            'r:Result[Done,Done]:=Err(0); n:=r?; return close_ready(slot,ready);'),
+            'S_RESOURCE', 'propagation can abandon')
+        data = interface()
+        data['procedures'].append(dict(name='probe', params=[], keyParams=[], orderParams=[], formals=[
+            dict(name='value', ty={'kind': 'word'}, loanFrom=None, entry=False, ok=True, err=True)]))
+        self.refused(SOURCE.replace('return close_ready(slot,ready);',
+            'n:=probe(); return close_ready(slot,ready);')+'\nprobe()->Result[Done,Done];',
+            'S_RESOURCE', 'only the checked terminal', data)
+
+    def test_duty_and_view_are_not_copyable_constructible_or_public(self):
+        for body in ('alias:=ready; return close_ready(slot,ready);',
+                     'alias:=slot; return close_ready(slot,ready);',
+                     'ready=0; return close_ready(slot,ready);'):
+            self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', 'owner')
+        for old, new in [('resource Slot;', 'pub resource Slot;'),
+                         ('retire(view', 'pub retire(view'),
+                         ('close_ready(view', 'pub close_ready(view')]:
+            self.refused(SOURCE.replace(old, new), 'S_OPERATION', 'private')
+
+    def test_wrong_roles_extra_roots_and_missing_bindings_refuse(self):
+        self.refused(SOURCE.replace('close_ready(slot,ready);\n}', 'close_ready(ready,slot);\n}'),
+                     'S_TYPE', 'requires Slot')
+        self.refused(SOURCE.replace('retire(view slot:Slot,', 'retire(view other:Slot, view slot:Slot,'),
+                     'S_OPERATION', 'one explicit view')
+        self.refused(SOURCE.replace('resource Slot;', 'resource Slot; resource Unknown;'),
+                     'S_OPERATION', 'exact checked terminal')
+        self.refused(SOURCE.replace('close_ready', 'fixture_ready'), 'S_OPERATION', 'public declaration')
+
+    def test_retained_duties_wide_results_or_alternate_roots_are_not_terminals(self):
+        for mutation in ('retained-error', 'root-error', 'different-root', 'constructible', 'finite'):
+            data = interface()
+            if mutation == 'retained-error': data['procedures'][0]['formals'][1]['err'] = True
+            elif mutation == 'root-error': data['procedures'][0]['formals'][0]['err'] = False
+            elif mutation == 'different-root': data['procedures'][0]['formals'][1]['loanFrom'] = 'other'
+            elif mutation == 'constructible': data['nominals'][0]['constructible'] = True
+            else: data['procedures'][0]['finiteDomains'] = {'T': ['f32', 'f64']}
+            with self.subTest(mutation=mutation), self.assertRaises(Diagnostic) as caught:
+                check(SOURCE, data)
+            self.assertEqual(caught.exception.code, 'S_OPERATION')
+        self.refused(SOURCE.replace('0..0', '0..1'), 'S_OPERATION', 'singleton')
+
+    def test_context_reports_no_invented_finalizer(self):
+        packet = describe(check(), 'retire')
+        self.assertEqual(packet['resources'], {
+            'Ready': {'trap_finalizer': None, 'role': 'pending duty', 'view_contract': 'Slot'},
+            'Slot': {'trap_finalizer': None, 'role': 'retained view'}})
+        self.assertEqual(set(packet['functions']), {'retire', 'close_ready'})
+
+    def test_imports_and_unknown_unit_entries_fail_structurally(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'retire.vive').write_text(SOURCE)
+            (root/'probe.vive').write_text('module probe; import retire; domain N=0..0; pub main()->N{return 0;}')
+            with self.assertRaises(Diagnostic) as caught:
+                load(root/'probe.vive', CoreLibrary(PROVIDER, interface()))
+            self.assertEqual(caught.exception.code, 'S_OPERATION')
+
+        for entry in ('missing', 'close_ready', None):
+            with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
+                emit_unit(check(), entry)
+            self.assertEqual(caught.exception.code, 'S_OPERATION')
+
+    def test_unit_name_cannot_capture_a_public_provider_or_host_entry(self):
+        for name in ('retire', 'export'):
+            data = interface()
+            data['procedures'].append(dict(name='surface_retire', params=[], keyParams=[],
+                orderParams=[], formals=[]))
+            with self.subTest(name=name), self.assertRaises(Diagnostic) as caught:
+                emit_unit(check(SOURCE.replace('retire(', name+'('), data), name)
+            self.assertEqual(caught.exception.code, 'S_OPERATION')
+            self.assertIn('collides', str(caught.exception))
+
+
+
+if __name__ == '__main__':
+    unittest.main()

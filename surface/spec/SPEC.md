@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.49 / contract 48.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.50 / contract 49.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `38c543ed8c44c605cdf425e3caca3e79a222aced`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -30,7 +30,7 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
-S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport.
+S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair; it grants no native owning transport.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
@@ -689,6 +689,60 @@ check exact outcomes, identity, events and custody through Core/reference/native
 execution. [Retained evidence](../../docs/spec/results/surface-nested-owners.json)
 keeps failed harness attempts and successful rebuilt-Core runs distinct.
 
+<a id="s-owner-007"></a>
+**S-OWNER-007 - Private view-dependent duties.** The experimental
+`emit-core-unit` profile admits a single private source module with exactly one
+explicit `view root:Root` and one `take duty:Duty` parameter per selected body.
+The two resource types are declared privately without `using`. They MUST be
+associated by a private, explicitly typed Core terminal prototype: one retained
+`slice<word>` root and one opaque, non-constructible, non-host-owned nominal
+anchored directly to that exact view. The public checked declaration MUST
+consume the duty on both ordinary exits, retain the view on both and contain no
+other formal roles. Generic or constrained procedures, alternate/paired roots,
+projected fields, public pending types and imported pending modules reject.
+Closed nominal arguments, physical types, formal order and anchor identity come
+from that checked declaration; equal layouts or equal-range views cannot supply
+an alternate dependency.
+
+```vive
+module retire;
+domain Done = 0..0;
+resource Slot;
+resource Ready;
+close_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];
+
+retire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {
+    return close_ready(slot,ready);
+}
+```
+
+The terminal prototype MUST name both checked incoming roles exactly once with
+`view` and `take`, in either source order. Its outputless ordinary exits require
+explicit singleton numeric Result payloads; success and refusal retain different
+tags even when both payloads are zero. Body parameter names and order may differ:
+the one declared view/duty association fixes the anchor. Source code gains no
+constructor, issuer or private provider access.
+
+Every ordinary body return MUST consume its duty and retain its view. A duty or
+view MUST NOT be copied, reassigned or used as a scalar. While the duty is live,
+only the checked terminal call is admitted: arithmetic, conversions and other
+calls reject, including constant arithmetic. An early return or propagation
+that would abandon the duty rejects. Branches and loop continuations retain
+consistent custody. Literals, copies and comparisons of already checked closed
+values remain available; they create no failing range edge. The duty has no
+trap finalizer. After consumption, closed-value work keeps its ordinary range
+checks; a modeled trap retains the view and publishes no output words.
+
+`emit-core-unit --entry NAME --core-library FILE --output FILE` emits private
+`surface_NAME` with typed root/duty inputs and the existing closed-value output
+layout. Provider/reserved-name collisions reject. The complete generated graph
+still requires ordinary Core admission. This command does not grant a native
+owning entry or change `emit-core-export`; split owning outcomes, general
+pending cleanup, cancellation and OS adapters remain outside the profile.
+[Independent receivers and rejection cases](../tests/operations/retire/README.md)
+distinguish actual terminal success, controlled consuming refusal, post-consumption
+domain failure and allocation denial before the duty exists.
+
 ## Access, dependencies and validity
 
 <a id="vc-005"></a>
@@ -708,7 +762,7 @@ Core can declare several possible input origins for a returned shared reference 
 
 Core also supports opening a compaction cursor at a checked initialized-prefix position, retaining the original backing and earlier residents. An invalid start retains the original buffer. The Core removal helper uses this cursor and explicit finishing. Core code can read the count of unread elements through an owned cursor or a shared reference to it. Surface collection and traversal lowering remain pending. The zero-based and positioned model/native boundaries are described in [Core VC-007](../../core/spec/SPEC.md#vc-007).
 
-Core's private anchored records own their fields while depending on one exact live shared view. A direct `anchored slice<T>` position requires the particular incoming or local slice descriptor named by its slot. Empty slices and equal-range siblings remain distinct. A library can return overlapping windows over the original elements. Its caller keeps each window's backing live through the ordinary loan rules. Construction, movement, calls and both ordinary exits preserve that view association; another view of the same type cannot substitute. A returned resident reference may retain the collection independently of its iterator. Surface's query tool can report these facts, but scalar-0 has no anchored-record, collection or borrowed-iterator lowering. A future connector must preserve the actual view dependency and disposal duties rather than treating the position as a freestanding owner. [Core VC-005](../../core/spec/SPEC.md#vc-005)
+Core's private anchored records own their fields while depending on one exact live shared view. A direct `anchored slice<T>` position requires the particular incoming or local slice descriptor named by its slot. Empty slices and equal-range siblings remain distinct. A library can return overlapping windows over the original elements. Its caller keeps each window's backing live through the ordinary loan rules. Construction, movement, calls and both ordinary exits preserve that view association; another view of the same type cannot substitute. A returned resident reference may retain the collection independently of its iterator. Surface's bounded S-OWNER-007 preserves one incoming direct view/duty association through a consuming terminal. Collection, borrowed-iterator, scoped-wrapper and general anchored-result lowering remain outside that connector. A broader connector must preserve the actual view dependency and disposal duties rather than treating the position as a freestanding owner. [Core VC-005](../../core/spec/SPEC.md#vc-005)
 
 Core also admits a private wrapper with one nested scoped position, using `anchored Root via field`. Packing and unpacking require that exact field projected directly from the exact outer view. A same-typed sibling or a join that forgot the field cannot justify the transfer. The declaration query exposes the outer anchor; only an origin allowed to pack or unpack sees `anchorField`. This adds no Surface anchored-record lowering or permission for S-OWNER-001/002/003 to carry anchored values. [Core projected-field rules](../../core/spec/SPEC.md#vc-005)
 
@@ -1444,8 +1498,8 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | copyable-outcome-word-boundary |
-| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-explicit-word-instances | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy | bounded-synchronous-module-owners |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. | pending |
+| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy | bounded-owners-and-private-typed-units |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | private-incoming-view-duty | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. | private-typed-unit-only |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |

@@ -57,7 +57,15 @@ def describe(checked, entry, expand=(), dependencies=False):
         elif kind in checked.domains:
             domains[kind] = list(checked.domains[kind])
         elif kind in checked.resources:
-            finalizer = checked.resources[kind].text
+            terminal = checked.resources[kind]
+            if terminal is None:
+                resources[kind] = {'trap_finalizer': None,
+                    'role': 'pending duty' if kind in checked.pending_resources else 'retained view'}
+                if kind in checked.pending_resources:
+                    resources[kind]['view_contract'] = checked.pending_roots[kind]
+                    use(checked.pending_roots[kind])
+                return
+            finalizer = terminal.text
             resources[kind] = {'trap_finalizer': finalizer}
             functions.add(finalizer)
 

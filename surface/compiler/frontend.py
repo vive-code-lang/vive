@@ -293,7 +293,9 @@ class Parser:
                 obj = (low, high)
                 target = domains
             elif self.accept('resource'):
-                name = self.name(); self.take('using'); finalizer = self.name(); self.take(';')
+                name = self.name()
+                finalizer = self.name() if self.accept('using') else None
+                self.take(';')
                 obj = finalizer; target = self.resources
             elif self.accept('sum'):
                 name = self.name()
@@ -532,6 +534,8 @@ class Checked:
         # A finalizer determines physical representation, never logical identity.
         # Do this before binding operations so declaration order is irrelevant.
         for nominal, finalizer in self.resources.items():
+            if finalizer is None:
+                continue
             instance = self.core_instances.get(finalizer.text)
             if instance is None:
                 continue
@@ -552,6 +556,8 @@ class Checked:
         self.api_resource_names = set()
         self.core_instances, self.resource_core_types = {}, {}
         self.resource_core_names = dict(getattr(library, 'resources', {}))
+        from .operation_units import prepare
+        prepare(self, parser)
         self.prepare_core_instances()
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         self.constructor_names = {'Ok', 'Err'}
@@ -595,7 +601,13 @@ class Checked:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
                     fn.parameter_types.append(self.named_type(annotation, kind))
                 elif kind and kind.text in self.resources:
-                    if fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
+                    if kind.text in self.operation_roots:
+                        if fn.public or mode != 'view':
+                            fail('S_OPERATION', 'an exact view requires private explicit view access', param)
+                    elif kind.text in self.pending_resources:
+                        if fn.public or mode != 'take':
+                            fail('S_OPERATION', 'a pending duty requires private explicit take access', param)
+                    elif fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
                         fail('S_RESOURCE', 'private owner inputs require edit/take; Surface bodies support edit only', param)
                     owners.append((param.text, kind.text, mode))
                     fn.parameter_types.append(Type(kind.text))
@@ -603,9 +615,14 @@ class Checked:
                     if mode:
                         fail('S_RESOURCE', 'access modes require an opaque owner input', param)
                     fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
-            if fn.body is not None and len(owners) > 1:
-                fail('S_RESOURCE', 'a Surface helper supports at most one retained owner', fn.token)
+            if fn.body is not None:
+                from .operation_units import signature
+                if not signature(self, fn, owners) and len(owners) > 1:
+                    fail('S_RESOURCE', 'a Surface helper supports at most one retained owner', fn.token)
             if fn.body is None:
+                if fn.name in self.operation_sinks:
+                    self.externals[fn.name] = self.operation_sinks[fn.name]
+                    continue
                 if any(kind is None for _, kind in fn.params):
                     fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
                 if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition):
@@ -661,6 +678,8 @@ class Checked:
                 except ValueError as error:
                     fail('S_LIBRARY', str(error), fn.token)
         for nominal, token in self.resources.items():
+            if token is None:
+                continue
             plan = self.externals.get(token.text)
             if (getattr(plan, 'mode', None) != 'take' or plan.nominal != nominal or
                     plan.inputs != (plan.owner,)):
@@ -675,6 +694,8 @@ class Checked:
                     fail('S_DUPLICATE', 'duplicate parameter', token)
                 binding = Binding(token.text, token, kind)
                 scope[token.text] = binding; fn.bindings.append(binding)
+            from .operation_units import bind_parameters
+            bind_parameters(self, fn)
             self.calls[fn.name] = set()
             if fn.body is None:
                 continue
@@ -829,6 +850,8 @@ class Checked:
                     fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
                 self.expression(arg, scopes, depth)
             unify(arg.type, kind, arg.token); self.stored.append(arg)
+        from .operation_units import check_call
+        check_call(self, node, fn)
         self.calls[self.current.name].add(fn.name)
 
     def result_value(self, node, scopes, expected=None, allow_owner=False):

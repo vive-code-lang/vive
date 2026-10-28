@@ -1,4 +1,4 @@
-"""Bounded exact-view operation plans, not yet admitted by Surface syntax.
+"""Bounded exact-view plans; only consuming terminals have a Surface connector.
 
 Preserve complete checked Core exits and root identities. This projection grants
 no construction, disposal, fault-freedom or host authority; emitted source must

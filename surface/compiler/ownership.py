@@ -22,9 +22,15 @@ def check_ownership(checked):
             return live
         for child in node.children:
             live = expression(child, live)
+        pending = any(b.type.root().name in checked.pending_resources for b in live)
+        if pending and (node.kind == 'convert' or
+                        (node.kind == 'binary' and node.value in ('+', '-', '*'))):
+            error('a modeled trap cannot abandon a pending duty; consume it before this operation', node)
         if node.kind == 'call':
             plan = checked.externals.get(node.value)
             mode = getattr(plan, 'mode', None)
+            if pending and node.value not in checked.operation_sinks:
+                error('only the checked terminal may be called while this duty is pending', node)
             if mode == 'acquire':
                 if len(live) >= 2:
                     error('at most two simultaneous owners are admitted', node)
@@ -62,7 +68,8 @@ def check_ownership(checked):
                 live = expression(node.children[0], live)
                 if node.kind == 'return':
                     if live != expected_exit:
-                        error('ordinary return must retain the helper input owner' if expected_exit else
+                        error('ordinary return must consume its take duty and retain the exact view' if operation_body else
+                              'ordinary return must retain the helper input owner' if expected_exit else
                               'ordinary return must consume the live owner', node)
                     return None
             elif node.kind == 'if':
@@ -108,6 +115,11 @@ def check_ownership(checked):
 
     for fn in checked.functions.values():
         if fn.body is not None:
-            expected_exit = tuple(binding for binding in fn.bindings[:len(fn.params)]
-                                  if binding.type.root().name in checked.resources)
-            statements(fn.body, expected_exit)
+            entry = tuple(binding for binding in fn.bindings[:len(fn.params)]
+                          if binding.type.root().name in checked.resources)
+            operation_body = fn.name in checked.operation_functions
+            if operation_body:
+                bindings = {b.name: b for b in entry}
+                entry = tuple(bindings[n] for n in checked.operation_parameters[fn.name])
+            expected_exit = tuple(b for b in entry if b.type.root().name in checked.operation_roots) if operation_body else entry
+            statements(fn.body, entry)

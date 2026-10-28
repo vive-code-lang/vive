@@ -169,6 +169,9 @@ class Graph:
                 fail('S_LIBRARY', 'resource modules require an explicit checked Core library',
                      next(iter(module.parser.declaration_tokens.values())))
             for name, finalizer in module.parser.resources.items():
+                if finalizer is None:
+                    fail('S_OPERATION', 'pending duties currently require a single private source module',
+                         module.parser.declaration_tokens[name])
                 canonical = module.name + '.' + name
                 core_resources[canonical] = name
                 if name in module.parser.public:
