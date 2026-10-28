@@ -38,6 +38,7 @@ def main():
     parser.add_argument('--clang', required=True)
     parser.add_argument('--gcc', required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--core-controls', action='store_true')
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     args = parser.parse_args()
@@ -49,6 +50,7 @@ def main():
            'LEAN_NUM_THREADS': '1', 'VIVE_STDLIB': str(CORE / 'std')}
     cases = corpus()
     record = dict(status='running', contract_freeze='fbd418e1',
+        treatment='core-direct' if args.core_controls else 'surface-flat-shared',
         core_tools_built_from=args.core_tools_built_from, commands=[],
         reference={}, native={}, comparisons=[], controls=[])
 
@@ -127,11 +129,14 @@ def main():
                         gcc_O2=[gcc, '-O2'], sanitized=[clang, '-O1', '-g',
                         '-fsanitize=address,undefined', '-fno-omit-frame-pointer'])
         for client, selected in cases.items():
-            for mode in ('inline', 'shared'):
+            for mode in (('direct',) if args.core_controls else ('inline', 'shared')):
                 products = {}
-                for arm in ('single', 'shared'):
+                for arm in (('core',) if args.core_controls else ('single', 'shared')):
                     label = client+'-'+mode+'-'+arm
-                    lowered = emit(label, HERE / arm / (client+'.vive'), client, mode)
+                    if args.core_controls:
+                        lowered = VECTOR / 'core-direct.vive' if client == 'application' else HERE / 'core' / (client+'.vive')
+                    else:
+                        lowered = emit(label, HERE / arm / (client+'.vive'), client, mode)
                     run(label+'-admit', [CORE / '.lake/build/bin/vive', 'check', lowered])
                     rows = reference(label+'-reference', lowered, client, selected)
                     assert rows == [expected_reference(c) for c in selected], label
@@ -142,11 +147,27 @@ def main():
                         record['native'][label+'-'+profile] = actual
                     products[arm] = (lowered.read_text(), unit)
                     save()
-                assert products['single'] == products['shared'], (client, mode, 'products differ')
-                record['comparisons'].append(dict(client=client, calls=mode, core_equal=True, c_equal=True))
+                if not args.core_controls:
+                    assert products['single'] == products['shared'], (client, mode, 'products differ')
+                    record['comparisons'].append(dict(client=client, calls=mode, core_equal=True, c_equal=True))
                 # One real, admitted wrong-policy program per client/call mode.
                 label = client+'-'+mode+'-mutant'
-                if client == 'larger_roundtrip':
+                if args.core_controls:
+                    text = re.sub(r'(?m)^import (\S*owned_vector\.vive)$',
+                        'import '+os.path.relpath(CORE / 'std/owned_vector.vive', out), products['core'][0])
+                    before, after, case = {
+                        'application': ('  select.eq head drained 0 item head', '  set head 0',
+                                        next((c for c in selected if c['id'] == 'one'), None)),
+                        'probe': ('  set tag 0', '  set value 0\n  set tag 0',
+                                  next((c for c in selected if c['id'] == '42-1--1'), None)),
+                        'larger_roundtrip': ('  select.lt chosen first second second first', '  set chosen first',
+                                  next((c for c in selected if c['inputs'] == [0, 5] and c['deny_allocation'] == -1), None)),
+                    }[client]
+                    assert text.count(before) == 1 and case is not None
+                    lowered = out / (label+'.vive')
+                    lowered.write_text(text.replace(before, after))
+                    wrong_words = [0, 2, 0, 1] if client == 'application' else [0, 0]
+                elif client == 'larger_roundtrip':
                     source = out / (label+'.surface.vive')
                     text = (HERE / 'single' / (client+'.vive')).read_text()
                     assert text.count('if first < second') == 1

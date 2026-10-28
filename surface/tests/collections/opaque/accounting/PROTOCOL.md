@@ -47,3 +47,21 @@ client closure and the total without shared-source caching. These are Surface
 composition costs. The strong qualified direct Core vector remains visible;
 broader direct Core clients and whole-agent generation/repair costs are still
 required before any multi-client Surface/Core acceptance claim.
+
+## Direct Core controls
+
+After the Surface receiver, independently write direct Core probe and
+larger-of-two clients against the same provider and cases. Reuse the unchanged
+qualified direct Core vector client. Permit ordinary compact conditionals and
+`select.lt`; do not require Core to mirror Surface's helper, flags or syntactic
+match tree. Keep the actual allocation, push/pop, bounds and release behavior;
+neither side may replace the resource operation with the known mathematical
+answer. The direct controls use the fixed provider's consuming drop; they do
+not establish interchangeable opaque public APIs or arbitrary finalizer behavior.
+
+Run Reference and all four native profiles on every client. Require admitted
+wrong-head, wrong-probe-value and wrong-max controls to fail the same independent
+observations. Record this later Core receiver separately from the completed
+Surface receiver. These handwritten controls are visible development work,
+not independent model-generated submissions. A stronger qualified Core proposal
+may replace the denominator only with its own source and behavior record.
