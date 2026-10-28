@@ -1,0 +1,11 @@
+--- a/crates/defra-core/src/block_encode.rs
++++ b/crates/defra-core/src/block_encode.rs
+@@ -54,7 +54,7 @@
+     }
+ 
+     fn cid(&mut self, cid: &Cid) -> Result<()> {
+-        cid.write_bytes(self)?;
++        crate::cid_encoding::push_cid_bytes(self, cid);
+         Ok(())
+     }
+ }

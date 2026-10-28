@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import items.vive
+import ../block_sha256/digest.vive
+import ../cid_frame/encode.vive
+
+# The field's LWW data is the CBOR encoding of its typed scalar.
+# Kind 0 takes UTF-8 bytes. Kind 1 takes the two's-complement bits of an i64.
+proc scalar_value in kind:word number:word text:bytes data:mutbytes size?:word ok = size err =
+  eq kind 0 -> string integer
+string:
+  call cbor_text_at data 0 text size ?
+  return ok
+integer:
+  eq kind 1 ?
+  call cbor_int_at data 0 number size ?
+  return ok
+end
+
+proc document_block_cid in body:bytes work:mutbytes frame:mutbytes ok = err =
+  locals size:word
+  call block_sha256 body work[0,104] work[104,32] ?
+  call encode 1 0x71 0x12 work[104,32] frame size ?
+  return ok
+end

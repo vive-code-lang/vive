@@ -1,0 +1,55 @@
+--- a/crates/defra-core/src/block.rs
++++ b/crates/defra-core/src/block.rs
+@@ -6,7 +6,6 @@
+ use cid::Cid;
+ use multihash::Multihash;
+ use serde::{Deserialize, Serialize};
+-use sha2::{Digest, Sha256};
+ 
+ use crate::cid_encoding::CidText;
+ use crate::{Error, Result};
+@@ -23,6 +22,17 @@
+ pub use crate::block_signature::{
+     DocumentStatus, Encryption, Signature, SignatureHeader, SignatureType,
+ };
++
++unsafe extern "C" {
++    fn vive_block_sha256(
++        data: *const u8,
++        data_len: usize,
++        context: *mut u8,
++        context_len: usize,
++        digest: *mut u8,
++        digest_len: usize,
++    ) -> bool;
++}
+ 
+ // Multicodec table: https://github.com/multiformats/multicodec/blob/master/table.csv
+ 
+@@ -357,10 +367,22 @@
+ /// Use this when you already have the serialized bytes to avoid
+ /// double-serializing (e.g., when you called `to_dag_cbor()` separately).
+ pub fn generate_cid_from_bytes(bytes: &[u8]) -> Result<Cid> {
+-    // Hash with SHA2-256
+-    let mut hasher = Sha256::new();
+-    hasher.update(bytes);
+-    let digest = hasher.finalize();
++    let mut context = [0; 104];
++    let mut digest = [0; 32];
++    // The checked procedure borrows these distinct buffers for the duration of the call.
++    let hashed = unsafe {
++        vive_block_sha256(
++            bytes.as_ptr(),
++            bytes.len(),
++            context.as_mut_ptr(),
++            context.len(),
++            digest.as_mut_ptr(),
++            digest.len(),
++        )
++    };
++    if !hashed {
++        return Err(Error::BlockError("SHA2-256 rejected the block input".into()));
++    }
+ 
+     // Create multihash
+     let mh = Multihash::<64>::wrap(SHA2_256_CODE, &digest)

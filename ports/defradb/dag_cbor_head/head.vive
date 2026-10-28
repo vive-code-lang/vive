@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Number of bytes in a shortest CBOR head with this unsigned argument.
+proc cbor_head_size in value:word size?:word ok = size err =
+  lt value 24 -> inline test_u8
+test_u8:
+  le value 255 -> u8 test_u16
+test_u16:
+  le value 65535 -> u16 test_u32
+test_u32:
+  le value 0xffffffff -> u32 u64
+inline:
+  set size 1
+  return ok
+u8:
+  set size 2
+  return ok
+u16:
+  set size 3
+  return ok
+u32:
+  set size 5
+  return ok
+u64:
+  set size 9
+  return ok
+end
+
+# Emit a CBOR data-item head for major types 0..6. No write on refusal.
+proc cbor_head in major:word value:word output:mutbytes written?:word ok = written err =
+  locals initial:word capacity:word size:word
+  lt major 7 ?
+  bytes.len capacity output
+  call cbor_head_size value size ?
+  le size capacity ?
+  shl initial major 5
+  eq size 1 -> inline test_u8
+test_u8:
+  eq size 2 -> u8 test_u16
+test_u16:
+  eq size 3 -> u16 test_u32
+test_u32:
+  eq size 5 -> u32 u64
+inline:
+  or initial initial value
+  jump finish
+u8:
+  or initial initial 24
+  bytes.store output 1 value ?
+  jump finish
+u16:
+  or initial initial 25
+  bytes.write output 1 u16be value ?
+  jump finish
+u32:
+  or initial initial 26
+  bytes.write output 1 u32be value ?
+  jump finish
+u64:
+  or initial initial 27
+  bytes.write output 1 u64be value ?
+finish:
+  bytes.store output 0 initial ?
+  set written size
+  return ok
+end

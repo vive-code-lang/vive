@@ -1,0 +1,44 @@
+diff --git a/crates/db/src/block/builder/write.rs b/crates/db/src/block/builder/write.rs
+index 947f7d7..ae2d9a1 100644
+--- a/crates/db/src/block/builder/write.rs
++++ b/crates/db/src/block/builder/write.rs
+@@ -833,11 +833,22 @@ pub(crate) async fn write_delete_block_with_inputs(
+         }
+     }
+ 
+-    let composite_bytes = composite_block
+-        .to_dag_cbor()
+-        .map_err(|e| format!("Failed to encode delete composite block: {}", e))?;
+-    let composite_cid = generate_cid_from_bytes(&composite_bytes)
+-        .map_err(|e| format!("Failed to generate delete composite CID: {}", e))?;
++    let encoded = if composite_block.encryption.is_none() && composite_block.signature.is_none() {
++        defra_core::document_delete::encode(schema_version_id, &composite_heads, snapshot.max_priority())
++    } else {
++        None
++    };
++    let (composite_bytes, composite_cid) = match encoded {
++        Some(pair) => pair,
++        None => {
++            let bytes = composite_block
++                .to_dag_cbor()
++                .map_err(|e| format!("Failed to encode delete composite block: {}", e))?;
++            let cid = generate_cid_from_bytes(&bytes)
++                .map_err(|e| format!("Failed to generate delete composite CID: {}", e))?;
++            (bytes, cid)
++        }
++    };
+ 
+     blockstore
+         .set(&cid_bytes(&composite_cid), &composite_bytes)
+diff --git a/crates/defra-core/src/lib.rs b/crates/defra-core/src/lib.rs
+index fba56ef..53cb004 100644
+--- a/crates/defra-core/src/lib.rs
++++ b/crates/defra-core/src/lib.rs
+@@ -24,6 +24,7 @@ pub mod dac_bypass {
+ }
+ pub mod doc_id;
+ pub mod document;
++pub mod document_delete;
+ pub mod encryption;
+ pub mod error;
+ pub mod ipld;

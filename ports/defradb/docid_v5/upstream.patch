@@ -1,0 +1,83 @@
+--- a/crates/document/src/doc_id.rs
++++ b/crates/document/src/doc_id.rs
+@@ -33,12 +33,46 @@
+     cid: Option<Cid>,
+ }
+ 
++unsafe extern "C" {
++    fn vive_docid_v5(
++        namespace: *const u8,
++        namespace_len: usize,
++        name: *const u8,
++        name_len: usize,
++        state: *mut u8,
++        state_len: usize,
++        digest: *mut u8,
++        digest_len: usize,
++    ) -> bool;
++}
++
++fn namespaced_uuid(name: &[u8]) -> Uuid {
++    let namespace = SDN_NAMESPACE_V0.as_bytes();
++    let mut state = [0; 92];
++    let mut digest = [0; 20];
++    // The checked procedure borrows these distinct buffers for this call.
++    let complete = unsafe {
++        vive_docid_v5(
++            namespace.as_ptr(),
++            namespace.len(),
++            name.as_ptr(),
++            name.len(),
++            state.as_mut_ptr(),
++            state.len(),
++            digest.as_mut_ptr(),
++            digest.len(),
++        )
++    };
++    assert!(complete, "fixed UUIDv5 buffers must fit");
++    Uuid::from_bytes(digest[..16].try_into().unwrap())
++}
++
+ impl DocID {
+     /// Create a new DocID v0 from a content CID.
+     ///
+     /// The UUID is generated using UUID v5 with the SDN namespace and the CID string.
+     pub fn new_v0(data_cid: Cid) -> Self {
+-        let uuid = Uuid::new_v5(&SDN_NAMESPACE_V0, data_cid.to_string().as_bytes());
++        let uuid = namespaced_uuid(data_cid.to_string().as_bytes());
+         Self {
+             version: DOC_ID_V0,
+             uuid,
+@@ -51,7 +85,7 @@
+     /// This is useful for system-managed documents that need a stable identity
+     /// across updates without deriving the ID from the document content itself.
+     pub fn new_v0_from_seed(seed: &str) -> Self {
+-        let uuid = Uuid::new_v5(&SDN_NAMESPACE_V0, seed.as_bytes());
++        let uuid = namespaced_uuid(seed.as_bytes());
+         Self {
+             version: DOC_ID_V0,
+             uuid,
+--- a/crates/document/tests/doc_id_tests.rs
++++ b/crates/document/tests/doc_id_tests.rs
+@@ -34,6 +34,21 @@
+     assert_eq!(doc_id.version(), DOC_ID_V0);
+     assert_eq!(doc_id.cid(), Some(&cid));
+     assert!(!doc_id.uuid().is_nil());
++}
++
++#[test]
++fn matches_known_uuidv5_values() {
++    let root: Cid = "bafyreif4yfkwyuo56dpvnp22y2sx73yrkih2pczacbkbqm6hkchkzaklxq"
++        .parse()
++        .unwrap();
++    assert_eq!(
++        DocID::new_v0(root).to_string(),
++        "bae-cfc09116-8e19-5cdd-abe4-3cdfefee698a"
++    );
++    assert_eq!(
++        DocID::new_v0_from_seed("café\0大阪").to_string(),
++        "bae-a9d5687a-e1d6-51df-af33-d5fb122df180"
++    );
+ }
+ 
+ #[test]

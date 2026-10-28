@@ -1,0 +1,110 @@
+--- a/crates/defra-core/src/cid_encoding.rs
++++ b/crates/defra-core/src/cid_encoding.rs
+@@ -26,6 +26,6 @@
+ /// Appends `cid`'s bytes, exactly what `Cid::to_bytes` returns, to `out`.
+ pub fn push_cid_bytes(out: &mut Vec<u8>, cid: &Cid) {
+-    out.reserve(cid.encoded_len());
+-    write_cid(cid, |bytes| out.extend_from_slice(bytes));
++    let (frame, len) = cid_frame(cid);
++    out.extend_from_slice(&frame[..len]);
+ }
+ 
+@@ -37,49 +37,38 @@
+ }
+ 
+-/// Hands `cid`'s bytes to `put` in order: the version and codec varints of a
+-/// CIDv1, then the multihash's code and size varints and its digest.
+-fn write_cid<F>(cid: &Cid, mut put: F)
+-where
+-    F: FnMut(&[u8]),
+-{
++unsafe extern "C" {
++    fn vive_cid_frame(
++        version: u64,
++        codec: u64,
++        hash_code: u64,
++        digest: *const u8,
++        digest_len: usize,
++        output: *mut u8,
++        output_len: usize,
++        written: *mut u64,
++    ) -> bool;
++}
++
++/// The binary frame of a typed CID fits in INLINE_BYTES, including maximum-width codes.
++fn cid_frame(cid: &Cid) -> ([u8; INLINE_BYTES], usize) {
+     let hash = cid.hash();
+-    if cid.version() == Version::V1 {
+-        put(varint(u64::from(Version::V1)).as_slice());
+-        put(varint(cid.codec()).as_slice());
+-    }
+-    put(varint(hash.code()).as_slice());
+-    put(varint(u64::from(hash.size())).as_slice());
+-    put(hash.digest());
+-}
+-
+-/// Unsigned LEB128, the `unsigned-varint` encoding `cid` writes.
+-fn varint(mut value: u64) -> Varint {
+-    let mut varint = Varint {
+-        bytes: [0; 10],
+-        len: 0,
++    let digest = hash.digest();
++    let mut frame = [0; INLINE_BYTES];
++    let mut written = 0;
++    // SAFETY: the checked writer borrows distinct live slices for the duration of this call.
++    let accepted = unsafe {
++        vive_cid_frame(
++            u64::from(cid.version()),
++            cid.codec(),
++            hash.code(),
++            digest.as_ptr(),
++            digest.len(),
++            frame.as_mut_ptr(),
++            frame.len(),
++            &mut written,
++        )
+     };
+-    loop {
+-        let byte = (value & 0x7f) as u8;
+-        value >>= 7;
+-        if value == 0 {
+-            varint.bytes[varint.len] = byte;
+-            varint.len += 1;
+-            return varint;
+-        }
+-        varint.bytes[varint.len] = byte | 0x80;
+-        varint.len += 1;
+-    }
+-}
+-
+-/// A varint of up to the ten bytes a `u64` takes.
+-struct Varint {
+-    bytes: [u8; 10],
+-    len: usize,
+-}
+-
+-impl Varint {
+-    fn as_slice(&self) -> &[u8] {
+-        &self.bytes[..self.len]
+-    }
++    assert!(accepted, "the binary representation of a typed CID fits its frame");
++    (frame, written as usize)
+ }
+ 
+@@ -146,15 +135,5 @@
+         return None;
+     }
+-    let mut bytes = [0u8; INLINE_BYTES];
+-    let mut len = 0;
+-    let mut fits = true;
+-    write_cid(cid, |piece| match bytes.get_mut(len..len + piece.len()) {
+-        Some(slot) => {
+-            slot.copy_from_slice(piece);
+-            len += piece.len();
+-        }
+-        None => fits = false,
+-    });
+-    fits.then_some((bytes, len))
++    Some(cid_frame(cid))
+ }
+ 

@@ -1,0 +1,55 @@
+--- a/crates/defra-core/src/cid_encoding.rs
++++ b/crates/defra-core/src/cid_encoding.rs
+@@ -21,7 +21,15 @@
+ /// `b` and the base32 digits of [`INLINE_BYTES`] bytes.
+ const INLINE_TEXT: usize = 1 + (INLINE_BYTES * 8).div_ceil(5);
+ 
+-const BASE32: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
++unsafe extern "C" {
++    fn vive_cid_text(
++        frame: *const u8,
++        frame_len: usize,
++        text: *mut u8,
++        text_len: usize,
++        written: *mut u64,
++    ) -> bool;
++}
+ 
+ /// Appends `cid`'s bytes, exactly what `Cid::to_bytes` returns, to `out`.
+ pub fn push_cid_bytes(out: &mut Vec<u8>, cid: &Cid) {
+@@ -104,27 +112,16 @@
+             return Self(Repr::Owned(cid.to_string()));
+         };
+         let mut text = [0u8; INLINE_TEXT];
+-        text[0] = b'b';
+-        let mut at = 1;
+-        let mut acc: u16 = 0;
+-        let mut bits = 0;
+-        for &byte in &bytes[..len] {
+-            acc = (acc << 8) | u16::from(byte);
+-            bits += 8;
+-            while bits >= 5 {
+-                bits -= 5;
+-                text[at] = BASE32[usize::from((acc >> bits) & 31)];
+-                at += 1;
+-            }
+-            acc &= (1 << bits) - 1;
+-        }
+-        if bits > 0 {
+-            text[at] = BASE32[usize::from((acc << (5 - bits)) & 31)];
+-            at += 1;
+-        }
++        let mut written = 0;
++        // SAFETY: the input and output are distinct live arrays. The checked writer
++        // emits ASCII and returns at most INLINE_TEXT bytes on success.
++        let accepted = unsafe {
++            vive_cid_text(bytes.as_ptr(), len, text.as_mut_ptr(), text.len(), &mut written)
++        };
++        assert!(accepted, "the CIDv1 frame fits its inline text buffer");
+         Self(Repr::Inline {
+             text,
+-            len: at as u8,
++            len: written as u8,
+         })
+     }
+ 
