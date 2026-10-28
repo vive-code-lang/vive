@@ -62,13 +62,13 @@ fill:
 open:
   ref.local root src
   call vector_slice<Duty> root zero n view else invalid
-  drop root
   slice.get first view 0 else empty
   call copies view first limit total -> complete no_copies
 complete:
   drop first
 empty:
   drop view
+  drop root
   call settle_vec src total -> done done
 done:
   set result total
@@ -76,6 +76,7 @@ done:
 no_copies:
   drop first
   drop view
+  drop root
   jump discard
 invalid:
   drop root

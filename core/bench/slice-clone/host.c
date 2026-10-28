@@ -27,9 +27,9 @@ int main(void) {
 #endif
         result=0;
 #ifdef WORDS
-        bool ok=run_words(a[0],a[1],a[2],a[3],a[4],&result);
+        bool ok=vive_words(a[0],a[1],a[2],a[3],a[4],&result);
 #else
-        bool ok=run_owners(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],&result);
+        bool ok=vive_owners(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],&result);
 #endif
 #ifdef OBSERVE_CLONES
         printf("%zu %zu %zu %zu %zu|",opens,visits,puts,cancels,closes);

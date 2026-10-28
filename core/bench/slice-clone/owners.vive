@@ -68,7 +68,6 @@ proc owners in n:word first:word stop:word extend:word prefix:word limit:word re
   call fill src n base else discard_src
   ref.local root src
   call vector_slice<owner> root first stop view else invalid
-  drop root
   eq extend 0 -> fresh previous
 fresh:
   call slice_to_vec<owner> view scan else discard_view
@@ -82,6 +81,7 @@ copy:
   set copied 0
   call collect view scan limit retry dest copied else unfinished
   drop view
+  drop root
   drop src
   buffer.len length dest
   set h length
@@ -111,6 +111,7 @@ discard_dest:
   drop dest
 discard_view:
   drop view
+  drop root
   jump discard_src
 invalid:
   drop root

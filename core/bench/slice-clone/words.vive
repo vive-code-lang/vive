@@ -13,7 +13,6 @@ fill:
 open:
   ref.local root src
   call vector_slice<word> root first stop view else invalid
-  drop root
   eq one 0 -> repeat single
 repeat:
   call slice_repeat_word view copies dest else no_dest
@@ -22,6 +21,7 @@ single:
   call slice_to_vec_word view dest else no_dest
 release:
   drop view
+  drop root
   drop src
   buffer.len h dest
 drain:
@@ -39,6 +39,7 @@ invalid:
   jump discard_src
 no_dest:
   drop view
+  drop root
 discard_src:
   drop src
 refused:

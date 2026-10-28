@@ -33,12 +33,12 @@ def model(n,limit,deny):
     return answer(True)
 
 (out/"check.stdout").write_text(run(bins/"vive","check",src))
-(out/"unit.c").write_text(run(bins/"nativeC","export",src,"held","run_held"))
+(out/"unit.c").write_text(run(bins/"nativeC","export",src,"held","vive_held"))
 host=out/"host.c";host.write_text('''#include "owner_trace.h"
 #include "unit.c"
 int main(void){unsigned n,limit;int deny;
 while(scanf("%u %u %d",&n,&limit,&deny)==3){uint64_t value=0;trace_begin(deny);
-bool ok=run_held(n,limit,&value);trace_print(ok,value);}return 0;}
+bool ok=vive_held(n,limit,&value);trace_print(ok,value);}return 0;}
 ''')
 run(os.environ.get("CC","clang-18"),"-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all",
     "-I",issuer/"runtime","-I",core/"bench/owned-vector",host,"-o",out/"native")

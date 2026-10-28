@@ -52,7 +52,7 @@ def mark(unit,src):
 def build(kind):
     d=out/kind;d.mkdir();src=here/(kind+".vive")
     (d/"checked.stdout").write_text(run(bins/"vive","check",src))
-    unit=run(bins/"nativeC","export",src,kind,"run_"+kind);(d/"unit.c").write_text(unit)
+    unit=run(bins/"nativeC","export",src,kind,"vive_"+kind);(d/"unit.c").write_text(unit)
     if kind=="owners":
         observed,symbols=mark(unit,src);(d/"observed.c").write_text(observed);(d/"symbols.json").write_text(json.dumps(symbols)+"\n")
     flags=["-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all","-I",issuer/"runtime","-I",d,"-I",here]
