@@ -1,0 +1,86 @@
+import ../../std/slice_clone.vive
+import duty.vive
+
+private proc settle_vec in vec:Vector<Duty> total:word ok total err total
+  locals item:Duty
+next:
+  buffer.take vec item else empty
+  call settle_duty item total -> next next
+empty:
+  buffer.release_empty vec -> done next
+done:
+  return ok
+end
+
+# The receiver can settle independently created obligations while the first
+# original is still lent. The defining module alone supplies clone_duty.
+private proc copies in view:slice<Duty> first:ref<Duty> limit:word total:word ok = err =
+  locals scan:SliceClone<Duty>@view slot:SliceCloneSlot<Duty>@view item:ref<Duty> clone:Duty dest:Vector<Duty> count:word
+  call slice_to_vec<Duty> view scan else refused
+  set count 0
+next:
+  lt count limit else stop
+  call slice_clone_next<Duty> view scan slot item else stop
+  call clone_duty item clone else declined
+  drop item
+  call slice_clone_put<Duty> view slot clone scan else settle_clone
+  add count count 1
+  jump next
+settle_clone:
+  call settle_duty clone total -> cancel cancel
+declined:
+  drop item
+cancel:
+  call slice_clone_cancel<Duty> view slot scan else cancel
+stop:
+  call slice_clone_finish<Duty> view scan dest -> settle partial
+partial:
+  call slice_clone_into_partial<Duty> view scan dest else partial
+settle:
+  call settle_vec dest total -> done done
+done:
+  return ok
+refused:
+  return err
+end
+
+proc held in n:word limit:word result?:word ok = result err =
+  locals src:Vector<Duty> root:ref<Vector<Duty>> view:slice<Duty> first:ref<Duty> duty:Duty i:word zero:word total:word
+  set total 0
+  set zero 0
+  set i 0
+  buffer.init src n else refused
+fill:
+  lt i n else open
+  call open_duty i duty else discard
+  buffer.put src duty else settle_item
+  add i i 1
+  jump fill
+open:
+  ref.local root src
+  call vector_slice<Duty> root zero n view else invalid
+  drop root
+  slice.get first view 0 else empty
+  call copies view first limit total -> complete no_copies
+complete:
+  drop first
+empty:
+  drop view
+  call settle_vec src total -> done done
+done:
+  set result total
+  return ok
+no_copies:
+  drop first
+  drop view
+  jump discard
+invalid:
+  drop root
+  jump discard
+settle_item:
+  call settle_duty duty total -> discard discard
+discard:
+  call settle_vec src total -> refused refused
+refused:
+  return err
+end

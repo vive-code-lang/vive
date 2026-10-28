@@ -1,0 +1,36 @@
+import storage
+
+resource Duty payload:owner
+
+proc open_duty in tag:word duty?:Duty ok = duty err =
+  locals data:owner tail:word
+  xor tail tag 90
+  owner.from data tag tail ?
+  pack duty data
+  return ok
+end
+
+proc clone_duty in original:ref<Duty> copy?:Duty ok = copy err =
+  locals view:ref<owner> tag:word
+  ref.field view original payload
+  ref.load tag view 0 else unreadable
+  drop view
+  call open_duty tag copy ?
+  return ok
+unreadable:
+  drop view
+  return err
+end
+
+proc settle_duty in duty:Duty total:word ok total err total
+  locals data:owner tag:word
+  unpack duty data
+  owner.load tag data 0 else malformed
+  drop data
+  add total total tag
+  add total total 1
+  return ok
+malformed:
+  drop data
+  return err
+end
