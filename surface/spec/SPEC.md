@@ -768,9 +768,9 @@ Core also admits a private wrapper with one nested scoped position, using `ancho
 
 Core also admits a private ordinary `paired left right` record whose two named fields each own a single-view scoped position. A `Pair@a&b` slot retains the exact ordered views through construction, movement, calls and both ordinary exits. Role names determine the roots independently of field order; two distinct views of one backing owner are allowed. Paired records remain excluded from stored fields, containers, type arguments and freestanding owning-host export. An item `ref<T>@a|b` retains its possible origins independently and may outlive the position while those origins remain live. The pair and origin-union annotations are not interchangeable. This adds no Surface pair, iterator or borrowed-result lowering. [Core paired-position rules](../../core/spec/SPEC.md#vc-005)
 
-<a id="vc-006"></a>
 Core storage can lend one owned buffer to two synchronous, disjoint mutable children. A frontend targeting this operation emits one `split.call` with the root, the cut and the ordinary operands. It preserves the two child roles through forwarding and resumes with the original owner on both ordinary exits. A bad cut refuses before callback entry. An exchange committed before a later refusal remains visible. Surface S0 has no admitted source connector for this operation in this edition. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Authored forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive)
 
+<a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
 
 A value may depend on another value remaining live, on a structural fact remaining true, or both. Advancing a cursor can invalidate a row view while the cursor remains open. Resizing storage, resetting an arena or renewing a generation can invalidate a witness. The checker must track the relevant invalidation, rather than treating all dependencies as one lifetime.

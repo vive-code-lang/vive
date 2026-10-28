@@ -284,7 +284,6 @@ Closing a paired position releases its owned fields and their disposal duties. A
 
 ## Validity and references
 
-<a id="vc-006"></a>
 #### Two mutable children of one buffer
 
 A storage caller can lend one live `buffer<T>` to a checked procedure synchronously. `Vector<T>` resolves to that same buffer type. The caller spells the operation once, as in the forwarded library example.
@@ -299,6 +298,7 @@ The callback can read a child's length with `slice.len` and exchange a live repl
 
 An ordinary `call` inside the callback can forward one live child to a one-child procedure or the two distinct live children to a two-child procedure. The order of the two actuals determines their roles, including when a helper reverses them. An independently forwarded sibling remains live in its calling frame. Passing the same child twice, supplying the parked root again as an ordinary owner, moving a child into a local or returning it as a new value MUST refuse. A child formal cannot be a foreign procedure's entry. Authored calls retain their original module visibility, and generated exchange workers and split wrappers are private. The checked declaration query exposes the authored child roles. These rules cover synchronous storage calls. [Repeated-child refusal](../bench/typed-slice-loans/lexical/repeated_child.vive) · [Parked-root refusal](../bench/typed-slice-loans/lexical/wrong_root.vive) · [Escaping-child refusal](examples/storage-lexical-split-escape.vive) · [Reference-machine proof and its premises](../bench/typed-split/machine/README.md) · [Compiler source and conformance](../../docs/spec/results/core-lexical-split.json)
 
+<a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
 
 The retained-reference model names the issuing realm, bank, generation, offset and access mode. Replacing an allocation invalidates old references; moving the same allocation preserves identity. Siblings without authority cannot gain it from copied descriptors. Arena and key models have explicit validity and exhaustion rules.
