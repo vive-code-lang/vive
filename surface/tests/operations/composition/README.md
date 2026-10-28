@@ -175,3 +175,12 @@ the candidate for the baseline and all admitted policy mutants before ordinary
 Core admission and the unchanged runtime receiver. This experimental parser path
 does not make the candidate valid through `surface/vive`: the public loader still
 rejects its body syntax. Source admission requires the next paired-spec review.
+
+Frozen source/tools `4f4cb2ab` qualify this probe with all five actual Core
+admissions, 26 source-located rejections, 6 Reference/48 native observations and
+three admitted policy mutants (18/18). The [probe record](../../../../docs/spec/results/surface-operation-body-probe.json)
+keeps each public provider query, complete derived contracts and source maps,
+plus the actual public-CLI refusal. Its validator rejects erased context duties,
+invented numeric domains and changed rejection locations. Development preflights
+remain separate; the first preflight had an output-relative import-path error
+in the runner, repaired without changing any oracle.

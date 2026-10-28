@@ -1,5 +1,6 @@
 """Frozen source probe cases remain separate from public Surface admission."""
 import json
+from copy import deepcopy
 from pathlib import Path
 import unittest
 
@@ -9,6 +10,7 @@ from surface.compiler.operation_bodies import probe
 from surface.compiler.operation_branches import derive, emit_private
 from surface.compiler.operation_calls import project
 from surface.compiler.operation_literals import specialize
+from surface.tests.operations.split.evidence import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT/'surface/tests/operations/composition'
@@ -63,6 +65,19 @@ class OperationBodies(unittest.TestCase):
         self.assertEqual(by_line[next(i+1 for i, s in enumerate(lines) if s == '  return ok')], 7)
         self.assertEqual(by_line[next(i+1 for i, s in enumerate(lines) if s == '  return err')], 2)
         self.assertEqual(body.contract()['identity_forwarded_exits'], ['err'])
+
+    def test_retained_probe_evidence_preserves_context_and_source_limits(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-body-probe.json').read_text())
+        validate(record, body_probe=True)
+        for mutation in ('lost-duty', 'raw-domain', 'wrong-location', 'public-claim'):
+            changed = deepcopy(record)
+            fields = changed['derived_contracts']['baseline']['roles']
+            if mutation == 'lost-duty': next(f for f in fields if f['name'] == 'late')['ok'] = False
+            elif mutation == 'raw-domain': next(f for f in fields if f['name'] == 'observed')['core_type'] = 'Small'
+            elif mutation == 'wrong-location': changed['body_sources']['negative'][0]['diagnostic']['line'] += 1
+            else: changed['source_kind'] = 'generated Surface private operation forwarding'
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                validate(changed, body_probe=True)
 
 
 if __name__ == '__main__':

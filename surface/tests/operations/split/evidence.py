@@ -74,6 +74,8 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             expected_ok = ['slot', 'observed', 'late'] if case['plan'] == 'existing explicit branch positive' else ['slot', 'data', 'late']
             expected_err = ['slot', 'both', 'hint'] if case['id'] == 'extra-refusal-word' else ['slot', 'both']
             assert contract['ordinary_exits'] == {'ok': expected_ok, 'err': expected_err}
+            for edge, names in (('entry', ['slot', 'both', 'notice']), ('ok', expected_ok), ('err', expected_err)):
+                assert [f['name'] for f in contract['roles'] if f[edge]] == names
             assert row['source_map'] and all(m['source'] == case['id']+'.body.vive' for m in row['source_map'])
         for row, case in zip(rows['negative'], source_corpus['negative']):
             diagnostic = row['diagnostic']
@@ -111,7 +113,9 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False,
             assert contract['identity_forwarded_exits'] == ['err']
             assert contract['ordinary_exits'] == {'ok': ['slot', 'observed', 'late'], 'err': ['slot', 'both']}
             assert [f['name'] for f in contract['roles']] == ['slot', 'both', 'notice', 'observed', 'late']
-            assert next(f for f in contract['roles'] if f['name'] == 'observed')['core_type'] == 'word'
+            assert [f['core_type'] for f in contract['roles']] == ['slice<word>', 'Read<Both>', 'Receipt<Target>', 'word', 'LateAck']
+            for edge, names in (('entry', ['slot', 'both', 'notice']), ('ok', ['slot', 'observed', 'late']), ('err', ['slot', 'both'])):
+                assert [f['name'] for f in contract['roles'] if f[edge]] == names
             for role in ('both', 'notice', 'late'):
                 assert next(f for f in contract['roles'] if f['name'] == role)['anchor'] == 'slot'
             maps = run['source_maps'][label]
