@@ -68,7 +68,8 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
       | some name => name
       | none => nameAt named.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
-  let slot := fun i => d.slots[i]!.name
+  let slot := fun i => (Check.slotAt d i).name
+  let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
   let mut locals := d.locals.map concrete
   let mut labels := []
   let mut body : Array Line := #[]
@@ -95,10 +96,10 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
             | none => slot i
           pure ([(["call", symbol] ++ actuals) ++ targets], none)
         | .hashRef dst key =>
-          let .ref t := (d.slots[key]!.ty).subst bindings | throw "expected a borrowed key"
+          let .ref t := keyTy key | throw "expected a borrowed key"
           pure ([["set", slot dst, "0"], ["call", keyName .hashRef t, slot key, slot dst] ++ targets], none)
         | .hash dst key =>
-          let t := (d.slots[key]!.ty).subst bindings
+          let t := keyTy key
           if dst == key then
             let mut temp := "key_snapshot"
             while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
@@ -108,17 +109,17 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
         | .equal left right =>
           if left == right then pure ([["jump", blockName yes]], none)
           else
-            let t := (d.slots[left]!.ty).subst bindings
+            let t := keyTy left
             pure ([["call", keyName .equal t, slot left, slot right] ++ targets], none)
         | .compareKeys dst left right =>
-          let t := (d.slots[left]!.ty).subst bindings
+          let t := keyTy left
           if t == .word then
             pure ([["value.cmp", slot dst, slot left, slot right], ["jump", blockName yes]], none)
           else if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
           else pure ([["set", slot dst, "1"],
             ["call", keyName .compare t, slot left, slot right, slot dst] ++ targets], none)
         | .relateRefs relation dst left right =>
-          let .ref t := (d.slots[left]!.ty).subst bindings | throw "expected a borrowed key"
+          let .ref t := keyTy left | throw "expected a borrowed key"
           if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
           else pure ([["set", slot dst, "1"], ["call", keyName (.ofRef relation) t, slot left, slot right, slot dst] ++ targets], none)
         | _ =>
@@ -153,7 +154,7 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
     let bindings := proc.decl.params.zip at_.types
     for (ins, _) in ← proc.reachable do
       if let some (kind, slot) := keyOperand? ins then
-        let ty := proc.decl.slots[slot]!.ty.subst bindings
+        let ty := (Check.slotAt proc.decl slot).ty.subst bindings
         let t ← if kind.isBorrowedOp then do
           let .ref t := ty | throw "expected a borrowed key"
           pure t
