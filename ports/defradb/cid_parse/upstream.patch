@@ -1,0 +1,48 @@
+--- a/crates/defra-core/src/cid_encoding.rs
++++ b/crates/defra-core/src/cid_encoding.rs
+@@ -14,4 +14,8 @@
+ 
+ use cid::{Cid, Version};
++
++#[path = "vive_cid_parse.rs"]
++mod parse;
++pub use parse::parse_cid;
+ 
+ /// The most bytes a CIDv1 takes: version, codec and hash code varints (one,
+--- a/crates/storage/src/keys/blockstore.rs
++++ b/crates/storage/src/keys/blockstore.rs
+@@ -6,4 +6,5 @@
+ use crate::corekv::Key;
+ use cid::Cid;
++use defra_core::cid_encoding::parse_cid;
+ 
+ /// Merge marker prefix byte
+@@ -34,5 +35,5 @@
+     /// Create from raw CID bytes
+     pub fn from_bytes(bytes: &[u8]) -> Result<Self, cid::Error> {
+-        let cid = Cid::try_from(bytes)?;
++        let cid = parse_cid(bytes)?;
+         Ok(Self { cid })
+     }
+@@ -74,5 +75,5 @@
+             return Err(cid::Error::ParsingError);
+         }
+-        let cid = Cid::try_from(&bytes[1..])?;
++        let cid = parse_cid(&bytes[1..])?;
+         Ok(Self { cid })
+     }
+@@ -134,4 +134,14 @@
+ 
+     #[test]
++    fn merge_marker_reads_the_first_cid() {
++        let cid = test_cid();
++        let mut marker = ToMergeIndexKey::new(cid).bytes();
++        marker.push(0xff);
++
++        assert_eq!(ToMergeIndexKey::from_bytes(&marker).unwrap().cid, cid);
++        assert_eq!(BlockstoreKey::from_bytes(&marker[1..]).unwrap().cid, cid);
++    }
++
++    #[test]
+     fn test_to_merge_index_key() {
+         let cid = test_cid();

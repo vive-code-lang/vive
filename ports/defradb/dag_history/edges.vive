@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../dag_cbor_read/read.vive
+
+# Length-prefixed key names. Token IDs 1..10 follow the two groups below.
+private table history_key_octet u8
+  # 1 delta, 2 heads, 3 links, 4 lww, 5 counter, 6 composite
+  5 100 101 108 116 97
+  5 104 101 97 100 115
+  5 108 105 110 107 115
+  3 108 119 119
+  7 99 111 117 110 116 101 114
+  9 99 111 109 112 111 115 105 116 101
+  # 7 priority, 8 link, 9 name, 10 data
+  8 112 114 105 111 114 105 116 121
+  4 108 105 110 107
+  4 110 97 109 101
+  4 100 97 116 97
+end
+
+# Return zero for an unknown text key. The complete outer item has been checked.
+private proc history_key in input:bytes at:word token?:word value_at?:word ok = token value_at err =
+  locals major:word size:word text:word entry:word code:word width:word base:word i:word offset:word actual:word expected:word value_pos:word
+  call read_head input at major size text ?
+  eq major 3 ?
+  add value_pos text size
+  set entry 0
+  set code 1
+candidate:
+  le code 10 else unknown
+  set width entry
+  call history_key_octet width ?
+  add base entry 1
+  eq width size -> compare advance
+compare:
+  set i 0
+octet:
+  eq i width -> found load
+load:
+  add offset text i
+  bytes.load actual input offset ?
+  add expected base i
+  call history_key_octet expected ?
+  eq actual expected -> matched advance
+matched:
+  add i i 1
+  jump octet
+advance:
+  add entry base width
+  add code code 1
+  jump candidate
+found:
+  set token code
+  set value_at value_pos
+  return ok
+unknown:
+  set token 0
+  set value_at value_pos
+  return ok
+end
+
+private proc history_major in input:bytes at:word wanted:word ok = err =
+  locals major:word arg:word next:word
+  call read_head input at major arg next ?
+  eq major wanted ?
+  return ok
+end
+
+# The existing typed caller owns schema and UTF-8 admission. This projection
+# needs the delta variant and its unsigned priority; data items stay opaque.
+private proc history_delta in input:bytes at:word ok = err =
+  locals major:word count:word pos:word variant:word payload:word cursor:word seen:word token:word value:word endpos:word
+  call read_head input at major count pos ?
+  eq major 5 ?
+  eq count 1 ?
+  call history_key input pos variant payload ?
+  le 4 variant ?
+  le variant 6 ?
+  drop major
+  drop count
+  call read_head input payload major count cursor ?
+  eq major 5 ?
+  set seen 0
+entry:
+  eq count 0 -> finish key
+key:
+  call history_key input cursor token value ?
+  eq token 7 -> priority try_data
+priority:
+  eq seen 0 ?
+  call history_major input value 0 ?
+  set seen 1
+  jump next
+try_data:
+  eq token 10 -> data next
+data:
+  call history_major input value 2 ?
+next:
+  call item_end input value endpos ?
+  set cursor endpos
+  drop endpos
+  drop token
+  drop value
+  sub count count 1
+  jump entry
+finish:
+  eq seen 1 ?
+  return ok
+end
+
+# Retain the two array positions independently of the physical map key order.
+# Zero marks absence: a map value always starts after its key.
+private proc history_groups in input:bytes heads?:word links?:word ok = heads links err =
+  locals major:word count:word pos:word token:word val:word endpos:word seen_delta:word head_pos:word link_pos:word
+  call read_head input 0 major count pos ?
+  eq major 5 ?
+  le 1 count ?
+  le count 3 ?
+  set seen_delta 0
+  set head_pos 0
+  set link_pos 0
+entry:
+  eq count 0 -> finish key
+key:
+  call history_key input pos token val ?
+  eq token 1 -> delta try_heads
+delta:
+  eq seen_delta 0 ?
+  call history_delta input val ?
+  set seen_delta 1
+  jump next
+try_heads:
+  eq token 2 -> set_heads set_links
+set_heads:
+  eq head_pos 0 ?
+  set head_pos val
+  jump next
+set_links:
+  eq token 3 ?
+  eq link_pos 0 ?
+  set link_pos val
+next:
+  call item_end input val endpos ?
+  set pos endpos
+  drop endpos
+  drop token
+  drop val
+  sub count count 1
+  jump entry
+finish:
+  eq seen_delta 1 ?
+  set heads head_pos
+  set links link_pos
+  return ok
+end
+
+private proc history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
+  locals length:word prefix:word start:word
+  call link_frame input at start length ?
+  eq length 36 ?
+  bytes.read prefix input start u32be ?
+  eq prefix 0x01711220 ?
+  set frame start
+  add endpos start length
+  return ok
+end
+
+private proc named_history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
+  locals major:word count:word pos:word token:word val:word nextpos:word start:word found:word
+  call read_head input at major count pos ?
+  eq major 5 ?
+  eq count 2 ?
+  set found 0
+entry:
+  eq count 0 -> finish key
+key:
+  call history_key input pos token val ?
+  eq token 8 -> link name
+link:
+  eq found 0 ?
+  call history_frame input val start nextpos ?
+  set found start
+  drop start
+  jump next
+name:
+  eq token 9 ?
+  call history_major input val 3 ?
+  call item_end input val nextpos ?
+next:
+  set pos nextpos
+  drop nextpos
+  drop token
+  drop val
+  sub count count 1
+  jump entry
+finish:
+  lt 0 found ?
+  set frame found
+  set endpos pos
+  return ok
+end
+
+private proc history_array in input:bytes at:word named:word output:mutbytes writing:word cursor:word next?:word ok = next err =
+  locals major:word count:word pos:word frame:word after:word written:word
+  set written cursor
+  eq at 0 -> done array
+array:
+  call read_head input at major count pos ?
+  eq major 4 ?
+entry:
+  eq count 0 -> done select
+select:
+  eq named 0 -> head link
+head:
+  call history_frame input pos frame after ?
+  jump emit
+link:
+  call named_history_frame input pos frame after ?
+emit:
+  eq writing 0 -> advance write
+write:
+  bytes.write output written u64le frame ?
+advance:
+  add written written 8
+  set pos after
+  drop after
+  drop frame
+  sub count count 1
+  jump entry
+done:
+  set next written
+  return ok
+end
+
+# Validate and size every dependency before the first output write. Offsets are
+# little-endian u64 words into input. Preserve head order, then named-link order.
+proc dependency_offsets in input:bytes output:mutbytes count?:word ok = count err =
+  locals size:word endpos:word heads:word links:word head_bytes:word total:word capacity:word final:word
+  bytes.len size input
+  call item_end input 0 endpos ?
+  eq endpos size ?
+  call history_groups input heads links ?
+  call history_array input heads 0 output 0 0 head_bytes ?
+  call history_array input links 1 output 0 head_bytes total ?
+  bytes.len capacity output
+  le total capacity ?
+  drop head_bytes
+  call history_array input heads 0 output 1 0 head_bytes ?
+  call history_array input links 1 output 1 head_bytes final ?
+  shr count final 3
+  return ok
+end

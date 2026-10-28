@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import lww.vive
+import linear.vive
+
+# Append one changed LWW field and a composite linking only that new field.
+proc document_update in version:bytes name:bytes kind:word number:word text:bytes old_field:bytes field_priority:word old_parent:bytes document_priority:word data:mutbytes field:mutbytes parent:mutbytes work:mutbytes field_size?:word parent_size?:word ok = field_size parent_size err =
+  locals value_size:word next_field:word field_at:word size:word total:word
+  lt field_priority 0xffffffffffffffff ?
+  lt document_priority 0xffffffffffffffff ?
+  add next_field field_priority 1
+  call scalar_value kind number text data value_size ?
+  call lww_delta_block 2 name version data[0,value_size] next_field field field_at ?
+  call previous_head_at field field_at old_field work[0,136] size ?
+  call update_composite version name field[0,size] old_parent document_priority parent work total ?
+  set field_size size
+  set parent_size total
+  return ok
+end

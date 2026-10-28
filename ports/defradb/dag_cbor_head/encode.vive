@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import head.vive
+
+proc encode in major:word value:word output:mutbytes written?:word ok = written err =
+  call cbor_head major value output written ?
+  return ok
+end

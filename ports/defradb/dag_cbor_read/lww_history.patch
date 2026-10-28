@@ -1,0 +1,51 @@
+diff --git a/crates/db/src/block/priority.rs b/crates/db/src/block/priority.rs
+index f864720..f1ab9c9 100644
+--- a/crates/db/src/block/priority.rs
++++ b/crates/db/src/block/priority.rs
+@@ -1,7 +1,7 @@
+ use rapidhash::{HashSetExt, RapidHashSet};
+ 
+ use cid::Cid;
+-use defra_core::block::Block;
++use defra_core::commit_lineage;
+ use storage::corekv::{IterOptions, Key, Store};
+ use storage::keys::{HeadstoreDocKey, HeadstorePriorityKey};
+ 
+@@ -79,21 +79,19 @@ impl<S: Store> DB<S> {
+                 else {
+                     continue;
+                 };
+-                let Ok(block) = Block::from_dag_cbor(&block_bytes) else {
++                let Some((priority, heads)) = commit_lineage::decode(&block_bytes) else {
+                     continue;
+                 };
+ 
+-                let key = HeadstorePriorityKey::new(doc_short_id, block.delta.priority(), cid);
++                let key = HeadstorePriorityKey::new(doc_short_id, priority, cid);
+                 headstore
+                     .set(&key.bytes(), &[])
+                     .await
+                     .map_err(Error::Storage)?;
+                 indexed_count += 1;
+ 
+-                if let Some(heads) = &block.heads {
+-                    for parent in heads {
+-                        stack.push((*parent, doc_short_id));
+-                    }
++                for parent in heads {
++                    stack.push((parent, doc_short_id));
+                 }
+             }
+ 
+diff --git a/crates/defra-core/src/lib.rs b/crates/defra-core/src/lib.rs
+index fba56ef..d02a955 100644
+--- a/crates/defra-core/src/lib.rs
++++ b/crates/defra-core/src/lib.rs
+@@ -14,6 +14,7 @@ pub mod block_signature;
+ pub mod cbor;
+ pub mod cid_encoding;
+ pub mod collection;
++pub mod commit_lineage;
+ /// The acting identity tests set the old way (see [`ambient`]).
+ #[cfg(any(test, feature = "ambient"))]
+ pub mod current_identity;

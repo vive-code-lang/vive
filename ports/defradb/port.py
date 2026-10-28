@@ -11,6 +11,99 @@ HERE = Path(__file__).resolve().parent
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
+def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: str, symbol: str) -> None:
+    native = crate / "vive-native"
+    native.mkdir(exist_ok=True)
+    source = native / f"{symbol}.c"
+    with source.open("w") as output:
+        subprocess.run([core / ".lake/build/bin/nativeC", "export", module, procedure, symbol],
+                       stdout=output, check=True)
+    obj = source.with_suffix(".o")
+    subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+                    "-c", source, "-o", obj], check=True)
+    subprocess.run(["ar", "rcs", native / f"lib{symbol}.a", obj], check=True)
+
+
+def install_core_archives(checkout: Path, args: argparse.Namespace) -> None:
+    crate = checkout / "crates/defra-core"
+    archives = []
+    if args.cid_text_core:
+        compile_checked_archive(crate, args.cid_text_core.resolve(), HERE / "cid_text/encode.vive", "encode", "vive_cid_text")
+        shutil.copyfile(HERE / "cid_text/order.rs", crate / "tests/vive_cid_text.rs")
+        subprocess.run(["git", "apply", HERE / "cid_text/upstream.patch"], cwd=checkout, check=True)
+        archives.append("vive_cid_text")
+    if args.block_sha256_core:
+        compile_checked_archive(crate, args.block_sha256_core.resolve(), HERE / "block_sha256/digest.vive",
+                                "block_sha256", "vive_block_sha256")
+        subprocess.run(["git", "apply", HERE / "block_sha256/upstream.patch"], cwd=checkout, check=True)
+        shutil.copyfile(HERE / "block_sha256/digest.rs", crate / "tests/vive_block_sha256.rs")
+        data = crate / "tests/data"
+        data.mkdir(exist_ok=True)
+        shutil.copyfile(HERE / "block_sha256/parent.cbor", data / "vive_block_sha256_parent.cbor")
+        archives.append("vive_block_sha256")
+    cid_frame_core = args.cid_frame_core or args.dag_cbor_cid_core
+    if cid_frame_core:
+        compile_checked_archive(crate, cid_frame_core.resolve(), HERE / "cid_frame/encode.vive",
+                                "encode", "vive_cid_frame")
+        subprocess.run(["git", "apply", HERE / "cid_frame/upstream.patch"], cwd=checkout, check=True)
+        archives.append("vive_cid_frame")
+    if args.dag_cbor_cid_core:
+        subprocess.run(["git", "apply", HERE / "dag_cbor_cid/upstream.patch"], cwd=checkout, check=True)
+
+    if args.dag_cbor_head_core:
+        compile_checked_archive(crate, args.dag_cbor_head_core.resolve(), HERE / "dag_cbor_head/encode.vive",
+                                "encode", "vive_dag_cbor_head")
+        subprocess.run(["git", "apply", HERE / "dag_cbor_head/upstream.patch"], cwd=checkout, check=True)
+        shutil.copyfile(HERE / "dag_cbor_head/block.rs", crate / "tests/vive_dag_cbor_head.rs")
+        archives.append("vive_dag_cbor_head")
+    if args.cid_parse_core:
+        compile_checked_archive(crate, args.cid_parse_core.resolve(), HERE / "cid_parse/decode.vive",
+                                "decode", "vive_cid_parse")
+        shutil.copyfile(HERE / "cid_parse/binding.rs", crate / "src/vive_cid_parse.rs")
+        subprocess.run(["git", "apply", HERE / "cid_parse/upstream.patch"], cwd=checkout, check=True)
+        archives.append("vive_cid_parse")
+    if args.lww_history_core:
+        module = HERE / "dag_cbor_read"
+        compile_checked_archive(crate, args.lww_history_core.resolve(), module / "lww_history.vive",
+                                "lww_history", "vive_lww_history")
+        shutil.copyfile(module / "commit_lineage.rs", crate / "src/commit_lineage.rs")
+        subprocess.run(["git", "apply", module / "lww_history.patch"], cwd=checkout, check=True)
+        archives.append("vive_lww_history")
+    if args.delete_block_core:
+        module = HERE / "genesis_block"
+        compile_checked_archive(crate, args.delete_block_core.resolve(), module / "delete.vive",
+                                "document_delete", "vive_document_delete")
+        shutil.copyfile(module / "native_delete.rs", crate / "src/document_delete.rs")
+        subprocess.run(["git", "apply", module / "native_delete.patch"], cwd=checkout, check=True)
+        archives.append("vive_document_delete")
+    if not archives:
+        return
+
+    lines = ['fn main() {', '    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap();',
+             '    println!("cargo:rustc-link-search=native={root}/vive-native");']
+    for name in archives:
+        lines.extend([f'    println!("cargo:rustc-link-lib=static={name}");',
+                      f'    println!("cargo:rerun-if-changed={{root}}/vive-native/lib{name}.a");'])
+    (crate / "build.rs").write_text("\n".join([*lines, "}", ""]))
+
+
+def install_block_verify(checkout: Path, core: Path, inbound: bool) -> None:
+    crate = checkout / "crates/blockstore"
+    compile_checked_archive(crate, core, HERE / "block_verify/verify.vive",
+                            "block_verify", "vive_block_verify")
+    shutil.copyfile(HERE / "block_verify/build.rs", crate / "build.rs")
+    subprocess.run(["git", "apply", HERE / "block_verify/upstream.patch"], cwd=checkout, check=True)
+    if inbound:
+        subprocess.run(["git", "apply", HERE / "block_verify/inbound.patch"], cwd=checkout, check=True)
+
+
+def install_docid_v5(checkout: Path, core: Path) -> None:
+    crate = checkout / "crates/document"
+    compile_checked_archive(crate, core, HERE / "docid_v5/uuid.vive", "docid_v5", "vive_docid_v5")
+    shutil.copyfile(HERE / "docid_v5/build.rs", crate / "build.rs")
+    subprocess.run(["git", "apply", HERE / "docid_v5/upstream.patch"], cwd=checkout, check=True)
+
+
 def install_native_query(checkout: Path, core: Path) -> None:
     query = checkout / "crates/query"
     plan = query / "src/plan"
@@ -210,6 +303,28 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="new directory for the runnable port")
     parser.add_argument("--native-rust", type=Path,
                         default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
+    parser.add_argument("--docid-v5-core", type=Path,
+                        help="derive content and seeded document UUIDs with checked Vive SHA-1")
+    parser.add_argument("--block-verify-core", type=Path,
+                        help="check stored SHA2-256 blocks on hash-on-read with checked Vive")
+    parser.add_argument("--verify-inbound", action="store_true",
+                        help="also check received block CIDs using --block-verify-core")
+    parser.add_argument("--block-sha256-core", type=Path,
+                        help="hash DAG-CBOR block bytes with checked Vive SHA-256")
+    parser.add_argument("--dag-cbor-head-core", type=Path,
+                        help="write canonical DAG-CBOR block item heads with checked Vive")
+    parser.add_argument("--cid-parse-core", type=Path,
+                        help="decode binary blockstore and merge-marker keys with checked Vive")
+    parser.add_argument("--lww-history-core", type=Path,
+                        help="read canonical unsigned LWW ancestors during commit-height index backfill")
+    parser.add_argument("--delete-block-core", type=Path,
+                        help="encode unsigned delete composites and their CIDs with checked Vive")
+    parser.add_argument("--dag-cbor-cid-core", type=Path,
+                        help="use checked binary CID frames in DAG-CBOR block links and storage keys")
+    parser.add_argument("--cid-frame-core", type=Path,
+                        help="write binary CID frames for block and head storage keys using checked Vive")
+    parser.add_argument("--cid-text-core", type=Path,
+                        help="use checked CIDv1 base32 text from this built Core checkout")
     parser.add_argument("--native-core", type=Path,
                         help="Core directory with built nativeC; link native limit, backward cursor and unique-index decisions")
     parser.add_argument("--surface", type=Path,
@@ -229,6 +344,8 @@ def main() -> None:
     parser.add_argument("--guard-ffi-delete", action="store_true",
                         help="use the active-version guard for singular C collection deletion")
     args = parser.parse_args()
+    if args.verify_inbound and not args.block_verify_core:
+        parser.error("--verify-inbound requires --block-verify-core")
     if args.surface and not args.native_core:
         parser.error("--surface requires --native-core")
     checkout = args.output.resolve()
@@ -251,6 +368,11 @@ def main() -> None:
     if args.check:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
     install(checkout, args.native_rust.resolve(), native=bool(args.native_core))
+    install_core_archives(checkout, args)
+    if args.block_verify_core:
+        install_block_verify(checkout, args.block_verify_core.resolve(), args.verify_inbound)
+    if args.docid_v5_core:
+        install_docid_v5(checkout, args.docid_v5_core.resolve())
     if args.native_core:
         core = args.native_core.resolve()
         install_native_query(checkout, core)

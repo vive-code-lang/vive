@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Offsets count edge entries, not bytes. Validate the whole CSR, including
+# disconnected rows, before using the caller's mutable workspace.
+private proc causal_shape in availability:bytes offsets:bytes edges:bytes ok = err =
+  locals nodes:word size:word rem:word words:word entries:word i:word at:word before:word after:word value:word
+  bytes.len nodes availability
+  bytes.len size offsets
+  and rem size 7
+  eq rem 0 ?
+  shr words size 3
+  lt 0 words ?
+  sub words words 1
+  eq words nodes ?
+  bytes.len size edges
+  and rem size 7
+  eq rem 0 ?
+  shr entries size 3
+  bytes.read before offsets 0 u64le ?
+  eq before 0 ?
+  set i 0
+offset:
+  lt i nodes else last
+  bytes.load value availability i ?
+  le value 2 ?
+  add i i 1
+  shl at i 3
+  bytes.read after offsets at u64le ?
+  le before after ?
+  set before after
+  jump offset
+last:
+  eq before entries ?
+  set i 0
+edge:
+  lt i entries else done
+  shl at i 3
+  bytes.read value edges at u64le ?
+  lt value nodes ?
+  add i i 1
+  jump edge
+done:
+  return ok
+end
+
+# DFS follows heads then named links in the order supplied by the caller.
+# Each stack row holds (node, next edge). Black nodes were already emitted.
+proc causal_order in availability:bytes offsets:bytes edges:bytes root:word max_depth:word fuel:word marks:mutbytes stack:mutbytes order:mutbytes status?:word count?:word problem?:word ok = status count problem err =
+  locals nodes:word cap:word i:word depth:word used:word node:word state:word slot:word cursor:word edge:word limit:word at:word code:word
+  bytes.len nodes availability
+  lt root nodes ?
+  bytes.len cap marks
+  le nodes cap ?
+  bytes.len cap stack
+  shr cap cap 4
+  le nodes cap ?
+  bytes.len cap order
+  shr cap cap 3
+  le nodes cap ?
+  call causal_shape availability offsets edges ?
+  set i 0
+clear:
+  lt i nodes else start
+  bytes.store marks i 0 ?
+  add i i 1
+  jump clear
+start:
+  set depth 0
+  set used 0
+  set node root
+visit:
+  lt 0 fuel else out_of_fuel
+  sub fuel fuel 1
+  lt depth max_depth else too_deep
+  bytes.load state availability node ?
+  eq state 1 -> push unavailable
+unavailable:
+  eq state 0 -> missing invalid
+push:
+  shl slot depth 4
+  bytes.write stack slot u64le node ?
+  add cursor slot 8
+  shl at node 3
+  bytes.read edge offsets at u64le ?
+  bytes.write stack cursor u64le edge ?
+  bytes.store marks node 1 ?
+  add depth depth 1
+top:
+  lt 0 depth else ready
+  sub slot depth 1
+  shl slot slot 4
+  bytes.read node stack slot u64le ?
+  add cursor slot 8
+  bytes.read edge stack cursor u64le ?
+  shl at node 3
+  add at at 8
+  bytes.read limit offsets at u64le ?
+  lt edge limit else finish_node
+  shl at edge 3
+  bytes.read node edges at u64le ?
+  lt 0 fuel else out_of_fuel
+  sub fuel fuel 1
+  add edge edge 1
+  bytes.write stack cursor u64le edge ?
+  bytes.load state marks node ?
+  eq state 0 -> visit seen
+seen:
+  eq state 1 -> cycle top
+finish_node:
+  bytes.store marks node 2 ?
+  shl at used 3
+  bytes.write order at u64le node ?
+  add used used 1
+  sub depth depth 1
+  jump top
+ready:
+  set status 0
+  set count used
+  set problem root
+  return ok
+missing:
+  set code 1
+  jump failed
+invalid:
+  set code 2
+  jump failed
+cycle:
+  set code 3
+  jump failed
+too_deep:
+  set code 4
+  jump failed
+out_of_fuel:
+  set code 5
+failed:
+  set status code
+  set count 0
+  set problem node
+  return ok
+end
