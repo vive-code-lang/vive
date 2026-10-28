@@ -92,7 +92,7 @@ init_failed:
   return err
 end
 """
-fuel_source.write_text(body('baseline','')+body('checked','  buffer.copy_within vec first stop dst else denied\n'))
+fuel_source.write_text('import storage\n'+body('baseline','')+body('checked','  buffer.copy_within vec first stop dst else denied\n'))
 def minfuel(root,offset,expected):
     history = []
     for fuel in range(1,24):
