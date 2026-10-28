@@ -1,0 +1,18 @@
+import outcomes.vive
+
+private proc intact in v:word ok = err =
+  return ok
+end
+
+proc nested in left:word right:word sibling:word result?:word ok = result err =
+  locals value:word
+  parallel outcomes left right value | intact sibling -> finished finished inner_refused inner_refused not_started
+finished:
+  set result value
+  return ok
+inner_refused:
+  return err
+not_started:
+  set result 5
+  return ok
+end

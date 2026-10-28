@@ -1,0 +1,150 @@
+import ownership.vive
+
+# A successful producer consumes the parcel. A refused producer retains it.
+private proc producer in tx:BufferSender<word> p:Parcel refuse:word ok tx refuse err =
+  locals wait:word
+  eq refuse 0 else refused
+  set wait 1
+  call parcel_send tx p wait ?
+  return ok
+refused:
+  return err
+end
+
+# A successful consumer returns a new parcel. Refusal returns the original receiver alone.
+private proc consumer in rx:BufferReceiver<word> p?:Parcel refuse:word ok = p err =
+  locals wait:word
+  eq refuse 0 else refused
+  set wait 1
+  call parcel_receive rx p wait ?
+  return ok
+refused:
+  return err
+end
+
+# End the send side on either worker exit so a waiting receive observes EOF.
+private proc send_then_close in tx:BufferSender<word> p:Parcel refuse:word ok refuse err p refuse
+  call producer tx p refuse -> sent retained
+sent:
+  call buffer_sender_close<word> tx else sent
+  return ok
+retained:
+  call buffer_sender_close<word> tx else retained
+  return err
+end
+
+private proc retire_receiver in rx:BufferReceiver<word> ok - err rx
+  call buffer_receiver_close<word> rx ?
+  return ok
+end
+
+# The five arms deliberately have different live sets. Failure to dispatch runs no worker.
+proc exchange in seed:word reject_send:word reject_receive:word kind?:word value?:word ok = kind value err =
+  locals tx:BufferSender<word> rx:BufferReceiver<word> original:Parcel received:Parcel x:word wait:word tag:word
+  call parcel_make seed original ?
+  call buffer_channel<word> tx rx else only_original
+  parallel send_then_close tx original reject_send | consumer rx received reject_receive -> both sent received_only neither unstarted
+both:
+  set tag 3
+  jump finish_received
+sent:
+  set tag 2
+  set wait 0
+recover_queue:
+  call parcel_receive rx received wait else recover_queue
+finish_received:
+  call retire_receiver rx else finish_received
+  call parcel_finish received x ?
+  jump report
+received_only:
+  set tag 1
+close_rx_1:
+  call retire_receiver rx else close_rx_1
+  call parcel_finish received x -> forget_received keep_original
+forget_received:
+  drop x
+  jump keep_original
+neither:
+  set tag 0
+close_rx_0:
+  call retire_receiver rx else close_rx_0
+  jump keep_original
+unstarted:
+  set tag 4
+close_tx:
+  call buffer_sender_close<word> tx else close_tx
+close_rx_4:
+  call retire_receiver rx else close_rx_4
+keep_original:
+  call parcel_finish original x ?
+report:
+  set kind tag
+  set value x
+  return ok
+only_original:
+  call parcel_finish original x -> failed failed
+failed:
+  return err
+end
+
+private proc burst_send in tx:BufferSender<word> first:word second:word ok first second err first second
+  locals a:Parcel wait:word n:word
+  set wait 1
+  call parcel_make first a else failed
+  call parcel_send tx a wait else retained
+  call parcel_make second a else failed
+  call parcel_send tx a wait else retained
+close:
+  call buffer_sender_close<word> tx else close
+  return ok
+retained:
+  call parcel_finish a n -> failed failed
+failed:
+  call buffer_sender_close<word> tx else failed
+  return err
+end
+
+private proc discard_parcel in p:Parcel ok - err -
+  locals n:word
+  call parcel_finish p n ?
+  return ok
+end
+
+private proc burst_receive in rx:BufferReceiver<word> a?:word b?:word ok a b err -
+  locals p:Parcel wait:word first:word second:word
+  set wait 1
+  call parcel_receive rx p wait else drained
+  call parcel_finish p first else drained
+  call parcel_receive rx p wait else drained
+  call parcel_finish p second else drained
+close:
+  call buffer_receiver_close<word> rx else close
+  set a first
+  set b second
+  return ok
+drained:
+  call buffer_receiver_close<word> rx -> failed recover
+recover:
+  call parcel_receive rx p wait else drained
+  call discard_parcel p -> drained drained
+failed:
+  return err
+end
+
+proc burst in first:word second:word a?:word b?:word ok = a b err =
+  locals tx:BufferSender<word> rx:BufferReceiver<word> x:word y:word
+  call buffer_channel<word> tx rx ?
+  parallel burst_send tx first second | burst_receive rx x y -> complete failed received failed unstarted
+complete:
+  set a x
+  set b y
+  return ok
+received:
+  return err
+unstarted:
+  call buffer_sender_close<word> tx else unstarted
+close_rx:
+  call buffer_receiver_close<word> rx else close_rx
+failed:
+  return err
+end

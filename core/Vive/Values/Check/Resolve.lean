@@ -533,6 +533,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   if let name :: target :: args := words then
     if name.startsWith "fp." then return ← resolveScalar d name target args
   match words with
+  | ["parallel dispatch"] => return .joinStart
   | ["set", x, a] => return .set (← dst x) (← w a)
   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
   | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)

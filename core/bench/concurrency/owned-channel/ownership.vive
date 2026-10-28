@@ -1,0 +1,116 @@
+import ../../../std/owned_channel.vive
+
+mobile resource Parcel backing:buffer<word>
+
+proc parcel_make in n:word p?:Parcel ok = p err =
+  locals data:buffer<word> value:word
+  buffer.init data 1 ?
+  set value n
+  buffer.put data value else no_space
+  pack p data
+  return ok
+no_space:
+  drop data
+  return err
+end
+
+proc parcel_send in tx:BufferSender<word> p:Parcel wait:word ok tx wait err =
+  locals data:buffer<word>
+  unpack p data
+  call buffer_send<word> tx data wait else refused
+  return ok
+refused:
+  pack p data
+  return err
+end
+
+proc parcel_receive in rx:BufferReceiver<word> p?:Parcel wait:word ok = p err =
+  locals data:buffer<word>
+  call buffer_receive<word> rx data wait ?
+  pack p data
+  return ok
+end
+
+proc parcel_finish in p:Parcel n?:word ok n err -
+  locals data:buffer<word>
+  unpack p data
+  buffer.take data n else empty
+  drop data
+  return ok
+empty:
+  drop data
+  return err
+end
+
+# The first send succeeds. A second send and a close must preserve their owners.
+proc probe in seed:word observed?:word restored?:word ok = observed restored err =
+  locals tx:BufferSender<word> rx:BufferReceiver<word> a:Parcel b:Parcel wait:word second:word x:word y:word
+  call parcel_make seed a ?
+  add second seed 1
+  call parcel_make second b else only_a
+  call buffer_channel<word> tx rx else both
+  set wait 0
+  call parcel_send tx a wait else send_failed
+  call parcel_send tx b wait -> extra full
+full:
+  call buffer_receiver_close<word> rx -> closed resident
+resident:
+  call buffer_sender_close<word> tx else resident
+receive:
+  call parcel_receive rx a wait else receive
+close_rx:
+  call buffer_receiver_close<word> rx else close_rx
+  call parcel_finish a x else only_b
+  call parcel_finish b y ?
+  set observed x
+  set restored y
+  return ok
+extra:
+  call buffer_sender_close<word> tx else extra
+extra_a:
+  call parcel_receive rx a wait else extra_a
+  call parcel_finish a x -> extra_b extra_b
+extra_b:
+  call parcel_receive rx b wait else extra_b
+  call parcel_finish b y -> extra_close extra_close
+extra_close:
+  call buffer_receiver_close<word> rx else extra_close
+  return err
+closed:
+  call buffer_sender_close<word> tx else closed
+only_b:
+  call parcel_finish b y -> failed failed
+send_failed:
+  call buffer_sender_close<word> tx else send_failed
+close_empty:
+  call buffer_receiver_close<word> rx else close_empty
+both:
+  call parcel_finish b y -> only_a only_a
+only_a:
+  call parcel_finish a x -> failed failed
+failed:
+  return err
+end
+
+# The receiver closes first. A refused send returns the exact parcel to its caller.
+proc receiver_gone in seed:word observed?:word ok = observed err =
+  locals tx:BufferSender<word> rx:BufferReceiver<word> p:Parcel wait:word n:word
+  call parcel_make seed p ?
+  call buffer_channel<word> tx rx else only_parcel
+end_rx:
+  call buffer_receiver_close<word> rx else end_rx
+  set wait 1
+  call parcel_send tx p wait -> unexpected refused
+refused:
+  call buffer_sender_close<word> tx else refused
+  call parcel_finish p n ?
+  set observed n
+  return ok
+unexpected:
+  call buffer_sender_close<word> tx else unexpected
+  return err
+only_parcel:
+  call parcel_finish p n -> failed failed
+failed:
+  return err
+end

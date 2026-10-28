@@ -12,6 +12,8 @@ namespace Vive.Values
 structure RunPolicy where
   maxElements : Nat := 1048576
   denyAttempt : Option Nat := none
+  /-- The serial reference schedule can exercise the original, untouched dispatch failure. -/
+  admitParallel : Bool := true
 
 namespace Reference
 
@@ -179,6 +181,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let d ← readArg slots b
     if d == 0 then return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
+  | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
   | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
   | .lookup index table => do
     let i := (← readArg slots (.reg index)).toNat

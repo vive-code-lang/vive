@@ -1,0 +1,9 @@
+library	opt	product	text_bytes	file_bytes
+typed	O3	O3.o	973	3872
+typed	O3	O3.exe	1936	14632
+typed	Oz	Oz.o	1382	6568
+typed	Oz	Oz.exe	2229	14632
+erased	O3	O3.o	845	3744
+erased	O3	O3.exe	1808	14632
+erased	Oz	Oz.o	1256	6424
+erased	Oz	Oz.exe	2103	14632
