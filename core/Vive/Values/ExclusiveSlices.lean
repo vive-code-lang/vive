@@ -124,7 +124,7 @@ private def lowerProc (scope : ProcedureScope) (ids : List (String × String)) (
     name := name++"_split", isPrivate := true, args := splitHead++ordinary
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
     yes := outputs splitHead d.yes, no := outputs splitHead d.no
-    labels := [(n.refusal,5)], tabulate := none, byteMap := none
+    labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
     body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
   return [worker,wrapper]
