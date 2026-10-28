@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../dag_cbor_read/read.vive
+import ../genesis_block/increment.vive
+import ../genesis_identity/identity.vive
+import ../../../core/std/byte_copy.vive
+
+# delta, counter, data, nonce, links, name, link
+private table pn_key_byte u8
+  0x64 0x65 0x6c 0x74 0x61   0x63 0x6f 0x75 0x6e 0x74 0x65 0x72
+  0x64 0x61 0x74 0x61        0x6e 0x6f 0x6e 0x63 0x65
+  0x6c 0x69 0x6e 0x6b 0x73   0x6e 0x61 0x6d 0x65   0x6c 0x69 0x6e 0x6b
+end
+
+proc pn_keys in buffer:mutbytes ok = err =
+  locals at:word value:word
+  set at 0
+next:
+  set value at
+  call pn_key_byte value ?
+  bytes.store buffer at value ?
+  add at at 1
+  lt at 34 -> next done
+done:
+  return ok
+end
+
+proc pn_equal in a:bytes b:bytes ok = err =
+  locals same:word
+  call byte_equal a b same ?
+  eq same 1 ?
+  return ok
+end
+
+proc pn_claim in cid:bytes body:bytes hash:mutbytes frame:mutbytes ok = err =
+  call document_block_cid body hash frame ?
+  call pn_equal cid frame[0,36] ?
+  return ok
+end
+
+private proc pn_i64 in body:bytes at:word end:word value?:word ok = value err =
+  locals major:word arg:word next:word
+  call read_head body at major arg next ?
+  eq next end ?
+  le arg 0x7fffffffffffffff ?
+  eq major 0 -> positive negative
+positive:
+  set value arg
+  return ok
+negative:
+  eq major 1 ?
+  xor value arg 0xffffffffffffffff
+  return ok
+end
+
+# The stored delta is one signed CBOR integer inside a byte string. The nonce
+# is a separate signed integer. Canonical re-encoding checks the full envelope.
+proc pn_operands in field:bytes keys:bytes delta?:word nonce?:word ok = delta nonce err =
+  locals outer:word counter:word data:word inner:word end:word amount:word at:word token:word
+  call map_value field 0 keys[0,5] outer end ?
+  drop end
+  call map_value field outer keys[5,7] counter end ?
+  drop end
+  call map_value field counter keys[12,4] data end ?
+  drop end
+  call embedded_value field data inner end ?
+  call pn_i64 field inner end amount ?
+  drop end
+  call map_value field counter keys[16,5] at end ?
+  call pn_i64 field at end token ?
+  set delta amount
+  set nonce token
+  return ok
+end
+
+private proc pn_child in root:bytes links:word index:word keys:bytes name_at?:word name_size?:word frame_at?:word ok = name_at name_size frame_at err =
+  locals item:word end:word label:word major:word width:word text:word link:word frame:word length:word prefix:word
+  call array_value root links index item end ?
+  drop end
+  call map_value root item keys[26,4] label end ?
+  drop end
+  call read_head root label major width text ?
+  eq major 3 ?
+  lt 0 width ?
+  le width 31 ?
+  call map_value root item keys[30,4] link end ?
+  call link_frame root link frame length ?
+  eq length 36 ?
+  bytes.read prefix root frame u32be ?
+  eq prefix 0x01711220 ?
+  set name_at text
+  set name_size width
+  set frame_at frame
+  return ok
+end
+
+# Authenticate the complete active genesis composite by rebuilding its canonical
+# named links. Return the mapped counter child, or a zero-width range if absent.
+proc pn_genesis_link in root:bytes version:bytes name:bytes keys:bytes sort:mutbytes canonical:mutbytes at?:word length?:word ok = at length err =
+  locals links:word end:word major:word count:word start:word a:word aw:word af:word b:word bw:word bf:word n:word same:word selected:word width:word
+  call map_value root 0 keys[21,5] links end ?
+  call read_head root links major count start ?
+  eq major 4 ?
+  call pn_child root links 0 keys a aw af ?
+  eq count 1 -> one two
+one:
+  set b a
+  set bw aw
+  set bf af
+  jump rebuild
+two:
+  eq count 2 ?
+  call pn_child root links 1 keys b bw bf ?
+  call byte_equal root[a,aw] root[b,bw] same ?
+  eq same 0 ?
+  drop same
+  call byte_equal root[af,36] root[bf,36] same ?
+  eq same 0 ?
+  drop same
+rebuild:
+  call genesis_composite version count root[a,aw] root[af,36] root[b,bw] root[bf,36] sort canonical n ?
+  call pn_equal root canonical[0,n] ?
+  call byte_equal root[a,aw] name same ?
+  eq same 1 -> first check_second
+first:
+  set selected af
+  set width 36
+  jump done
+check_second:
+  drop same
+  eq count 2 else absent
+  call byte_equal root[b,bw] name same ?
+  eq same 1 else absent
+  set selected bf
+  set width 36
+  jump done
+absent:
+  set selected 0
+  set width 0
+done:
+  set at selected
+  set length width
+  return ok
+end

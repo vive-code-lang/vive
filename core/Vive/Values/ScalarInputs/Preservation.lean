@@ -4,10 +4,10 @@ import Vive.Values.SlotUse
 
 namespace Vive.Values.ScalarInputs
 
-/-- Key lowering initializes the result of a structural comparison, then
-    passes both references and the result to the derived comparator. -/
+/-- Storage constructors and shared reads write only their destination.
+    A derived comparator receives both references and its result. -/
 def written (ok : Bool) : Op → Option (List Nat)
-  | .readRef dst _ | .borrowField dst .. => some [dst]
+  | .init dst _ | .sinit dst _ | .readRef dst _ | .borrowField dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 

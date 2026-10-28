@@ -131,3 +131,18 @@ proc record_words in input:word out?:word ok = out err =
   call unpack_pair input 32 out ?
   return ok
 end
+
+private proc allocate_storage in capacity:word out?:word ok = out err =
+  locals dense:buffer<word> indexed:slots<word>
+  buffer.init dense capacity ?
+  drop dense
+  slots.init indexed capacity ?
+  drop indexed
+  set out capacity
+  return ok
+end
+
+proc storage_literal in out?:word ok out err -
+  call allocate_storage 4 out ?
+  return ok
+end

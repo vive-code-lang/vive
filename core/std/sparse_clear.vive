@@ -1,0 +1,20 @@
+import storage
+
+# Move every live element out before disposing it. The table retains its backing.
+proc sparse_clear<T> in cells:slots<T> ok = err =
+  locals remaining:word start:word limit:word pos:word item:T
+  slots.len remaining cells
+  slots.capacity limit cells
+  set start 0
+scan:
+  eq remaining 0 -> done next
+next:
+  slots.find pos cells start limit
+  slots.take cells pos item else done
+  drop item
+  sub remaining remaining 1
+  add start pos 1
+  jump scan
+done:
+  return ok
+end

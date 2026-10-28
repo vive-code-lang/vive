@@ -1,0 +1,16 @@
+{
+  "source": "df1c23a5958204d90d791d0679124d7147466c95",
+  "calibration": "equal wall-time target per arm",
+  "sampler_source": "f9833054e0fa3b9a739b524dd836f82802b1cfb1",
+  "cells": 80,
+  "attempted_pairs": 752,
+  "accepted_pairs": 640,
+  "accepted_children": 1280,
+  "min_cpu_wall": 0.9801677681721724,
+  "max_sibling_ticks": 0,
+  "sample_children": 1824,
+  "observed_ids": 1826,
+  "remaining": [],
+  "exact_matched_inputs": 16,
+  "point_ns": 1793184358940191796
+}

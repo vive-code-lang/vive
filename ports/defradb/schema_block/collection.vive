@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import order.vive
+import ../genesis_block/linear.vive
+
+private table collection_octet u8
+  # {"collectionDefinition": ...}
+  0xa1 0x74 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x44 0x65 0x66 0x69 0x6e 0x69 0x74 0x69 0x6f 0x6e
+  # "name"
+  0x64 0x6e 0x61 0x6d 0x65
+  # {"collectionSet": { ... }}
+  0xa1 0x6d 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x53 0x65 0x74 0xa1
+end
+
+private proc collection_token in output:mutbytes at:word first:word stop:word next?:word ok = next err =
+  locals pos:word i:word value:word
+  set pos at
+  set i first
+copy:
+  lt i stop else done
+  set value i
+  call collection_octet value ?
+  bytes.store output pos value ?
+  add i i 1
+  add pos pos 1
+  jump copy
+done:
+  set next pos
+  return ok
+end
+
+# Root entries are ordered delta, heads, links. Empty heads and links are omitted.
+private proc definition_delta in previous:bytes members:bytes output:mutbytes delta?:word ok = delta err =
+  locals head_size:word member_size:word entries:word at:word
+  bytes.len head_size previous
+  bytes.len member_size members
+  set entries 1
+  eq head_size 0 else add_head
+  jump count_links
+add_head:
+  add entries entries 1
+count_links:
+  eq member_size 0 else add_links
+  jump begin
+add_links:
+  add entries entries 1
+begin:
+  call cbor_head_at output 0 5 entries at ?
+  call cbor_delta_key_at output at delta ?
+  return ok
+end
+
+# Field and collection CIDs share the anonymous link encoding and CID text order.
+private proc finish_definition in previous:bytes members:bytes output:mutbytes after_delta:word work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals head_size:word member_size:word after_head:word count:word index_at:word i:word source:word member_at:word next:word size:word text_size:word
+  bytes.len head_size previous
+  eq head_size 0 -> no_head with_head
+with_head:
+  call previous_head_at output after_delta previous work after_head ?
+  jump links
+no_head:
+  set after_head after_delta
+links:
+  bytes.len member_size members
+  eq member_size 0 -> no_members with_members
+no_members:
+  set size after_head
+  jump identify
+with_members:
+  call field_cid_order members work count index_at ?
+  call cbor_links_at output after_head count size ?
+  set i 0
+emit:
+  lt i count else identify
+  bytes.read source work index_at u64le ?
+  mul member_at source 36
+  call cbor_named_link_at output size members[0,0] members[member_at,36] next ?
+  set size next
+  drop next
+  add index_at index_at 8
+  add i i 1
+  jump emit
+identify:
+  call document_block_cid output[0,size] work identity[0,36] ?
+  call cid_text identity[0,36] identity[36,59] text_size ?
+  set written size
+  return ok
+end
+
+proc collection_definition in has_name:word name:bytes priority:word previous:bytes fields:bytes output:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals properties:word delta:word variant:word item:word name_at:word priority_at:word after_priority:word
+  le has_name 1 ?
+  call definition_delta previous fields output delta ?
+  call collection_token output delta 0 22 variant ?
+  add properties has_name 1
+  call cbor_head_at output variant 5 properties item ?
+  eq has_name 1 -> named unnamed
+named:
+  call collection_token output item 22 27 name_at ?
+  call cbor_text_at output name_at name priority_at ?
+  jump priority_key
+unnamed:
+  set priority_at item
+priority_key:
+  call cbor_priority_at output priority_at priority after_priority ?
+  call finish_definition previous fields output after_priority work identity written ?
+  return ok
+end
+
+# A circular schema group is identified by its collection-version CIDs.
+proc collection_set in priority:word previous:bytes members:bytes output:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
+  locals delta:word priority_at:word after_priority:word
+  call definition_delta previous members output delta ?
+  call collection_token output delta 27 43 priority_at ?
+  call cbor_priority_at output priority_at priority after_priority ?
+  call finish_definition previous members output after_priority work identity written ?
+  return ok
+end

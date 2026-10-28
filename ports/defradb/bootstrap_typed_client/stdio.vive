@@ -37,3 +37,33 @@ proc flush_reply in - ok - err -
   call flush ?
   return ok
 end
+
+# A bounded transfer area is shared with the canonical store host. Byte spans
+# stay in that area. Only lengths, decisions and ordinals cross the foreign ABI.
+private foreign trusted nounwind proc commit_blocks c typed_commit_blocks in op:word a:word b:word root:word decision?:word ordinal?:word ok = decision ordinal err =
+private foreign trusted nounwind proc fetch_blocks c typed_fetch_blocks in op:word offset:word reason?:word total?:word width?:word ordinal?:word ok = reason total width ordinal err =
+
+proc store_commit_blocks in op:word a:word b:word root:word decision?:word ordinal?:word ok = decision ordinal err =
+  call commit_blocks op a b root decision ordinal ?
+  return ok
+end
+
+proc store_fetch_blocks in op:word offset:word reason?:word total?:word width?:word ordinal?:word ok = reason total width ordinal err =
+  call fetch_blocks op offset reason total width ordinal ?
+  return ok
+end
+
+# Internal store fetches 0 and 1 select an identity and stream its commands.
+# The first 40 transfer bytes hold the DocID. The separate 255-byte buffer
+# receives one command at a time; length zero ends the projection.
+proc store_select_document in changed?:word ok = changed err =
+  locals reason:word total:word ordinal:word
+  call fetch_blocks 0 0 reason total changed ordinal ?
+  return ok
+end
+
+proc store_next_document in length?:word ok = length err =
+  locals reason:word total:word ordinal:word
+  call fetch_blocks 1 0 reason total length ordinal ?
+  return ok
+end

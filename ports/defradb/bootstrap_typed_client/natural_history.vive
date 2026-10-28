@@ -1,6 +1,5 @@
 import natural_genesis.vive
 import ../genesis_block/update.vive
-import ../genesis_block/delete.vive
 import ../../../core/std/packed_bytes.vive
 import ../../../core/std/byte_copy.vive
 
@@ -58,14 +57,15 @@ private proc generation_pack in first:bytes a:word second:bytes b:word parent:by
 end
 
 proc natural_history_new in body:bytes first:word a:word b:word parent:word work:bytes image:mutbytes history?:NaturalHistory ok = history err =
-  locals second:word n:word original:PackedBytes current:PackedBytes previous:PackedBytes
-  select.eq second b 0 0 1
+  locals first_height:word second_height:word n:word original:PackedBytes current:PackedBytes previous:PackedBytes
+  select.eq first_height a 0 0 1
+  select.eq second_height b 0 0 1
   eq first 0 -> forward reverse
 forward:
-  call generation_pack work[80,a] 1 work[400,b] second work[720,parent] 1 image current else unavailable
+  call generation_pack work[80,a] first_height work[400,b] second_height work[720,parent] 1 image current else unavailable
   jump origin
 reverse:
-  call generation_pack work[400,b] second work[80,a] 1 work[720,parent] 1 image current else unavailable
+  call generation_pack work[400,b] second_height work[80,a] first_height work[720,parent] 1 image current else unavailable
 origin:
   bytes.len n body
   call packed_from body 0 n original else drop_current
@@ -128,14 +128,7 @@ end
 # advanced while this field was unchanged, or the field may never have existed.
 private proc natural_field_bytes in version:bytes name:bytes kind:word bits:word text:bytes slot:word old:bytes data:mutbytes fields:mutbytes hash:mutbytes frames:mutbytes previous:mutbytes widths:mutbytes ok = err =
   locals h:word pos:word old_size:word frame_size:word data_size:word field_at:word frame_at:word size_at:word field_size:word
-  eq kind 3 -> null scalar
-null:
-  bytes.store data 0 0xf6 ?
-  set data_size 1
-  jump predecessor
-scalar:
   call scalar_value kind bits text data data_size ?
-predecessor:
   call generation_at old slot h pos old_size ?
   eq old_size 0 -> first digest
 first:
@@ -155,7 +148,7 @@ build:
 end
 private proc natural_updated_field in layout:bytes command:bytes length:word at:word old:bytes work:mutbytes slot?:word name?:word namesize?:word next?:word reason?:word ok = slot name namesize next err = reason
   locals s:word key:word key_len:word end:word kind:word bits:word text:word width:word
-  call natural_entry layout command length at 1 s kind bits key key_len text width end reason -> value refused
+  call natural_entry layout command length at s kind bits key key_len text width end reason -> value refused
 value:
   call natural_field_bytes layout[1,59] layout[key,key_len] kind bits command[text,width] s old work[0,80] work[80,640] work[1104,136] work[1240,72] work[1312,36] work[1348,4] else unavailable
   set slot s
@@ -206,6 +199,12 @@ end
 
 proc natural_successor in layout:bytes command:bytes length:word count:word old:bytes work:mutbytes image:mutbytes generation?:PackedBytes reason?:word ok = generation err = reason
   locals a:word name_a:word len_a:word next:word b:word name_b:word len_b:word end:word mask:word bit:word parent:word next_h:word ah:word aw:word bh:word bw:word
+  eq count 0 -> empty fields
+empty:
+  eq length 3 else malformed
+  call natural_composite_only layout[1,59] old 1 work image generation else unavailable
+  return ok
+fields:
   call natural_updated_field layout command length 3 old work a name_a len_a next reason -> field refused
 field:
   shl mask 1 a
@@ -242,17 +241,17 @@ refused:
   return err
 end
 
-# An unsigned delete advances the composite only. Each field's own bytes and
-# height survive. Every linear patch advances the composite, so its height is
-# the maximum of this bounded document's current heads.
-proc natural_tombstone in version:bytes old:bytes work:mutbytes image:mutbytes generation?:PackedBytes ok = generation err =
-  locals h:word previous:word width:word tombstone:word next:word a:word ap:word aw:word b:word bp:word bw:word
+# Empty patches and deletes advance only the composite and keep both field heads.
+proc natural_composite_only in version:bytes old:bytes status:word work:mutbytes image:mutbytes generation?:PackedBytes ok = generation err =
+  locals h:word previous:word width:word cursor:word size:word next:word a:word ap:word aw:word b:word bp:word bw:word
   call generation_at old 2 h previous width ?
+  lt h 0xffffffffffffffff ?
   call document_block_cid old[previous,width] work[1104,136] work[1240,36] ?
-  call document_delete version work[1240,36] h work[720,384] work[1104,136] work[1276,36] tombstone ?
   add next h 1
+  call composite_delta_block 2 version next status work[720,384] cursor ?
+  call cbor_single_head_at work[720,384] cursor work[1240,36] size ?
   call generation_at old 0 a ap aw ?
   call generation_at old 1 b bp bw ?
-  call generation_pack old[ap,aw] a old[bp,bw] b work[720,tombstone] next image generation ?
+  call generation_pack old[ap,aw] a old[bp,bw] b work[720,size] next image generation ?
   return ok
 end

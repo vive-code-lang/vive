@@ -111,6 +111,11 @@ end
 
 proc genesis_composite in version:bytes count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes output:mutbytes written?:word ok = written err =
   locals links:word
+  eq count 0 -> empty fields
+empty:
+  call composite_delta_block 1 version 1 1 output written ?
+  return ok
+fields:
   eq count 1 -> build require_two
 require_two:
   eq count 2 ?
