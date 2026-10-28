@@ -8,12 +8,13 @@ from surface.tests.operations.retire.evidence import commands, passed
 HERE=Path(__file__).resolve().parent
 
 
-def validate(record, *, generation=False):
+def validate(record, *, generation=False, planned=False):
     assert __debug__, 'qualification requires assertions'
     assert record['status']=='passed' and not record['working_changes']
     assert re.fullmatch('[0-9a-f]{40}',record['source_revision'])
     assert record['source_revision']==record['core_tools_built_from']
-    assert record['source_kind']==('instrumented hand-Core generation holdout' if generation
+    assert record['source_kind']==(('internal nested-call generation plan' if generation else
+        'internal nested-call settlement plan') if planned else 'instrumented hand-Core generation holdout' if generation
                                   else 'hand-Core settlement; no Surface nested-call admission')
     fixtures=HERE/'generation' if generation else HERE
     corpus=json.loads((fixtures/'cases.json').read_text())
@@ -31,6 +32,43 @@ def validate(record, *, generation=False):
         'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']}
     for variant in ('baseline',*mutations):
         directory='$RUNS/'+variant; path=directory+'/protocol.vive'
+        if planned:
+            query=receipt(variant+'-provider-query',['$VIVE_ROOT/surface/vive','core-api',path,
+                '--lake','$LAKE','--core-query','compiled'])
+            interface=json.loads(query['stdout'])
+            # Literal expected call boundaries; do not invoke the planner under
+            # test to manufacture this evidence oracle.
+            expected={
+                'late_ack':[('slot','slice',True,True,True,None),('late','LateAck',True,False,True,'slot'),
+                    ('notice','Receipt',True,False,False,'slot'),('done','Settled',False,True,False,'slot')],
+                'recycle':[('slot','slice',True,True,True,None),('done','Settled',True,False,False,'slot'),
+                    ('next','Ready',False,True,False,'slot')],
+                'close_ready':[('slot','slice',True,True,True,None),('ready','Ready',True,False,False,'slot')]}
+            if generation:
+                expected['fixture_read_generation']=[('slot','slice',True,True,True,None),
+                    ('ready','Ready',True,True,True,'slot'),('value','word',False,True,True,None)]
+            for name,fields in expected.items():
+                procs=[p for p in interface['procedures'] if p['name']==name]; assert len(procs)==1
+                proc=procs[0]
+                assert not any(proc[k] for k in ('params','keyParams','orderParams'))
+                assert not proc.get('finiteDomains')
+                actual=[(f['name'],f['ty'].get('name',f['ty']['kind']),f['entry'],f['ok'],f['err'],f.get('loanFrom'))
+                        for f in proc['formals']]
+                assert actual==fields
+                for field in proc['formals']:
+                    assert all(type(field[edge]) is bool for edge in ('entry','ok','err'))
+                    assert not field.get('loanFromAny') and not field.get('pairedFrom')
+                    ty=field['ty']
+                    if ty['kind']=='slice': assert ty=={'kind':'slice','element':{'kind':'word'}}
+                    elif ty['kind']=='word': assert ty=={'kind':'word'}
+                    elif ty['kind']=='nominal':
+                        args=[{'kind':'nominal','name':'Ack','arguments':[]}] if ty['name']=='Receipt' else []
+                        assert ty=={'kind':'nominal','name':ty['name'],'arguments':args}
+                        nominals=[n for n in interface['nominals'] if n['name']==ty['name']]
+                        assert len(nominals)==1
+                        nominal=nominals[0]
+                        assert not nominal['constructible'] and not nominal['hostOwned'] and not nominal.get('fields')
+                        assert nominal['anchor']==nominal['anchorView']=={'kind':'slice','element':{'kind':'word'}}
         receipt(variant+'-check',[core+'/.lake/build/bin/vive','check',path])
         label=variant+'-reference'; observed_keys.add(label)
         row=receipt(label,['$LAKE','env','lean','--run','$VIVE_ROOT/surface/tests/results/Reference.lean',
