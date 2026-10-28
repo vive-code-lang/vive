@@ -1,0 +1,48 @@
+{
+  "profile": "offline checked-declaration retrieval; no agent or admission study",
+  "cases": [
+    {
+      "id": "target-result",
+      "operations": ["target_first"],
+      "nominals": ["Both", "Target", "Read", "LateAck", "Receipt"],
+      "roles": {
+        "target_first": {
+          "entry": ["slot", "both", "notice", "value"],
+          "ok": ["slot", "value", "data", "late"],
+          "err": ["slot", "both", "value"]
+        }
+      }
+    },
+    {
+      "id": "settlement",
+      "operations": ["target_first", "late_ack", "recycle", "close_ready"],
+      "nominals": ["Both", "Target", "Ack", "Ready", "Read", "LateAck", "Settled", "Receipt"],
+      "roles": {
+        "late_ack": {
+          "entry": ["slot", "late", "notice"],
+          "ok": ["slot", "done"],
+          "err": ["slot", "late"]
+        },
+        "recycle": {
+          "entry": ["slot", "done"],
+          "ok": ["slot", "next"],
+          "err": ["slot"]
+        }
+      }
+    },
+    {
+      "id": "all-public-operations",
+      "operations": ["submit", "cancel", "acknowledge", "target_first", "late_ack", "target_alone", "target_after_ack", "recycle", "close_ready", "duplicate_ack", "stop_observing"],
+      "nominals": ["Submitted", "Both", "AfterAck", "Target", "Ack", "Ready", "Read", "LateAck", "Settled", "Receipt"],
+      "roles": {
+        "submit": {
+          "entry": ["slot", "ready", "data", "allow"],
+          "ok": ["slot", "allow", "op"],
+          "err": ["slot", "ready", "data", "allow"]
+        }
+      }
+    }
+  ],
+  "excluded_authority": ["fixture_ready", "decode_target", "decode_ack", "matches", "take_target"],
+  "same_contract_different_behavior": ["accept-stale-target", "accept-stale-ack"]
+}
