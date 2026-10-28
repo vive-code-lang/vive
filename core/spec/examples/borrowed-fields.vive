@@ -1,0 +1,10 @@
+import storage
+
+proc field_pair in bytes:bytes offset:word big?:word little?:word ok = big little err =
+  locals first:word second:word
+  bytes.read first bytes offset u48be ?
+  bytes.read second bytes offset u48le ?
+  set big first
+  set little second
+  return ok
+end

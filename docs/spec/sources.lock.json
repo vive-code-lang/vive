@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e077e69809b063122cb1594d9fe5fbb00f4b9859",
+  "reviewed_commit": "aa12c7de39ae03f4e25d62a2ed35a8d4389ada19",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -65,6 +65,21 @@
     },
     {
       "path": "core/Vive/RustHost.lean"
+    },
+    {
+      "path": "core/Vive/RustControl.lean"
+    },
+    {
+      "path": "core/Vive/Values/Rust.lean"
+    },
+    {
+      "path": "core/Vive/Values/Proofs.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/EqualFields.lean"
+    },
+    {
+      "path": "core/Vive/Values/EqualFieldBounds.lean"
     },
     {
       "path": "core/Vive/ScopedTraversal.lean"
@@ -194,6 +209,9 @@
     },
     {
       "path": "core/std/search.vive"
+    },
+    {
+      "path": "core/std/slice_match.vive"
     },
     {
       "path": "core/std/rearrange.vive"
@@ -859,5 +877,5 @@
       "path": "core/spec/examples/compact-slice-release.vive"
     }
   ],
-  "review_reason": "Reviewed the owned and shared compact.len operands, the checked unread count and native bounds, and the consuming iterator and drain on the joined six-byte-field source."
+  "review_reason": "Reviewed ordinary storage admission, word and shared-byte Rust parameters, successful output order, refusal, exhaustive byte decoding, shared control-flow rendering and the complete-span Core equality certificate. Rust rendering and toolchain refinement remain separate. Surface borrowed-byte lowering remains pending. Reviewed the six ordinary shared-slice library functions under the existing key, order and haystack-origin loan rules."
 }
