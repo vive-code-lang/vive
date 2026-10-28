@@ -84,7 +84,7 @@ def main():
             if args.planned:
                 path.write_text(library)
                 interface=json.loads(run(label+'-provider-query',[ROOT/'surface/vive','core-api',path,
-                    '--lake',lake,'--engine','compiled']))
+                    '--lake',lake,'--core-query','compiled']))
                 tree=deepcopy(frozen)
                 if label=='claim-retired-after-reuse':
                     changed=0
