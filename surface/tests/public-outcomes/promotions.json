@@ -1,0 +1,128 @@
+{
+  "status": "prospective-explicit-promotions",
+  "cases": [
+    {
+      "file": "surface/tests/parameters/rejections.json",
+      "id": "public-result-parameter",
+      "arity": 2,
+      "width": 1,
+      "observations": [
+        [
+          [
+            0,
+            3
+          ],
+          [
+            0
+          ]
+        ],
+        [
+          [
+            1,
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        [
+          [
+            2,
+            0
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "file": "surface/tests/parameters/rejections.json",
+      "id": "public-sum-parameter",
+      "arity": 1,
+      "width": 1,
+      "observations": [
+        [
+          [
+            0
+          ],
+          [
+            0
+          ]
+        ],
+        [
+          [
+            1
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "file": "surface/tests/structured/three-causes/cases.json",
+      "id": "public-outcome-input",
+      "arity": 4,
+      "width": 1,
+      "observations": [
+        [
+          [
+            0,
+            1,
+            2,
+            3
+          ],
+          [
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            1,
+            2,
+            4
+          ],
+          null
+        ]
+      ]
+    },
+    {
+      "file": "surface/tests/modules/outcomes/rejections.json",
+      "id": "public-outcome-input",
+      "arity": 3,
+      "width": 3,
+      "observations": [
+        [
+          [
+            2,
+            1,
+            3
+          ],
+          [
+            2,
+            1,
+            3
+          ]
+        ],
+        [
+          [
+            3,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            3,
+            0,
+            1
+          ],
+          null
+        ]
+      ]
+    }
+  ]
+}

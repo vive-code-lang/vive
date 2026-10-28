@@ -1,0 +1,138 @@
+{
+  "status": "frozen-before-public-outcome-input-implementation",
+  "provenance": "Literal expected words and boundary failures written independently before compiler changes; dimensions are contract inputs to the observer. No implementation-derived outputs.",
+  "dimensions": {
+    "identity": [
+      4,
+      4
+    ],
+    "result": [
+      2,
+      4
+    ],
+    "copied": [
+      4,
+      4
+    ],
+    "read": [
+      4,
+      1
+    ],
+    "pick": [
+      5,
+      2
+    ],
+    "sequence": [
+      7,
+      4
+    ],
+    "signal": [
+      1,
+      1
+    ],
+    "forward": [
+      2,
+      4
+    ],
+    "wrapper": [
+      3,
+      4
+    ],
+    "constant": [
+      4,
+      1
+    ]
+  },
+  "required_admitted_mutations": [
+    "remove exported tag bound",
+    "omit an inactive input padding check",
+    "swap same-typed outcome arguments or payloads"
+  ],
+  "excluded": [
+    "nested/owning/Core-library outcome inputs",
+    "standalone outcome-boundary execution",
+    "general compiler/native proof",
+    "whole-agent or source compression gain"
+  ],
+  "cases": [
+    {"id": "identity-empty", "entry": "identity", "inputs": [0, 0, 0, 0], "expected": {"status": "returned", "words": [0, 0, 0, 0]}},
+    {"id": "identity-value-zero", "entry": "identity", "inputs": [1, 0, 0, 0], "expected": {"status": "returned", "words": [1, 0, 0, 0]}},
+    {"id": "identity-value-upper", "entry": "identity", "inputs": [1, 7, 0, 0], "expected": {"status": "returned", "words": [1, 7, 0, 0]}},
+    {"id": "identity-pair-zero", "entry": "identity", "inputs": [2, 0, 0, 0], "expected": {"status": "returned", "words": [2, 0, 0, 0]}},
+    {"id": "identity-pair-distinct", "entry": "identity", "inputs": [2, 1, 3, 0], "expected": {"status": "returned", "words": [2, 1, 3, 0]}},
+    {"id": "identity-detail-upper", "entry": "identity", "inputs": [3, 7, 3, 1], "expected": {"status": "returned", "words": [3, 7, 3, 1]}},
+    {"id": "identity-detail-zero", "entry": "identity", "inputs": [3, 0, 0, 0], "expected": {"status": "returned", "words": [3, 0, 0, 0]}},
+    {"id": "identity-invalid-tag", "entry": "identity", "inputs": [4, 0, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-word-tag", "entry": "identity", "inputs": [18446744073709551615, 0, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-empty-pad-one", "entry": "identity", "inputs": [0, 1, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-empty-pad-two", "entry": "identity", "inputs": [0, 0, 1, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-empty-pad-three", "entry": "identity", "inputs": [0, 0, 0, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-value-pad-two", "entry": "identity", "inputs": [1, 7, 1, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-value-pad-three", "entry": "identity", "inputs": [1, 7, 0, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-pair-pad-three", "entry": "identity", "inputs": [2, 1, 3, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-value", "entry": "identity", "inputs": [1, 8, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-pair-first", "entry": "identity", "inputs": [2, 4, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-pair-second", "entry": "identity", "inputs": [2, 0, 4, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-detail-value", "entry": "identity", "inputs": [3, 8, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-detail-error", "entry": "identity", "inputs": [3, 0, 4, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "identity-invalid-detail-bool", "entry": "identity", "inputs": [3, 0, 0, 2], "expected": {"status": "trap", "words": []}},
+    {"id": "result-ok-zero", "entry": "result", "inputs": [0, 0], "expected": {"status": "returned", "words": [1, 0, 0, 0]}},
+    {"id": "result-ok-upper", "entry": "result", "inputs": [0, 7], "expected": {"status": "returned", "words": [1, 7, 0, 0]}},
+    {"id": "result-err-zero", "entry": "result", "inputs": [1, 0], "expected": {"status": "returned", "words": [2, 0, 0, 0]}},
+    {"id": "result-err-upper", "entry": "result", "inputs": [1, 3], "expected": {"status": "returned", "words": [2, 3, 3, 0]}},
+    {"id": "result-bad-tag", "entry": "result", "inputs": [2, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "result-bad-ok", "entry": "result", "inputs": [0, 8], "expected": {"status": "trap", "words": []}},
+    {"id": "result-bad-err", "entry": "result", "inputs": [1, 4], "expected": {"status": "trap", "words": []}},
+    {"id": "result-err-not-success-domain", "entry": "result", "inputs": [1, 7], "expected": {"status": "trap", "words": []}},
+    {"id": "copied-empty", "entry": "copied", "inputs": [0, 0, 0, 0], "expected": {"status": "returned", "words": [0, 0, 0, 0]}},
+    {"id": "copied-value", "entry": "copied", "inputs": [1, 5, 0, 0], "expected": {"status": "returned", "words": [1, 5, 0, 0]}},
+    {"id": "copied-pair", "entry": "copied", "inputs": [2, 1, 3, 0], "expected": {"status": "returned", "words": [2, 1, 3, 0]}},
+    {"id": "copied-detail", "entry": "copied", "inputs": [3, 7, 2, 1], "expected": {"status": "returned", "words": [3, 7, 2, 1]}},
+    {"id": "copied-bad-padding", "entry": "copied", "inputs": [2, 1, 3, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "read-empty", "entry": "read", "inputs": [0, 0, 0, 0], "expected": {"status": "returned", "words": [0]}},
+    {"id": "read-value", "entry": "read", "inputs": [1, 7, 0, 0], "expected": {"status": "returned", "words": [7]}},
+    {"id": "read-pair", "entry": "read", "inputs": [2, 1, 3, 0], "expected": {"status": "returned", "words": [4]}},
+    {"id": "read-detail-value", "entry": "read", "inputs": [3, 7, 2, 1], "expected": {"status": "returned", "words": [7]}},
+    {"id": "read-detail-error", "entry": "read", "inputs": [3, 7, 2, 0], "expected": {"status": "returned", "words": [2]}},
+    {"id": "read-bad-padding", "entry": "read", "inputs": [0, 0, 1, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "read-bad-bool", "entry": "read", "inputs": [3, 7, 2, 2], "expected": {"status": "trap", "words": []}},
+    {"id": "pick-left-ok", "entry": "pick", "inputs": [0, 7, 1, 3, 1], "expected": {"status": "returned", "words": [0, 7]}},
+    {"id": "pick-right-err", "entry": "pick", "inputs": [0, 7, 1, 3, 0], "expected": {"status": "returned", "words": [1, 3]}},
+    {"id": "pick-left-zero-err", "entry": "pick", "inputs": [1, 0, 0, 7, 1], "expected": {"status": "returned", "words": [1, 0]}},
+    {"id": "pick-right-ok", "entry": "pick", "inputs": [1, 0, 0, 7, 0], "expected": {"status": "returned", "words": [0, 7]}},
+    {"id": "pick-left-same-contract", "entry": "pick", "inputs": [1, 1, 1, 3, 1], "expected": {"status": "returned", "words": [1, 1]}},
+    {"id": "pick-right-same-contract", "entry": "pick", "inputs": [1, 1, 1, 3, 0], "expected": {"status": "returned", "words": [1, 3]}},
+    {"id": "pick-invalid-unused-tag", "entry": "pick", "inputs": [0, 1, 2, 0, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "pick-invalid-unused-payload", "entry": "pick", "inputs": [0, 1, 1, 4, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "pick-invalid-unused-left", "entry": "pick", "inputs": [1, 4, 0, 1, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "pick-invalid-bool", "entry": "pick", "inputs": [0, 1, 0, 2, 2], "expected": {"status": "trap", "words": []}},
+    {"id": "sequence-distinct-positions", "entry": "sequence", "inputs": [2, 1, 2, 0, 0, 7, 0], "expected": {"status": "returned", "words": [3, 7, 3, 1]}},
+    {"id": "sequence-detail-error", "entry": "sequence", "inputs": [3, 7, 2, 0, 0, 4, 0], "expected": {"status": "returned", "words": [3, 4, 2, 1]}},
+    {"id": "sequence-refusal-positions", "entry": "sequence", "inputs": [1, 7, 0, 0, 1, 3, 2], "expected": {"status": "returned", "words": [2, 3, 2, 0]}},
+    {"id": "sequence-zero-refusal", "entry": "sequence", "inputs": [2, 3, 3, 0, 1, 0, 3], "expected": {"status": "returned", "words": [2, 0, 3, 0]}},
+    {"id": "sequence-selected-narrowing-trap", "entry": "sequence", "inputs": [2, 3, 3, 0, 0, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "sequence-marker-narrowing-trap", "entry": "sequence", "inputs": [0, 0, 0, 0, 1, 0, 7], "expected": {"status": "trap", "words": []}},
+    {"id": "sequence-invalid-first-tag", "entry": "sequence", "inputs": [4, 0, 0, 0, 0, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "sequence-invalid-second-tag", "entry": "sequence", "inputs": [0, 0, 0, 0, 2, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "sequence-invalid-marker", "entry": "sequence", "inputs": [0, 0, 0, 0, 0, 0, 8], "expected": {"status": "trap", "words": []}},
+    {"id": "signal-first", "entry": "signal", "inputs": [0], "expected": {"status": "returned", "words": [0]}},
+    {"id": "signal-second", "entry": "signal", "inputs": [1], "expected": {"status": "returned", "words": [1]}},
+    {"id": "signal-invalid", "entry": "signal", "inputs": [2], "expected": {"status": "trap", "words": []}},
+    {"id": "signal-word", "entry": "signal", "inputs": [18446744073709551615], "expected": {"status": "trap", "words": []}},
+    {"id": "forward-success", "entry": "forward", "inputs": [0, 7], "expected": {"status": "returned", "words": [1, 7, 0, 0]}},
+    {"id": "forward-zero-refusal", "entry": "forward", "inputs": [1, 0], "expected": {"status": "returned", "words": [2, 0, 0, 0]}},
+    {"id": "forward-refusal", "entry": "forward", "inputs": [1, 3], "expected": {"status": "returned", "words": [2, 3, 3, 0]}},
+    {"id": "forward-bad-tag", "entry": "forward", "inputs": [2, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "forward-bad-domain", "entry": "forward", "inputs": [1, 4], "expected": {"status": "trap", "words": []}},
+    {"id": "wrapper-success", "entry": "wrapper", "inputs": [7, 3, 0], "expected": {"status": "returned", "words": [1, 7, 0, 0]}},
+    {"id": "wrapper-zero-refusal", "entry": "wrapper", "inputs": [7, 0, 1], "expected": {"status": "returned", "words": [2, 0, 0, 0]}},
+    {"id": "wrapper-refusal", "entry": "wrapper", "inputs": [7, 3, 1], "expected": {"status": "returned", "words": [2, 3, 3, 0]}},
+    {"id": "wrapper-bad-domain", "entry": "wrapper", "inputs": [8, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "wrapper-bad-bool", "entry": "wrapper", "inputs": [0, 0, 2], "expected": {"status": "trap", "words": []}},
+    {"id": "constant-unused-valid", "entry": "constant", "inputs": [3, 7, 3, 1], "expected": {"status": "returned", "words": [7]}},
+    {"id": "constant-unused-nullary", "entry": "constant", "inputs": [0, 0, 0, 0], "expected": {"status": "returned", "words": [7]}},
+    {"id": "constant-unused-bad-tag", "entry": "constant", "inputs": [4, 0, 0, 0], "expected": {"status": "trap", "words": []}},
+    {"id": "constant-unused-bad-active", "entry": "constant", "inputs": [3, 7, 4, 1], "expected": {"status": "trap", "words": []}},
+    {"id": "constant-unused-bad-padding", "entry": "constant", "inputs": [0, 0, 0, 1], "expected": {"status": "trap", "words": []}}
+  ]
+}

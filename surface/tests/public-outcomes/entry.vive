@@ -1,0 +1,29 @@
+module entry;
+import contracts as c;
+
+pub identity(report:c.Report) -> c.Report { return report; }
+pub result(value:Result[c.N,c.E]) -> c.Report { return c.to_report(value); }
+pub copied(report:c.Report) -> c.Report {
+    changed := c.replacement(report);
+    return report;
+}
+pub read(report:c.Report) -> c.N { return c.fold(report); }
+pub pick(left:Result[c.N,c.E], right:Result[c.N,c.E], flag:Bool) -> Result[c.N,c.E] {
+    if flag { return left; }
+    return right;
+}
+pub sequence(first:c.Report, second:Result[c.N,c.E], marker:c.N) -> c.Report {
+    saved := c.fold(first);
+    match second {
+        Ok(value) => { return Detail(value,c.E(saved),true); }
+        Err(error) => { return Pair(error,c.E(marker)); }
+    }
+}
+pub signal(value:c.Signal) -> c.Signal { return value; }
+pub forward = c.to_report();
+pub wrapper(value:c.N, error:c.E, refuse:Bool) -> c.Report {
+    result:Result[c.N,c.E] := Ok(value);
+    if refuse { result = Err(error); }
+    return c.to_report(result);
+}
+pub constant(report:c.Report) -> c.N { return 7; }

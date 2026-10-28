@@ -1,0 +1,96 @@
+{
+  "status": "frozen-before-implementation",
+  "cases": [
+    {
+      "id": "public-input-needs-annotation",
+      "source": "module entry; import contracts as c; pub run(value)->c.N{return 0;}",
+      "diagnostic": "S_SIGNATURE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "equal-range-result-is-distinct",
+      "source": "module entry; import contracts as c; pub run(value:Result[c.N,c.Other])->c.Report{return c.to_report(value);}",
+      "diagnostic": "S_TYPE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "equal-layout-sum-is-distinct",
+      "source": "module entry; import contracts as c; import other as d; pub run(value:d.Report)->c.Report{return value;}",
+      "files": {
+        "other.vive": "module other; pub domain N=0..7; pub domain E=0..3; pub sum Report{Empty,Value(N),Pair(E,E),Detail(N,E,Bool)}"
+      },
+      "diagnostic": "S_TYPE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "private-input-sum",
+      "source": "module entry; import contracts as c; pub run(value:c.Hidden)->c.N{return 0;}",
+      "diagnostic": "S_VISIBILITY",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "private-result-payload-domain",
+      "source": "module entry; import contracts as c; pub run(value:Result[c.N,c.Private])->c.N{return 0;}",
+      "diagnostic": "S_VISIBILITY",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "core-library-outcome-input",
+      "source": "module entry; domain N=0..3; helper(value:Result[N,N])->Result[N,N]; pub run()->N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "nested-outcome-input",
+      "source": "module entry; import contracts as c; pub run(value:Result[Result[c.N,c.E],c.E])->c.N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "public-owner-result",
+      "source": "module entry; domain N=0..3; resource H using finish; pub run(value:Result[H,N])->N{return 0;}",
+      "diagnostic": "S_RESOURCE",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "outcome-access-mode",
+      "source": "module entry; import contracts as c; pub run(edit value:c.Report)->c.N{return 0;}",
+      "diagnostic": "S_UNSUPPORTED",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "outcome-literal-forwarding",
+      "source": "module entry; import contracts as c; pub run = c.to_report(result:0);",
+      "diagnostic": "S_FORWARD",
+      "origin": "entry.vive"
+    },
+    {
+      "id": "wrong-constructor-payload",
+      "source": "module entry; import contracts as c; pub run(value:c.Other)->c.Report{result:Result[c.N,c.E]:=Err(value);return c.to_report(result);}",
+      "diagnostic": "S_TYPE",
+      "origin": "entry.vive"
+    }
+  ],
+  "historical_promotions": [
+    {
+      "file": "surface/tests/parameters/rejections.json",
+      "id": "public-result-parameter",
+      "previous": "S_UNSUPPORTED"
+    },
+    {
+      "file": "surface/tests/parameters/rejections.json",
+      "id": "public-sum-parameter",
+      "previous": "S_UNSUPPORTED"
+    },
+    {
+      "file": "surface/tests/structured/three-causes/cases.json",
+      "id": "public-outcome-input",
+      "previous": "S_UNSUPPORTED"
+    },
+    {
+      "file": "surface/tests/modules/outcomes/rejections.json",
+      "id": "public-outcome-input",
+      "previous": "S_UNSUPPORTED"
+    }
+  ]
+}

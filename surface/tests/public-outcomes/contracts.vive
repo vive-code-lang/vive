@@ -1,0 +1,30 @@
+module contracts;
+pub domain N = 0..7;
+pub domain E = 0..3;
+pub domain Other = 0..3;
+pub sum Report { Empty, Value(N), Pair(E,E), Detail(N,E,Bool) }
+pub sum Signal { Start, Stop }
+domain Private = 0..9;
+sum Hidden { Secret(Private) }
+
+pub to_report(result:Result[N,E]) -> Report {
+    match result {
+        Ok(value) => { return Value(value); }
+        Err(error) => { return Pair(error,error); }
+    }
+}
+pub fold(report:Report) -> N {
+    match report {
+        Empty => { return 0; }
+        Value(value) => { return value; }
+        Pair(a,b) => { return N(a) + N(b); }
+        Detail(value,error,flag) => {
+            if flag { return value; }
+            return N(error);
+        }
+    }
+}
+pub replacement(report:Report) -> Report {
+    report = Empty();
+    return report;
+}
