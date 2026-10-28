@@ -70,7 +70,8 @@ attempts to advance custody with an invented fault/cancellation edge.
 
 ```sh
 .venv/bin/python surface/tests/operations/source/check_plans.py \
-  --lake /path/to/pinned/lake --artifacts /tmp/vive-operation-plans
+  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
+  --artifacts /tmp/vive-operation-plans
 .venv/bin/python -m unittest discover -s surface/tests -p test_operation_calls.py
 ```
 
@@ -85,3 +86,15 @@ The next [split completion candidate](../split/README.md) returns backing and a
 late-ack duty on success, or the original read on refusal. Its Surface product
 and owning Result remain unimplemented. No early completion, automatic wait or
 cancellation cleanup is introduced.
+
+`compiler/operation_literals.py` now specializes retained Core-word inputs
+without choosing a Surface spelling. It creates fresh private scratch slots,
+preserves all remaining roles and exact anchors, then drops only those scalar
+locals after either ordinary call exit. Binding a resource, output-only role,
+nonretained scalar, unknown name or inexact/out-of-word literal rejects. The
+internal full-word bound does not widen Surface's numeric domain profile.
+
+The public-query replay additionally checks four specializations: submission
+with `allow:1`, and the three target handlers with `value:0`. Both complete live
+sets must still match the independently recorded role table. This remains a
+contract plan: no new source, emission, closure or host connector is admitted.
