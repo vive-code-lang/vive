@@ -45,13 +45,14 @@ def negative(tmp, kind):
     params = "<word,Duty>" if kind=="map" else "<Duty>"
     lib=os.path.relpath(CORE/("std/owned_hash_"+kind+".vive"),tmp)
     for label,decl,body,message in [
-        ("mandatory",typ,"", "no disposer"),
+        ("mandatory",typ,"", "no implicit disposer"),
         ("loan",typ.replace("Duty","word"),"  locals root:ref<"+typ.replace("Duty","word")+">\n  ref.local root table\n","live read span or reference"),
     ]:
         path=tmp/(kind+"-"+label+".vive")
         args=params if label=="mandatory" else params.replace("Duty","word")
-        path.write_text(f"import {lib}\nresource Duty payload:owner\nproc illegal in table:{decl} ok = err =\n{body}"
-                        f"  call {kind}_clear{args} table -> done failed\ndone:\n  fault\nfailed:\n  fault\nend\n")
+        release="  drop root\n" if label=="loan" else ""
+        path.write_text(f"import {lib}\nresource Duty payload:owner\nproc illegal in table:{decl} ok table err table\n{body}"
+                        f"  call {kind}_clear{args} table -> done failed\ndone:\n{release}  return ok\nfailed:\n{release}  return err\nend\n")
         x=sp.run([BIN/"vive","check",path],capture_output=True,text=True)
         assert x.returncode==1 and message in x.stderr,(kind,label,x.stderr)
 
