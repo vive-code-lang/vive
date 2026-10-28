@@ -76,6 +76,21 @@ fail:
   return ok"""
         pair("close borrowed owner", close, "drop root\n  call scope_close owner pending ?",
              "call scope_close owner pending ?\n  drop root", "live read span or reference")
+        retire = """proc t in owner:TaskScope pending?:ClosingScope ok - err pending
+  locals root:ref<TaskScope> old:Observation@root n:word
+  ref.local root owner
+  set n 17
+  call scope_spawn root n old else failed_spawn
+  drop old
+  drop root
+  call scope_close owner pending ?
+  return ok
+failed_spawn:
+  drop root
+  call scope_close owner pending ?
+  return ok"""
+        pair("hold old key across root retirement", retire, "drop old\n  drop root",
+             "drop root\n  drop old", "live read span or reference")
         consume = "proc t in scope:TaskScope pending?:ClosingScope ok - err pending\n  call scope_close scope pending ?\n  return ok"
         pair("drop open group", consume, "call scope_close scope pending ?", "drop scope", "no implicit disposer")
         pair("fault with open group", consume, "call scope_close scope pending ?\n  return ok", "fault", "no implicit disposer")

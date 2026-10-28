@@ -156,3 +156,62 @@ fail:
 failed:
   return err
 end
+
+# Start a new lifetime in the retired slot while its neighbor still has a worker.
+private proc reread in value:word out?:word ok = out err =
+  locals scope:TaskScope root:ref<TaskScope> obs:Observation@root stage:word
+  call scope_open scope ?
+  ref.local root scope
+  call scope_spawn root value obs else fail
+  set stage 4
+  call checkpoint stage else fail_obs
+  call scope_read root obs out else fail_obs
+  drop root
+  call close_until_joined scope -> done done
+done:
+  return ok
+fail_obs:
+  drop obs
+fail:
+  drop root
+  call close_until_joined scope -> failed failed
+failed:
+  return err
+end
+
+proc reuse in a:word b:word out?:word ok = out err =
+  locals first:TaskScope peer:TaskScope left:ref<TaskScope> right:ref<TaskScope> old:Observation@left held:Observation@right prior:word fresh:word neighbor:word stage:word
+  call scope_open first ?
+  call scope_open peer else fail_first
+  ref.local left first
+  ref.local right peer
+  xor prior a 1
+  call scope_spawn left prior old else fail_views
+  drop old
+  call scope_spawn right b held else fail_views
+  drop left
+  call close_until_joined first -> retired retired
+retired:
+  call reread a fresh else fail_held
+  set stage 5
+  call checkpoint stage else fail_held
+  call scope_read right held neighbor else fail_held
+  mul out fresh 33
+  add out out neighbor
+  drop right
+  call close_until_joined peer -> done done
+done:
+  return ok
+fail_held:
+  drop held
+  drop right
+  call close_until_joined peer -> failed failed
+fail_views:
+  drop left
+  drop right
+  call close_until_joined peer -> fail_first fail_first
+fail_first:
+  call close_until_joined first -> failed failed
+failed:
+  return err
+end

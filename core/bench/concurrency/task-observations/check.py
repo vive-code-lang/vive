@@ -18,6 +18,7 @@ def check(core, cc, sanitize, output):
         ("exercise", "exercise", "vive_exercise", [library, client]),
         ("empty", "empty_group", "vive_empty", [library]),
         ("collection", "collection_order", "vive_collection", [library, client]),
+        ("reuse", "reuse", "vive_reuse", [library, client]),
     ]:
         command = [bin_dir / "nativeC", "export", client, entry, symbol]
         for omitted in grants:
@@ -31,16 +32,16 @@ def check(core, cc, sanitize, output):
              "-fno-omit-frame-pointer", "-fno-pie", "-no-pie"] if sanitize else ["-O3", "-flto"]
     binary = output / "host"
     subprocess.run([cc, "-std=c11", *flags, "-pthread", "-I", core / "runtime",
-                    "-include", HERE / "allocator.h", output / "exercise.c", output / "empty.c", output / "collection.c",
+                    "-include", HERE / "allocator.h", output / "exercise.c", output / "empty.c", output / "collection.c", output / "reuse.c",
                     HERE / "host.c", "-o", binary], check=True)
     run = subprocess.run([binary], check=True, capture_output=True, text=True, timeout=45)
     (output / "native.tsv").write_text(run.stdout)
     rows = [s.split() for s in run.stdout.splitlines()]
-    assert [int(r[0]) for r in rows] == [0]*16 + [1, 2, 3, 4] + [5]*16
+    assert [int(r[0]) for r in rows] == [0]*16 + [1, 2, 3, 4] + [5]*16 + [6]*16
     children = [(int(g), int(k), int(tid)) for r in rows for g, k, tid in
                 (item.split("/") for item in r[11:])]
-    assert len(children) == 97 and len({tid for _, _, tid in children}) == 97
-    print(f"{len(sources)} paired source checks, 5 missing-grant refusals, "
+    assert len(children) == 145 and len({tid for _, _, tid in children}) == 145
+    print(f"{len(sources)} paired source checks, 7 missing-grant refusals, "
           f"{len(rows)} native histories, {len(children)} joined workers")
 
 

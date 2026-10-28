@@ -7,13 +7,13 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 
 bool vive_exercise(uint64_t, uint64_t, uint64_t *);
 bool vive_empty(uint64_t *);
 bool vive_collection(uint64_t, uint64_t, uint64_t *);
+bool vive_reuse(uint64_t, uint64_t, uint64_t *);
 
 struct child {
     pthread_t thread;
@@ -27,6 +27,9 @@ struct group {
     bool open, close_refused;
 };
 static struct group groups[2];
+static FILE *retire_log;
+static unsigned retired_count, last_group, last_key;
+static pid_t first_retired_tid;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static unsigned opens, deny_open, full, pending, reads, stages, partial;
@@ -52,7 +55,8 @@ bool task_scope_open(uint64_t *out) {
     if (++opens == deny_open) return false;
     for (unsigned i = 0; i < 2; ++i) {
         if (groups[i].open) continue;
-        groups[i].open = true;
+        assert(groups[i].joined == groups[i].count);
+        groups[i] = (struct group){.open = true};
         *out = i + 1;
         return true;
     }
@@ -109,6 +113,15 @@ bool task_scope_close(uint64_t handle) {
         partial += g->joined > 0;
         return false;
     }
+    for (unsigned i = 0; i < g->count; ++i) {
+        struct child *c = &g->children[i];
+        assert(c->joined && c->tid > 0 && c->tid != getpid());
+        if (retired_count == 0) first_retired_tid = c->tid;
+        ++retired_count;
+        last_group = (unsigned)(handle - 1);
+        last_key = i;
+        fprintf(retire_log, " %u/%u/%d", last_group, i, c->tid);
+    }
     g->open = false;
     return true;
 }
@@ -117,6 +130,25 @@ bool task_checkpoint(uint64_t stage) {
     ++stages;
     pthread_mutex_lock(&lock);
     struct group *a = &groups[0], *b = &groups[1];
+    if (stage == 4 || stage == 5) {
+        assert(opens == 3 && b->open && b->count == 1 && !b->children[0].released);
+        assert(retired_count == stage - 3 && stages == stage - 3);
+        assert(last_group == 0 && last_key == 0);
+        struct child *ready;
+        if (stage == 4) {
+            assert(a->open && !a->close_refused && !a->joined && a->count == 1);
+            assert(a->children[0].tid != first_retired_tid && !a->children[0].done);
+            ready = &a->children[0];
+        } else {
+            assert(!a->open);
+            ready = &b->children[0];
+        }
+        ready->released = true;
+        pthread_cond_broadcast(&changed);
+        while (!ready->done) pthread_cond_wait(&changed, &lock);
+        pthread_mutex_unlock(&lock);
+        return true;
+    }
     if (stage == 3) {
         assert(stages == 1 && a->open && a->count == 2 && !b->open);
         for (unsigned i = 0; i < 2; ++i) a->children[i].released = true;
@@ -144,33 +176,45 @@ bool task_checkpoint(uint64_t stage) {
 }
 
 static void run(unsigned mode, uint64_t a, uint64_t b) {
-    /* Two groups, first or second open refusal, failed growth, empty, LIFO. */
-    memset(groups, 0, sizeof groups);
+    static const struct {
+        unsigned opens, full, pending, reads, stages, partial, workers;
+    } expected[] = {
+        {2, 1, 1, 1, 2, 2, 4}, /* two simultaneous groups */
+        {1, 0, 0, 0, 0, 0, 0}, /* first open denied */
+        {2, 0, 0, 0, 0, 0, 0}, /* second open denied */
+        {2, 0, 0, 0, 0, 1, 1}, /* collection growth denied */
+        {1, 0, 0, 0, 0, 0, 0}, /* empty group */
+        {1, 0, 0, 2, 1, 1, 2}, /* two stored results */
+        {3, 0, 0, 2, 2, 3, 3}, /* retire, reopen, sibling */
+    };
+    /* Each call starts with both slots retired; their storage is reused. */
+    assert(!groups[0].open && !groups[1].open);
+    retired_count = 0;
+    char *workers = NULL;
+    size_t bytes = 0;
+    retire_log = open_memstream(&workers, &bytes);
+    assert(retire_log);
     opens = full = pending = reads = stages = partial = 0;
     deny_open = mode == 1 ? 1 : mode == 2 ? 2 : 0;
     deny_growth = mode == 3;
-    uint64_t out = 157;
-    bool ok = mode == 5 ? vive_collection(a, b, &out)
-              : mode == 4 ? vive_empty(&out) : vive_exercise(a, b, &out);
-    assert(ok == (mode == 0 || mode == 4 || mode == 5));
-    assert(out == (mode == 5 ? b * 33 + a : mode == 0 ? b : mode == 4 ? 1 : 157));
-    assert(stages == (mode == 5 ? 1 : mode == 0 ? 2 : 0));
-    assert(reads == (mode == 5 ? 2 : mode == 0 ? 1 : 0));
-    unsigned joined = 0;
-    assert(partial == (mode == 0 ? 2 : mode == 3 || mode == 5 ? 1 : 0));
-    printf("%u %" PRIu64 " %" PRIu64 " %d %" PRIu64 " %u %u %u %u %u %u", mode, a, b,
-           ok, out, opens, full, pending, reads, stages, partial);
-    for (unsigned g = 0; g < 2; ++g) {
-        assert(!groups[g].open);
-        for (unsigned i = 0; i < groups[g].count; ++i) {
-            struct child *c = &groups[g].children[i];
-            assert(c->joined && c->tid > 0 && c->tid != getpid());
-            printf(" %u/%u/%d", g, i, c->tid);
-            ++joined;
-        }
+    uint64_t out = 157, answer;
+    bool ok;
+    switch (mode) {
+    case 6: ok = vive_reuse(a, b, &out); answer = a * 33 + b; break;
+    case 5: ok = vive_collection(a, b, &out); answer = b * 33 + a; break;
+    case 4: ok = vive_empty(&out); answer = 1; break;
+    default: ok = vive_exercise(a, b, &out); answer = mode == 0 ? b : 157;
     }
-    assert(joined == (mode == 0 ? 4 : mode == 5 ? 2 : mode == 3 ? 1 : 0));
-    putchar('\n');
+    assert(ok == (mode == 0 || mode >= 4));
+    assert(out == answer);
+    assert(opens == expected[mode].opens && full == expected[mode].full && pending == expected[mode].pending);
+    assert(stages == expected[mode].stages && reads == expected[mode].reads && partial == expected[mode].partial);
+    assert(fclose(retire_log) == 0);
+    printf("%u %" PRIu64 " %" PRIu64 " %d %" PRIu64 " %u %u %u %u %u %u%s\n", mode, a, b,
+           ok, out, opens, full, pending, reads, stages, partial, workers);
+    free(workers);
+    assert(!groups[0].open && !groups[1].open);
+    assert(retired_count == expected[mode].workers);
 }
 
 int main(void) {
@@ -180,4 +224,6 @@ int main(void) {
     for (unsigned mode = 1; mode <= 4; ++mode) run(mode, 41, 43);
     for (size_t i = 0; i < 4; ++i)
         for (size_t j = 0; j < 4; ++j) run(5, words[i], words[j]);
+    for (size_t i = 0; i < 4; ++i)
+        for (size_t j = 0; j < 4; ++j) run(6, words[i], words[j]);
 }
