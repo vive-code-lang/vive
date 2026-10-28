@@ -343,19 +343,28 @@ refused:
   return err
 end
 
-# Unlink the hit and thread its dense position into the free list.
+# A bucket or preceding slot points to this resident. Replace that link with
+# its successor, then put the vacant slot on the free list.
+private proc set_unlink_at<K> in cells:slots<K> meta:owner free:word pred:word slot:word link_cell:word key?:K ok = key err =
+  locals follow:word
+  owner.load follow meta link_cell else broken
+  owner.store meta pred follow else broken
+  owner.store meta link_cell free else broken
+  add free slot 1
+  slots.take cells slot key else broken
+  return ok
+broken:
+  fault
+end
+
 proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err set query
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word follow:word
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word
   unpack set cells meta mask top free
   value.hash hash query
   call set_find<K> cells meta mask query hash pred i else absent
   add at mask 1
   add at at i
-  owner.load follow meta at else broken
-  owner.store meta pred follow else broken
-  owner.store meta at free else broken
-  add free i 1
-  slots.take cells i stored else broken
+  call set_unlink_at<K> cells meta free pred i at stored else broken
   pack set cells meta mask top free
   return ok
 absent:
@@ -424,6 +433,91 @@ end
 proc set_cursor_close<K> in cursor:HashSetCursor<K> set?:HashSet<K> ok set err cursor
   locals next:word
   unpack cursor set next
+  return ok
+end
+
+# A predicate scan owns the set. Its probe lends the key from the actual slot.
+# Keeping advances the predecessor. Taking leaves it pointing at the successor.
+private record HashSetFilter<K> set:HashSet<K> bucket:word pred:word
+private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
+
+proc set_filter<K> in set:HashSet<K> scan?:HashSetFilter<K> ok scan err set
+  locals bucket:word pred:word
+  set bucket 0
+  set pred 0
+  pack scan set bucket pred
+  return ok
+end
+
+proc set_filter_next<K> in scan:HashSetFilter<K> probe?:HashSetProbe<K> ok probe err scan
+  locals set:HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word bucket:word pred:word dirs:word link:word slot:word link_cell:word
+  unpack scan set bucket pred
+  unpack set cells meta mask top free
+  add dirs mask 1
+seek:
+  lt bucket dirs else exhausted
+  owner.load link meta pred else broken
+  eq link 0 -> next found
+next:
+  add bucket bucket 1
+  set pred bucket
+  jump seek
+found:
+  sub slot link 1
+  add link_cell dirs slot
+  pack set cells meta mask top free
+  pack scan set bucket pred
+  pack probe scan slot link_cell
+  return ok
+exhausted:
+  pack set cells meta mask top free
+  pack scan set bucket pred
+  return err
+broken:
+  fault
+end
+
+proc set_filter_item<K> in probe:ref<HashSetProbe<K>> item?:ref<K>@probe ok = item err =
+  locals scan:ref<HashSetFilter<K>> set:ref<HashSet<K>> cells:ref<slots<K>> index:ref<word> at:word
+  ref.field scan probe scan
+  ref.field set scan set
+  ref.field cells set cells
+  ref.field index probe slot
+  ref.word at index
+  drop index
+  slots.borrow item cells at else broken
+  drop cells
+  drop set
+  drop scan
+  return ok
+broken:
+  fault
+end
+
+proc set_filter_keep<K> in probe:HashSetProbe<K> scan?:HashSetFilter<K> ok scan err scan
+  locals set:HashSet<K> bucket:word pred:word slot:word link_cell:word
+  unpack probe scan slot link_cell
+  unpack scan set bucket pred
+  pack scan set bucket link_cell
+  return ok
+end
+
+proc set_filter_take<K> in probe:HashSetProbe<K> scan?:HashSetFilter<K> item?:K ok scan item err probe
+  locals set:HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word bucket:word pred:word slot:word link_cell:word
+  unpack probe scan slot link_cell
+  unpack scan set bucket pred
+  unpack set cells meta mask top free
+  call set_unlink_at<K> cells meta free pred slot link_cell item else broken
+  pack set cells meta mask top free
+  pack scan set bucket pred
+  return ok
+broken:
+  fault
+end
+
+proc set_filter_close<K> in scan:HashSetFilter<K> set?:HashSet<K> ok set err set
+  locals bucket:word pred:word
+  unpack scan set bucket pred
   return ok
 end
 
