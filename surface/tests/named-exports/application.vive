@@ -1,0 +1,13 @@
+import storage
+import left.vive
+import right.vive
+
+proc pair in expected:word nullable:word actual:word wrapped:word empty:word event:word inner:word a?:word b?:word ok = a b err =
+  call left_entry expected nullable actual wrapped empty a else bad_first
+  call right_entry event inner b else bad_second
+  return ok
+bad_second:
+  drop a
+bad_first:
+  return err
+end
