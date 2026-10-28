@@ -1,0 +1,32 @@
+
+# Grow a populated table or shrink a table with holes. A refused replacement
+# leaves the original table available to the same real drain.
+private proc resize_before_drain in table:@TABLE@ mode:word code?:word ok = code err =
+  locals before:word after:word live:word needed:word valid:word bound:word
+  call drain_cap table before ?
+  call @LEN@ table live ?
+  eq mode 0 -> grow shrink
+grow:
+  set bound 40
+  add needed live bound
+  call @RESERVE@ table bound -> grew refused
+grew:
+  call drain_cap table after ?
+  select.lt valid after needed 0 1
+  jump accepted
+shrink:
+  call @FIT@ table -> shrank refused
+shrank:
+  call drain_cap table after ?
+  select.lt valid after live 0 1
+  select.lt valid before after 0 valid
+accepted:
+  add code valid valid
+  add code code 1
+  return ok
+refused:
+  call drain_cap table after ?
+  select.eq valid after before 1 0
+  add code valid valid
+  return ok
+end
