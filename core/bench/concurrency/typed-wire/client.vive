@@ -35,6 +35,7 @@ end
 private proc finish_cursor in cursor:DbCursor marker:word value?:word ok value err value
   locals sample:word
   set value marker
+  drop marker
 read:
   call next_cursor cursor sample else close
   xor value value sample
@@ -57,7 +58,10 @@ private proc cursor_message in start:word msg?:SessionMessage<Body,CursorPacket>
   return ok
 retained:
   unpack packet cursor marker
-  call finish_cursor cursor marker sum -> empty empty
+  call finish_cursor cursor marker sum -> settled settled
+settled:
+  drop sum
+  jump empty
 fallback:
   buffer.take data packet -> retained empty
 empty:

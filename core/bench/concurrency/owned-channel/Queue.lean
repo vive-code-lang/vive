@@ -108,3 +108,8 @@ theorem Session.aligned_history {initial final : Session phase payload} {actions
   | cons admitted _ ih => exact ih (Session.aligned_advance _ _ aligned admitted)
 
 end OwnedChannel
+
+#print axioms OwnedChannel.map_step
+#print axioms OwnedChannel.Session.aligned_advance
+#print axioms OwnedChannel.Session.receive_expected
+#print axioms OwnedChannel.Session.aligned_history
