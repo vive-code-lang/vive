@@ -93,7 +93,14 @@ def main():
             call=re.search(r'call rewrite (\w+) (\w+) (\w+) ->',text);assert call
             copied=call[1]
             original=re.findall(r'^\s*set '+copied+r' (\w+)\s*$',text[:call.start()],re.M)[-1]
-            mutations=[('bypass-copy',text.replace(call[0],f'call rewrite {original} {call[2]} {call[3]} ->',1),
+            # Move the whole argument plan, including its vacant-slot repair,
+            # onto the original. Replacing only the call correctly fails Core
+            # admission when later code reads the now-consumed original.
+            bypass=text.replace(call[0],f'call rewrite {original} {call[2]} {call[3]} ->',1)
+            before,after=bypass.split('  call rewrite ',1)
+            assert after.count(f'  set {copied} 0\n')==2
+            bypass=before+'  call rewrite '+after.replace(f'  set {copied} 0\n',f'  set {original} 0\n')
+            mutations=[('bypass-copy',bypass,
                         ([1,0],[1,1]),[[0,0,3],[1,0,3]]),
                        ('missing-payload-guards',re.sub(r'(?m)^\s*le \w+ 31 else \w+\n','',text),
                         ([1,2],),[[1,1,32]])]
