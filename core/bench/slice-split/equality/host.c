@@ -34,6 +34,17 @@ static bool original_slice(vv_slice *out, const void *data, size_t count, uint64
     return ok;
 }
 
+static bool original_window(vv_slice *out, const void *data, size_t count, uint64_t offset,
+                            uint64_t length, size_t stride) {
+    assert(opened && data == base && count == amount && stride == sizeof(vv_owner));
+    assert(attempts == n + 2);
+    bool ok = vv_slice_open(out, data, count, offset, length, stride);
+    assert(ok && out->len == length && out->data == (length ? base + offset : NULL));
+    for (size_t i = 0; i < length; ++i)
+        assert(((const vv_owner *)out->data)[i].data == payload[offset + i]);
+    return ok;
+}
+
 static void observe_equal(const vv_owner *x, const vv_owner *needle) {
     struct block b = live[index_of(x->data)], k = live[index_of(needle->data)];
     assert(b.client && k.client && k.attempt == n + 1 && needle->len == 2);
