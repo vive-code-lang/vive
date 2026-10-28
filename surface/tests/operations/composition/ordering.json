@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "status": "frozen return-order regression before repair; internal plans only",
+  "origin": "Independent positional receiver observes first*100+second=1020; swapping the two word formals produces 2010. Allocation expectations remain the original split oracle.",
+  "positive": {
+    "ok": [
+      {
+        "set": "first",
+        "value": 777
+      },
+      {
+        "exchange": "data",
+        "index": 0,
+        "word": "first",
+        "refusal": "continue"
+      },
+      {
+        "drop": "data"
+      },
+      {
+        "set": "first",
+        "value": 10
+      },
+      {
+        "set": "second",
+        "value": 20
+      },
+      {
+        "return": [
+          "first",
+          "second",
+          "late"
+        ]
+      }
+    ],
+    "err": [
+      {
+        "return": [
+          "both"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "declared-order",
+      "literal": 0,
+      "inputs": [
+        7,
+        1
+      ],
+      "return": [
+        "first",
+        "second",
+        "late"
+      ],
+      "words": [
+        1,
+        1020,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "reversed-words",
+      "literal": 0,
+      "inputs": [
+        7,
+        1
+      ],
+      "return": [
+        "second",
+        "first",
+        "late"
+      ],
+      "words": [
+        1,
+        1020,
+        1,
+        1,
+        8
+      ]
+    },
+    {
+      "id": "interleaved-duty",
+      "literal": 0,
+      "inputs": [
+        7,
+        1
+      ],
+      "return": [
+        "late",
+        "second",
+        "first"
+      ],
+      "words": [
+        1,
+        1020,
+        1,
+        1,
+        8
+      ]
+    }
+  ]
+}

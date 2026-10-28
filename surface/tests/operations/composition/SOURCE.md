@@ -117,3 +117,34 @@ This is a closed, syntax-independent experiment. It introduces no general row
 polymorphism, callback capture, owning Surface body or storable product. A body
 that needs a second resource must use a separately reviewed wider profile; the
 experiment must not infer permission to access that resource from its type.
+
+## Independent review and next source choice
+
+The optional read-only Claude Opus 5.5 max review recommends **derived explicit
+bodies**, with an unbodied ordinary exit forwarded by identity. The selective
+role implementation is now finitely qualified, but remains an internal control:
+on the current one-duty example it removes only one returned name while adding
+a selector. A short source form needs measured savings before adding that rule
+to the language. The paid authoring cohort remains stopped.
+
+The review's return-order counterexample reproduced: two raw-word locals change
+positional formal order when their final return list is reversed. `ordering.json`
+and its fixed positional receiver freeze the required 1020 observation before
+repair. Return lists specify live-role membership, so their permutation must not
+change the private signature. Preserve existing single-word fixtures with a
+deterministic order: incoming roles in provider order, body-local outputs in
+first-initialization order, then remaining provider outputs in provider order.
+This is an internal layout rule, not a stable public owning ABI.
+
+Also improve internal diagnostics with the branch/action location and explicit
+missing/extra names; reject malformed role names through the normal rejection
+channel. The reviewer could not inspect the source-forwarding guard, but it was
+checked locally: published forwarding already rejects values above 2^32−1 and
+booleans, and reserves `surface_export` before emission. Those are not new defects.
+
+Before admitting bodies, add independent positives for unchanged backing and an
+extra refusal word, plus negatives for cross-branch locals, arithmetic/comparison
+on raw words, domain guards with a live duty and storing the operation outcome.
+Track custody-valid intent drift (dropping an expected observation) and provider
+drift on identity-forwarded exits separately from type errors. Source maps and
+complete derived context must show where the resulting contract changed.
