@@ -85,7 +85,7 @@ theorem move_within (cells : Array (Option Value)) (i j : UInt64) (item : Value)
   · have ne : i.toNat ≠ j.toNat := by
       intro eq
       rw [eq, empty] at found
-      contradiction
+      simp at found
     have still : (cells.set! i.toNat none)[j.toNat]? = some none := by
       simpa [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne ne] using empty
     have h := removed _ _ _ found
