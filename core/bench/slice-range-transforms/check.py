@@ -28,6 +28,10 @@ def observe(unit,src,kind):
         symbol=run("lean","--run",worker,src,"ranges",name).strip();symbols[name]=symbol
         original=re.search(r"^static inline (?:bool|int) "+symbol+r"\([^\n]+\) \{\n.*?^\}",unit,re.M|re.S)[0]
         assert ") {\n" in original and "return true;" in original and "return false;" in original
+        signature=original.splitlines()[0]
+        scalar={arg: ('*' if pointer else '')+arg for pointer,arg in
+                re.findall(r'\buint64_t (\*restrict )?(a\d+)\b',signature)}
+        start=re.sub(r'\*(a\d+)\b',lambda m: scalar[m[1]],start)
         marked=original.replace(") {\n",") {\n"+start+"\n",1)
         for status in ("true","false"):
             marked=marked.replace("return "+status+";",f"close_range({arguments},{status}); return {status};")
