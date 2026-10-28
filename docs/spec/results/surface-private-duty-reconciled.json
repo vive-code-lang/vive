@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "format": "private-duty-baseline-replacements",
+  "base_record": "surface-private-duty.json",
+  "source_unchanged_from": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7",
+  "qualification_revision": "4a656d246bb76afabdf127400476cb05aeb13325",
+  "replacements": [
+    {
+      "path": [
+        "implementation_revision"
+      ],
+      "value": "4a656d246bb76afabdf127400476cb05aeb13325"
+    },
+    {
+      "path": [
+        "runs",
+        "generated",
+        "source_revision"
+      ],
+      "value": "4a656d246bb76afabdf127400476cb05aeb13325"
+    },
+    {
+      "path": [
+        "runs",
+        "generated",
+        "core_tools_built_from"
+      ],
+      "value": "4a656d246bb76afabdf127400476cb05aeb13325"
+    },
+    {
+      "path": [
+        "runs",
+        "independent_peer",
+        "source_revision"
+      ],
+      "value": "4a656d246bb76afabdf127400476cb05aeb13325"
+    },
+    {
+      "path": [
+        "runs",
+        "independent_peer",
+        "core_tools_built_from"
+      ],
+      "value": "4a656d246bb76afabdf127400476cb05aeb13325"
+    }
+  ],
+  "note": "Lossless representation of the separately executed receiver reports. Applying these replacements to the retained baseline reconstructs every command and observation; source/tool pins remain distinct. Surface compiler source is unchanged across these Git revisions."
+}

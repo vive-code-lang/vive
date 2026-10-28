@@ -1836,6 +1836,7 @@
     "private_unit_receiver": "surface/tests/operations/retire/control.py",
     "private_unit_peer_receiver": "surface/tests/operations/retire/peer.py",
     "private_unit_scope": "S-OWNER-007: one private source module, one explicit retained view and one dependent incoming duty; outputless terminal has singleton Result payloads, consumes duty on both ordinary exits; preconsumption traps/other calls reject; generated private procedure retains view and publishes no outputs on later trap; no host owning ABI, imported pending types, split owning result or async cleanup",
-    "private_unit_evidence": "docs/spec/results/surface-private-duty.json"
+    "private_unit_evidence": "docs/spec/results/surface-private-duty.json",
+    "private_unit_reconciliation": "docs/spec/results/surface-private-duty-reconciled.json"
   }
 }

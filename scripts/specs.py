@@ -221,9 +221,11 @@ def check():
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
     from surface.tests.collections.opaque import evidence as opaque_evidence
-    from surface.tests.operations.retire.evidence import validate as check_private_unit
+    from surface.tests.operations.retire.evidence import validate as check_private_unit, expand_reconciliation
     unit_path = manifest['surface_development_profile']['private_unit_evidence']
     check_private_unit(read_json(ROOT / unit_path))
+    unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']
+    expand_reconciliation(read_json(ROOT / unit_path), read_json(ROOT / unit_replay))
     for rule in manifest['contracts']:
         if rule['id'] in ('VC-004', 'VC-013'):
             assert rule['private_unit_evidence'] == unit_path

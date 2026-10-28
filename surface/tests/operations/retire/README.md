@@ -82,6 +82,13 @@ the independent peer receiver. The [retained qualification](../../../../docs/spe
 contains every command receipt and observation; `evidence.py` reconciles them
 with the literal expected outcomes. The original control retains its own pin.
 
+A separate [Core-carry replay](../../../../docs/spec/results/surface-private-duty-reconciled.json)
+repeats both receivers at source/tools `4a656d24`. Its command receipts and
+observations are identical to the frozen run; only the five provenance fields
+differ. `expand_reconciliation` reconstructs and validates the complete new
+record without duplicating those receipts. This is a separately executed run,
+not a replacement of the original evidence. Surface compiler source is unchanged.
+
 The [independent Core-team receiver](peer/README.md) keeps a different scalar-73
 observer, real allocation denial before minting and exact release assertions.
 Its explicit Result adapter counts as test glue; its evidence stays separate.

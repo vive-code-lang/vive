@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.operations.retire.evidence import validate
+from surface.tests.operations.retire.evidence import validate, expand_reconciliation
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -16,6 +16,23 @@ class OperationEvidence(unittest.TestCase):
 
     def test_frozen_observations_and_command_receipts(self):
         validate(self.record)
+
+    def test_reconciled_replay_preserves_receipts_and_requires_coherent_pins(self):
+        delta = json.loads((ROOT/'docs/spec/results/surface-private-duty-reconciled.json').read_text())
+        expanded = expand_reconciliation(self.record, delta)
+        self.assertEqual(expanded['implementation_revision'], delta['qualification_revision'])
+        for name in ('generated', 'independent_peer'):
+            self.assertEqual(expanded['runs'][name]['commands'], self.record['runs'][name]['commands'])
+        self.assertEqual(self.record['implementation_revision'], delta['source_unchanged_from'])
+        for mutation in ('missing', 'wrong-pin', 'wrong-base', 'observation', 'receipt'):
+            altered = deepcopy(delta); baseline = deepcopy(self.record)
+            if mutation == 'missing': altered['replacements'].pop()
+            elif mutation == 'wrong-pin': altered['replacements'][0]['value'] = '0'*40
+            elif mutation == 'wrong-base': altered['source_unchanged_from'] = '0'*40
+            elif mutation == 'observation': altered['replacements'][0]['path'] = ['status']
+            else: baseline['runs']['generated']['commands'][0]['exit_code'] = 1
+            with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
+                expand_reconciliation(baseline, altered)
 
     def test_missing_native_run_and_wrong_trap_sentinel_refuse(self):
         for mutation in ('missing', 'sentinel', 'fault'):

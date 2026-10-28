@@ -1,9 +1,36 @@
 """Reconcile retained private-unit observations with the frozen literal oracles."""
 import json
+from copy import deepcopy
 from pathlib import Path
 import re
 
 HERE = Path(__file__).resolve().parent
+
+
+def expand_reconciliation(baseline, record):
+    """Expand a separate replay whose receipts differ only in Git provenance."""
+    assert record['schema_version'] == 1
+    assert record['format'] == 'private-duty-baseline-replacements'
+    assert record['base_record'] == 'surface-private-duty.json'
+    assert record['source_unchanged_from'] == baseline['implementation_revision']
+    pin = record['qualification_revision']
+    assert re.fullmatch(r'[0-9a-f]{40}', pin)
+    assert pin != baseline['implementation_revision']
+    paths = {('implementation_revision',)} | {
+        ('runs', name, key) for name in ('generated', 'independent_peer')
+        for key in ('source_revision', 'core_tools_built_from')}
+    replacements = record['replacements']
+    assert len(replacements) == len(paths)
+    assert {tuple(row['path']) for row in replacements} == paths
+    expanded = deepcopy(baseline)
+    for row in replacements:
+        assert row['value'] == pin
+        target = expanded
+        for key in row['path'][:-1]:
+            target = target[key]
+        target[row['path'][-1]] = pin
+    validate(expanded)
+    return expanded
 
 
 def commands(run, key):
@@ -30,6 +57,8 @@ def validate(record):
     assert (run['reference_observations'], run['native_observations']) == (30, 120)
     corpus = json.loads((HERE/'cases.json').read_text())
     receipts = commands(run, 'label')
+    for compiler in ('clang', 'gcc'):
+        passed(receipts[compiler+'-version'])
     seen = set()
     for provider, outcomes in corpus['expected'].items():
         for variant, expected in {**outcomes, 'checked-values': outcomes['returned']}.items():
