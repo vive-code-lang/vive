@@ -4,6 +4,10 @@ The four constructors follow Rust 1.88 slice `split`, `rsplit`, `splitn`, and `r
 
 Only unbounded cursors support advancing from either end. A bound of zero yields no chunks. A bound of one yields the entire remainder without probing an element. Adjacent separators and separators at either end yield empty chunks in Rust traversal order.
 
+For a fixed equality separator, keep a shared reference to the key and call `slice_split_next_equal`. Each call advances the existing cursor and returns an original subslice. Unbounded cursors also support `slice_split_next_back_equal`. The separator may live outside the source. A bounded final part returns the whole remainder without comparing its elements.
+
+The [equality receiver](equality/check.py) compares the exact order of key comparisons and the source offsets of returned subslices against Rust. It covers independent owner keys, duplicate runs, empty slices, mixed directions, early stop and allocation refusal. Run it from `core` with `lake env python3 bench/slice-split/equality/check.py /tmp/vive-split-equality "$PWD"`.
+
 From `core`, run the following with the named tools built and Rust 1.88 selected.
 
 ```sh
