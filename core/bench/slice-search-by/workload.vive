@@ -1,0 +1,99 @@
+import ../../std/slice_search_by.vive
+
+# Each allocated resident stores its projected key and its original index.
+private proc compare in raw:word needle:word mode:word step:word order?:word ok = order err =
+  locals key:word target:word reversed:word
+  shr key raw 1
+  select.eq key mode 2 key raw
+  select.eq target mode 1 raw needle
+  sub reversed 18446744073709551615 needle
+  select.eq key mode 1 reversed key
+  select.eq order key target 1 2
+  select.lt order key target 0 order
+  eq mode 3 -> partition stateful
+partition:
+  select.eq order order 0 0 2
+  return ok
+stateful:
+  eq mode 5 -> alternate done
+alternate:
+  and key step 1
+  select.eq order key 0 2 0
+done:
+  return ok
+end
+
+# Report the result and the requested ordinal of the comparison trace. Asking
+# for every ordinal lets the receiver compare each original index and decision.
+proc search_trace in n:word needle:word mode:word wanted:word out?:word ok = out err =
+  locals cells:buffer<owner> data:slice<owner> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> box:owner i:word raw:word alt:word id:word order:word before:word step:word token:word packed:word bad:word pos:word found:word
+  buffer.init cells n else refused
+  set i 0
+fill:
+  lt i n else start
+  shr raw i 2
+  shl raw raw 1
+  sub alt 18446744073709551615 raw
+  select.eq raw mode 1 alt raw
+  owner.from box raw i else failed_cells
+  buffer.put cells box else unplaced
+  add i i 1
+  jump fill
+start:
+  slice.open data cells 0 n else failed_cells
+  call slice_binary_search_by<owner> data scan else failed_data
+  set step 0
+  set token 0
+probe:
+  call slice_search_probe<owner> data scan pending item -> read finish
+read:
+  ref.load raw item 0 else failed_item
+  ref.load id item 1 else failed_item
+  drop item
+  call compare raw needle mode step order else failed_pending
+  shl packed id 2
+  add packed packed order
+  add packed packed 1
+  select.eq token step wanted packed token
+  add step step 1
+  eq mode 4 -> retry choose
+retry:
+  set bad 3
+  call slice_search_answer<owner> data pending bad scan -> failed_scan choose
+choose:
+  eq mode 3 -> answer_partition answer_order
+answer_partition:
+  select.eq before order 0 1 0
+  drop order
+  call slice_partition_answer<owner> data pending before scan -> probe failed_pending
+answer_order:
+  call slice_search_answer<owner> data pending order scan -> advanced failed_pending
+advanced:
+  drop order
+  jump probe
+finish:
+  call slice_search_result<owner> data scan pos found else failed_scan
+  shl out pos 1
+  or out out found
+  shl out out 32
+  or out out token
+  drop data
+  drop cells
+  return ok
+failed_item:
+  drop item
+failed_pending:
+  drop pending
+  jump failed_data
+failed_scan:
+  drop scan
+failed_data:
+  drop data
+failed_cells:
+  drop cells
+refused:
+  return err
+unplaced:
+  drop box
+  jump failed_cells
+end
