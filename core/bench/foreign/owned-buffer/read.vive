@@ -1,0 +1,278 @@
+import storage
+
+private foreign trusted nounwind proc raw_start c vive_provider_publish in data:buffer<word> gen:word handle?:word ok gen handle err data gen
+private foreign trusted nounwind proc raw_cancel c vive_provider_cancel in handle:word ok = err =
+private foreign trusted nounwind proc raw_ack c vive_provider_ack in handle:word ok = err =
+private foreign trusted nounwind proc raw_target c vive_provider_target in handle:word data?:buffer<word> bytes?:word io_error?:word ok handle data bytes io_error err handle
+
+record Target
+record Ack
+record Submitted
+record Both
+record AfterAck
+record LateAck
+resource Permit gen:word
+resource Job permit:Permit handle:word
+private record Ready anchored slice<word> permit:Permit
+private record Pending<P> anchored slice<word> job:Job
+private record Settled anchored slice<word> permit:Permit
+private record Receipt<K> anchored slice<word> gen:word
+
+private proc issue in slot:slice<word> gen:word ready?:Ready@slot ok = ready err =
+  locals p:Permit n:word
+  set n gen
+  pack p n
+  pack ready p
+  return ok
+end
+
+private proc observe<K> in slot:slice<word> gen:word event?:Receipt<K>@slot ok = event err =
+  locals n:word
+  set n gen
+  pack event n
+  return ok
+end
+
+proc submit in slot:slice<word> ready:Ready@slot data:buffer<word> q?:Pending<Submitted>@slot ok slot q err slot ready data
+  locals p:Permit h:word n:word j:Job
+  buffer.len n data
+  lt 0 n else refused
+  unpack ready p
+  unpack p n
+  call raw_start data n h else restore
+  pack p n
+  pack j p h
+  pack q j
+  return ok
+restore:
+  pack p n
+  pack ready p
+refused:
+  return err
+end
+
+proc cancel in slot:slice<word> q:Pending<Submitted>@slot both?:Pending<Both>@slot ok slot both err slot q
+  locals j:Job p:Permit h:word
+  unpack q j
+  unpack j p h
+  call raw_cancel h else refused
+  pack j p h
+  pack both j
+  return ok
+refused:
+  pack j p h
+  pack q j
+  return err
+end
+
+private proc matches in p:Permit received:word ok = err =
+  locals gen:word
+  unpack p gen
+  eq received gen else stale
+  pack p gen
+  return ok
+stale:
+  pack p gen
+  return err
+end
+
+private proc receive_ack<P> in slot:slice<word> state:Pending<P>@slot ack:Receipt<Ack>@slot job?:Job ok slot job err slot state
+  locals j:Job p:Permit h:word recv:word
+  unpack ack recv
+  unpack state j
+  unpack j p h
+  call matches p recv else wrong
+  call raw_ack h else wrong
+  pack job p h
+  return ok
+wrong:
+  pack j p h
+  pack state j
+  return err
+end
+
+private proc receive_target<P> in slot:slice<word> state:Pending<P>@slot target:Receipt<Target>@slot job?:Job data?:buffer<word> bytes?:word io_error?:word ok slot job data bytes io_error err slot state
+  locals j:Job p:Permit h:word recv:word
+  unpack target recv
+  unpack state j
+  unpack j p h
+  call matches p recv else wrong
+  call raw_target h data bytes io_error else wrong
+  pack job p h
+  return ok
+wrong:
+  pack j p h
+  pack state j
+  return err
+end
+
+proc ack_first in slot:slice<word> both:Pending<Both>@slot ack:Receipt<Ack>@slot after?:Pending<AfterAck>@slot ok slot after err slot both
+  locals j:Job
+  call receive_ack<Both> slot both ack j else wrong
+  pack after j
+  return ok
+wrong:
+  return err
+end
+
+proc target_first in slot:slice<word> both:Pending<Both>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word late?:Pending<LateAck>@slot ok slot data bytes io_error late err slot both
+  locals j:Job
+  call receive_target<Both> slot both ev j data bytes io_error else wrong
+  pack late j
+  return ok
+wrong:
+  return err
+end
+
+proc late_ack in slot:slice<word> late:Pending<LateAck>@slot ack:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
+  locals j:Job p:Permit h:word
+  call receive_ack<LateAck> slot late ack j else wrong
+  unpack j p h
+  pack done p
+  return ok
+wrong:
+  return err
+end
+
+proc target_alone in slot:slice<word> q:Pending<Submitted>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot q
+  locals j:Job p:Permit h:word
+  call receive_target<Submitted> slot q ev j data bytes io_error else wrong
+  unpack j p h
+  pack done p
+  return ok
+wrong:
+  return err
+end
+
+proc target_after_ack in slot:slice<word> after:Pending<AfterAck>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot after
+  locals j:Job p:Permit h:word
+  call receive_target<AfterAck> slot after ev j data bytes io_error else wrong
+  unpack j p h
+  pack done p
+  return ok
+wrong:
+  return err
+end
+
+proc recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
+  locals p:Permit gen:word
+  unpack done p
+  unpack p gen
+  lt gen 18446744073709551615 else retired
+  add gen gen 1
+  pack p gen
+  pack next p
+  return ok
+retired:
+  return err
+end
+
+private proc close_ready in slot:slice<word> ready:Ready@slot generation?:word ok slot generation err slot
+  locals p:Permit
+  unpack ready p
+  unpack p generation
+  return ok
+end
+
+# The observer releases its interest. The operation survives to accept a later target.
+proc stop_observing in slot:slice<word> after:Pending<AfterAck>@slot ok = err =
+  return ok
+end
+
+# Mode 0 forces an ordinary provider refusal. Other modes exercise the two receipt
+# orders, stale events, lifetime of a late ID, exhaustion and stopped observation.
+proc probe in mode:word gen:word initial:word value?:word bytes?:word io_error?:word noted?:word advanced?:word following?:word ok = value bytes io_error noted advanced following err =
+  locals home:buffer<word> slot:slice<word> data:buffer<word> ready:Ready@slot q:Pending<Submitted>@slot both:Pending<Both>@slot after:Pending<AfterAck>@slot late:Pending<LateAck>@slot done:Settled@slot ev:Receipt<Target>@slot ack:Receipt<Ack>@slot tmp:word stale:word mark:word moved:word nextgen:word seen:word
+  buffer.init home 0 ?
+  slice.open slot home 0 0 else no_slot
+  buffer.init data 1 else no_data
+  set tmp initial
+  buffer.put data tmp else no_item
+issuer:
+  call issue slot gen ready else issuer
+  set mark 0
+  set moved 0
+  set nextgen 0
+  call submit slot ready data q -> started unsubmitted
+unsubmitted:
+  set bytes 0
+  set io_error 0
+  call close_ready slot ready seen -> observed answer
+started:
+  eq mode 4 else choose
+  xor stale gen 1
+stale_target:
+  call observe<Target> slot stale ev else stale_target
+  call target_alone slot q ev data bytes io_error done -> completed old_target
+old_target:
+  add mark mark 1
+  jump ordinary
+choose:
+  eq mode 1 -> ordinary cancel_it
+ordinary:
+  call observe<Target> slot gen ev else ordinary
+  call target_alone slot q ev data bytes io_error done -> completed ordinary
+cancel_it:
+  call cancel slot q both else cancel_it
+  eq mode 2 -> first_ack test_stop
+test_stop:
+  eq mode 7 -> first_ack first_target
+first_ack:
+  call observe<Ack> slot gen ack else first_ack
+  call ack_first slot both ack after else first_ack
+  eq mode 7 else wait_target
+  call stop_observing slot after -> stopped stopped
+stopped:
+  add mark mark 1
+wait_target:
+  call observe<Target> slot gen ev else wait_target
+  call target_after_ack slot after ev data bytes io_error done -> completed wait_target
+first_target:
+  call observe<Target> slot gen ev else first_target
+  call target_first slot both ev data bytes io_error late else first_target
+  eq mode 3 else check_stale_ack
+  set tmp 77
+  buffer.exchange data 0 tmp else wait_ack
+  add mark mark 1
+  jump wait_ack
+check_stale_ack:
+  eq mode 5 else wait_ack
+  xor stale gen 1
+old_ack:
+  call observe<Ack> slot stale ack else old_ack
+  call late_ack slot late ack done -> completed refused_ack
+refused_ack:
+  add mark mark 1
+wait_ack:
+  call observe<Ack> slot gen ack else wait_ack
+  call late_ack slot late ack done -> completed wait_ack
+completed:
+  call recycle slot done ready -> reusable answer
+reusable:
+  set moved 1
+  call close_ready slot ready seen -> observed answer
+observed:
+  set nextgen seen
+answer:
+  buffer.take data value else empty_result
+  drop data
+  drop slot
+  drop home
+  set noted mark
+  set advanced moved
+  set following nextgen
+  return ok
+empty_result:
+  drop bytes
+  drop io_error
+  jump bad_data
+no_item:
+  drop tmp
+bad_data:
+  drop data
+no_data:
+  drop slot
+no_slot:
+  drop home
+  return err
+end
