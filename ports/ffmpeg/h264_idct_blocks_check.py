@@ -42,13 +42,16 @@ def trace(tmp, build, cc):
 
 
 def guards(tmp, stock, build, cc, sanitize):
-    exe = tmp / "guard"
     flags = ("-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all") if sanitize else ("-O2",)
-    run(cc, "-std=c11", *flags, "-I", stock, "-I", stock.parent / "src-stock", "-I", UP,
-        "-I", REPO / "core/runtime", UP / "h264_idct_blocks_guard.c",
-        *[build.parent / "link" / (name + ".c") for name in (*NAMES, *BLOCK_NAMES)],
-        stock / "libavcodec/h264idct.o", stock / "libavutil/libavutil.a", "-o", exe)
-    return run(exe, capture_output=True, text=True).stdout.strip()
+    reports = []
+    for source in ("h264_idct_blocks_guard.c", "h264_idct_word_guard.c"):
+        exe = tmp / Path(source).stem
+        run(cc, "-std=c11", *flags, "-I", stock, "-I", stock.parent / "src-stock", "-I", UP,
+            "-I", REPO / "core/runtime", UP / source,
+            *[build.parent / "link" / (name + ".c") for name in (*NAMES, *BLOCK_NAMES)],
+            stock / "libavcodec/libavcodec.a", stock / "libavutil/libavutil.a", "-lm", "-pthread", "-o", exe)
+        reports.append(run(exe, capture_output=True, text=True).stdout.strip())
+    return "\n".join(reports)
 
 
 def generated(encoder, tmp, pixfmt, profile, interlaced=False, lossless=False):
