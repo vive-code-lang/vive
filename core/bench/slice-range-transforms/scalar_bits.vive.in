@@ -1,0 +1,63 @@
+import @LIB@
+
+# Inspect one logical element after copying. At index n, report the copy edge.
+proc bits in n:word first:word stop:word dst:word index:word a:word b:word c:word d:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ i:word k:word raw:word status:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else copy
+  and k i 3
+  eq k 0 -> use_a check_b
+check_b:
+  eq k 1 -> use_b check_c
+check_c:
+  eq k 2 -> use_c use_d
+use_a:
+  set raw a
+  jump append
+use_b:
+  set raw b
+  jump append
+use_c:
+  set raw c
+  jump append
+use_d:
+  set raw d
+append:
+  fp.from_bits item raw@DENY@
+  buffer.put vec item else held
+  add i i 1
+  jump fill
+copy:
+  call vector_copy_within_@T@ vec first stop dst -> accepted invalid
+accepted:
+  set status 1
+  jump inspect
+invalid:
+  set status 0
+inspect:
+  eq i index -> edge next
+next:
+  buffer.take vec item else failed
+  sub i i 1
+  eq i index -> found skip
+skip:
+  drop item
+  jump next
+found:
+  fp.bits result item
+  drop item
+  drop vec
+  return ok
+edge:
+  set result status
+  drop vec
+  return ok
+held:
+  drop item
+failed:
+  drop vec
+refused:
+  return err
+end
