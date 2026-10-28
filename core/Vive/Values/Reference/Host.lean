@@ -56,23 +56,31 @@ def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
   | .returned ok slots => return ⟨ok, slots, mem.hostReleased, mem.attempts, mem.held⟩
   | .fault message => throw message
 
-/-- Run a public entry on host values and return the external byte regions in input
-    order (omitting scalar words and word spans). A region outlives all callee frames, so preceding
-    writes remain visible even if a later operation refuses or faults. -/
-def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
-    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+/-- A specialized public Reference entry, reusable across independent host calls. -/
+structure HostEntry where
+  private mk ::
+  private program : Checked
+  private proc : CheckedProc
+  private outputs : List (Slot × Nat)
+  private inputCount : Nat
+
+def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   let p ← lowerKeys p name
   if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
-  let d := proc.decl
-  let outputs ← d.hostEntryResults
-  let inputsDecl := d.args.filter (·.live)
-  unless inputsDecl.length == inputs.length do throw s!"value entry expects {inputsDecl.length} input(s)"
+  let outputs ← proc.decl.hostEntryResults
+  return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
+
+/-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
+    outlives all callee frames, so preceding writes remain visible on refusal or fault. -/
+def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+  unless entry.inputCount == inputs.length do throw s!"value entry expects {entry.inputCount} input(s)"
   let mut args := #[]
   let mut regions := #[]
   let mut remaining := inputs
-  for slot in d.args do
+  for slot in entry.proc.decl.args do
     if slot.live then
       let input :: rest := remaining | throw "missing host input"
       remaining := rest
@@ -84,14 +92,19 @@ def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
         regions := regions.push data
       | _, _ => throw s!"'{slot.name}': expected {slot.ty.spelling} host input"
     else args := args.push none
-  let (stop, mem) ← exec p policy fuel (frame proc args) [] { regions }
+  let (stop, mem) ← exec entry.program policy fuel (frame entry.proc args) [] { regions }
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
-      let words ← outputs.mapM fun (s,i) => do return (s.name, ← readArg slots (.reg i))
+      let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readArg slots (.reg i))
       pure (true, words, none)
     | .returned false _ => pure (false, [], none)
     | .fault message => pure (false, [], some message)
   return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, mem.regions)
+
+/-- Run a public entry on host values. Returned regions follow byte-input order. -/
+def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
+  (← prepareHostEntry p name).runObserved inputs fuel policy
 
 /-- Scalar entries retain the original word-only interface. -/
 def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)
