@@ -30,7 +30,7 @@ for i,((c,d),line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
 (out/"reference.json").write_text(json.dumps(refs)+"\n")
 lib=os.path.relpath(core/"std/slice_range_transfer.vive",out)
 negative={
-    "same-owner":("actual","""proc bad in v:Vector<owner> a:word b:word c:word d:word ok = err =
+    "same-owner":("duplicate slot in call","""proc bad in v:Vector<owner> a:word b:word c:word d:word ok = err =
   call vector_swap_with_slice<owner> v a b v c d ?
   return ok
 end"""),
