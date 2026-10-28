@@ -1,0 +1,96 @@
+--- a/configure
++++ b/configure
+@@ -287,6 +287,7 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
++  --enable-libvive-testsrc-colors  use checked allrgb source and allyuv pixel rows [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+   --enable-libtorch        enable Torch as one DNN backend [no]
+@@ -2093,6 +2094,7 @@
+     libtensorflow
+     libtesseract
+     libtheora
++    libvive_testsrc_colors
+     libtls
+     libtorch
+     libtwolame
+@@ -7379,6 +7381,8 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
++enabled libvive_testsrc_colors && { require libvive_testsrc_colors vive_testsrc.h vive_allrgb_row -lvive_testsrc_colors;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_testsrc_colors_extralibs"; }
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+ enabled libtorch          && check_cxxflags -std=c++17 && require_cxx libtorch torch/torch.h "torch::Tensor" -ltorch -lc10 -ltorch_cpu -lstdc++ -lpthread
+--- a/libavfilter/vsrc_testsrc.c
++++ b/libavfilter/vsrc_testsrc.c
+@@ -49,6 +49,10 @@
+ #include "filters.h"
+ #include "formats.h"
+ #include "video.h"
++
++#if CONFIG_LIBVIVE_TESTSRC_COLORS
++#include "vive_testsrc.h"
++#endif
+ 
+ typedef struct TestSourceContext {
+     const AVClass *class;
+@@ -1758,6 +1762,12 @@
+     int x, y, j;
+ 
+     for (y = 0; y < 4096; y++) {
++#if CONFIG_LIBVIVE_TESTSRC_COLORS
++        if (vive_allyuv_row(frame->data[0] + y * ys, 4096,
++                            frame->data[1] + y * vs, 4096,
++                            frame->data[2] + y * us, 4096, y))
++            continue;
++#endif
+         for (x = 0; x < 2048; x++) {
+             frame->data[0][y * ys + x] = ((x / 8) % 256);
+             frame->data[0][y * ys + 4095 - x] = ((x / 8) % 256);
+@@ -1801,6 +1811,13 @@
+ 
+ #if CONFIG_ALLRGB_FILTER
+ 
++#if CONFIG_LIBVIVE_TESTSRC_COLORS
++static void allrgb_fill_picture(AVFilterContext *ctx, AVFrame *frame)
++{
++    av_assert0(vive_allrgb_paint((uintptr_t)frame));
++}
++#include "allrgb_adapter.h"
++#else
+ static void allrgb_fill_picture(AVFilterContext *ctx, AVFrame *frame)
+ {
+     unsigned x, y;
+@@ -1837,6 +1854,8 @@
+     return config_props(outlink);
+ }
+ 
++#endif
++
+ static const AVFilterPad avfilter_vsrc_allrgb_outputs[] = {
+     {
+         .name          = "default",
+@@ -1851,10 +1870,19 @@
+     .p.priv_class  = &allyuv_allrgb_class,
+     .priv_size     = sizeof(TestSourceContext),
+     .init          = allrgb_init,
++#if CONFIG_LIBVIVE_TESTSRC_COLORS
++    .uninit        = allrgb_uninit,
++    .activate      = allrgb_activate,
++#else
+     .uninit        = uninit,
+     .activate      = activate,
++#endif
+     FILTER_OUTPUTS(avfilter_vsrc_allrgb_outputs),
++#if CONFIG_LIBVIVE_TESTSRC_COLORS
++    FILTER_SINGLE_PIXFMT(VIVE_ALLRGB_PIXEL_FORMAT),
++#else
+     FILTER_SINGLE_PIXFMT(AV_PIX_FMT_RGB24),
++#endif
+ };
+ 
+ #endif /* CONFIG_ALLRGB_FILTER */
