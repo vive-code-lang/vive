@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.51 - contract revision 50
+
+Core storage adds a synchronous `split.call` over the initialized elements of one owned buffer. Two distinct `mutslice<T>` children can be forwarded to checked procedures. Either exit restores the caller's owner and ordinary operand dispositions. Previously committed exchanges survive a later refusal. The copied-word rule also applies through these calls. The paired Surface reference records the Core target and its current authoring boundary. [VC-005](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Executable partial refusal](../../core/spec/examples/storage-lexical-split.vive)
+
 ## 0.1-draft.50 - contract revision 49
 
 Surface S-OWNER-007 admits one private incoming view and its dependent take duty,
