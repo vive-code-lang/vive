@@ -58,6 +58,26 @@ private def elementsTR (xs : Spine α p) := (reverseOnto [] xs).reverse
 
 def toList (u : Unread α) := elements u.spine
 
+private def appendElements (acc : Array α) : Spine α p → Array α
+  | .nil => acc
+  | .cons x xs => appendElements (acc.push x) xs
+
+@[simp] def appendToArray (u : Unread α) (acc : Array α) := (acc.toList ++ u.toList).toArray
+
+private def appendToArrayImpl (u : Unread α) (acc : Array α) := appendElements acc u.spine
+
+@[csimp] private theorem appendToArray_eq_impl : @appendToArray = @appendToArrayImpl := by
+  funext α u acc
+  apply Array.toList_inj.mp
+  obtain ⟨_,xs,n,valid⟩ := u
+  change (acc.toList ++ elements xs).toArray.toList = (appendElements acc xs).toList
+  clear valid n
+  induction xs generalizing acc with
+  | nil => simp [appendElements, elements]
+  | cons x xs ih => simpa [appendElements, elements, List.append_assoc] using ih (acc.push x)
+
+def toArray (u : Unread α) := u.appendToArray (Array.emptyWithCapacity u.size)
+
 private theorem size_elements (xs : Spine α p) (h : p n) : n = (elements xs).length := by
   induction xs generalizing n with
   | nil => exact h
