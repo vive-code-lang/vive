@@ -1,4 +1,4 @@
-import Vive.Values.CopyBytes
+import Vive.Values.Reference.Operations
 
 namespace Vive.Values.ByteMoveMemory
 
@@ -115,9 +115,12 @@ theorem backward_guard (s d n len : UInt64) (order : s ≤ d) (limit : d ≤ len
 
 open Reference
 
+private theorem octet_bytes : ByteLayout.u8.bytes = 1 := rfl
+private theorem octet_shift (i : Nat) : ByteLayout.u8.shiftAt i = 8 * i := rfl
+
 theorem read_octet (v : ByteView) (m : Memory) (i : Nat) :
     v.wordAt m i .u8 = (m.regions[v.region]![v.start+i]!).toUInt64 := by
-  simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bytes,ByteLayout.bigEndian,
+  simp [ByteView.wordAt,octet_bytes,octet_shift,
     Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
 
 theorem load_octet (v : ByteView) (get : readByteView slots view = .ok v)
@@ -125,7 +128,7 @@ theorem load_octet (v : ByteView) (get : readByteView slots view = .ok v)
     runOp policy slots m (.byteLoad reg view src .u8) =
       .ok ⟨true,slots.set! reg (.some (.word (m.regions[v.region]![v.start+s.toNat]!).toUInt64)),m⟩ := by
   have room : ¬ (v.length < s.toNat+1) := by omega
-  simp [runOp,get,index,ByteLayout.bytes,room,bind,Except.bind,pure,Except.pure,read_octet]
+  simp [runOp,get,index,octet_bytes,room,bind,Except.bind,pure,Except.pure,read_octet]
 
 private theorem read_set (data : ByteArray) (d i : Nat) (value : UInt8) (hi : i < data.size) :
     (data.set! d value)[i]! = if i = d then value else data[i]! := by
@@ -162,10 +165,12 @@ theorem store_octet (v : ByteView) (get : readByteView slots view = .ok v)
     runOp policy slots m (.byteStore view dst arg .u8) =
       .ok ⟨true,slots,{m with regions := m.regions.set! v.region changed}⟩ := by
   have room : ¬ (v.length < d.toNat+1) := by omega
-  have bound := UInt64.not_lt.mpr (CopyBytes.value_fits v m s .u8)
-  simp only [runOp,get,index,value,ByteLayout.bytes,bind,Except.bind,decide_eq_false room,
+  have bound : ¬ v.wordAt m s .u8 > ByteLayout.u8.maxValue := by
+    rw [read_octet, UInt64.not_lt, UInt64.le_iff_toNat_le]
+    exact Nat.le_of_lt_succ (UInt8.toNat_lt _)
+  simp only [runOp,get,index,value,octet_bytes,bind,Except.bind,decide_eq_false room,
     decide_eq_false bound,Bool.false_or,Bool.false_eq_true,if_false,Std.Range.forIn_eq_forIn_range']
-  simp [ByteLayout.shiftAt,ByteLayout.bytes,ByteLayout.bigEndian,List.range',pure,Except.pure,
+  simp [octet_shift,octet_bytes,List.range',pure,Except.pure,
     bind,Except.bind,read_octet]
 
 end Vive.Values.ByteMoveMemory
