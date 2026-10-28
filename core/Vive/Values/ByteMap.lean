@@ -36,21 +36,34 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
   let capacity := if spec.inPlace then [] else [
     s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
     "le count capacity else refused"]
-  -- A callee may update its word slot. Give each element its own copy.
-  let invoke := if spec.capturesWord then
-    ["set arg context", s!"call {spec.mapper} sample arg else refused"]
-  else [s!"call {spec.mapper} sample else refused"]
-  -- Keep the destination cursor increasing. The source index changes by whole elements.
-  let (more, index) := if spec.reverseInput then
-    ("eq count 0 -> done element", ["sub count count 1", s!"mul read count {spec.input.bytes}"])
-  else ("lt read length -> element done", [])
+  let invoke := match spec.capture with
+    -- A callee may update its word slot. Give each element its own copy.
+    | some .word => ["set arg context", s!"call {spec.mapper} sample arg else refused"]
+    | some .bytes => [s!"call {spec.mapper} sample context else refused"]
+    | none => [s!"call {spec.mapper} sample else refused"]
+  -- Existing maps retain their scalar reference steps. In-place borrowed maps
+  -- share a cursor, so the remaining-byte test proves both accesses fit.
+  let borrowed := spec.capture == some .bytes
+  let sharedCursor := borrowed && spec.inPlace
+  let written := if sharedCursor then "read" else "written"
+  let (loop, index) := if sharedCursor then
+    (["sub left length read", s!"lt left {spec.input.bytes} -> done element"], [])
+  else if spec.reverseInput then
+    (["eq count 0 -> done element"], ["sub count count 1", s!"mul read count {spec.input.bytes}"])
+  else (["lt read length -> element done"], [])
+  let (load, store) := if borrowed then
+    let advance := if sharedCursor then [] else [s!"add read read {spec.input.bytes}"]
+    ([s!"bytes.read sample {src} read {spec.input.spelling} else refused"] ++ advance,
+     [s!"bytes.write {dst} {written} {spec.output.spelling} sample else refused",
+      s!"add {written} {written} {spec.output.bytes}"])
+  else (loadElement spec.input src, storeElement spec.output dst)
   let blocks := [
     ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
       "eq residue 0 else refused"] ++
-      capacity ++ ["set read 0", "set written 0"]),
-    ("loop", [more]),
-    ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
-    ("done", ["set out written", "return ok"]),
+      capacity ++ ["set read 0", if sharedCursor then "le read length else refused" else "set written 0"]),
+    ("loop", loop),
+    ("element", index ++ load ++ invoke ++ store ++ ["jump loop"]),
+    ("done", [s!"set out {written}", "return ok"]),
     ("refused", ["return err"])]
   let mut labels := []
   let mut body := #[]
@@ -58,10 +71,11 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
     if !label.isEmpty then labels := (label, body.size) :: labels
     for line in lines do
       body := body.push { location, words := line.splitOn " " }
-  let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
+  let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
   let names := inputs.map (·.name)
-  let locals := ["length", "count", "residue", "read", "written", "sample", "byte"] ++
-    (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capturesWord then ["arg"] else [])
+  let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
+    (if borrowed then [] else ["byte"]) ++
+    (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
   return {
     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
     args := inputs ++ [slot "out" .word false],
@@ -74,10 +88,14 @@ def MapSpec.checkMapper (spec : MapSpec) (p : Program) : Result Unit := do
   if spec.reverseInput && spec.inPlace then
     throw "reverse map requires a separate, disjoint destination"
   let some d := p.procs.find? (·.name == spec.mapper) | throw s!"unknown map procedure '{spec.mapper}'"
-  let shape := if spec.capturesWord then "the element word and one captured word" else "one in-place word"
-  unless d.args.length == (if spec.capturesWord then 2 else 1) do
+  let shape := match spec.capture with
+    | none => "one in-place word"
+    | some .word => "the element word and one captured word"
+    | some .bytes => "the element word and one read-only byte view"
+  let types := Ty.word :: spec.capture.toList.map MapCapture.ty
+  unless d.args.length == types.length do
     throw s!"map procedure '{d.name}' must accept {shape}"
-  unless d.params.isEmpty && d.args.all (fun x => x.ty == .word && x.live &&
+  unless d.params.isEmpty && d.args.map (·.ty) == types && d.args.all (fun x => x.live &&
       d.yes.contains x.name && d.no.contains x.name) do
     throw s!"map procedure '{d.name}' must retain {shape} on both exits"
 

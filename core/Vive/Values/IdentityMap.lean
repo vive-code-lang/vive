@@ -59,10 +59,11 @@ private def actionFor (spec : MapSpec) : Option Action :=
   match spec.input, spec.output with
   | .u8, .u8 => some .copyByte
   | .u16le, .u16be | .u16be, .u16le =>
-    if spec.inPlace || spec.capturesWord then none else some .swapPair
+    if spec.inPlace || spec.capture.isSome then none else some .swapPair
   | _, _ => none
 
 def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
+  guard (spec.capture != some .bytes)
   let .step (.cmp .lt (.reg read) (.reg length)) body finish ← p.code[head]? | none
   let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
   let .ret true ← p.code[ret]? | none
@@ -74,7 +75,7 @@ def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := d
   let dst := if spec.inPlace then 0 else 1
   let context := dst+1
   let mut locals := [read,written,length,sample,byte]
-  let invoke ← if spec.capturesWord then do
+  let invoke ← if spec.capture == some .word then do
     let .capture arg ctx ← formAt p (body+before.length) | none
     guard (ctx == context)
     locals := arg :: locals

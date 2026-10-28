@@ -240,12 +240,20 @@ def ByteLayout.maxValue (layout : ByteLayout) : UInt64 :=
 def ByteLayout.bigEndian : ByteLayout → Bool
   | .u16be | .u24be | .u32be | .u48be | .u64be => true | _ => false
 
+inductive MapCapture where
+  | word | bytes
+  deriving BEq, Repr, Inhabited
+
+def MapCapture.ty : MapCapture → Ty
+  | .word => .word
+  | .bytes => .bytes
+
 structure MapSpec where
   input : ByteLayout
   /-- Without a separate output view, update each input element in place. -/
   separateOutput : Option ByteLayout
   mapper : String
-  capturesWord : Bool := false
+  capture : Option MapCapture := none
   reverseInput : Bool := false
   deriving Repr, Inhabited
 
