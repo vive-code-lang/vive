@@ -530,3 +530,43 @@ proc deque_iter_next_back<T> in deq:ref<Deque<T>> iter:DequeIter<T>@deq item?:re
   call deque_iter_step<T> deq iter reverse item ?
   return ok
 end
+
+# Drop the suffix in logical order without moving the retained prefix.
+proc deque_truncate<T> in deq:Deque<T> length:word ok = err =
+  locals cells:slots<T> head:word len:word mask:word pos:word left:word item:T
+  unpack deq cells head
+  slots.len len cells
+  lt length len else done
+  slots.capacity mask cells
+  sub mask mask 1
+  add pos head length
+  and pos pos mask
+  sub left len length
+remove:
+  slots.take cells pos item else absent
+  drop item
+  sub left left 1
+  eq left 0 -> done advance
+advance:
+  add pos pos 1
+  and pos pos mask
+  jump remove
+done:
+  pack deq cells head
+  return ok
+absent:
+  pack deq cells head
+  return err
+end
+
+proc deque_clear<T> in deq:Deque<T> ok = err =
+  locals zero:word cells:slots<T> head:word
+  set zero 0
+  call deque_truncate<T> deq zero else refused
+  unpack deq cells head
+  set head 0
+  pack deq cells head
+  return ok
+refused:
+  return err
+end
