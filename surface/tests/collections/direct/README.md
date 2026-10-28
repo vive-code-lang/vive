@@ -72,3 +72,19 @@ python3 surface/tests/collections/direct/replay.py \
 python3 surface/tests/collections/direct/evidence.py \
   --check docs/spec/results/surface-collection-instances.json
 ```
+
+## Source accounting
+
+The [frozen counter](ACCOUNTING.md) ran after both handwritten Core controls
+requalified at `da457d38`. Surface now needs **451 authored tokens**, including
+its explicit bindings, versus **377/376** for the strongest Core control under
+cl100k_base/o200k_base. Complete source closures are 2,121/2,123 versus
+2,047/2,048. [Per-file counts and exact inputs](../../../../docs/spec/results/surface-collection-instance-counts.json)
+retain both alternative Core controls and the explicit provider selection.
+
+This removes 251 tokens from the earlier 702-token Surface-plus-adapter client,
+but Surface still uses about 20% more authored tokens than direct Core here.
+Neither minimum gate passes. Next investigate repeated outcome routing and
+client contract overhead while retaining every value, failure and cleanup duty.
+The first counter attempt stopped on a local `inspect.py` shadowing Python's
+standard module; import isolation fixed the tool before any count was recorded.

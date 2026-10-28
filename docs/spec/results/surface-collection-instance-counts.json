@@ -1,0 +1,140 @@
+{
+  "status": "counted-after-qualification",
+  "git_base": "af484665ae0c4bc65e26954e95db91dd448f4752",
+  "qualified_sources": {
+    "surface": "da457d385908ce08b4ebfb28fe5a190e246f3007",
+    "core_direct": "da457d385908ce08b4ebfb28fe5a190e246f3007",
+    "core_adapter": "da457d385908ce08b4ebfb28fe5a190e246f3007"
+  },
+  "tokenizer_version": "0.12.0",
+  "inputs": [
+    "core/std/compaction.vive",
+    "core/std/owned_vector.vive",
+    "docs/spec/results/surface-collection-core-current.json",
+    "docs/spec/results/surface-collection-instances-current.json",
+    "surface/tests/collections/direct/ACCOUNTING.md",
+    "surface/tests/collections/direct/candidate.surface.vive",
+    "surface/tests/collections/direct/count.py",
+    "surface/tests/collections/direct/evidence.py",
+    "surface/tests/collections/vector/cases.json",
+    "surface/tests/collections/vector/core-adapter.vive",
+    "surface/tests/collections/vector/core-direct.vive",
+    "surface/tests/collections/vector/count.py",
+    "surface/tests/collections/vector/evidence.py",
+    "surface/tests/collections/vector/library.vive"
+  ],
+  "authored_paths": {
+    "surface": [
+      "surface/tests/collections/direct/candidate.surface.vive"
+    ],
+    "core_direct": [
+      "surface/tests/collections/vector/core-direct.vive"
+    ],
+    "core_adapter": [
+      "surface/tests/collections/vector/core-adapter.vive",
+      "surface/tests/collections/vector/library.vive"
+    ]
+  },
+  "complete_paths": {
+    "surface": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/direct/candidate.surface.vive"
+    ],
+    "core_direct": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/vector/core-direct.vive"
+    ],
+    "core_adapter": [
+      "core/std/compaction.vive",
+      "core/std/owned_vector.vive",
+      "surface/tests/collections/vector/core-adapter.vive",
+      "surface/tests/collections/vector/library.vive"
+    ]
+  },
+  "builtin_profiles": {
+    "surface": [
+      "storage"
+    ],
+    "core_direct": [
+      "storage"
+    ],
+    "core_adapter": [
+      "storage"
+    ]
+  },
+  "surface_provider_argument": "--core-library core/std/owned_vector.vive",
+  "counts": {
+    "cl100k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1559,
+        "surface/tests/collections/direct/candidate.surface.vive": 451,
+        "surface/tests/collections/vector/core-adapter.vive": 402,
+        "surface/tests/collections/vector/core-direct.vive": 377,
+        "surface/tests/collections/vector/library.vive": 270
+      },
+      "authored": {
+        "tokens": {
+          "surface": 451,
+          "core_direct": 377,
+          "core_adapter": 672
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.1962864721485411,
+        "core_surface_efficiency": 0.835920177383592
+      },
+      "complete": {
+        "tokens": {
+          "surface": 2121,
+          "core_direct": 2047,
+          "core_adapter": 2342
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.0361504640937957,
+        "core_surface_efficiency": 0.9651107967939652
+      }
+    },
+    "o200k_base": {
+      "files": {
+        "core/std/compaction.vive": 111,
+        "core/std/owned_vector.vive": 1561,
+        "surface/tests/collections/direct/candidate.surface.vive": 451,
+        "surface/tests/collections/vector/core-adapter.vive": 401,
+        "surface/tests/collections/vector/core-direct.vive": 376,
+        "surface/tests/collections/vector/library.vive": 270
+      },
+      "authored": {
+        "tokens": {
+          "surface": 451,
+          "core_direct": 376,
+          "core_adapter": 671
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.199468085106383,
+        "core_surface_efficiency": 0.8337028824833703
+      },
+      "complete": {
+        "tokens": {
+          "surface": 2123,
+          "core_direct": 2048,
+          "core_adapter": 2343
+        },
+        "strongest_core": "core_direct",
+        "surface_core_ratio": 1.03662109375,
+        "core_surface_efficiency": 0.9646726330664155
+      }
+    }
+  },
+  "held_out": false,
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "binary_size": "unmeasured",
+  "limitations": [
+    "One visible development workload, not held-out or whole-agent acceptance.",
+    "Complete closure counts whole imported files, not reachable machine code.",
+    "Native observers and compiler/teaching/retrieval costs are excluded equally from source counts, not declared free.",
+    "Removing a handwritten adapter does not establish a minimum efficiency, runtime or binary-size win."
+  ]
+}
