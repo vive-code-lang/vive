@@ -15,18 +15,6 @@ owner. A caller may stop observing without releasing any of these obligations.
 Cancellation is a separate operation whose acknowledgement does not certify
 that the target stopped accessing memory.
 
-```mermaid
-flowchart LR
-  Q[Queued: backing held] -->|accepted submission| T[Target outstanding]
-  Q -->|confirmed withdrawal| R[Backing returned]
-  T -->|cancel accepted| B[Target and acknowledgement outstanding]
-  B -->|acknowledgement first| A[Target still holds backing]
-  B -->|terminal target first| L[Backing returned; identity held]
-  A -->|terminal target| S[Both settled]
-  L -->|late acknowledgement| S
-  S -->|recycle or retire| I[Next identity or exhausted slot]
-```
-
 The first profile has one buffer, one request slot and one authenticated adapter
 origin. Its correlation key is **origin, slot, generation and receipt kind**.
 Using only a slot or generation is insufficient. A single-word backend tag

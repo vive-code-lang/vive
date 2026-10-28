@@ -32,6 +32,7 @@ SITE = ROOT / 'site'
 PAGES = [
  ('README','Documentation map'), ('research/README','Cross-layer research'),
  ('research/async-operation-contracts','Async operation contracts'),
+ ('research/operation-contracts','Independent operation histories'),
  ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
  ('../surface/spec/SPEC','Surface language specification'), ('../core/spec/SPEC','Core language specification'),
  ('spec/README','Keeping the specifications aligned'),
@@ -77,6 +78,7 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
     overview_assets=f'<link rel="stylesheet" href="{prefix}assets/overview.css"><script src="{prefix}assets/overview.js" defer></script>' if not article else ''
     article_label = ('Surface / development context' if active.startswith('surface/') else
                      'Cross-layer research' if active.startswith('research/') else
+                     'Independent behavior fixtures' if active.startswith('tests/') else
                      'Design system' if active.startswith('design/') else
                      'Documentation map' if active == 'README' else
                      'Research specification / revision 0.1')
@@ -125,6 +127,7 @@ def build():
     shutil.copytree(DOCS / 'results', SITE / 'docs/results')
     shutil.copytree(DOCS / 'research', SITE / 'docs/research',
                     ignore=shutil.ignore_patterns('*.md', '__pycache__', '*.pyc'))
+    shutil.copytree(ROOT / 'docs/research/results', SITE / 'docs/research/results')
     shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
     shutil.copy(ROOT / 'docs/project-brief.txt', SITE / 'docs/project-brief.txt')
     shutil.copytree(SPEC_DOCS, SITE / 'docs/spec', ignore=shutil.ignore_patterns('*.md'))
@@ -150,6 +153,8 @@ def build():
     sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
     sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
     sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
+    sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
+    sources += [ROOT / 'tests/operation_contracts/README.md']
     sources += [ROOT / 'docs/README.md']
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
@@ -159,6 +164,8 @@ def build():
             return Path('surface') / source.relative_to(SURFACE)
         if source.is_relative_to(DOCS):
             return source.relative_to(DOCS)
+        if source.is_relative_to(ROOT / 'tests'):
+            return Path('tests') / source.relative_to(ROOT / 'tests')
         return source.relative_to(ROOT / 'docs')
 
     document_urls = {source.resolve(): Path('docs') / relative_document(source).with_suffix('.html')
@@ -206,6 +213,10 @@ def build():
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(ROOT / 'docs/research/results') and target.suffix == '.json':
+                        destination = target.relative_to(ROOT)
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
                     elif source.is_relative_to(SPEC_DOCS) and target.suffix == '.ebnf':
                         destination = target.relative_to(ROOT)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
@@ -221,7 +232,13 @@ def build():
                     elif target.is_relative_to(SURFACE) and target.suffix in ('.py', '.vive', '.txt'):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    elif target.is_relative_to(ROOT / 'tests') and target.suffix == '.json' and target.is_file():
+                        destination = Path('docs') / target.relative_to(ROOT)
+                        (SITE / destination).parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy(target, SITE / destination)
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
             if source.is_relative_to(SURFACE):
