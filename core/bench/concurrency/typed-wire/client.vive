@@ -1,0 +1,190 @@
+import ../../../std/buffer_session.vive
+import ../mobile-buffer/cursor.vive
+
+record Header
+record Body
+record CursorPacket cursor:DbCursor marker:word
+type Tail = SessionNext<Body,CursorPacket,SessionEnd>
+type Wire = SessionNext<Header,word,Tail>
+
+private proc word_message<Tag> in value:word msg?:SessionMessage<Tag,word> ok = msg err =
+  locals data:buffer<word> x:word
+  buffer.init data 1 ?
+  set x value
+  buffer.put data x else failed
+  call session_message<Tag,word> data msg else failed
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc take_word<Tag> in msg:SessionMessage<Tag,word> value?:word ok value err value
+  locals data:buffer<word>
+open:
+  call session_payload<Tag,word> msg data else open
+  buffer.take data value else empty
+  drop data
+  return ok
+empty:
+  drop data
+  set value 0
+  return err
+end
+
+private proc finish_cursor in cursor:DbCursor marker:word value?:word ok value err value
+  locals sample:word
+  set value marker
+  drop marker
+read:
+  call next_cursor cursor sample else close
+  xor value value sample
+  drop sample
+  jump read
+close:
+  call close_cursor cursor else close
+  return ok
+end
+
+private proc cursor_message in start:word msg?:SessionMessage<Body,CursorPacket> ok = msg err =
+  locals data:buffer<CursorPacket> cursor:DbCursor packet:CursorPacket count:word marker:word sum:word
+  buffer.init data 1 ?
+  set count 1
+  call new_cursor start count cursor else empty
+  set marker 713
+  pack packet cursor marker
+  buffer.put data packet else retained
+  call session_message<Body,CursorPacket> data msg else fallback
+  return ok
+retained:
+  unpack packet cursor marker
+  call finish_cursor cursor marker sum -> settled settled
+settled:
+  drop sum
+  jump empty
+fallback:
+  buffer.take data packet -> retained empty
+empty:
+  buffer.release_empty data else fallback
+  return err
+end
+
+private proc take_cursor in msg:SessionMessage<Body,CursorPacket> value?:word ok value err value
+  locals data:buffer<CursorPacket> packet:CursorPacket cursor:DbCursor marker:word sum:word
+open:
+  call session_payload<Body,CursorPacket> msg data else open
+  set value 0
+take:
+  buffer.take data packet else empty
+  unpack packet cursor marker
+  call finish_cursor cursor marker sum -> add add
+add:
+  xor value value sum
+  drop sum
+  jump take
+empty:
+  buffer.release_empty data else take
+  return ok
+end
+
+private proc write_session in tx:SessionSender<Wire> first:word second:word ok first second err first second
+  locals mid:SessionSender<Tail> last:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word unused:word
+  set wait 1
+  call word_message<Header> first h else abort_first
+  call session_send<Header,word,Tail> tx h wait mid else kept_header
+  call cursor_message second b else abort_second
+  set wait 0
+  call session_send<Body,CursorPacket,SessionEnd> mid b wait last -> finish retry_body
+retry_body:
+  set wait 1
+  call session_send<Body,CursorPacket,SessionEnd> mid b wait last else kept_body
+finish:
+  call session_finish_sender last else finish
+  return ok
+kept_header:
+  call take_word<Header> h unused -> abort_first abort_first
+abort_first:
+  call session_abort_sender<Wire> tx else abort_first
+  return err
+kept_body:
+  call take_cursor b unused -> abort_second abort_second
+abort_second:
+  call session_abort_sender<Tail> mid else abort_second
+  return err
+end
+
+private proc read_session in rx:SessionReceiver<Wire> first?:word second?:word ok first second err -
+  locals mid:SessionReceiver<Tail> last:SessionReceiver<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word x:word y:word
+  set wait 1
+  call session_receive<Header,word,Tail> rx wait mid h else abort_first
+  call take_word<Header> h x -> read_body read_body
+read_body:
+  call session_receive<Body,CursorPacket,SessionEnd> mid wait last b else abort_second
+  call take_cursor b y -> finish finish
+finish:
+  call session_finish_receiver last else finish
+  set first x
+  set second y
+  return ok
+abort_first:
+  call session_abort_receiver<Wire> rx else abort_first
+  return err
+abort_second:
+  call session_abort_receiver<Tail> mid else abort_second
+  return err
+end
+
+proc typed_wire in first:word second:word a?:word b?:word ok = a b err =
+  locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> x:word y:word
+  call session_open<Wire> tx rx ?
+  parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted
+both:
+  set a x
+  set b y
+  return ok
+received:
+  return err
+unstarted:
+  call session_abort_sender<Wire> tx else unstarted
+end_receiver:
+  call session_abort_receiver<Wire> rx else end_receiver
+failed:
+  return err
+end
+
+# Close the receiver after the first phase. The sender still owns the second
+# phase and the original CursorPacket when the send is refused.
+proc typed_wire_closed in seed:word out?:word ok = out err =
+  locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> mid:SessionSender<Tail> peer:SessionReceiver<Tail> end:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word sum:word
+  set wait 0
+  call session_open<Wire> tx rx ?
+  call word_message<Header> seed h else abort_both
+  call session_send<Header,word,Tail> tx h wait mid else keep_header
+recv:
+  call session_receive<Header,word,Tail> rx wait peer h else recv
+  call take_word<Header> h sum -> close_peer close_peer
+close_peer:
+  call session_abort_receiver<Tail> peer else close_peer
+  call cursor_message seed b else abort_mid
+  call session_send<Body,CursorPacket,SessionEnd> mid b wait end -> unexpected kept
+kept:
+  drop sum
+  call take_cursor b sum -> finish finish
+finish:
+  call session_abort_sender<Tail> mid else finish
+  set out sum
+  return ok
+unexpected:
+  call session_finish_sender end else unexpected
+  return err
+keep_header:
+  call take_word<Header> h sum -> abort_both abort_both
+abort_both:
+  call session_abort_sender<Wire> tx else abort_both
+abort_rx:
+  call session_abort_receiver<Wire> rx else abort_rx
+  return err
+abort_mid:
+  call session_abort_sender<Tail> mid else abort_mid
+  return err
+end
