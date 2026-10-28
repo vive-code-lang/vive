@@ -54,7 +54,13 @@ private proc choose in item:ref<owner> predicate:word visited:word selected?:wor
 modes:
   eq predicate 1 -> all by_key
 by_key:
-  eq predicate 2 -> even striped
+  eq predicate 2 -> even other_key
+other_key:
+  lt predicate 4 -> striped singleton
+singleton:
+  sub lane predicate 4
+  select.eq selected id lane 1 0
+  return ok
 even:
   and lane id 1
   select.eq selected lane 0 1 0

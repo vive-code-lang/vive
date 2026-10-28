@@ -7,7 +7,7 @@ type Set = HashSet<Box<[u64; 2]>, BuildHasherDefault<DefaultHasher>>;
 fn key(i: u64) -> Box<[u64; 2]> { Box::new([i, i ^ 90]) }
 
 fn chosen(id: u64, predicate: u64) -> bool {
-    match predicate { 0 => false, 1 => true, 2 => id & 1 == 0, _ => id & 3 == 1 }
+    match predicate { 0 => false, 1 => true, 2 => id & 1 == 0, 3 => id & 3 == 1, mode => id == mode-4 }
 }
 
 fn run(reserve: usize,n: u64,holes: bool,predicate: u64,limit: usize,refill: bool) {

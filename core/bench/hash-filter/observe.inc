@@ -8,7 +8,7 @@ static uint64_t mode, limit_count, observed_dirs;
 static bool pending;
 
 static bool chosen(uint64_t id) {
-    return mode==1 || (mode==2 && !(id&1)) || (mode==3 && (id&3)==1);
+    return mode==1 || (mode==2 && !(id&1)) || (mode==3 && (id&3)==1) || (mode>=4 && id==mode-4);
 }
 static uint64_t inspect(const SET_RECORD *set, bool initial) {
     const vv_slots *cells=&set->f0;

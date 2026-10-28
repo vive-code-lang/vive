@@ -48,6 +48,8 @@ for exe,flags in [('native',[]),('audit',['-DAUDIT'])]:
         '-I',core/'runtime','-I',out,'-I',here,here/'host.c','-o',out/exe)
 cases=[(cap,n,holes,p,limit,refill) for n in (0,1,3,8,17,31,63)
        for cap,holes,p,limit,refill in product(sorted({n+1,128}),range(2),range(4),sorted({0,1,3,n+1}),range(2))]
+# Keys 4 and 25 lie between two original residents in their 64-slot bucket chains.
+cases.extend((64,63,0,4+key,limit,refill) for key,limit,refill in product((4,25),(0,1,64),range(2)))
 (out/'cases.tsv').write_text(tape(cases));gold=run(out/'rust',data=tape(cases)).splitlines()
 (out/'rust.tsv').write_text('\n'.join(gold)+'\n')
 native=run(out/'native',data=tape([(*c,report,-1) for c in cases for report in range(4)])).splitlines()
@@ -57,7 +59,7 @@ with gzip.open(out/'histories.tsv.gz','wt',compresslevel=2) as raw:
     for ix,(c,g) in enumerate(zip(cases,gold,strict=True)):
         cap,n,holes,p,limit,refill=c;rust_removed,rust_visited,rust_remain,rust_added,rust_retain=map(int,g.split())
         before=sum(1<<i for i in range(n) if not holes or i&3!=2)
-        eligible=sum(1<<i for i in range(n) if before>>i&1 and (p==1 or p==2 and i&1==0 or p==3 and i&3==1))
+        eligible=sum(1<<i for i in range(n) if before>>i&1 and (p==1 or p==2 and i&1==0 or p==3 and i&3==1 or p>=4 and i==p-4))
         normal,=run(out/'audit',data=tape([(*c,2,-1)])).splitlines();marks,ans,calls,events=parse(normal)
         opened,at,end,callbacks,yielded,chain,head,middle,tail,removed,visited=marks
         maximum=max(maximum,chain);heads+=head;middles+=middle;tails+=tail
