@@ -41,22 +41,65 @@ private def checked := (parseProgram [("protocol.vive", include_str "protocol.vi
 private def matchingSlots (gen received : UInt64) : Slots :=
   #[some (.record [.word gen]), some (.word received), none]
 
-/-- The actual library comparison preserves the affine generation and chooses the
-correct exit for every pair of words and arbitrary memory and allocation policy. -/
-theorem receipt_generation (p : Checked) (d : CheckedProc) (body : d.code = matched)
-    (policy : RunPolicy) (mem : Memory) (gen received : UInt64) :
-    Machine.exec p policy 4 ⟨d,0,matchingSlots gen received⟩ [] mem =
-    .ok (.returned (gen == received) (matchingSlots gen received),mem) := by
+private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matched)
+    (policy : RunPolicy) (mem : Memory) (gen received : UInt64) (stack : List Machine.Continuation) (fuel : Nat) :
+    Machine.exec p policy (fuel+4) ⟨d,0,matchingSlots gen received⟩ stack mem =
+    match stack with
+    | [] => .ok (.returned (gen == received) (matchingSlots gen received),mem)
+    | k :: tail => Machine.exec p policy fuel ⟨k.caller.proc, if gen == received then k.yes else k.no,
+        restoreArgs k.caller.slots k.args (restoreParents k.parents (matchingSlots gen received))⟩ tail mem := by
   rcases d with ⟨decl,code,unwind⟩
   change code = matched at body
   subst code
   by_cases same : gen = received
   · subst received
-    simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
+    cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
        Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
   · have h : (gen == received) = false := beq_eq_false_iff_ne.mpr same
-    simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
+    cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
        Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
+
+/-- The actual library comparison preserves the affine generation and chooses the
+correct exit for every pair of words and arbitrary memory and allocation policy. -/
+theorem receipt_generation (p : Checked) (d : CheckedProc) (body : d.code = matched)
+    (policy : RunPolicy) (mem : Memory) (gen received : UInt64) :
+    Machine.exec p policy 4 ⟨d,0,matchingSlots gen received⟩ [] mem =
+    .ok (.returned (gen == received) (matchingSlots gen received),mem) :=
+  match_exec p d body policy mem gen received [] 0
+
+structure ReceiptMatcher (p : Checked) where
+  proc : CheckedProc
+  found : p.findProc? "matches" = some proc
+  internal : proc.decl.foreignSymbol = none
+  locals : proc.decl.locals.length = 1
+  compares : proc.code = matched
+
+def receiptMatcher? (p : Checked) : Option (ReceiptMatcher p) :=
+  match h : p.findProc? "matches" with
+  | some d => do
+    let ⟨body⟩ ← matchWitness d
+    if closed : d.decl.foreignSymbol = none ∧ d.decl.locals.length = 1 then
+      return ⟨d,h,closed.1,closed.2,body⟩
+    else none
+  | none => none
+
+/-- A real nested comparison resumes its original caller at the generation-selected
+edge, with the original permit and received generation restored. -/
+theorem ReceiptMatcher.resume {p : Checked} (g : ReceiptMatcher p)
+    (policy : RunPolicy) (mem : Memory) (gen received : UInt64)
+    (k : Machine.Continuation) (tail : List Machine.Continuation) (fuel : Nat) :
+    let args : Slots := #[some (.record [.word gen]),some (.word received)]
+    Machine.exec p policy (fuel+4) (Machine.frame g.proc args) (k::tail) mem =
+      Machine.exec p policy fuel ⟨k.caller.proc, if gen == received then k.yes else k.no,
+        restoreArgs k.caller.slots k.args (restoreParents k.parents (args ++ #[none]))⟩ tail mem := by
+  dsimp only
+  have entry : Machine.frame g.proc #[some (.record [.word gen]),some (.word received)] =
+      ⟨g.proc,0,matchingSlots gen received⟩ := by
+    unfold Machine.frame entrySlots
+    rw [g.locals]
+    rfl
+  rw [entry]
+  exact match_exec p g.proc g.compares policy mem gen received (k::tail) fuel
 
 private def token (g : UInt64) : Value := .record [.record [.word g]]
 private def renewIn (view : Value) (g : UInt64) : Slots :=
