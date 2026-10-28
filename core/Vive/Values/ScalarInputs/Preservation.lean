@@ -69,4 +69,8 @@ def preserves (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
     let formals := forwardingPlan p key
     return formals.contains key && formals.all (validates p formals)
 
+/-- A call can keep this actual in its caller. Local footprints also cover shared descriptors. -/
+def retainsFormal (p : Checked) (callee : CheckedProc) (i : Nat) : Bool :=
+  callee.code.all (keeps i) || (eligible callee i && preserves p callee i)
+
 end Vive.Values.ScalarInputs

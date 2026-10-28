@@ -19,5 +19,11 @@ proc add5 in value:word ok value:word err value:word
 end
 
 proc fail in value:word ok value:word err value:word
+  jump forward
+forward:
+  tail failed
+end
+
+proc failed in value:word ok value:word err value:word
   return err
 end

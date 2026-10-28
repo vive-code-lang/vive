@@ -1,4 +1,5 @@
 import Vive.Values.IR
+import Vive.ControlFlow
 
 /-! A recursive generic call can permute its arguments, select constants or
     forward them unchanged. Specialization is infinite precisely when a type
@@ -9,19 +10,11 @@ namespace Vive.Values
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
   -- A trusted nounwind leaf has no Core body or modeled fault edges.
   if p.decl.foreignSymbol.isSome then return []
-  let mut live := Array.replicate p.code.size false
-  let mut pending := [0]
-  while true do
-    let pc :: rest := pending | break
-    pending := rest
-    let some ins := p.code[pc]? | throw s!"invalid value branch target {pc}"
-    unless live[pc]! do
-      live := live.set! pc true
-      match ins with
-      | .ret _ | .fault => pure ()
-      | .jump target => pending := target :: pending
-      | .step op yes no =>
-        pending := if op.canTakeFailure then yes :: no :: pending else yes :: pending
+  let live ← (ControlFlow.reachable p.code.size fun pc => match p.code[pc]! with
+    | .ret _ | .fault => []
+    | .jump target => [target]
+    | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
+      fun pc => s!"invalid value branch target {pc}"
   return p.code.toList.zipIdx.filter fun (_,i) => live[i]!
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
