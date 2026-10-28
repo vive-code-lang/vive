@@ -1,0 +1,171 @@
+import owned_vector.vive
+import compaction.vive
+
+resource SliceFill<T> cursor:compact<T> left:word
+resource SliceFillVisit<T> cursor:compact<T> left:word
+
+# There is no open hole between visits. Closing keeps the untouched suffix.
+proc slice_fill_with<T> in vec:Vector<T> first:word stop:word scan?:SliceFill<T> ok first stop scan err vec first stop
+  locals cursor:compact<T> size:word left:word
+  buffer.len size vec
+  le first stop else outside
+  le stop size else outside
+  compact.open cursor vec first else outside
+  sub left stop first
+  pack scan cursor left
+  return ok
+outside:
+  return err
+end
+
+proc slice_fill_remaining<T> in scan:ref<SliceFill<T>> left?:word ok = left err =
+  locals field:ref<word>
+  ref.field field scan left
+  ref.word left field
+  drop field
+  return ok
+end
+
+# Only a visit can own both the vacancy and the original destination value.
+proc slice_fill_visit<T> in scan:SliceFill<T> visit?:SliceFillVisit<T> item?:T ok visit item err scan
+  locals cursor:compact<T> left:word
+  unpack scan cursor left
+  eq left 0 -> exhausted advance
+advance:
+  compact.next cursor item else exhausted
+  sub left left 1
+  pack visit cursor left
+  return ok
+exhausted:
+  pack scan cursor left
+  return err
+end
+
+proc slice_fill_put<T> in visit:SliceFillVisit<T> item:T scan?:SliceFill<T> ok scan err visit item
+  locals cursor:compact<T> left:word
+  unpack visit cursor left
+  compact.keep cursor item else restore
+  pack scan cursor left
+  return ok
+restore:
+  pack visit cursor left
+  return err
+end
+
+# The producer supplies the replacement before the old element leaves its slot.
+proc slice_fill_replace<T> in scan:SliceFill<T> item:T ok = err =
+  locals visit:SliceFillVisit<T> old:T
+  call slice_fill_visit<T> scan visit old else exhausted
+put:
+  call slice_fill_put<T> visit item scan -> replaced put
+replaced:
+  move old item
+  return ok
+exhausted:
+  return err
+end
+
+proc slice_fill_finish<T> in scan:SliceFill<T> vec?:Vector<T> ok vec err vec
+  locals cursor:compact<T> left:word
+  unpack scan cursor left
+  call compact_finish<T> cursor vec -> done done
+done:
+  return ok
+end
+
+resource SliceFillClone<T> scan:SliceFill<T> seed:T
+resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
+
+# The seed stays inside the clone cursor until the final assignment or cancellation.
+proc slice_fill<T> in vec:Vector<T> first:word stop:word seed:T edit?:SliceFillClone<T> ok first stop edit err vec first stop seed
+  locals scan:SliceFill<T>
+  call slice_fill_with<T> vec first stop scan else refused
+  pack edit scan seed
+  return ok
+refused:
+  return err
+end
+
+# Each nonfinal destination goes through the caller's clone_from operation.
+proc slice_fill_clone_next<T> in edit:SliceFillClone<T> visit?:SliceFillCloneVisit<T> old?:T ok visit old err edit
+  locals scan:SliceFill<T> seed:T anchor:ref<SliceFill<T>> left:word current:SliceFillVisit<T>
+  unpack edit scan seed
+  ref.local anchor scan
+  call slice_fill_remaining<T> anchor left else no_count
+  drop anchor
+  le left 1 -> last next
+next:
+  call slice_fill_visit<T> scan current old else last
+  pack visit current seed
+  return ok
+no_count:
+  drop anchor
+last:
+  pack edit scan seed
+  return err
+end
+
+proc slice_fill_seed<T> in visit:ref<SliceFillCloneVisit<T>> seed?:ref<T>@visit ok = seed err =
+  ref.field seed visit seed
+  return ok
+end
+
+proc slice_fill_clone_put<T> in visit:SliceFillCloneVisit<T> old:T edit?:SliceFillClone<T> ok edit err visit old
+  locals current:SliceFillVisit<T> scan:SliceFill<T> seed:T
+  unpack visit current seed
+  call slice_fill_put<T> current old scan else restore
+  pack edit scan seed
+  return ok
+restore:
+  pack visit current seed
+  return err
+end
+
+proc slice_fill_cancel<T> in edit:SliceFillClone<T> vec?:Vector<T> seed?:T ok vec seed err vec seed
+  locals scan:SliceFill<T>
+  unpack edit scan seed
+  call slice_fill_finish<T> scan vec -> done done
+done:
+  return ok
+end
+
+# Move the original seed into the last destination. On an empty range the
+# caller receives the unused seed; on a nonempty range it receives the old last value.
+proc slice_fill_last<T> in edit:SliceFillClone<T> vec?:Vector<T> retired?:T ok vec retired err edit
+  locals scan:SliceFill<T> anchor:ref<SliceFill<T>> left:word
+  unpack edit scan retired
+  ref.local anchor scan
+  call slice_fill_remaining<T> anchor left else no_count
+  drop anchor
+  le left 1 else restore
+  eq left 0 -> finish replace
+replace:
+  call slice_fill_replace<T> scan retired else restore
+finish:
+  call slice_fill_finish<T> scan vec -> done done
+done:
+  return ok
+no_count:
+  drop anchor
+restore:
+  pack edit scan retired
+  return err
+end
+
+proc slice_fill_words in vec:Vector<word> first:word stop:word value:word ok = err =
+  locals size:word pos:word item:word
+  buffer.len size vec
+  le first stop else outside
+  le stop size else outside
+  set pos first
+next:
+  lt pos stop else done
+  set item value
+  buffer.exchange vec pos item else outside
+  add pos pos 1
+  jump next
+done:
+  return ok
+outside:
+  return err
+end
