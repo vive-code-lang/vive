@@ -115,3 +115,12 @@ It proposes deriving the full contract from the provider while binding only the
 local scalar, using a future extension of static forwarding. The
 [comparison plan](../../../../docs/research/operation-source-boundary.md#compare-whole-contract-forwarding-before-adding-product-machinery)
 keeps namespace resolution, API visibility and complete token accounting open.
+
+The optional `--planned` receiver route now queries the real public provider,
+projects the complete operation contract, specializes `value:0`, and generates
+the private Core client through `operation_literals.emit_private`. Both ordinary
+exits contain their separate typed roles; the only scratch value is dropped on
+each branch. It runs the same literal oracle, real allocation observer and
+admitted policy mutations as the hand-Core control. This internal emitter does
+not parse either Surface candidate or establish a source-level connector. Keep
+its report's source kind distinct from the original hand-Core qualification.

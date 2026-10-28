@@ -4,8 +4,10 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -17,6 +19,7 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--planned', action='store_true', help='generate the client from checked operation/literal plans; no Surface source parsing')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
@@ -26,9 +29,11 @@ def main():
                    check=True, capture_output=True, text=True)
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-        source_kind='hand-Core split-result control; Surface candidate not compiled',
+        source_kind=('generated internal literal plan; no Surface source admission' if args.planned
+                     else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).splitlines(), commands=[], observations={})
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned else [])],
+            cwd=ROOT, text=True).splitlines(), commands=[], observations={})
 
     def save():
         path = out/'report.tmp'; path.write_text(json.dumps(report, indent=2)+'\n')
@@ -53,6 +58,16 @@ def main():
     try:
         original = (CORE/'bench/resource/owned-read/protocol.vive').read_text()
         client = (HERE/'direct.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+        if args.planned:
+            sys.path.insert(0, str(ROOT/'surface'))
+            from compiler.core_calls import CoreLibrary
+            from compiler.operation_calls import project
+            from compiler.operation_literals import specialize, emit_private
+            provider_path = CORE/'bench/resource/owned-read/protocol.vive'
+            interface = json.loads(run('provider-query', [ROOT/'surface/vive', 'core-api', provider_path,
+                '--core-query', 'compiled', '--lake', lake]))
+            plan = specialize(project(CoreLibrary(provider_path, interface), 'target_first'), {'value': 0})
+            client = 'import protocol.vive\n\n'+emit_private(plan, 'finish')+'\n'+(HERE/'forward.vive.inc').read_text()
         driver = (HERE/'driver.vive.inc').read_text()
         compilers = {name: shutil.which(name) for name in ('clang', 'gcc')}
         assert all(compilers.values()), 'Clang and GCC are required'
@@ -69,9 +84,10 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        assert client.count('  set value 0') == 1
+        initializers = re.findall(r'^  set \w+ 0$', client, re.MULTILINE)
+        assert len(initializers) == 1
         controls = {'baseline': (original, client),
-            'wrong-local-value': (original, client.replace('  set value 0', '  set value 1')),
+            'wrong-local-value': (original, client.replace(initializers[0], initializers[0][:-1]+'1')),
             'accept-stale-target': (without_generation_check('private proc take_target<P>'), client),
             'accept-stale-ack': (without_generation_check('proc late_ack in'), client)}
         for label, (provider, implementation) in controls.items():
@@ -115,8 +131,8 @@ def main():
         report.update(status='passed', reference_observations=6, native_observations=48,
             admitted_policy_mutants=list(corpus['mutants']), mutant_reference_observations=18,
             mutant_native_observations=18,
-            limits='Hand-Core physical control only; no Surface lowering, real I/O, quiescence proof or timing claim.')
-        save(); print('PASS: split Core control; 6 Reference/48 native, three admitted policy mutants (18/18)')
+            limits='No Surface source admission, real I/O, quiescence proof or timing claim.')
+        save(); print('PASS: '+report['source_kind']+'; 6 Reference/48 native, three admitted policy mutants (18/18)')
     except Exception as error:
         report.update(status='failed', error=repr(error)); save()
         raise

@@ -6,7 +6,7 @@ by the provider on both ordinary exits and disposed of by the wrapper afterward.
 """
 from dataclasses import dataclass
 
-from .operation_calls import BoundOperation, Operation, Slot
+from .operation_calls import BoundOperation, NAME, Operation, Slot
 
 
 @dataclass(frozen=True)
@@ -57,3 +57,29 @@ def specialize(operation, values):
         tuple(field for field in operation.formals if field.name not in values), operation.root)
     return LiteralOperation(operation, boundary,
         tuple((field.name, values[field.name]) for field in operation.formals if field.name in values))
+
+
+def emit_private(specialized, entry):
+    """Render flat typed exits; the surrounding module still needs Core admission."""
+    if not NAME.fullmatch(entry):
+        raise ValueError('invalid private unit entry name')
+    target = 'surface_'+entry
+    if target == specialized.operation.procedure:
+        raise ValueError('private unit name collides with the called provider')
+    slots = {field.name: 'a'+str(index) for index, field in enumerate(specialized.operation.formals)}
+    formals = []
+    for field in specialized.boundary.formals:
+        slot = slots[field.name]+('' if field.entry else '?')
+        kind = field.core_type+('@'+slots[field.anchor] if field.anchor is not None else '')
+        formals.append(slot+':'+kind)
+    roles = lambda edge: ' '.join(slots[name] for name in specialized.boundary.roles(edge))
+    lines = [f'private proc {target} in {" ".join(formals)} ok {roles("ok")} err {roles("err")}']
+    if specialized.literals:
+        lines.append('  locals '+' '.join(slots[name]+':word' for name, _ in specialized.literals))
+        lines.extend(f'  set {slots[name]} {value}' for name, value in specialized.literals)
+    lines.append(f'  call {specialized.operation.procedure} {" ".join(slots.values())} -> completed refused')
+    for label, edge in (('completed', 'ok'), ('refused', 'err')):
+        lines.append(label+':')
+        lines.extend('  drop '+slots[name] for name, _ in specialized.literals)
+        lines.append('  return '+edge)
+    return '\n'.join(lines+['end', ''])
