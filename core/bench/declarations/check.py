@@ -33,6 +33,15 @@ def occupancy(formal):
 
 def main():
     subprocess.run(["lake", "-q", "build", "declarations"], cwd=CORE, check=True)
+    float_source = Path(__file__).with_name("finite-float.vive")
+    public = query(float_source)["procedures"]
+    family, *exports = query(float_source, within=True)["procedures"]
+    assert [p["name"] for p in public] == ["biquad_f32_mix", "biquad_f64_mix"]
+    assert all(p["params"] == [] and "finiteDomains" not in p for p in public)
+    assert exports == public and family["name"] == "biquad_mix"
+    assert family["params"] == ["T"] and family["finiteDomains"] == {"T": ["f32", "f64"]}
+    assert all(s["ty"] == {"kind": "parameter", "name": "T"} for s in family["formals"])
+
     surface = CORE.parent / "surface/tests/resources"
     facts = json.loads((surface / "interface-facts.json").read_text())
     cursor = query(CORE.parent / facts["source"])
