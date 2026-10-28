@@ -210,8 +210,8 @@ private def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Optio
     if !inst.types.isEmpty then return none
     let proc ← procedure p inst.name
     let d := proc.decl
-    if !d.params.isEmpty || d.foreignSymbol.isSome || d.byteMap.isSome ||
-        d.tabulate.isSome || !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
+    if !d.params.isEmpty || d.byteMap.isSome || d.tabulate.isSome ||
+        !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
       return none
     reversed := proc :: reversed
   let procs := reversed.reverse

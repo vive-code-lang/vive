@@ -9,8 +9,70 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from copy import deepcopy
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
+
+
+def select_declarations(interface, names):
+    """Select checked metadata without widening visibility or granting admission.
+
+    Preserve provider order, all fields and transitive nominal dependencies.
+    Call only after a fresh successful query; this is not a cache or checker.
+    """
+    if isinstance(names, str):
+        raise ValueError('select a sequence of distinct declaration names')
+    names = tuple(names)
+    if not names or any(not isinstance(name, str) or not name for name in names):
+        raise ValueError('select nonempty declaration names')
+    wanted = set(names)
+    if len(wanted) != len(names):
+        raise ValueError('select distinct declaration names')
+
+    def index(rows):
+        result = {}
+        for row in rows:
+            name = row.get('name')
+            if not isinstance(name, str) or not name or name in result:
+                raise ValueError('ambiguous or malformed checked declaration')
+            result[name] = row
+        return result
+
+    procedures = index(interface['procedures'])
+    nominals = index(interface['nominals'])
+    for name in names:
+        if name not in procedures:
+            raise ValueError('declaration not visible in checked query: '+name)
+
+    def references(value):
+        pending = [value]
+        while pending:
+            item = pending.pop()
+            if isinstance(item, dict):
+                if item.get('kind') == 'nominal':
+                    name = item.get('name')
+                    if not isinstance(name, str) or not name:
+                        raise ValueError('malformed nominal dependency')
+                    yield name
+                pending.extend(item.values())
+            elif isinstance(item, list):
+                pending.extend(item)
+
+    selected = [p for p in interface['procedures'] if p['name'] in wanted]
+    # Unknown envelope facts survive too; retain any nominal dependencies they
+    # carry, without interpreting their meaning or inspecting private fields.
+    envelope = {key: value for key, value in interface.items() if key not in ('procedures', 'nominals')}
+    pending = set(references([selected, envelope])); used = set()
+    while pending:
+        name = pending.pop()
+        if name not in nominals:
+            raise ValueError('missing nominal declaration: '+name)
+        used.add(name)
+        pending.update(set(references(nominals[name])) - used)
+    result = deepcopy(envelope)
+    result['procedures'] = deepcopy(selected)
+    result['nominals'] = deepcopy([n for n in interface['nominals'] if n['name'] in used])
+    return result
 
 
 def query(source, *, within=False, lake=None, engine='interpreted'):

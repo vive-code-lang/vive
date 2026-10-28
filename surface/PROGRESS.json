@@ -294,26 +294,24 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-public-body-qualified",
-    "summary": "D54/C53 public continuation admission qualified at clean source/tools 54450d13: 85 public receipts, 6 Reference/48 native and 18/18 policy controls. All 441 unit tests, paired static checks, 16 Chromium reader layouts and 294-page atlas checks pass. D53 review9d34bbe4 is preserved; next work is selected-contract retrieval and larger independent clients.",
+    "status": "selected-declaration-tooling-qualified",
+    "summary": "D54 published at e202ada3; paired/atlas ownership acknowledged by Core for D55. Selected ordinary declaration retrieval is implemented at a2d10418 and passes46 real CLI receipts from clean source, plus all447 unit tests and paired static checks. Next freeze independent multi-call settlement before expanding body syntax.",
     "paths": [
       "surface/compiler/core_interface.py",
       "surface/compiler/cli.py",
-      "surface/tools",
       "surface/tests/interfaces",
-      "surface/authoring/operations",
-      "surface/tests/operations/composition",
+      "surface/tests/test_declaration_selection.py",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish this checkpoint with the mandatory board receipt and return paired shared paths to Core; continue subsequent work",
-      "Integrate selected ordinary provider metadata with independent freshness/privacy/completeness tests",
-      "Freeze larger complete client and receiver controls before extending operation composition; paid cohort stays stopped"
+      "Publish selected-query qualification and checkpoint with verified board receipt",
+      "Freeze a private settlement client that handles stale acknowledgement, recycle refusal and explicit close without erasing duties",
+      "Track Core parallel-worker changes without implicit Surface admission; paid cohort stays stopped"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "4aecc449",
+    "published_checkpoint": "e202ada3",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -325,7 +323,19 @@
       "atlas_local_links": 51632,
       "limits": "Selected Chromium geometry/reader and static link/contrast checks; no fresh Firefox/WebKit or complete accessibility audit"
     },
-    "incoming_reconciliation": "Preserved b43b81c5; matching tools at18860859 repeat all6/48 and18/18 runtime cases with identical receipts, and all441 tests/static specs pass."
+    "incoming_reconciliation": "Preserved b43b81c5; matching tools at18860859 repeat all6/48 and18/18 runtime cases with identical receipts, and all441 tests/static specs pass.",
+    "selection_qualification": {
+      "source": "a2d104185486afcabb5f4b09de73e62f33d141a2",
+      "report": "docs/spec/results/surface-query-selection.json",
+      "actual_cli_receipts": 46,
+      "engines": [
+        "interpreted",
+        "compiled"
+      ],
+      "fresh_imported_provider_edit": true,
+      "full_unit_tests": 447,
+      "limits": "Retrieval only; no new lowering or whole-agent measurement"
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

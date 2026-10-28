@@ -1,0 +1,30 @@
+{
+  "status": "independent selection expectations frozen before CLI integration",
+  "basis": "Existing checked interface facts and operation context scopes retain their original expectations.",
+  "positive": [
+    {"id":"scalar-only","source":"client.vive","select":["client"],"procedures":["client"],"nominals":[]},
+    {"id":"retained-on-refusal","source":"client.vive","select":["try_consume"],"procedures":["try_consume"],"nominals":["Ticket"]},
+    {"id":"borrowed-private-type","source":"client.vive","select":["secret_field"],"procedures":["secret_field"],"nominals":["Secret"]},
+    {"id":"provider-order","source":"client.vive","select":["secret_field","try_consume"],"procedures":["try_consume","secret_field"],"nominals":["Secret","Ticket"]},
+    {"id":"lexical-private-helper","source":"provider.vive","within":true,"select":["helper"],"procedures":["helper"],"nominals":[]},
+    {"id":"lexical-readable-type","source":"provider.vive","within":true,"select":["secret_field"],"procedures":["secret_field"],"nominals":["Secret"]}
+  ],
+  "negative": [
+    {"id":"private-not-public","source":"provider.vive","select":["helper"],"message":"not visible"},
+    {"id":"unknown","source":"client.vive","select":["missing"],"message":"not visible"},
+    {"id":"duplicate","source":"client.vive","select":["client","client"],"message":"distinct"},
+    {"id":"empty-name","source":"client.vive","select":[""],"message":"nonempty"},
+    {"id":"invalid-provider","source":"invalid.vive","select":["client"],"message":"must be vacant"}
+  ],
+  "required_holdouts": [
+    "Default full query unchanged; same results for interpreted and compiled engines",
+    "Every selected procedure, formal, nominal and unknown field survives exactly; no caller-request sorting",
+    "Transitive nominal dependencies terminate on cycles and reject missing or ambiguous declarations",
+    "Opaque fields remain absent; selection neither expands visibility nor consults private source",
+    "Fresh linked-provider edit changes refusal occupancy even when entry source is unchanged",
+    "Query/build failure yields no selected JSON and never falls back to earlier facts",
+    "--select on another command rejects before checking or output publication",
+    "Whole operation context cases retain all exit duties and exact anchors"
+  ],
+  "limits": "Retrieval only; no Surface admission, behavior proof, atomic source snapshot, new schema encoding or whole-agent token claim. Paid authoring remains stopped."
+}

@@ -1,0 +1,844 @@
+{
+  "status": "passed",
+  "source_revision": "a2d104185486afcabb5f4b09de73e62f33d141a2",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "interpreted-full-client.vive",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"client\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"other_probe\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-full-provider.vive",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-full-provider.vive-lexical",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"helper\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-scalar-only",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "client"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"client\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-retained-on-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-borrowed-private-type",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "secret_field"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-provider-order",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "secret_field",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-lexical-private-helper",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "helper",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"helper\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-lexical-readable-type",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "secret_field",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-private-not-public",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "helper"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"declaration not visible in checked query: helper\"}\n"
+    },
+    {
+      "label": "interpreted-unknown",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "missing"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"declaration not visible in checked query: missing\"}\n"
+    },
+    {
+      "label": "interpreted-duplicate",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "client",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"select distinct declaration names\"}\n"
+    },
+    {
+      "label": "interpreted-empty-name",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        ""
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"select nonempty declaration names\"}\n"
+    },
+    {
+      "label": "interpreted-invalid-provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/invalid.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query rejected the program:\\nstderr:\\n$VIVE_ROOT/surface/tests/interfaces/invalid.vive:8: 'ticket' must be vacant\"}\n"
+    },
+    {
+      "label": "interpreted-full-operations",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-target-result",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "target_first"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-settlement",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "target_first",
+        "--select",
+        "late_ack",
+        "--select",
+        "recycle",
+        "--select",
+        "close_ready"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "interpreted-all-public-operations",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "interpreted",
+        "--select",
+        "submit",
+        "--select",
+        "cancel",
+        "--select",
+        "acknowledge",
+        "--select",
+        "target_first",
+        "--select",
+        "late_ack",
+        "--select",
+        "target_alone",
+        "--select",
+        "target_after_ack",
+        "--select",
+        "recycle",
+        "--select",
+        "close_ready",
+        "--select",
+        "duplicate_ack",
+        "--select",
+        "stop_observing"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-full-client.vive",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"client\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"other_probe\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-full-provider.vive",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-full-provider.vive-lexical",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"helper\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"issue\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"failed\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": false, \"name\": \"error\", \"loanFrom\": null, \"err\": true, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"result\", \"loanFrom\": null, \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-scalar-only",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"client\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-retained-on-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-borrowed-private-type",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "secret_field"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-provider-order",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "secret_field",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-lexical-private-helper",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "helper",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"helper\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": []}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-lexical-readable-type",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "secret_field",
+        "--within"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"secret_field\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"ref\", \"element\": {\"name\": \"Secret\", \"kind\": \"nominal\", \"arguments\": []}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"ref\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"field\", \"loanFrom\": \"data\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Secret\", \"hostOwned\": false, \"fields\": [{\"ty\": {\"kind\": \"word\"}, \"name\": \"value\"}], \"constructible\": true, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-private-not-public",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "helper"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"declaration not visible in checked query: helper\"}\n"
+    },
+    {
+      "label": "compiled-unknown",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "missing"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"declaration not visible in checked query: missing\"}\n"
+    },
+    {
+      "label": "compiled-duplicate",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"select distinct declaration names\"}\n"
+    },
+    {
+      "label": "compiled-empty-name",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        ""
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"select nonempty declaration names\"}\n"
+    },
+    {
+      "label": "compiled-invalid-provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/surface/tests/interfaces/invalid.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query rejected the program:\\nstderr:\\n$VIVE_ROOT/surface/tests/interfaces/invalid.vive:8: 'ticket' must be vacant\"}\n"
+    },
+    {
+      "label": "compiled-full-operations",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": true, \"params\": [], \"name\": \"Permit\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-target-result",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "target_first"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-settlement",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "target_first",
+        "--select",
+        "late_ack",
+        "--select",
+        "recycle",
+        "--select",
+        "close_ready"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "compiled-all-public-operations",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "submit",
+        "--select",
+        "cancel",
+        "--select",
+        "acknowledge",
+        "--select",
+        "target_first",
+        "--select",
+        "late_ack",
+        "--select",
+        "target_alone",
+        "--select",
+        "target_after_ack",
+        "--select",
+        "recycle",
+        "--select",
+        "close_ready",
+        "--select",
+        "duplicate_ack",
+        "--select",
+        "stop_observing"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"submit\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": false, \"name\": \"data\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"allow\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"cancel\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"waiting\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"acknowledge\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_first\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Both\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"both\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"late_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"LateAck\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"late\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_alone\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Submitted\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"target_after_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"op\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Target\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"value\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"buffer\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"data\", \"loanFrom\": null, \"err\": false, \"entry\": false}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"recycle\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Settled\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"done\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": true, \"name\": \"next\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": false}]}, {\"params\": [], \"orderParams\": [], \"name\": \"close_ready\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Ready\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ready\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"duplicate_ack\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Receipt\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"Ack\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": false, \"name\": \"notice\", \"loanFrom\": \"slot\", \"err\": false, \"entry\": true}]}, {\"params\": [], \"orderParams\": [], \"name\": \"stop_observing\", \"keyParams\": [], \"formals\": [{\"ty\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"ok\": true, \"name\": \"slot\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"name\": \"Read\", \"kind\": \"nominal\", \"arguments\": [{\"name\": \"AfterAck\", \"kind\": \"nominal\", \"arguments\": []}]}, \"ok\": true, \"name\": \"pending\", \"loanFrom\": \"slot\", \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": false, \"params\": [], \"name\": \"Submitted\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Both\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"AfterAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Target\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ack\", \"hostOwned\": false, \"fields\": [], \"constructible\": true, \"anchor\": null}, {\"resource\": false, \"params\": [], \"name\": \"Ready\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"P\"], \"name\": \"Read\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"LateAck\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [], \"name\": \"Settled\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}, {\"resource\": false, \"params\": [\"K\"], \"name\": \"Receipt\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchorView\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}, \"anchor\": {\"kind\": \"slice\", \"element\": {\"kind\": \"word\"}}}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before-provider-edit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/provider-change/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": true, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "after-provider-edit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/provider-change/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\": [{\"params\": [], \"orderParams\": [], \"name\": \"try_consume\", \"keyParams\": [], \"formals\": [{\"ty\": {\"name\": \"Ticket\", \"kind\": \"nominal\", \"arguments\": []}, \"ok\": false, \"name\": \"ticket\", \"loanFrom\": null, \"err\": false, \"entry\": true}, {\"ty\": {\"kind\": \"word\"}, \"ok\": true, \"name\": \"refused\", \"loanFrom\": null, \"err\": true, \"entry\": true}]}], \"nominals\": [{\"resource\": true, \"params\": [], \"name\": \"Ticket\", \"hostOwned\": false, \"fields\": [], \"constructible\": false, \"anchor\": null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "invalid-provider-after-success",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "core-api",
+        "$RUNS/provider-change/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "try_consume"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"Core declaration query rejected the program:\\nstderr:\\n$RUNS/provider-change/provider.vive:51: expected an import, type, record, resource, procedure, table or map declaration\"}\n"
+    },
+    {
+      "label": "wrong-command-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-emit-core",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-emit-core-export",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-emit-core-unit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-run",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "run",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    },
+    {
+      "label": "wrong-command-build",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "build",
+        "$VIVE_ROOT/surface/tests/interfaces/client.vive",
+        "--lake",
+        "$LAKE",
+        "--core-query",
+        "compiled",
+        "--select",
+        "client"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "{\"status\": \"tool-error\", \"message\": \"--select requires core-api\"}\n"
+    }
+  ],
+  "limits": "Fresh checked retrieval only; no native run, new lowering, source snapshot or agent-cost measurement.",
+  "positive_queries": 18,
+  "negative_queries": 10,
+  "provider_edit_checks": 3,
+  "wrong_command_rejections": 7
+}
