@@ -4,12 +4,13 @@ from itertools import product
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/".lake/build/bin"
-source=HERE/"held.vive"
+source=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else HERE/"held.vive"
 with tempfile.TemporaryDirectory() as tmp:
     tmp=Path(tmp)
     sp.run([BIN/"vive","check",source],check=True)
