@@ -157,23 +157,90 @@ done:
   return ok
 end
 
+proc base64_full_from_bytes in src:bytes table:bytes value?:word ok = value err =
+  locals i:word a:word b:word c:word d:word bad:word
+  bytes.load i src 0 ?
+  bytes.load a table i ?
+  bytes.load i src 1 ?
+  bytes.load b table i ?
+  bytes.load i src 2 ?
+  bytes.load c table i ?
+  bytes.load i src 3 ?
+  bytes.load d table i ?
+  or bad a b
+  or bad bad c
+  or bad bad d
+  lt bad 64 ?
+  shl value a 18
+  shl i b 12
+  or value value i
+  shl i c 6
+  or value value i
+  or value value d
+  return ok
+end
+
+# Four complete quanta pack into one eight-byte and one four-byte write.
+proc base64_decode_four in src:bytes dst:mutbytes table:bytes ok = err =
+  locals a?:word b?:word c?:word d?:word word:word bits:word
+  call base64_full_from_bytes src[0,4] table a ?
+  call base64_full_from_bytes src[4,4] table b ?
+  call base64_full_from_bytes src[8,4] table c ?
+  call base64_full_from_bytes src[12,4] table d ?
+  shl word a 40
+  shl bits b 16
+  or word word bits
+  shr bits c 8
+  or word word bits
+  bytes.write dst 0 u64be word ?
+  shl word c 24
+  or word word d
+  and word word 4294967295
+  bytes.write dst 8 u32be word ?
+  return ok
+end
+
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.
 proc base64_decode_prefix in src:bytes dst:mutbytes table:bytes consumed?:word written?:word ok = consumed written err =
-  locals n:word symbols:word pos:word out:word left:word word:word value:word count:word c:word read:word idx:word shift:word
+  locals n:word symbols:word pos:word out:word left:word word:word value:word count:word c:word read:word idx:word shift:word cap:word room:word groups:word fit:word rem:word limit:word
   bytes.len n src
+  bytes.len cap dst
   bytes.len symbols table
   le 256 symbols ?
   set pos 0
   set out 0
   set value 0
   set count 0
+  shr groups n 4
+  divmod fit rem cap 12 ?
+  select.lt groups groups fit groups fit
+  shl limit groups 4
+bulk:
+  lt pos limit else next
+  call base64_decode_four src[pos,16] dst[out,12] table[0,256] -> advance next
+advance:
+  add pos pos 16
+  add out out 12
+  jump bulk
 next:
   sub left n pos
   le 4 left -> group tail
 group:
   bytes.read word src pos u32be ?
-  call base64_read_quad table word value count ?
+  call base64_read_quad table[0,256] word value count ?
+  eq count 4 else limited
+  sub room cap out
+  le 3 room else limited
+  shr c value 8
+  bytes.write dst out u16be c ?
+  and c value 255
+  add idx out 2
+  bytes.store dst idx c ?
+  add pos pos 4
+  add out out 3
+  jump next
+limited:
   call base64_store_prefix dst out value count ?
   add pos pos count
   eq count 4 -> next done
