@@ -71,7 +71,7 @@ def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, text in [("pristine",source),("observed",observed)]:
         (tmp/"unit.c").write_text(text)
-        sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,*(["-DPRISTINE"] if name=="pristine" else []),
+        sp.run([os.getenv("CC","clang"),"-O2","-std=c11",*flags,*(["-DPRISTINE"] if name=="pristine" else []),
                 "-I",CORE/"runtime","-I",tmp,HERE/"audit.c","-o",tmp/name],check=True)
     sp.run([os.getenv("RUSTC","rustc"),"--edition=2021","-O",rust_source or HERE/"stock.rs","-o",tmp/"rust"],check=True)
     cases, trials = corpus()
