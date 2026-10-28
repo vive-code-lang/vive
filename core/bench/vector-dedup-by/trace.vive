@@ -40,7 +40,7 @@ fill:
   jump fill
 open:
   ref.local r vec
-  slice.open view r 0 n else invalid
+  slice.open view r 0 n else initial_snapshot_failed
   drop view
   drop r
   set calls 0
@@ -82,7 +82,7 @@ finish:
 digest:
   buffer.len size vec
   ref.local r vec
-  slice.open view r 0 size else invalid
+  slice.open view r 0 size else final_snapshot_failed
   drop view
   drop r
   set h 7
@@ -121,5 +121,9 @@ refused:
 broken_pair:
   fault
 invalid:
+  fault
+initial_snapshot_failed:
+  fault
+final_snapshot_failed:
   fault
 end
