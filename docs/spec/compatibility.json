@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.36",
+  "edition": "0.1-draft.37",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 35,
-  "core_reviewed_commit": "2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5",
+  "contract_revision": 36,
+  "core_reviewed_commit": "4ad9f71d5679c7337f00151131ea07d4f7dffe68",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -73,7 +73,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -1022,6 +1022,34 @@
         "VC-005",
         "VC-007"
       ]
+    },
+    {
+      "id": "compact-unread-slice",
+      "path": "core/spec/examples/compact-unread-slice.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 73,
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-007"
+      ],
+      "note": "A view skips a front hole and keeps its element live while an independent cursor advances. An empty range at the end succeeds and a range beyond it refuses."
+    },
+    {
+      "id": "compact-slice-release",
+      "path": "core/spec/examples/compact-slice-release.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'cur' has a live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "note": "Even an empty slice of a cursor excludes transferring its storage back to a buffer."
     },
     {
       "id": "borrowed-priority",

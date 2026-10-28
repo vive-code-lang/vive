@@ -1,0 +1,68 @@
+import ../../std/compaction.vive
+
+# The held element belongs to the first cursor, so the second can advance.
+private proc read_pair in view:slice<word> other:compact<word> result?:word ok = result err =
+  locals held:ref<word> item:word value:word
+  slice.get held view 0 else refused
+  compact.next other item else missing
+  ref.word value held
+  add result value item
+  drop held
+  return ok
+missing:
+  drop held
+refused:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals a:buffer<word> b:buffer<word> cur:compact<word> other:compact<word> item:word view:slice<word>
+  buffer.init a 3 else refused
+  set item 11
+  buffer.put a item else full
+  set item 22
+  buffer.put a item else full
+  set item 33
+  buffer.put a item else full
+  buffer.init b 1 else no_other
+  set item 7
+  buffer.put b item else full_other
+  compact.open cur a
+  compact.open other b
+  compact.next cur item else no_item
+  drop item
+  slice.open view cur 1 1 else no_view
+  call read_pair view other result else bad_view
+  drop view
+  compact.next_back cur item else no_tail
+  add result result item
+  drop item
+  slice.open view cur 2 0 -> unexpected at_end
+at_end:
+  slice.open view cur 1 0 else no_tail
+  drop view
+  call compact_finish<word> cur a -> close_other close_other
+close_other:
+  call compact_finish<word> other b -> finish finish
+finish:
+  drop a
+  drop b
+  return ok
+refused:
+  return err
+full:
+  fault
+no_other:
+  fault
+full_other:
+  fault
+no_item:
+no_view:
+  fault
+bad_view:
+  fault
+no_tail:
+  fault
+unexpected:
+  fault
+end

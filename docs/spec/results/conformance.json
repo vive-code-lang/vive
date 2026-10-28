@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.30",
-  "contract_revision": 29,
+  "edition": "0.1-draft.37",
+  "contract_revision": 36,
   "passed": true,
-  "git_base": "61d2785395ed49278fa19ac52776c83ba58caa8c",
-  "reviewed_core_revision": "714823395e1f1a3115f8ea6912a313cbcb11bdd4",
+  "git_base": "1a5364f85c46b34710f6ea6fcd0ce4b4086cf1b1",
+  "reviewed_core_revision": "4ad9f71d5679c7337f00151131ea07d4f7dffe68",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -48,6 +48,8 @@
     "core/spec/examples/compaction-finish.vive",
     "core/spec/examples/compact-endpoints.vive",
     "core/spec/examples/compact-back-loan.vive",
+    "core/spec/examples/compact-unread-slice.vive",
+    "core/spec/examples/compact-slice-release.vive",
     "core/bench/borrowed-order/priority.vive",
     "core/spec/examples/ordered-hash-refusal.vive",
     "core/bench/ieee/boundary.vive",
@@ -74,7 +76,8 @@
     "core/bench/ieee/signed64/bits.vive",
     "core/bench/paired-positions/walk.vive",
     "core/bench/btree-set-algebra/set_algebra.vive",
-    "core/spec/examples/paired-order-refusal.vive"
+    "core/spec/examples/paired-order-refusal.vive",
+    "core/bench/scalar-inputs/value-bindings.vive"
   ],
   "fixtures": [
     {
@@ -330,6 +333,18 @@
       "expected": "negative"
     },
     {
+      "id": "compact-unread-slice",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "compact-slice-release",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
       "id": "borrowed-priority",
       "profile": "storage",
       "outcome": "passed",
@@ -490,6 +505,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "explicit-word-input",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -522,7 +543,8 @@
     "owned-collections",
     "storage-table-arithmetic",
     "compaction-finish",
-    "compact-endpoints"
+    "compact-endpoints",
+    "compact-unread-slice"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -532,8 +554,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
   },
   "storage_boundary_cases": {
     "scalar": 1,
@@ -548,7 +570,7 @@
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "compaction": "6160 compaction custody histories, 40 ordinary interpreter cases, 8 interpreter faults and 8 static refusals passed",
-  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /tmp/vive-spec-y9zjdfue/cursor-vacancy",
+  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /tmp/vive-spec-fvvkcacb/cursor-vacancy",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",

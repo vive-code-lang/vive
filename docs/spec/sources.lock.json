@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5",
+  "reviewed_commit": "4ad9f71d5679c7337f00151131ea07d4f7dffe68",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -836,7 +836,19 @@
     },
     {
       "path": "core/bench/scalar-inputs/value-bindings.vive"
+    },
+    {
+      "path": "core/Vive/Values/Span.lean"
+    },
+    {
+      "path": "core/bench/vector-cursor-slice/View.lean"
+    },
+    {
+      "path": "core/spec/examples/compact-unread-slice.vive"
+    },
+    {
+      "path": "core/spec/examples/compact-slice-release.vive"
     }
   ],
-  "review_reason": "Reviewed explicit live word inputs, their private copies and both ordinary exits, checked declaration names, generic specialization and scalar call admission. The intervening reference API, indexed-fill proofs and guarded C rendering keep their separate execution and trust boundaries."
+  "review_reason": "Reviewed the added compaction cursor sources of slice.open, their result origins, the Reference projection, native bounds, and checked IntoIter and Drain wrappers against the existing compaction and borrow rules. The component proof, pointer observations and complete lifecycle clocks retain their separate scopes."
 }
