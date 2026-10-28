@@ -268,6 +268,23 @@ this route. A preservation proof for those host operations remains open.
 The ordinary `LowLevel.compileSource` entry
 accepts System values. Support for those host views at that entry still needs
 a connector. K-means exercises mutable traversal inside the pinned Rust module.
+
+The storage pilot replaces one loop in the safe LZ4 decoder used by Regolith
+0.2.1. Rust lends a mutable output slice to a synchronous Vive call. The
+`mutbytes` procedure copies in forward order, so a later read can observe an
+earlier write. The caller advances its cursor only after success. A short view
+can retain a copied prefix on refusal. A small Rust bridge owns the unsafe
+external call. With both safe codec features enabled, the original LZ4 sink
+module still forbids unsafe code. Linking the intended provider is a host
+obligation. [Vive loop and Rust bridge](../../ports/defradb/regolith_lz4/README.md).
+
+The original Regolith write, flush, read and reopen test passed. The port
+matched stock Rust on 30 captured SSTable blocks and all 210 full or truncated
+decoder responses. On that tape, the checked periodic-copy lowering reduced
+whole-decoder guest instructions by 6.85% against the earlier Vive compiler.
+Stock Rust used 0.72% fewer instructions relative to its own count. This
+comparison counts decoder work. Elapsed database throughput requires its own
+measurement.
 [Host renderer](../../core/Vive/RustHost.lean).
 Their retained results and
 reproduction details belong in the
