@@ -41,50 +41,30 @@ class BodyProbe:
         return prefix+body, sorted(mappings, key=lambda row: row['core_line'])
 
 
-def probe(source, library, *, source_name=None, syntax='explicit'):
-    """Parse one closed candidate and elaborate to the existing checked plan."""
+@dataclass
+class ParsedBranches:
+    arms: dict
+    positions: dict
+    arm_tokens: dict
+    syntax: str
+    end: object
+
+
+def raw_word(p):
+    token = p.token
+    try:
+        value = p.integer()
+    except Diagnostic:
+        fail('S_BODY_WORD', 'use an unsigned literal within 0..4294967295', token)
+    if not 0 <= value <= MAX_DOMAIN:
+        fail('S_BODY_WORD', 'authored Core-word literals retain the Surface bound 0..4294967295', token)
+    return value
+
+
+def parse_branches(p, name, *, syntax='continuation'):
+    """Parse one declaration's bodies without querying or needing a provider."""
     if syntax not in ('explicit', 'continuation'):
         raise ValueError('unknown operation-body source probe')
-    p = Parser(source, allow_imports=True, source_name=source_name)
-
-    def raw():
-        token = p.token
-        try:
-            value = p.integer()
-        except Diagnostic:
-            fail('S_BODY_WORD', 'use an unsigned literal within 0..4294967295', token)
-        if not 0 <= value <= MAX_DOMAIN:
-            fail('S_BODY_WORD', 'authored Core-word literals retain the Surface bound 0..4294967295', token)
-        return value
-
-    p.take('module'); module = p.reference().text; p.take(';')
-    if p.token.text in ('pub', 'import', 'domain', 'resource', 'sum'):
-        fail('S_BODY_SCOPE', 'the probe accepts one private operation declaration without imports or local types', p.token)
-    name = p.name(); p.take('='); target = p.reference()
-    parts = target.text.split('.')
-    if library is None or len(parts) != 2 or parts[0] != 'core':
-        fail('S_BODY_SCOPE', 'select a public operation in the checked Core provider', target)
-    if name.text == 'core' or 'surface_'+name.text in {'surface_export', *library.names}:
-        fail('S_BODY_SCOPE', 'private body name collides with the provider or a reserved entry', name)
-    p.take('('); literals = {}
-    if p.token.text != ')':
-        while True:
-            formal = p.name(); p.take(':')
-            if formal.text in literals:
-                fail('S_DUPLICATE', 'duplicate literal-bound role', formal)
-            literals[formal.text] = raw()
-            if p.token.text not in (',', ')'):
-                fail('S_BODY_WORD', 'provider bindings are literals, not scalar expressions', p.token)
-            if not p.accept(','): break
-    p.take(')')
-    try:
-        operation = project(library, parts[1])
-        if set(literals) != {f.name for f in operation.formals if f.core_type == 'word'}:
-            raise ValueError('bind every word role and no resource role')
-        selected = specialize(operation, literals)
-    except ValueError as error:
-        fail('S_BODY_SCOPE', str(error), target)
-    reserved = {f.name for f in operation.formals}
     arms, positions, arm_tokens = {}, {}, {}
 
     def parse_arm(edge, arm):
@@ -105,7 +85,7 @@ def probe(source, library, *, source_name=None, syntax='explicit'):
                 p.take('('); role = p.name().text; p.take(')'); p.take(';')
                 action = {'drop': role}
             elif p.accept('exchange'):
-                p.take('('); role = p.name().text; p.take(','); index = raw()
+                p.take('('); role = p.name().text; p.take(','); index = raw_word(p)
                 if p.token.text != ',': fail('S_BODY_WORD', 'exchange index must be a literal', p.token)
                 p.take(','); word = p.name().text; p.take(')')
                 if not p.accept('else') or not p.accept('{') or not p.accept('}'):
@@ -115,12 +95,10 @@ def probe(source, library, *, source_name=None, syntax='explicit'):
                 if token.text in RESERVED or token.text == '<eof>':
                     fail('S_BODY_SCOPE', 'only raw-word locals, exchange, drop and return are in this probe', token)
                 local = p.name()
-                if local.text in reserved:
-                    fail('S_BODY_SCOPE', 'a local cannot shadow provider role '+local.text, local)
                 if local.text in locals_: fail('S_DUPLICATE', 'duplicate body-local binding', local)
                 if not p.accept(':='):
                     fail('S_BODY_SCOPE', 'body locals have inferred raw-word types; use := with a literal', local)
-                value = raw()
+                value = raw_word(p)
                 if p.token.text != ';': fail('S_BODY_WORD', 'raw-word initializers cannot contain expressions', p.token)
                 p.take(';'); locals_.add(local.text); action = {'set': local.text, 'value': value}
             positions[(edge, len(actions))] = token
@@ -140,17 +118,66 @@ def probe(source, library, *, source_name=None, syntax='explicit'):
         if p.token.text == 'else':
             arm = p.take(); parse_arm('err', arm)
 
-    if p.token.text != '<eof>' or not arms:
-        fail('S_BODY_SCOPE', 'the probe requires one declaration with at least one explicit body', p.token)
+    if not arms:
+        fail('S_BODY_SCOPE', 'the probe requires at least one explicit body', p.token)
+    return ParsedBranches(arms, positions, arm_tokens, syntax, p.tokens[p.pos-1])
+
+
+def elaborate(module, name, target, literals, parsed, library):
+    """Apply fresh checked metadata without reparsing or mutating the syntax."""
+    parts = target.text.split('.')
+    if library is None or len(parts) != 2 or parts[0] != 'core':
+        fail('S_BODY_SCOPE', 'select a public operation in the checked Core provider', target)
+    if name.text == 'core' or 'surface_'+name.text in {'surface_export', *library.names}:
+        fail('S_BODY_SCOPE', 'private body name collides with the provider or a reserved entry', name)
+    try:
+        operation = project(library, parts[1])
+        if set(literals) != {f.name for f in operation.formals if f.core_type == 'word'}:
+            raise ValueError('bind every word role and no resource role')
+        if any(type(value) is not int or not 0 <= value <= MAX_DOMAIN for value in literals.values()):
+            raise ValueError('authored literal bindings must stay within the Surface numeric bound')
+        selected = specialize(operation, literals)
+    except ValueError as error:
+        fail('S_BODY_SCOPE', str(error), target)
+    reserved = {f.name for f in operation.formals}
+    for edge, actions in parsed.arms.items():
+        for index, action in enumerate(actions):
+            if 'set' in action and action['set'] in reserved:
+                fail('S_BODY_SCOPE', 'a local cannot shadow provider role '+action['set'], parsed.positions[(edge, index)])
+    arms = dict(parsed.arms)
     identity = tuple(edge for edge in ('ok', 'err') if edge not in arms)
     for edge in identity:
         arms[edge] = [{'return': [n for n in selected.boundary.roles(edge) if n != selected.boundary.root]}]
     try:
         plan = derive(selected, arms)
     except BranchPlanError as error:
-        token = positions.get((error.edge, error.action_index), arm_tokens.get(error.edge, name))
+        token = parsed.positions.get((error.edge, error.action_index), parsed.arm_tokens.get(error.edge, name))
         fail('S_BODY_PLAN', str(error), token)
     frame = {f.name for f in selected.operation.formals} | {slot.name for slot in plan.slots}
     if len(frame) > 256:
         fail('S_LIMIT', 'operation body exceeds 256 total Core frame slots, including hidden operands', name)
-    return BodyProbe(module, name, library, plan, positions, identity, syntax)
+    return BodyProbe(module, name, library, plan, parsed.positions, identity, parsed.syntax)
+
+
+def probe(source, library, *, source_name=None, syntax='explicit'):
+    """Standalone experimental source wrapper; the public loader remains closed."""
+    p = Parser(source, allow_imports=True, source_name=source_name)
+    p.take('module'); module = p.reference().text; p.take(';')
+    if p.token.text in ('pub', 'import', 'domain', 'resource', 'sum'):
+        fail('S_BODY_SCOPE', 'the probe accepts one private operation declaration without imports or local types', p.token)
+    name = p.name(); p.take('='); target = p.reference()
+    p.take('('); literals = {}
+    if p.token.text != ')':
+        while True:
+            formal = p.name(); p.take(':')
+            if formal.text in literals:
+                fail('S_DUPLICATE', 'duplicate literal-bound role', formal)
+            literals[formal.text] = raw_word(p)
+            if p.token.text not in (',', ')'):
+                fail('S_BODY_WORD', 'provider bindings are literals, not scalar expressions', p.token)
+            if not p.accept(','): break
+    p.take(')')
+    parsed = parse_branches(p, name, syntax=syntax)
+    if p.token.text != '<eof>':
+        fail('S_BODY_SCOPE', 'the probe requires one declaration', p.token)
+    return elaborate(module, name, target, literals, parsed, library)

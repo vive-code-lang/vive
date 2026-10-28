@@ -59,8 +59,12 @@ the public path; the separate action-count bound is not a substitute.
 
 ## Public-tool integration
 
-- Split source parsing from checked-provider elaboration so the ordinary parser
-  can retain the body without a provider query or reparsing the whole module.
+- The probe now separates `parse_branches` from checked-provider `elaborate`.
+  Parsing needs no provider and stops at the declaration boundary; elaboration
+  builds fresh lexical views and adds omitted exits without mutating the syntax.
+  Integrate this split into the ordinary parser without enabling unreviewed bodies.
+  Re-elaboration tests cover new duties on both exits and provider/local name
+  collisions; parsed syntax is never authority to reuse an earlier contract.
 - Extend the module checker and private-unit dispatcher while retaining stale
   source checks, import precedence and all old forwarding-only behavior.
 - Make `check`, `emit-core-unit` and private authoring context describe the

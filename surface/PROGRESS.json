@@ -294,15 +294,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-continuation-qualified-context-next",
-    "summary": "Direct continuation source b2a8c640 qualifies the same 5/26 source cases and 6/48 plus18/18 receiver; 43 vs94 client tokens, only ~3.6% provider-inclusive saving. Public admission waits for shared-spec handback. Continue required-context and broader composition work.",
+    "status": "operation-parser-separated-context-next",
+    "summary": "Pure branch parsing is separated from fresh checked-provider elaboration. All 10 positives preserve emitted Core/maps/contracts vs52fe5225; 424 unit tests and static paired specs pass. Public admission still waits for shared-spec handback; required-context and broader composition remain next.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
       "surface/tests/operations/split",
       "surface/tests/test_operation_branches.py",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "surface/compiler/operation_bodies.py",
+      "surface/tests/test_operation_bodies.py"
     ],
     "next": [
       "Prepare the concrete paired-spec/public-loader admission handoff without editing Core-owned shared files",
@@ -310,7 +312,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c5ee301d290c12a39b477d393d7f16d61b8758b1",
+    "published_checkpoint": "52fe522595685f1b30153cbbad8763cbee5502a6",
     "admission_proposal": "surface/tests/operations/composition/ADMISSION.md"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

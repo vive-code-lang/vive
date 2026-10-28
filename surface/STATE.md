@@ -50,8 +50,15 @@ domain conversion, nested owning calls or stored outcome is silently admitted.
 | Return-order repair: 3 Reference/18 native observations | `eeec0f6f` | `docs/spec/results/surface-operation-branch-ordering.json` |
 | Full-width internal word transport: 4 Reference/24 native observations | `7b13253c` | `docs/spec/results/surface-operation-branch-words.json` |
 
-The latest full project-environment suite passes **419 tests**, including the
-continuation evidence and complete-frame budget cases. Latest paired static checks pass
+Parsing and provider elaboration are now separate inside the probe. Reusing a
+parse does not cache identity exits or exact-view identities: a new provider duty
+is forwarded on an omitted exit, while a written exit must explicitly return it.
+New provider/local collisions reject at the original source position. All ten
+positive bodies preserve their emitted Core, source maps and complete contracts
+relative to `52fe5225`; this comparison is not a new native qualification.
+
+The latest full project-environment suite passes **424 tests**, including the
+fresh-provider, continuation evidence and complete-frame cases. Latest paired static checks pass
 20 contracts, 42 retained features, 24 resource profiles and 311 reviewed sources.
 The last atlas check covered 293 pages/51,432 local links. These records are not
 claims about unrun future revisions or general native correctness.
