@@ -83,3 +83,43 @@ cleanup:
 refused:
   return err
 end
+
+private proc insert_one in q:Deque<ShiftItem> index:word tag:word h:word ok = err =
+  locals item:ShiftItem box:owner key:word tail:word
+  and key tag 1
+  xor tail key 90
+  owner.from box key tail else refused
+  pack item key box
+  mul h h 33
+  call deque_insert<ShiftItem> q index item -> inserted retained
+inserted:
+  add h h 1
+  return ok
+retained:
+  call settle item h -> done done
+done:
+  return ok
+refused:
+  return err
+end
+
+proc insert_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
+  locals q:Deque<ShiftItem> h:word tag:word
+  set h 7
+  call deque_init<ShiftItem> q cap else refused
+  call fill q n front else cleanup
+  set tag n
+  call insert_one q first tag h else cleanup
+  eq count 2 else finish
+  add tag n 1
+  call insert_one q second tag h else cleanup
+finish:
+  call drain q h -> return_value return_value
+return_value:
+  move h result
+  return ok
+cleanup:
+  call drain q h -> refused refused
+refused:
+  return err
+end

@@ -2,7 +2,9 @@ import ../../std/owned_deque.vive
 
 # Keep the backing, elements and length fixed across at most 64 indexed removals.
 private proc shift_batch<T> in q:Deque<T> n:word mode:word ok = err =
-  locals i:word limit:word last:word near:word index:word side:word item:T
+  locals i:word limit:word last:word near:word index:word side:word insert:word item:T
+  and insert mode 8
+  and mode mode 7
   eq mode 0 -> done start
 start:
   select.lt limit n 64 n 64
@@ -39,6 +41,17 @@ scattered:
   add index index 17
   and index index last
 take:
+  eq insert 0 -> remove pop
+pop:
+  eq side 0 -> pop_front pop_back
+pop_front:
+  call deque_pop_front<T> q item else refused
+  jump put
+pop_back:
+  call deque_pop_back<T> q item else refused
+put:
+  call deque_insert<T> q index item -> advance held
+remove:
   call deque_remove<T> q index item else refused
   eq side 0 -> append prepend
 append:

@@ -104,6 +104,38 @@ theorem remove_order (valid : head < cap) (room : len ≤ cap)
   repeat' split
   all_goals omega
 
+/-- After the shift, insertion consumes its candidate and fills the final hole.
+    On an occupied target the actual operation retains both inputs untouched. -/
+theorem put_final (cells : Array (Option Value)) (pos : UInt64) (item : Value)
+    (vacant : cells[pos.toNat]? = some none) :
+    runOp policy #[some (.indexed count cells), some item] mem (.sput 0 (.lit pos) 1) =
+      .ok ⟨true, #[some (.indexed (count+1) (cells.set! pos.toNat (some item))), none], mem⟩ := by
+  simp [runOp, readIndexed, liveAt, readArg, vacant, bind, Except.bind, pure, Except.pure]
+
+theorem put_occupied_retains (cells : Array (Option Value)) (pos : UInt64) (item previous : Value)
+    (used : cells[pos.toNat]? = some (some previous)) :
+    runOp policy #[some (.indexed count cells), some item] mem (.sput 0 (.lit pos) 1) =
+      .ok ⟨false, #[some (.indexed count cells), some item], mem⟩ := by
+  simp [runOp, readIndexed, liveAt, readArg, used, bind, Except.bind, pure, Except.pure]
+
+/-- Insertion sends every old logical position at or after the index one place
+    right. Before the index it keeps the old position. Either physical side
+    may wrap while filling the initial endpoint hole. -/
+theorem insert_order (valid : head < cap) (room : len < cap)
+    (resident : j < len) (prefixSide : Bool) :
+    let newHead := if prefixSide then (if head = 0 then cap-1 else head-1) else head
+    let newOffset := if j < index then j else j+1
+    let oldShifted := if prefixSide then
+        (if j < index then (if head+j = 0 then cap-1 else head+j-1) else head+j)
+      else (if j < index then head+j else head+j+1)
+    slot cap newHead newOffset = (if oldShifted < cap then oldShifted else oldShifted-cap) := by
+  cases prefixSide <;> simp only [Bool.false_eq_true, Bool.true_eq, if_false, if_true] <;> unfold slot
+  all_goals repeat' split
+  all_goals omega
+
+#print axioms put_final
+#print axioms put_occupied_retains
+#print axioms insert_order
 #print axioms remove_order
 #print axioms move_hole
 #print axioms walk_prefix
