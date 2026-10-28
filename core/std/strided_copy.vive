@@ -35,9 +35,18 @@ contiguous: sub distance rows 1
   set active_rows 1
   set step 0
 relation_check: sub gap suffix_at prefix_len
-  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation ?
-  lt relation 2 ?
+  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation -> classified check_row
+classified: lt relation 2 ?
 done: return ok
+# INT64_MIN has no positive signed pitch. The checked extent can contain at
+# most two such rows. Compare their active bytes directly with the gap.
+check_row: le suffix_at low -> next_row before_gap
+before_gap: add distance low active_width
+  le distance prefix_len ?
+next_row: sub active_rows active_rows 1
+  eq active_rows 0 -> done advance_row
+advance_row: add low low step
+  jump check_row
 end
 
 # Pack the active rows in display order. Validate both views before writing

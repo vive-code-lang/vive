@@ -62,5 +62,14 @@ int main(void)
     assert(!vive_rows_readable(0, 2, UINT64_MAX, 1, 1, 1, 1));
     assert(!vive_rows_readable(0, 4, 0, 0, 2, UINT64_MAX, UINT64_MAX));
     assert(vive_rows_readable(UINT64_MAX, 0, UINT64_MAX, 8, 0, 3, -1));
+    const uint64_t far = UINT64_C(1) << 63;
+    const uint8_t left = 11, right = 173;
+    uint8_t out[2] = {0xa5, 0xa5};
+    uint64_t written = UINT64_MAX;
+    assert(vive_rows_readable(0, 2, 3, 1, 1, 1, far));
+    assert(!vive_copy_rows(&left, 1, &right, 1, out, 2, far + 1, far, 1, 2, far + 1, &written));
+    assert(written == UINT64_MAX && out[0] == 0xa5 && out[1] == 0xa5);
+    assert(vive_copy_rows(&left, 1, &right, 1, out, 2, far, far, 1, 2, far, &written));
+    assert(written == 2 && out[0] == right && out[1] == left);
     printf("%u row layouts, %u copies and %u unchanged refusals\n", cases, fits, cases - fits);
 }
