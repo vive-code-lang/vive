@@ -22,6 +22,31 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+**Active slice: settlement controls qualified; next internal call composition.**
+Selected-query tooling is published at `349eae40`. The hand-Core settlement at
+`656352be` passes seven source pairs, six Reference/36 native cases and two
+admitted policy controls (12/12). Its separately frozen generation holdout at
+`b09acf8e` passes eight Reference/48 native cases and three controls (24/24),
+including MAX-1→MAX and a constant-generation mutation. Reports and strict
+validators are linked from `surface/tests/operations/settlement/README.md`.
+No Surface nested call or new production provider authority is admitted.
+
+Incoming `111a0287` and `ac4b4e3b`/stdlib changes are preserved. Matching tools at
+`1f8e5a51` repeat the generation and public-body receivers with identical
+receipts apart from pins. The selected-query receiver also passed after the
+compiler refactor. `surface-toolset-reconciliation.json` retains the actual
+replays losslessly; original evidence stays pinned. All 450 unit tests and paired
+static checks pass. Core owns shared paired/atlas paths for D55. No compiler
+build is still pending.
+
+Next publish this checkpoint, then freeze and implement a bounded internal
+nested-call plan. Preserve both ordinary exits, unrelated duties, exact lexical
+roots, complete result ordering and frame/action budgets. Compare generated
+units with both independent receivers before any new Surface spelling. The
+scripted provider's public close has no word result or raw_ack; the generation
+holdout uses an explicit test-only observation. Foreign adapter acknowledgement
+counts and private generation-returning close remain a separate profile.
+
 **D54/C53 admits bounded private operation continuations through the public
 Surface loader.** The checkpoint is published at `e202ada3`. Both references, generated HTML,
 compatibility/changelog and atlas paths were explicitly returned to Core.
@@ -85,8 +110,8 @@ or complete accessibility audit is claimed.
 The next slice adds repeatable `core-api --select NAME` without a new query
 encoding or admission grant. Clean-source qualification at `a2d10418` passes 46 actual CLI commands across
 both engines, opaque/readable types, exact exit roles and imported-provider
-changes. Evidence is in `docs/spec/results/surface-query-selection.json`. All
-447 unit tests and paired static checks pass; publish this focused checkpoint. See
+changes. Evidence is in `docs/spec/results/surface-query-selection.json`. That checkpoint is published at `349eae40`; its original 447-test run remains
+separate from the current 450-test result. See
 `surface/tests/interfaces/selection.json` for the preimplementation controls.
 Next freeze a larger private settlement client: stale acknowledgement must
 return the original late duty; accepted acknowledgement can recycle and explicitly
