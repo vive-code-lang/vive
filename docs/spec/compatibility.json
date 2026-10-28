@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.43",
+  "edition": "0.1-draft.44",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 42,
-  "core_reviewed_commit": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
+  "contract_revision": 43,
+  "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -58,7 +58,7 @@
       "id": "VC-004",
       "title": "Custody survives every path",
       "surface_status": "two-owner-private-explicit-word-instances",
-      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants",
+      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy",
       "connector_status": "bounded-private-synchronous-owner-instances",
       "profiles": [
         "system",
@@ -100,7 +100,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry.",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -182,7 +182,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values leaves borrow Rust byte slices for one call and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes.",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -228,7 +228,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust",
+      "core_status": "native analyses, proved call-site workers, word tables and byte maps; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -463,7 +463,7 @@
       "id": "rust-values",
       "entry": "Vive.Values.Rust.emit / nativeRust export",
       "status": "implemented-readonly",
-      "excludes": "non-64-bit targets, owned or mutable formals, calls, faults, host references in results and unsupported operations"
+      "excludes": "non-64-bit targets, owned or mutable formals, non-word locals, returned references, recursive calls, foreign procedures, explicit faults and unsupported operations"
     },
     {
       "id": "owning-rust-host",
@@ -618,7 +618,7 @@
       "profile": "rust-values",
       "kind": "negative",
       "procedure": "swap_field",
-      "diagnostic": "borrowed Rust export takes words and shared byte views",
+      "diagnostic": "borrowed Rust export takes words and shared word or byte views",
       "contracts": [
         "VC-007",
         "VC-013"
@@ -1514,6 +1514,158 @@
         "VC-013"
       ],
       "note": "Core admits the file position. The Rust export cannot represent its typed slice input or attached result."
+    },
+    {
+      "id": "sqrt-negative-zero",
+      "path": "core/spec/examples/sqrt-zero.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 9223372036854775808,
+      "contracts": [
+        "VC-007",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "sqrt-mixed-precision",
+      "path": "core/spec/examples/sqrt-mixed.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected f64",
+      "contracts": [
+        "VC-007"
+      ]
+    },
+    {
+      "id": "sqrt-owning-refusal",
+      "path": "core/spec/examples/sqrt-owning.vive",
+      "api": "core/spec/examples/sqrt-owning.api",
+      "profile": "owning-rust-host",
+      "kind": "negative",
+      "diagnostic": "owning worker rejects reachable floating arithmetic requiring environment admission",
+      "contracts": [
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "sqrt-rust-values-refusal",
+      "path": "core/bench/ieee/sqrt.vive",
+      "profile": "rust-values",
+      "kind": "negative",
+      "procedure": "root32",
+      "diagnostic": "word locals",
+      "contracts": [
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "private-word-buffer-transfer",
+      "path": "core/bench/foreign/owned-buffer/read.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-013",
+        "VC-016"
+      ],
+      "note": "Admission of the checked protocol only. Native provider and syscall checks run in its separate Linux fixture."
+    },
+    {
+      "id": "foreign-buffer-retained",
+      "path": "core/spec/examples/foreign-buffer-retained.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "a foreign word buffer must transfer on success and keep its entry occupancy on refusal",
+      "contracts": [
+        "VC-004",
+        "VC-013"
+      ]
+    },
+    {
+      "id": "foreign-buffer-reuse",
+      "path": "core/spec/examples/foreign-buffer-reuse.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'data' is not definitely live",
+      "contracts": [
+        "VC-004",
+        "VC-013"
+      ]
+    },
+    {
+      "id": "foreign-buffer-borrow",
+      "path": "core/spec/examples/foreign-buffer-borrow.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "words or owned word buffers",
+      "contracts": [
+        "VC-005",
+        "VC-013"
+      ]
+    },
+    {
+      "id": "borrowed-rust-span-recovery",
+      "path": "core/bench/read-span/host/calls.vive",
+      "profile": "rust-values",
+      "kind": "positive",
+      "procedure": "recovered_prefix",
+      "contracts": [
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "borrowed-rust-nested-window",
+      "path": "core/bench/byte-windows/borrowed.vive",
+      "profile": "rust-values",
+      "kind": "positive",
+      "procedure": "nested_read",
+      "contracts": [
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "borrowed-rust-recursion",
+      "path": "core/spec/examples/borrowed-rust-boundaries.vive",
+      "profile": "rust-values",
+      "kind": "negative",
+      "procedure": "recursive",
+      "diagnostic": "borrowed Rust export needs acyclic procedure calls",
+      "contracts": [
+        "VC-013"
+      ]
+    },
+    {
+      "id": "borrowed-rust-foreign",
+      "path": "core/spec/examples/borrowed-rust-boundaries.vive",
+      "profile": "rust-values",
+      "kind": "negative",
+      "procedure": "external",
+      "diagnostic": "borrowed Rust export cannot call a foreign procedure",
+      "contracts": [
+        "VC-013"
+      ]
+    },
+    {
+      "id": "borrowed-rust-fault",
+      "path": "core/spec/examples/borrowed-rust-boundaries.vive",
+      "profile": "rust-values",
+      "kind": "negative",
+      "procedure": "faulting",
+      "diagnostic": "borrowed Rust export cannot lower a faulting instruction",
+      "contracts": [
+        "VC-013"
+      ]
     }
   ],
   "surface_development_profile": {

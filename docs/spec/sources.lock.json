@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "aa6021b9c99acabad89a5cb732ed0d0f6b22077e",
+  "reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -911,7 +911,31 @@
     },
     {
       "path": "core/Vive/Values/WordUpdateBounds.lean"
+    },
+    {
+      "path": "core/Vive/IEEE/Sqrt.lean"
+    },
+    {
+      "path": "core/Vive/IEEE/SqrtBounds.lean"
+    },
+    {
+      "path": "core/bench/ieee/sqrt.vive"
+    },
+    {
+      "path": "core/bench/foreign/owned-buffer/read.vive"
+    },
+    {
+      "path": "core/bench/foreign/owned-buffer/provider.h"
+    },
+    {
+      "path": "core/bench/foreign/owned-buffer/provider.c"
+    },
+    {
+      "path": "core/bench/byte-windows/borrowed.vive"
+    },
+    {
+      "path": "core/bench/read-span/host/calls.vive"
     }
   ],
-  "review_reason": "Reviewed the direct slice checker, windows, host export exclusions and local C packaging on the published address-width and modular-fill compiler. The incoming Surface private-instance projection preserves borrowed-position exclusions."
+  "review_reason": "Reviewed the checked binary square-root operation, word-buffer transfer through a module grant, and synchronous borrowed Rust word and byte views. The reference, native provider and Rust evidence have separate scopes. Surface's private explicit provider instances retain their D43 rules."
 }

@@ -60,7 +60,25 @@ def run_tests(work, lean):
                    "import_after_write", "vive_import_after_write", "after_callback", "vive_after_callback",
                    "--trust-foreign-module", SOURCE])
     (generated / "vive_point.c").write_bytes(run("point", [native, "export", POINT, "swr_point_float_one", "vive_point"]).stdout)
+    roots = HERE / 'sqrt.vive'
+    run("sqrt-export", [native, "export-many", roots, generated, "root32", "vive_root32", "root64", "vive_root64"])
+    for symbol in ("sqrt", "sqrtf"):
+        provider = work / f"provider-{symbol}.vive"
+        provider.write_text(
+            f"import storage\nprivate foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
+            "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
+            "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
+            "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
+        for label, args in [
+            ("single", ["export", provider, "mixed", "vive_mixed"]),
+            ("grouped", ["export-local", roots, "root32", "vive_root", "--from",
+                         provider, "scalar", "vive_scalar"]),
+        ]:
+            error = run(f"reserved-{symbol}-{label}", [native, *args, "--trust-foreign-module", provider], status=1)
+            assert not error.stdout and b"conflicts with the scalar runtime" in error.stderr
+
     negative = {
+        "sqrt-mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.sqrt y x", "expected f64"),
         "mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.from_bits y 0\nfp.add x x y", "expected f32"),
         "same": ("locals x:f32\nfp.from_bits x 0 ?\nfp.convert x x", "different precisions"),
         "unchecked": ("locals x:f32\nfp.from_bits x 8", "requires a failure edge"),
@@ -86,6 +104,13 @@ def run_tests(work, lean):
     pairs = [(1 << 31, 1 << 63), (0xff800001, 0x7ff0000000000001), (1, 1), (1 << 32, 7)]
     aggregate = "".join(f"vector_bits {low} {high}\n" for low, high in pairs).encode()
     aggregate_ref = run("aggregate-reference", [lean, "--run", probe, SOURCE], aggregate).stdout.decode().splitlines()
+    # Signed zero, the smallest subnormal and rounding in each precision.
+    root_cases = [(32, 0x80000000, 0x80000000), (32, 1, 0x1a3504f3),
+                  (32, 0x40000000, 0x3fb504f3), (64, 1, 0x1e60000000000000),
+                  (64, 0x4000000000000000, 0x3ff6a09e667f3bcd)]
+    root_inputs = "".join(f"root{w} {bits}\n" for w, bits, _ in root_cases).encode()
+    root_ref = run("sqrt-reference", [lean, "--run", probe, roots], root_inputs).stdout.splitlines()
+    assert list(map(int, root_ref)) == [result for _, _, result in root_cases]
     units = sorted(generated.glob("*.c"))
     for cc in ("clang", "gcc"):
         flags = [cc, "-std=c11", "-D_GNU_SOURCE", "-O3", "-march=native", "-I", CORE / "runtime"]
@@ -112,6 +137,12 @@ def run_tests(work, lean):
             actual = "|".join([str(out.value) if ok else "refused", view(a), view(b)])
             assert actual == expected and (ok or out.value == SENTINEL), (cc, case, actual, expected)
             rows.append(actual)
+        for width, bits, expected in root_cases:
+            root = getattr(dll, f"vive_root{width}")
+            root.argtypes = [U64, C.POINTER(U64)]
+            root.restype = C.c_bool
+            out = U64(SENTINEL)
+            assert root(bits, C.byref(out)) and out.value == expected, (cc, width, bits)
         vector = dll.vive_vector_bits
         vector.argtypes = [U64, U64, C.POINTER(U64), C.POINTER(U64)]
         vector.restype = C.c_bool

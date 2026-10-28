@@ -1,5 +1,20 @@
 # Specification changes
 
+## 0.1-draft.44 - contract revision 43
+
+Core adds three supported operations under VC-004, VC-007, VC-013 and VC-016.
+A checked procedure can take the square root of a binary32 or binary64 value
+at the same precision. A granted foreign leaf can accept or return a whole
+word buffer on success. Refusal retains the prior owner, and the wrapper
+publishes a buffer result only on success. The provider must release exclusive
+access before returning the buffer. A Rust export can borrow word and byte
+slices through a synchronous chain of checked calls. The callee can return
+changed word arguments on either ordinary exit.
+
+Surface keeps D43's private explicit word instances and callable ABI. The
+three additions have Core fixtures. Direct Surface syntax for floating square
+root, borrowed-view exports and provider-buffer transfer remains pending.
+
 ## 0.1-draft.43 - contract revision 42
 
 Surface S-LIBRARY-002 admits private explicit `= target[word];` bindings from the
