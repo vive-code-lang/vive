@@ -324,15 +324,22 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
   -- A map's definition is its canonical loop, even for programmatic clients.
   let sources ← p.procs.mapM fun d => match d.byteMap with
-    | some spec => pure (spec.elaborate d.name d.origin d.location d.isPrivate)
+    | some spec =>
+      if d.floatFamily then pure d
+      else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
   let p : Program := { p with procs := sources }
   let scope ← ProcedureScope.bind p.procs
-  let procs : List Proc ← scope.procs.mapM fun d => do
-    let some spec := d.byteMap | return d
-    let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
-    return { d with byteMap := some { spec with mapper := mapper.name } }
-  let p : Program := { p with procs }
+  let mut bodies := []
+  for d in scope.procs do
+    if d.floatFamily then
+      for body in ← Check.floatImplementations scope d do bodies := body :: bodies
+    else if let some spec := d.byteMap then
+      let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
+      bodies := { d with byteMap := some { spec with mapper := mapper.name } } :: bodies
+    else
+      bodies := d :: bodies
+  let p : Program := { p with procs := bodies.reverse }
   let records ← Check.checkDeclarations p
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome then
