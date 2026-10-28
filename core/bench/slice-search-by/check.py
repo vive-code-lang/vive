@@ -1,6 +1,7 @@
 """Check each Rust comparison against its original Vive resident and final insertion position."""
 import argparse
 from bisect import bisect_left, bisect_right
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -75,11 +76,15 @@ def negatives(tmp):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--sanitize", action="store_true")
+    p.add_argument("--out", type=Path, help="retain the emitted C, binaries and input corpus")
     args = p.parse_args()
     rows = list(checks())
     corpus = "".join(" ".join(map(str, r)) + "\n" for r in rows)
-    with TemporaryDirectory() as directory:
+    if args.out is not None:
+        args.out.mkdir(parents=True)
+    with (nullcontext(args.out) if args.out is not None else TemporaryDirectory()) as directory:
         tmp = Path(directory)
+        (tmp / "inputs").write_text(corpus)
         sp.run([BIN / "vive", "check", SRC], check=True)
         rejected = negatives(tmp)
         unit = sp.check_output([BIN / "nativeC", "export", SRC, "search_trace", "vive_search_trace"])
