@@ -28,20 +28,101 @@ private def wordRules (proc : CheckedProc) : FormalPlan.Rules := Id.run do
 def planFormals (plan : FormalPlan.Plan) : List Formal :=
   plan.flatMap fun (name,positions) => positions.map (name,·)
 
+private theorem disjoint_eq (xs ys : List Nat) :
+    (xs.all fun x => !ys.contains x) = (ys.all fun y => !xs.contains y) := by
+  apply Bool.eq_iff_iff.mpr
+  simp [List.all_eq_true]
+  exact ⟨fun h i hi hj => h i hj hi,fun h i hi hj => h i hj hi⟩
+
+private theorem calls_eq (slots : List Nat) (actuals : List (Nat × Nat)) (allowed : Nat → Bool) :
+    (actuals.all fun (a,j) => !slots.contains a || allowed j) =
+      (slots.all fun i => actuals.all fun (a,j) => a != i || allowed j) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.all_eq_true]
+  constructor
+  · intro h i hi pair hp
+    rcases pair with ⟨a,j⟩
+    by_cases same : a = i
+    · subst a
+      simpa [hi] using h (i,j) hp
+    · simp [same]
+  · intro h pair hp
+    rcases pair with ⟨a,j⟩
+    by_cases present : a ∈ slots
+    · simpa [present] using h a present (a,j) hp
+    · simp [present]
+
+private def primitiveGroup (slots : List Nat) (op : Op) : Bool :=
+  match written true op with
+  | some changed => changed.all fun i => !slots.contains i
+  | none => slots.all fun i => SlotUse.disjoint i op
+
+private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
+    primitiveGroup slots op = slots.all (fun i => primitiveKeeps i op) := by
+  cases found : written true op with
+  | none => simp only [primitiveGroup,primitiveKeeps,found]
+  | some changed => simpa only [primitiveGroup,primitiveKeeps,found] using disjoint_eq changed slots
+
+private def permitsGroup (formals : List Formal) (slots : List Nat) : Instr → Bool
+  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
+    !slots.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
+  | .step op .. => primitiveGroup slots op
+  | _ => true
+
+private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (instr : Instr) :
+    permitsGroup formals slots instr = slots.all (fun i => permits formals i instr) := by
+  cases instr with
+  | step op yes no =>
+    cases op <;> simp only [permitsGroup,permits]
+    case call name _ args windows =>
+      exact calls_eq slots args.zipIdx (fun j => formals.contains (name,j) && !windows.any (·.position == j))
+    all_goals exact primitiveGroup_eq slots _
+  | jump _ | ret _ | fault => simp [permitsGroup,permits]
+
+/-- Resolve the procedure once and check its kept positions together. -/
+private def validatesGroup (p : Checked) (formals : List Formal) (group : String × List Nat) : Bool :=
+  match group.2 with
+  | [] => true
+  | positions => (p.findProc? group.1).any fun proc =>
+    positions.all (eligible proc) && proc.code.all (permitsGroup formals positions)
+
+private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : String) (positions : List Nat) :
+    validatesGroup p formals (name,positions) = positions.all (fun i => validates p formals (name,i)) := by
+  cases positions with
+  | nil => rfl
+  | cons first more =>
+    cases found : p.findProc? name with
+    | none => simp only [validatesGroup,validates,found,Option.any_none,List.all_cons,Bool.false_and]
+    | some proc =>
+      apply Bool.eq_iff_iff.mpr
+      simp only [validatesGroup,validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
+      exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
+        fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
+
+private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
+    plan.all (validatesGroup p (planFormals plan)) = (planFormals plan).all (validates p (planFormals plan)) := by
+  let formals := planFormals plan
+  change plan.all (validatesGroup p formals) = (plan.flatMap fun (name,slots) => slots.map (name,·)).all (validates p formals)
+  simp only [List.all_flatMap,List.all_map]
+  apply congrArg (List.all plan)
+  funext group
+  rcases group with ⟨name,positions⟩
+  exact validatesGroup_eq p formals name positions
+
 /-- Check the closed set with the same per-instruction rule used for named inputs. -/
 def buildPlan (p : Checked) : FormalPlan.Plan :=
   let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
   let formals := planFormals plan
-  if formals.all (validates p formals) then plan else []
+  if plan.all (validatesGroup p formals) then plan else []
 
 theorem buildPlan_closed (p : Checked) :
     (planFormals (buildPlan p)).all (validates p (planFormals (buildPlan p))) = true := by
   let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
   let formals := planFormals plan
-  by_cases kept : formals.all (validates p formals) = true
+  by_cases kept : plan.all (validatesGroup p formals) = true
   · have same : buildPlan p = plan := if_pos kept
     rw [same]
-    exact kept
+    exact (groups_eq p plan).symm.trans kept
   · have empty : buildPlan p = [] := if_neg kept
     rw [empty]
     rfl
