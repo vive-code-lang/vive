@@ -18,12 +18,18 @@ def expand(record):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--cohort',type=Path,required=True)
-    parser.add_argument('--qualification',type=Path,required=True)
+    parser.add_argument('--cohort',type=Path)
+    parser.add_argument('--qualification',type=Path)
+    parser.add_argument('--replay',type=Path)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--disposition',required=True)
     args = parser.parse_args()
-    raw = dict(cohort=json.loads(args.cohort.read_text()),qualification=json.loads(args.qualification.read_text()))
+    if args.replay:
+        assert not args.cohort and not args.qualification
+        raw = dict(replay=json.loads(args.replay.read_text()))
+    else:
+        assert args.cohort and args.qualification
+        raw = dict(cohort=json.loads(args.cohort.read_text()),qualification=json.loads(args.qualification.read_text()))
     def normalize(value):
         if isinstance(value,dict):
             result = {key:normalize(item) for key,item in value.items() if key not in ('session_id','uuid')}
