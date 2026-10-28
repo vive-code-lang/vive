@@ -32,7 +32,7 @@ def expected(x, mode):
         if x == 4:
             return 1091
         return (x + (249 if x < 4 else 1000)) & MAX
-    return ((x + 500) & MAX, (x + 4294901760) & MAX, MAX - x)[mode - 1]
+    return ((x + 500) & MAX, (x + 4294901760) & MAX, MAX - x, x, x)[mode - 1]
 
 
 def main():
@@ -42,7 +42,7 @@ def main():
     args = parser.parse_args()
     native = args.bin_dir / "nativeC"
     fixture = HERE / "native.vive"
-    cases = [(x, mode) for mode in range(4) for x in (*range(9), MAX)]
+    cases = [(x, mode) for mode in range(6) for x in (*range(9), MAX)]
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         unit = temp / "query.c"

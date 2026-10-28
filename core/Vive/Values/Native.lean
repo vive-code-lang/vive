@@ -444,8 +444,9 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
 private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
   let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
+  let slot := e.place 0
   return ["  " ++ tableDeclaration words spec.width,
-    "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+    "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
 
 /-- Definition locals cannot capture the external function being called. -/
 private def foreignLocalPrefix (symbol : String) : String := Id.run do
