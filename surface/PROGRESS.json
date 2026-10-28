@@ -295,12 +295,12 @@
       "surface/compiler/core_calls.py",
       "surface/tests/libraries/consumed-words"
     ],
-    "step": "Implement the frozen ordinary word-copy extension after baseline qualification; compose paired rules after D38/C37 handoff",
+    "step": "Implement and qualify the frozen ordinary word-copy extension on merged D38/C37",
     "published_checkpoint": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
-    "core_tools_built_from": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
+    "core_tools_built_from": "8b75c70c39e88bed27885048a209851ab17fd461",
     "verified": [
       "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
       "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
@@ -308,11 +308,12 @@
       "Exact earlier nullary493e9bd0 bounds/artifact records retained and validated without new execution",
       "Merged peer work through b69b669d; coherent Core build2850ab0b; all twelve model candidates requalify at d7943b2e with original observations unchanged",
       "271 unit groups; paired D37/C36 pass",
-      "Atlas251 pages/43096 local links; no reader or visual code changed"
+      "Atlas251 pages/43096 local links; no reader or visual code changed",
+      "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links"
     ],
     "remaining": [
       "Implement and fully qualify word-only snapshot consumption; retain independent expectations and existing owner/transition refusals",
-      "Reconcile the incoming D38/C37 spec release before composing paired interface text; do not overwrite peer metadata",
+      "Compose S-LIBRARY-001 and paired contract edits on merged D38/C37 without changing Core semantics",
       "Publish complete repair evidence and pre-extension controls, then continue direct typed-binding research without hiding adapter/client costs"
     ],
     "paired_files": "No language or ABI rule change; D37/C36 unchanged",
@@ -376,7 +377,8 @@
       "freeze": "a1f42e43",
       "baseline": "1115045c",
       "status": "Core admits all three providers and checked projections expose the intended occupancy; current Surface refuses specifically for input-retention. Original control per Clang/GCC64 Reference/192 native plus direct Core witness and two controls passes. First baseline launch used wrong expected CLI exit code1; corrected to actual structured rejection2 in a separate retained run. No compiler admission change yet.",
-      "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged."
+      "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged.",
+      "d38_baseline": "c5357e47: all three Core admissions/projections and specific Surface refusals repeat with tools8b75c70c"
     },
     "next_design": "surface/authoring/agent-pilot/NEXT.md"
   },

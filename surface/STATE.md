@@ -45,9 +45,11 @@ old owner/transition gates, then qualify the unchanged oracle and new controls.
 The independent read-only Opus review recommends direct typed binding work;
 [the next-step decision](authoring/agent-pilot/NEXT.md) distinguishes actual
 Core aliases/storage types from the current nominal-owner gate. No private-return
-inference or anonymous-range syntax is selected. Core's D38/C37 release is being
-prepared by the other team; preserve its forthcoming spec-review metadata and
-coordinate paired edits after that handoff. The last verified published state
+inference or anonymous-range syntax is selected. Core's D38/C37 release is merged at `8b75c70c`, with coherent Core tools
+rebuilt at that revision. Baseline `c5357e47` repeats all three admissions,
+checked occupancy projections and specific Surface refusals. Compose paired
+edits on this edition and preserve its Core review metadata. Before the
+extension, 272 unit groups and all 255 atlas pages / 43,764 local links pass. The last verified published state
 is `c11bc1a9`, with a retained board receipt. Keep going after the next push.
 
 ### Completed generation pilot
