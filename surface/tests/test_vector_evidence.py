@@ -41,3 +41,13 @@ class VectorCoreEvidenceTests(unittest.TestCase):
             with self.assertRaises(AssertionError):evidence.validate_core(changed)
         record['runs']['gcc']['controls'][0]['native']['words']=[0,2,2,1]
         with self.assertRaises(AssertionError):evidence.validate_core(record)
+
+
+class VectorReconciledEvidenceTests(unittest.TestCase):
+    def test_current_core_replay_is_separate(self):
+        record=json.loads((ROOT/'docs/spec/results/surface-vector-reconciled.json').read_text())
+        revision='052102420373da3d616964d0aefd00d71b4d4913'
+        self.assertEqual(set(record['arms']),{'surface','core'})
+        evidence.validate(record['arms']['surface'],source=revision,tools=revision)
+        evidence.validate_core(record['arms']['core'],source=revision,tools=revision)
+        with self.assertRaises(AssertionError):evidence.validate(record['arms']['surface'])

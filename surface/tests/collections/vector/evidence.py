@@ -7,7 +7,7 @@ SOURCE='d2c819386555d2566f5896ca233f60f015d899db'
 TOOLS='61e26a79b6431c991cddf52cd4b94e9f5c8edc7c'
 
 
-def validate(report):
+def validate(report, *, source=SOURCE, tools=TOOLS):
     assert report['status']=='passed' and set(report['runs'])=={'clang','gcc'}
     cases={row['id']:row for row in json.loads((HERE/'cases.json').read_text())['cases']}
     assert len(cases)==32
@@ -19,7 +19,7 @@ def validate(report):
     for run in report['runs'].values():
         assert run['status']=='passed' and run['freeze']=='61e26a79'
         assert run['source_state_start']==run['source_state_end']
-        assert run['source_state_start']['commit']==SOURCE and run['core_tools_built_from']==TOOLS
+        assert run['source_state_start']['commit']==source and run['core_tools_built_from']==tools
         assert run['reference_count']==64 and run['native_count']==192
         assert set(run['reference'])=={'inline','shared'}
         assert set(run['native'])=={strategy+'-'+profile for strategy in ('inline','shared') for profile in ('O0','O2','sanitized')}
@@ -43,7 +43,7 @@ def validate(report):
         for strategy in ('inline','shared'):assert commands[strategy+'-sanitized']['stderr_bytes']==0
 
 
-def validate_core(report):
+def validate_core(report, *, source='9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae', tools=TOOLS):
     assert report['status']=='passed' and set(report['runs'])=={'clang','gcc'}
     cases={row['id']:row for row in json.loads((HERE/'cases.json').read_text())['cases']}
     refs={key:{name:row['expected'][name] for name in ('status','words','allocation_attempts')}
@@ -51,8 +51,8 @@ def validate_core(report):
     for run in report['runs'].values():
         assert run['status']=='passed' and run['freeze']=='61e26a79'
         assert run['source_state_start']==run['source_state_end']
-        assert run['source_state_start']['commit']=='9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae'
-        assert run['core_tools_built_from']==TOOLS
+        assert run['source_state_start']['commit']==source
+        assert run['core_tools_built_from']==tools
         assert run['reference_count']==64 and run['native_count']==192
         assert set(run['reference'])=={'direct','adapter'}
         assert set(run['native'])=={arm+'-'+profile for arm in ('direct','adapter') for profile in ('O0','O2','sanitized')}
