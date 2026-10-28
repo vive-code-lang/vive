@@ -91,7 +91,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}
   match op with
-  | .store .. | .copyWithin .. => { base with sameLength := true }
+  | .store .. => { base with sameLength := true }
   | .cmp fn a b => { base with compared := r.comparison fn a b ok }
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base
