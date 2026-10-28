@@ -38,7 +38,7 @@
       "id": "core-library-outcome-input",
       "source": "module entry; domain N=0..3; helper(value:Result[N,N])->Result[N,N]; pub run()->N{return 0;}",
       "diagnostic": "S_UNSUPPORTED",
-      "origin": "entry.vive"
+      "origin": null
     },
     {
       "id": "nested-outcome-input",
@@ -50,7 +50,7 @@
       "id": "public-owner-result",
       "source": "module entry; domain N=0..3; resource H using finish; pub run(value:Result[H,N])->N{return 0;}",
       "diagnostic": "S_RESOURCE",
-      "origin": "entry.vive"
+      "origin": null
     },
     {
       "id": "outcome-access-mode",
@@ -92,5 +92,6 @@
       "id": "public-outcome-input",
       "previous": "S_UNSUPPORTED"
     }
-  ]
+  ],
+  "diagnostic_correction": "The two import-free refusal sources retain the existing monolithic parser location: source is null, with positive line/column. The initial freeze assumed entry.vive as for imported graphs. Diagnostic codes and acceptance remain unchanged; no behavior expectation changed."
 }
