@@ -444,8 +444,8 @@ def conformance(lake=None):
         env['CC'] = compiler
         run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         run([sys.executable, core / 'bench/host-results/check.py'])
-        run([sys.executable, core / 'bench/byte-views/packed.py'])
-        run([sys.executable, core / 'bench/byte-views/packed-write.py'])
+        packed_reads = run([sys.executable, core / 'bench/byte-views/packed.py']).strip()
+        packed_writes = run([sys.executable, core / 'bench/byte-views/packed-write.py']).strip()
         run([sys.executable, core / 'bench/signed-words/check.py'])
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
@@ -489,8 +489,8 @@ def conformance(lake=None):
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
-              'packed_byte_reads': '162 inputs through reference, native and forced portable byte order',
-              'packed_byte_writes': '328 inputs through reference, native and forced portable byte order; read-only writer rejected',
+              'packed_byte_reads': packed_reads,
+              'packed_byte_writes': packed_writes,
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'storage_growth': storage_growth,

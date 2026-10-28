@@ -1,0 +1,6 @@
+import storage
+
+proc replace_field in source:bytes value:word ok = err =
+  bytes.write source 0 u48be value ?
+  return ok
+end
