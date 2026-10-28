@@ -83,6 +83,7 @@ private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (inst
 private def validatesGroup (p : Checked) (formals : List Formal) (group : String × List Nat) : Bool :=
   match group.2 with
   | [] => true
+  | [i] => validates p formals (group.1,i)
   | positions => (p.findProc? group.1).any fun proc =>
     positions.all (eligible proc) && proc.code.all (permitsGroup formals positions)
 
@@ -91,13 +92,16 @@ private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : 
   cases positions with
   | nil => rfl
   | cons first more =>
-    cases found : p.findProc? name with
-    | none => simp only [validatesGroup,validates,found,Option.any_none,List.all_cons,Bool.false_and]
-    | some proc =>
-      apply Bool.eq_iff_iff.mpr
-      simp only [validatesGroup,validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
-      exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
-        fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
+    cases more with
+    | nil => simp [validatesGroup]
+    | cons second rest =>
+      cases found : p.findProc? name with
+      | none => simp only [validatesGroup,validates,found,Option.any_none,List.all_cons,Bool.false_and]
+      | some proc =>
+        apply Bool.eq_iff_iff.mpr
+        simp only [validatesGroup,validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
+        exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
+          fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
 
 private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
     plan.all (validatesGroup p (planFormals plan)) = (planFormals plan).all (validates p (planFormals plan)) := by
