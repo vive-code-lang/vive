@@ -1,4 +1,6 @@
 import importlib.util
+import copy
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -49,6 +51,29 @@ class AgentPilotAccounting(unittest.TestCase):
         summary = run.summarize(report)['treatments']['surface']
         self.assertFalse(summary['usage_complete'])
         self.assertIsNone(summary['provider_tokens_per_accepted_task'])
+
+    def test_retained_observations_and_costs_reject_corruption(self):
+        saved = {name:sys.modules.pop(name,None) for name in ('oracles','retain')}
+        original_path = sys.path[:]
+        try:
+            sys.path.insert(0,str(HERE))
+            spec = importlib.util.spec_from_file_location('pilot_validation',HERE/'validate.py')
+            validator = importlib.util.module_from_spec(spec); spec.loader.exec_module(validator)
+            path = HERE.parents[2]/'docs/spec/results/surface-agent-pilot-first.json'
+            original = json.loads(path.read_text())
+            data = validator.validate(original)
+            def missing_case(d): d['cohort']['tasks'][0]['attempts'][0]['grade']['observations']['clang-san'].pop()
+            def wrong_cost(d): d['cohort']['summary']['treatments']['surface']['known_provider_tokens'] -= 1
+            def sanitizer(d): next(c for c in d['cohort']['tasks'][0]['attempts'][0]['grade']['commands'] if c['label']=='clang-san')['stderr']='runtime error'
+            for mutate in (missing_case,wrong_cost,sanitizer):
+                changed = copy.deepcopy(data); mutate(changed)
+                with self.subTest(mutation=mutate.__name__),self.assertRaises(AssertionError):
+                    validator.validate(dict(records=changed,pool={}))
+        finally:
+            sys.path[:] = original_path
+            for name,value in saved.items():
+                sys.modules.pop(name,None)
+                if value is not None: sys.modules[name]=value
 
 
 if __name__ == '__main__':
