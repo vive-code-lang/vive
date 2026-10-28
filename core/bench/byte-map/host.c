@@ -8,6 +8,8 @@ bool vive_map_u24be_u24le(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *
 
 bool vive_exercise(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_partial_table(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_lookup_output(const uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
+bool vive_lookup_inplace(uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
 bool vive_exercise_inplace(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_captured_output(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_inplace_unary(uint8_t *, size_t, uint64_t *);
@@ -80,4 +82,14 @@ int main(void) {
     assert(result == 4 && wide[1] == 7 && wide[3] == 8);
     uint64_t shared = 1;
     assert(!vive_inplace_unary((uint8_t *)&shared, sizeof shared, &shared) && shared == 1);
+    uint8_t table[] = {10,12,14}, indexed[] = {2,0}, applied[2];
+    assert(vive_lookup_output(indexed, 2, applied, 2, table, 3, &result));
+    assert(result == 2 && applied[0] == 14 && applied[1] == 10);
+    indexed[0] = 1;
+    indexed[1] = 3;
+    result = 17;
+    assert(!vive_lookup_inplace(indexed, 2, table, 3, &result));
+    assert(result == 17 && indexed[0] == 12 && indexed[1] == 3);
+    assert(!vive_lookup_inplace(table, 2, table, 3, &result));
+    assert(result == 17 && table[0] == 10 && table[1] == 12 && table[2] == 14);
 }

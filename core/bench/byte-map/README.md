@@ -13,6 +13,8 @@ map invert_samples u8 u16le invert
 
 `map scale inplace u16le multiply with word` gives `scale` one exclusive `plane:mutbytes`, a `context:word` and a vacant `out?:word`. The mapper receives the sample and a fresh copy of `context` on every call. The mapper can update its local copy. `with word` also works with separate source and destination views, and an in-place map may use a one-argument mapper.
 
+`map translate inplace u8 lookup with bytes` passes the same read-only byte view to every call of `lookup(sample:word, table:bytes)`. It works with separate output, too. The table may share storage with a read-only source. It must be disjoint from the mutable destination. A lookup refusal leaves the current element unchanged and preserves the prefix already written.
+
 A separate-output map may read its input elements in reverse order. For example,
 `map flip reverse u24be u24le word_identity` writes the final source element
 first and preserves the byte order declared for each element. The destination

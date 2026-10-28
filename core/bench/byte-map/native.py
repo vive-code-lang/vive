@@ -57,6 +57,14 @@ refused:
 end
 map captured_output u8 u16be captured with word
 map inplace_unary inplace u16be transform
+private proc lookup in x:word table:bytes ok = err =
+  locals value:word
+  bytes.load value table x ?
+  set x value
+  return ok
+end
+map lookup_output u8 u8 lookup with bytes
+map lookup_inplace inplace u8 lookup with bytes
 """
 
 
@@ -152,12 +160,15 @@ def main():
         rows.extend(f"{name} {csv(src)} {csv(dst)} {status} {context}"
                     for name, _, src, dst, context, status in inplace)
         rows += ["captured_output 1,2 0,6,0,7 4 5", "inplace_unary 0,1,0,2 0,2,0,3 4"]
+        rows += ["lookup_output 2,0 14,10 2 10,12,14", "lookup_output 1,3 12,231 err 10,12,14",
+                 "lookup_inplace 2,0 14,10 2 10,12,14", "lookup_inplace 1,3 12,3 err 10,12,14"]
         expected = temp / "reference.txt"
         expected.write_text("\n".join(rows))
         subprocess.run(["lake", "env", "lean", "--run", HERE / "Compare.lean", source, expected],
                        cwd=CORE, check=True)
         units = []
-        for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary", "map_u24be_u24le"):
+        for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary",
+                     "map_u24be_u24le", "lookup_output", "lookup_inplace"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([args.bin_dir / "nativeC", "export", source, name, "vive_" + name],
