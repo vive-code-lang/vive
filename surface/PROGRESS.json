@@ -317,12 +317,17 @@
       "268 unit groups; 247 atlas pages /42425 local links"
     ],
     "remaining": [
-      "Reconcile proof-import cleanup, check paired references and publish with verified broadcast",
+      "Publish reconciled checkpoint with verified broadcast, then continue the visible agent-development pilot",
       "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
       "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
     ],
     "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "reconciliation": {
+      "source": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+      "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+      "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

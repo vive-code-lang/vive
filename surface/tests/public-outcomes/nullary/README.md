@@ -15,7 +15,10 @@ The [physical corpus](PROTOCOL.md) is frozen at `8ab8d6d9`; forty-five additiona
 unused one/three/five-tag and singleton-payload cases are frozen at `449fa142`.
 The original emitter passes the new physical and Clang bounds corpora at
 `e90a99b9`. The optimized emitter is qualified at `f6fff5c4`, using coherent
-Core tools `e0a6a02a` throughout.
+Core tools `e0a6a02a` throughout. After the later proof-import cleanup, tools
+rebuilt at `493e9bd0` repeat both bounds corpora (90 Reference /270 native per
+compiler) and the artifact comparison unchanged. This limited reconciliation
+does not relabel the earlier full qualification.
 
 | Optimized corpus | Reference | Native | Additional checks |
 | --- | ---: | ---: | --- |

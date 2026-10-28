@@ -39,8 +39,10 @@ The real five-event policy's generated Core falls 824/828→639/643 bytes; C fal
 1610→1331. GCC `.text` remains 71 bytes and Clang 56, byte-identical. This is no
 application size, runtime speed or source/whole-agent token win. Paired D37/C36
 semantics stay unchanged. The atlas checks 247 pages /42,425 local links.
-Next reconcile peer proof-import cleanup and publish this focused checkpoint
-with attribution, retaining the actual execution/tool pins.
+Peer proof-import cleanup is integrated; coherent tools rebuilt at `493e9bd0`.
+Both bounds replays repeat 90 Reference /270 native per compiler there, and the
+policy artifact comparison is unchanged. This limited reconciliation does not
+relabel the full matrix at `f6fff5c4`. Next publish with attribution and continue.
 Then proceed to the visible agent-development pilot and typed-binding research;
 keep the vector loss and stronger direct Core controls. Do not stop at 2.15x.
 
