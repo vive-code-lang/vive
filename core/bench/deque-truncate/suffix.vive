@@ -1,0 +1,80 @@
+import ../../std/owned_deque.vive
+
+private proc insert in ring:Deque<owner> id:word front:word ok = err =
+  locals item:owner tail:word
+  xor tail id 90
+  owner.from item id tail else refused
+  eq front 0 -> back first
+first:
+  call deque_push_front<owner> ring item -> done held
+back:
+  call deque_push_back<owner> ring item -> done held
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+proc suffix_trace in n:word pivot:word limit:word mode:word result?:word ok = result err =
+  locals ring:Deque<owner> cap:word i:word id:word front:word h:word ok_flag:word len:word item:owner value:word
+  set h 7
+  set ok_flag 0
+  add cap n 2
+  call deque_init<owner> ring cap else refused
+  set i 0
+fill:
+  lt i n else shorten
+  lt i pivot -> prefix suffix
+prefix:
+  sub id pivot i
+  sub id id 1
+  set front 1
+  jump put
+suffix:
+  set id i
+  set front 0
+put:
+  call insert ring id front else drain
+  add i i 1
+  jump fill
+shorten:
+  eq mode 1 -> clear truncate
+truncate:
+  call deque_truncate<owner> ring limit else drain
+  eq mode 2 -> clear repeat
+repeat:
+  eq mode 3 else snapshot
+  call deque_truncate<owner> ring limit -> snapshot drain
+clear:
+  call deque_clear<owner> ring else drain
+snapshot:
+  call deque_len<owner> ring len else drain
+  mul h h 33
+  add h h len
+  set front 0
+  call insert ring n front else drain
+  add id n 1
+  set front 1
+  call insert ring id front else drain
+  set ok_flag 1
+drain:
+  call deque_pop_back<owner> ring item else empty
+  owner.load value item 0 else settle
+  mul h h 33
+  add h h value
+  owner.load value item 1 else settle
+  mul h h 33
+  add h h value
+settle:
+  drop item
+  jump drain
+empty:
+  call deque_release_empty<owner> ring else drain
+  eq ok_flag 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end

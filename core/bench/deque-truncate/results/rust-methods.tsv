@@ -1,0 +1,3 @@
+method	rust_source	vive_source	vive_definition	semantics
+truncate	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L1147	421d5dc620d31f9020b94bff25a9b35beccd6dac	core/std/owned_deque.vive:535	Disposes of the suffix in logical order and retains the backing.
+clear	https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/collections/vec_deque/mod.rs#L1622	421d5dc620d31f9020b94bff25a9b35beccd6dac	core/std/owned_deque.vive:562	Disposes of all elements, resets the physical head and retains the backing.
