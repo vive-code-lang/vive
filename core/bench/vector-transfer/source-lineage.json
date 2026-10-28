@@ -1,0 +1,91 @@
+{
+  "purpose": "Original source pins for the transfer, reserve and existing push measurements, with their source-identical publication commits.",
+  "mapping": [
+    {
+      "original": "c3b19a566565aeb34b89d11962e5cb85cfa35500",
+      "published_source": "dbcc63de3ad1fcebe59a7b806f3610d61689b55a",
+      "tree": "e5709cd7e440cc34779ed77bc4f5c20c4f8216a3",
+      "original_parents": [
+        "ed86bb9a504e342867a9881a5ac8a909b5dc40c5"
+      ],
+      "published_parents": [
+        "ed86bb9a504e342867a9881a5ac8a909b5dc40c5"
+      ],
+      "subject": "feat(stdlib): reserve vector capacity and transfer ordered suffixes"
+    },
+    {
+      "original": "a2b18abcf4fead05631385bf991d8ef0cc53e7b1",
+      "published_source": "cceb46793bfb5edf716dce0eb0d71f63b6d243ab",
+      "tree": "1b701d95289f34f1675da6fd55c023a5b63e65a5",
+      "original_parents": [
+        "c3b19a566565aeb34b89d11962e5cb85cfa35500"
+      ],
+      "published_parents": [
+        "dbcc63de3ad1fcebe59a7b806f3610d61689b55a"
+      ],
+      "subject": "test(stdlib): compare vector transfer and reserve custody with stock Rust"
+    },
+    {
+      "original": "70c522278a2ed7cc8276b462f32a189cb69d45c9",
+      "published_source": "ac22d0e6c3d114490a5e30920ee7603d747a709c",
+      "tree": "6d4346effb4414cdc7f857c969cbd827de03b921",
+      "original_parents": [
+        "a2b18abcf4fead05631385bf991d8ef0cc53e7b1",
+        "9bb9b8bb3f1df6e4433c44105321d8ea161ce5b6"
+      ],
+      "published_parents": [
+        "cceb46793bfb5edf716dce0eb0d71f63b6d243ab",
+        "9bb9b8bb3f1df6e4433c44105321d8ea161ce5b6"
+      ],
+      "subject": "build(stdlib): join the shared lifecycle harness for vector transfer qualification"
+    },
+    {
+      "original": "5bf3c524e94c15d2f31696ad1066ea12dc810e55",
+      "published_source": "f21275eced9dc2fc084630e713fe058a3c239cfe",
+      "tree": "309cfc0c9fd96eacfe39c6e65bafab25ac876481",
+      "original_parents": [
+        "70c522278a2ed7cc8276b462f32a189cb69d45c9"
+      ],
+      "published_parents": [
+        "ac22d0e6c3d114490a5e30920ee7603d747a709c"
+      ],
+      "subject": "bench(stdlib): measure complete append, split and reserve vector lifecycles"
+    },
+    {
+      "original": "18ca716de4f0bf7c6d5b231f0cc704cf5b3f1eae",
+      "published_source": "5ac60bcd3adc7ca8c9f469ec4702b33dd2aad71a",
+      "tree": "df0610b7ed3910fe0becb681296dfaba6e715096",
+      "original_parents": [
+        "5bf3c524e94c15d2f31696ad1066ea12dc810e55"
+      ],
+      "published_parents": [
+        "f21275eced9dc2fc084630e713fe058a3c239cfe"
+      ],
+      "subject": "test(stdlib): prove exact vector transfer and checked capacity arithmetic"
+    },
+    {
+      "original": "e32fb838e570865c0735f25a174c0c304387581a",
+      "published_source": "9b513156da4a1b26e56f4c1317d4dade1bfe318b",
+      "tree": "56b3caa4e4ac6ac3fdb6e694d2535a4b05283d9e",
+      "original_parents": [
+        "18ca716de4f0bf7c6d5b231f0cc704cf5b3f1eae"
+      ],
+      "published_parents": [
+        "5ac60bcd3adc7ca8c9f469ec4702b33dd2aad71a"
+      ],
+      "subject": "perf(stdlib): keep ordinary pushes on the spare-capacity fast path"
+    },
+    {
+      "original": "f2f2ef401a722d7328376b4fe50da7336c946dce",
+      "published_source": "0eefe58498dbaa2c6b13bf4e684634f56aa35bbb",
+      "tree": "0b04d7e33ba0abe4d1518ed51e1d4a9074606782",
+      "original_parents": [
+        "e32fb838e570865c0735f25a174c0c304387581a"
+      ],
+      "published_parents": [
+        "9b513156da4a1b26e56f4c1317d4dade1bfe318b"
+      ],
+      "subject": "bench(stdlib): compare vector growth policies with matched stock binaries"
+    }
+  ]
+}
