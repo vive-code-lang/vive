@@ -1,0 +1,139 @@
+import ../../../std/slice_split_predicate.vive
+
+private proc consume in part:slice<owner> h:word ok = err =
+  locals n:word i:word r:ref<owner> tag:word
+  slice.len n part
+  mul h h 33
+  add h h 999
+  add h h n
+  set i 0
+next:
+  lt i n else done
+  slice.get r part i else refused
+  ref.load tag r 0 else broken
+  drop r
+  mul h h 33
+  add h h tag
+  add i i 1
+  jump next
+done:
+  return ok
+broken:
+  drop r
+refused:
+  return err
+end
+
+private proc walk_equal<D> in data:slice<owner> it:SliceSplit<owner,D>@data needle:ref<owner> stop:word h:word ok data needle stop h err data needle stop h
+  locals i:word part:slice<owner>
+  set i 0
+next:
+  lt i stop else done
+  call slice_split_next_equal<owner,D> data it needle part else done
+  call consume part h else failed
+  drop part
+  add i i 1
+  jump next
+done:
+  drop it
+  return ok
+failed:
+  drop part
+  drop it
+  return err
+end
+
+private proc walk_both in data:slice<owner> it:SliceSplit<owner,SplitBothEnds>@data needle:ref<owner> stop:word order:word h:word ok data needle stop order h err data needle stop order h
+  locals i:word back:word part:slice<owner>
+  set i 0
+next:
+  lt i stop else done
+  and back i 1
+  eq order 3 -> invert select
+invert:
+  xor back back 1
+select:
+  select.eq back order 1 1 back
+  eq back 0 -> forward reverse
+forward:
+  call slice_split_next_equal<owner,SplitBothEnds> data it needle part -> read done
+reverse:
+  call slice_split_next_back_equal<owner> data it needle part -> read done
+read:
+  call consume part h else failed
+  drop part
+  add i i 1
+  jump next
+done:
+  drop it
+  return ok
+failed:
+  drop part
+  drop it
+  return err
+end
+
+proc equal_trace in n:word first:word amount:word key:word shape:word kind:word limit:word order:word stop:word h?:word ok = h err =
+  locals vec:buffer<owner> data:slice<owner> box:owner separator:owner needle:ref<owner> cap:word i:word tag:word tail:word half:word all:SliceSplit<owner,SplitBothEnds>@data bounded:SliceSplit<owner,SplitAtMost>@data
+  add cap n 1
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else ready
+  shr half i 1
+  select.eq tag shape 3 half i
+  and tag tag 3
+  select.eq tag shape 0 i tag
+  select.eq tag shape 2 0 tag
+  xor tail tag 90
+  owner.from box tag tail else discard
+  buffer.put vec box else pending
+  add i i 1
+  jump fill
+ready:
+  xor tail key 90
+  owner.from separator key tail else discard
+  ref.local needle separator
+  slice.open data vec first amount else invalid
+  set h 7
+  eq kind 0 -> forward other
+forward:
+  call slice_split<owner> data all -> unlimited failed
+other:
+  eq kind 1 -> reverse limited
+reverse:
+  call slice_rsplit<owner> data all -> unlimited failed
+unlimited:
+  eq order 0 -> simple both
+simple:
+  call walk_equal<SplitBothEnds> data all needle stop h -> close failed
+both:
+  call walk_both data all needle stop order h -> close failed
+limited:
+  eq kind 2 -> bounded_forward bounded_reverse
+bounded_forward:
+  call slice_splitn<owner> data limit bounded -> walk_limited failed
+bounded_reverse:
+  call slice_rsplitn<owner> data limit bounded -> walk_limited failed
+walk_limited:
+  call walk_equal<SplitAtMost> data bounded needle stop h -> close failed
+close:
+  drop data
+  drop needle
+  drop separator
+  drop vec
+  return ok
+failed:
+  drop h
+  drop data
+invalid:
+  drop needle
+  drop separator
+discard:
+  drop vec
+refused:
+  return err
+pending:
+  drop box
+  jump discard
+end
