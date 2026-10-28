@@ -1,0 +1,83 @@
+{
+  "candidate": "c0364581fb5185861e797878245af33db96ee5b2",
+  "issuer": {
+    "compiler": "/tmp/vive-td-01a17a6d/defra-rust-composition/release-c036/source/core/.lake/build/bin/nativeRust",
+    "source": "c0364581fb5185861e797878245af33db96ee5b2",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "modes": {
+      "inline": {
+        "rows": 450,
+        "refusals": 290,
+        "rust_entrypoints": [
+          "rust_split",
+          "rust_composed"
+        ],
+        "rust_calls": 900,
+        "c_calls": 900,
+        "module_bytes": {
+          "array": 5594,
+          "stream": 1306,
+          "composed": 7560
+        },
+        "linked_wrapper_bytes": {
+          "rust_composed": 154,
+          "rust_split": 131
+        }
+      },
+      "shared": {
+        "rows": 450,
+        "refusals": 290,
+        "rust_entrypoints": [
+          "rust_split",
+          "rust_composed"
+        ],
+        "rust_calls": 900,
+        "c_calls": 900,
+        "module_bytes": {
+          "array": 5594,
+          "stream": 1306,
+          "composed": 7560
+        },
+        "linked_wrapper_bytes": {
+          "rust_composed": 154,
+          "rust_split": 131
+        }
+      }
+    },
+    "live_direct": []
+  },
+  "normal_build_actions": 127,
+  "source": "Shahzad public named exports 4cbe835b, identical through c036",
+  "literal_to_private_38c": [
+    [
+      "inline",
+      "array.rs",
+      5594
+    ],
+    [
+      "inline",
+      "stream.rs",
+      1306
+    ],
+    [
+      "inline",
+      "composed.rs",
+      7560
+    ],
+    [
+      "shared",
+      "array.rs",
+      5594
+    ],
+    [
+      "shared",
+      "stream.rs",
+      1306
+    ],
+    [
+      "shared",
+      "composed.rs",
+      7560
+    ]
+  ]
+}

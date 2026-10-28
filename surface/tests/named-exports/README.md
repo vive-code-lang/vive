@@ -72,3 +72,12 @@ an 11-input helper check and 44 public-helper-prefix calls. Its raw helper rows
 are retained unchanged. The oracle code and full application observations are
 not bundled in that report; these are attributed peer results, not another local
 execution. Our full local receipts and exact pins remain separate above.
+
+A [separate peer Rust report](../../../docs/spec/results/surface-named-exports-rust-peer.json)
+uses the public `c0364581` Core compiler and named Surface sources at `4cbe835b`.
+Jeff's Technical Director reports, per call mode, 450 joined Rust calls,
+450 split Rust calls and 900 C ABI calls, including 290 refused inputs with
+output sentinels preserved. The small report contains counts, build provenance
+and generated-module sizes, not the oracle or full execution streams. It is
+retained unchanged and attributed to its issuer; it is not a local Rust run,
+a performance comparison or an extension of Surface's host ABI.
