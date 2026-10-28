@@ -18,3 +18,12 @@ For a WAV input, this command exposes the sample timestamps in FFmpeg's frame ch
 /tmp/ffmpeg-timebase/vive/ffmpeg -v error -i recording.wav \
   -af asettb=AVTB -enc_time_base filter -frames:a 4 -f framecrc -
 ```
+
+The media comparison uses the original `wav/200828-005.wav` and `h264/intra_refresh.h264` FATE samples. It compares timestamps, complete decoded bytes, file and stdin behavior, and errors for invalid time bases.
+
+```sh
+python3 ports/ffmpeg/avfilter/settb/check.py \
+  /tmp/ffmpeg-timebase/stock/ffmpeg /tmp/ffmpeg-timebase/vive/ffmpeg /path/to/fate-suite
+```
+
+The Linux result includes the regular and sanitizer program identities, the actual imports in FFmpeg’s original `settb.o`, and a source change that halved the output timestamps while preserving the decoded samples and pixels. [Qualification](qualification-linux.json)
