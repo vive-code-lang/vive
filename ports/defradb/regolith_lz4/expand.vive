@@ -1,0 +1,19 @@
+import storage
+
+# Regolith's safe LZ4 decoder has already validated the match and output extent.
+# Later reads can observe bytes written by earlier iterations.
+proc expand_match in output:mutbytes start:word stop:word dest:word next?:word ok = next err =
+  locals i:word j:word byte:word
+  set i start
+  set j dest
+loop:
+  lt i stop else done
+  bytes.load byte output i ?
+  bytes.store output j byte ?
+  add i i 1
+  add j j 1
+  jump loop
+done:
+  set next j
+  return ok
+end
