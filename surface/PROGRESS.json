@@ -293,8 +293,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "split-internal-emitter-qualified",
-    "summary": "Internal flat emitter80cb62d3 passes the independent split receiver6/48 plus3 mutations18/18. The compact whole-contract forwarding candidate is selected for the next private source slice; explicit product remains the comparison. Neither new source route is admitted yet.",
+    "status": "private-forwarding-source-gates-prepared",
+    "summary": "Private whole-operation forwarding has frozen source/refusal and CLI boundary gates. The concise direct-Core control passes the unchanged runtime oracle; source implementation publication awaits the reserved D52/C51 slot after Core handback.",
     "paths": [
       "surface/compiler",
       "surface/tests/operations",
@@ -303,13 +303,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve incoming Core organization changes and compare admitted/generated output before publication",
-      "Freeze source refusals for standalone private literal forwarding, with complete private authoring context",
-      "Implement the bounded source route; pair its contract after Core hands back the next edition slot"
+      "Receive and review Core D51 handback without changing its claimed shared files",
+      "Publish the bounded private forwarding implementation with complete private context and paired D52/C51 contracts",
+      "Replay committed Surface source through CLI/Core/reference/native and retain evidence separately from Core controls",
+      "Compare the concise Core control and required provider/context costs; keep the minimum whole-agent gate open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1815067f83efaf77e156baf758448bea871b55f0"
+    "published_checkpoint": "687831dcfdcc6d6a0d74a77b1b41ee05f330a15d"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1658,6 +1659,23 @@
       "c_products_identical": 4,
       "new_surface_source_recompiled": false
     },
-    "next_source_slot": "D52/C51 reserved after Core D51 handback"
+    "next_source_slot": "D52/C51 reserved after Core D51 handback",
+    "split_compact_control": {
+      "source_and_tools": "af656429d80c908d1615b91134392187c7d7214e",
+      "report": "docs/spec/results/surface-operation-split-compact.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "admitted_policy_mutants": 3,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "surface_source_compiled": false
+    },
+    "argument_count_replay": {
+      "core_tools": "687831dcfdcc6d6a0d74a77b1b41ee05f330a15d",
+      "frozen_emitted_core_source": "80cb62d3dcc5b9ed40ab49f793fd84a53cca0ddb",
+      "admitted_programs": 4,
+      "c_products_identical": 4,
+      "native_reexecuted": false
+    }
   }
 }

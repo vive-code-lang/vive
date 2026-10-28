@@ -22,6 +22,20 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The concise independent Core control is frozen at `f6618c5e` and qualified at
+coherent source/tools `af656429`: 6 Reference/48 native plus three admitted
+mutants (18/18). Its [record](../docs/spec/results/surface-operation-split-compact.json)
+uses the unchanged literal oracle. Prefer this stronger source control for
+later counts; the original explicit source remains intact. Real CLI forwarding
+gates at `b9003a2b` cover five positive sources, sixteen refusals and seven
+private/host/exact-view boundaries. They precede the new source implementation's
+publication. Wait for Core D51 handback before editing the reserved D52/C51 pair.
+
+The published internal checkpoint is `687831dc`. Its rebuilt argument-count
+compiler admits all four frozen generated programs and emits byte-identical C;
+no extra native replay is claimed for that carry. The live local implementation
+and test logs are recovery work, not committed-source qualification.
+
 Core record placement is preserved at `26f1f51b`. With rebuilt tools there,
 the four frozen `80cb62d3` generated Core clients admit, emit byte-identical C,
 and repeat 6/48 plus the three policy mutations (18/18). This reexecutes frozen
