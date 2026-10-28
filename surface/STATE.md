@@ -22,6 +22,15 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Core review supplied the stronger `direct-literal.vive` control. Its separate
+local replay at `a0c82ac8` passes 6/48 and three mutants (18/18), with the same
+receipts and byte-identical C as the initialized-local control. The compact
+[record](../docs/spec/results/surface-operation-split-literal.json) reconstructs
+that actual run without duplicate raw data. A retained-word writeback holdout
+also passes: the Surface local admits, while the direct Core literal correctly
+rejects a parameter that may change. The [next composition gate](../docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone)
+preserves complete branch custody and independent lifecycle observations.
+
 The concise independent Core control is frozen at `f6618c5e` and qualified at
 coherent source/tools `af656429`: 6 Reference/48 native plus three admitted
 mutants (18/18). Its [record](../docs/spec/results/surface-operation-split-compact.json)

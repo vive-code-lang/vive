@@ -306,7 +306,8 @@
       "Receive and review Core D51 handback without changing its claimed shared files",
       "Publish the bounded private forwarding implementation with complete private context and paired D52/C51 contracts",
       "Replay committed Surface source through CLI/Core/reference/native and retain evidence separately from Core controls",
-      "Compare the concise Core control and required provider/context costs; keep the minimum whole-agent gate open"
+      "Compare the concise Core control and required provider/context costs; keep the minimum whole-agent gate open",
+      "Freeze branch-local custody and complete lifecycle behavior before admitting operation-result composition"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1676,6 +1677,23 @@
       "admitted_programs": 4,
       "c_products_identical": 4,
       "native_reexecuted": false
-    }
+    },
+    "split_literal_control": {
+      "source_and_tools": "a0c82ac84d7d51ffbcfba9d521eeb771924d7c08",
+      "report": "docs/spec/results/surface-operation-split-literal.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "all_receipts_equal_compact_except": [
+        "source_revision",
+        "core_tools_built_from",
+        "source_kind"
+      ],
+      "c_products_identical_to_compact": 4,
+      "surface_source_compiled": false,
+      "origin": "Locally reconstructed from Core reviewer inline body and original private header; separate peer observations remain attributed"
+    },
+    "next_composition_plan": "docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone"
   }
 }

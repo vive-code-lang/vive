@@ -226,3 +226,45 @@ now freezes five positive cases and sixteen refusals, including ordinary import
 precedence. Bind every scalar role before entry, and keep source literals within
 the existing `0..4294967295` bound. The internal Core-word plan's larger range
 does not authorize a wider Surface profile.
+
+## The next gate is composition, not a shorter alias alone
+
+A private forwarding declaration is a useful boundary, but it does not yet let
+an agent express the complete lifecycle in Surface. The next source experiment
+must select and consume ordinary results inside a body while preserving the
+same independent receiver. Keep this separate from OS readiness, completion
+authentication and the broader async adapter.
+
+Start with a complete `target_first` call and two explicit branches. The success
+branch owns reusable backing **and** a separate late acknowledgement duty; the
+refusal branch owns the original read. Both have spent the target receipt and
+retain the same exact view. The source must make those branch-local roles
+available without requiring a second, manually maintained copy of the provider
+signature. Compare the retained named-product candidate with direct inferred
+branch bindings before selecting a spelling. A source grouping may flatten to
+Core slots; it cannot make an anchored duty storable or freely copyable.
+
+Freeze these independent behavior and refusal cases before extending bodies:
+
+| Case | Required result |
+| --- | --- |
+| Target refusal, then retry | The same read is returned; the spent receipt cannot be reused |
+| Target success before acknowledgement | Backing can be used and released while the late duty remains live |
+| Late acknowledgement refusal | The late duty survives and the identity cannot be recycled |
+| Settlement and generation exhaustion | Reuse advances the identity only where allowed; exhaustion retires it |
+| Early return or failing scalar work | Every live duty remains accounted for; no implicit abandonment or guessed finalizer |
+| Branch join | Exact view, phase and occupancy agree, or the join rejects |
+| Same-shaped second view | No substitution for the original root |
+
+Measure a complete lifecycle client against the strongest idiomatic Core
+client, with shared providers, adapters and retrieved contracts charged on both
+sides. The Core review already improved the single wrapper from explicit
+labels/drops to ordinary refusal propagation and, for this read-only parameter,
+a direct literal. Retain those stronger controls. A provider may write a retained
+word; that case still needs a private local rather than a direct literal. The
+new admission holdout keeps that distinction executable.
+
+Do not treat a source-only ratio for forwarding one operation as evidence of
+whole-agent savings, useful composition, a new runtime, or application parity.
+The paid authoring cohort remains stopped; this next gate begins with independent
+source and runtime controls, not another model request.
