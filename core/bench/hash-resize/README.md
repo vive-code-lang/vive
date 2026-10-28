@@ -15,3 +15,21 @@ On the original candidate at `dc16e4c9`, GCC 13 and Clang 18 each passed the fol
 | Resize refusals | 104 | 124 |
 
 Run `python3 bench/hash-resize/check.py --sanitize` from `core/` for these cases. The timing driver separately compares construction, reservation, hashing, relocation, observation and destruction in complete lifetimes. [Timing driver](measure.py) · [Checked operations](lifecycle.vive.in)
+
+## Performance
+
+At 65,536 initial entries the table reports median paired Vive/Rust lifetime ratios in clock-first and kernel-first link order. Values below one mean Vive took less time. Both implementations use the same key/value payload, reserve, remove and refill decisions for each workload. Rust uses its default randomized hasher and Vive uses its structural key implementation. These measurements include construction, hashing, removals, resize and destruction.
+
+| Workload | Map words | Map owners | Set words | Set owners |
+| --- | ---: | ---: | ---: | ---: |
+| Fill and drop | 0.623 / 0.622 | 0.965 / 0.978 | 1.127 / 1.095 | 0.667 / 0.666 |
+| Reserve before fill | 0.602 / 0.612 | 0.978 / 0.990 | 1.100 / 1.094 | 0.684 / 0.689 |
+| Grow after removing even keys | 0.921 / 0.924 | 0.988 / 1.012 | 0.922 / 0.943 | 0.682 / 0.691 |
+| Shrink to fit after removals | 0.679 / 0.650 | 0.794 / 0.808 | 0.709 / 0.705 | 0.504 / 0.486 |
+| Shrink to the original length after removals | 0.633 / 0.608 | 0.810 / 0.810 | 0.731 / 0.742 | 0.580 / 0.545 |
+| Reserve zero after fill | 0.623 / 0.617 | 0.972 / 0.973 | 1.100 / 1.144 | 0.658 / 0.666 |
+| Shrink to maximum word after fill | 0.623 / 0.619 | 0.961 / 0.994 | 1.146 / 1.114 | 0.665 / 0.662 |
+
+At 65,536 entries, the owning-set shrink-to-fit lifetime took 4.91 and 4.87 ms in Vive versus 9.64 and 10.01 ms in Rust. The word-set fill/drop baseline took 1.23 and 1.20 ms against 1.09 ms. For owning maps, growth after creating holes was close in both layouts. [All 112 rows](results/resize-ratios.tsv) · [Stock implementation](clock.rs) · [Workload](lifecycle.vive.in)
+
+The binaries from the qualified `47a38bd9` receiver matched all 16 issued controls. The 112-cell run accepted 896 of 1,211 pairs. Each arm calibrated its own repeat count. Run `python3 bench/hash-resize/replay.py` from `core/` to reconstruct every calibration, admission and paired timing row. [Protocol](results/resize-protocol.json) · [Qualification](results/qualification.json) · [Samples](results/resize-samples.jsonl.gz) · [Admissions](results/resize-groups.jsonl.gz)
