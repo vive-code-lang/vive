@@ -18,10 +18,11 @@ def main (args : List String) : IO Unit := do
     if row.isEmpty then continue
     let [name,initial,start,stop,value,result,after] := row.splitOn " " | throw (IO.userError row)
     let data ← bytes initial
-    let view := if name == "fill_range" then HostInput.mutbytes data else HostInput.bytes data
+    let writes := name == "fill_range" || name == "fill_pairs"
+    let view := if writes then HostInput.mutbytes data else HostInput.bytes data
     let value ← word value
     let inputs := [view,.word (← word start),.word (← word stop)] ++
-      (if name == "fill_range" then [.word value] else [])
+      (if writes then [.word value] else [])
     let expected ← if result == "-" then pure [] else do pure [← word result]
     let (r,memory) ← IO.ofExcept (runHostObserved program name inputs)
     unless r.fault.isNone && r.ok == !expected.isEmpty && r.outputs.map Prod.snd == expected &&

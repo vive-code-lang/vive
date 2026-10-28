@@ -180,8 +180,8 @@ theorem stable_step (frame : stable proc head finish slot = true) (after : head 
 
 /-- The header's successful comparison preserves the frame and exposes the
     actual unsigned word inequality used to decide the branch. -/
-theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg control) (.reg stop)) (head+1) finish))
-    (controlAt : readArg s (.reg control) = .ok x) (stopAt : readArg s (.reg stop) = .ok y)
+theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) finish))
+    (controlAt : readArg s (.reg control) = .ok x) (stopAt : readArg s bound = .ok y)
     (raw : Range.RawStep proc policy head s dst t) (inLoop : dst = head ∨ head < dst ∧ dst < finish)
     (nonempty : head+1 < finish) : dst = head+1 ∧ t = s ∧ x.toNat < y.toNat := by
   cases raw with
@@ -245,7 +245,7 @@ inductive Walk (proc : CheckedProc) (policy : RunPolicy) (head finish : Nat) (en
   | next : Walk proc policy head finish entry pc s → Range.RawStep proc policy pc s dst t →
       (dst = head ∨ head < dst ∧ dst < finish) → Walk proc policy head finish entry dst t
 
-private theorem Walk.region (walk : Walk proc policy head finish entry pc s) : pc = head ∨ head < pc ∧ pc < finish := by
+theorem Walk.region (walk : Walk proc policy head finish entry pc s) : pc = head ∨ head < pc ∧ pc < finish := by
   cases walk with
   | start => exact Or.inl rfl
   | next _ _ inRegion => exact inRegion
