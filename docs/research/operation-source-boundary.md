@@ -1,0 +1,128 @@
+# Operation source boundary: retain the obligations, infer the plumbing
+
+Proposed S5 boundary · source/query review at `bcb62cb0`, unchanged in D47 · no Surface implementation.
+
+The next connector needs more than a shorter spelling for cancellation. It must
+represent a value that cannot be discarded, a dependency on one exact live view,
+and a call that returns several independent obligations. These mechanisms should
+also serve file positions, transactions, borrowed iterators and other resources.
+They are not an I/O-specific exception to the ownership rules.
+
+The [operation corpus](operation-contracts.md) remains the independent behavioral
+contract. The published [Core owned-read library](../../core/bench/resource/owned-read/protocol.vive)
+is a useful source control, with a narrower scripted event policy. Neither its
+query nor its passing native fixtures establish real device quiescence.
+
+## What the actual checked interface says
+
+The compiled declaration query at Core tools `1431e7cc` exposes eleven public
+procedures. It omits the private ready-token and receipt issuers. The following
+table records custody, excluding the shared `slot` and retained scalar operands.
+An ordinary refusal is a real branch with its own complete live set.
+
+| Call | Incoming values | Success | Refusal |
+| --- | --- | --- | --- |
+| `submit` | ready token, backing | submitted read | same ready token and backing |
+| `cancel` | submitted read | read waiting for both receipts | same submitted read |
+| `acknowledge` | both-pending read, ack receipt | target-pending read | original both-pending read |
+| `target_first` | both-pending read, target receipt | backing and late-ack obligation | original both-pending read |
+| `late_ack` | late-ack obligation, ack receipt | settled identity | original late-ack obligation |
+| `target_alone` | submitted read, target receipt | backing and settled identity | original submitted read |
+| `target_after_ack` | target-pending read, target receipt | backing and settled identity | original target-pending read |
+| `recycle` | settled identity | next ready token | no ready token; identity retired |
+| `close_ready` | ready token | no token | no token |
+| `duplicate_ack` | target-pending read, ack receipt | same pending read | same pending read |
+| `stop_observing` | target-pending read | same pending read | same pending read |
+
+The query gives *allowed exit shapes*, not evidence that both exits are reachable.
+For example, the scripted `duplicate_ack` body always refuses. Receipts are
+consumed on both exits of the receipt-handling calls. A mismatch returns the
+original operation; it does not return a reusable receipt. Preserve these details
+instead of deriving custody from operation names or a generic success/error rule.
+
+`Read<P>`, `Ready`, `LateAck`, `Settled` and `Receipt<K>` expose an exact
+`slice<word>` dependency through `anchorView` and each formal's `loanFrom: slot`.
+`Read`, `Ready`, `LateAck` and `Settled` have `resource: false` despite
+carrying a permit that cannot be silently discarded. `Receipt<K>` is different:
+it contains a disposable decoded event payload, not the pending duty. Its type
+and anchor still matter, and receipt handlers consume it on refusal as well as
+success. That flag describes the declaration form; it is **not** a disposability
+or trap-cleanup certificate. The query also omits fault effects
+and inferred generic disposal requirements. Final emitted Core still needs
+ordinary admission.
+
+## Five connector requirements
+
+**Keep an exact view dependency.** An anchored value refers to the caller's
+specific live `slot`, not merely an equal address/range or another view of the
+same type. The dependency must survive moves, helper calls and branch joins.
+Reject substitution by two same-typed descriptors, including two empty slices
+from one allocation. Copying a numeric handle cannot reconstruct this fact.
+
+**Separate obligations from finalizable owners.** Today's Surface resource
+declaration selects a synchronous terminal that consumes its owner on both
+ordinary exits. Pending work has no such terminal. It must be returned, advanced
+by a valid event or transferred under an explicit policy. Reject a potential
+trap that would abandon it. Do not insert a cancel request and assume cleanup
+completed; do not silently block until completion or add a scheduler.
+
+**Preserve the whole branch result.** `target_first` returns two independently
+useful values: reusable backing and an identity that remains unavailable.
+`submit` refusal returns two original obligations. A first source profile should
+support a bounded, immediately destructured linear result with named roles,
+preserving formal order and exact nominal identities. This proposes a capability,
+not a chosen tuple/sum spelling or general resource-container implementation.
+Implicitly losing a duty, copying the packet or ignoring a live duty in a partial
+match must fail. A returned backing buffer may still be explicitly finalized
+through its admitted terminal; that does not settle the late-ack obligation.
+
+**Select explicit closed phases.** The first bridge can name the finite checked
+instances `Read<Submitted>`, `Read<Both>`, `Read<AfterAck>`, `Receipt<Target>` and
+`Receipt<Ack>`. It need not implement general Surface polymorphism. Importing
+those types must not grant private construction or access to their stored permit.
+Substitution must preserve anchor and ordinary-exit metadata; today's word-only
+instance substitution is insufficient.
+
+**Keep event authority outside source syntax.** A typed receipt proves only what
+the trusted issuer establishes. The first scripted adapter may mint receipts for
+tests in its own module. A real adapter separately establishes origin, generation,
+receipt kind and target quiescence before returning memory. Merely making an
+integer look like a receipt is not an admissible conversion. The scripted fixture
+mints one initial permit per slot. Its exact view establishes association; a
+multiplexed provider must still distinguish requests and authenticate receipt
+generations. Static anchors do not provide that event authentication.
+
+## Build the smallest useful slice
+
+1. Freeze source-level positive/misuse neighbors before implementing new admission.
+   Begin with one exact view and a ready-token transition that either transfers
+   custody or returns it. Keep the private constructor inaccessible.
+2. Add one split success/refusal result, with two same-representation values in
+   distinct roles. Compare both Surface call strategies with direct checked Core.
+   Catch swapped roles, missing owners and incorrect restoration on refusal.
+3. Add the phase transitions and both target/ack orders. Observe the intermediate
+   backing and identity states from the frozen S1 histories, not just final values.
+4. Add pending observation transfer and shutdown refusal as explicit policies.
+   The first implementation may reject unsupported exceptional exits; it must
+   never synthesize a false completion to make source type-check.
+5. Only then qualify one real adapter and measure source, agent work, compiler
+   costs and complete runtime roots. Keep the single-word correlation generation
+   bound separate from the scripted Core fixture's full-word generation field.
+
+No new Core instruction is assumed. A private word-only host driver may exercise
+the internal connector, but it is not a public host ABI for anchored values. The
+existing numeric prototype, synchronous resource modules, SSH and all other RP
+contracts retain their current behavior and evidence boundaries.
+
+The immediate authoring aim is to avoid spelling physical slot moves and cleanup
+labels while leaving boundary obligations explicit. Whether it saves tokens is
+an experimental question. Count all adapters and teaching, preserve failed
+attempts and retain the existing compact Core controls. No source or binary-size
+win follows from this design proposal.
+
+
+The Core reviewer checked all eleven rows against the public D47 interface.
+The local query used tools `1431e7cc`; the reviewer separately reported matching
+public and lexical queries across D46/D47. These are source/interface checks,
+not another execution of the event histories. Paired D47/C46 remains unchanged:
+this proposal introduces no admitted syntax, ABI, cleanup policy or connector.

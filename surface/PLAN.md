@@ -601,3 +601,12 @@ or Surface lowering. Preserve separate backing access, receipt identity and
 responsible ownership, including an unresolved shutdown prefix. The independent
 model passes all checkpoints and ten policy mutants at `5309173c`; coordinate
 a source profile before implementing S5. Keep the existing synchronous finalizer restrictions and S3 minimum gates.
+
+The [Core-reviewed source boundary](../docs/research/operation-source-boundary.md)
+now records the eleven actual procedure interfaces, exact slice anchors and
+separate backing/identity returns. A decoded receipt is disposable; the permit
+inside the pending state carries the duty. Next freeze paired positive/misuse
+source neighbors for one anchored transition and a bounded linear result before
+new admission or lowering. General async cleanup, OS adapters and public host
+transport remain outside this proposal; D47/C46 and current synchronous behavior
+are unchanged.

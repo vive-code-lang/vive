@@ -91,6 +91,9 @@ exercise; it does not establish actual device quiescence or native memory access
 3. Review the source boundary with Core's owners. The current Surface bridge
    excludes the anchored, phase-indexed and split-result shapes needed here.
    Do not relax the synchronous finalizer rule to imply asynchronous settlement.
+   The [reviewed boundary proposal](operation-source-boundary.md) records the
+   actual ordinary exit shapes and separates disposable event receipts from
+   the permit inside a pending obligation; implementation remains future work.
 4. Lower actual Surface clients through ordinary Core admission, then compare
    Reference and native intermediate observations with the frozen histories.
    Add paired source misuse neighbors and admitted wrong-policy mutations.
