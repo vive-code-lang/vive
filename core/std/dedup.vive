@@ -1,11 +1,51 @@
 import owned_vector.vive
 import compaction.vive
 
+# Alternate the two shared positions. Each input is borrowed once until the
+# first equal pair, without transferring a loan from one local to another.
+private proc first_duplicate<T:key> in data:ref<Vector<T>> start?:word ok = start err =
+  locals a:ref<T> b:ref<T> pos:word same:word
+  buffer.borrow a data 0 else unique
+  set pos 1
+read_b:
+  buffer.borrow b data pos else end_a
+  ref.eq same a b
+  drop a
+  eq same 0 -> advance_b found_b
+advance_b:
+  add pos pos 1
+  buffer.borrow a data pos else end_b
+  ref.eq same b a
+  drop b
+  eq same 0 -> advance_a found_a
+advance_a:
+  add pos pos 1
+  jump read_b
+found_a:
+  drop a
+  jump found
+found_b:
+  drop b
+found:
+  sub start pos 1
+  return ok
+end_a:
+  drop a
+  return err
+end_b:
+  drop b
+unique:
+  return err
+end
+
 # Hold the first owner of the current run. It can be borrowed across advances
 # of the independent cursor, and is kept when a new run begins.
 proc vector_dedup<T:key> in vec:Vector<T> ok = err =
-  locals cur:compact<T> first:T item:T prior:ref<T> candidate:ref<T> same:word
-  compact.open cur vec
+  locals cur:compact<T> first:T item:T prior:ref<T> candidate:ref<T> same:word whole:ref<Vector<T>> start:word
+  ref.local whole vec
+  call first_duplicate<T> whole start else unique
+  drop whole
+  compact.open cur vec start else refused
   compact.next cur first else finish
 run:
   ref.local prior first
@@ -37,4 +77,7 @@ held_first:
   call compact_finish<T> cur vec -> refused refused
 refused:
   return err
+unique:
+  drop whole
+  return ok
 end
