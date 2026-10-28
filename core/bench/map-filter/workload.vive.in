@@ -69,6 +69,7 @@ next:
   @VISIT_VALUE@
   xor head tag 256
   eq read head else abort_visit
+  drop selected
   call choose tag predicate selected else abort_visit
   eq change 0 -> decide update
 update:
