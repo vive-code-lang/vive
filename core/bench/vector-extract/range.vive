@@ -11,7 +11,8 @@ private proc mark in item:owner tag?:word ok = tag err =
 refused:
   return err
 broken:
-  fault
+  drop tag
+  return err
 end
 
 proc extract_range in n:word first:word end:word limit:word mode:word stop:word shape:word result?:word ok = result err =
@@ -62,7 +63,7 @@ mixed:
   eq choose 1 -> remove keep
 keep:
   drop tag
-  call vector_retain_refill<owner> visit item scan -> next bad_refill
+  call vector_retain_refill<owner> visit item scan -> next next
 remove:
   mul removed removed 33
   add removed removed tag
@@ -75,7 +76,7 @@ released:
 interrupted:
   drop tag
   set phase 2
-  call vector_retain_refill<owner> visit item scan -> close bad_refill
+  call vector_retain_refill<owner> visit item scan -> close close
 close:
   call vector_retain_finish<owner> scan vec -> observe observe
 invalid:
@@ -126,10 +127,10 @@ bad_snapshot:
   fault
 bad_read:
   fault
-bad_refill:
-  fault
 corrupt:
-  fault
+  call vector_retain_refill<owner> visit item scan -> damaged damaged
+damaged:
+  call vector_retain_finish<owner> scan vec -> cleanup cleanup
 bad_vec:
   fault
 end

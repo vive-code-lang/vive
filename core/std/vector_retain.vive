@@ -71,25 +71,22 @@ empty:
   return err
 end
 
-proc vector_retain_refill<T> in visit:VectorRetainVisit<T> item:T scan?:VectorRetain<T> ok scan err visit item
+# Only a successful compact.next produces a visit, so its keep has a vacancy.
+proc vector_retain_refill<T> in visit:VectorRetainVisit<T> item:T scan?:VectorRetain<T> ok scan err scan
   locals state:VectorRetainPosition<T> cursor:compact<T> left:word
   unpack visit state
   unpack state cursor left
-  compact.keep cursor item else refused
+refill:
+  compact.keep cursor item -> done refill
+done:
   pack state cursor left
   pack scan state
   return ok
-refused:
-  pack state cursor left
-  pack visit state
-  return err
 end
 
 proc vector_retain_omit<T> in visit:VectorRetainVisit<T> scan?:VectorRetain<T> ok scan err scan
-  locals state:VectorRetainPosition<T> cursor:compact<T> left:word
+  locals state:VectorRetainPosition<T>
   unpack visit state
-  unpack state cursor left
-  pack state cursor left
   pack scan state
   return ok
 end
@@ -97,12 +94,11 @@ end
 proc vector_retain_keep<T> in scan:VectorRetain<T> ok = err =
   locals visit:VectorRetainVisit<T> item:T
   call vector_retain_visit<T> scan visit item else empty
-  call vector_retain_refill<T> visit item scan else broken
+  call vector_retain_refill<T> visit item scan -> done done
+done:
   return ok
 empty:
   return err
-broken:
-  fault
 end
 
 proc vector_retain_remove<T> in scan:VectorRetain<T> item?:T ok = item err =
