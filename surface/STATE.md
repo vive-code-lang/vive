@@ -32,9 +32,12 @@ ten requests. This is not a controlled single-model or minimum-token result.
 The diagnostic is retained at `4468f02b`; `fdff8751` stops new cohorts before
 grading if provider identity/accounting changes or a request refuses. Corrected
 primers, wrapper-only release admission/control and protocol v2 are at `9631c52d`.
-D47 is merged normally at `31a2dd73`; Core is rebuilding before a fresh physical
-qualification. No corrected model request has run yet. Finish qualification,
-record its exact source/tools, then publish and run a separate frozen cohort.
+D47 and the benchmark-only carry are merged normally; coherent source/tools
+`8ddef579` pass the corrected physical qualification: seven clients, 1,044
+Reference / 4,176 native observations and eight admitted policy mutations.
+All 343 Surface tests pass; four affected byte-map source cases pass, and the
+public owned-read query is byte-identical to the original tools. No corrected
+model request has run yet. Publish and run a separate frozen v2 cohort.
 Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)

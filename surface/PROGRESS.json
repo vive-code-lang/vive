@@ -292,18 +292,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "resource-diagnostic-retained-corrected-qualification-pending",
-    "summary": "The fixed resource cohort is complete: six accepted clients, 852 Reference / 3,408 native observations. Surface visibility teaching and mixed Core model/usage metadata prevent a controlled token claim. Corrected teaching, release screening and provider guards are committed; D47 is merged and Core is rebuilding before fresh qualification.",
+    "status": "corrected-resource-pilot-qualified-ready",
+    "summary": "The original resource diagnostic is retained with all six behavior passes and mixed model/usage limitations. Corrected v2 qualification passes seven controls and eight policy mutants at coherent D47 tools8ddef579; the full343 Surface suite passes. Publish and start a separately frozen corrected cohort, then continue reviewed operation-boundary source neighbors.",
     "paths": [
       "surface/authoring/resource-pilot",
       "surface/tests/test_resource_pilot_accounting.py",
       "docs/spec/results"
     ],
     "next": [
-      "Finish coherent Core rebuild and qualify the six original clients plus wrapper-only release and eight admitted policy controls",
-      "Publish the diagnostic and corrected protocol with separate source/tool pins and verified push broadcast",
-      "Run a separately frozen corrected cohort; stop on provider identity/accounting mismatch or refusal",
-      "Freeze positive/misuse source neighbors for the Core-reviewed S5 operation boundary without relaxing synchronous cleanup"
+      "Publish the diagnostic, provider safeguards, corrected qualification and reviewed S5 proposal with verified push receipt",
+      "Run protocol v2 from a frozen source with qualification-v2; stop and retain any provider mismatch/refusal",
+      "Freeze anchored transition and split-result positive/misuse neighbors before broader S5 admission"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1428,7 +1427,7 @@
     }
   },
   "resource_agent_pilot": {
-    "status": "diagnostic-retained-corrected-qualification-pending",
+    "status": "corrected-v2-qualified-model-not-started",
     "protocol": "surface/authoring/resource-pilot/PROTOCOL.md",
     "guide": "surface/authoring/resource-pilot/README.md",
     "qualification_source": "1431e7cc06f328dbcc589ef0d13cb1c91d328752",
@@ -1461,8 +1460,19 @@
       ]
     },
     "corrected_protocol": "surface/authoring/resource-pilot/PROTOCOL-v2.md",
-    "corrected_qualification_status": "pending coherent D47 rebuild",
-    "provider_guard": "Per-request model-switch refusal, returned identity/accounting validation, stop before grading; old cohort unchanged"
+    "corrected_qualification_status": "passed",
+    "provider_guard": "Per-request model-switch refusal, returned identity/accounting validation, stop before grading; old cohort unchanged",
+    "corrected_qualification": {
+      "source": "8ddef5791fb9a5978d4ae4280cd85978fba80c65",
+      "tools": "8ddef5791fb9a5978d4ae4280cd85978fba80c65",
+      "report": "docs/spec/results/surface-resource-agent-qualification-v2.json",
+      "original_clients": 6,
+      "wrapper_only_release_controls": 1,
+      "reference_observations": 1044,
+      "native_observations": 4176,
+      "admitted_policy_mutants": 8
+    },
+    "latest_unit_groups": 343
   },
   "operation_source_boundary": {
     "status": "Core-reviewed proposal; no Surface implementation",

@@ -12,7 +12,14 @@ a real vector. The [protocol](PROTOCOL.md) counts failed turns, fixed teaching,
 exact supplied interfaces and bounded compiler/test feedback. These visible tasks
 do not constitute held-out S3 acceptance or adaptive agent retrieval.
 
-At source/tools `1431e7cc`, six accepted client controls pass **852 Reference /
+Corrected [protocol v2](PROTOCOL-v2.md) is now physically qualified at source/tools
+`8ddef579`: the six original clients plus the Core-authored wrapper-only release
+control pass **1,044 Reference / 4,176 native observations**. The same eight
+admitted wrong-policy controls are detected. The [separate v2 record](../../../docs/spec/results/surface-resource-agent-qualification-v2.json)
+preserves that run; it is not another model cohort. No corrected model request
+has run at this checkpoint.
+
+The original qualification at source/tools `1431e7cc` has six client controls passing **852 Reference /
 3,408 native observations**. Eight admitted wrong-value or wrong-allocation
 programs are detected by the independent observations. Surface runs both call
 strategies; native profiles include Clang O0/O2, GCC O2 and Clang ASan/UBSan.
@@ -45,6 +52,9 @@ python3 surface/authoring/resource-pilot/retain.py \
   --lake /path/to/pinned/lake --claude /path/to/claude \
   --core-tools-built-from FULL_REVISION
 ```
+
+New model runs require the v2 qualification with its accepted release control.
+The original six-control record remains historical evidence.
 
 Use a clean, committed checkout with the exact qualified Core tools. `--resume`
 reuses the existing generation directory only after checking bound source and
