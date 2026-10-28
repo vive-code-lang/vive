@@ -1,0 +1,7 @@
+module checks;
+import bag as v;
+domain Small = 0..3;
+pub inspect(edit numbers:v.Numbers, seed:v.Item, guard:Bool) -> v.Item {
+    if guard { checked := Small(seed); }
+    return seed;
+}
