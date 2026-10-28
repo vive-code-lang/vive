@@ -24,15 +24,15 @@ recovery point, not an instruction to stop autonomous development.
 
 The corrected [model-driven pilot](authoring/agent-pilot/README.md) is complete
 at `b823d213`, with its original Core tools `493e9bd0`. All six tasks per language
-pass on the first submission: each language227 Reference/908 native observations,
-with clean sanitizer logs. Surface uses281 source tokens versus354 and18,743
-provider tokens versus32,098. Median source/model ratios are0.754/0.517; neither
+pass on the first submission: each language 227 Reference/908 native observations,
+with clean sanitizer logs. Surface uses 281 source tokens versus 354 and 18,743
+provider tokens versus32,098. Median source/model ratios are 0.754/0.517; neither
 minimum gate passes. This is public single-model scalar development evidence,
 not held-out S3 acceptance. There were no repairs to measure.
 
 The first cohort's inaccurate Core-local cleanup teaching is retained separately.
 The corrected primer teaches live scalar locals and compact refusal propagation;
-six stronger Core controls qualify at361 tokens versus the older453. Full raw
+six stronger Core controls qualify at 361 tokens versus the older 453. Full raw
 responses, source, usage and observations are retained with reversible pooling.
 The accounting tests refuse missing cases, false totals and sanitizer diagnostics.
 
@@ -40,7 +40,8 @@ Peer work through `b69b669d` is merged. Coherent Core tools built at `2850ab0b`;
 all twelve accepted model sources requalify at `d7943b2e` against the unchanged
 oracles. That behavior-only reconciliation is a separate retained record, not
 new model consumption or a replacement for the original execution pins.
-All271 unit groups and paired D37/C36 checks pass. Publish the checkpoint with
+All 271 unit groups and paired D37/C36 checks pass; the atlas validates 251 pages
+and 43,096 local links. Publish the checkpoint with
 its mandatory verified broadcast, then immediately continue the repair cohort.
 
 Next freeze paired syntax and semantic defects across all six original tasks.
@@ -48,7 +49,7 @@ The model must receive the broken source and actual bounded grader feedback;
 count the repair context and every attempt, without human code repair. Preserve
 fixed budgets and the complete cohort. Then extend resources/vector/modules and
 investigate compact contracts, preserving nominal distinctions and runtime checks.
-Do not stop at2.15x or hide the vector loss. The runner writes per-attempt recovery
+Do not stop at 2.15x or hide the vector loss. The runner writes per-attempt recovery
 state and refuses orphaned requests with unknown cost; private run paths remain
 under the machine-local directory.
 
