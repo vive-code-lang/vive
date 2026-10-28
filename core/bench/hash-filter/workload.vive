@@ -46,7 +46,7 @@ end
 # This procedure sees the address returned by the real borrowed predicate API.
 private proc choose in item:ref<owner> predicate:word visited:word selected?:word ok = selected err =
   locals id:word bit:word lane:word
-  owner.load id item 0 else broken
+  ref.load id item 0 else broken
   set bit 1
   shl bit bit id
   or visited visited bit
