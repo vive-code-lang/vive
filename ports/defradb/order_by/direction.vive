@@ -1,0 +1,7 @@
+module defra.order;
+pub domain Relation = 0..2;
+
+pub directed(relation: Relation, descending: Bool) -> Relation {
+    if descending { return 2 - relation; }
+    return relation;
+}
