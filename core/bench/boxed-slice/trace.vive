@@ -141,3 +141,62 @@ cleanup:
 failed:
   return err
 end
+
+# Ordinary cost roots exclude the ownership observer and the intermediate scans.
+proc boxed_word_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+  locals vec:Vector<word> boxed:BoxedSlice<word> cap:word i:word tag:word h:word
+  add cap n spare
+  call vector_init<word> vec cap ?
+  set i 0
+  set h 7
+fill:
+  lt i n else convert
+  add tag base i
+  buffer.put vec tag else failed
+  add i i 1
+  jump fill
+convert:
+  call vector_into_boxed_slice<word> vec boxed else failed
+  call boxed_slice_into_vec<word> boxed vec -> next next
+next:
+  buffer.take vec tag else close
+  mul h h 33
+  add h h tag
+  jump next
+close:
+  buffer.release_empty vec else next
+  set result h
+  return ok
+failed:
+  drop vec
+  return err
+end
+
+proc boxed_duty_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+  locals vec:Vector<BoxDuty> boxed:BoxedSlice<BoxDuty> duty:BoxDuty cap:word i:word tag:word h:word
+  add cap n spare
+  call vector_init<BoxDuty> vec cap ?
+  set i 0
+  set h 7
+fill:
+  lt i n else convert
+  add tag base i
+  call make_duty tag duty else cleanup
+  buffer.put vec duty else rejected
+  add i i 1
+  jump fill
+convert:
+  call vector_into_boxed_slice<BoxDuty> vec boxed else cleanup
+  call boxed_slice_into_vec<BoxDuty> boxed vec -> consume consume
+consume:
+  call drain vec h -> done done
+done:
+  set result h
+  return ok
+rejected:
+  call settle duty h -> cleanup cleanup
+cleanup:
+  call drain vec h -> failed failed
+failed:
+  return err
+end
