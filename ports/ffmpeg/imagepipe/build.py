@@ -69,7 +69,7 @@ def build(args):
         if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
                           capture_output=True).returncode:
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
-        flags += ["--enable-version3", "--enable-libvive-imagepipe"]
+        flags.append("--enable-libvive-imagepipe")
         cflags.append(f"-I{HERE}")
         ldflags.append(f"-L{link}")
     if cflags:

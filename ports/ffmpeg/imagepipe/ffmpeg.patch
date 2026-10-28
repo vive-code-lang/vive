@@ -8,24 +8,23 @@
    --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
    --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
    --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
-@@ -2017,6 +2018,8 @@
-     mbedtls
-     rkmpp
- "
-+
-+EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_imagepipe"
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_imagepipe
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7419,6 +7421,8 @@
+     fi
+ }
  
- EXTERNAL_LIBRARY_GPLV3_LIST="
-     libsmbclient
-@@ -7432,6 +7435,8 @@
- enabled libx265           && require_pkg_config libx265 x265 x265.h x265_api_get &&
-                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
- enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
 +enabled libvive_imagepipe && { require libvive_imagepipe vive_imagepipe.h vive_imagepipe_size -lvive_imagepipe;
 +                               avformat_extralibs="$avformat_extralibs libvive_imagepipe_extralibs"; }
- enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
- enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
- enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libvvenc          && require_pkg_config libvvenc "libvvenc >= 1.6.1" "vvenc/vvenc.h" vvenc_get_version
+ enabled libwebp           && {
+     enabled libwebp_encoder      && require_pkg_config libwebp "libwebp >= 0.2.0" webp/encode.h WebPGetEncoderVersion
 --- a/libavformat/img2dec.c
 +++ b/libavformat/img2dec.c
 @@ -46,6 +46,10 @@

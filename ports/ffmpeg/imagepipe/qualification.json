@@ -1131,5 +1131,93 @@
       "checked/ffmpeg_g": "166c6fbc206fc53e4d3939d015262221effde9e0",
       "checked/ffprobe_g": "54bfdc2529033b5c4f23736ffd248022e7b39d6b"
     }
+  },
+  "retained_full_cohort": {
+    "candidate": "512ac5a80dc98b617934091c9e5a7e8efefa2f35",
+    "configure": "--enable-version3 --enable-libvive-imagepipe",
+    "profiles": [
+      "normal",
+      "checked"
+    ],
+    "location": "profiles"
+  },
+  "ordinary_lgpl_configure_and_import": {
+    "configure_argument": "--enable-libvive-imagepipe",
+    "config_version3": 0,
+    "ffmpeg_license": "LGPL version 2.1 or later",
+    "ffmpeg_license_output": "version 2.1 of the License, or (at your option) any later version.",
+    "named_demuxers": 36,
+    "native_controls": [
+      "jpegxl_pipe",
+      "image2",
+      "image2pipe"
+    ],
+    "provider_bytes": 49990,
+    "provider_byte_equal_to_scored_ordinary_archive": true,
+    "registered_img2dec_text_bytes": 7461,
+    "registered_img2dec_text_equal_to_scored_ordinary": true,
+    "archive_defined_by_original_adapter": [
+      "ff_vive_img_alloc",
+      "ff_vive_img_dispose",
+      "ff_vive_img_eof",
+      "ff_vive_img_extent",
+      "ff_vive_img_publish",
+      "ff_vive_img_read",
+      "ff_vive_img_seek"
+    ],
+    "img2dec_imports_linked_into_each_original_elf": 35,
+    "ffmpeg_and_ffprobe_elf_build_ids": {
+      "ffmpeg": "011e6ffae6d5cfbfafd075abfaa6f82ffc14728d",
+      "ffprobe": "301057e37948361d162749406a0dcaa80b2c754a"
+    },
+    "physical_file_and_stdin_comparisons_against_original_stock": [
+      {
+        "name": "png",
+        "route": "file",
+        "source": "pattern.png",
+        "verified_packet_bytes": 351,
+        "stock_equal_pixels": 9216
+      },
+      {
+        "name": "png",
+        "route": "stdin",
+        "source": "pattern.png",
+        "verified_packet_bytes": 351,
+        "stock_equal_pixels": 9216
+      },
+      {
+        "name": "jpeg",
+        "route": "file",
+        "source": "pattern.jpeg",
+        "verified_packet_bytes": 5645,
+        "stock_equal_pixels": 9216
+      },
+      {
+        "name": "jpeg",
+        "route": "stdin",
+        "source": "pattern.jpeg",
+        "verified_packet_bytes": 5645,
+        "stock_equal_pixels": 9216
+      },
+      {
+        "name": "dpx",
+        "route": "file",
+        "source": "lena_4x_concat.dpx",
+        "verified_packet_bytes": 217216,
+        "stock_equal_pixels": 50700
+      },
+      {
+        "name": "dpx",
+        "route": "stdin",
+        "source": "lena_4x_concat.dpx",
+        "verified_packet_bytes": 217216,
+        "stock_equal_pixels": 50700
+      }
+    ],
+    "patch_composition": {
+      "published_rawmux": "4eea6b50b47bf9dc4927f8246fab1fd47fa88edc",
+      "published_linear_pcm": "76609031e0a2de3dfa5cfaca609ce2a8cfba984b",
+      "six_patch_orders_produce_identical_four_upstream_files": true
+    }
   }
 }
