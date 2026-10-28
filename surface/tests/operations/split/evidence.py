@@ -57,6 +57,7 @@ def validate(run, *, planned=False, surface=False, compact=False, literal=False)
         if surface:
             name = label+'-surface'; expected_receipts.add(name); passed(receipts[name])
             argv = receipts[name]['argv']
+            assert argv[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-unit', '$RUNS/'+label+'/client.surface.vive']
             assert 'emit-core-unit' in argv and '--within' not in argv
             assert argv[argv.index('--entry')+1] == 'finish'
             assert argv[argv.index('--core-library')+1] == '$RUNS/'+label+'/protocol.vive'

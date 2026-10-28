@@ -1,0 +1,1377 @@
+{
+  "status": "passed",
+  "source_revision": "6e2b1701e0cd054f5f0faa95b71d3132ad0583ea",
+  "core_tools_built_from": "6e2b1701e0cd054f5f0faa95b71d3132ad0583ea",
+  "source_kind": "public CLI private operation forwarding admission; no runtime execution",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "split-zero-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/split-zero/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "split-zero-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/split-zero/generated.vive",
+        "--map",
+        "$RUNS/split-zero/source-map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "split-zero-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-zero/generated.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "split-zero-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/split-zero/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "split-upper-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/split-upper/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "split-upper-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/split-upper/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/split-upper/generated.vive",
+        "--map",
+        "$RUNS/split-upper/source-map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "split-upper-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-upper/generated.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "split-upper-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/split-upper/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "consuming-terminal-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/consuming-terminal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "consuming-terminal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/consuming-terminal/client.vive",
+        "--entry",
+        "retire",
+        "--output",
+        "$RUNS/consuming-terminal/generated.vive",
+        "--map",
+        "$RUNS/consuming-terminal/source-map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "consuming-terminal-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/consuming-terminal/generated.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "consuming-terminal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/consuming-terminal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "submit-ready-and-backing-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/submit-ready-and-backing/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "submit-ready-and-backing-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/submit-ready-and-backing/client.vive",
+        "--entry",
+        "start",
+        "--output",
+        "$RUNS/submit-ready-and-backing/generated.vive",
+        "--map",
+        "$RUNS/submit-ready-and-backing/source-map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "submit-ready-and-backing-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/submit-ready-and-backing/generated.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "submit-ready-and-backing-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/submit-ready-and-backing/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "legacy-core-import-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/legacy-core-import/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 2, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "private-issuer-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/private-issuer/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "private-issuer-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/private-issuer/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/private-issuer/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unknown-operation-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/unknown-operation/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unknown-operation-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/unknown-operation/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/unknown-operation/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "public-owning-forward-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/public-owning-forward/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 2, \"column\": 5, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "public-owning-forward-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/public-owning-forward/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/public-owning-forward/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 2, \"column\": 5, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unbound-scalar-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/unbound-scalar/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unbound-scalar-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/unbound-scalar/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/unbound-scalar/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "bound-duty-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/bound-duty/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "bound-duty-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/bound-duty/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/bound-duty/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unknown-role-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/unknown-role/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "unknown-role-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/unknown-role/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/unknown-role/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"bind every scalar role and no resource role before private entry\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "bool-is-not-word-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/bool-is-not-word/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation bindings require unsigned integer literals\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "bool-is-not-word-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/bool-is-not-word/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/bool-is-not-word/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation bindings require unsigned integer literals\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "outside-surface-bound-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/outside-surface-bound/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"operation literal exceeds the existing Surface numeric bound\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "outside-surface-bound-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/outside-surface-bound/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/outside-surface-bound/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_UNSUPPORTED\", \"message\": \"operation literal exceeds the existing Surface numeric bound\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "negative-literal-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/negative-literal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_FORWARD\", \"message\": \"forwarding bindings require unsigned scalar literals\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "negative-literal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/negative-literal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/negative-literal/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_FORWARD\", \"message\": \"forwarding bindings require unsigned scalar literals\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "expression-is-not-literal-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/expression-is-not-literal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_FORWARD\", \"message\": \"forwarding bindings require scalar literals\", \"line\": 2, \"column\": 35, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "expression-is-not-literal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/expression-is-not-literal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/expression-is-not-literal/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_FORWARD\", \"message\": \"forwarding bindings require scalar literals\", \"line\": 2, \"column\": 35, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "missing-provider-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/missing-provider/client.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"private Core forwarding requires a checked --core-library provider\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "missing-provider-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/missing-provider/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/missing-provider/forbidden.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"private Core forwarding requires a checked --core-library provider\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "local-type-declaration-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/local-type-declaration/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private operation forwarding requires a standalone module without local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "local-type-declaration-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/local-type-declaration/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/local-type-declaration/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private operation forwarding requires a standalone module without local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "mixed-source-body-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/mixed-source-body/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "mixed-source-body-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/mixed-source-body/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/mixed-source-body/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "reserved-generated-entry-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/reserved-generated-entry/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private unit name collides with a reserved/provider procedure\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "reserved-generated-entry-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/reserved-generated-entry/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/reserved-generated-entry/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private unit name collides with a reserved/provider procedure\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "local-provider-qualifier-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/local-provider-qualifier/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "local-provider-qualifier-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/local-provider-qualifier/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/local-provider-qualifier/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"operation units contain only private provider forwarding declarations\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "other-import-source",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/other-import/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private operation forwarding requires a standalone module without local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "other-import-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/other-import/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/other-import/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"private operation forwarding requires a standalone module without local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "private-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/private-api.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"API selection must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "private-emit-core",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/private-emit-core.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "private-emit-core-export",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/private-emit-core-export.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "private-emit-core-export-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/private-emit-core-export-shared.vive",
+        "--calls",
+        "shared",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "forwarder-positive",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-zero/forwarder.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 18 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "raw-host-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/split-zero/forwarder.vive",
+        "fixture_finish",
+        "vive_forbidden"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "value entry needs a non-generic procedure with word or borrowed word/byte views\n"
+    },
+    {
+      "label": "private-core-client",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-zero/foreign.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/split-zero/foreign.vive:4: procedure 'surface_finish' is private to its module\n"
+    },
+    {
+      "label": "exact-root-positive",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-zero/exact-root.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 18 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "different-root",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/split-zero/different-root.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/split-zero/different-root.vive:17: scoped record belongs to a different view\n"
+    },
+    {
+      "label": "writeback-provider",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/word-writeback/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 16 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "writeback-surface",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/split-zero/client.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$RUNS/word-writeback/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--output",
+        "$RUNS/word-writeback/surface.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "writeback-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/word-writeback/surface.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "literal-to-written-word",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/word-writeback/literal.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/word-writeback/literal.vive:4: a word literal requires a verified read-only scalar parameter. 'target_first.value' may write back\n"
+    }
+  ],
+  "source_positive": [
+    "split-zero",
+    "split-upper",
+    "consuming-terminal",
+    "submit-ready-and-backing",
+    "legacy-core-import"
+  ],
+  "source_rejections": [
+    "private-issuer",
+    "unknown-operation",
+    "public-owning-forward",
+    "unbound-scalar",
+    "bound-duty",
+    "unknown-role",
+    "bool-is-not-word",
+    "outside-surface-bound",
+    "negative-literal",
+    "expression-is-not-literal",
+    "missing-provider",
+    "local-type-declaration",
+    "mixed-source-body",
+    "reserved-generated-entry",
+    "local-provider-qualifier",
+    "other-import"
+  ],
+  "boundary_rejections": [
+    "private-api",
+    "private-emit-core",
+    "private-emit-core-export",
+    "private-emit-core-export-shared",
+    "raw-host-export",
+    "private-core-client",
+    "different-root",
+    "literal-to-written-word"
+  ],
+  "source_maps": {
+    "split-zero": [
+      {
+        "core_line": 4,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 5,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 6,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 7,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 8,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 9,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 10,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 11,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 12,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 13,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 14,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    ],
+    "split-upper": [
+      {
+        "core_line": 4,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 5,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 6,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 7,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 8,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 9,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 10,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 11,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 12,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 13,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 14,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    ],
+    "consuming-terminal": [
+      {
+        "core_line": 4,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 5,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 6,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 7,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 8,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 9,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 10,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    ],
+    "submit-ready-and-backing": [
+      {
+        "core_line": 4,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 5,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 6,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 7,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 8,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 9,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 10,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 11,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 12,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 13,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      },
+      {
+        "core_line": 14,
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    ]
+  },
+  "limits": "Source admission and private boundaries only; runtime evidence is separate."
+}

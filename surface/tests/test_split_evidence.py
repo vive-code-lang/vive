@@ -6,7 +6,7 @@ import unittest
 import subprocess
 import sys
 
-from surface.tests.operations.split.evidence import expand_literal, validate
+from surface.tests.operations.split.evidence import expand_literal, validate, validate_forwarding
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,6 +43,35 @@ class SplitEvidence(unittest.TestCase):
         broken = deepcopy(base)
         broken['commands'].pop()
         with self.assertRaises((AssertionError, KeyError)): expand_literal(broken, record)
+
+    def test_actual_surface_receiver_cannot_be_replaced_by_an_internal_plan(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-forwarding-runtime.json').read_text())
+        validate(record, surface=True)
+        with self.assertRaises(AssertionError): validate(record, planned=True)
+        for mutation in ('missing-source', 'wrong-tool', 'private-query'):
+            changed = deepcopy(record)
+            receipt = next(r for r in changed['commands'] if r['label'] == 'baseline-surface')
+            if mutation == 'missing-source': changed['commands'].remove(receipt)
+            elif mutation == 'wrong-tool': receipt['argv'][0] = 'echo'
+            else: receipt['argv'].append('--within')
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                validate(changed, surface=True)
+
+    def test_source_admission_and_each_retained_input_remain_independent(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-forwarding-source.json').read_text())
+        validate_forwarding(record)
+        for mutation in ('changed-diagnostic', 'overwritten-input', 'visible-private-api', 'missing-writeback'):
+            changed = deepcopy(record)
+            receipts = {r['label']:r for r in changed['commands']}
+            if mutation == 'changed-diagnostic':
+                receipts['bound-duty-source']['stderr'] = '{"diagnostic":{"code":"S_SYNTAX"}}'
+            elif mutation == 'overwritten-input':
+                receipts['different-root']['argv'] = receipts['exact-root-positive']['argv']
+            elif mutation == 'visible-private-api':
+                receipts['split-zero-api']['stdout'] = '{"functions":{"finish":{}}}'
+            else: changed['commands'].remove(receipts['writeback-core'])
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                validate_forwarding(changed)
 
     def test_generated_plan_is_distinct_and_preserves_public_query_exits(self):
         record = json.loads((ROOT/'docs/spec/results/surface-operation-split-planned.json').read_text())
