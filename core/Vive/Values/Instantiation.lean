@@ -15,7 +15,10 @@ def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
     | .jump target => [target]
     | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
       fun pc => s!"invalid value branch target {pc}"
-  return p.code.toList.zipIdx.filter fun (_,i) => live[i]!
+  let mut rows := []
+  for h : pc in [:p.code.size] do
+    if live[pc]! then rows := (p.code[pc], pc) :: rows
+  return rows.reverse
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
 structure ProcInstance where
