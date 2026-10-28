@@ -49,8 +49,10 @@ per feedback and disclose truncation. A successful submission ends that task.
 Admission is not behavioral acceptance. Check actual Surface-to-Core lowering
 or direct Core, public callable admission, Reference and native Clang O0/O2,
 GCC O2 and Clang ASan/UBSan against every original input. Failed calls must
-leave output sentinels unchanged. Source-shape checks enforce the two explicitly
-requested algorithms; they do not replace behavior checks. Run the established
+leave output sentinels unchanged. Source-shape checks screen for the requested loop/increment and repeated
+helper calls with comments removed. They are coarse checks, not proofs of the
+algorithm: retained sources must also be inspected, and behavior is checked
+independently. Run the established
 controls and admitted wrong-result/missing-bound controls before model work.
 
 Record format validity, frontend/admission stages, first independent success,

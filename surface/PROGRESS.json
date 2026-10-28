@@ -292,41 +292,68 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/frontend.py",
-      "surface/tests/public-outcomes/nullary"
+      "surface/authoring/agent-pilot",
+      "surface/tests/test_agent_pilot.py"
     ],
-    "step": "Publish qualified nullary guard optimization, then continue whole-agent and binding work",
-    "published_checkpoint": "cf9a0f4d245ec988096c81d173707b4aef6ba1b2",
-    "implementation": "e21b35a8",
-    "execution_source": "f6fff5c41dcc80c1c48f0bf4797a186c736d6af3",
-    "core_tools_built_from": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
-    "freezes": [
-      "8ab8d6d9",
-      "449fa142"
-    ],
-    "baseline_source": "e90a99b951bbee6adf00c0a49b50889f91ea4ede",
-    "evidence": "docs/spec/results/surface-nullary-inputs.json",
-    "evidence_commit": "7cd1bfad",
+    "step": "Execute frozen public scalar generation/repair development cohort, then use failure-inclusive costs to select the next improvement",
+    "published_checkpoint": "0f588f713041aa18d861c1c304190bb4848a311c",
+    "protocol": "110a74d3",
+    "grader": "ff5833f5",
+    "runner": "009c1952",
+    "core_tools_built_from": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
     "verified": [
-      "Maintained public outcomes per Clang/GCC: 182 Reference/546 native,11 source/3 standalone refusals,6 admitted controls",
-      "New unused bounds per Clang/GCC: 90 Reference/270 native,4 admitted controls",
-      "Physical first/last tags:136 Reference/544 native combined,16 delayed-guard detections; all sanitizer execution logs empty",
-      "Original-emitter physical and Clang bounds controls pass at e90a99b9",
-      "Real policy Core824/828 to639/643 bytes; C1610 to1331; GCC .text71/Clang56 unchanged",
-      "50 evidence-validator unit groups pass",
-      "268 unit groups; 247 atlas pages /42425 local links"
+      "All 12 handwritten Surface/Core controls pass Reference and four native profiles over the original 227 cases per language",
+      "Two admitted wrong-result/missing-bound controls are rejected by the independent oracle",
+      "Both primer examples check and produce the same literal boundary results",
+      "Accounting tests retain failed attempts, cache inputs and thinking without double counting"
     ],
     "remaining": [
-      "Publish reconciled checkpoint with verified broadcast, then continue the visible agent-development pilot",
-      "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
-      "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
+      "Run all six pairs with max-effort Opus 5.5, no model tools and at most three submissions per task/language",
+      "Retain exact prompts, source, diagnostics, provider usage and all failures; broader S3 gates remain open",
+      "Publish exact earlier 493e9bd0 bounds/artifact reconciliation records for peer review",
+      "Continue improving beyond isolated 2.15x; vector authored source and closure still lose to direct Core"
     ],
-    "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
+    "paired_files": "No language or ABI rule change; D37/C36 unchanged",
     "continue_after_checkpoint": true,
-    "reconciliation": {
-      "source": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
-      "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
-      "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
+    "previous_nullary_work": {
+      "owner": "Shahzad/Codex",
+      "scope": [
+        "surface/compiler/frontend.py",
+        "surface/tests/public-outcomes/nullary"
+      ],
+      "step": "Publish qualified nullary guard optimization, then continue whole-agent and binding work",
+      "published_checkpoint": "cf9a0f4d245ec988096c81d173707b4aef6ba1b2",
+      "implementation": "e21b35a8",
+      "execution_source": "f6fff5c41dcc80c1c48f0bf4797a186c736d6af3",
+      "core_tools_built_from": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
+      "freezes": [
+        "8ab8d6d9",
+        "449fa142"
+      ],
+      "baseline_source": "e90a99b951bbee6adf00c0a49b50889f91ea4ede",
+      "evidence": "docs/spec/results/surface-nullary-inputs.json",
+      "evidence_commit": "7cd1bfad",
+      "verified": [
+        "Maintained public outcomes per Clang/GCC: 182 Reference/546 native,11 source/3 standalone refusals,6 admitted controls",
+        "New unused bounds per Clang/GCC: 90 Reference/270 native,4 admitted controls",
+        "Physical first/last tags:136 Reference/544 native combined,16 delayed-guard detections; all sanitizer execution logs empty",
+        "Original-emitter physical and Clang bounds controls pass at e90a99b9",
+        "Real policy Core824/828 to639/643 bytes; C1610 to1331; GCC .text71/Clang56 unchanged",
+        "50 evidence-validator unit groups pass",
+        "268 unit groups; 247 atlas pages /42425 local links"
+      ],
+      "remaining": [
+        "Publish reconciled checkpoint with verified broadcast, then continue the visible agent-development pilot",
+        "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
+        "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
+      ],
+      "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
+      "continue_after_checkpoint": true,
+      "reconciliation": {
+        "source": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+        "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+        "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

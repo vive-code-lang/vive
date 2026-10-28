@@ -22,6 +22,25 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The nullary checkpoint `0f588f71` is published with a verified board receipt.
+The next active slice is the [visible generation/repair pilot](authoring/agent-pilot/PROTOCOL.md),
+frozen at `110a74d3`, with grader `ff5833f5` and runner `009c1952`.
+All 12 existing scalar controls pass Reference and four native profiles;
+two admitted wrong-result/missing-bound controls are detected. Both primers'
+worked examples also pass literal boundary checks. No model task has run at
+this checkpoint. The first qualification launch failed on a Python import-name
+collision before grading any program; the corrected run is retained separately.
+
+Run the complete six-pair cohort, retain every failed attempt and exact usage,
+and use the breakdown to choose the next improvement. This public single-model
+scalar pilot is not S3 acceptance. Do not merge compiler changes into a running
+cohort. The runner saves each attempt and refuses to silently retry an orphaned
+request with unknown usage. Machine-local artifact locations remain private.
+Core tools are coherently built at `493e9bd0`. Publish its exact earlier bounds
+and artifact reconciliation records for DefraLens; no new execution is needed.
+
+### Completed nullary work
+
 Query option checkpoint `cf9a0f4d` and its board receipt are verified. The next
 optimization is now implemented: `e21b35a8` applies Mogball's exact two-line
 nullary-input guard shortcut, preserving the tag bound and mixed payload checks.
