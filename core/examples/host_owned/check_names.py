@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory() as temp:
                     '-I', core/'runtime', *units, '-o', library], check=True)
     native = ctypes.CDLL(str(library))
     symbols = [method['symbol'] for method in manifest['methods']]
-    assert len(set(symbols)) == len(symbols)
+    if len(set(symbols)) != len(symbols):
+        raise ValueError('multiple methods share an exported symbol')
     for owner in manifest['owners']:
         getattr(native, 'vive_host_drop_' + owner['name'])
     expected = {('own', 'x_read'): 9, ('own_x', 'read'): 10,
@@ -32,6 +33,9 @@ with tempfile.TemporaryDirectory() as temp:
         call = getattr(native, method['symbol'])
         call.argtypes = [ctypes.POINTER(ctypes.c_uint64)] * 2
         call.restype = ctypes.c_uint32
-        assert call(ctypes.byref(x), ctypes.byref(y)) == 2
-        assert (x.value, y.value) == (9, expected.pop((method['owner'], method['name'])))
-    assert not expected
+        key = method['owner'], method['name']
+        status = call(ctypes.byref(x), ctypes.byref(y))
+        if (status, x.value, y.value) != (2, 9, expected.pop(key)):
+            raise AssertionError(key)
+    if expected:
+        raise AssertionError(f'missing methods: {list(expected)}')
