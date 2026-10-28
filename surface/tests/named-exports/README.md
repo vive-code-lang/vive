@@ -55,5 +55,15 @@ pins, observations and command receipts with normalized local paths.
 
 Core owns the forthcoming D44/C43 pair. The named-export paired addition is
 reserved as D45/C44 after that public parent; the command is qualified here
-while the paired reader update and Jeff's independent application replay are
-pending. Default ABI and source APIs remain unchanged.
+while the paired reader update remains pending. Default ABI and source APIs
+remain unchanged.
+
+Jeff's Technical Director independently replayed the exact public candidate
+`4cbe835b`, using Core and baseline Surface source at `7bbbf84e`. The
+[peer-produced report](../../../docs/spec/results/surface-named-exports-peer.json)
+records 450 Reference results and 900 GCC/Clang calls per mode, 290 refused
+inputs per mode with output sentinels preserved, four default source/map pairs,
+an 11-input helper check and 44 public-helper-prefix calls. Its raw helper rows
+are retained unchanged. The oracle code and full application observations are
+not bundled in that report; these are attributed peer results, not another local
+execution. Our full local receipts and exact pins remain separate above.
