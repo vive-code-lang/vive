@@ -21,10 +21,15 @@ def cases():
     for a,b,i,end,value in ((b'',b'',0,0,173),(b'ax',b'ax',0,2,120),
             (b'ax',b'ay',0,2,300),(b'ax',b'a',0,2,301),(b'ab',b'xb',1,2,98)):
         yield 'observed',a,b,i,end,value
+    a,b=bytes.fromhex('80010203040506'),bytes.fromhex('ffdecafed00199')
+    for i,n in ((0,0),(1,0),(0,1),(2,1),(1,2),(MAX,0),(0,MAX)):
+        value=(int.from_bytes(a[i:i+6],'little') ^ int.from_bytes(b[n:n+6],'big')
+               if i+6<=len(a) and n+6<=len(b) else 'err')
+        yield 'read_six',a,b,i,n,value
 
 def run(dest):
     source = HERE/'cases.vive'
-    names = ('text_equal','prefix_exit','observed','read_fields','alternate')
+    names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate')
     for name in names:
         with (dest/(name+'.rs')).open('wb') as out:
             subprocess.run([CORE/'.lake/build/bin/nativeRust','export',source,name],cwd=CORE,stdout=out,check=True)
@@ -56,6 +61,7 @@ fn main() {
             "prefix_exit" => prefix_exit::evaluate(&a,&b,i,n),
             "observed" => observed::evaluate(&a,&b,i,n),
             "read_fields" => read_fields::evaluate(&a,&b,i,n),
+            "read_six" => read_six::evaluate(&a,&b,i,n),
             "alternate" => alternate::evaluate(&a,&b,i,n),
             _ => unreachable!(),
         };

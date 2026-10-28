@@ -27,7 +27,9 @@ private def decoded (layout : ByteLayout) : String :=
   | .u8 => "u64::from(b[0])"
   | .u24le => "u64::from(u32::from_le_bytes([b[0], b[1], b[2], 0]))"
   | .u24be => "u64::from(u32::from_be_bytes([0, b[0], b[1], b[2]]))"
-  | _ =>
+  | .u48le => "u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], 0, 0])"
+  | .u48be => "u64::from_be_bytes([0, 0, b[0], b[1], b[2], b[3], b[4], b[5]])"
+  | .u16le | .u16be | .u32le | .u32be | .u64le | .u64be =>
     let order := if layout.bigEndian then "be" else "le"
     s!"u64::from(u{layout.bytes*8}::from_{order}_bytes(*b))"
 

@@ -86,6 +86,14 @@ proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok
   return ok
 end
 
+proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  locals a:word b:word
+  bytes.read a left start u48le ?
+  bytes.read b right limit u48be ?
+  xor result a b
+  return ok
+end
+
 proc alternate in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals i:word
   set i start
