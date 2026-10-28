@@ -1,5 +1,7 @@
 # Live typed collection client
 
+The natural-ID example declares a mapped schema, creates a document, patches it by its creation ID and reopens the journal after deletion. It supports two retained documents and up to two integer or string fields. [Run the example and replay the original histories](natural-documents.md)
+
 This native program owns two collection slots with room for two rows each. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and transports records. EOF releases the registry.
 
 ## Version 1

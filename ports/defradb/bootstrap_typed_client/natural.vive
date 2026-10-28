@@ -1,0 +1,469 @@
+import commands.vive
+import natural_history.vive
+import ../../../core/std/byte_copy.vive
+
+# This optional collection has its own rows. Ordinary bootstrap handles cannot
+# replace its private identity field or edit its creation request.
+private record NaturalCollection mapping:PackedBytes rows:TypedCollection histories:slots<NaturalHistory>
+
+private proc natural_status in out:mutbytes code:word size?:word ok = size err =
+  bytes.write out 0 u16be code ?
+  set size 2
+  return ok
+end
+
+private proc natural_bind in store:slots<NaturalCollection> layout:bytes out:mutbytes size?:word ok = size err =
+  locals n:word mapping:PackedBytes rows:TypedCollection histories:slots<NaturalHistory> entry:NaturalCollection code:word
+  slots.has store 0 -> occupied check
+check:
+  call natural_mapping_valid layout else invalid
+  bytes.len n layout
+  call packed_from layout 0 n mapping else unavailable
+  call typed_collection_new rows else release_mapping
+  slots.init histories 2 else release_rows
+  slots.reserve store 1 else release_histories
+  pack entry mapping rows histories
+  slots.put store 0 entry else impossible
+  set code 0
+  jump finish
+occupied:
+  set code 13
+  jump finish
+invalid:
+  set code 12
+  jump finish
+release_histories:
+  drop histories
+release_rows:
+  drop rows
+release_mapping:
+  drop mapping
+unavailable:
+  set code 3
+finish:
+  call natural_status out code size ?
+  return ok
+impossible:
+  fault
+end
+
+# A retired identity still occupies its handle. Two is the end sentinel.
+private proc natural_find in rows:ref<TypedCollection> id:bytes temp:mutbytes found?:word vacant?:word deleted?:word ok = found vacant deleted err =
+  locals at:word free:word doc:ref<TypedDocument> field:ref<Field> size:word equal:word identity_slot:word inclusive:word status:word
+  set at 0
+  set free 2
+  set inclusive 1
+next:
+  lt at 2 -> read missing
+read:
+  call typed_collection_get_visible rows at inclusive doc -> inspect empty
+inspect:
+  set identity_slot 2
+  call document_get doc identity_slot field else invalid_doc
+  call emit_value field temp size else invalid_field
+  drop field
+  drop doc
+  eq size 43 ?
+  call byte_equal id temp[3,40] equal ?
+  eq equal 1 -> match mismatch
+mismatch:
+  drop size
+  drop equal
+  jump advance
+empty:
+  eq free 2 -> remember advance
+remember:
+  set free at
+advance:
+  add at at 1
+  jump next
+match:
+  call typed_collection_deleted rows at status ?
+  set deleted status
+  set found at
+  set vacant free
+  return ok
+missing:
+  set deleted 0
+  set found 2
+  set vacant free
+  return ok
+invalid_field:
+  drop field
+invalid_doc:
+  drop doc
+  return err
+end
+
+# The ID and public fields enter a single prepared TypedDocument. Its immutable
+# origin and initial generation are allocated before the row is published.
+private proc natural_insert in rows:TypedCollection histories:slots<NaturalHistory> layout:bytes body:bytes temp:mutbytes command:mutbytes work:mutbytes image:mutbytes out:mutbytes size?:word ok = size err =
+  locals first:word a:word b:word parent:word reason:word view:ref<TypedCollection> handle:word vacant:word deleted:word n:word entries:word end:word copied:word origin:NaturalHistory
+  call natural_genesis layout body work first a b parent reason -> identify refused
+identify:
+  ref.local view rows
+  call natural_find view work[1423,40] temp handle vacant deleted else release_view
+  drop view
+  lt handle 2 -> duplicate room
+room:
+  lt vacant 2 else full
+  bytes.len n body
+  sub entries n 3
+  bytes.write command 0 u16be 0x0101 ?
+  bytes.store command 2 vacant ?
+  call byte_copy body[3,entries] command[3,entries] copied ?
+  drop copied
+  bytes.write command n u16be 0x0229 ?
+  add end n 2
+  bytes.store command end 3 ?
+  add end end 1
+  call byte_copy work[1423,40] command[end,40] copied ?
+  drop copied
+  add end end 40
+  bytes.write out 0 u16be 0 ?
+  call byte_copy work[1423,40] out[2,40] copied ?
+  drop copied
+  call byte_copy work[1348,59] out[42,59] copied ?
+  call natural_history_new body first a b parent work image origin else unavailable
+  call apply_write_member rows 0 command[0,end] temp reason else discard
+  eq reason 0 -> publish reject_write
+publish:
+  slots.put histories vacant origin else impossible
+  set size 101
+  return ok
+reject_write:
+  drop origin
+  jump refused
+discard:
+  drop origin
+  return err
+release_view:
+  drop view
+  return err
+duplicate:
+  select.eq reason deleted 0 8 20
+  jump refused
+full:
+  set reason 19
+  jump refused
+unavailable:
+  set reason 3
+refused:
+  call natural_status out reason size ?
+  return ok
+impossible:
+  fault
+end
+
+# Prepare the next generation before patching or retiring the row. Rotating its
+# occupied, reserved history slot after publication cannot allocate.
+private proc natural_mutate in rows:TypedCollection histories:slots<NaturalHistory> layout:bytes op:word handle:word slot:word body:bytes temp:mutbytes command:mutbytes work:mutbytes old:mutbytes image:mutbytes out:mutbytes size?:word ok = size err =
+  locals n:word width:word end:word entries:word count:word reason:word copied:word length:word source:ref<NaturalHistory> resident:NaturalHistory next:PackedBytes
+  bytes.len n body
+  bytes.store command 2 handle ?
+  eq op 25 -> retire changes
+retire:
+  set count 0
+  bytes.write command 0 u16be 0x010e ?
+  set end 3
+  jump prepare
+changes:
+  bytes.write command 0 u16be 0x0107 ?
+  eq op 20 -> single many
+single:
+  bytes.load width body 43 else malformed
+  add end width 44
+  eq n end else malformed
+  bytes.store command 3 slot ?
+  bytes.store command 4 width ?
+  call byte_copy body[44,width] command[5,width] copied ?
+  add end width 5
+  set count 1
+  jump prepare
+many:
+  le 1 slot else malformed
+  le slot 2 else malformed
+  set count slot
+  sub entries n 43
+  call byte_copy body[43,entries] command[3,entries] copied ?
+  add end entries 3
+prepare:
+  slots.borrow source histories handle else impossible
+  call natural_generation source 0 old length else release_source
+  drop length
+  drop source
+  eq op 25 -> tombstone updated
+tombstone:
+  call natural_tombstone layout[1,59] old work image next else unavailable
+  jump publish
+updated:
+  call natural_successor layout command end count old work image next reason -> publish refused
+publish:
+  call apply_write_member rows 0 command[0,end] temp reason else failed
+  eq reason 0 -> rotate discard
+rotate:
+  slots.take histories handle resident else missing_history
+  call natural_history_advance resident next else invalid_history
+  slots.put histories handle resident else occupied_history
+  jump refused
+discard:
+  drop next
+  jump refused
+failed:
+  drop next
+  return err
+release_source:
+  drop source
+  return err
+unavailable:
+  set reason 3
+  jump refused
+malformed:
+  set reason 1
+refused:
+  call natural_status out reason size ?
+  return ok
+missing_history:
+  fault
+invalid_history:
+  fault
+occupied_history:
+  fault
+impossible:
+  fault
+end
+
+private proc natural_piece in source:bytes offset:word out:mutbytes size?:word ok = size err =
+  locals n:word remaining:word width:word copied:word
+  bytes.len n source
+  le offset n else outside
+  sub remaining n offset
+  lt remaining 128 -> short full
+short:
+  set width remaining
+  jump emit
+full:
+  set width 128
+emit:
+  bytes.write out 0 u16be 0 ?
+  bytes.write out 2 u16be n ?
+  call byte_copy source[offset,width] out[4,width] copied ?
+  add size width 4
+  return ok
+outside:
+  call natural_status out 1 size ?
+  return ok
+end
+
+private proc natural_preimage in histories:ref<slots<NaturalHistory>> handle:word layout:bytes which:word offset:word original:mutbytes work:mutbytes out:mutbytes size?:word ok = size err =
+  locals history:ref<NaturalHistory> length:word first:word a:word b:word parent:word reason:word
+  slots.borrow history histories handle else impossible
+  call natural_creation_request history original length else invalid
+  drop history
+  call natural_genesis layout original[0,length] work first a b parent reason -> select impossible
+select:
+  eq which 2 -> composite field
+field:
+  eq which first -> first_field second_field
+second_field:
+  lt which 2 else missing
+  lt 0 b else missing
+  call natural_piece work[400,b] offset out size ?
+  return ok
+first_field:
+  call natural_piece work[80,a] offset out size ?
+  return ok
+composite:
+  call natural_piece work[720,parent] offset out size ?
+  return ok
+missing:
+  call natural_status out 9 size ?
+  return ok
+invalid:
+  drop history
+  return err
+impossible:
+  fault
+end
+
+private proc natural_history_read in histories:ref<slots<NaturalHistory>> handle:word op:word generation:word which:word offset:word image:mutbytes work:mutbytes out:mutbytes size?:word ok = size err =
+  locals history:ref<NaturalHistory> n:word h:word at:word width:word text:word
+  le generation 1 else invalid
+  le which 2 else invalid
+  slots.borrow history histories handle else impossible
+  call natural_generation history generation image n else failed
+  drop history
+  lt 0 n else missing
+  call generation_at image[0,n] which h at width ?
+  lt 0 width else missing
+  eq op 22 -> head preimage
+head:
+  bytes.write out 0 u16be 0 ?
+  bytes.write out 2 u64be h ?
+  call document_block_cid image[at,width] work[0,136] out[10,36] ?
+  call cid_text out[10,36] out[46,59] text ?
+  add size 46 text
+  return ok
+preimage:
+  call natural_piece image[at,width] offset out size ?
+  return ok
+missing:
+  call natural_status out 9 size ?
+  return ok
+invalid:
+  call natural_status out 1 size ?
+  return ok
+failed:
+  drop history
+  return err
+impossible:
+  fault
+end
+
+private proc natural_point in rows:TypedCollection histories:slots<NaturalHistory> layout:bytes op:word body:bytes temp:mutbytes command:mutbytes original:mutbytes work:mutbytes old:mutbytes image:mutbytes out:mutbytes size?:word ok = size err =
+  locals n:word slot:word which:word offset:word id_at:word handle:word unused:word deleted:word prefix:word available:word width:word count:word reason:word view:ref<TypedCollection> source:ref<slots<NaturalHistory>>
+  bytes.len n body
+  set offset 0
+  set which 0
+  eq op 25 -> retiring selectors
+retiring:
+  eq n 42 else malformed
+  set id_at 2
+  set slot 0
+  jump find
+selectors:
+  bytes.load slot body 2 else malformed
+  eq op 21 -> creation check_head
+creation:
+  eq n 45 else malformed
+  bytes.read offset body 3 u16be else malformed
+  set id_at 5
+  jump find
+check_head:
+  eq op 22 -> head check_body
+head:
+  eq n 44 else malformed
+  set id_at 4
+  jump generation
+check_body:
+  eq op 23 -> preimage ordinary
+preimage:
+  eq n 46 else malformed
+  bytes.read offset body 4 u16be else malformed
+  set id_at 6
+generation:
+  bytes.load which body 3 else malformed
+  jump find
+ordinary:
+  le 43 n else malformed
+  set id_at 3
+find:
+  ref.local view rows
+  call natural_find view body[id_at,40] temp handle unused deleted else invalid
+  drop view
+  lt handle 2 else missing_row
+  eq op 21 -> historical check_generation
+check_generation:
+  eq op 22 -> read_generation maybe_body
+maybe_body:
+  eq op 23 -> read_generation maybe_many
+maybe_many:
+  eq op 26 -> check_slot live
+live:
+  eq deleted 0 else missing_row
+  eq op 25 -> mutate many
+many:
+  eq op 24 -> mutate check_slot
+check_slot:
+  bytes.load count layout 0 ?
+  lt slot count else missing_field
+  eq op 20 -> mutate get
+get:
+  eq n 43 else malformed
+  select.eq prefix op 26 1 0
+  bytes.len available out
+  sub available available prefix
+  ref.local view rows
+  call collection_field_value view handle slot prefix out[prefix,available] reason width else invalid
+  drop view
+  eq reason 0 else refused
+  bytes.write out 0 u16be 0 ?
+  eq prefix 1 -> status finish_value
+status:
+  bytes.store out 2 deleted ?
+finish_value:
+  add size width prefix
+  return ok
+mutate:
+  call natural_mutate rows histories layout op handle slot body temp command work old image out size ?
+  return ok
+historical:
+  ref.local source histories
+  call natural_preimage source handle layout slot offset original work out size else invalid_origin
+  drop source
+  return ok
+read_generation:
+  ref.local source histories
+  call natural_history_read source handle op slot which offset old work out size else invalid_origin
+  drop source
+  return ok
+invalid_origin:
+  drop source
+  return err
+invalid:
+  drop view
+  return err
+missing_row:
+  set reason 7
+  jump refused
+missing_field:
+  set reason 9
+  jump refused
+malformed:
+  set reason 1
+refused:
+  call natural_status out reason size ?
+  return ok
+end
+
+proc apply_natural in store:slots<NaturalCollection> op:word body:bytes scratch:mutbytes out:mutbytes size?:word ok = size err =
+  locals n:word length:word entry:NaturalCollection layout:PackedBytes rows:TypedCollection histories:slots<NaturalHistory> mapping:ref<PackedBytes> reply:word
+  bytes.len n body
+  le 3 n else malformed
+  eq op 17 -> bind opened
+bind:
+  sub length n 2
+  call natural_bind store body[2,length] out size ?
+  return ok
+opened:
+  slots.take store 0 entry else missing
+  unpack entry layout rows histories
+  ref.local mapping layout
+  call packed_write mapping scratch[64,128] 0 else failed_mapping
+  drop mapping
+  eq op 18 -> create point
+create:
+  call natural_insert rows histories scratch[64,128] body scratch[0,64] scratch[192,224] scratch[416,1463] scratch[3136,1088] out reply else failed
+  jump restore
+point:
+  call natural_point rows histories scratch[64,128] op body scratch[0,64] scratch[192,224] scratch[1888,160] scratch[416,1463] scratch[2048,1088] scratch[3136,1088] out reply else failed
+restore:
+  pack entry layout rows histories
+  slots.put store 0 entry else impossible
+  set size reply
+  return ok
+failed_mapping:
+  drop mapping
+failed:
+  pack entry layout rows histories
+  slots.put store 0 entry else impossible
+  return err
+missing:
+  call natural_status out 15 size ?
+  return ok
+malformed:
+  call natural_status out 1 size ?
+  return ok
+impossible:
+  fault
+end

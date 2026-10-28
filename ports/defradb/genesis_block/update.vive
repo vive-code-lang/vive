@@ -2,15 +2,32 @@
 import lww.vive
 import linear.vive
 
+# A mapped LWW field may be assigned for the first time in an existing document.
+proc updated_lww in version:bytes name:bytes data:bytes old_field:bytes field_priority:word field:mutbytes scratch:mutbytes written?:word ok = written err =
+  locals width:word next:word end:word
+  bytes.len width old_field
+  eq width 0 -> first successor
+first:
+  eq field_priority 0 ?
+  call genesis_lww name version data 1 field written ?
+  return ok
+successor:
+  lt field_priority 0xffffffffffffffff ?
+  add next field_priority 1
+  call lww_delta_block 2 name version data next field end ?
+  call previous_head_at field end old_field scratch written ?
+  return ok
+end
+
 # Append one changed LWW field and a composite linking only that new field.
 proc document_update in version:bytes name:bytes kind:word number:word text:bytes old_field:bytes field_priority:word old_parent:bytes document_priority:word data:mutbytes field:mutbytes parent:mutbytes work:mutbytes field_size?:word parent_size?:word ok = field_size parent_size err =
-  locals value_size:word next_field:word field_at:word size:word total:word
+  locals value_size:word width:word size:word total:word
   lt field_priority 0xffffffffffffffff ?
   lt document_priority 0xffffffffffffffff ?
-  add next_field field_priority 1
+  bytes.len width old_field
+  lt 0 width ?
   call scalar_value kind number text data value_size ?
-  call lww_delta_block 2 name version data[0,value_size] next_field field field_at ?
-  call previous_head_at field field_at old_field work[0,136] size ?
+  call updated_lww version name data[0,value_size] old_field field_priority field work[0,136] size ?
   call update_composite version name field[0,size] old_parent document_priority parent work total ?
   set field_size size
   set parent_size total

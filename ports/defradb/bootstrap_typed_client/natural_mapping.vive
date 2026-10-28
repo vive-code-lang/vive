@@ -1,0 +1,170 @@
+import storage
+import ../../../core/std/byte_order.vive
+import ../bootstrap_typed_fields/utf8.vive
+
+# A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
+private proc natural_version in text:bytes ok = err =
+  locals size:word prefix:word part:word at:word ch:word digit:word padding:word
+  bytes.len size text
+  eq size 59 ?
+  bytes.read prefix text 0 u32be ?
+  eq prefix 0x62616679 ?
+  bytes.read part text 4 u16be ?
+  eq part 0x7265 ?
+  bytes.load ch text 6 ?
+  eq ch 105 ?
+  bytes.load ch text 7 ?
+  le 97 ch ?
+  le ch 104 ?
+  set at 8
+next:
+  bytes.load ch text at ?
+  le 97 ch -> letter number
+letter:
+  le ch 122 ?
+  sub digit ch 97
+  jump complete
+number:
+  le 50 ch ?
+  le ch 55 ?
+  sub digit ch 24
+complete:
+  eq at 58 -> last advance
+advance:
+  add at at 1
+  jump next
+last:
+  and padding digit 3
+  eq padding 0 ?
+  return ok
+end
+
+private proc natural_name in name:bytes ok = err =
+  locals n:word i:word ch:word
+  bytes.len n name
+  lt 0 n ?
+  le n 31 ?
+  set i 0
+next:
+  bytes.load ch name i ?
+  le 65 ch -> upper other
+upper:
+  le ch 90 -> advance lower
+lower:
+  le 97 ch -> lower_end underscore
+lower_end:
+  le ch 122 -> advance other
+underscore:
+  eq ch 95 else other
+  lt 0 i ?
+  jump advance
+other:
+  lt 0 i ?
+  le 48 ch ?
+  le ch 57 ?
+advance:
+  add i i 1
+  lt i n -> next done
+done:
+  return ok
+end
+
+# Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
+proc natural_mapping_field in layout:bytes slot:word tag?:word start?:word width?:word ok = tag start width err =
+  locals count:word at:word n:word end:word t:word pos:word len:word
+  bytes.load count layout 0 ?
+  lt slot count ?
+  set at 60
+  eq slot 0 -> field second
+second:
+  eq slot 1 ?
+  bytes.load len layout 61 ?
+  add at 62 len
+field:
+  bytes.load t layout at ?
+  add at at 1
+  bytes.load len layout at ?
+  add pos at 1
+  add end pos len
+  bytes.len n layout
+  le end n ?
+  set tag t
+  set start pos
+  set width len
+  return ok
+end
+
+private proc natural_mapping_item in layout:bytes slot:word at?:word width?:word ok = at width err =
+  locals tag:word pos:word len:word
+  call natural_mapping_field layout slot tag pos len ?
+  eq tag 1 -> name string
+string:
+  eq tag 3 ?
+name:
+  call natural_name layout[pos,len] ?
+  set at pos
+  set width len
+  return ok
+end
+
+proc natural_mapping_valid in layout:bytes ok = err =
+  locals n:word count:word a:word aw:word b:word bw:word end:word same:word
+  bytes.len n layout
+  le 60 n ?
+  call natural_version layout[1,59] ?
+  bytes.load count layout 0 ?
+  call natural_mapping_item layout 0 a aw ?
+  eq count 1 -> one two
+one:
+  add end a aw
+  jump done
+two:
+  eq count 2 ?
+  call natural_mapping_item layout 1 b bw ?
+  call byte_equal layout[a,aw] layout[b,bw] same ?
+  eq same 0 ?
+  add end b bw
+done:
+  eq end n ?
+  return ok
+end
+
+# Decode one mapped public field without allocating an owned row.
+proc natural_scalar in layout:bytes slot:word frame:bytes offset:word size:word kind?:word bits?:word name_at?:word name_size?:word reason?:word ok = kind bits name_at name_size err = reason
+  locals declared:word tag:word payload:word pos:word len:word number:word k:word start:word
+  call natural_mapping_field layout slot declared pos len else outside
+  le size 65 else wide
+  lt 0 size else malformed
+  bytes.load tag frame offset else malformed
+  add start offset 1
+  eq declared tag else wrong
+  eq tag 3 -> text integer
+text:
+  sub payload size 1
+  call valid_utf8 frame[start,payload] else malformed
+  set k 0
+  set number 0
+  jump decoded
+integer:
+  eq size 9 else malformed
+  bytes.read number frame start u64be else malformed
+  set k 1
+decoded:
+  set kind k
+  set bits number
+  set name_at pos
+  set name_size len
+  return ok
+outside:
+  set reason 4
+  return err
+wide:
+  set reason 2
+  return err
+wrong:
+  set reason 14
+  return err
+malformed:
+  set reason 1
+  return err
+end
