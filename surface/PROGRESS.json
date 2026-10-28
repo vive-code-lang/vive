@@ -309,7 +309,9 @@
       "8 paired warm workflows, 2 cold workflows, 12 independent scope/edit/refusal observations",
       "Public CLI reproduces six responses and both emitted Core files per engine",
       "Compiled interface corpus: 4 original views, 2 later holdouts, 4 refusals, 4 corruption controls",
-      "266 unit groups and paired D37/C36 checks"
+      "266 unit groups and paired D37/C36 checks",
+      "Merged Core tools at e0a6a02a; 4e83f94e repeats public CLI byte comparisons and compiled interface corpus",
+      "245 atlas pages /42092 local links"
     ],
     "limits": [
       "Timing is local development tooling, not token efficiency or application speed",
@@ -317,11 +319,13 @@
       "Interpreted remains default; no stale metadata cache or skipped refresh"
     ],
     "remaining": [
-      "Reconcile scoped Core lookup and typed stream publications; rerun affected checks and publish",
+      "Publish query option, measurement and reconciliation with verified broadcast",
       "Review peer nullary guard optimization with physical effects and unchanged payload/tag checks",
       "Run visible development agent pilot with failure-inclusive actual consumption; broader S3 remains open"
     ],
-    "continue_after_checkpoint": true
+    "continue_after_checkpoint": true,
+    "reconciled_core_tools": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
+    "reconciled_workflow": "4e83f94e"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

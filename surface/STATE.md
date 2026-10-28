@@ -38,8 +38,11 @@ usage without that dependency. This is not token or application performance.
 The production replay at `818170ae` matches six preimplementation CLI responses
 and both emitted Core files per engine. Existing compiled interface checks pass
 four views, two holdouts, four refusals and four corruption controls. All 266
-unit groups and paired D37/C36 checks pass. Next reconcile peers and publish
-these small commits with the measured cold/disk tradeoff and verified broadcast.
+unit groups and paired D37/C36 checks pass. The merged Core tools were rebuilt together at `e0a6a02a`. Replay at
+`4e83f94e` again matches all six CLI responses and both exports per engine;
+the compiled interface corpus passes unchanged. The atlas now checks 245 pages
+and 42,092 local links. Publish with the measured cold/disk tradeoff and verified
+broadcast; retain original timing and earlier execution pins.
 
 Jeff's nullary-input guard packet has arrived and is inspected locally. It skips
 only payload dispatch when the transport has one word, after checking the tag
