@@ -129,7 +129,7 @@ class Graph:
             return depths[module.path]
         if depth(entry) > MAX_DEPTH:
             fail('S_LIMIT', 'module graph depth budget exceeded', entry.parser.token)
-        if not entry.parser.imports:
+        if not entry.parser.imports and entry.parser.public.isdisjoint(entry.parser.resources):
             for fn in entry.functions.values():
                 if fn.forwarding is not None:
                     fail('S_FORWARD', 'forwarding requires an imported public function', fn.token)
@@ -168,8 +168,14 @@ class Graph:
                     fn.body is None and fn.forwarding is None for fn in module.functions.values())):
                 fail('S_LIBRARY', 'resource modules require an explicit checked Core library',
                      next(iter(module.parser.declaration_tokens.values())))
-            for name in module.parser.resources:
-                core_resources[module.name + '.' + name] = name
+            for name, finalizer in module.parser.resources.items():
+                canonical = module.name + '.' + name
+                core_resources[canonical] = name
+                if name in module.parser.public:
+                    finish = module.functions.get(finalizer.text)
+                    if finish is None or finish.core_target is None:
+                        fail('S_RESOURCE', f'public resource {canonical} requires an explicit checked finalizer', finalizer)
+                    visible.add(canonical)
             for name, bounds in module.domains.items():
                 canonical = module.name + '.' + name
                 domains[canonical] = bounds
@@ -229,6 +235,9 @@ class Graph:
                 fields = tuple(field for _, fields in sums[value].variants() for field in fields)
             else:
                 fields = (value.ok, value.err) if isinstance(value, ResultType) else (value,)
+            for field in fields:
+                if field in resources and field not in visible:
+                    fail('S_VISIBILITY', f'public module signature exposes private resource {field}', token)
             if any(field != 'Bool' and field not in visible for field in fields):
                 fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
 
@@ -279,19 +288,28 @@ class Graph:
                     fn.name, fn.public = canonical, public and module is entry
                     pending[canonical] = module, fn
                     continue
-                if public and fn.body is None:
-                    fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
                 fn.result = kind(module, fn.result, fn.token)
                 outcome = sums.get(fn.result, fn.result)
                 if isinstance(outcome, OutcomeType) and outcome.payloads(name) is not None:
                     fail('S_DUPLICATE', 'function name also names its result alternative', fn.token)
                 annotations = {n: kind(module, v, fn.token) for n, v in fn.annotations.items()}
+                signature = list(annotations.values())
+                if isinstance(fn.result, ResultType):
+                    signature.extend((fn.result.ok, fn.result.err))
+                owners = [ty for ty in signature if ty in resources]
+                if fn.body is None:
+                    for ty in owners:
+                        declaring_module = ty.rpartition('.')[0]
+                        if declaring_module != module.name:
+                            fail('S_VISIBILITY', f'only {declaring_module} may bind Core operations for {ty}', fn.token)
+                    if public and not (owners and fn.core_target is not None):
+                        fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
                 params = []
                 for param, token in fn.params:
                     annotation = annotations.get(param.text)
                     if public:
-                        if annotation in resources:
-                            fail('S_UNSUPPORTED', 'public module inputs cannot carry owners', param)
+                        if annotation in resources and annotation not in visible:
+                            fail('S_UNSUPPORTED', f'public input exposes private resource {annotation}', param)
                         closed(annotation, param)
                     params.append((param, replace(token, text=str(annotation)) if token else None))
                 if public:
@@ -301,7 +319,9 @@ class Graph:
                 fn.name = member(module, name, fn.token, 'function')
                 if fn.body is None:
                     bindings[fn.name] = name
-                fn.public = public and module is entry
+                local_export = public and module is entry
+                fn.public = local_export and not owners
+                fn.module_only = local_export and bool(owners)
                 functions[fn.name] = fn
 
         active, work = set(), 0
@@ -361,7 +381,7 @@ class Graph:
         used = {entry.name + '.' + name for name in entry.domains if name in entry.parser.public}
         public_sums = {entry.name + '.' + name for name in entry.parser.sums if name in entry.parser.public}
         for fn in checked.functions.values():
-            if fn.public:
+            if fn.public or fn.module_only:
                 for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
                     if isinstance(kind, OutcomeType):
                         used.update(field for _, fields in kind.variants() for field in fields)
@@ -372,6 +392,8 @@ class Graph:
         for name in public_sums:
             used.update(field for _, fields in sums[name].variants() for field in fields)
         checked.api_domain_names = used
+        checked.api_resource_names = {entry.name + '.' + name for name in entry.parser.resources
+                                      if name in entry.parser.public} | (used & resources.keys())
         checked.api_sum_names = public_sums
         if not self.unchanged():
             fail('S_STALE', 'module source changed during checking', entry.parser.token)

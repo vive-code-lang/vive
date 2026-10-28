@@ -1,0 +1,31 @@
+module probe;
+import bag as v;
+pub sum Probe { Observed(v.Item), OpenRefused, PushRefused, PopRefused, ReleaseRefused }
+pub run(seed:v.Item, capacity:v.Count) -> Probe {
+    match v.acquire(capacity) {
+        Err(_) => { return OpenRefused(); }
+        Ok(numbers) => {
+            value:v.Item := 0;
+            pushed := false;
+            popped := false;
+            match v.push(numbers,seed) {
+                Err(_) => {}
+                Ok(_) => {
+                    pushed = true;
+                    match v.pop(numbers) {
+                        Err(_) => {}
+                        Ok(item) => { value = item; popped = true; }
+                    }
+                }
+            }
+            match v.release(numbers) {
+                Err(_) => { return ReleaseRefused(); }
+                Ok(_) => {
+                    if popped { return Observed(value); }
+                    if pushed { return PopRefused(); }
+                    return PushRefused();
+                }
+            }
+        }
+    }
+}

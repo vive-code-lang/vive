@@ -182,6 +182,7 @@ class Function:
     annotations: dict = field(default_factory=dict)
     forwarding: Forwarding | None = None
     core_target: CoreTarget | None = None
+    module_only: bool = False
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -293,8 +294,6 @@ class Parser:
                 target = domains
             elif self.accept('resource'):
                 name = self.name(); self.take('using'); finalizer = self.name(); self.take(';')
-                if public:
-                    fail('S_RESOURCE', 'opaque resource bindings are private', name)
                 obj = finalizer; target = self.resources
             elif self.accept('sum'):
                 name = self.name()
@@ -550,6 +549,7 @@ class Checked:
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
         self.resources = parser.resources
+        self.api_resource_names = set()
         self.core_instances, self.resource_core_types = {}, {}
         self.resource_core_names = dict(getattr(library, 'resources', {}))
         self.prepare_core_instances()
@@ -819,6 +819,9 @@ class Checked:
                 if arg.kind != 'name':
                     fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
                 arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
+                actual = arg.type.root().name
+                if actual is not None and actual != expected:
+                    fail('S_TYPE', f'{fn.name} requires {expected}; {arg.value} holds {actual}', arg.token)
             else:
                 if expected is None and self.is_result_value(arg, scopes):
                     if arg.kind == 'call' and arg.constructor_name in self.constructor_names and arg.value not in self.functions:
@@ -1006,8 +1009,17 @@ class Checked:
                 if not low <= node.constant <= high:
                     fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
 
+    def host_entry(self, entry):
+        fn = self.functions.get(entry)
+        if fn is not None and fn.module_only:
+            fail('S_ENTRY', f'{entry} carries an opaque resource; native entries require closed values', fn.token)
+        if fn is None or not fn.public:
+            fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        return fn
+
     def api(self, entry=None):
-        functions = {n: f for n, f in self.functions.items() if f.public}
+        functions = {n: f for n, f in self.functions.items() if f.public or f.module_only}
+        resources = self.api_resource_names
         domains = self.domains
         if hasattr(self, 'api_domain_names'):
             domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
@@ -1028,12 +1040,20 @@ class Checked:
                 else:
                     used.add(kind)
             domains = {name: bounds for name, bounds in domains.items() if name in used}
+            resources = resources & used
         contract = {'profile': PROFILE, 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
                     'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, OutcomeType) else k.root().name]
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
                                       'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
                                   for n, f in sorted(functions.items())}}
+        if resources:
+            contract['resources'] = sorted(resources)
+        for name, fn in functions.items():
+            if fn.module_only:
+                contract['functions'][name]['surface_only'] = True
+                if fn.modes:
+                    contract['functions'][name]['access'] = dict(fn.modes)
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
                                 for name, kind in sorted(sums.items())}
@@ -1458,9 +1478,7 @@ class Emitter:
     def program(self, entry, args):
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
-        fn = self.checked.functions.get(entry)
-        if fn is None or not fn.public:
-            fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        fn = self.checked.host_entry(entry)
         if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
             fail('S_UNSUPPORTED', 'outcome boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
         if len(args) != len(fn.params):
@@ -1489,9 +1507,7 @@ class Emitter:
         return source, mapping
 
     def program_export(self, entry, *, export_name=None):
-        fn = self.checked.functions.get(entry)
-        if fn is None or not fn.public:
-            fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        fn = self.checked.host_entry(entry)
         target = export_target(self.checked, export_name)
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
