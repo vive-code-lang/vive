@@ -578,6 +578,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["buffer.borrow", a, b, index] =>
     let (src, elem) ← readableBuffer b
     return .borrowCell (← localRef d a elem) src (← w index)
+  | ["compact.len", out, source] =>
+    let src ← i source
+    match (slotAt d src).ty with
+    | .compact _ | .ref (.compact _) => return .len (← dst out) src
+    | _ => throw "compact.len requires a compaction cursor or a reference to one"
   | ["compact.open", dst, src] =>
     let b ← buffer src
     return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b (.lit 0)

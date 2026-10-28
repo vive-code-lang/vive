@@ -14,7 +14,7 @@ def sourceLength (s : Slots) (i : Nat) : Nat :=
 def cursorState (s : Slots) (i : Nat) : Compaction Value :=
   match (liveAt s i).toOption with
   | some (.compact _ state) => state
-  | _ => ⟨#[], 0, []⟩
+  | _ => ⟨#[], 0, .empty⟩
 
 def scalar (s : Slots) (i : Nat) : UInt64 :=
   ((readArg s (.reg i)).toOption).getD 0
@@ -137,7 +137,7 @@ private theorem compact_live (read : compactRead s i = .ok (cap, state)) :
 private theorem next_read {before after : Compaction Value} {item : Value}
     (taken : before.next = some (item, after)) :
     after.kept.size + after.holes = before.kept.size + before.holes + 1 := by
-  cases before with
+  cases before using Compaction.casesUnread with
   | mk kept holes unread =>
     cases unread <;> simp [Compaction.next] at taken
     obtain ⟨rfl, rfl⟩ := taken
@@ -469,7 +469,7 @@ private theorem next_when_inside (view : liveAt s cursor = .ok (.compact cap sta
     ∃ item updated, state.next = some (item, updated) ∧
       runOp policy s m (.compactNext cursor dst) =
         .ok ⟨true, (s.set! cursor (some (.compact cap updated))).set! dst (some item), m⟩ := by
-  cases state with
+  cases state using Compaction.casesUnread with
   | mk kept holes unread =>
     cases unread with
     | nil => simp [Compaction.extent] at inside

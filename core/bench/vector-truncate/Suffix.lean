@@ -24,7 +24,7 @@ theorem truncate_prefix (cells : Array α) (atIndex : Nat) :
     let cursor := Compaction.startAt cells atIndex
     drain cursor cursor.unread.length =
       some (cells.toList.drop atIndex, (cells.toList.take atIndex).toArray) := by
-  exact drain_unread _ _ _
+  simpa [Compaction.startAt] using drain_unread (cells.toList.take atIndex).toArray 0 (cells.toList.drop atIndex)
 
 /-- The Reference step transfers the actual first unread value to the output
     slot. Dropping that output alone leaves the cursor and other owners live. -/
@@ -40,14 +40,14 @@ theorem next_then_drop (cap holes : Nat) (kept : Array Value) (item : Value)
 /-- The actual Reference close recovers the original capacity and memory
     after the last unread owner has been transferred. -/
 theorem close_keeps_capacity (cap holes : Nat) (kept : Array Value) (mem : Memory) :
-    runOp policy #[some (.compact cap ⟨kept, holes, []⟩), none] mem (.compactClose 1 0) =
+    runOp policy #[some (.compact cap ⟨kept, holes, ([] : List Value)⟩), none] mem (.compactClose 1 0) =
       .ok ⟨true, #[none, some (.buffer cap kept)], mem⟩ := by
-  have close : (Compaction.mk kept holes []).close = some kept := by
+  have close : (Compaction.mk kept holes ([] : List Value)).close = some kept := by
     simp [Compaction.close, Compaction.finish, Compaction.contents]
   change (do
-    let some cells := (Compaction.mk kept holes []).close |
-      pure ⟨false, #[some (.compact cap ⟨kept, holes, []⟩), none], mem⟩
-    pure ⟨true, (#[some (.compact cap ⟨kept, holes, []⟩), none].set! 0 none).set! 1
+    let some cells := (Compaction.mk kept holes ([] : List Value)).close |
+      pure ⟨false, #[some (.compact cap ⟨kept, holes, ([] : List Value)⟩), none], mem⟩
+    pure ⟨true, (#[some (.compact cap ⟨kept, holes, ([] : List Value)⟩), none].set! 0 none).set! 1
       (some (.buffer cap cells)), mem⟩ : Result Effect) = _
   rw [close]
   rfl

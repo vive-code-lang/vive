@@ -7,7 +7,7 @@ namespace HeapRoot
 /-- Opening a nonempty root leaves exactly its former position vacant. -/
 theorem take_root (root : α) (xs : List α) :
     (Compaction.start (root :: xs).toArray).next =
-      some (root, { kept := #[], holes := 1, unread := xs }) := by
+    some (root, Compaction.mk #[] 1 xs) := by
   simp [Compaction.start, Compaction.next]
 
 /-- Replacing the root leaves every other resident in its original position,
@@ -18,7 +18,7 @@ theorem replace_root (root : α) (xs : List α) :
   simp [Compaction.keep, Compaction.close, Compaction.finish, Compaction.contents]
 
 theorem pop_singleton (root : α) :
-    let openRoot : Compaction α := ⟨#[], 1, []⟩
+    let openRoot : Compaction α := ⟨#[], 1, ([] : List α)⟩
     (Compaction.start #[root]).next = some (root, openRoot) ∧
       openRoot.nextBack = none ∧ openRoot.close = some #[] := by
   simp [Compaction.start, Compaction.next, Compaction.nextBack, Compaction.close,

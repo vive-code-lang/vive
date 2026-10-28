@@ -346,7 +346,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let operation := match op, ← e.typeAt i with
       | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
-  | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
+  | .len dst i | .slen dst i =>
+    let store ← e.contents i
+    let length := match ← e.typeAt i with
+      | .compact _ | .ref (.compact _) => "vv_compact_unread(&" ++ store ++ ")"
+      | _ => store ++ ".len"
+    return success (r dst ++ " = " ++ length ++ ";")
   | .sfind dst i start limit =>
     return success (r dst ++ " = vv_slots_find(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
   | .smask dst i start =>
