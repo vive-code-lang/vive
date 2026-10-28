@@ -54,6 +54,90 @@ failed:
   return err
 end
 
+# A refusal can replace an owned argument with a different allocation.
+private proc consume_or_replace in data:owner spare:owner mode:word ok spare mode err data mode
+  eq mode 0 -> consume replace
+consume:
+  drop data
+  return ok
+replace:
+  drop data
+  move spare data
+  return err
+end
+
+private proc forward_ticket in item:Ticket spare:owner mode:word ok spare mode err item mode
+  locals data:owner
+  unpack item data
+  call consume_or_replace data spare mode else restore
+  return ok
+restore:
+  pack item data
+  return err
+end
+
+# Reusing the vacant local after closing the record must not overwrite its field.
+private proc reuse_local in item:Ticket spare:owner mode:word ok spare mode err item mode
+  locals data:owner
+  unpack item data
+  call consume_or_replace data spare mode else restore
+  return ok
+restore:
+  pack item data
+  owner.new data 2 else done
+  drop data
+done:
+  return err
+end
+
+private proc forwarded_value in mode:word value?:word ok mode value err mode
+  locals item:Ticket spare:owner id:word
+  set id 11
+  call ticket item id else refused
+  owner.new spare 5 else release
+  owner.store spare 0 29 else broken_before
+  eq mode 2 -> reuse forward
+reuse:
+  call reuse_local item spare mode -> taken replaced
+forward:
+  call forward_ticket item spare mode -> taken replaced
+taken:
+  owner.load value spare 0 else broken_after
+  drop spare
+  add value value 100
+  return ok
+replaced:
+  call read_ticket item value else refused
+  add value value 200
+  return ok
+release:
+  drop item
+refused:
+  return err
+broken_before:
+  fault
+broken_after:
+  fault
+end
+
+proc forwarded_owner in result?:word ok result err -
+  locals mode:word value:word
+  set mode 0
+  call forwarded_value mode result else failed
+  set mode 1
+  call forwarded_value mode value else broken
+  add result result value
+  drop value
+  set mode 2
+  call forwarded_value mode value else broken
+  add result result value
+  return ok
+failed:
+  return err
+broken:
+  fault
+end
+
 proc identity in result?:word ok result err -
   locals set:HashSet<Ticket> item:Ticket stored:Ticket n:word id:word outcome:word equal:word
   set n 0

@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 SOURCE = HERE / "conformance.vive"
 EXAMPLE = CORE / "examples/owned-collections.vive"
-PROBES = {"identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006, "set_probe": 577,
+PROBES = {"forwarded_owner": 587, "identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006, "set_probe": 577,
           "set_reuse": 148, "map_growth": 7056, "abandon": 83, "example": 42}
 
 

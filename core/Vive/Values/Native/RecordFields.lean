@@ -56,4 +56,78 @@ def select (program : Checked) (p : CheckedProc) (lowWords : List Nat) : Option 
     | _ => false)
   return plan
 
+/-- Track whether the field is still held by the local or has been repacked
+    in the original input. Other outputs can receive the resident once. -/
+def packedState (root field dst : Nat) (fields : List Nat) (resident restored : Bool) : Option (Bool × Bool) :=
+  if dst == field || fields.contains root then none
+  else if dst == root then
+    if resident && fields == [field] then some (false,true) else none
+  else if fields.contains field then
+    if resident && fields.count field == 1 then some (false,restored) else none
+  else some (resident,restored)
+
+/-- After the checked call, only record construction and control transfers may
+    observe a projected local. Its original root is restored precisely on the
+    exits that retain that input. A vacant resident is never read again. -/
+def transferTail (p : CheckedProc) (input : Slot) (root field pc : Nat) (resident restored : Bool) : Nat → Bool
+  | 0 => false
+  | fuel+1 =>
+    match p.code[pc]? with
+    | some (.ret ok) => !resident && restored == p.decl.liveOnExit ok input
+    | some (.jump next) => transferTail p input root field next resident restored fuel
+    | some (.step (.pack dst fields) yes _) =>
+      (packedState root field dst fields resident restored).any fun state =>
+        transferTail p input root field yes state.1 state.2 fuel
+    | _ => false
+
+private def transferable (program : Checked) (ty : Ty) : Bool :=
+  if ownsStorage ty then true else
+  match ty with
+  | .named name _ => (program.records.find? (·.name == name)).any (·.isResource)
+  | _ => false
+
+def Plan.separate (plan : Plan) (opens : List Plan) (field : Nat) : Bool :=
+  opens.countP (·.root == plan.root) == 1 && opens.all (fun q => q.root == plan.root ||
+    (q.root != field && !q.fields.contains plan.root && !q.fields.contains field))
+
+private def forwarded? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
+    (args lowWords : List Nat) (yes no : Nat) (plan : Plan) : Option Plan := do
+  let [field] := plan.fields | none
+  let root := plan.root
+  let input ← p.decl.args[root]?
+  let .named name params := input.ty | none
+  let record ← program.records.find? (·.name == name)
+  let [member] := record.fieldsAt params | none
+  guard (input.live && !record.isHostOwned && record.anchor.isNone && record.pairedFields.isNone &&
+    transferable program member.ty && p.decl.args.length ≤ field && !lowWords.contains field)
+  guard (plan.separate opens field)
+  guard (!args.contains root && args.count field == 1)
+  let pos ← args.findIdx? (· == field)
+  let formal ← callee.decl.args[pos]?
+  guard (formal.live && formal.ty == member.ty)
+  guard (transferTail p input root field yes (callee.decl.liveOnExit true formal) false p.code.size &&
+    transferTail p input root field no (callee.decl.liveOnExit false formal) false p.code.size)
+  return plan
+
+private def carriesLoan (s : Slot) : Bool :=
+  s.ty.isBorrowed || s.loanFrom.isSome || !s.otherOrigins.isEmpty || s.secondView.isSome
+
+/-- Forward independent fields of checked input records directly to a checked
+    call. Every selected slot has its own input subobject for the whole wrapper. -/
+def plans (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Plan := Id.run do
+  if let some plan := select program p lowWords then return [plan]
+  let mut opens := []
+  for pc in [:p.code.size] do
+    match p.code[pc]! with
+    | .step (.unpack root fields) yes _ =>
+      unless yes == pc+1 do return []
+      opens := ⟨root,fields⟩ :: opens
+    | .step (.call name _ args []) yes no =>
+      if opens.isEmpty || p.decl.args.any carriesLoan then return []
+      let some callee := program.findProc? name | return []
+      if callee.decl.foreignSymbol.isSome || callee.decl.args.any carriesLoan then return []
+      return opens.filterMap (forwarded? program p callee opens args lowWords yes no)
+    | _ => return []
+  return []
+
 end Vive.Values.Native.RecordFields
