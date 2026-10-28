@@ -117,6 +117,25 @@ private def checkView (d : Proc) (s : Slot) (name : String) (root : Ty) : Result
     unless d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name do
       throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
 
+/-- The declaration checker binds to the actual named slot with the required
+    descriptor type. A position formal also requires that slot on both exits. -/
+theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root : Ty}
+    (ok : checkView d s name root = .ok ()) :
+    ∃ parent, d.slots.find? (·.name == name) = some parent ∧ parent.ty = root.anchorView ∧
+      (d.args.any (·.name == s.name) = true →
+       (d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name) = true) := by
+  cases found : d.slots.find? (·.name == name) with
+  | none => simp [checkView, found, bind, Except.bind, pure, Except.pure, throw] at ok
+  | some parent =>
+    by_cases same : (parent.ty == root.anchorView) = true
+    · refine ⟨parent, rfl, eq_of_beq same, ?_⟩
+      intro formal
+      simp [checkView, found, same, formal, bind, Except.bind, pure, Except.pure, throw] at ok
+      obtain ⟨arg, member, named, live, yes, no⟩ := ok
+      simp
+      exact ⟨⟨⟨arg, member, named, live⟩, yes⟩, no⟩
+    · simp [checkView, found, same, bind, Except.bind, pure, Except.pure, throw] at ok
+
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
