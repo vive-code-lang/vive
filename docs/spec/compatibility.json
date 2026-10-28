@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.35",
+  "edition": "0.1-draft.36",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 34,
+  "contract_revision": 35,
   "core_reviewed_commit": "2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -41,9 +41,9 @@
     {
       "id": "VC-003",
       "title": "Every outcome has a contract",
-      "surface_status": "returned-scalar-subset",
+      "surface_status": "scalar-and-copyable-outcome-subset",
       "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets",
-      "connector_status": "returned-scalar-only",
+      "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
         "storage",
@@ -52,7 +52,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
-      "evidence": "docs/spec/results/surface-results.json"
+      "evidence": "docs/spec/results/surface-public-outcomes.json"
     },
     {
       "id": "VC-004",
@@ -1396,8 +1396,8 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions",
-    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; public/Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-valued standalone entries; public resource custody and Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions",
+    "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; public resource custody and Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
     "result_evidence": "docs/spec/results/surface-results.json",
@@ -1445,7 +1445,7 @@
     "nested_owner_scope": "At most two synchronous unanchored owners, strict LIFO consumption and per-continuation modeled-trap cleanup; no borrowed/paired owners, acquiring helpers with live caller owners, Core/native/provider fault continuation or cancellation",
     "module_corpus": "surface/tests/modules/fixtures/entry.vive",
     "module_evidence": "docs/spec/results/surface-modules-after-lexical.json",
-    "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; no public outcome/owner inputs, public owners/prototypes, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
+    "module_scope": "Entry-directory root, qualified public domain/copyable-outcome contracts, private resource bindings through one explicit checked Core provider, 32 files, 16 dependency edges, 256 KiB source; explicit public copyable outcome inputs; no public owner inputs, public owners/prototypes, imported transitions, runtime loader, separate compilation, new Core ABI or host grant",
     "module_tool_corpus": "surface/tests/modules/edit-cases.json",
     "module_edit_evidence": "docs/spec/results/surface-module-edits.json",
     "module_lexical_evidence": "docs/spec/results/surface-module-lexical.json",
@@ -1460,6 +1460,8 @@
     "resource_module_emissions": "docs/spec/results/surface-resource-module-emissions.json",
     "static_forwarding_evidence": "docs/spec/results/surface-static-forwarding.json",
     "resource_forwarding_evidence": "docs/spec/results/surface-resource-forwarding.json",
-    "resource_forwarding_corpus": "surface/tests/modules/resource-forwarders/corpus.json"
+    "resource_forwarding_corpus": "surface/tests/modules/resource-forwarders/corpus.json",
+    "public_outcome_corpus": "surface/tests/public-outcomes/cases.json",
+    "public_outcome_evidence": "docs/spec/results/surface-public-outcomes.json"
   }
 }

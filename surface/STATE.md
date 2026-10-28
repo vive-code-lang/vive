@@ -22,23 +22,31 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The public copyable outcome input extension is implemented locally, with full
-qualification pending. Contract freeze `7ab539a4` supplies 79 literal cases,
-eleven refusals and four specific historical promotions; `34ccf770` corrects
-two legacy filename expectations without changing acceptance or values. All
-254 unit groups pass. APIs, inline/shared emissions and source maps for 94 older
-exports match their preimplementation snapshots exactly. Three initial real
-Core observations cover a valid wide input, an invalid tag and bad padding;
-they are not the complete native qualification.
+Public copyable outcome inputs are qualified at `8e9c8718`, with implementation
+`0ca7ab88`, freeze `7ab539a4` and coherent Core tools `06a1e940`. Clang/GCC each
+pass **182 Reference and 546 native observations**, eleven source refusals,
+three standalone refusals, four historical promotions and six admitted mutations.
+All 56 sanitizer execution batch logs are empty. Evidence is retained at
+`5a72d936`; the original 79-case cohort is unchanged. Initial failed attempts
+remain failed: the fourth promotion incorrectly expected code 3 under the
+historical Code=0..1 declaration. `8e9c8718` corrects that expectation to trap
+and adds two later valid holdouts. The earlier diagnostic correction `34ccf770`
+changes only two import-free filename expectations, not codes or acceptance.
 
-Next run `surface/tests/public-outcomes/replay.py` from committed clean source
-with Clang and GCC, using coherent Core tools built at `06a1e940`. Preserve
-literal outputs, six admitted mutation controls per compiler, output sentinels,
-and failure logs. Then obtain the shared spec handoff and update both editions
-before publishing the capability. Core's later drain/lookup changes are pending
-integration; preserve their commits and keep execution/tool pins distinct.
-The [prospective contract](tests/public-outcomes/PROTOCOL.md) excludes public
-owners, nested outcomes and Core-library outcome inputs. No token gain follows.
+APIs, inline/shared emissions and source maps for 94 earlier exports match their
+preimplementation snapshots exactly. Core tools rebuilt at merge `e0b98201`
+include upstream drain/lookup/document-index work through `f5bf9f1b`; that build
+is distinct from the full qualification pin. Reconcile the subsequent endian-map
+release and check affected boundaries before publication. D36/C35 paired paths
+are handed to this update; preserve reviewed Core `2e107e4b`, 278 paths and all
+70 existing fixtures. Finish generated references, reader/atlas checks, publish
+small commits and verify the mandatory board receipt, then return shared paths.
+
+Read the [public outcome guide](tests/public-outcomes/README.md). No new policy
+syntax is introduced. Public owners, nested outcomes, Core-library outcome inputs
+and standalone outcome-bearing entries remain excluded. After publication,
+measure complete typed-policy reuse and continue toward the still-open whole-agent
+and aggregate source gates. The earlier 2.15x source result is not completion.
 
 ### Previously published resource and research checkpoint
 

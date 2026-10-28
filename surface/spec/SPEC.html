@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.35 / contract 34<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5">2e107e4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.36 / contract 35<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5">2e107e4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -27,12 +27,12 @@
 <p><strong>scalar-0</strong> uses <code>./surface/vive</code> from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003 and static forwarding in S-MODULE-004, nonnegative nominal integer domains within <code>0..4294967295</code>, <code>Bool</code>, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, <code>if</code>/<code>else</code>, <code>while</code>, <code>break</code>/<code>continue</code>, returns, acyclic calls, explicit domain conversion, <code>+</code>, <code>-</code>, <code>*</code>, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.</p>
 <p>Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core <code>main</code> binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal <code>err</code> path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including <code>status: err</code> for a trap, and exits zero after a completed observation. The Surface <code>run</code> command maps this to <code>status: trap</code> and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.</p>
 <p><code>check</code> performs Surface semantic checks; with <code>--core-library</code> it also queries and checks that Core dependency, without admitting the generated client; <code>emit-core</code> emits inspectable source and optional source maps. <code>run</code> and <code>build</code> require actual Core checking/admission. Native <code>build</code> uses the existing C renderer/runtime with observation support at <code>-O0</code> or <code>-O2</code>. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.</p>
-<p><code>emit-core-export</code> instead emits a typed-storage <code>surface_export</code> procedure with runtime word parameters and one result. Core's <code>nativeC export</code> checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable <code>uint64_t *result</code>. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no <code>runtime.c</code> linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.</p>
+<p>For scalar-only signatures, <code>emit-core-export</code> emits a typed-storage <code>surface_export</code> procedure with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's <code>nativeC export</code> checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable <code>uint64_t *result</code>. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no <code>runtime.c</code> linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.</p>
 <p><code>emit-core-export --calls shared</code> optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the <a href="../CALL_SHARING.md">experiment and evidence</a>.</p>
 <p>The bounded Result extension admits <code>Result[A,B]</code> results when both payloads are scalar contracts. <code>check</code>, <code>api</code> and <code>emit-core-export</code> support it; standalone <code>emit-core</code>, <code>run</code> and <code>build</code> reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with <code>return helper(args);</code> for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in <strong>tag, payload</strong> order: true publishes <code>0,value</code> for <code>Ok(value)</code> or <code>1,error</code> for <code>Err(error)</code>. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The <a href="../tests/results/README.md">independent corpora</a> exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.</p>
-<p>The named-outcome extension implements closed nominal <code>sum</code> declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including <code>Ok</code> or <code>Err</code> for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.</p>
+<p>The named-outcome extension implements closed nominal <code>sum</code> declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including <code>Ok</code> or <code>Err</code> for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.</p>
 <p>Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, without public custody or imported owner transitions. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.</p>
-<p><code>api FILE</code> reports public contracts and declared named sums. <code>api FILE --entry NAME</code> selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered <code>sums</code> definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.</p>
+<p><code>api FILE</code> reports public contracts and declared named sums. <code>api FILE --entry NAME</code> selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered <code>sums</code> definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.</p>
 <p>The <a href="../TESTING.md">test plan</a> requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. <a href="../../docs/spec/results/surface-scalar.json">Standalone scalar evidence</a>, <a href="../../docs/spec/results/surface-exports.json">direct export evidence</a> and <a href="../../docs/spec/results/surface-structured.json">named-outcome evidence</a> retain their actual source, Core, toolchain, inputs and results. They are finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; supported scalar, Result and named-outcome corpora have separate semantic and execution evidence.</p>
 </section><section class="chapter"><h2 id="a-complete-source-example">A complete source example</h2>
 <p>This S0 module computes the triangular number of a bounded count. It contains no machine-width choice and no low-level branch labels. <code>:=</code> introduces a binding; <code>=</code> updates an existing place. These spellings form this candidate, subject to the authoring comparison.</p>
@@ -208,7 +208,7 @@ pub recover(n:Count) -&gt; Count {
 }
 </code></pre>
 <p>The compiler represents these locals with internal tag/payload slots and ordinary Core control flow. Calls and constructors can write directly to destination slots; copying requires no heap allocation, hidden runtime object or new Core instruction. Both zero-valued alternatives remain ordinary values, distinct from traps. This rule applies only to copyable scalar payloads and grants no permission to copy resources.</p>
-<p>Public and Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Resource payloads are restricted to the immediately matched S-OWNER-001/002/003 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or explicitly typed private arguments under S-OUTCOME-005; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.</p>
+<p>Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Explicit public copyable inputs follow S-OUTCOME-006. Resource payloads are restricted to the immediately matched S-OWNER-001/002/003 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or copyable arguments under S-OUTCOME-005/006; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.</p>
 <p><a id="s-result-005"></a>
 <strong>S-RESULT-005 - Exact-error scalar propagation.</strong> For an operand with the complete contract <code>Result[A,E]</code>, postfix <code>?</code> evaluates that operand once. <code>Ok(value)</code> yields a scalar snapshot of <code>A</code>. <code>Err(error)</code> immediately returns the same error from the containing function, which MUST return <code>Result[B,E]</code> with the identical nominal error contract; <code>A</code> and <code>B</code> may differ. Error zero is an ordinary error. An inlined callee returns to its own continuation, not its caller's enclosing return. A trap bypasses both alternatives and publishes no caller output.</p>
 <p>Postfix propagation binds more tightly than unary <code>!</code> and binary operators. Existing left-to-right evaluation and Boolean short circuiting apply; a skipped operand is not evaluated. Calls and typed Result locals provide complete operand contracts. A bare <code>Ok(...)</code> or <code>Err(...)</code> still needs an explicit matching contract and cannot infer its other payload from <code>?</code>. Named sums do not acquire Result behavior from similarly named alternatives. Scalar operands, another <code>?</code> on the unwrapped scalar and implicit error conversion reject. This bounded rule adds no resource scope or cleanup. The <a href="../tests/propagation/README.md">independent corpus</a> and <a href="../../docs/spec/results/surface-propagation.json">reference/native evidence</a> retain their actual freeze, fixture-correction and replay revisions.</p>
@@ -242,8 +242,9 @@ function with a body MAY declare an input such as <code>work:Result[Value,Error]
 <code>report:Report</code>, where the named outcome has only the scalar payloads admitted
 by S-OUTCOME-001. Its complete exact nominal contract MUST be supplied by an
 annotation or determined under S-INFER-002. Outcome parameters are copy values
-and accept no <code>view</code>, <code>edit</code> or <code>take</code> mode. Public inputs, bodyless Core-library
-outcome prototypes and nested or resource payloads remain outside this profile.</p>
+and accept no <code>view</code>, <code>edit</code> or <code>take</code> mode. Explicit public inputs follow
+S-OUTCOME-006. Bodyless Core-library outcome prototypes and nested or resource
+payloads remain outside this profile.</p>
 <p>A call evaluates its arguments once, left to right. Before evaluating the next
 argument, it snapshots the complete current tag and payload words of each
 outcome. The helper receives an independent local value: replacing a parameter
@@ -272,6 +273,42 @@ fingerprints and source/slot/expansion budgets are unchanged. The
 <a href="../../docs/spec/results/surface-parameters.json">recorded full-flow evidence</a>
 cover both strategies, helper isolation and the unchanged owner-policy oracle.
 They establish neither general native correctness nor the token-efficiency gate.</p>
+<p><a id="s-outcome-006"></a>
+<strong>S-OUTCOME-006 - Public copyable outcome inputs.</strong> An ordinary public Surface
+function MAY take explicitly annotated scalar-payload Results or closed named
+sums. S-MODULE-002 requires public payload domains and public sum declarations
+at module boundaries. Equal payload ranges or layouts MUST NOT erase nominal
+identity. Value copies, parameter replacement, left-to-right argument snapshots
+and exact contracts follow S-OUTCOME-005. No owner, nested outcome, access mode,
+public input inference or Core-library outcome parameter is admitted by this rule.</p>
+<p>A callable export flattens inputs in parameter declaration order. Scalars occupy
+one word; an outcome occupies its declaration-order tag followed by enough words
+for its largest alternative. Result uses tag 0 for Ok and 1 for Err, with one
+payload word. A wholly nullary sum occupies one tag word. Each input MUST validate
+before the function body executes, even when the body ignores it: the tag is in
+range, each active payload satisfies its exact numeric domain or Bool 0/1, and
+every inactive padding word is zero. Invalid input is a trap, not an ordinary
+Err; no caller output is published. Error zero remains an error. Existing output
+ordering, zero inactive output words and scalar-only signatures are unchanged.</p>
+<p><code>check</code>, <code>api</code> and both <code>emit-core-export</code> call strategies admit these contracts.
+Standalone <code>emit-core</code>, <code>run</code> and <code>build</code> MUST reject an outcome-bearing input or
+result with S_UNSUPPORTED. They do not implicitly flatten a JSON value. Public
+API parameter types use the existing vocabulary: scalar/named types by name,
+Result as its structured pair of payload contracts. Complete and selected APIs
+MUST include input-only sum definitions and required payload domains, excluding
+unrelated private/imported definitions. Alternative order affects the fingerprint
+and transport; body edits may preserve the API while changing source revisions.
+S-MODULE-004 forwarding can leave these outcome arguments unbound.</p>
+<p>The <a href="../tests/public-outcomes/README.md">independent contract and corpus</a> retain
+79 cases frozen before implementation, four specific historical promotions and
+two later valid promotion holdouts. At <code>8e9c8718</code>, with Core tools from <code>06a1e940</code>,
+Clang/GCC each pass 182 Reference and 546 native observations, eleven source
+refusals, three standalone refusals and six admitted mutation controls. All 56
+sanitizer execution batch logs are empty. Initial failed attempts and the
+independently justified promotion correction remain distinct in the
+<a href="../../docs/spec/results/surface-public-outcomes.json">retained evidence</a>.
+This is finite word-boundary evidence, not public resource custody, a compiler
+proof, a native proof or a token-efficiency result.</p>
 <p>Core's typed-storage profile separately accepts a final standalone <code>?</code> on a fallible instruction. It returns the declared <code>err</code> slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's <code>Result</code> operation or its scope cleanup. Surface postfix <code>?</code> is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.</p>
 </section><section class="chapter"><h2 id="ownership-and-finalization">Ownership and finalization</h2>
 <p><a id="vc-004"></a></p>
@@ -622,9 +659,9 @@ automatic installation, implicit prelude or runtime module loader.</p>
 <code>qualifier.member</code> may name a public domain, a public named outcome or a direct
 public function.
 Private declarations remain module-local even when another module has the same
-spelling. Ordinary public function declarations MUST have explicit scalar input
-contracts and an explicit scalar, scalar-payload Result or S-MODULE-002 named
-output. S-MODULE-004 forwarding declarations derive these closed contracts from
+spelling. Ordinary public function declarations MUST have explicit scalar, Bool or
+S-OUTCOME-006 copyable input contracts and an explicit scalar, scalar-payload
+Result or S-MODULE-002 named output. S-MODULE-004 forwarding declarations derive these closed contracts from
 one imported public target. Every
 nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
 monomorphic inference, including supported copyable Result parameters. All loaded
@@ -689,9 +726,10 @@ alternative. The declared module path and sum name define nominal identity;
 aliases, relocation and diamond imports preserve it. Equal alternatives or word
 layouts in two modules MUST NOT erase that distinction.</p>
 <p>Every public sum MUST expose only public numeric payload domains or Bool, even
-if no function uses it. A public function returning a sum MUST name a public sum
-with that closed payload contract. Private sums and helpers remain private.
-Public outcome inputs, nested outcome payloads, records and generic imports
+if no function uses it. A public function accepting or returning a sum MUST name a public sum
+with that closed payload contract. Public Result payload domains MUST also be
+public. Private sums and helpers remain private. Explicit copyable outcome
+inputs follow S-OUTCOME-006; nested outcome payloads, records and generic imports
 remain unsupported. Private resources and Core bindings have the separate
 S-MODULE-003 contract. Private copyable outcome inputs
 retain the existing explicit or monomorphically inferred contracts.</p>
@@ -737,8 +775,8 @@ function and binding zero or more named scalar formals to literals:</p>
 import policy;
 pub run = policy.combine(success:0);
 </code></pre>
-<p>The target MUST have closed scalar or Bool inputs and a supported scalar,
-Result or copyable named-outcome result. It may itself be an imported forwarding
+<p>The target MUST have closed scalar, Bool or S-OUTCOME-006 copyable outcome inputs
+and a supported scalar, Result or copyable named-outcome result. It may itself be an imported forwarding
 declaration. Target lookup preserves qualified visibility and canonical nominal
 identity; private, missing, unqualified and non-function targets reject. This
 profile also admits private resource implementations under S-MODULE-003 when
@@ -758,7 +796,9 @@ contract rejects under the same rule as an ordinary function.</p>
 names, order and nominal contracts. The result contract is unchanged. Bindings
 may appear in any source order; the synthesized call MUST pass every actual in
 the target's declaration order. Binding all formals creates a zero-argument
-function. An unused unbound input still receives its public domain guard.
+function. An unused unbound input still receives its complete public boundary guard,
+including outcome tag, active domains and inactive padding. An outcome parameter
+MUST remain unbound; scalar literals cannot supply its complete contract.
 An ordinary trap publishes no output, including when a bound Bool selects a
 permanently refused ordinary Result.</p>
 <p>Elaboration creates an ordinary checked forwarding body, without a callable
@@ -953,9 +993,9 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-003">VC-003</a> - Every outcome has a contract</td>
-<td>returned-scalar-subset</td>
+<td>scalar-and-copyable-outcome-subset</td>
 <td>checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets</td>
-<td>returned-scalar-only</td>
+<td>copyable-outcome-word-boundary</td>
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-004">VC-004</a> - Custody survives every path</td>

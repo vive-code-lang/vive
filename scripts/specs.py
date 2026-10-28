@@ -190,8 +190,8 @@ def check():
             assert rule['connector_status'] == 'closed-values-private-provider-bindings'
             assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
-            assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
-            assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
+            assert rule['connector_status'] == 'copyable-outcome-word-boundary' and rule['surface_status'] == 'scalar-and-copyable-outcome-subset'
+            assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
         elif rule['id'] == 'VC-004':
             assert rule['connector_status'] == 'two-owner-nested-synchronous-only'
             assert rule['surface_status'] == 'two-owner-nested-synchronous-subset'
@@ -212,6 +212,8 @@ def check():
     from surface.tests.modules.resources.evidence import validate as check_resource_module_evidence, validate_emissions
     check_resource_module_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_module_evidence']))
     validate_emissions(read_json(ROOT / manifest['surface_development_profile']['resource_module_emissions']))
+    from surface.tests.public_outcome_evidence import validate as check_public_outcome_evidence
+    check_public_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['public_outcome_evidence']))
     from surface.tests.resource_forwarding_evidence import validate as check_resource_forwarding_evidence
     check_resource_forwarding_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_forwarding_evidence']))
     from surface.tests.modules.forwarders.evidence import validate as check_static_forwarding_evidence

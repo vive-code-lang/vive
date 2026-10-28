@@ -1,5 +1,33 @@
 # Specification changes
 
+## 0.1-draft.36 - contract revision 35
+
+S-OUTCOME-006 admits explicitly typed public copyable Result/named-sum inputs.
+Existing syntax now composes these contracts across modules and through unbound
+static-forwarding arguments. Complete and selected APIs include input-only sum
+and payload definitions. Equal layouts/ranges remain nominally distinct.
+
+Callable exports flatten parameters in declaration order, validating tags,
+selected payload domains and zero inactive padding before the body, including
+unused arguments. Invalid input traps without publishing output. Scalar-only
+ABIs/APIs are unchanged; existing sources require no migration. New callers must
+supply the full canonical outcome words. Standalone outcome-bearing entries,
+public owners, nested values and Core-library outcome inputs remain unsupported.
+
+Freeze `7ab539a4` precedes implementation `0ca7ab88`. At corrected source
+`8e9c8718`, using coherent Core tools `06a1e940`, Clang/GCC each pass 182 Reference
+and 546 native observations, eleven source refusals, three standalone refusals,
+four historical promotions and six admitted mutations. The 79-case primary cohort
+is unchanged. The first attempts correctly rejected code 3 under a historical
+Code=0..1 contract; their incorrect promotion expectation was corrected and two
+valid promotion holdouts added. Those failures remain distinct. All 56 sanitizer
+execution batch logs are empty. [Evidence](results/surface-public-outcomes.json)
+
+VC-003 and VC-012 use existing checked word calls and exports; Core instructions,
+custody and foreign authority are unchanged. Preserve reviewed Core revision
+`2e107e4b`, all 278 reviewed paths and 70 existing fixtures. Neither finite
+integration nor editorial parity proves native correctness or token efficiency.
+
 ## 0.1-draft.35 - contract revision 34
 
 S-MODULE-004 now forwards public value contracts across the private resource

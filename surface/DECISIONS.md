@@ -379,10 +379,9 @@ to the minimum gate rather than accumulating a second policy language.
 
 The 24-site AST census is exploratory and visible, not a held-out task sample.
 Continue investigating reusable closed outcome contracts and resource flow;
-public copyable outcome inputs are not implemented yet. No semantic or ABI
-change follows from this screen, so paired D35/C34 remains compatible and the
-shared spec paths remain released. Any implementation needs its own frozen
-behavior/custody/API contract and paired review before admission.
+the subsequent public copyable input slice below has its own frozen contract.
+No semantic or ABI change follows from the routing screen itself. Its original
+D35/C34 compatibility conclusion remains historical.
 
 ## Public copyable outcome interface contract
 
@@ -395,7 +394,9 @@ Public owners, nested outcomes, Core-library outcome inputs and standalone
 outcome-boundary execution remain excluded. See [the contract](tests/public-outcomes/PROTOCOL.md).
 
 No new syntax is selected by the routing study. This slice expands reusable
-typed library composition; full qualification, paired review and efficiency
-accounting remain separate gates. The independent consultation's alternative
+typed library composition. Qualification at `8e9c8718` passes 182 Reference and
+546 native observations per Clang/GCC, with the independent promotions and
+mutation controls retained; D36/C35 documents the boundary. Complete source
+and whole-agent efficiency accounting remain separate open gates. The independent consultation's alternative
 of deriving provider domains is not supported by the current checked word/custody
 query. Numeric bounds and nominal error roles remain explicit semantic contracts.

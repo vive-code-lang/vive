@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "bounded-static-forwarding-qualified",
+  "phase": "public-copyable-outcome-inputs-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -33,7 +33,8 @@
     "bounded pure domain/scalar/Result module graphs with qualified public access and canonical nominal identities",
     "complete-module-source revisions for root body edits and actual dependency-aware context retrieval",
     "private resource/provider bindings in bounded modules with closed scalar/copyable public wrappers and defining-module finalizers",
-    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider"
+    "bounded static imported function forwarding with named scalar literal bindings and derived closed signatures; private resource implementations retain an explicit checked provider",
+    "explicit public copyable Result/named-sum inputs with closed APIs and tag/active-domain/zero-padding guards before exported entry bodies"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -210,8 +211,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.35",
-    "contract_revision": 34,
+    "edition": "0.1-draft.36",
+    "contract_revision": 35,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -297,27 +298,29 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Qualify public copyable outcome inputs, then obtain paired spec handoff",
+    "step": "Finish D36/C35, reconcile current Core, publish and continue complete-cost experiments",
     "published_checkpoint": "06a1e9405e32c09674f19a0f381256aa54e393f4",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
     "core_tools_built_from": "06a1e9405e32c09674f19a0f381256aa54e393f4",
-    "execution_source": null,
-    "qualification": "not-run",
+    "execution_source": "8e9c8718ed81f64410705777708f01b28f0ef3c6",
+    "qualification": "passed-clang-and-gcc",
     "verified_this_checkpoint": [
-      "254 unit groups pass",
-      "94 earlier public APIs, inline/shared emissions and source maps match preimplementation snapshots",
-      "Three initial actual Core observations: valid wide input, invalid tag, nonzero inactive padding"
+      "Each Clang/GCC: 182 Reference and 546 native observations, 11 source refusals, 3 standalone refusals, 4 historical promotions and 6 admitted mutations",
+      "56 empty sanitizer execution batch logs",
+      "94 earlier public APIs, inline/shared emissions and source maps unchanged",
+      "Original failed promotion attempts retained; independent Code=0..1 correction and two later valid holdouts recorded",
+      "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification"
     ],
     "remaining": [
-      "Run complete frozen Reference/native matrix with Clang and GCC from clean committed source",
-      "Retain exact independent observations, refusals and admitted mutations, including failed attempts",
-      "Obtain shared spec handoff; review both specs and compatibility manifest",
-      "Reconcile Core drain/lookup publications and publish small commits with verified board receipt",
-      "Measure full source/agent costs; continue beyond the visible 2.15x result"
+      "Finish generated paired specs, unit/reader/atlas checks",
+      "Reconcile newer Core endian-map release and affected boundary checks",
+      "Publish focused commits, verify board receipt and return shared paths",
+      "Measure complete typed-policy reuse and agent costs; continue beyond the visible 2.15x result"
     ],
-    "paired_files": "D35/C34 remain with Core Organization; new capability not documented as qualified yet",
-    "continue_after_checkpoint": true
+    "paired_files": "Explicit Core Organization handoff; D36/C35 in progress; source review remains 2e107e4b",
+    "continue_after_checkpoint": true,
+    "evidence": "docs/spec/results/surface-public-outcomes.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

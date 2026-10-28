@@ -1,11 +1,18 @@
 # Public typed outcomes
 
-Status: implementation and unit checks in progress; the full Reference/native
-qualification and paired-spec update are still pending. This page is not a
-completed integration claim. The independent [contract](PROTOCOL.md), 79 literal
-cases, eleven refusal witnesses and four historical promotions were frozen at
-`7ab539a4`, before compiler edits. `34ccf770` corrects only the filename expectation
-for two legacy import-free diagnostics; codes and behavior remain unchanged.
+Status: implemented and qualified at `8e9c8718`, using coherent Core tools
+built at `06a1e940`. Clang and GCC each pass **182 Reference and 546 native
+observations**, eleven source refusals, three standalone refusals, four historical
+promotions and six admitted mutation controls. Both inline and shared emission
+run at O0, O2 and ASan/UBSan; all 56 sanitizer execution batch logs are empty.
+The [retained evidence](../../../docs/spec/results/surface-public-outcomes.json)
+keeps literal observations, command records and failed attempts. This finite
+qualification is not a native-correctness proof or a token-efficiency result.
+
+The independent [contract](PROTOCOL.md), 79 literal cases, eleven refusal
+witnesses and four historical promotions were frozen at `7ab539a4`, before
+compiler edits. `34ccf770` corrects only the filename expectation for two legacy
+import-free diagnostics; codes and behavior remain unchanged.
 
 The first Clang/GCC replay attempts remain failed at the fourth promotion:
 its original `[2,1,3]` input contains error code 3, outside the preexisting
@@ -25,7 +32,7 @@ Callable exports flatten input words in parameter order and validate the declare
 tag, selected payload domains and zero inactive padding before executing the
 body. Invalid or unused malformed inputs trap without publishing any output.
 Standalone execution remains scalar-only. See the frozen protocol for exact
-limits and the planned actual Surface → Core → Reference/native checks.
+limits and actual Surface → Core → Reference/native checks.
 
 ```sh
 python3 surface/tests/public-outcomes/replay.py --lake /path/to/pinned/lake \

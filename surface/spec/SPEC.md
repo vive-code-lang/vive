@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.35 / contract 34.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.36 / contract 35.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -28,17 +28,17 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 
 `check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.
 
-`emit-core-export` instead emits a typed-storage `surface_export` procedure with runtime word parameters and one result. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
+For scalar-only signatures, `emit-core-export` emits a typed-storage `surface_export` procedure with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
 
 The bounded Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with `return helper(args);` for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
 
-The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while outcome-valued standalone entries and public parameters remain unsupported. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
+The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
 Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, without public custody or imported owner transitions. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
-`api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, that result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
+`api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
 The [test plan](../TESTING.md) requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. [Standalone scalar evidence](../../docs/spec/results/surface-scalar.json), [direct export evidence](../../docs/spec/results/surface-exports.json) and [named-outcome evidence](../../docs/spec/results/surface-structured.json) retain their actual source, Core, toolchain, inputs and results. They are finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; supported scalar, Result and named-outcome corpora have separate semantic and execution evidence.
 
@@ -275,7 +275,7 @@ pub remember(n:Count) -> Result[Count,Error] {
 
 The compiler represents these locals with internal tag/payload slots and ordinary Core control flow. Calls and constructors can write directly to destination slots; copying requires no heap allocation, hidden runtime object or new Core instruction. Both zero-valued alternatives remain ordinary values, distinct from traps. This rule applies only to copyable scalar payloads and grants no permission to copy resources.
 
-Public and Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Resource payloads are restricted to the immediately matched S-OWNER-001/002/003 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or explicitly typed private arguments under S-OUTCOME-005; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
+Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Explicit public copyable inputs follow S-OUTCOME-006. Resource payloads are restricted to the immediately matched S-OWNER-001/002/003 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or copyable arguments under S-OUTCOME-005/006; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
 
 <a id="s-result-005"></a>
 **S-RESULT-005 - Exact-error scalar propagation.** For an operand with the complete contract `Result[A,E]`, postfix `?` evaluates that operand once. `Ok(value)` yields a scalar snapshot of `A`. `Err(error)` immediately returns the same error from the containing function, which MUST return `Result[B,E]` with the identical nominal error contract; `A` and `B` may differ. Error zero is an ordinary error. An inlined callee returns to its own continuation, not its caller's enclosing return. A trap bypasses both alternatives and publishes no caller output.
@@ -320,8 +320,9 @@ function with a body MAY declare an input such as `work:Result[Value,Error]` or
 `report:Report`, where the named outcome has only the scalar payloads admitted
 by S-OUTCOME-001. Its complete exact nominal contract MUST be supplied by an
 annotation or determined under S-INFER-002. Outcome parameters are copy values
-and accept no `view`, `edit` or `take` mode. Public inputs, bodyless Core-library
-outcome prototypes and nested or resource payloads remain outside this profile.
+and accept no `view`, `edit` or `take` mode. Explicit public inputs follow
+S-OUTCOME-006. Bodyless Core-library outcome prototypes and nested or resource
+payloads remain outside this profile.
 
 A call evaluates its arguments once, left to right. Before evaluating the next
 argument, it snapshots the complete current tag and payload words of each
@@ -355,6 +356,46 @@ fingerprints and source/slot/expansion budgets are unchanged. The
 [recorded full-flow evidence](../../docs/spec/results/surface-parameters.json)
 cover both strategies, helper isolation and the unchanged owner-policy oracle.
 They establish neither general native correctness nor the token-efficiency gate.
+
+<a id="s-outcome-006"></a>
+**S-OUTCOME-006 - Public copyable outcome inputs.** An ordinary public Surface
+function MAY take explicitly annotated scalar-payload Results or closed named
+sums. S-MODULE-002 requires public payload domains and public sum declarations
+at module boundaries. Equal payload ranges or layouts MUST NOT erase nominal
+identity. Value copies, parameter replacement, left-to-right argument snapshots
+and exact contracts follow S-OUTCOME-005. No owner, nested outcome, access mode,
+public input inference or Core-library outcome parameter is admitted by this rule.
+
+A callable export flattens inputs in parameter declaration order. Scalars occupy
+one word; an outcome occupies its declaration-order tag followed by enough words
+for its largest alternative. Result uses tag 0 for Ok and 1 for Err, with one
+payload word. A wholly nullary sum occupies one tag word. Each input MUST validate
+before the function body executes, even when the body ignores it: the tag is in
+range, each active payload satisfies its exact numeric domain or Bool 0/1, and
+every inactive padding word is zero. Invalid input is a trap, not an ordinary
+Err; no caller output is published. Error zero remains an error. Existing output
+ordering, zero inactive output words and scalar-only signatures are unchanged.
+
+`check`, `api` and both `emit-core-export` call strategies admit these contracts.
+Standalone `emit-core`, `run` and `build` MUST reject an outcome-bearing input or
+result with S_UNSUPPORTED. They do not implicitly flatten a JSON value. Public
+API parameter types use the existing vocabulary: scalar/named types by name,
+Result as its structured pair of payload contracts. Complete and selected APIs
+MUST include input-only sum definitions and required payload domains, excluding
+unrelated private/imported definitions. Alternative order affects the fingerprint
+and transport; body edits may preserve the API while changing source revisions.
+S-MODULE-004 forwarding can leave these outcome arguments unbound.
+
+The [independent contract and corpus](../tests/public-outcomes/README.md) retain
+79 cases frozen before implementation, four specific historical promotions and
+two later valid promotion holdouts. At `8e9c8718`, with Core tools from `06a1e940`,
+Clang/GCC each pass 182 Reference and 546 native observations, eleven source
+refusals, three standalone refusals and six admitted mutation controls. All 56
+sanitizer execution batch logs are empty. Initial failed attempts and the
+independently justified promotion correction remain distinct in the
+[retained evidence](../../docs/spec/results/surface-public-outcomes.json).
+This is finite word-boundary evidence, not public resource custody, a compiler
+proof, a native proof or a token-efficiency result.
 
 Core's typed-storage profile separately accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.
 
@@ -811,9 +852,9 @@ Imports MUST precede declarations. A qualifier is unique within its module;
 `qualifier.member` may name a public domain, a public named outcome or a direct
 public function.
 Private declarations remain module-local even when another module has the same
-spelling. Ordinary public function declarations MUST have explicit scalar input
-contracts and an explicit scalar, scalar-payload Result or S-MODULE-002 named
-output. S-MODULE-004 forwarding declarations derive these closed contracts from
+spelling. Ordinary public function declarations MUST have explicit scalar, Bool or
+S-OUTCOME-006 copyable input contracts and an explicit scalar, scalar-payload
+Result or S-MODULE-002 named output. S-MODULE-004 forwarding declarations derive these closed contracts from
 one imported public target. Every
 nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
 monomorphic inference, including supported copyable Result parameters. All loaded
@@ -892,9 +933,10 @@ aliases, relocation and diamond imports preserve it. Equal alternatives or word
 layouts in two modules MUST NOT erase that distinction.
 
 Every public sum MUST expose only public numeric payload domains or Bool, even
-if no function uses it. A public function returning a sum MUST name a public sum
-with that closed payload contract. Private sums and helpers remain private.
-Public outcome inputs, nested outcome payloads, records and generic imports
+if no function uses it. A public function accepting or returning a sum MUST name a public sum
+with that closed payload contract. Public Result payload domains MUST also be
+public. Private sums and helpers remain private. Explicit copyable outcome
+inputs follow S-OUTCOME-006; nested outcome payloads, records and generic imports
 remain unsupported. Private resources and Core bindings have the separate
 S-MODULE-003 contract. Private copyable outcome inputs
 retain the existing explicit or monomorphically inferred contracts.
@@ -951,8 +993,8 @@ import policy;
 pub run = policy.combine(success:0);
 ```
 
-The target MUST have closed scalar or Bool inputs and a supported scalar,
-Result or copyable named-outcome result. It may itself be an imported forwarding
+The target MUST have closed scalar, Bool or S-OUTCOME-006 copyable outcome inputs
+and a supported scalar, Result or copyable named-outcome result. It may itself be an imported forwarding
 declaration. Target lookup preserves qualified visibility and canonical nominal
 identity; private, missing, unqualified and non-function targets reject. This
 profile also admits private resource implementations under S-MODULE-003 when
@@ -974,7 +1016,9 @@ The derived parameters are exactly the unbound target formals, retaining their
 names, order and nominal contracts. The result contract is unchanged. Bindings
 may appear in any source order; the synthesized call MUST pass every actual in
 the target's declaration order. Binding all formals creates a zero-argument
-function. An unused unbound input still receives its public domain guard.
+function. An unused unbound input still receives its complete public boundary guard,
+including outcome tag, active domains and inactive padding. An outcome parameter
+MUST remain unbound; scalar literals cannot supply its complete contract.
 An ordinary trap publishes no output, including when a bound Bool selects a
 permanently refused ordinary Result.
 
@@ -1235,7 +1279,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | --- | --- | --- | --- |
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow | scalar-0-only |
-| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | returned-scalar-only |
+| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets | copyable-outcome-word-boundary |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | two-owner-nested-synchronous-subset | System receipts, typed-storage ownership checks and explicit nominal host disposal grants | two-owner-nested-synchronous-only |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
