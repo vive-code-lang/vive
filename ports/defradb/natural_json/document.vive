@@ -5,7 +5,7 @@ import ../../../core/std/byte_copy.vive
 import ../bootstrap_typed_client/natural_mapping.vive
 
 # JSON whitespace is narrower than the standard ASCII whitespace class.
-private proc json_space in src:bytes at:word next?:word ok = next err =
+proc json_space in src:bytes at:word next?:word ok = next err =
   locals pos:word ch:word
   set pos at
 scan:
@@ -25,7 +25,7 @@ done:
   return ok
 end
 
-private proc json_integer in src:bytes at:word next?:word bits?:word ok = next bits err =
+proc json_integer in src:bytes at:word next?:word bits?:word ok = next bits err =
   locals pos:word ch:word negative:word limit:word end:word magnitude:word
   bytes.load ch src at ?
   set pos at
@@ -57,7 +57,7 @@ positive:
   return ok
 end
 
-private proc json_field_slot in layout:bytes key:bytes slot?:word kind?:word ok = slot kind err =
+proc json_field_slot in layout:bytes key:bytes slot?:word kind?:word ok = slot kind err =
   locals count:word i:word tag:word start:word width:word same:word
   bytes.load count layout 0 ?
   set i 0
