@@ -22,9 +22,16 @@ The original freeze at `bfe19d5` placed provider/imported procedures before the 
 
 ## Query adapter
 
+The default uses interpreted declarations. `--core-query compiled` opts into a
+faster repeated query with a larger first build and executable; see the
+[measured tradeoff](../../authoring/declaration-query/README.md). Both refresh
+dependencies on each call under the same lock. The replay below accepts the
+same option, preserving its independent declaration and rejection expectations.
+
 ```sh
 ./surface/vive core-api surface/tests/interfaces/client.vive --lake /path/to/pinned/lake
 ./surface/vive core-api surface/tests/interfaces/provider.vive --within --lake /path/to/pinned/lake
+./surface/vive core-api surface/tests/interfaces/client.vive --core-query compiled --lake /path/to/pinned/lake
 python3 surface/tests/interfaces/replay.py --lake /path/to/pinned/lake --artifacts /tmp/surface-query --report /tmp/surface-query.json
 ```
 

@@ -33,12 +33,15 @@ else:
     print('{"procedures":[],"nominals":[]}')
 ''')
             lake.chmod(0o700)
+            binary = root / '.lake/build/bin/declarations'
+            binary.parent.mkdir(parents=True)
+            binary.write_text(lake.read_text()); binary.chmod(0o700)
             barrier = Barrier(2)
-            def invoke():
+            def invoke(engine):
                 barrier.wait(timeout=5)
-                return query(source, lake=lake)
+                return query(source, lake=lake, engine=engine)
             with patch('compiler.core_interface.CORE',root), ThreadPoolExecutor(2) as pool:
-                jobs = [pool.submit(invoke) for _ in range(2)]
+                jobs = [pool.submit(invoke, engine) for engine in ('interpreted', 'compiled')]
                 self.assertEqual([job.result(timeout=10) for job in jobs],
                                  [{'procedures':[], 'nominals':[]}]*2)
             self.assertFalse((root/'refresh-in-progress').exists())
@@ -129,3 +132,30 @@ else:
              'entry': False, 'ok': True, 'err': False, 'loanFrom': 'source'}]}],
             'nominals': [], 'futureMetadata': {'value': [3, 1, 2]}}
         self.assertEqual(self.invoke(json.dumps(interface)), interface)
+
+    def test_compiled_refresh_and_lexical_argument_transport(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'input.vive'; source.write_text('')
+            result = subprocess.CompletedProcess([], 0, '{"procedures":[],"nominals":[]}', '')
+            for within in (False, True):
+                with patch('compiler.core_interface.subprocess.run', return_value=result) as run:
+                    query(source, lake=sys.executable, within=within, engine='compiled')
+                    commands = [call.args[0] for call in run.call_args_list]
+                    self.assertEqual(commands[0][1:], ['build', 'declarations'])
+                    self.assertTrue(commands[1][0].endswith('/.lake/build/bin/declarations'))
+                    self.assertEqual(commands[1][1:], ['--within', str(source)] if within else [str(source)])
+
+    def test_compiled_build_failure_cannot_run_a_stale_executable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'input.vive'; source.write_text('')
+            failed = subprocess.CompletedProcess([], 1, 'compile failed', 'old binary remains')
+            with patch('compiler.core_interface.subprocess.run', return_value=failed) as run:
+                with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
+                    query(source, lake=sys.executable, engine='compiled')
+                self.assertEqual(run.call_count, 1)
+
+    def test_unknown_engine_is_rejected_before_querying(self):
+        with patch('compiler.core_interface.subprocess.run') as run:
+            with self.assertRaisesRegex(ValueError, 'engine'):
+                query('does-not-exist', engine='cached')
+            run.assert_not_called()

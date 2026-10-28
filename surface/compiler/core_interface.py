@@ -13,7 +13,9 @@ import subprocess
 CORE = Path(__file__).resolve().parents[2] / 'core'
 
 
-def query(source, *, within=False, lake=None):
+def query(source, *, within=False, lake=None, engine='interpreted'):
+    if engine not in ('interpreted', 'compiled'):
+        raise ValueError('Core declaration engine must be interpreted or compiled')
     source = Path(source).resolve(strict=True)
     executable = lake or os.environ.get('LAKE') or shutil.which('lake')
     resolved = shutil.which(str(executable)) if executable else None
@@ -28,11 +30,18 @@ def query(source, *, within=False, lake=None):
     if within:
         arguments += ['--', '--within']
     arguments.append(source)
+    dependency = 'Vive.Values.Declarations'
+    if engine == 'compiled':
+        dependency = 'declarations'
+        arguments = [CORE / '.lake/build/bin/declarations']
+        if within:
+            arguments.append('--within')
+        arguments.append(source)
     env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
     # `lake env lean --run` does not rebuild imported oleans. After a Core
     # structure changes, a stale declaration projection can misread its fields.
     # Let Lake refresh this exact query dependency before publishing any facts.
-    stages = [('dependency build failed', [executable, 'build', 'Vive.Values.Declarations'], 600),
+    stages = [('dependency build failed', [executable, 'build', dependency], 600),
               ('rejected the program', arguments, 120)]
     # Lake writes shared dependency artifacts. Cooperating Surface processes
     # must not rebuild them concurrently or read midway through another refresh.

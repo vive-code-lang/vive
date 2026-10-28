@@ -49,8 +49,10 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--lake', default=os.environ.get('LAKE', shutil.which('lake')))
+    parser.add_argument('--core-query', choices=['interpreted', 'compiled'], default='interpreted')
     args = parser.parse_args()
     report = {'status': 'running', 'passed': False, 'generated_surface_resources': False,
+              'engine': args.core_query,
               'original_freeze_commit': 'bfe19d5', 'order_correction_commit': 'f9273eb',
               'observations': [], 'rejections': [], 'mutations': []}
     args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -60,6 +62,8 @@ def main():
         temp.write_text(json.dumps(report, indent=2) + '\n'); temp.replace(args.report)
 
     def run(label, command, *, reject=False):
+        if len(command) > 1 and command[:2] == [ROOT / 'surface/vive', 'core-api']:
+            command = [*command, '--core-query', args.core_query]
         result = subprocess.run([str(arg) for arg in command], cwd=ROOT, capture_output=True,
                                 text=True, timeout=120)
         (out / (label + '.stdout')).write_text(result.stdout)

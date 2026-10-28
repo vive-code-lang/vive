@@ -276,6 +276,14 @@ occupancy facts. A failed dependency build publishes no interface. This refresh
 adds development-tool work; it does not freeze the selected library source or
 replace final linked Core admission. Native tools remain separately built.
 
+`--core-query compiled` explicitly selects Core's optional `declarations`
+executable for `core-api` and `--core-library` commands. Its incremental build
+still runs under the same refresh/read lock on every query; failures publish no
+facts. The default remains interpreted. The [workflow comparison](authoring/declaration-query/README.md)
+finds faster repeated queries but a much larger first build and executable.
+This transport option changes no projection, source admission, language rule,
+native output or paired D37/C36 contract. It adds no persistent metadata cache.
+
 The [separate query refresh replay](../docs/spec/results/surface-query-refresh.json)
 retains four declaration views, two later holdouts, four refusals and four
 mutation controls after the dependency refresh. The source facts stay unchanged;

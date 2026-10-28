@@ -57,6 +57,8 @@ def main(argv=None):
                         help='experimental callable export strategy; default inline')
     parser.add_argument('--within', action='store_true', help='core-api: query the entry module lexical scope')
     parser.add_argument('--lake', help="path to Core's pinned Lake for declaration queries")
+    parser.add_argument('--core-query', choices=['interpreted', 'compiled'],
+                        help='declaration engine; compiled trades a larger first build for faster repeated queries')
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(argv)
     try:
@@ -64,10 +66,13 @@ def main(argv=None):
             if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
                 raise ValueError('core-api accepts only source, --within and --lake')
             from .core_interface import query
-            print(json.dumps(query(args.source, within=args.within, lake=args.lake)))
+            print(json.dumps(query(args.source, within=args.within, lake=args.lake,
+                                   engine=args.core_query or 'interpreted')))
             return 0
         if args.within or (args.lake and not args.core_library):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
+        if args.core_query and not args.core_library:
+            raise ValueError('--core-query requires core-api or --core-library')
         if args.calls == 'shared' and args.command != 'emit-core-export':
             raise ValueError('--calls shared is supported only by emit-core-export')
         library = None
@@ -76,7 +81,8 @@ def main(argv=None):
                 raise ValueError('library emission requires --output to anchor relative Core imports')
             from .core_interface import query
             from .core_calls import CoreLibrary
-            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake),
+            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake,
+                                                         engine=args.core_query or 'interpreted'),
                                   args.output.resolve().parent if args.output else None)
         from .modules import load
         checked = load(args.source, library=library)
