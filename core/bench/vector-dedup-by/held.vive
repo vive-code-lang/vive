@@ -1,0 +1,78 @@
+import ../../std/vector_dedup_by.vive
+import ../../std/owned_vector.vive
+
+resource Duty payload:owner
+
+private proc make in tag:word duty?:Duty ok = duty err =
+  locals tail:word box:owner
+  xor tail tag 90
+  owner.from box tag tail ?
+  pack duty box
+  return ok
+end
+
+private proc settle in duty:Duty h:word ok h err h
+  locals box:owner tag:word
+  unpack duty box
+  owner.load tag box 0 else refused
+  drop box
+  mul h h 33
+  add h h tag
+  return ok
+refused:
+  drop box
+  return err
+end
+
+# Keep the first duplicate's explicit obligation live across another pair and vector finish.
+proc held_trace in a:word b:word c:word mode:word result?:word ok = result err =
+  locals vec:Vector<Duty> scan:VectorDedupBy<Duty> pair:VectorDedupPair<Duty> held:Duty later:Duty earlier:Duty h:word size:word
+  set h 7
+  buffer.init vec 3 ?
+  call make a later else clean
+  buffer.put vec later else lost
+  call make b later else clean
+  buffer.put vec later else lost
+  call make c later else clean
+  buffer.put vec later else lost
+  call vector_dedup_by<Duty> vec scan else clean
+  call vector_dedup_pair<Duty> scan pair held earlier else no_first
+  call vector_dedup_same<Duty> pair earlier scan -> following following
+following:
+  eq mode 2 -> finish inspect
+inspect:
+  call vector_dedup_pair<Duty> scan pair later earlier else finish
+  eq mode 1 -> omit distinct
+omit:
+  call vector_dedup_same<Duty> pair earlier scan -> settle_later settle_later
+settle_later:
+  call settle later h -> finish finish
+distinct:
+  call vector_dedup_distinct<Duty> pair later earlier scan -> finish finish
+finish:
+  call vector_dedup_finish<Duty> scan vec -> drain drain
+drain:
+  buffer.len size vec
+  mul h h 33
+  add h h size
+settle_kept:
+  buffer.take vec later else settled_vec
+  call settle later h -> settle_kept settle_kept
+settled_vec:
+  call vector_release_empty<Duty> vec -> last settle_kept
+last:
+  call settle held h else refused
+  set result h
+  return ok
+no_first:
+  call vector_dedup_finish<Duty> scan vec -> clean clean
+lost:
+  call settle later h -> clean clean
+clean:
+  buffer.take vec later else empty
+  call settle later h -> clean clean
+empty:
+  call vector_release_empty<Duty> vec -> refused clean
+refused:
+  return err
+end
