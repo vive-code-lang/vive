@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.operations.retire.evidence import validate, expand_reconciliation
+from surface.tests.operations.retire.evidence import validate, expand_reconciliation, validate_zero_holdout
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -16,6 +16,23 @@ class OperationEvidence(unittest.TestCase):
 
     def test_frozen_observations_and_command_receipts(self):
         validate(self.record)
+
+    def test_independent_zero_neighbor_and_original_trap_stay_distinct(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-private-duty-zero.json').read_text())
+        validate_zero_holdout(record)
+        for mutation in ('zero-fails', 'one-succeeds', 'missing-native', 'wrong-source'):
+            altered = deepcopy(record)
+            if mutation == 'zero-fails':
+                altered['observations']['actual-zero-step-clang_O0'][0]['observed']['ok'] = False
+            elif mutation == 'one-succeeds':
+                altered['observations']['actual-trapped-reference'][0]['ok'] = True
+            elif mutation == 'missing-native':
+                altered['commands'].pop()
+            else:
+                row = next(r for r in altered['commands'] if r['label'] == 'actual-zero-step-surface')
+                row['argv'] = [s.replace('candidate-zero.vive', 'candidate-trap.vive') for s in row['argv']]
+            with self.subTest(mutation=mutation), self.assertRaises((AssertionError, KeyError)):
+                validate_zero_holdout(altered)
 
     def test_reconciled_replay_preserves_receipts_and_requires_coherent_pins(self):
         delta = json.loads((ROOT/'docs/spec/results/surface-private-duty-reconciled.json').read_text())

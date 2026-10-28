@@ -1,0 +1,75 @@
+# Split completion: return backing, retain the late duty
+
+This is a prospective source contract and an independently authored Core control.
+`candidate.vive` is **not admitted by the current Surface compiler**. It reuses
+S0's named product and Result notation; it does not freeze production syntax.
+The [broader boundary](../../../../docs/research/operation-source-boundary.md)
+explains the custody requirements and incoming-validation problem.
+
+The candidate forwards the complete result of `target_first`. `Completed.data`
+is reusable backing; `Completed.late` is a separate obligation. Refusal returns
+the original pending read. Both alternatives consume the target receipt. The
+local literal zero needs no fallible input guard while incoming duties are live.
+
+| Source role | Required checked physical role |
+| --- | --- |
+| `Slot` | Exact retained `slice<word>` |
+| `ReadBoth` | Opaque `Read<Both>` tied to that slot |
+| `TargetReceipt` | Opaque `Receipt<Target>` tied to the same slot |
+| `Completed.data` | `buffer<word>` returned on success |
+| `Completed.late` | Opaque `LateAck` tied to the retained slot |
+
+The proposed mapping infers these closed types from the checked public operation
+declaration and named result fields. Surface aliases grant no private constructor,
+field access or general polymorphism. No `resource: false` flag is interpreted as
+permission to discard an obligation. The first slice forwards the complete result;
+binding, destructuring and composing its owners require their own checked rules.
+
+## Private transport, not a host ABI
+
+`direct.vive` is the independent Core target for the candidate. Its ordinary `ok`
+returns backing and LateAck; `err` returns Read<Both>. The local scalar is dropped
+on both exits. These physical exits carry the two ordinary owning variants.
+There is no third ordinary trap edge that may abandon custody.
+
+This differs from the existing private terminal connector, which publishes a
+closed scalar Result as tag/payload on Core `ok` and reserves Core `err` for its
+post-consumption domain trap. Neither transport silently defines a universal
+Result ABI. `Completed` is a source grouping flattened directly onto the private
+success slots, **not an ordinary Core record**: Core cannot store the scoped
+LateAck or Read<Both> in such a record or a generic stored Result. The exact view
+dependency must survive any later destructuring. An owning caller must consume
+the exact branch's live set; generic
+propagation or a word-only host wrapper cannot erase it. No box, allocation,
+scheduler, cancellation or implicit wait is introduced by the proposed product.
+
+Before admission, qualify both physical exits and freeze source neighbors for
+wrong phases, receipt kinds, output roles, lost obligations and invalid traps.
+Then execute an independent provider driver that observes returned backing,
+late settlement and real allocation refusal. Source acceptance alone cannot
+establish any of those runtime results or an OS completion guarantee.
+
+## Admission controls
+
+`rejections.json` freezes ten positive/misuse neighbors. The Core checker must
+reject the specific edited instruction for lost duties, consumed receipts,
+wrong phases/kinds/roles and faults with live obligations. The test-only public
+forwarder lives separately in `forward.vive.inc`: otherwise its unchanged exit
+contract can mask the intended inner diagnostic when a negative example changes
+the private function's exit set. Both draft failures that exposed this masking
+remain in local logs; neither compiler nor intended rule was relaxed.
+
+```sh
+.venv/bin/python surface/tests/operations/source/check.py \
+  --corpus surface/tests/operations/split/rejections.json \
+  --core-tools-built-from FULL_REVISION --artifacts /tmp/vive-split-source
+```
+
+The candidate must still fail Surface compilation at this stage. These are Core
+source-admission controls, not generated programs or native behavior evidence.
+
+Frozen source `55c67a2a` passes all ten pairs with tools `684f68b6`; the
+[retained source report](../../../../docs/spec/results/surface-operation-split-source.json)
+contains all twenty checker commands and source-located rejection diagnostics.
+The current Surface parser rejects the candidate at its record declaration;
+that failure is not counted as an implemented ownership check.

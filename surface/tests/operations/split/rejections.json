@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "cases": [
+    {
+      "id": "late-duty-cannot-drop",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both",
+          "new": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data err slot both"
+        },
+        {
+          "old": "completed:\n  drop value\n  return ok",
+          "new": "completed:\n  drop value\n  drop late\n  return ok"
+        }
+      ],
+      "diagnostic": "no implicit disposer",
+      "at": "  drop late"
+    },
+    {
+      "id": "refusal-keeps-original-read",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both",
+          "new": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot"
+        },
+        {
+          "old": "refused:\n  drop value\n  return err",
+          "new": "refused:\n  drop value\n  drop both\n  return err"
+        }
+      ],
+      "diagnostic": "no implicit disposer",
+      "at": "  drop both"
+    },
+    {
+      "id": "receipt-cannot-return-on-refusal",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "refused:\n  drop value\n  return err",
+          "new": "refused:\n  drop value\n  drop notice\n  return err"
+        }
+      ],
+      "diagnostic": "'notice' is not definitely live",
+      "at": "  drop notice"
+    },
+    {
+      "id": "success-consumes-original-read",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "completed:\n  drop value\n  return ok",
+          "new": "completed:\n  drop value\n  drop both\n  return ok"
+        }
+      ],
+      "diagnostic": "'both' is not definitely live",
+      "at": "  drop both"
+    },
+    {
+      "id": "pending-input-cannot-fault",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call target_first slot both notice value data late -> completed refused",
+          "new": "  fault"
+        }
+      ],
+      "diagnostic": "no implicit disposer",
+      "at": "  fault"
+    },
+    {
+      "id": "split-success-cannot-fault",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "completed:\n  drop value\n  return ok",
+          "new": "completed:\n  drop value\n  fault"
+        }
+      ],
+      "diagnostic": "no implicit disposer",
+      "at": "  fault"
+    },
+    {
+      "id": "split-roles-cannot-swap",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call target_first slot both notice value data late -> completed refused",
+          "new": "  call target_first slot both notice value late data -> completed refused"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first slot both notice value late data -> completed refused"
+    },
+    {
+      "id": "wrong-receipt-kind",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both",
+          "new": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Ack>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first slot both notice value data late -> completed refused"
+    },
+    {
+      "id": "wrong-read-phase",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both",
+          "new": "private proc surface_finish in slot:slice<word> both:Read<Submitted>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first slot both notice value data late -> completed refused"
+    },
+    {
+      "id": "late-is-not-a-settled-identity",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both",
+          "new": "private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:Settled@slot ok slot data late err slot both"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first slot both notice value data late -> completed refused"
+    }
+  ]
+}

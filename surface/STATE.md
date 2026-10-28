@@ -22,6 +22,27 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+D50/C49 is published at `fd4aa610`, with accepted board notification and the
+shared edition files handed back to Core. The independent one-literal holdout
+at `684f68b6` passes 40 Reference/160 native observations. Its
+[retained paired subset](../docs/spec/results/surface-private-duty-zero.json)
+contains the twenty/eighty zero-step and unchanged trap observations, not all
+forty/160. `n + 0` preserves both ordinary results; `n + 1` still traps.
+
+The [split completion candidate](tests/operations/split/README.md) and its
+independent Core control are frozen at `55c67a2a`. Ten source-admission pairs
+pass; Surface still rejects the candidate's record declaration. Core confirmed
+the two owning exits and exact retained root. The proposed source product must
+flatten onto private exit slots: scoped duties cannot be put into an ordinary
+Core record or stored Result. Next qualify native backing/refusal behavior, then
+implement only the reviewed private forwarding subset. Preserve the separate
+ordinary variants and do not invent a third duty-abandoning trap.
+
+Core call-site integration `25da158d` is preserved at `9fdfe06a`. Fresh source/tools
+at that merge repeat the full 40/160 receiver and all ten split-source pairs;
+373 Surface unit tests and the 289-page atlas pass. Those replay receipts remain
+local; committed historical records retain their actual source/tool pins.
+
 The [first resource model diagnostic](authoring/resource-pilot/DIAGNOSTIC.md)
 is complete at `bcb62cb0`, with actual Core tools `1431e7cc`: all six clients
 pass 852 Reference / 3,408 native observations and manual source review.

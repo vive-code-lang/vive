@@ -1,0 +1,14 @@
+import protocol.vive
+
+# Independent physical control for the proposed source; not emitted Surface.
+private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both
+  locals value:word
+  set value 0
+  call target_first slot both notice value data late -> completed refused
+completed:
+  drop value
+  return ok
+refused:
+  drop value
+  return err
+end

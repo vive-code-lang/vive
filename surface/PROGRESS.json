@@ -293,24 +293,22 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-duty-qualified-publication",
-    "summary": "D50/C49 implementation4d36c1e8 and independent receiver passed; fresh coherent source/tools4a656d24 repeat30 Reference/120 native and6/24 peer observations. Opus max review conditional assumptions are pinned by source rejections; broader split outcomes remain next.",
+    "status": "split-completion-source-frozen",
+    "summary": "D50/C49 publishedfd4aa610 with shared specs handed back to Core. Independent zero holdout qualifies; next split owning result is frozen as candidate source and checked Core neighbors, not admitted Surface.",
     "paths": [
       "surface/compiler",
-      "surface/tools/context.py",
-      "surface/tests/operations/retire",
-      "surface/spec",
-      "core/spec",
-      "docs/spec"
+      "surface/tests/operations",
+      "docs/research/operation-source-boundary.md",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the small D50 commits after preserving incoming library changes; hand shared edition files back to Core",
-      "Retain and replay the independent one-literal zero-step holdout without replacing the frozen baseline",
-      "Freeze split completion-result source controls, preserving backing, late-ack and input-guard obligations"
+      "Qualify independent split-result native backing/refusal behavior",
+      "Implement reviewed private forwarding with flat owning exit slots; no stored Core product or hidden trap"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "4a6d08df14df1e68b351d6f11b69993c3f784244"
+    "published_checkpoint": "fd4aa6108220a926d91367c3d6cd4f69b02027ef"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1570,6 +1568,15 @@
         "generated_boundary_refusals": 4,
         "peer_boundary_refusals": 4,
         "compiler_source_unchanged_from": "4d36c1e82de6c8cb8c0221ffbcadb6956bd720a7"
+      },
+      "zero_holdout": {
+        "source_and_tools": "684f68b6da5686f74a936b946344a59d5ecd2b96",
+        "complete_reference": 40,
+        "complete_native": 160,
+        "retained_reference": 20,
+        "retained_native": 80,
+        "report": "docs/spec/results/surface-private-duty-zero.json",
+        "origin": "Independent Core reviewer one-literal n+0 source; original n+1 retained"
       }
     },
     "review_followup": {
@@ -1582,6 +1589,23 @@
       ],
       "authoring_cohort": false
     },
-    "latest_unit_groups": 372
+    "latest_unit_groups": 373,
+    "split_source": {
+      "source": "55c67a2a7df35a952b5a7038e11498e73f3d9022",
+      "tools": "684f68b6da5686f74a936b946344a59d5ecd2b96",
+      "pairs": 10,
+      "report": "docs/spec/results/surface-operation-split-source.json",
+      "guide": "surface/tests/operations/split/README.md",
+      "surface_admitted": false,
+      "native_execution": false,
+      "review": "Core confirmed exact branch roles; named source product must flatten to private exit slots, not ordinary stored Core records"
+    },
+    "callsite_carry_replay": {
+      "source_and_tools": "9fdfe06a84447a1b56ac1e54e100e435813a9a22",
+      "reference_observations": 40,
+      "native_observations": 160,
+      "split_source_pairs": 10,
+      "raw_receipts": "Local replay; earlier committed raw records retain their original pins"
+    }
   }
 }

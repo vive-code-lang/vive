@@ -171,3 +171,10 @@ be reused. Tests must also reject a scalar failure before transfer, a failure
 that drops LateAck after returning backing, and a refusal that resurrects the
 consumed receipt. These are source-contract requirements, not a newly admitted
 Surface outcome or a proof of external quiescence.
+
+The next [split source corpus](../../surface/tests/operations/split/README.md)
+retains that candidate and its independent physical control. It uses existing
+candidate product/Result notation with closed opaque role aliases. The private
+control uses Core's ordinary exits for the two owning alternatives; it does not
+reuse the scalar tag/payload transport or grant a third duty-abandoning trap.
+This is a source contract under evaluation, not an admitted Surface extension.
