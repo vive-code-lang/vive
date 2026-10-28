@@ -26,7 +26,7 @@ def child_cpu():
     return usage.ru_utime + usage.ru_stime
 
 
-def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED, name="clear"):
+def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED, name="clear", per_arm_time=False):
     arms = tuple(modes)
     topology = Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list').read_text().strip()
     online = set()
@@ -45,7 +45,8 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
     schedule = [(case, block, order) for case in cases for block, order in enumerate(orders)]
     random.Random(seed).shuffle(schedule)
     (out/f'{name}-protocol.json').write_text(json.dumps(dict(cpu=cpu, sibling=sibling, cases=cases,
-        seed=seed, modes=modes, orders=orders, target_ms=target_ms), indent=2)+'\n')
+        seed=seed, modes=modes, orders=orders, target_ms=target_ms,
+        **({"calibration": "equal target time per arm"} if per_arm_time else {})), indent=2)+'\n')
 
     with (out/f'{name}-samples.jsonl').open('x') as log, (out/f'{name}-groups.jsonl').open('x') as groups:
         def run(case, arm, repeats, phase, block=None):
@@ -75,10 +76,13 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
 
         counts = {}
         for case in cases:
-            first = min(run(case, arm, 1, 'pilot')['elapsed_ns'] for arm in arms)
-            count = max(1, math.ceil(45_000_000 / first))
-            second = min(run(case, arm, count, 'pilot')['elapsed_ns'] for arm in arms)
-            counts[case] = max(1, math.ceil(target_ms * 1_000_000 * count / second))
+            first = {arm: run(case, arm, 1, 'pilot')['elapsed_ns'] for arm in arms}
+            pilot = {arm: max(1, math.ceil(45_000_000 / (ns if per_arm_time else min(first.values()))))
+                     for arm, ns in first.items()}
+            second = {arm: run(case, arm, pilot[arm], 'pilot')['elapsed_ns'] for arm in arms}
+            counts[case] = {arm: max(1, math.ceil(target_ms * 1_000_000 * pilot[arm] /
+                                (ns if per_arm_time else min(second.values()))))
+                            for arm, ns in second.items()}
 
         queue = deque(schedule)
         while queue:
@@ -90,7 +94,7 @@ def measure(out, cpu, cases, digest, target_ms, *, modes=CLEAR_MODES, seed=SEED,
                 if sample == busy:
                     break
                 busy = sample
-            rows = [run(case, arm, counts[case], 'full', block) for arm in order]
+            rows = [run(case, arm, counts[case][arm], 'full', block) for arm in order]
             accepted = all(r['sibling_ticks'] == 0 and r['cpu_wall'] >= 0.98 for r in rows)
             print(json.dumps(dict(case=case, block=block, order=order, accepted=accepted,
                                   pids=[r['pid'] for r in rows])), file=groups, flush=True)
