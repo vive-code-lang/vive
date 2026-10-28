@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/owned_vector.vive
+
+private foreign trusted nounwind proc start_group c task_scope_open in handle?:word ok handle err -
+private foreign trusted nounwind proc start_child c task_scope_spawn in handle:word value:word key?:word ok = key err =
+private foreign trusted nounwind proc read_child c task_scope_read in handle:word key:word value?:word ok = value err =
+private foreign trusted nounwind proc close_group c task_scope_close in handle:word ok = err =
+
+resource TaskScope handle:word
+resource ClosingScope handle:word
+private record Observation anchored TaskScope key:word
+private record Observations anchored TaskScope keys:Vector<word>
+
+proc scope_open in scope?:TaskScope ok scope err -
+  locals h:word
+  call start_group h ?
+  pack scope h
+  return ok
+end
+
+private proc scope_handle in root:ref<TaskScope> h?:word ok = h err =
+  locals field:ref<word>
+  ref.field field root handle
+  ref.word h field
+  drop field
+  return ok
+end
+
+proc scope_spawn in root:ref<TaskScope> value:word obs?:Observation@root ok = obs err =
+  locals h:word key:word
+  call scope_handle root h ?
+  call start_child h value key ?
+  pack obs key
+  return ok
+end
+
+proc scope_read in root:ref<TaskScope> obs:Observation@root value?:word ok root value err root obs
+  locals h:word key:word
+  call scope_handle root h else refused
+  unpack obs key
+  call read_child h key value else unavailable
+  return ok
+unavailable:
+  pack obs key
+refused:
+  return err
+end
+
+proc scope_finish in pending:ClosingScope ok - err pending
+  locals h:word
+  unpack pending h
+  call close_group h else refused
+  return ok
+refused:
+  pack pending h
+  return err
+end
+
+proc scope_close in scope:TaskScope pending?:ClosingScope ok - err pending
+  locals h:word
+  unpack scope h
+  pack pending h
+  call scope_finish pending ?
+  return ok
+end
+
+proc observations_new in root:ref<TaskScope> list?:Observations@root ok = list err =
+  locals keys:Vector<word>
+  buffer.init keys 0 ?
+  pack list keys
+  return ok
+end
+
+proc observations_push in root:ref<TaskScope> list:Observations@root obs:Observation@root ok root list err =
+  locals keys:Vector<word> key:word
+  unpack list keys
+  unpack obs key
+  call vector_push<word> keys key else full
+  pack list keys
+  return ok
+full:
+  pack obs key
+  pack list keys
+  return err
+end
+
+proc observations_pop in root:ref<TaskScope> list:Observations@root obs?:Observation@root ok = obs err =
+  locals keys:Vector<word> key:word
+  unpack list keys
+  call vector_pop<word> keys key else empty
+  pack obs key
+  pack list keys
+  return ok
+empty:
+  pack list keys
+  return err
+end

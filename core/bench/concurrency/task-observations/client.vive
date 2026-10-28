@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import scope.vive
+
+# A test-side clock. The worker gates stay outside the library.
+private foreign trusted nounwind proc checkpoint c task_checkpoint in stage:word ok = err =
+
+private proc close_until_joined in scope:TaskScope ok - err -
+  locals pending:ClosingScope
+  call scope_close scope pending -> done again
+again:
+  call scope_finish pending -> done again
+done:
+  return ok
+end
+
+private proc remember in root:ref<TaskScope> list:Observations@root value:word ok = err =
+  locals obs:Observation@root
+  call scope_spawn root value obs ?
+  call observations_push root list obs else refused
+  return ok
+refused:
+  drop obs
+  return err
+end
+
+private proc discard_collection in root:ref<TaskScope> arg:word ok = err =
+  locals list:Observations@root moved:Observations@root obs:Observation@root
+  call observations_new root list ?
+  call remember root list arg else fail_list
+  call remember root list arg else fail_list
+  move list moved
+  call observations_pop root moved obs else fail_moved
+  drop obs
+  drop moved
+  call scope_spawn root arg obs -> unexpected full
+full:
+  return ok
+unexpected:
+  drop obs
+  return err
+fail_moved:
+  drop moved
+  return err
+fail_list:
+  drop list
+  return err
+end
+
+private proc keep_first in root:ref<TaskScope> arg:word held?:Observation@root ok = held err =
+  locals other:Observation@root zero:word
+  call scope_spawn root arg held ?
+  set zero 0
+  call scope_spawn root zero other else fail
+  drop other
+  return ok
+fail:
+  drop held
+  return err
+end
+
+proc exercise in a:word b:word out?:word ok = out err =
+  locals first:TaskScope second:TaskScope left:ref<TaskScope> right:ref<TaskScope> held:Observation@right stage:word
+  call scope_open first ?
+  call scope_open second else fail_first
+  ref.local left first
+  ref.local right second
+  call discard_collection left a else fail_views
+  call keep_first right b held else fail_views
+  set stage 1
+  call checkpoint stage else fail_held
+  call scope_read right held out -> early pending
+early:
+  drop out
+  jump fail_views
+pending:
+  drop left
+  call close_until_joined first -> first_closed first_closed
+first_closed:
+  set stage 2
+  call checkpoint stage else fail_second_held
+  call scope_read right held out else fail_second_held
+  drop right
+  call close_until_joined second -> done done
+done:
+  return ok
+fail_second_held:
+  drop held
+  drop right
+  call close_until_joined second -> failed failed
+fail_held:
+  drop held
+fail_views:
+  drop right
+  drop left
+  call close_until_joined second -> fail_first fail_first
+fail_first:
+  call close_until_joined first -> failed failed
+failed:
+  return err
+end
+
+proc empty_group in out?:word ok out err -
+  locals scope:TaskScope
+  call scope_open scope ?
+  call close_until_joined scope -> done done
+done:
+  set out 1
+  return ok
+end
+
+private proc read_last in root:ref<TaskScope> list:Observations@root value?:word ok = value err =
+  locals obs:Observation@root
+  call observations_pop root list obs ?
+  call scope_read root obs value else pending
+  return ok
+pending:
+  drop obs
+  return err
+end
+
+private proc list_words in root:ref<TaskScope> a:word b:word out?:word ok = out err =
+  locals list:Observations@root extra:Observation@root stage:word last:word first:word
+  call observations_new root list ?
+  call remember root list a else fail
+  call remember root list b else fail
+  set stage 3
+  call checkpoint stage else fail
+  call read_last root list last else fail
+  call read_last root list first else fail
+  call observations_pop root list extra -> excess empty
+excess:
+  drop extra
+  jump fail
+empty:
+  drop list
+  mul out last 33
+  add out out first
+  return ok
+fail:
+  drop list
+  return err
+end
+
+proc collection_order in a:word b:word out?:word ok = out err =
+  locals scope:TaskScope root:ref<TaskScope>
+  call scope_open scope ?
+  ref.local root scope
+  call list_words root a b out else fail
+  drop root
+  call close_until_joined scope -> done done
+done:
+  return ok
+fail:
+  drop root
+  call close_until_joined scope -> failed failed
+failed:
+  return err
+end
