@@ -23,6 +23,21 @@ backing use after release and faults before or after release. Ordinary Core may
 implicitly dispose of a disposable local buffer on return; omitting an explicit
 `drop data` is not an ownership failure. The non-disposable LateAck is different.
 
+Run the source neighbors with `../source/check.py --corpus` pointing to
+`rejections.json`. Run the existing receiver with its distinct composition mode:
+
+```sh
+.venv/bin/python surface/tests/operations/split/control.py --composition \
+  --lake /path/to/pinned/lake --core-tools-built-from FULL_REVISION \
+  --artifacts /tmp/vive-operation-composition
+```
+
+The required six Reference/48 native observations and three admitted policy
+mutants remain unchanged. Reports identify this as a hand-Core body control;
+neither the whole-operation Surface alias nor a prospective owning body is
+compiled by this mode. Freeze a clean source revision and build the matching
+Core tools before retaining qualification evidence.
+
 ## Before choosing source syntax
 
 Compare S0's named-product match with inferred role bindings against this same

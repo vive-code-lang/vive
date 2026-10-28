@@ -25,12 +25,13 @@ def expand_literal(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False):
-    assert sum((planned, surface, compact, literal)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False):
+    assert sum((planned, surface, compact, literal, composition)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'hand-Core branch composition; Surface body not implemented' if composition else
                                  'literal hand-Core split-result control; Surface candidate not compiled' if literal else
                                  'concise hand-Core split-result control; Surface candidate not compiled' if compact else
                                  'generated internal literal plan; no Surface source admission' if planned
