@@ -8,13 +8,13 @@ import re
 import subprocess as sp
 import sys
 
-core, issuer, out, reader = map(Path, sys.argv[1:])
+core, issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 here = core / "bench/slice-range-transforms"
 sys.path.insert(0, str(here))
 from client import make
 from model import model
-sys.path.insert(0, str(reader))
+sys.path.insert(0, str(core/"bench/owned-vector"))
 from scoped_ir import read
 
 bins = issuer / ".lake/build/bin"
