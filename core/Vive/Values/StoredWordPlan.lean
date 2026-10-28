@@ -55,10 +55,19 @@ def transfer (facts : Widths) (op : Op) (ok : Bool) : Widths :=
     | some (dst,w) => if dst == slot then w else kept
     | none => kept
 
+/-- A counter with an unknown trip count can otherwise increase its width by
+    one bit each lap. Round on backedges at the supported field widths. -/
+def loopWidth (w : Nat) : Nat :=
+  if w ≤ 4 then w else if w ≤ 8 then 8 else if w ≤ 16 then 16 else if w ≤ 24 then 24
+  else if w ≤ 32 then 32 else if w ≤ 48 then 48 else max 64 w
+
+def arrival (pc dst : Nat) (facts : Widths) : Widths :=
+  if dst ≤ pc then facts.map loopWidth else facts
+
 def edges (p : CheckedProc) (pc : Nat) (facts : Widths) : List (Nat × Widths) :=
   match p.code[pc]? with
-  | some (.jump dst) => [(dst,facts)]
-  | some (.step op yes no) => [(yes,transfer facts op true),(no,transfer facts op false)]
+  | some (.jump dst) => [(dst,arrival pc dst facts)]
+  | some (.step op yes no) => [(yes,arrival pc yes (transfer facts op true)),(no,arrival pc no (transfer facts op false))]
   | _ => []
 
 def entry (p : CheckedProc) : Widths := Array.replicate p.decl.slots.length 64

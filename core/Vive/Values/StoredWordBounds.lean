@@ -177,18 +177,36 @@ private theorem call_valid (valid : Valid facts s) (other : ∀ i, i ∉ args �
     Valid (transfer facts (.call name types args windows) ok) t :=
   transfer_sound valid (by intros; contradiction) (fun _ => (Range.writes other).2.2.1)
 
+private theorem arrival_valid (valid : Valid facts s) : Valid (arrival pc dst facts) s := by
+  unfold arrival
+  split
+  · intro i w hit
+    simp only [Array.getElem?_map] at hit
+    cases h : facts[i]? with
+    | none => simp [h] at hit
+    | some bits =>
+      simp [h] at hit
+      rw [← hit]
+      apply widen (valid i bits h)
+      unfold loopWidth
+      repeat' split
+      all_goals omega
+  · exact valid
+
 private theorem edge_sound (valid : Valid facts s) (step : Range.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
   cases step with
-  | jump atPC => exact ⟨facts,by simp [edges,atPC],valid⟩
+  | jump atPC => exact ⟨arrival pc dst facts,by simp [edges,atPC],arrival_valid valid⟩
   | @op m instr out yes no atPC raw =>
-    refine ⟨_,?_,transfer_sound valid (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1)⟩
+    refine ⟨arrival pc (if out.ok then yes else no) _,?_,arrival_valid (transfer_sound valid
+      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1))⟩
     cases e : out.ok <;> simp [edges,atPC,e]
   | @windowRefused _ name types args w ws yes atPC =>
-    exact ⟨transfer facts (.call name types args (w::ws)) false,by simp [edges,atPC],
-      call_valid valid (fun _ _ => rfl)⟩
+    exact ⟨arrival pc dst (transfer facts (.call name types args (w::ws)) false),by simp [edges,atPC],
+      arrival_valid (call_valid valid (fun _ _ => rfl))⟩
   | @call yes no args name types windows atPC ok returned =>
-    refine ⟨transfer facts (.call name types args windows) ok,?_,call_valid valid (Range.call_other _ returned _)⟩
+    refine ⟨arrival pc (if ok then yes else no) (transfer facts (.call name types args windows) ok),?_,
+      arrival_valid (call_valid valid (Range.call_other _ returned _))⟩
     cases ok <;> simp [edges,atPC]
 
 private theorem join_valid (right : Valid r s) : Valid (join l r) s := by
