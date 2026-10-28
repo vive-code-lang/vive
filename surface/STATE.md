@@ -22,6 +22,34 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+Vector checkpoint `c34c133c` is published, with board receipt verified. DefraLens
+reviewed the exact source mappings, outer statuses/counters, command receipts
+and token arithmetic; that peer review does not rerun values or allocator traces.
+The original vector normalization script remains a provenance limit.
+
+The declaration experiment is frozen at `b931107c`, run at `044b8d1c`, retained
+at `36ae1e4e`. Eight warm pairs measure a median compiled/interpreted workflow
+ratio of 0.475, but empty build caches take 136.476 versus 29.624 seconds, and
+the optional binary is 145,340,560 bytes. The initial missing `/usr/bin/time`
+attempt remains failed; the completed runner measures fresh-process resource
+usage without that dependency. This is not token or application performance.
+
+`0a24f76e` adds explicit `--core-query compiled`; interpreted remains default.
+The production replay at `818170ae` matches six preimplementation CLI responses
+and both emitted Core files per engine. Existing compiled interface checks pass
+four views, two holdouts, four refusals and four corruption controls. All 266
+unit groups and paired D37/C36 checks pass. Next reconcile peers and publish
+these small commits with the measured cold/disk tradeoff and verified broadcast.
+
+Jeff's nullary-input guard packet has arrived and is inspected locally. It skips
+only payload dispatch when the transport has one word, after checking the tag
+bound. Review and land it next with unused/forwarded/mixed-payload and physical
+effect controls, rebuilding coherent Core tools after the scoped-lookup merge.
+Then continue the visible agent-development pilot and typed-binding research;
+no source/whole-agent gate is complete. The isolated 2.15x result is not a stop.
+
+### Vector evidence
+
 The effect checkpoint is published at `1ab8d04f` with a verified board receipt,
 including peer vector transfer `210fbd9e`. The [vector corpus](tests/collections/vector/README.md)
 is frozen at `61e26a79` and qualified at `d2c81938`: each Clang/GCC passes

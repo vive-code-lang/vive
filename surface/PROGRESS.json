@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "bounded-vector-integration-qualified",
+  "phase": "compiled-query-option-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -292,67 +292,36 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/collections/vector",
-      "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/compiler/core_interface.py",
+      "surface/compiler/cli.py",
+      "surface/tests/interfaces",
+      "surface/authoring/declaration-query"
     ],
-    "step": "Publish current-Core vector qualification, then measure declaration workflow and agent costs",
-    "published_checkpoint": "1ab8d04f7afff301355a42672d0c2ad2494c8a00",
-    "contract_freeze": "61e26a79",
-    "diagnostic_correction": "34ccf770",
-    "core_tools_built_from": "052102420373da3d616964d0aefd00d71b4d4913",
-    "execution_source": "052102420373da3d616964d0aefd00d71b4d4913",
-    "qualification": "vector-and-Core-controls-passed-clang-and-gcc",
-    "verified_this_checkpoint": [
-      "Each Clang/GCC: 182 Reference and 546 native observations, 11 source refusals, 3 standalone refusals, 4 historical promotions and 6 admitted mutations",
-      "56 empty sanitizer execution batch logs",
-      "94 earlier public APIs, inline/shared emissions and source maps unchanged",
-      "Original failed promotion attempts retained; independent Code=0..1 correction and two later valid holdouts recorded",
-      "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification",
-      "28 exports re-admit with byte-identical Core/C and 182 matching Reference observations at d3b571f7",
-      "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links",
-      "Effects: each Clang/GCC 248 Reference / 744 native, 8 grant refusals and 4 native-detected late guards; 496 empty sanitizer execution logs",
-      "Committed reconciliation writer 6235ea7f reproduces all 28 Core/C comparisons and 182 Reference observations",
-      "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links",
-      "Vector: each Clang/GCC 64 Reference / 192 native, 3 custody refusals, 4 admitted mutations at d2c81938/61e26a79",
-      "Direct and same-adapter Core: each Clang/GCC 64 Reference / 192 native and 4 admitted controls at 9cff7e25/61e26a79",
-      "Source counter 3cce15b9: Surface authored 702 vs direct Core 377/376; complete closure 2372/2374 vs 2047/2048",
-      "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass",
-      "Separate full vector replay at 05210242 with coherent current tools: both Surface and Core treatments each pass 64 Reference /192 native per compiler, original refusals/mutations, eight empty sanitizer batch logs",
-      "262 unit groups and paired D37/C36, 282 reviewed sources; original execution/count pins retained",
-      "Merged atlas at ec59ebed: 243 pages /41756 local links; subsequent Core Lake edit only adds a proof build root"
+    "step": "Publish measured query option, then review nullary guard optimization",
+    "published_checkpoint": "c34c133c5038b6956032a354b00abdc7e1aa9665",
+    "protocol_freeze": "b931107c",
+    "execution_source": "044b8d1cf369d996bccd6274636361536b966218",
+    "evidence": "docs/spec/results/surface-declaration-workflow.json",
+    "implementation": "0a24f76e",
+    "production_replay": "818170ae",
+    "production_evidence": "docs/spec/results/surface-declaration-option.json",
+    "verified": [
+      "8 paired warm workflows, 2 cold workflows, 12 independent scope/edit/refusal observations",
+      "Public CLI reproduces six responses and both emitted Core files per engine",
+      "Compiled interface corpus: 4 original views, 2 later holdouts, 4 refusals, 4 corruption controls",
+      "266 unit groups and paired D37/C36 checks"
+    ],
+    "limits": [
+      "Timing is local development tooling, not token efficiency or application speed",
+      "Compiled queries cost a 145340560-byte executable and a larger cold build",
+      "Interpreted remains default; no stale metadata cache or skipped refresh"
     ],
     "remaining": [
-      "Publish cohesive vector commits with verified broadcast; original executable pins remain unchanged",
-      "Measure optional compiled declaration queries on a real Surface workflow with cold setup and binary size counted",
-      "Run a visible development agent pilot with actual failures, teaching, tools and repair costs; not held-out S3 acceptance",
-      "Continue evaluating typed-binding/source repetition without treating a free adapter as sufficient or settling at 2.15x"
+      "Reconcile scoped Core lookup and typed stream publications; rerun affected checks and publish",
+      "Review peer nullary guard optimization with physical effects and unchanged payload/tag checks",
+      "Run visible development agent pilot with failure-inclusive actual consumption; broader S3 remains open"
     ],
-    "paired_files": "D37/C36 published by Xatu and released; vector fixture changes no rule or borrowed-view support",
-    "continue_after_checkpoint": true,
-    "evidence": "docs/spec/results/surface-vector-reconciled.json",
-    "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
-    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json",
-    "effects_freeze": "247a1067",
-    "effects_qualification": "passed-clang-and-gcc",
-    "effects_execution_source": "82fcc0d89498ee4997d4abb00d210eb57dd515b9",
-    "effects_evidence": "docs/spec/results/surface-public-outcome-effects.json",
-    "reconciliation_reproduction": "docs/spec/results/surface-public-outcomes-reproduced.json",
-    "collection_freeze": "61e26a79",
-    "collection_qualification": "passed-clang-and-gcc",
-    "collection_core_tools": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c",
-    "collection_execution_source": "d2c819386555d2566f5896ca233f60f015d899db",
-    "collection_evidence": "docs/spec/results/surface-vector.json",
-    "collection_core_controls": "passed-clang-and-gcc",
-    "collection_core_control_source": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae",
-    "collection_core_control_evidence": "docs/spec/results/surface-vector-core.json",
-    "collection_counts": "docs/spec/results/surface-vector-counts.json",
-    "collection_reconciliation": {
-      "source": "052102420373da3d616964d0aefd00d71b4d4913",
-      "tools": "052102420373da3d616964d0aefd00d71b4d4913",
-      "evidence": "docs/spec/results/surface-vector-reconciled.json",
-      "evidence_commit": "93806973"
-    }
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -436,30 +405,69 @@
   },
   "surface_export_report": "docs/spec/results/surface-exports.json",
   "previous_checkpoint": {
-    "status": "verified-checkpoint",
-    "base_commit": "eb02879",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/outcomes/",
-      "Surface contract plan/state"
+      "surface/tests/collections/vector",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
-    "step": "Named-word tagged outcome control verified; ordinary errors remain distinct from private failure",
+    "step": "Publish current-Core vector qualification, then measure declaration workflow and agent costs",
+    "published_checkpoint": "1ab8d04f7afff301355a42672d0c2ad2494c8a00",
+    "contract_freeze": "61e26a79",
+    "diagnostic_correction": "34ccf770",
+    "core_tools_built_from": "052102420373da3d616964d0aefd00d71b4d4913",
+    "execution_source": "052102420373da3d616964d0aefd00d71b4d4913",
+    "qualification": "vector-and-Core-controls-passed-clang-and-gcc",
     "verified_this_checkpoint": [
-      "16 named-output reference inputs via existing runHostObserved API per compiler run",
-      "48 native observations per compiler at O0/O2/sanitized",
-      "Both result sentinels preserved on private failure",
-      "Admitted wrong-tag mutation detected without changing payload"
+      "Each Clang/GCC: 182 Reference and 546 native observations, 11 source refusals, 3 standalone refusals, 4 historical promotions and 6 admitted mutations",
+      "56 empty sanitizer execution batch logs",
+      "94 earlier public APIs, inline/shared emissions and source maps unchanged",
+      "Original failed promotion attempts retained; independent Code=0..1 correction and two later valid holdouts recorded",
+      "Core tools rebuilt at e0b98201 through f5bf9f1b, separately from full qualification",
+      "28 exports re-admit with byte-identical Core/C and 182 matching Reference observations at d3b571f7",
+      "256 unit groups; paired D36/C35; 16 Chromium reader scenarios; 238 atlas pages and 40,913 local links",
+      "Effects: each Clang/GCC 248 Reference / 744 native, 8 grant refusals and 4 native-detected late guards; 496 empty sanitizer execution logs",
+      "Committed reconciliation writer 6235ea7f reproduces all 28 Core/C comparisons and 182 Reference observations",
+      "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links",
+      "Vector: each Clang/GCC 64 Reference / 192 native, 3 custody refusals, 4 admitted mutations at d2c81938/61e26a79",
+      "Direct and same-adapter Core: each Clang/GCC 64 Reference / 192 native and 4 admitted controls at 9cff7e25/61e26a79",
+      "Source counter 3cce15b9: Surface authored 702 vs direct Core 377/376; complete closure 2372/2374 vs 2047/2048",
+      "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass",
+      "Separate full vector replay at 05210242 with coherent current tools: both Surface and Core treatments each pass 64 Reference /192 native per compiler, original refusals/mutations, eight empty sanitizer batch logs",
+      "262 unit groups and paired D37/C36, 282 reviewed sources; original execution/count pins retained",
+      "Merged atlas at ec59ebed: 243 pages /41756 local links; subsequent Core Lake edit only adds a proof build root"
     ],
     "remaining": [
-      "Publish tagged outcome evidence",
-      "Implement bounded Surface returned alternatives with unchanged scalar ABI",
-      "Review resource error/cleanup policy before adding using lowering"
+      "Publish cohesive vector commits with verified broadcast; original executable pins remain unchanged",
+      "Measure optional compiled declaration queries on a real Surface workflow with cold setup and binary size counted",
+      "Run a visible development agent pilot with actual failures, teaching, tools and repair costs; not held-out S3 acceptance",
+      "Continue evaluating typed-binding/source repetition without treating a free adapter as sufficient or settling at 2.15x"
     ],
-    "resume_commands": [
-      "git status --short",
-      "cat surface/tests/outcomes/README.md"
-    ],
-    "continue_after_checkpoint": true
+    "paired_files": "D37/C36 published by Xatu and released; vector fixture changes no rule or borrowed-view support",
+    "continue_after_checkpoint": true,
+    "evidence": "docs/spec/results/surface-vector-reconciled.json",
+    "reconciled_core_tools": "d3b571f70571d193dc97752e35f2345123116ce1",
+    "reconciliation": "docs/spec/results/surface-public-outcomes-reconciled.json",
+    "effects_freeze": "247a1067",
+    "effects_qualification": "passed-clang-and-gcc",
+    "effects_execution_source": "82fcc0d89498ee4997d4abb00d210eb57dd515b9",
+    "effects_evidence": "docs/spec/results/surface-public-outcome-effects.json",
+    "reconciliation_reproduction": "docs/spec/results/surface-public-outcomes-reproduced.json",
+    "collection_freeze": "61e26a79",
+    "collection_qualification": "passed-clang-and-gcc",
+    "collection_core_tools": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c",
+    "collection_execution_source": "d2c819386555d2566f5896ca233f60f015d899db",
+    "collection_evidence": "docs/spec/results/surface-vector.json",
+    "collection_core_controls": "passed-clang-and-gcc",
+    "collection_core_control_source": "9cff7e2506086ce8a3c37b43f7cfc6df8f6ac6ae",
+    "collection_core_control_evidence": "docs/spec/results/surface-vector-core.json",
+    "collection_counts": "docs/spec/results/surface-vector-counts.json",
+    "collection_reconciliation": {
+      "source": "052102420373da3d616964d0aefd00d71b4d4913",
+      "tools": "052102420373da3d616964d0aefd00d71b4d4913",
+      "evidence": "docs/spec/results/surface-vector-reconciled.json",
+      "evidence_commit": "93806973"
+    }
   },
   "token_measurements": {
     "report": "docs/spec/results/surface-authoring.json",

@@ -46,6 +46,15 @@ mark, not simultaneous process-tree memory.
 
 ## Decision and reproduction
 
+The production `--core-query compiled` option is implemented at `0a24f76e`.
+The public CLI replay at `818170ae` reproduces all six responses and both Core
+exports against the preimplementation record, with the default and compiled
+paths. [Verification record](../../../docs/spec/results/surface-declaration-option.json)
+and [replay](verify.py). The existing independent interface corpus also passes
+with compiled queries: four original views, two later holdouts, four refusals
+and four corrupt-data controls. Mixed-engine locking and failed-build tests
+retain the same refresh boundary.
+
 Keep the interpreted path as the default. The warm improvement warrants an
 explicit compiled opt-in for repeated development queries, with its first-build
 and disk costs visible. Neither path may skip refresh or silently use stale
