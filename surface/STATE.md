@@ -22,48 +22,42 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-The nullary checkpoint `0f588f71` is published with a verified board receipt.
-The next active slice is the [visible generation/repair pilot](authoring/agent-pilot/PROTOCOL.md),
-frozen at `110a74d3`, with grader `ff5833f5` and runner `009c1952`.
-All 12 existing scalar controls pass Reference and four native profiles;
-two admitted wrong-result/missing-bound controls are detected. Both primers'
-worked examples also pass literal boundary checks. No model task has run at
-this checkpoint. The first qualification launch failed on a Python import-name
-collision before grading any program; the corrected run is retained separately.
+The corrected [model-driven pilot](authoring/agent-pilot/README.md) is complete
+at `b823d213`, with its original Core tools `493e9bd0`. All six tasks per language
+pass on the first submission: each language227 Reference/908 native observations,
+with clean sanitizer logs. Surface uses281 source tokens versus354 and18,743
+provider tokens versus32,098. Median source/model ratios are0.754/0.517; neither
+minimum gate passes. This is public single-model scalar development evidence,
+not held-out S3 acceptance. There were no repairs to measure.
 
-Run the complete six-pair cohort, retain every failed attempt and exact usage,
-and use the breakdown to choose the next improvement. This public single-model
-scalar pilot is not S3 acceptance. Do not merge compiler changes into a running
-cohort. The runner saves each attempt and refuses to silently retry an orphaned
-request with unknown usage. Machine-local artifact locations remain private.
-Core tools are coherently built at `493e9bd0`. Publish its exact earlier bounds
-and artifact reconciliation records for DefraLens; no new execution is needed.
+The first cohort's inaccurate Core-local cleanup teaching is retained separately.
+The corrected primer teaches live scalar locals and compact refusal propagation;
+six stronger Core controls qualify at361 tokens versus the older453. Full raw
+responses, source, usage and observations are retained with reversible pooling.
+The accounting tests refuse missing cases, false totals and sanitizer diagnostics.
 
-### Completed nullary work
+Peer work through `b69b669d` is merged. Coherent Core tools built at `2850ab0b`;
+all twelve accepted model sources requalify at `d7943b2e` against the unchanged
+oracles. That behavior-only reconciliation is a separate retained record, not
+new model consumption or a replacement for the original execution pins.
+All271 unit groups and paired D37/C36 checks pass. Publish the checkpoint with
+its mandatory verified broadcast, then immediately continue the repair cohort.
 
-Query option checkpoint `cf9a0f4d` and its board receipt are verified. The next
-optimization is now implemented: `e21b35a8` applies Mogball's exact two-line
-nullary-input guard shortcut, preserving the tag bound and mixed payload checks.
-Physical cases freeze at `8ab8d6d9`; unused 1/3/5-tag and singleton-payload bounds
-freeze at `449fa142`. Original-emitter controls pass at `e90a99b9`.
+Next freeze paired syntax and semantic defects across all six original tasks.
+The model must receive the broken source and actual bounded grader feedback;
+count the repair context and every attempt, without human code repair. Preserve
+fixed budgets and the complete cohort. Then extend resources/vector/modules and
+investigate compact contracts, preserving nominal distinctions and runtime checks.
+Do not stop at2.15x or hide the vector loss. The runner writes per-attempt recovery
+state and refuses orphaned requests with unknown cost; private run paths remain
+under the machine-local directory.
 
-At `f6fff5c4`, with coherent Core tools `e0a6a02a`, each Clang/GCC passes the
-maintained 182 Reference /546 native outcomes and the additional 90 Reference
-/270 native bounds. Physical controls pass 136 Reference /544 native across both
-compilers, with 16 detections of delayed guards that return the expected trap
-but perform five forbidden file operations. Evidence and a reversible committed
-writer are retained at `7cd1bfad`; all 268 unit groups pass (including 50 evidence-validation groups).
+The requested exact `493e9bd0` nullary bounds/artifact reconciliation is committed
+in `docs/spec/results/surface-nullary-reconciled.json` (`2b14e0f8`). Send DefraLens
+that public record link after publication. The earlier full public/physical
+qualification stays at `f6fff5c4`; no new execution was needed for retention.
 
-The real five-event policy's generated Core falls 824/828→639/643 bytes; C falls
-1610→1331. GCC `.text` remains 71 bytes and Clang 56, byte-identical. This is no
-application size, runtime speed or source/whole-agent token win. Paired D37/C36
-semantics stay unchanged. The atlas checks 247 pages /42,425 local links.
-Peer proof-import cleanup is integrated; coherent tools rebuilt at `493e9bd0`.
-Both bounds replays repeat 90 Reference /270 native per compiler there, and the
-policy artifact comparison is unchanged. This limited reconciliation does not
-relabel the full matrix at `f6fff5c4`. Next publish with attribution and continue.
-Then proceed to the visible agent-development pilot and typed-binding research;
-keep the vector loss and stronger direct Core controls. Do not stop at 2.15x.
+The sections below are historical checkpoints, not the active next-step list.
 
 ### Earlier query and vector checkpoints
 

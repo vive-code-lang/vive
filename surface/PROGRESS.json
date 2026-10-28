@@ -75,7 +75,7 @@
         "G2"
       ],
       "deliverable": "Held-out source and whole-task minimum 2x efficiency gate versus Core, continued improvement beyond it, familiar/compact/structured comparison and established-language baselines",
-      "development_evidence": "Six-task source probe below floor, 0.670 median ratio; held-out study not started"
+      "development_evidence": "Public corrected six-pair model cohort: all first submissions pass; median source0.754/model0.517; provider totals18743/32098. No repairs exercised and no held-out acceptance."
     },
     {
       "id": "S4",
@@ -295,23 +295,24 @@
       "surface/authoring/agent-pilot",
       "surface/tests/test_agent_pilot.py"
     ],
-    "step": "Execute frozen public scalar generation/repair development cohort, then use failure-inclusive costs to select the next improvement",
+    "step": "Publish corrected model cohort and reconciled behavior, then freeze and execute six deliberate repair pairs",
     "published_checkpoint": "0f588f713041aa18d861c1c304190bb4848a311c",
-    "protocol": "110a74d3",
+    "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
-    "core_tools_built_from": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+    "core_tools_built_from": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
     "verified": [
-      "All 12 handwritten Surface/Core controls pass Reference and four native profiles over the original 227 cases per language",
-      "Two admitted wrong-result/missing-bound controls are rejected by the independent oracle",
-      "Both primer examples check and produce the same literal boundary results",
-      "Accounting tests retain failed attempts, cache inputs and thinking without double counting"
+      "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
+      "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
+      "Original inaccurate Core teaching cohort retained separately; corrected compact Core controls qualify at361 tokens vs historical453",
+      "Exact earlier nullary493e9bd0 bounds/artifact records retained and validated without new execution",
+      "Merged peer work through b69b669d; coherent Core build2850ab0b; all twelve model candidates requalify at d7943b2e with original observations unchanged",
+      "271 unit groups; paired D37/C36 pass"
     ],
     "remaining": [
-      "Run all six pairs with max-effort Opus 5.5, no model tools and at most three submissions per task/language",
-      "Retain exact prompts, source, diagnostics, provider usage and all failures; broader S3 gates remain open",
-      "Publish exact earlier 493e9bd0 bounds/artifact reconciliation records for peer review",
-      "Continue improving beyond isolated 2.15x; vector authored source and closure still lose to direct Core"
+      "Publish docs/evidence with verified board receipt, including requested exact nullary reconciliation record link",
+      "Freeze matched syntax and semantic repair seeds and run the complete failure-inclusive cohort without human code repairs",
+      "Continue resource/vector/module authoring and compact contract research; vector loss and broader source/agent/performance gates stay open"
     ],
     "paired_files": "No language or ABI rule change; D37/C36 unchanged",
     "continue_after_checkpoint": true,
@@ -354,6 +355,14 @@
         "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
         "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
       }
+    },
+    "execution_source": "b823d213",
+    "evidence": "docs/spec/results/surface-agent-pilot-corrected.json",
+    "reconciliation": {
+      "source": "d7943b2e",
+      "core_tools": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
+      "evidence": "docs/spec/results/surface-agent-pilot-reconciled.json",
+      "scope": "Behavior replay only; no new model usage or performance measurement"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

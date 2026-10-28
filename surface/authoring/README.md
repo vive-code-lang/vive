@@ -14,6 +14,13 @@ The protocol and candidate sources are development material. Published tasks and
 
 ## Measured development result
 
+The later [model-driven generation pilot](agent-pilot/README.md) now measures
+actual request consumption and independently checks every candidate. Its
+corrected strong-Core cohort uses 281 versus 354 source tokens and 18,743 versus
+32,098 provider tokens, with all twelve first submissions passing. Both minimum
+gates remain open. The historical source-only experiment below keeps its original
+controls and pins; newer compact Core controls use 361 rather than 453 tokens.
+
 The first run passes 227 inputs through both Core references and four native routes (Surface/Core, each at `-O0` and `-O2`). Both pinned tokenizers return the counts below. [The raw report](../../docs/spec/results/surface-authoring.json) retains inputs, observed outcomes, tool versions and Git provenance.
 
 | Task | Surface tokens | Handwritten Core tokens | Surface / Core |

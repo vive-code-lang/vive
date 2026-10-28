@@ -9,6 +9,13 @@ all input checks before the body, including unused and forwarded parameters.
 The language, ABI, nominal distinctions and paired D37/C36 contracts are
 unchanged. This is a lowering optimization, not a new source notation.
 
+The later proof-import reconciliation at `493e9bd0` repeats only the unused
+bounds and real-policy artifact comparison. Its [exact retained record](../../../../docs/spec/results/surface-nullary-reconciled.json)
+matches the earlier independent observations, including all four sanitizer
+batch logs and byte-identical policy machine code. The committed
+`reconcile.py` validates and normalizes those earlier run files without rerunning
+anything. Full public/physical qualification keeps its original `f6fff5c4` pin.
+
 ## Independent checks
 
 The [physical corpus](PROTOCOL.md) is frozen at `8ab8d6d9`; forty-five additional
