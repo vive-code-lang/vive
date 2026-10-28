@@ -1,5 +1,6 @@
-import Vive.Values.ByteMap
+import Vive.Values.ByteLayout
 import Vive.Values.Aliases
+import Vive.Values.Check.ByteMap
 import Vive.Values.Check.Parameters
 import Vive.Values.Check.WordOpcodes
 import Vive.Values.LiteralTable
