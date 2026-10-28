@@ -1,0 +1,130 @@
+import ../../std/slice_split_predicate.vive
+import ../../std/owned_vector.vive
+
+resource Duty payload:owner
+
+private proc append_duty in vec:Vector<Duty> value:word ok = err =
+  locals box:owner duty:Duty tail:word
+  xor tail value 90
+  owner.from box value tail else failed
+  pack duty box
+  call vector_push<Duty> vec duty else held
+  return ok
+held:
+  unpack duty box
+  drop box
+failed:
+  return err
+end
+
+private proc observe in item:ref<Duty> h:word ok = err =
+  locals payload:ref<owner> word:word
+  ref.field payload item payload
+  ref.load word payload 0 else bad
+  drop payload
+  mul h h 33
+  add h h word
+  return ok
+bad:
+  drop payload
+  return err
+end
+
+# Keep the first predicate reference and first output slice through the second
+# split. Read them again after consuming the final cursor and final output.
+private proc retained in data:slice<Duty> h:word ok = err =
+  locals it:SliceSplit<Duty,SplitBothEnds>@data scan:SplitScan<Duty,SplitBothEnds>@data probe:SplitProbe<Duty,SplitBothEnds>@data held:ref<Duty> item:ref<Duty> a:slice<Duty> b:slice<Duty> yes:word
+  call slice_split<Duty> data it else failed
+  call slice_split_next<Duty,SplitBothEnds> data it scan else bad_it
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe held else bad_scan
+  set yes 0
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_held
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else bad_scan_held
+  call observe item h else bad_item_probe_held
+  drop item
+  set yes 1
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_held
+  call slice_split_finish<Duty,SplitBothEnds> data scan it a else bad_scan_held
+  call slice_split_next<Duty,SplitBothEnds> data it scan else bad_it_a_held
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else bad_scan_a_held
+  drop item
+  set yes 0
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_a_held
+  call slice_split_finish<Duty,SplitBothEnds> data scan it b else bad_scan_a_held
+  drop it
+  slice.get item b 0 else bad_ba_held
+  call observe item h else bad_item_ba_held
+  drop item
+  drop b
+  slice.get item a 0 else bad_a_held
+  call observe item h else bad_item_a_held
+  drop item
+  drop a
+  call observe held h else bad_held
+  drop held
+  return ok
+bad_scan:
+  drop scan
+  return err
+bad_it:
+  drop it
+  return err
+bad_scan_held:
+  drop scan
+  jump bad_held
+bad_item_probe_held:
+  drop item
+bad_probe_held:
+  drop probe
+  jump bad_held
+bad_it_a_held:
+  drop it
+  jump bad_a_held
+bad_scan_a_held:
+  drop scan
+  jump bad_a_held
+bad_probe_a_held:
+  drop probe
+  jump bad_a_held
+bad_item_ba_held:
+  drop item
+bad_ba_held:
+  drop b
+  jump bad_a_held
+bad_item_a_held:
+  drop item
+bad_a_held:
+  drop a
+bad_held:
+  drop held
+failed:
+  return err
+end
+
+proc held_split in x:word y:word z:word result?:word ok = result err =
+  locals vec:Vector<Duty> data:slice<Duty> duty:Duty box:owner h:word good:word cap:word
+  set h 7
+  set good 0
+  set cap 3
+  call vector_init<Duty> vec cap else refused
+  call append_duty vec x else clear
+  call append_duty vec y else clear
+  call append_duty vec z else clear
+  slice.open data vec 0 cap else clear
+  call retained data h else close
+  set good 1
+close:
+  drop data
+clear:
+  call vector_pop<Duty> vec duty else empty
+  unpack duty box
+  drop box
+  jump clear
+empty:
+  call vector_release_empty<Duty> vec else clear
+  eq good 1 else refused
+  set result h
+  return ok
+refused:
+  return err
+end
