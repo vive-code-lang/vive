@@ -1,7 +1,10 @@
 # Resource agent development pilot
 
-The physical grader is qualified; model generation is the next stage. No model
-success rate or token advantage is established by this setup.
+The first [generation diagnostic](DIAGNOSTIC.md) passes all six clients after
+repairs, but teaching defects and mixed provider model metadata prevent a
+controlled token comparison. Its failures, source and both usage views are
+retained. Corrected primers, release screening and model checks precede another
+cohort; no minimum token gate is established.
 
 This extends the earlier scalar generation/repair work to the three already
 public resource clients: vector fill/drain, one push/pop, and larger-of-two through
