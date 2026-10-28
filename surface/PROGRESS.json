@@ -294,13 +294,13 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
+      "surface/compiler/cli.py",
       "surface/compiler/frontend.py",
-      "surface/compiler/core_calls.py",
-      "surface/compiler/modules.py",
-      "surface/tests/collections/direct"
+      "surface/compiler/shared.py",
+      "surface/tests/named-exports"
     ],
-    "step": "Publish D43/C42, then qualify opt-in named Surface library emission",
-    "published_checkpoint": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
+    "step": "Qualify opt-in named library emission and private shared helpers",
+    "published_checkpoint": "87e636154067aa4eb9dfeb255fd6f49a633eda2c",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
@@ -332,11 +332,13 @@
       "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged",
       "Source accounting ataf484665: Surface451 authored tokens vs strongest Core377/376; full closures2121/2123 vs2047/2048; no minimum gate passes",
       "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection",
-      "D43 full replay at31c73092 / tools0114c3b4: per compiler104 Reference/312 native,10 refusals,6 admitted controls,10 empty sanitizer logs; final clean source identity passed. Two prior site-report source-consistency failures remain retained."
+      "D43 full replay at31c73092 / tools0114c3b4: per compiler104 Reference/312 native,10 refusals,6 admitted controls,10 empty sanitizer logs; final clean source identity passed. Two prior site-report source-consistency failures remain retained.",
+      "Named-export contract frozen02b0ca13; initial inline/shared imports admitted;297 prior units and5 new unit groups pass; eight default outputs/maps byte-identical to frozen compiler. Full new runtime qualification pending."
     ],
     "remaining": [
-      "Publish D43/C42 with paired checks and required board receipt",
-      "Freeze opt-in named library emission against the published two-module collision fixture; preserve default ABI and existing helper/privacy rules"
+      "Run frozen helper/application cases through all mixed lowering pairs and Reference/Clang/GCC/sanitizers; preserve default ABI and privacy refusals",
+      "Integrate the independent Core-team application oracle at the exact candidate",
+      "Coordinate the next available paired edition after Core pending content, then publish a focused checkpoint"
     ],
     "paired_files": "D43/C42 adds S-LIBRARY-002 on public D42; reviewed Core aa6021b9 and its inventory preserved",
     "continue_after_checkpoint": true,
@@ -1327,10 +1329,11 @@
     "current_evidence": "docs/spec/results/surface-collection-instances-current.json"
   },
   "next_composition_work": {
-    "status": "contract-to-freeze",
+    "status": "implemented-development-unqualified",
     "trigger": "Core team reports duplicate surface_export in two real DefraDB Surface modules",
     "source": "ports/defradb/surface",
     "proposed_direction": "explicit opt-in export name with existing default preserved; exact CLI contract pending independent tests",
-    "core_reproduction": "9bc0a83323bf055c3874ae9db372b8fe3811e282"
+    "core_reproduction": "9bc0a83323bf055c3874ae9db372b8fe3811e282",
+    "frozen_contract": "02b0ca13"
   }
 }

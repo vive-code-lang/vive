@@ -49,6 +49,7 @@ def main(argv=None):
     parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'run', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function; defaults to main for execution, all exports for api')
+    parser.add_argument('--export-name', help='emit-core-export: opt-in public Core name with private shared helpers')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--map', dest='source_map', type=Path)
@@ -62,6 +63,8 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path, help='checked Core provider for private scalar or owner binding declarations')
     args = parser.parse_args(argv)
     try:
+        if args.export_name is not None and args.command != 'emit-core-export':
+            raise ValueError('--export-name is supported only by emit-core-export')
         if args.command == 'core-api':
             if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
                 raise ValueError('core-api accepts only source, --within and --lake')
@@ -98,8 +101,8 @@ def main(argv=None):
         if args.command == 'emit-core-export':
             if inputs:
                 raise ValueError('emit-core-export binds inputs at runtime; omit --inputs')
-            generated, mapping = (emit_shared(checked, args.entry) if args.calls == 'shared'
-                                  else Emitter(checked).program_export(args.entry))
+            generated, mapping = (emit_shared(checked, args.entry, export_name=args.export_name) if args.calls == 'shared'
+                                  else Emitter(checked).program_export(args.entry, export_name=args.export_name))
         else:
             generated, mapping = Emitter(checked).program(args.entry, inputs)
         if args.source_map:
