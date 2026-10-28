@@ -17,7 +17,7 @@
 #include <unistd.h>
 
 bool vive_rest_schema(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
-                      uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
+                      uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 
 struct backend {
     pid_t pid;
@@ -60,7 +60,7 @@ static bool check_schema(struct schema *schema) {
     uint8_t records[1024], work[465];
     uint64_t bound, start, width;
     if (!vive_rest_schema(schema->sdl, schema->sdl_size, schema->bind, sizeof(schema->bind),
-            records, sizeof(records), work, sizeof(work), &bound, &start, &width)) return false;
+            records, sizeof(records), work, sizeof(work), &bound, &start, &width, &schema->version_prefix)) return false;
     memcpy(schema->name, schema->sdl + start, width);
     schema->name[width] = 0;
     schema->name_size = width;
