@@ -6,9 +6,9 @@ open Vive.Values Vive.Values.Reference
 private theorem step (live : Array Value) (first stop dest : UInt64) :
     let slots : Slots := #[some (.buffer cap live)]
     runOp policy slots mem (.copyWordsWithin 0 (.lit first) (.lit stop) (.lit dest)) =
-      match IndexedBuffer.copyWithin live first.toNat stop.toNat dest.toNat with
-      | some after => .ok ⟨true, slots.set! 0 (some (.buffer cap after)), mem⟩
-      | none => .ok ⟨false, slots, mem⟩ := by
+      (do
+        let some after := IndexedBuffer.copyWithin live first.toNat stop.toNat dest.toNat | return ⟨false, slots, mem⟩
+        return ⟨true, slots.set! 0 (some (.buffer cap after)), mem⟩) := by
   rfl
 
 theorem accepted (live : Array Value) (first stop dest : UInt64)
@@ -19,7 +19,7 @@ theorem accepted (live : Array Value) (first stop dest : UInt64)
           live.extract (dest.toNat+(stop.toNat-first.toNat)) live.size))], mem⟩ := by
   rw [step]
   simp only [IndexedBuffer.copyWithin, if_pos valid]
-  rfl
+  first | rfl | done
 
 theorem refused (live : Array Value) (first stop dest : UInt64)
     (invalid : ¬(first.toNat ≤ stop.toNat ∧ stop.toNat ≤ live.size ∧ dest.toNat ≤ live.size ∧
