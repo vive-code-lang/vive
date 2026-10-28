@@ -102,7 +102,7 @@ def main():
                     actual = observations(result); assert actual == expected
                     group['native'][cc + '-' + profile] = actual
 
-            text = source.read_text().replace(f'../../../../core/std/owned_{collection}.vive', str(library))
+            text = source.read_text().replace(f'../../../../core/std/owned_{collection}.vive', os.path.relpath(library, out))
             for kind, changed, diagnostic in (
                 ('wrong-owner', text.replace('values:buffer<word>' if collection == 'vector' else 'values:Deque<word>',
                                             'values:slots<word>' if collection == 'vector' else 'values:buffer<word>'), 'type'),
