@@ -7,7 +7,7 @@ import Vive.Values.Check.WordOpcodes
 import Vive.Values.LiteralTable
 import Vive.Values.SourceScope
 import Vive.Values.Foreign
-import Vive.Values.ScopedRecords
+import Vive.Values.Check.SlotDeclarations
 
 /-! Resolve source declarations, call arguments, and instructions into typed Core operations. -/
 namespace Vive.Values
@@ -105,69 +105,13 @@ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
 private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
   unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
 
-private def checkView (d : Proc) (s : Slot) (name : String) (root : Ty) : Result Unit := do
-  let some parent := d.slots.find? (·.name == name) | throw s!"unknown scoped view '{name}'"
-  let view := root.anchorView
-  unless parent.ty == view do throw s!"scoped record '{s.name}' needs {view.spelling}"
-  if d.args.any (·.name == s.name) then
-    unless d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name do
-      throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
-
-/-- The declaration checker binds to the actual named slot with the required
-    descriptor type. A position formal also requires that slot on both exits. -/
-theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root : Ty}
-    (ok : checkView d s name root = .ok ()) :
-    ∃ parent, d.slots.find? (·.name == name) = some parent ∧ parent.ty = root.anchorView ∧
-      (d.args.any (·.name == s.name) = true →
-       (d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name) = true) := by
-  cases found : d.slots.find? (·.name == name) with
-  | none => simp [checkView, found, bind, Except.bind, pure, Except.pure, throw] at ok
-  | some parent =>
-    by_cases same : (parent.ty == root.anchorView) = true
-    · refine ⟨parent, rfl, eq_of_beq same, ?_⟩
-      intro formal
-      simp [checkView, found, same, formal, bind, Except.bind, pure, Except.pure, throw] at ok
-      obtain ⟨arg, member, named, live, yes, no⟩ := ok
-      simp
-      exact ⟨⟨⟨arg, member, named, live⟩, yes⟩, no⟩
-    · simp [checkView, found, same, bind, Except.bind, pure, Except.pure, throw] at ok
-
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
-  for s in d.slots do
-    match s.ty.scopedRoots? p.records with
-    | some (.pair left right) =>
-      let some first := s.loanFrom | throw s!"paired position '{s.name}' must name both exact views"
-      let some second := s.secondView | throw s!"paired position '{s.name}' must name both exact views"
-      unless s.otherOrigins.isEmpty do throw "a paired position must name both exact views"
-      checkView d s first left
-      checkView d s second right
-    | some (.single root) =>
-      unless s.otherOrigins.isEmpty && s.secondView.isNone do throw "a scoped record requires one exact shared view"
-      let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
-      checkView d s src root
-    | none =>
-      if s.secondView.isSome then throw "an ordered pair of exact views requires a paired position"
-  for a in d.args do
-    if (a.ty.scopedRoots? p.records).isSome then continue
-    if let some src := a.loanFrom then
-      unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
-        throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
-      for origin in src :: a.otherOrigins do
-        let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
-        unless parent.live && (parent.ty matches .ref _ | .slice _) && d.yes.contains origin && d.no.contains origin do
-          throw s!"borrow source '{origin}' must be an incoming reference or slice on both exits"
-    else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
-      throw s!"borrowed parameter '{a.name}' must remain live on both exits"
-  for s in d.locals do
-    if s.loanFrom.isSome && (s.ty.scopedRoots? p.records).isNone then
-      throw "only borrowed results or scoped records can declare a borrow source"
-    if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
-    if s.live then throw s!"local '{s.name}' must start vacant"
+  checkSlotDeclarations p d
   for names in [d.yes, d.no] do
     unique "argument in return signature" names
     for name in names do
