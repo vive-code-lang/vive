@@ -1,0 +1,13 @@
+module bag;
+pub domain Count = 0..17;
+pub domain Item = 0..63;
+pub domain Total = 0..1071;
+pub domain Done = 0..0;
+pub domain Refused = 0..0;
+pub domain Empty = 0..0;
+pub resource Numbers using discard;
+pub acquire(cap:Count) -> Result[Numbers,Refused] = vector_init[word];
+pub push(edit numbers:Numbers, item:Item) -> Result[Done,Refused] = vector_push[word];
+pub pop(edit numbers:Numbers) -> Result[Item,Empty] = vector_pop[word];
+pub release(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];
+discard(take numbers:Numbers) -> Result[Done,Done] = vector_drop[word];
