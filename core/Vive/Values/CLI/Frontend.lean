@@ -46,7 +46,7 @@ def checkMain (p : Checked) : Result Unit := do
 /-- Check the typed program before running a CLI command. -/
 def withCheckedProgram (sources : SourceTexts) (action : Checked → Result String) : IO UInt32 := do
   try
-    match parseProgram sources >>= check >>= action with
+    match parseForCheck sources >>= check >>= action with
     | .error err => IO.eprintln err; return (1 : UInt32)
     | .ok result => IO.println result; return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

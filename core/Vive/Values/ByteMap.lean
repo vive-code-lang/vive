@@ -17,70 +17,87 @@ theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
     _ ≤ count * width := Nat.mul_le_mul_right width h
     _ ≤ len := fits
 
-private def loadElement (layout : ByteLayout) (view : String) : List String :=
-  "set sample 0" :: (List.range layout.bytes).flatMap fun i =>
-    [s!"bytes.load byte {view} read else refused", s!"shl byte byte {layout.shiftAt i}",
-     "xor sample sample byte", "add read read 1"]
+private def loadElement (layout : ByteLayout) (view : String) : List (List String) :=
+  ["set", "sample", "0"] :: (List.range layout.bytes).flatMap fun i =>
+    [["bytes.load", "byte", view, "read", "else", "refused"],
+     ["shl", "byte", "byte", toString (layout.shiftAt i)],
+     ["xor", "sample", "sample", "byte"], ["add", "read", "read", "1"]]
 
-private def storeElement (layout : ByteLayout) (view : String) : List String :=
-  let fits := if layout.bytes == 8 then [] else [s!"le sample {2 ^ (8 * layout.bytes) - 1} else refused"]
+private def storeElement (layout : ByteLayout) (view : String) : List (List String) :=
+  let fits := if layout.bytes == 8 then [] else
+    [["le", "sample", toString (2 ^ (8 * layout.bytes) - 1 : Nat), "else", "refused"]]
   fits ++ (List.range layout.bytes).flatMap fun i =>
-    [s!"shr byte sample {layout.shiftAt i}", "and byte byte 255",
-     s!"bytes.store {view} written byte else refused", "add written written 1"]
+    [["shr", "byte", "sample", toString (layout.shiftAt i)], ["and", "byte", "byte", "255"],
+     ["bytes.store", view, "written", "byte", "else", "refused"], ["add", "written", "written", "1"]]
 
-def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+private def MapSpec.procedure (spec : MapSpec) (name origin location : String)
+    (isPrivate emitBody : Bool) : Proc := Id.run do
   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
     ({ name, ty, live, location := some location } : Slot)
   let (src, dst, views) := if spec.inPlace then
     ("plane", "plane", [slot "plane" .mutbytes true])
   else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
+  let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
+  let names := inputs.map (·.name)
+  let declaration : Proc := {
+    name, origin, location, isPrivate, params := [], labels := [], body := #[], locals := [],
+    args := inputs ++ [slot "out" .word false], yes := names ++ ["out"], no := names,
+    byteMap := some spec }
+  unless emitBody do return declaration
+  let inputBytes := toString spec.input.bytes
+  let outputBytes := toString spec.output.bytes
   let capacity := if spec.inPlace then [] else [
-    s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
-    "le count capacity else refused"]
+    ["bytes.len", "capacity", dst], ["divmod", "capacity", "residue", "capacity", outputBytes, "else", "refused"],
+    ["le", "count", "capacity", "else", "refused"]]
+  -- Programmatic map specifications supply the mapper spelling directly.
+  let call := "call" :: (spec.mapper.splitOn " " ++ ["sample"])
   let invoke := match spec.capture with
     -- A callee may update its word slot. Give each element its own copy.
-    | some .word => ["set arg context", s!"call {spec.mapper} sample arg else refused"]
-    | some .bytes => [s!"call {spec.mapper} sample context else refused"]
-    | none => [s!"call {spec.mapper} sample else refused"]
+    | some .word => [["set", "arg", "context"], call ++ ["arg", "else", "refused"]]
+    | some .bytes => [call ++ ["context", "else", "refused"]]
+    | none => [call ++ ["else", "refused"]]
   -- Existing maps retain their scalar reference steps. In-place borrowed maps
   -- share a cursor, so the remaining-byte test proves both accesses fit.
   let borrowed := spec.capture == some .bytes
   let sharedCursor := borrowed && spec.inPlace
   let written := if sharedCursor then "read" else "written"
   let (loop, index) := if sharedCursor then
-    (["sub left length read", s!"lt left {spec.input.bytes} -> done element"], [])
+    ([["sub", "left", "length", "read"], ["lt", "left", inputBytes, "->", "done", "element"]], [])
   else if spec.reverseInput then
-    (["eq count 0 -> done element"], ["sub count count 1", s!"mul read count {spec.input.bytes}"])
-  else (["lt read length -> element done"], [])
+    ([["eq", "count", "0", "->", "done", "element"]],
+     [["sub", "count", "count", "1"], ["mul", "read", "count", inputBytes]])
+  else ([["lt", "read", "length", "->", "element", "done"]], [])
   let (load, store) := if borrowed then
-    let advance := if sharedCursor then [] else [s!"add read read {spec.input.bytes}"]
-    ([s!"bytes.read sample {src} read {spec.input.spelling} else refused"] ++ advance,
-     [s!"bytes.write {dst} {written} {spec.output.spelling} sample else refused",
-      s!"add {written} {written} {spec.output.bytes}"])
+    let advance := if sharedCursor then [] else [["add", "read", "read", inputBytes]]
+    ([["bytes.read", "sample", src, "read", spec.input.spelling, "else", "refused"]] ++ advance,
+     [["bytes.write", dst, written, spec.output.spelling, "sample", "else", "refused"],
+      ["add", written, written, outputBytes]])
   else (loadElement spec.input src, storeElement spec.output dst)
   let blocks := [
-    ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
-      "eq residue 0 else refused"] ++
-      capacity ++ ["set read 0", if sharedCursor then "le read length else refused" else "set written 0"]),
+    ("", [["bytes.len", "length", src], ["divmod", "count", "residue", "length", inputBytes, "else", "refused"],
+      ["eq", "residue", "0", "else", "refused"]] ++
+      capacity ++ [["set", "read", "0"], if sharedCursor then ["le", "read", "length", "else", "refused"]
+                                        else ["set", "written", "0"]]),
     ("loop", loop),
-    ("element", index ++ load ++ invoke ++ store ++ ["jump loop"]),
-    ("done", [s!"set out {written}", "return ok"]),
-    ("refused", ["return err"])]
+    ("element", index ++ load ++ invoke ++ store ++ [["jump", "loop"]]),
+    ("done", [["set", "out", written], ["return", "ok"]]),
+    ("refused", [["return", "err"]])]
   let mut labels := []
   let mut body := #[]
   for (label, lines) in blocks do
     if !label.isEmpty then labels := (label, body.size) :: labels
-    for line in lines do
-      body := body.push { location, words := line.splitOn " " }
-  let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
-  let names := inputs.map (·.name)
+    for words in lines do
+      body := body.push { location, words }
   let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
     (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
-  return {
-    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
-    args := inputs ++ [slot "out" .word false],
-    locals := locals.map (fun n => slot n .word false), yes := names ++ ["out"], no := names,
-    byteMap := some spec }
+  return { declaration with labels := labels.reverse, body, locals := locals.map (fun n => slot n .word false) }
+
+/-- Source signature whose canonical loop will be constructed by the checker. -/
+def MapSpec.declaration (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc :=
+  spec.procedure name origin location isPrivate false
+
+def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc :=
+  spec.procedure name origin location isPrivate true
 
 end Vive.Values
