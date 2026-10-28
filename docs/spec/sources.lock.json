@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "501b1499b64e492a4ed3e2cf466667f8bdff1f6e",
+  "reviewed_commit": "e077e69809b063122cb1594d9fe5fbb00f4b9859",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -568,6 +568,9 @@
       "path": "core/Vive/Values/Compaction/Cursor.lean"
     },
     {
+      "path": "core/Vive/Values/Compaction/Unread.lean"
+    },
+    {
       "path": "core/bench/scalar-inputs/borrowed.vive"
     },
     {
@@ -856,5 +859,5 @@
       "path": "core/spec/examples/compact-slice-release.vive"
     }
   ],
-  "review_reason": "Reviewed exact six-byte scalar storage in both byte orders, checked refusal, the U48Order library family, and the reference field-slice proof. Surface byte-map lowering remains pending."
+  "review_reason": "Reviewed the owned and shared compact.len operands, the checked unread count and native bounds, and the consuming iterator and drain on the joined six-byte-field source."
 }

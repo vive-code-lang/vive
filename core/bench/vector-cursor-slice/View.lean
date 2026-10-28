@@ -47,6 +47,14 @@ private def frame (shared : Bool) (cap : Nat) (c : Compaction Value) : Slots :=
   let raw := Value.compact cap c
   #[some (if shared then .reference raw else raw), none]
 
+/-- Reading either cursor form returns the size of the unread interval and
+    preserves the cursor, outstanding owners and allocator state. -/
+theorem unread_length (shared : Bool) (cap : Nat) (c : Compaction Value) (mem : Memory) :
+    runOp policy (frame shared cap c) mem (.len 1 0) =
+      .ok ⟨true, (frame shared cap c).set! 1 (some (.word c.unread.length.toUInt64)), mem⟩ := by
+  rw [← Compaction.pending_size]
+  cases shared <;> rfl
+
 /-- On the actual Reference operation both source forms project precisely the
     unread sequence. A refusal returns the complete original frame. -/
 theorem project_frame (shared : Bool) (cap : Nat) (c : Compaction Value)

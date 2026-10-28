@@ -34,16 +34,16 @@ private def withKept (kept : Array α) (c : Compaction α) := { c with kept }
 
 theorem front_step (kept : Array α) (c : Compaction α) :
     (withKept kept c).next = c.next.map (fun (x, d) => (x, withKept kept d)) := by
-  cases c with
+  cases c using Compaction.casesUnread with
   | mk k holes unread => cases unread <;> rfl
 
 theorem back_step (kept : Array α) (c : Compaction α) :
     (withKept kept c).nextBack = c.nextBack.map (fun (x, d) => (x, withKept kept d)) := by
-  rcases c with ⟨k, holes, unread⟩
-  cases last : unread.getLast? <;> simp [withKept, Compaction.nextBack, last]
+  cases c with
+  | mk k holes u => cases h : u.unsnoc <;> simp [withKept, Compaction.nextBack, h]
 
 theorem recover_survivors (before tail : List α) (holes : Nat) :
-    (Compaction.mk (before ++ tail).toArray holes []).close = some (before ++ tail).toArray := by
+    (Compaction.mk (before ++ tail).toArray holes ([] : List α)).close = some (before ++ tail).toArray := by
   simp [Compaction.close, Compaction.finish, Compaction.contents]
 
 /-- A cursor opened before the interval has no holes. It can yield the

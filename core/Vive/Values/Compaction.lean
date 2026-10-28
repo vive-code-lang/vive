@@ -18,11 +18,12 @@ private def carryUnread (c : Compaction α) : Nat → Option (Array α)
 
 private theorem carryUnread_contents (c : Compaction α) :
     carryUnread c c.unread.length = some c.finish := by
-  cases c with
+  cases c using casesUnread with
   | mk kept holes unread =>
     induction unread generalizing kept holes with
     | nil => simp [carryUnread, close]
     | cons x xs ih =>
+      simp only [unread_mk] at ih
       simp [carryUnread, next, keep, ih, finish, contents, List.append_assoc]
 
 /-- A contiguous cursor closes immediately. A separated cursor carries every
@@ -67,14 +68,14 @@ theorem finish_removed (before after : List α) :
 
 theorem next_perm (c updated : Compaction α) (x : α) (h : c.next = some (x, updated)) :
     (x :: updated.contents).Perm c.contents := by
-  cases c with
+  cases c using casesUnread with
   | mk kept holes unread =>
     cases unread with
     | nil => simp [next] at h
     | cons y ys =>
       simp [next] at h
       obtain ⟨rfl, rfl⟩ := h
-      exact (List.perm_middle (a := y) (l₁ := kept.toList) (l₂ := ys)).symm
+      simpa [contents] using (List.perm_middle (a := y) (l₁ := kept.toList) (l₂ := ys)).symm
 
 theorem nextBack_append (kept : Array α) (holes : Nat) (xs : List α) (x : α) :
     (Compaction.mk kept holes (xs ++ [x])).nextBack = some (x, ⟨kept, holes, xs⟩) := by
@@ -83,9 +84,12 @@ theorem nextBack_append (kept : Array α) (holes : Nat) (xs : List α) (x : α) 
 theorem nextBack_contents (c updated : Compaction α) (x : α)
     (h : c.nextBack = some (x, updated)) :
     updated.contents ++ [x] = c.contents ∧ updated.holes = c.holes := by
-  obtain ⟨kept,holes,unread⟩ := c
+  obtain ⟨kept,holes,unread,rfl⟩ := c.as_mk
   cases last : unread.getLast? with
-  | none => simp [nextBack, last] at h
+  | none =>
+    have empty := List.getLast?_eq_none_iff.mp last
+    subst unread
+    simp [nextBack] at h
   | some y =>
     obtain ⟨xs, rfl⟩ := List.getLast?_eq_some_iff.mp last
     rw [nextBack_append] at h
@@ -98,7 +102,7 @@ theorem keep_perm (c updated : Compaction α) (x : α) (h : c.keep x = some upda
   split at h
   · contradiction
   · cases h
-    simp [contents]
+    simp [contents, unread]
 
 /-- The cursor never walks beyond the original initialized prefix. -/
 def extent (c : Compaction α) : Nat := c.kept.size + c.holes + c.unread.length
@@ -109,7 +113,7 @@ theorem startAt_extent (xs : Array α) (position : Nat) : (startAt xs position).
 
 theorem next_extent (c updated : Compaction α) (x : α) (h : c.next = some (x, updated)) :
     updated.extent = c.extent := by
-  cases c with
+  cases c using casesUnread with
   | mk kept holes unread =>
     cases unread with
     | nil => simp [next] at h
@@ -124,7 +128,7 @@ theorem keep_extent (c updated : Compaction α) (x : α) (h : c.keep x = some up
   split at h
   · contradiction
   · cases h
-    simp [extent]
+    simp [extent, unread]
     omega
 
 end Compaction
