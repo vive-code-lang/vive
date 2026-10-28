@@ -87,8 +87,10 @@ next:
   drop root
   eq choice 1 -> take keep
 keep:
+  drop choice
   call set_filter_keep<owner> probe scan -> next next
 take:
+  drop choice
   call set_filter_take<owner> probe scan key else broken
   owner.load tag key 0 else broken
   set bit 1
@@ -110,7 +112,7 @@ end
 # Report each observable separately. A refill tests reuse of a freed link and
 # an equal insertion verifies that retained residents are still in their chain.
 proc filter_owner in reserve:word n:word holes:word predicate:word limit:word refill:word report:word result?:word ok = result err =
-  locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner i:word found:word removed:word visited:word remains:word added:word inserts:word bit:word tag:word
+  locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner i:word removed:word visited:word remains:word added:word inserts:word bit:word tag:word
   call set_init<owner> set reserve ?
   call fill set n holes else discard
   set removed 0
