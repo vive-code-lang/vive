@@ -224,7 +224,7 @@ def build(args):
                      "--enable-decoder=" + pcm_decoders, "--enable-encoder=" + pcm_encoders,
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
-                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb,allrgb,allyuv",
+                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb,allrgb,allyuv", "--enable-indev=lavfi",
                      "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub",
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
