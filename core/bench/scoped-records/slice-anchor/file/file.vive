@@ -1,0 +1,26 @@
+import storage
+
+private foreign trusted nounwind proc acquire c probe_open_file in allow:word fd?:word ok = fd err =
+private foreign trusted nounwind proc close_fd c probe_close_file in fd:word refuse:word ok = err =
+resource OpenFile handle:word
+private record ReadPosition anchored slice<word> file:OpenFile
+
+proc begin_file in view:slice<word> allow:word pos?:ReadPosition@view ok = pos err =
+  locals file:OpenFile fd:word
+  call acquire allow fd ?
+  pack file fd
+  pack pos file
+  return ok
+end
+
+proc end_file in view:slice<word> pos:ReadPosition@view refuse:word ok view refuse err view pos refuse
+  locals file:OpenFile fd:word
+  unpack pos file
+  unpack file fd
+  call close_fd fd refuse else retry
+  return ok
+retry:
+  pack file fd
+  pack pos file
+  return err
+end

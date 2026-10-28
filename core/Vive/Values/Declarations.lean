@@ -56,8 +56,10 @@ structure Nominal where
   params : List String
   resource : Bool
   hostOwned : Bool
-  /-- Declared referent type of the required shared view, in this nominal's type parameters. -/
+  /-- Source anchor as written, in this nominal's type parameters. -/
   anchor : Option Ty
+  /-- The exact type required of the named view slot. -/
+  anchorView? : Option Ty
   /-- Visible only inside the module that can pack or unpack the nested position. -/
   anchorField? : Option String := none
   pairedRoots? : Option (Ty × Ty) := none
@@ -85,7 +87,8 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
   let fields := r.fields.filterMap fun f =>
     if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
-    anchor := r.anchor, anchorField? := if r.canOpenFrom origin then r.anchorField else none,
+    anchor := r.anchor, anchorView? := r.anchor.map Ty.anchorView,
+    anchorField? := if r.canOpenFrom origin then r.anchorField else none,
     pairedRoots? := r.pairRoots? records (r.params.map Ty.var),
     pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
     constructible := r.canOpenFrom origin, fields }

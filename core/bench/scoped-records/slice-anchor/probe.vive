@@ -1,0 +1,127 @@
+import windows.vive
+
+proc probe in start:word size:word index:word out?:word ok = out err =
+  locals buf:buffer<word> parent:slice<word> view:slice<word> sibling:slice<word> pos:WindowCursor<word>@view moved:WindowCursor<word>@view item:ref<word> i:word x:word
+  buffer.init buf 4 ?
+  set i 0
+fill:
+  lt i 4 else slices
+  add x i 10
+  buffer.put buf x else bad_word
+  add i i 1
+  jump fill
+slices:
+  slice.open parent buf 0 4 else bad_buf
+  slice.open view parent start size else bad_parent
+  slice.open sibling parent start size else bad_view
+  call window_begin<word> view index pos else bad_sibling
+  move pos moved
+  call window_next<word> view moved item else exhausted
+  drop moved
+  ref.word out item
+  drop item
+  drop sibling
+  drop view
+  drop parent
+  drop buf
+  return ok
+exhausted:
+  drop moved
+bad_sibling:
+  drop sibling
+bad_view:
+  drop view
+bad_parent:
+  drop parent
+bad_buf:
+  drop buf
+  return err
+bad_word:
+  drop x
+  jump bad_buf
+end
+
+# A callee returns a position on refusal. Once the position is dropped its
+# local descriptor can be rebound to an empty, one-past-end window.
+proc reopen in out?:word ok out err -
+  locals buf:buffer<word> view:slice<word> pos:WindowCursor<word>@view item:ref<word> x:word zero:word
+  buffer.init buf 1 ?
+  set x 71
+  buffer.put buf x else bad_word
+  slice.open view buf 0 1 else bad_buf
+  call window_inverted<word> view pos -> bad_view acquired
+acquired:
+  drop pos
+  drop view
+  slice.open view buf 1 0 else bad_buf
+  set zero 0
+  call window_begin<word> view zero pos else bad_view
+  call window_next<word> view pos item else empty
+  drop item
+  drop pos
+  jump bad_view
+empty:
+  drop pos
+  drop view
+  drop buf
+  set out 71
+  return ok
+bad_view:
+  drop view
+bad_buf:
+  drop buf
+  return err
+bad_word:
+  drop x
+  jump bad_buf
+end
+
+private proc chosen in left:slice<word> right:slice<word> side:word out?:word ok = out err =
+  locals view:slice<word> pos:WindowCursor<word>@view item:ref<word>
+  eq side 0 else from_right
+  slice.open view left 0 1 else absent
+  jump joined
+from_right:
+  slice.open view right 0 1 else absent
+joined:
+  call window_inverted<word> view pos -> bad_view acquired
+acquired:
+  call window_next<word> view pos item else bad_pos
+  ref.word out item
+  drop item
+  drop pos
+  drop view
+  return ok
+bad_pos:
+  drop pos
+bad_view:
+  drop view
+absent:
+  return err
+end
+
+proc branch in side:word out?:word ok = out err =
+  locals buf:buffer<word> left:slice<word> right:slice<word> x:word
+  buffer.init buf 2 ?
+  set x 12
+  buffer.put buf x else bad_word
+  set x 21
+  buffer.put buf x else bad_word
+  slice.open left buf 0 1 else bad_buf
+  slice.open right buf 1 1 else bad_left
+  call chosen left right side out else bad_right
+  drop right
+  drop left
+  drop buf
+  return ok
+bad_right:
+  drop right
+bad_left:
+  drop left
+bad_buf:
+  drop buf
+  return err
+bad_word:
+  drop x
+  jump bad_buf
+end
