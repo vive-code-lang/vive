@@ -28,4 +28,18 @@ The clock starts before building the vector and stops after disposing the yielde
 
 The two columns report median Vive/Rust elapsed ratios in driver-first and kernel-first link order. On `e71f3165`, 448 of 522 attempted pairs met the admission rule across 56 workload, size, type and link-order combinations. Each of the 896 admitted children had at least 98.41% CPU time relative to wall time and zero sampled busy ticks on its SMT sibling. At 65,536 elements, alternating IntoIter endpoint reads took about 8% less time than Rust for words and 14% more for heap owners. Full forward traversal measuring only slice length took about 18–20% more for words. These are whole lifecycles. [All times and quartiles](results/ratios.tsv)
 
-From `core/`, build `lake build vive nativeC Vive.Values.Compaction`, run `lake env lean bench/vector-cursor-slice/View.lean` and `python3 bench/vector-cursor-slice/check.py --sanitize`. Set `CC` and `RUSTC` to the host compiler and Rust 1.88 executable. Run `python3 bench/vector-cursor-slice/measure.py --out /tmp/vive-cursor-slice` for numerical and allocation controls, and add `--cpu <free-cpu>` for timings.
+### C++20 and Rust on the same clock
+
+The C++ control reserves a `std::vector`, borrows its unread elements through `std::span`, and moves each yielded item from the requested end. Draining erases the selected range once, including when the caller stops after one item. Owned elements use one `std::unique_ptr<std::array<uint64_t, 2>>` per payload. All three arms use the same C clock and independent digest. Clang 18 and GCC 13 each passed 504 complete executions, 56 Reference cases and 84 allocation histories. At the two measured sizes all three arms allocated one backing, zero resizes and the expected number of 16-byte payloads. [C++ workload](clock.cpp)
+
+On Core `fd05c728`, each cell ran all six orders of Vive, Rust 1.88 and C++20. Clang 18.1.3 compiled Vive's emitted C and the C++ arm at `-O3 -march=x86-64-v3` with libstdc++ 14. Of 390 attempted groups, 336 were admitted across 56 cells. Each of the 1,008 admitted processes had at least 99.32% CPU time relative to wall time and zero busy ticks on its SMT sibling.
+
+| 65,536 elements | Vive / Rust, words | Vive / C++, words | Vive / Rust, owners | Vive / C++, owners |
+|---|---:|---:|---:|---:|
+| IntoIter forward, view length | 1.179 / 1.178 | 2.249 / 1.854 | 1.015 / 1.043 | 1.014 / 1.013 |
+| IntoIter alternating, both endpoints | 0.916 / 0.916 | 1.075 / 1.003 | 1.127 / 1.129 | 1.119 / 1.122 |
+| Full Drain forward, view length | 1.200 / 1.193 | 2.244 / 1.842 | 1.064 / 1.082 | 1.025 / 1.014 |
+
+Each pair gives driver-first, then kernel-first elapsed ratios. For simple word loops the C++ results depend substantially on link order. The tables include both layouts, all seven modes, both element counts, absolute times and quartiles. [Vive / Rust](results/fd05-vive-rust.tsv) · [Vive / C++](results/fd05-vive-cpp.tsv)
+
+From `core/`, build `lake build vive nativeC Vive.Values.Compaction`, run `lake env lean bench/vector-cursor-slice/View.lean` and `python3 bench/vector-cursor-slice/check.py --sanitize`. Set `CC`, `CXX` and `RUSTC` to the C, C++20 and Rust 1.88 compilers. Run `python3 bench/vector-cursor-slice/measure.py --out /tmp/vive-cursor-slice` for numerical and allocation controls, and add `--cpu <free-cpu>` for timings.
