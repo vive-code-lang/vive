@@ -1,0 +1,13 @@
+{
+  "production": "968b49d946b5665690a5f285d6a0af75a03333e4",
+  "proof_and_duplicate_checks": "7b73e340c1c96deedee3a7a4dff5bc2e4bf5962e",
+  "elapsed_source": "57dc27389a461b96bcb31cb892bb0b78ee6e00f8",
+  "base": "4e8f581b4370e9a4742981e1fbbe37c46dd36c52",
+  "compiler": "0c21ccab81242415dddb9a517ca2da3933b139ee",
+  "rust_inherent_methods": 49,
+  "source_references": 46,
+  "unique_procedures": 33,
+  "direct": 16,
+  "missing": 16,
+  "original_elapsed_inputs": 8
+}

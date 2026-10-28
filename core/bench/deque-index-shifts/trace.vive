@@ -1,0 +1,85 @@
+import ../../std/owned_deque.vive
+
+resource ShiftItem tag:word box:owner
+
+private proc fill in q:Deque<ShiftItem> n:word front:word ok = err =
+  locals i:word tag:word tail:word box:owner item:ShiftItem
+  set i 0
+next:
+  lt i n else done
+  and tag i 1
+  xor tail tag 90
+  owner.from box tag tail else refused
+  pack item tag box
+  lt i front -> first last
+first:
+  call deque_push_front<ShiftItem> q item -> advance held
+last:
+  call deque_push_back<ShiftItem> q item -> advance held
+advance:
+  add i i 1
+  jump next
+held:
+  unpack item tag box
+  drop box
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc settle in item:ShiftItem h:word ok h err h
+  locals tag:word box:owner value:word
+  unpack item tag box
+  owner.load value box 0 else release
+  mul h h 33
+  add h h tag
+  mul h h 33
+  add h h value
+release:
+  drop box
+  return ok
+end
+
+private proc drain in q:Deque<ShiftItem> h:word ok h err h
+  locals item:ShiftItem
+again:
+  call deque_pop_front<ShiftItem> q item else empty
+  call settle item h -> again again
+empty:
+  call deque_release_empty<ShiftItem> q -> done again
+done:
+  return ok
+end
+
+private proc remove_one in q:Deque<ShiftItem> index:word h:word ok = err =
+  locals item:ShiftItem
+  call deque_remove<ShiftItem> q index item -> removed missing
+removed:
+  mul h h 33
+  add h h 1
+  call settle item h -> done done
+missing:
+  mul h h 33
+done:
+  return ok
+end
+
+proc shift_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
+  locals q:Deque<ShiftItem> h:word
+  set h 7
+  call deque_init<ShiftItem> q cap else refused
+  call fill q n front else cleanup
+  call remove_one q first h else cleanup
+  eq count 2 else finish
+  call remove_one q second h else cleanup
+finish:
+  call drain q h -> return_value return_value
+return_value:
+  move h result
+  return ok
+cleanup:
+  call drain q h -> refused refused
+refused:
+  return err
+end
