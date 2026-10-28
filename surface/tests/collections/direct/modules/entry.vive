@@ -1,0 +1,5 @@
+module entry;
+import worker as w;
+import mirror as m;
+pub run(n:w.Item) -> w.Item { return w.run(n); }
+pub mirrored(n:m.Item) -> m.Item { return m.run(n); }

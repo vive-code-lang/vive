@@ -1,0 +1,26 @@
+module worker;
+pub domain Item = 0..7;
+domain Capacity = 0..0;
+domain Done = 0..0;
+resource Left using finish_left;
+resource Right using finish_right;
+open_left(cap:Capacity) -> Result[Left,Done] = vector_init[word];
+open_right(cap:Capacity) -> Result[Right,Done] = vector_init[word];
+finish_left(take value:Left) -> Result[Done,Done] = vector_drop[word];
+finish_right(take value:Right) -> Result[Done,Done] = vector_drop[word];
+
+pub run(n:Item) -> Item {
+    match open_left(0) {
+        Err(_) => { return 0; }
+        Ok(left) => {
+            match open_right(0) {
+                Err(_) => { closed := finish_left(left); return 0; }
+                Ok(right) => {
+                    inner := finish_right(right);
+                    outer := finish_left(left);
+                    return n;
+                }
+            }
+        }
+    }
+}

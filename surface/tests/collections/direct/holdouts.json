@@ -1,0 +1,235 @@
+{
+  "status": "frozen-before-explicit-instance-implementation",
+  "scope": "Independent Surface values, source identities and module isolation. These are required expectations, not execution results or allocation-count qualification.",
+  "identities": [
+    {
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0
+        ]
+      }
+    },
+    {
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ]
+      }
+    },
+    {
+      "inputs": [
+        7
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "inputs": [
+        8
+      ],
+      "expected": {
+        "status": "trapped"
+      }
+    }
+  ],
+  "deque": [
+    {
+      "inputs": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          129
+        ]
+      }
+    },
+    {
+      "inputs": [
+        1,
+        63,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          63
+        ]
+      }
+    },
+    {
+      "inputs": [
+        3,
+        7,
+        9,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          583
+        ]
+      }
+    },
+    {
+      "inputs": [
+        0,
+        63,
+        63,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          4095
+        ]
+      }
+    },
+    {
+      "inputs": [
+        0,
+        3,
+        2,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          131
+        ]
+      }
+    },
+    {
+      "inputs": [
+        1,
+        7,
+        9,
+        1
+      ],
+      "expected": {
+        "status": "trapped"
+      }
+    },
+    {
+      "inputs": [
+        4,
+        1,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "trapped"
+      }
+    },
+    {
+      "inputs": [
+        0,
+        64,
+        2,
+        0
+      ],
+      "expected": {
+        "status": "trapped"
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "id": "same-representation-wrong-owner",
+      "source": "identities.surface.vive",
+      "old": "inner := finish_right(right);",
+      "new": "inner := finish_left(right);",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "wrong-resource-finalizer",
+      "source": "identities.surface.vive",
+      "old": "resource Right using finish_right;",
+      "new": "resource Right using finish_left;",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "same-representation-double-consume",
+      "source": "identities.surface.vive",
+      "old": "outer := finish_left(left);",
+      "new": "again := finish_right(right); outer := finish_left(left);",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "nonterminal-finalizer",
+      "source": "identities.surface.vive",
+      "old": "= vector_drop[word];",
+      "new": "= vector_release_empty[word];",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "missing-type-argument",
+      "source": "identities.surface.vive",
+      "old": "= vector_init[word];",
+      "new": "= vector_init;",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "extra-type-argument",
+      "source": "identities.surface.vive",
+      "old": "= vector_init[word];",
+      "new": "= vector_init[word,word];",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "unsupported-type-argument",
+      "source": "identities.surface.vive",
+      "old": "= vector_init[word];",
+      "new": "= vector_init[Item];",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "mixed-implicit-profile",
+      "source": "identities.surface.vive",
+      "old": "= vector_init[word];",
+      "new": ";",
+      "diagnostic": "S_LIBRARY"
+    }
+  ],
+  "module_entries": [
+    "run",
+    "mirrored"
+  ],
+  "module_refusals": [
+    {
+      "id": "private-resource-export",
+      "source": "modules/entry.vive",
+      "old": "pub run(n:w.Item)",
+      "new": "pub run(n:w.Left)",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "distinct-public-domains",
+      "source": "modules/entry.vive",
+      "old": "return w.run(n);",
+      "new": "return m.run(n);",
+      "diagnostic": "S_TYPE"
+    }
+  ]
+}
