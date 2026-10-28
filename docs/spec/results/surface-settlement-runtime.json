@@ -1,0 +1,1786 @@
+{
+  "status": "passed",
+  "source_kind": "hand-Core settlement; no Surface nested-call admission",
+  "source_revision": "656352bea6428371015e5dc5f4b0aa206f33346a",
+  "core_tools_built_from": "656352bea6428371015e5dc5f4b0aa206f33346a",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "/usr/sbin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,1],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[1,1],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[1,1],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 8509
+    },
+    {
+      "label": "baseline-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O0-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O0.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-clang_O2-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/baseline",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/baseline/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-fresh-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-stale-0",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-zero-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "0",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-seven-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "7",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-fresh-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "0",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "baseline-sanitized-maximum-stale-1",
+      "argv": [
+        "$RUNS/baseline/sanitized.bin",
+        "18446744073709551615",
+        "1",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[17,29],\"attempts\":1,\"allocations\":0,\"releases\":0,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/claim-retired-after-reuse/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/claim-retired-after-reuse/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 8509
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/claim-retired-after-reuse",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "claim-retired-after-reuse-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/claim-retired-after-reuse/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/accept-stale-ack/protocol.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "fixture_observe",
+        "0,0",
+        "0,1",
+        "7,0",
+        "7,1",
+        "18446744073709551615,0",
+        "18446744073709551615,1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,1],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[0,1],\"ok\":true,\"inputs\":[7,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615,1],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/accept-stale-ack/protocol.vive",
+        "fixture_observe",
+        "vive_settle_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 8420
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/accept-stale-ack",
+        "$VIVE_ROOT/surface/tests/operations/settlement/observer.c",
+        "-o",
+        "$RUNS/accept-stale-ack/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-zero-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "0",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-zero-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "0",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-seven-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "7",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-seven-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "7",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,1],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-maximum-fresh-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "18446744073709551615",
+        "0",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "accept-stale-ack-clang_O2-maximum-stale-0",
+      "argv": [
+        "$RUNS/accept-stale-ack/clang_O2.bin",
+        "18446744073709551615",
+        "1",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0],\"attempts\":1,\"allocations\":1,\"releases\":1,\"final_word\":0}\n",
+      "stderr": ""
+    }
+  ],
+  "observations": {
+    "baseline-reference": [
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "baseline-clang_O0": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "baseline-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "baseline-sanitized": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            17,
+            29
+          ],
+          "attempts": 1,
+          "allocations": 0,
+          "releases": 0,
+          "final_word": 0
+        }
+      }
+    ],
+    "claim-retired-after-reuse-reference": [
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "claim-retired-after-reuse-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      }
+    ],
+    "accept-stale-ack-reference": [
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          0,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          1
+        ],
+        "ok": true,
+        "inputs": [
+          7,
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615,
+          1
+        ],
+        "fault": null
+      }
+    ],
+    "accept-stale-ack-clang_O2": [
+      {
+        "case": "zero-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "zero-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "seven-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            1
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-fresh",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      },
+      {
+        "case": "maximum-stale",
+        "denied": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ],
+          "attempts": 1,
+          "allocations": 1,
+          "releases": 1,
+          "final_word": 0
+        }
+      }
+    ]
+  },
+  "reference_observations": 6,
+  "native_observations": 36,
+  "mutant_reference_observations": 12,
+  "mutant_native_observations": 12,
+  "limits": "Hand-Core control only. No Surface nested call, stored outcome, host grant, new proof, timing or token-efficiency result. Original split/body fixtures stay unchanged."
+}

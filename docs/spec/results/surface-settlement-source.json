@@ -1,0 +1,181 @@
+{
+  "status": "passed",
+  "source_revision": "656352bea6428371015e5dc5f4b0aa206f33346a",
+  "core_tools_built_from": "656352bea6428371015e5dc5f4b0aa206f33346a",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "checks": [
+    {
+      "id": "abandon-late",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/abandon-late-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/abandon-late-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/abandon-late-negative.vive:5: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "spend-receipt-twice",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/spend-receipt-twice-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/spend-receipt-twice-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/spend-receipt-twice-negative.vive:6: 'notice' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "recycle-before-ack",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/recycle-before-ack-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/recycle-before-ack-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/recycle-before-ack-negative.vive:5: 'late': expected Settled, found LateAck\n"
+      }
+    },
+    {
+      "id": "abandon-ready",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/abandon-ready-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/abandon-ready-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/abandon-ready-negative.vive:12: different ownership states for 'next' at join\n"
+      }
+    },
+    {
+      "id": "fault-with-ready",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/fault-with-ready-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/fault-with-ready-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/fault-with-ready-negative.vive:8: 'Ready' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "wrong-phase-close",
+      "control": "direct.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-phase-close-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/wrong-phase-close-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/wrong-phase-close-negative.vive:8: 'done': expected Ready, found Settled\n"
+      }
+    },
+    {
+      "id": "same-generation-different-view",
+      "control": "siblings.vive.inc",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/same-generation-different-view-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/same-generation-different-view-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/same-generation-different-view-negative.vive:178: scoped record belongs to a different view\n"
+      }
+    }
+  ],
+  "source_only": true,
+  "surface_lowering": false,
+  "reference_execution": false,
+  "native_execution": false,
+  "working_changes": []
+}
