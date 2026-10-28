@@ -4,6 +4,7 @@ import Vive.Values.IndexedBuffer
 import Vive.Values.Native
 import Vive.Values.Run
 import Vive.Values.Loans
+import Vive.Values.CopyMemory
 import Vive.Values.CursorReference
 import Vive.Values.CursorClose
 import Vive.Values.CursorVacancy
