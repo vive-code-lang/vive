@@ -18,6 +18,7 @@ import Vive.Values.PackedLane.Semantics
 import Vive.Values.StoredWordBounds
 import Vive.Values.SignedProductBounds
 import Vive.Values.WordProductBounds
+import Vive.Values.Native.RecordFieldsProof
 import Vive.Values.LowWordBounds
 import Vive.Values.StripLoopBounds
 import Vive.Values.RepeatedStoreBounds
