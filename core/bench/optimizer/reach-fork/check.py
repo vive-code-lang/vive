@@ -90,6 +90,7 @@ def main():
             check.RUNTIME = backend.parent / "runtime"
     else:
         check.run(["lake", "build", "nativeC"])
+        check.run(["lake", "env", "lean", "--run", HERE / "SilentReturns.lean"], timeout=30)
         backend = CORE / ".lake/build/bin/nativeC"
     cc = os.environ.get("CC", "clang")
     with tempfile.TemporaryDirectory(prefix="vive-reach-fork-") as tmp:
