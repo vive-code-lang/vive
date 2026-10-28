@@ -1,0 +1,710 @@
+{
+  "status": "exploratory-structure-only",
+  "counting_source": "0724bd632e89831831c9ec83ed35bd5f48260428",
+  "tracked_inputs_clean": true,
+  "inputs": [
+    "surface/authoring/outcome-routing/PROTOCOL.md",
+    "surface/authoring/outcome-routing/sites.json",
+    "surface/authoring/outcome-routing/survey.py",
+    "surface/compiler/frontend.py",
+    "surface/tests/inference/contexts/isolated/assign.vive",
+    "surface/tests/libraries/program.vive",
+    "surface/tests/libraries/singletons/program.vive",
+    "surface/tests/libraries/writeback/program.vive",
+    "surface/tests/modules/fixtures/entry.vive",
+    "surface/tests/modules/outcomes/entry.vive",
+    "surface/tests/modules/resources/worker.vive",
+    "surface/tests/parameters/program.vive",
+    "surface/tests/programs/export_zero.vive",
+    "surface/tests/programs/scalars.vive",
+    "surface/tests/propagation/program.vive",
+    "surface/tests/resources/commit-ticket/program.vive",
+    "surface/tests/resources/helpers/program.vive",
+    "surface/tests/resources/loops/program.vive",
+    "surface/tests/resources/nested/program.vive",
+    "surface/tests/resources/nested/transitions/program.vive",
+    "surface/tests/resources/owned/program.vive",
+    "surface/tests/results/locals.vive",
+    "surface/tests/results/matched.vive",
+    "surface/tests/results/returned.vive",
+    "surface/tests/structured/outcomes.vive",
+    "surface/tests/structured/three-causes/program.vive",
+    "surface/tests/transitions/outcomes/program.vive",
+    "surface/tests/transitions/retained/program.vive"
+  ],
+  "selection": {
+    "status": "exploratory-selection-retained-after-private-pilot",
+    "source": "e7eda420c4c68db2bda1164750994a4169f318b5",
+    "selection": "24 existing development fixtures spanning distinct supported capabilities; not random, held out, or representative of application frequency. Dependencies/provider source not included in per-file structural counts; no efficiency ratio follows. The selection and pilot counts existed privately before this public counter; this is a reproducibility record, not a prospective or independent holdout sample.",
+    "sites": [
+      {
+        "capability": "scalar operations",
+        "path": "surface/tests/programs/scalars.vive"
+      },
+      {
+        "capability": "empty export",
+        "path": "surface/tests/programs/export_zero.vive"
+      },
+      {
+        "capability": "returned Result",
+        "path": "surface/tests/results/returned.vive"
+      },
+      {
+        "capability": "copied Result locals",
+        "path": "surface/tests/results/locals.vive"
+      },
+      {
+        "capability": "Result matching",
+        "path": "surface/tests/results/matched.vive"
+      },
+      {
+        "capability": "exact error propagation",
+        "path": "surface/tests/propagation/program.vive"
+      },
+      {
+        "capability": "named outcomes",
+        "path": "surface/tests/structured/outcomes.vive"
+      },
+      {
+        "capability": "three independent causes",
+        "path": "surface/tests/structured/three-causes/program.vive"
+      },
+      {
+        "capability": "private outcome parameters",
+        "path": "surface/tests/parameters/program.vive"
+      },
+      {
+        "capability": "checked scalar library",
+        "path": "surface/tests/libraries/program.vive"
+      },
+      {
+        "capability": "library writeback control",
+        "path": "surface/tests/libraries/writeback/program.vive"
+      },
+      {
+        "capability": "singleton output",
+        "path": "surface/tests/libraries/singletons/program.vive"
+      },
+      {
+        "capability": "opaque owner",
+        "path": "surface/tests/resources/owned/program.vive"
+      },
+      {
+        "capability": "retained owner helper",
+        "path": "surface/tests/resources/helpers/program.vive"
+      },
+      {
+        "capability": "owner loops",
+        "path": "surface/tests/resources/loops/program.vive"
+      },
+      {
+        "capability": "commit ticket",
+        "path": "surface/tests/resources/commit-ticket/program.vive"
+      },
+      {
+        "capability": "two owners",
+        "path": "surface/tests/resources/nested/program.vive"
+      },
+      {
+        "capability": "nested owner transition",
+        "path": "surface/tests/resources/nested/transitions/program.vive"
+      },
+      {
+        "capability": "retained refusal",
+        "path": "surface/tests/transitions/retained/program.vive"
+      },
+      {
+        "capability": "owner outcome",
+        "path": "surface/tests/transitions/outcomes/program.vive"
+      },
+      {
+        "capability": "scalar module client",
+        "path": "surface/tests/modules/fixtures/entry.vive"
+      },
+      {
+        "capability": "outcome module client",
+        "path": "surface/tests/modules/outcomes/entry.vive"
+      },
+      {
+        "capability": "encapsulated resource module",
+        "path": "surface/tests/modules/resources/worker.vive"
+      },
+      {
+        "capability": "assignment inference",
+        "path": "surface/tests/inference/contexts/isolated/assign.vive"
+      }
+    ]
+  },
+  "tokenizer": "tiktoken 0.12.0",
+  "rows": [
+    {
+      "capability": "scalar operations",
+      "path": "surface/tests/programs/scalars.vive",
+      "source_tokens": {
+        "cl100k_base": 702,
+        "o200k_base": 701
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "difference": 0,
+        "product": 0,
+        "intermediate": 0,
+        "narrow": 0,
+        "branch": 0,
+        "short_and": 0,
+        "short_or": 0,
+        "shadow": 0,
+        "bump": 0,
+        "compose": 0,
+        "inferred": 0,
+        "control": 0,
+        "lower_bound": 0,
+        "boolean": 0,
+        "precedence": 0,
+        "associativity": 0,
+        "parentheses": 0,
+        "stall": 0,
+        "first": 0,
+        "evaluation_order": 0,
+        "constant_conversion": 0,
+        "private_bump": 0,
+        "inferred_compose": 0,
+        "private_narrow": 0,
+        "inferred_conversion": 0,
+        "private_not": 0,
+        "inferred_bool": 0,
+        "private_copy": 0,
+        "copied_arguments": 0,
+        "private_zero": 0,
+        "with_private_zero": 0
+      }
+    },
+    {
+      "capability": "empty export",
+      "path": "surface/tests/programs/export_zero.vive",
+      "source_tokens": {
+        "cl100k_base": 46,
+        "o200k_base": 47
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "zero_success": 0,
+        "zero_trap": 0
+      }
+    },
+    {
+      "capability": "returned Result",
+      "path": "surface/tests/results/returned.vive",
+      "source_tokens": {
+        "cl100k_base": 394,
+        "o200k_base": 395
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "next": 0,
+        "route": 0,
+        "narrow": 0,
+        "narrow_error": 0,
+        "bool_ok": 0,
+        "bool_error": 0,
+        "helper": 0,
+        "bool_input": 0,
+        "looper": 0,
+        "constant_success": 0,
+        "constant_error": 0,
+        "constant_trap": 0
+      }
+    },
+    {
+      "capability": "copied Result locals",
+      "path": "surface/tests/results/locals.vive",
+      "source_tokens": {
+        "cl100k_base": 852,
+        "o200k_base": 856
+      },
+      "matches": 7,
+      "direct_return_arms": 6,
+      "all_direct_return_matches": 3,
+      "matches_by_function": {
+        "choose": 0,
+        "cleanup": 0,
+        "flag_choice": 0,
+        "trapping": 0,
+        "route": 0,
+        "copied": 0,
+        "reassigned": 0,
+        "constructors": 0,
+        "arm_snapshot": 1,
+        "repeated": 2,
+        "shadowed": 1,
+        "looped": 0,
+        "deferred": 1,
+        "bool_local": 0,
+        "arg_trap": 0,
+        "callee_trap": 0,
+        "selected_trap": 1,
+        "scalar": 1,
+        "scalarwrap": 0,
+        "constant": 0
+      }
+    },
+    {
+      "capability": "Result matching",
+      "path": "surface/tests/results/matched.vive",
+      "source_tokens": {
+        "cl100k_base": 906,
+        "o200k_base": 911
+      },
+      "matches": 16,
+      "direct_return_arms": 25,
+      "all_direct_return_matches": 11,
+      "matches_by_function": {
+        "choose": 0,
+        "flag_choice": 0,
+        "zero": 0,
+        "trapping": 0,
+        "arg_trap": 1,
+        "callee_trap": 1,
+        "route": 1,
+        "recover": 1,
+        "remap": 1,
+        "increment": 1,
+        "else_trap": 1,
+        "ok_trap": 1,
+        "fallthrough": 1,
+        "nested": 2,
+        "looped": 1,
+        "bool_match": 1,
+        "discard": 1,
+        "scalar": 1,
+        "scalarwrap": 0,
+        "constant": 1
+      }
+    },
+    {
+      "capability": "exact error propagation",
+      "path": "surface/tests/propagation/program.vive",
+      "source_tokens": {
+        "cl100k_base": 805,
+        "o200k_base": 805
+      },
+      "matches": 2,
+      "direct_return_arms": 4,
+      "all_direct_return_matches": 2,
+      "matches_by_function": {
+        "choose": 0,
+        "flag": 0,
+        "take_two": 0,
+        "overflow": 0,
+        "inner": 0,
+        "direct": 0,
+        "after": 0,
+        "snapshot": 0,
+        "converted": 0,
+        "conjunction": 0,
+        "disjunction": 0,
+        "negation": 0,
+        "looped": 0,
+        "error_first": 0,
+        "trap_first": 0,
+        "two_errors": 0,
+        "recovered": 1,
+        "scalar": 1,
+        "typed": 0
+      }
+    },
+    {
+      "capability": "named outcomes",
+      "path": "surface/tests/structured/outcomes.vive",
+      "source_tokens": {
+        "cl100k_base": 537,
+        "o200k_base": 537
+      },
+      "matches": 6,
+      "direct_return_arms": 10,
+      "all_direct_return_matches": 4,
+      "matches_by_function": {
+        "work": 0,
+        "combine": 3,
+        "relay": 0,
+        "forward": 0,
+        "inspect": 1,
+        "signal": 0,
+        "cleared": 0,
+        "snapshot": 1,
+        "toggle": 0,
+        "scalar": 1
+      }
+    },
+    {
+      "capability": "three independent causes",
+      "path": "surface/tests/structured/three-causes/program.vive",
+      "source_tokens": {
+        "cl100k_base": 690,
+        "o200k_base": 687
+      },
+      "matches": 8,
+      "direct_return_arms": 16,
+      "all_direct_return_matches": 5,
+      "matches_by_function": {
+        "combine": 7,
+        "forward": 0,
+        "replace": 0,
+        "run": 0,
+        "copied": 0,
+        "reset": 0,
+        "narrowed": 0,
+        "projected": 1
+      }
+    },
+    {
+      "capability": "private outcome parameters",
+      "path": "surface/tests/parameters/program.vive",
+      "source_tokens": {
+        "cl100k_base": 488,
+        "o200k_base": 490
+      },
+      "matches": 5,
+      "direct_return_arms": 9,
+      "all_direct_return_matches": 4,
+      "matches_by_function": {
+        "join": 3,
+        "replace": 0,
+        "pass": 0,
+        "project_event": 1,
+        "turn": 1,
+        "combine": 0,
+        "copy": 0,
+        "nested": 0,
+        "project": 0,
+        "flip": 0
+      }
+    },
+    {
+      "capability": "checked scalar library",
+      "path": "surface/tests/libraries/program.vive",
+      "source_tokens": {
+        "cl100k_base": 259,
+        "o200k_base": 259
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "probe": 0,
+        "shared": 0,
+        "difference": 0,
+        "mutate": 0,
+        "direct": 0,
+        "propagate": 0,
+        "reused": 0,
+        "ordered": 0,
+        "unchanged": 0,
+        "looped": 0
+      }
+    },
+    {
+      "capability": "library writeback control",
+      "path": "surface/tests/libraries/writeback/program.vive",
+      "source_tokens": {
+        "cl100k_base": 235,
+        "o200k_base": 238
+      },
+      "matches": 3,
+      "direct_return_arms": 6,
+      "all_direct_return_matches": 3,
+      "matches_by_function": {
+        "rewrite": 0,
+        "pair": 0,
+        "helper": 0,
+        "exits": 1,
+        "repeated": 1,
+        "nested": 1
+      }
+    },
+    {
+      "capability": "singleton output",
+      "path": "surface/tests/libraries/singletons/program.vive",
+      "source_tokens": {
+        "cl100k_base": 138,
+        "o200k_base": 138
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "empty": 0,
+        "final": 0,
+        "only_ok": 0,
+        "none": 0,
+        "finish": 0,
+        "success_only": 0,
+        "repeat": 0
+      }
+    },
+    {
+      "capability": "opaque owner",
+      "path": "surface/tests/resources/owned/program.vive",
+      "source_tokens": {
+        "cl100k_base": 328,
+        "o200k_base": 328
+      },
+      "matches": 5,
+      "direct_return_arms": 5,
+      "all_direct_return_matches": 2,
+      "matches_by_function": {
+        "open_owner": 0,
+        "read_owner": 0,
+        "close_owner": 0,
+        "run": 5
+      }
+    },
+    {
+      "capability": "retained owner helper",
+      "path": "surface/tests/resources/helpers/program.vive",
+      "source_tokens": {
+        "cl100k_base": 415,
+        "o200k_base": 415
+      },
+      "matches": 5,
+      "direct_return_arms": 7,
+      "all_direct_return_matches": 3,
+      "matches_by_function": {
+        "open_resource": 0,
+        "read_resource": 0,
+        "finish_resource": 0,
+        "checked_work": 1,
+        "join": 3,
+        "inspect": 0,
+        "relay": 0,
+        "run": 1
+      }
+    },
+    {
+      "capability": "owner loops",
+      "path": "surface/tests/resources/loops/program.vive",
+      "source_tokens": {
+        "cl100k_base": 553,
+        "o200k_base": 554
+      },
+      "matches": 5,
+      "direct_return_arms": 6,
+      "all_direct_return_matches": 2,
+      "matches_by_function": {
+        "open_reader": 0,
+        "read_reader": 0,
+        "close_reader": 0,
+        "ready": 0,
+        "closed": 0,
+        "scan": 0,
+        "join": 3,
+        "run": 1,
+        "early": 1
+      }
+    },
+    {
+      "capability": "commit ticket",
+      "path": "surface/tests/resources/commit-ticket/program.vive",
+      "source_tokens": {
+        "cl100k_base": 485,
+        "o200k_base": 485
+      },
+      "matches": 6,
+      "direct_return_arms": 6,
+      "all_direct_return_matches": 2,
+      "matches_by_function": {
+        "begin_transaction": 0,
+        "submit": 0,
+        "poll_ticket": 0,
+        "abort_transaction": 0,
+        "release_ticket": 0,
+        "observe": 1,
+        "combine": 3,
+        "run": 2
+      }
+    },
+    {
+      "capability": "two owners",
+      "path": "surface/tests/resources/nested/program.vive",
+      "source_tokens": {
+        "cl100k_base": 629,
+        "o200k_base": 619
+      },
+      "matches": 10,
+      "direct_return_arms": 11,
+      "all_direct_return_matches": 5,
+      "matches_by_function": {
+        "open_outer": 0,
+        "open_inner": 0,
+        "read": 0,
+        "finish": 0,
+        "combine": 7,
+        "inspect": 0,
+        "run": 3
+      }
+    },
+    {
+      "capability": "nested owner transition",
+      "path": "surface/tests/resources/nested/transitions/program.vive",
+      "source_tokens": {
+        "cl100k_base": 685,
+        "o200k_base": 673
+      },
+      "matches": 11,
+      "direct_return_arms": 11,
+      "all_direct_return_matches": 5,
+      "matches_by_function": {
+        "promote": 0,
+        "settle": 0,
+        "open_outer": 0,
+        "open_inner": 0,
+        "read": 0,
+        "finish": 0,
+        "combine": 7,
+        "inspect": 0,
+        "run": 4
+      }
+    },
+    {
+      "capability": "retained refusal",
+      "path": "surface/tests/transitions/retained/program.vive",
+      "source_tokens": {
+        "cl100k_base": 566,
+        "o200k_base": 570
+      },
+      "matches": 7,
+      "direct_return_arms": 7,
+      "all_direct_return_matches": 3,
+      "matches_by_function": {
+        "begin_txn": 0,
+        "open_cursor": 0,
+        "abort_txn": 0,
+        "close_cursor": 0,
+        "finish_live": 0,
+        "finish_held": 0,
+        "check_after": 0,
+        "combine": 3,
+        "run": 4
+      }
+    },
+    {
+      "capability": "owner outcome",
+      "path": "surface/tests/transitions/outcomes/program.vive",
+      "source_tokens": {
+        "cl100k_base": 435,
+        "o200k_base": 434
+      },
+      "matches": 5,
+      "direct_return_arms": 5,
+      "all_direct_return_matches": 2,
+      "matches_by_function": {
+        "open_live": 0,
+        "close_cursor": 0,
+        "finish_live": 0,
+        "finish_held": 0,
+        "check_after": 0,
+        "combine": 3,
+        "run": 2
+      }
+    },
+    {
+      "capability": "scalar module client",
+      "path": "surface/tests/modules/fixtures/entry.vive",
+      "source_tokens": {
+        "cl100k_base": 218,
+        "o200k_base": 209
+      },
+      "matches": 0,
+      "direct_return_arms": 0,
+      "all_direct_return_matches": 0,
+      "matches_by_function": {
+        "run": 0,
+        "alias": 0,
+        "diamond": 0,
+        "twins": 0,
+        "converted": 0,
+        "narrowed": 0,
+        "other_run": 0
+      }
+    },
+    {
+      "capability": "outcome module client",
+      "path": "surface/tests/modules/outcomes/entry.vive",
+      "source_tokens": {
+        "cl100k_base": 415,
+        "o200k_base": 415
+      },
+      "matches": 3,
+      "direct_return_arms": 12,
+      "all_direct_return_matches": 3,
+      "matches_by_function": {
+        "Value": 0,
+        "accept": 0,
+        "direct": 0,
+        "diamond": 0,
+        "copied": 0,
+        "typed": 0,
+        "transform": 1,
+        "other": 0,
+        "audit": 0,
+        "inferred": 0,
+        "to_result": 1,
+        "qualified": 0,
+        "Fault": 1,
+        "extract": 0
+      }
+    },
+    {
+      "capability": "encapsulated resource module",
+      "path": "surface/tests/modules/resources/worker.vive",
+      "source_tokens": {
+        "cl100k_base": 637,
+        "o200k_base": 627
+      },
+      "matches": 10,
+      "direct_return_arms": 11,
+      "all_direct_return_matches": 5,
+      "matches_by_function": {
+        "open_outer": 0,
+        "open_inner": 0,
+        "read": 0,
+        "finish": 0,
+        "combine": 7,
+        "inspect": 0,
+        "run": 3
+      }
+    },
+    {
+      "capability": "assignment inference",
+      "path": "surface/tests/inference/contexts/isolated/assign.vive",
+      "source_tokens": {
+        "cl100k_base": 66,
+        "o200k_base": 66
+      },
+      "matches": 1,
+      "direct_return_arms": 2,
+      "all_direct_return_matches": 1,
+      "matches_by_function": {
+        "Value": 1,
+        "run": 0
+      }
+    }
+  ],
+  "totals": {
+    "matches": 115,
+    "direct_return_arms": 159,
+    "all_direct_return_matches": 65
+  },
+  "limits": [
+    "Visible, nonrandom development fixtures; no application-frequency inference.",
+    "Parser structure only; no fresh type/Core/native checking.",
+    "Per-file source excludes dependencies/providers; no efficiency ratio.",
+    "No proposed grammar, behavior, compile-time, whole-agent or binary-size result."
+  ]
+}

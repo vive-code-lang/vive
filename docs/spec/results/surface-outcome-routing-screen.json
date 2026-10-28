@@ -1,0 +1,200 @@
+{
+  "status": "unimplemented-source-screen",
+  "counting_source": "92eb9f316adf7dd64f03563ac5ea1717749bd033",
+  "inputs": [
+    "docs/spec/results/surface-nested-helper-counts.json",
+    "docs/spec/results/surface-static-forwarding-counts.json",
+    "surface/authoring/outcome-routing/PROTOCOL.md",
+    "surface/authoring/outcome-routing/count.py",
+    "surface/authoring/outcome-routing/expression-card.txt",
+    "surface/authoring/outcome-routing/nested-expression.txt",
+    "surface/authoring/outcome-routing/nested-policy.txt",
+    "surface/authoring/outcome-routing/policy-card.txt",
+    "surface/authoring/outcome-routing/three-causes-expression.txt",
+    "surface/authoring/outcome-routing/three-causes-policy.txt",
+    "surface/authoring/resources/nested/core-helper.vive",
+    "surface/authoring/resources/nested/inferred.vive",
+    "surface/tests/resources/nested/library.vive",
+    "surface/tests/structured/three-causes/program.vive"
+  ],
+  "tracked_inputs_clean": true,
+  "tokenizer": "tiktoken 0.12.0",
+  "sources": {
+    "nested": {
+      "existing": "module nested;\ndomain Flow = 0..4;\ndomain Value = 0..63;\ndomain Small = 0..3;\ndomain Op = 0..63;\ndomain Close = 0..63;\ndomain Open = 0..63;\ndomain Done = 0..0;\nresource Lease using finish;\nopen_outer() -> Result[Lease,Open];\nopen_inner() -> Result[Lease,Open];\nread(edit owner:Lease) -> Result[Value,Op];\nfinish(take owner:Lease) -> Result[Done,Close];\nsum Report {\n    Clean(Value), Work(Op), OuterFailed(Close), InnerFailed(Close),\n    WorkOuter(Op,Close), WorkInner(Op,Close), Closers(Close,Close), All(Op,Close,Close),\n    OpenOuter(Open), OpenInner(Open), OpenAndCleanup(Open,Close)\n}\n\ncombine(work,outer,inner) -> Report {\n    match work {\n        Ok(value) => { match outer {\n            Ok(_) => { match inner { Ok(_) => { return Clean(value); } Err(b) => { return InnerFailed(b); } } }\n            Err(a) => { match inner { Ok(_) => { return OuterFailed(a); } Err(b) => { return Closers(a,b); } } }\n        } }\n        Err(error) => { match outer {\n            Ok(_) => { match inner { Ok(_) => { return Work(error); } Err(b) => { return WorkInner(error,b); } } }\n            Err(a) => { match inner { Ok(_) => { return WorkOuter(error,a); } Err(b) => { return All(error,a,b); } } }\n        } }\n    }\n}\npub run(flow:Flow, value:Value) -> Report {\n    match open_outer() {\n        Err(e) => { return OpenOuter(e); }\n        Ok(a) => { match open_inner() {\n            Err(e) => { match finish(a) {\n                Ok(_) => { return OpenInner(e); }\n                Err(c) => { return OpenAndCleanup(e,c); }\n            } }\n            Ok(b) => {\n                if flow != 0 && flow != 2 { checked := Small(value); }\n                work := read(a);\n                inner := finish(b);\n                if flow == 2 { checked := Small(value); }\n                outer := finish(a);\n                return combine(work,outer,inner);\n            }\n        } }\n    }\n}\n",
+      "expression": "module nested;\ndomain Flow = 0..4;\ndomain Value = 0..63;\ndomain Small = 0..3;\ndomain Op = 0..63;\ndomain Close = 0..63;\ndomain Open = 0..63;\ndomain Done = 0..0;\nresource Lease using finish;\nopen_outer() -> Result[Lease,Open];\nopen_inner() -> Result[Lease,Open];\nread(edit owner:Lease) -> Result[Value,Op];\nfinish(take owner:Lease) -> Result[Done,Close];\nsum Report {\n    Clean(Value), Work(Op), OuterFailed(Close), InnerFailed(Close),\n    WorkOuter(Op,Close), WorkInner(Op,Close), Closers(Close,Close), All(Op,Close,Close),\n    OpenOuter(Open), OpenInner(Open), OpenAndCleanup(Open,Close)\n}\n\ncombine(work,outer,inner) -> Report {\n    return match work {\n        Ok(value) => match outer {\n            Ok(_) => match inner { Ok(_) => Clean(value), Err(b) => InnerFailed(b) },\n            Err(a) => match inner { Ok(_) => OuterFailed(a), Err(b) => Closers(a,b) }\n        },\n        Err(error) => match outer {\n            Ok(_) => match inner { Ok(_) => Work(error), Err(b) => WorkInner(error,b) },\n            Err(a) => match inner { Ok(_) => WorkOuter(error,a), Err(b) => All(error,a,b) }\n        }\n    };\n}\npub run(flow:Flow, value:Value) -> Report {\n    match open_outer() {\n        Err(e) => { return OpenOuter(e); }\n        Ok(a) => { match open_inner() {\n            Err(e) => { match finish(a) {\n                Ok(_) => { return OpenInner(e); }\n                Err(c) => { return OpenAndCleanup(e,c); }\n            } }\n            Ok(b) => {\n                if flow != 0 && flow != 2 { checked := Small(value); }\n                work := read(a);\n                inner := finish(b);\n                if flow == 2 { checked := Small(value); }\n                outer := finish(a);\n                return combine(work,outer,inner);\n            }\n        } }\n    }\n}\n",
+      "policy": "module nested;\ndomain Flow = 0..4;\ndomain Value = 0..63;\ndomain Small = 0..3;\ndomain Op = 0..63;\ndomain Close = 0..63;\ndomain Open = 0..63;\ndomain Done = 0..0;\nresource Lease using finish;\nopen_outer() -> Result[Lease,Open];\nopen_inner() -> Result[Lease,Open];\nread(edit owner:Lease) -> Result[Value,Op];\nfinish(take owner:Lease) -> Result[Done,Close];\nsum Report {\n    Clean(Value), Work(Op), OuterFailed(Close), InnerFailed(Close),\n    WorkOuter(Op,Close), WorkInner(Op,Close), Closers(Close,Close), All(Op,Close,Close),\n    OpenOuter(Open), OpenInner(Open), OpenAndCleanup(Open,Close)\n}\n\npolicy combine(work,outer,inner) -> Report {\n    Clean(work.ok), Work(work.err), OuterFailed(outer.err), InnerFailed(inner.err),\n    WorkOuter(work.err,outer.err), WorkInner(work.err,inner.err),\n    Closers(outer.err,inner.err), All(work.err,outer.err,inner.err)\n}\npub run(flow:Flow, value:Value) -> Report {\n    match open_outer() {\n        Err(e) => { return OpenOuter(e); }\n        Ok(a) => { match open_inner() {\n            Err(e) => { match finish(a) {\n                Ok(_) => { return OpenInner(e); }\n                Err(c) => { return OpenAndCleanup(e,c); }\n            } }\n            Ok(b) => {\n                if flow != 0 && flow != 2 { checked := Small(value); }\n                work := read(a);\n                inner := finish(b);\n                if flow == 2 { checked := Small(value); }\n                outer := finish(a);\n                return combine(work,outer,inner);\n            }\n        } }\n    }\n}\n"
+    },
+    "three-causes": {
+      "existing": "module three_causes;\ndomain Mode = 0..7;\ndomain Value = 0..7;\ndomain Op = 0..3;\ndomain First = 0..3;\ndomain Second = 0..3;\ndomain Done = 0..0;\nsum Report {\n    Clean(Value), Work(Op), FirstFailed(First), SecondFailed(Second),\n    WorkFirst(Op,First), WorkSecond(Op,Second), Closers(First,Second),\n    All(Op,First,Second)\n}\n\ncombine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {\n    match work {\n        Ok(value) => { match first {\n            Ok(_) => { match second { Ok(_) => { return Clean(value); } Err(b) => { return SecondFailed(b); } } }\n            Err(a) => { match second { Ok(_) => { return FirstFailed(a); } Err(b) => { return Closers(a,b); } } }\n        } }\n        Err(error) => { match first {\n            Ok(_) => { match second { Ok(_) => { return Work(error); } Err(b) => { return WorkSecond(error,b); } } }\n            Err(a) => { match second { Ok(_) => { return WorkFirst(error,a); } Err(b) => { return All(error,a,b); } } }\n        } }\n    }\n}\nforward(report) -> Report { return report; }\nreplace(report) -> Report { report = Clean(1); return report; }\n\npub run(mode:Mode, error:Op, first:First, second:Second) -> Report {\n    work:Result[Value,Op] := Ok(7);\n    a:Result[Done,First] := Ok(0);\n    b:Result[Done,Second] := Ok(0);\n    if mode >= 4 { work = Err(error); }\n    if mode == 2 || mode == 3 || mode == 6 || mode == 7 { a = Err(first); }\n    if mode == 1 || mode == 3 || mode == 5 || mode == 7 { b = Err(second); }\n    return combine(work,a,b);\n}\npub copied(error:Op, first:First, second:Second) -> Report {\n    original:Report := All(error,first,second);\n    changed := replace(original);\n    return forward(original);\n}\npub reset(error:Op, first:First, second:Second, flag:Bool) -> Report {\n    report:Report := All(error,first,second);\n    if flag { report = Clean(7); }\n    return report;\n}\npub narrowed(value:Value) -> Report { return All(0,1,Second(value)); }\npub projected(error:Op, first:First, second:Second) -> Second {\n    report:Report := All(error,first,second);\n    match report {\n        Clean(_) => { return 0; } Work(_) => { return 0; }\n        FirstFailed(_) => { return 0; } SecondFailed(b) => { return b; }\n        WorkFirst(_,_) => { return 0; } WorkSecond(_,b) => { return b; }\n        Closers(_,b) => { return b; } All(_,_,b) => { return b; }\n    }\n}\n",
+      "expression": "module three_causes;\ndomain Mode = 0..7;\ndomain Value = 0..7;\ndomain Op = 0..3;\ndomain First = 0..3;\ndomain Second = 0..3;\ndomain Done = 0..0;\nsum Report {\n    Clean(Value), Work(Op), FirstFailed(First), SecondFailed(Second),\n    WorkFirst(Op,First), WorkSecond(Op,Second), Closers(First,Second),\n    All(Op,First,Second)\n}\n\ncombine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {\n    return match work {\n        Ok(value) => match first {\n            Ok(_) => match second { Ok(_) => Clean(value), Err(b) => SecondFailed(b) },\n            Err(a) => match second { Ok(_) => FirstFailed(a), Err(b) => Closers(a,b) }\n        },\n        Err(error) => match first {\n            Ok(_) => match second { Ok(_) => Work(error), Err(b) => WorkSecond(error,b) },\n            Err(a) => match second { Ok(_) => WorkFirst(error,a), Err(b) => All(error,a,b) }\n        }\n    };\n}\nforward(report) -> Report { return report; }\nreplace(report) -> Report { report = Clean(1); return report; }\n\npub run(mode:Mode, error:Op, first:First, second:Second) -> Report {\n    work:Result[Value,Op] := Ok(7);\n    a:Result[Done,First] := Ok(0);\n    b:Result[Done,Second] := Ok(0);\n    if mode >= 4 { work = Err(error); }\n    if mode == 2 || mode == 3 || mode == 6 || mode == 7 { a = Err(first); }\n    if mode == 1 || mode == 3 || mode == 5 || mode == 7 { b = Err(second); }\n    return combine(work,a,b);\n}\npub copied(error:Op, first:First, second:Second) -> Report {\n    original:Report := All(error,first,second);\n    changed := replace(original);\n    return forward(original);\n}\npub reset(error:Op, first:First, second:Second, flag:Bool) -> Report {\n    report:Report := All(error,first,second);\n    if flag { report = Clean(7); }\n    return report;\n}\npub narrowed(value:Value) -> Report { return All(0,1,Second(value)); }\npub projected(error:Op, first:First, second:Second) -> Second {\n    report:Report := All(error,first,second);\n    match report {\n        Clean(_) => { return 0; } Work(_) => { return 0; }\n        FirstFailed(_) => { return 0; } SecondFailed(b) => { return b; }\n        WorkFirst(_,_) => { return 0; } WorkSecond(_,b) => { return b; }\n        Closers(_,b) => { return b; } All(_,_,b) => { return b; }\n    }\n}\n",
+      "policy": "module three_causes;\ndomain Mode = 0..7;\ndomain Value = 0..7;\ndomain Op = 0..3;\ndomain First = 0..3;\ndomain Second = 0..3;\ndomain Done = 0..0;\nsum Report {\n    Clean(Value), Work(Op), FirstFailed(First), SecondFailed(Second),\n    WorkFirst(Op,First), WorkSecond(Op,Second), Closers(First,Second),\n    All(Op,First,Second)\n}\n\npolicy combine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {\n    Clean(work.ok), Work(work.err), FirstFailed(first.err), SecondFailed(second.err),\n    WorkFirst(work.err,first.err), WorkSecond(work.err,second.err),\n    Closers(first.err,second.err), All(work.err,first.err,second.err)\n}\nforward(report) -> Report { return report; }\nreplace(report) -> Report { report = Clean(1); return report; }\n\npub run(mode:Mode, error:Op, first:First, second:Second) -> Report {\n    work:Result[Value,Op] := Ok(7);\n    a:Result[Done,First] := Ok(0);\n    b:Result[Done,Second] := Ok(0);\n    if mode >= 4 { work = Err(error); }\n    if mode == 2 || mode == 3 || mode == 6 || mode == 7 { a = Err(first); }\n    if mode == 1 || mode == 3 || mode == 5 || mode == 7 { b = Err(second); }\n    return combine(work,a,b);\n}\npub copied(error:Op, first:First, second:Second) -> Report {\n    original:Report := All(error,first,second);\n    changed := replace(original);\n    return forward(original);\n}\npub reset(error:Op, first:First, second:Second, flag:Bool) -> Report {\n    report:Report := All(error,first,second);\n    if flag { report = Clean(7); }\n    return report;\n}\npub narrowed(value:Value) -> Report { return All(0,1,Second(value)); }\npub projected(error:Op, first:First, second:Second) -> Second {\n    report:Report := All(error,first,second);\n    match report {\n        Clean(_) => { return 0; } Work(_) => { return 0; }\n        FirstFailed(_) => { return 0; } SecondFailed(b) => { return b; }\n        WorkFirst(_,_) => { return 0; } WorkSecond(_,b) => { return b; }\n        Closers(_,b) => { return b; } All(_,_,b) => { return b; }\n    }\n}\n"
+    }
+  },
+  "counts": {
+    "cl100k_base": {
+      "workloads": {
+        "nested": {
+          "complete_source_tokens": {
+            "existing": 506,
+            "expression": 471,
+            "policy": 406
+          },
+          "ratios_to_existing_surface": {
+            "existing": 1.0,
+            "expression": 0.9308300395256917,
+            "policy": 0.8023715415019763
+          },
+          "incremental_teaching_tokens": {
+            "expression": 116,
+            "policy": 146
+          },
+          "core_control_tokens": 638,
+          "provider_tokens": 319,
+          "client_core_ratios": {
+            "existing": 0.7931034482758621,
+            "expression": 0.7382445141065831,
+            "policy": 0.6363636363636364
+          },
+          "provider_inclusive_core_ratios": {
+            "existing": 0.8620689655172413,
+            "expression": 0.8254963427377221,
+            "policy": 0.7575757575757576
+          },
+          "maximum_client_tokens_for_provider_inclusive_2x": 159.5
+        },
+        "three-causes": {
+          "complete_source_tokens": {
+            "existing": 690,
+            "expression": 655,
+            "policy": 588
+          },
+          "ratios_to_existing_surface": {
+            "existing": 1.0,
+            "expression": 0.9492753623188406,
+            "policy": 0.8521739130434782
+          },
+          "incremental_teaching_tokens": {
+            "expression": 116,
+            "policy": 146
+          }
+        }
+      },
+      "conditional_forwarding_bounds": [
+        {
+          "clients": 1,
+          "wrappers": 16,
+          "actual_shared_policy": 115,
+          "strongest_core": 104,
+          "hypothetical_free_policy_ratio": 0.15384615384615385
+        },
+        {
+          "clients": 2,
+          "wrappers": 32,
+          "actual_shared_policy": 115,
+          "strongest_core": 208,
+          "hypothetical_free_policy_ratio": 0.15384615384615385
+        },
+        {
+          "clients": 8,
+          "wrappers": 128,
+          "actual_shared_policy": 115,
+          "strongest_core": 522,
+          "hypothetical_free_policy_ratio": 0.24521072796934865
+        }
+      ]
+    },
+    "o200k_base": {
+      "workloads": {
+        "nested": {
+          "complete_source_tokens": {
+            "existing": 497,
+            "expression": 462,
+            "policy": 397
+          },
+          "ratios_to_existing_surface": {
+            "existing": 1.0,
+            "expression": 0.9295774647887324,
+            "policy": 0.7987927565392354
+          },
+          "incremental_teaching_tokens": {
+            "expression": 119,
+            "policy": 146
+          },
+          "core_control_tokens": 638,
+          "provider_tokens": 315,
+          "client_core_ratios": {
+            "existing": 0.7789968652037618,
+            "expression": 0.7241379310344828,
+            "policy": 0.622257053291536
+          },
+          "provider_inclusive_core_ratios": {
+            "existing": 0.8520461699895068,
+            "expression": 0.8153200419727177,
+            "policy": 0.7471143756558237
+          },
+          "maximum_client_tokens_for_provider_inclusive_2x": 161.5
+        },
+        "three-causes": {
+          "complete_source_tokens": {
+            "existing": 687,
+            "expression": 652,
+            "policy": 585
+          },
+          "ratios_to_existing_surface": {
+            "existing": 1.0,
+            "expression": 0.9490538573508006,
+            "policy": 0.851528384279476
+          },
+          "incremental_teaching_tokens": {
+            "expression": 119,
+            "policy": 146
+          }
+        }
+      },
+      "conditional_forwarding_bounds": [
+        {
+          "clients": 1,
+          "wrappers": 16,
+          "actual_shared_policy": 115,
+          "strongest_core": 104,
+          "hypothetical_free_policy_ratio": 0.15384615384615385
+        },
+        {
+          "clients": 2,
+          "wrappers": 32,
+          "actual_shared_policy": 115,
+          "strongest_core": 208,
+          "hypothetical_free_policy_ratio": 0.15384615384615385
+        },
+        {
+          "clients": 8,
+          "wrappers": 128,
+          "actual_shared_policy": 115,
+          "strongest_core": 522,
+          "hypothetical_free_policy_ratio": 0.24521072796934865
+        }
+      ]
+    }
+  },
+  "control_source_identity": {
+    "nested_surface": "5486dd65",
+    "nested_core": "4f458f95",
+    "provider": "4f458f95",
+    "three_causes_control": "e7eda420"
+  },
+  "control_evidence": [
+    "docs/spec/results/surface-nested-helper-counts.json",
+    "docs/spec/results/surface-static-forwarding-counts.json"
+  ],
+  "limits": [
+    "No candidate has parsed, type checked or executed; same surrounding source is not equivalence.",
+    "Three-cause rows compare Surface only; no handwritten Core denominator is provided for that complete file.",
+    "Nested input is the qualified minimized/inferred control; the same Core provider is counted once.",
+    "Teaching cards are incremental new-mechanism instructions, not complete capability-matched language lessons.",
+    "Both candidates preserve the full existing sum declarations in their counted text.",
+    "Free-policy bounds are conditional arithmetic, not an achievable candidate or product result.",
+    "Visible development fixtures; no whole-agent, native-size, performance or general-equivalence result."
+  ],
+  "minimum_gate_established": false
+}
