@@ -33,8 +33,9 @@ private def procedure (name origin : String) (args locals : List Slot)
 private def call (callee : String) (args : List String) (failure : String) : List String :=
   ["call", callee] ++ args ++ ["else", failure]
 
-private def library : Result Program :=
-  parseProgram [("std/structural_keys.vive", include_str "../../std/structural_keys.vive")]
+/-- Capturing the source keeps parsing inside the first request for key procedures. -/
+private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
+  parseProgram [("std/structural_keys.vive", source)]
 
 private def template (library : Program) (which : String) : Result Proc :=
   (library.procs.find? (·.name == which)).elim
@@ -192,11 +193,10 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
       (blocks ++ [("done", [["return", "ok"]])])
   | _ => throw s!"not a structural key type: {ty.spelling}"
 
-/-- Generate the concrete key closure in its supplied dependency order. -/
-def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
+private def generateFrom (library : Thunk (Result Program)) (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
   if requests.isEmpty then return []
-  let library ← library
+  let library ← library.get
   let pipeline := template library "structural_hash_pipeline"
   let derived ← requests.mapM fun (kind,t) => do
     match kind with
@@ -216,5 +216,10 @@ def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind
     let bound ← bindCalls p fun callee operands => pure (helperName callee :: operands)
     return {bound with name := helperName p.name, isPrivate := false}
   return derived ++ linked
+
+/-- Generate the concrete key closure in its supplied dependency order. -/
+def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
+    (helperName : String → String) : Result (List Proc) :=
+  generateFrom (library (include_str "../../std/structural_keys.vive")) records requests name helperName
 
 end Vive.Values.Keys
