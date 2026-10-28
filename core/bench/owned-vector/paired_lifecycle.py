@@ -127,7 +127,7 @@ def strategy_ratios(out, baseline, candidate):
                                 round(median(t[b] for t in groups)), *(f"{v:.5f}" for v in quartiles)))
 
 
-def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_ms, seed):
+def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_ms, seed, *, per_arm_time=False):
     """Compare two prebuilt Vive variants and one stock Rust arm in all six orders."""
     (base_name, base_dir), (variant_name, variant_dir) = baseline, candidate
     sources = {base_name: (base_dir, "vive"), variant_name: (variant_dir, "vive"),
@@ -138,7 +138,7 @@ def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_
         shutil.copy2(directory / f"{kind}-{language}-{layout}", out / f"{kind}-{arm}-{layout}")
     measure(out, cpu, list(product(kinds, SIZES, modes, LAYOUTS)),
             lambda kind, n, mode: model(n, mode)[0], target_ms,
-            modes=dict.fromkeys(sources, 0), seed=seed, name="strategies")
+            modes=dict.fromkeys(sources, 0), seed=seed, name="strategies", per_arm_time=per_arm_time)
     strategy_ratios(out, base_name, variant_name)
 
 

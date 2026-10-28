@@ -1,4 +1,4 @@
-import Vive.Values.CopyBytes
+import Vive.Values.CopyBytes.Fields
 
 namespace Vive.ByteOrder
 open Values Values.Reference
