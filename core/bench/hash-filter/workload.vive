@@ -81,8 +81,8 @@ next:
   lt taken limit else close
   call set_filter_next<owner> scan probe else close
   ref.local root probe
-  call set_filter_item<owner> root item else broken
-  call choose item predicate visited choice else broken
+  call set_filter_item<owner> root item else bad_item
+  call choose item predicate visited choice else bad_predicate
   drop item
   drop root
   eq choice 1 -> take keep
@@ -91,8 +91,8 @@ keep:
   call set_filter_keep<owner> probe scan -> next next
 take:
   drop choice
-  call set_filter_take<owner> probe scan key else broken
-  owner.load tag key 0 else broken
+  call set_filter_take<owner> probe scan key else bad_take
+  owner.load tag key 0 else bad_key
   set bit 1
   shl bit bit tag
   or removed removed bit
@@ -105,7 +105,13 @@ done:
   return ok
 failed:
   return err
-broken:
+bad_item:
+  fault
+bad_predicate:
+  fault
+bad_take:
+  fault
+bad_key:
   fault
 end
 
@@ -131,18 +137,18 @@ refill_loop:
   add i i 1
   jump refill_loop
 drain:
-  call set_into_iter<owner> set iter else broken
+  call set_into_iter<owner> set iter else bad_set
   set remains 0
 drain_loop:
   call set_into_next<owner> iter key else close
-  owner.load tag key 0 else broken
+  owner.load tag key 0 else bad_key
   set bit 1
   shl bit bit tag
   or remains remains bit
   drop key
   jump drain_loop
 close:
-  call set_into_release_empty<owner> iter else broken
+  call set_into_release_empty<owner> iter else bad_iter
   eq report 0 -> removal other
 other:
   eq report 1 -> visits rest
@@ -161,6 +167,10 @@ discard:
   call set_drop<owner> set -> failed failed
 failed:
   return err
-broken:
+bad_set:
+  fault
+bad_key:
+  fault
+bad_iter:
   fault
 end
