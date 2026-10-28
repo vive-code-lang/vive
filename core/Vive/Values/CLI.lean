@@ -23,7 +23,7 @@ def trustedModulePaths : List String → IO (List String)
     still run separately for each requested entry. -/
 def exporter (sources : SourceTexts) (flags : List String) : IO (String → String → Result String) := do
   let modules ← trustedModulePaths flags
-  let emit ← IO.ofExcept <| parseProgram sources >>= fun p => prepareSourceExports p modules
+  let emit ← IO.ofExcept <| parseForCheck sources >>= fun p => prepareSourceExports p modules
   return fun proc symbol => (emit proc symbol .external).map (·.code)
 
 end Vive.Values.CLI

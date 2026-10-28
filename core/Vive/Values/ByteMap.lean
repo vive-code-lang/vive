@@ -28,12 +28,20 @@ private def storeElement (layout : ByteLayout) (view : String) : List String :=
     [s!"shr byte sample {layout.shiftAt i}", "and byte byte 255",
      s!"bytes.store {view} written byte else refused", "add written written 1"]
 
-def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+private def MapSpec.procedure (spec : MapSpec) (name origin location : String)
+    (isPrivate emitBody : Bool) : Proc := Id.run do
   let slot := fun (name : String) (ty : Ty) (live : Bool) =>
     ({ name, ty, live, location := some location } : Slot)
   let (src, dst, views) := if spec.inPlace then
     ("plane", "plane", [slot "plane" .mutbytes true])
   else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
+  let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
+  let names := inputs.map (·.name)
+  let declaration : Proc := {
+    name, origin, location, isPrivate, params := [], labels := [], body := #[], locals := [],
+    args := inputs ++ [slot "out" .word false], yes := names ++ ["out"], no := names,
+    byteMap := some spec }
+  unless emitBody do return declaration
   let capacity := if spec.inPlace then [] else [
     s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
     "le count capacity else refused"]
@@ -72,15 +80,16 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
     if !label.isEmpty then labels := (label, body.size) :: labels
     for line in lines do
       body := body.push { location, words := line.splitOn " " }
-  let inputs := views ++ spec.capture.toList.map (fun c => slot "context" c.ty true)
-  let names := inputs.map (·.name)
   let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
     (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
-  return {
-    name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
-    args := inputs ++ [slot "out" .word false],
-    locals := locals.map (fun n => slot n .word false), yes := names ++ ["out"], no := names,
-    byteMap := some spec }
+  return { declaration with labels := labels.reverse, body, locals := locals.map (fun n => slot n .word false) }
+
+/-- Source signature whose canonical loop will be constructed by the checker. -/
+def MapSpec.declaration (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc :=
+  spec.procedure name origin location isPrivate false
+
+def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc :=
+  spec.procedure name origin location isPrivate true
 
 end Vive.Values
