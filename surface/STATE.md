@@ -25,8 +25,11 @@ recovery point, not an instruction to stop autonomous development.
 Published checkpoint `87e63615` contains the qualified collection path and D43.
 Named callable emission is now the active development slice. Frozen contract
 `02b0ca13` defines the opt-in name, private shared helper namespace and independent
-8-case helper/234-case application corpora. Source admission and initial Core
-imports pass; full execution remains pending. See `tests/named-exports/README.md`
+8-case helper/234-case application corpora. Implementation `8dc7a6b0` and full execution at `9204fcdb` pass with Core tools
+`fff80469`: each compiler has 976 Reference / 2,928 native observations, four
+refusals and four admitted wrong-result controls. Default/API comparison at
+`d3291898` also passes. Publication and independent peer replay are next;
+D45/C44 is reserved after Core publishes its owned D44/C43 pair. See `tests/named-exports/README.md`
 and the latest `active_work` checkpoint. The earlier collection details below
 retain exact evidence pins; they are not a reason to stop.
 

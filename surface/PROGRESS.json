@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "direct-collection-instances-development",
+  "phase": "named-callable-composition-qualification",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -292,123 +292,21 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
+    "status": "named-export-publication-and-paired-handoff",
+    "summary": "Named emission passes frozen full-flow and default compatibility controls. Publish candidate for independent peer replay; prepare D45/C44 after Core-owned D44/C43 lands.",
+    "paths": [
+      "surface/compiler",
+      "surface/tests/named-exports",
+      "docs/spec/results/surface-named-exports.json"
+    ],
+    "next": [
+      "Publish small implementation/evidence commits with verified broadcast",
+      "Integrate Core D44/C43 and update both references to D45/C44",
+      "Retain independent peer replay on exact candidate",
+      "Continue S1 asynchronous operation contracts and S3 full-task/token accounting"
+    ],
     "owner": "Shahzad/Codex",
-    "scope": [
-      "surface/compiler/cli.py",
-      "surface/compiler/frontend.py",
-      "surface/compiler/shared.py",
-      "surface/tests/named-exports"
-    ],
-    "step": "Qualify opt-in named library emission and private shared helpers",
-    "published_checkpoint": "87e636154067aa4eb9dfeb255fd6f49a633eda2c",
-    "protocol": "110a74d3 with teaching correction at b823d213",
-    "grader": "ff5833f5",
-    "runner": "009c1952",
-    "core_tools_built_from": "0114c3b43df87f92cde021890988d9d9d5cccef2",
-    "verified": [
-      "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
-      "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
-      "Original inaccurate Core teaching cohort retained separately; corrected compact Core controls qualify at361 tokens vs historical453",
-      "Exact earlier nullary493e9bd0 bounds/artifact records retained and validated without new execution",
-      "Merged peer work through b69b669d; coherent Core build2850ab0b; all twelve model candidates requalify at d7943b2e with original observations unchanged",
-      "271 unit groups; paired D37/C36 pass",
-      "Atlas251 pages/43096 local links; no reader or visual code changed",
-      "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links",
-      "Consumed snapshots: unchanged192 Reference/576 native per compiler plus explicit val4/12, four admitted mutation detections, two alias refusals; 19 empty sanitizer logs each",
-      "Worker-planning merge08a55ff9: coherent rebuild; complete consumed-word replay at c6ddbb13 matches original values and controls under both compilers",
-      "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge",
-      "D40/C39 on D39/Core source e077e698 passes paired checks; reviewed inventory285 preserved",
-      "Complete consumed-copy D40 replay at adc29464 under both compilers matches original observations and controls",
-      "Direct vector/deque boundary probes at ec535fc6: two real checked interfaces,8 Reference/32 native observations,four exact type/privacy refusals; no Surface collection mapping yet",
-      "D40 paired checks and all258 atlas pages/44274 local links pass; local specification route returns200",
-      "Final Core integration63942e63 through75888df9: complete consumed-copy matrix and all controls repeat under both compilers with identical observations",
-      "Publication site checks: 259 pages/44440 local links; D40/C39 parity passes",
-      "D40 published at c8950413 with verified mandatory board receipt; peer heap updates preserved",
-      "284 Surface unit groups pass with explicit-instance projection controls; source/lowering still unconnected",
-      "Reviewed Nuclei source and independent Opus5.5 xhigh critique retained in docs/research/async-operation-contracts.md",
-      "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
-      "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun",
-      "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending",
-      "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged",
-      "Source accounting ataf484665: Surface451 authored tokens vs strongest Core377/376; full closures2121/2123 vs2047/2048; no minimum gate passes",
-      "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection",
-      "D43 full replay at31c73092 / tools0114c3b4: per compiler104 Reference/312 native,10 refusals,6 admitted controls,10 empty sanitizer logs; final clean source identity passed. Two prior site-report source-consistency failures remain retained.",
-      "Named-export contract frozen02b0ca13; initial inline/shared imports admitted;297 prior units and5 new unit groups pass; eight default outputs/maps byte-identical to frozen compiler. Full new runtime qualification pending."
-    ],
-    "remaining": [
-      "Run frozen helper/application cases through all mixed lowering pairs and Reference/Clang/GCC/sanitizers; preserve default ABI and privacy refusals",
-      "Integrate the independent Core-team application oracle at the exact candidate",
-      "Coordinate the next available paired edition after Core pending content, then publish a focused checkpoint"
-    ],
-    "paired_files": "D43/C42 adds S-LIBRARY-002 on public D42; reviewed Core aa6021b9 and its inventory preserved",
-    "continue_after_checkpoint": true,
-    "previous_nullary_work": {
-      "owner": "Shahzad/Codex",
-      "scope": [
-        "surface/compiler/frontend.py",
-        "surface/tests/public-outcomes/nullary"
-      ],
-      "step": "Publish qualified nullary guard optimization, then continue whole-agent and binding work",
-      "published_checkpoint": "cf9a0f4d245ec988096c81d173707b4aef6ba1b2",
-      "implementation": "e21b35a8",
-      "execution_source": "f6fff5c41dcc80c1c48f0bf4797a186c736d6af3",
-      "core_tools_built_from": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
-      "freezes": [
-        "8ab8d6d9",
-        "449fa142"
-      ],
-      "baseline_source": "e90a99b951bbee6adf00c0a49b50889f91ea4ede",
-      "evidence": "docs/spec/results/surface-nullary-inputs.json",
-      "evidence_commit": "7cd1bfad",
-      "verified": [
-        "Maintained public outcomes per Clang/GCC: 182 Reference/546 native,11 source/3 standalone refusals,6 admitted controls",
-        "New unused bounds per Clang/GCC: 90 Reference/270 native,4 admitted controls",
-        "Physical first/last tags:136 Reference/544 native combined,16 delayed-guard detections; all sanitizer execution logs empty",
-        "Original-emitter physical and Clang bounds controls pass at e90a99b9",
-        "Real policy Core824/828 to639/643 bytes; C1610 to1331; GCC .text71/Clang56 unchanged",
-        "50 evidence-validator unit groups pass",
-        "268 unit groups; 247 atlas pages /42425 local links"
-      ],
-      "remaining": [
-        "Publish reconciled checkpoint with verified broadcast, then continue the visible agent-development pilot",
-        "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
-        "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
-      ],
-      "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
-      "continue_after_checkpoint": true,
-      "reconciliation": {
-        "source": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
-        "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
-        "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
-      }
-    },
-    "execution_source": "b823d213",
-    "evidence": "docs/spec/results/surface-agent-pilot-corrected.json",
-    "reconciliation": {
-      "source": "d7943b2e",
-      "core_tools": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
-      "evidence": "docs/spec/results/surface-agent-pilot-reconciled.json",
-      "scope": "Behavior replay only; no new model usage or performance measurement"
-    },
-    "repair_cohort": {
-      "source": "136227bb",
-      "core_tools": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
-      "freeze": "5eb6436a",
-      "evidence": "docs/spec/results/surface-agent-repairs.json",
-      "result": "All 12 first repairs pass; per language227 Reference/908 native, empty sanitizer logs; provider20574/19452 (Surface loses5.8%), source290/360. No 2x acceptance."
-    },
-    "binding_step": {
-      "freeze": "a1f42e43",
-      "baseline": "1115045c",
-      "status": "Core admits all three providers and checked projections expose the intended occupancy; current Surface refuses specifically for input-retention. Original control per Clang/GCC64 Reference/192 native plus direct Core witness and two controls passes. First baseline launch used wrong expected CLI exit code1; corrected to actual structured rejection2 in a separate retained run. No compiler admission change yet.",
-      "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged.",
-      "d38_baseline": "c5357e47: all three Core admissions/projections and specific Surface refusals repeat with tools8b75c70c"
-    },
-    "next_design": "surface/authoring/agent-pilot/NEXT.md",
-    "documentation_check": {
-      "html_pages": 266,
-      "local_links_checked": 46427
-    }
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1329,11 +1227,137 @@
     "current_evidence": "docs/spec/results/surface-collection-instances-current.json"
   },
   "next_composition_work": {
-    "status": "implemented-development-unqualified",
+    "status": "qualified-finite-fixtures-paired-update-pending",
     "trigger": "Core team reports duplicate surface_export in two real DefraDB Surface modules",
     "source": "ports/defradb/surface",
-    "proposed_direction": "explicit opt-in export name with existing default preserved; exact CLI contract pending independent tests",
+    "proposed_direction": "implemented opt-in --export-name; default bytes/maps and source APIs unchanged",
     "core_reproduction": "9bc0a83323bf055c3874ae9db372b8fe3811e282",
-    "frozen_contract": "02b0ca13"
+    "frozen_contract": "02b0ca13",
+    "implementation": "8dc7a6b0",
+    "execution_source": "9204fcdb7576dd395258632d6114f7d69176cf86",
+    "core_tools": "fff8046925b4346d7742c93469e77dede5f6c083",
+    "compatibility_source": "d3291898",
+    "evidence": "docs/spec/results/surface-named-exports.json",
+    "paired_update": "D45/C44 reserved after Core-owned D44/C43; not yet published",
+    "peer_replay": "pending exact public candidate"
+  },
+  "prior_development_checkpoint": {
+    "owner": "Shahzad/Codex",
+    "scope": [
+      "surface/compiler/cli.py",
+      "surface/compiler/frontend.py",
+      "surface/compiler/shared.py",
+      "surface/tests/named-exports"
+    ],
+    "step": "Qualify opt-in named library emission and private shared helpers",
+    "published_checkpoint": "87e636154067aa4eb9dfeb255fd6f49a633eda2c",
+    "protocol": "110a74d3 with teaching correction at b823d213",
+    "grader": "ff5833f5",
+    "runner": "009c1952",
+    "core_tools_built_from": "0114c3b43df87f92cde021890988d9d9d5cccef2",
+    "verified": [
+      "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
+      "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
+      "Original inaccurate Core teaching cohort retained separately; corrected compact Core controls qualify at361 tokens vs historical453",
+      "Exact earlier nullary493e9bd0 bounds/artifact records retained and validated without new execution",
+      "Merged peer work through b69b669d; coherent Core build2850ab0b; all twelve model candidates requalify at d7943b2e with original observations unchanged",
+      "271 unit groups; paired D37/C36 pass",
+      "Atlas251 pages/43096 local links; no reader or visual code changed",
+      "Before extension:272 unit groups; merged D38/C37 parity;255 atlas pages/43764 local links",
+      "Consumed snapshots: unchanged192 Reference/576 native per compiler plus explicit val4/12, four admitted mutation detections, two alias refusals; 19 empty sanitizer logs each",
+      "Worker-planning merge08a55ff9: coherent rebuild; complete consumed-word replay at c6ddbb13 matches original values and controls under both compilers",
+      "All279 Surface compiler and retained-evidence unit groups pass after the admission extension and worker merge",
+      "D40/C39 on D39/Core source e077e698 passes paired checks; reviewed inventory285 preserved",
+      "Complete consumed-copy D40 replay at adc29464 under both compilers matches original observations and controls",
+      "Direct vector/deque boundary probes at ec535fc6: two real checked interfaces,8 Reference/32 native observations,four exact type/privacy refusals; no Surface collection mapping yet",
+      "D40 paired checks and all258 atlas pages/44274 local links pass; local specification route returns200",
+      "Final Core integration63942e63 through75888df9: complete consumed-copy matrix and all controls repeat under both compilers with identical observations",
+      "Publication site checks: 259 pages/44440 local links; D40/C39 parity passes",
+      "D40 published at c8950413 with verified mandatory board receipt; peer heap updates preserved",
+      "284 Surface unit groups pass with explicit-instance projection controls; source/lowering still unconnected",
+      "Reviewed Nuclei source and independent Opus5.5 xhigh critique retained in docs/research/async-operation-contracts.md",
+      "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
+      "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun",
+      "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending",
+      "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged",
+      "Source accounting ataf484665: Surface451 authored tokens vs strongest Core377/376; full closures2121/2123 vs2047/2048; no minimum gate passes",
+      "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection",
+      "D43 full replay at31c73092 / tools0114c3b4: per compiler104 Reference/312 native,10 refusals,6 admitted controls,10 empty sanitizer logs; final clean source identity passed. Two prior site-report source-consistency failures remain retained.",
+      "Named-export contract frozen02b0ca13; initial inline/shared imports admitted;297 prior units and5 new unit groups pass; eight default outputs/maps byte-identical to frozen compiler. Full new runtime qualification pending."
+    ],
+    "remaining": [
+      "Run frozen helper/application cases through all mixed lowering pairs and Reference/Clang/GCC/sanitizers; preserve default ABI and privacy refusals",
+      "Integrate the independent Core-team application oracle at the exact candidate",
+      "Coordinate the next available paired edition after Core pending content, then publish a focused checkpoint"
+    ],
+    "paired_files": "D43/C42 adds S-LIBRARY-002 on public D42; reviewed Core aa6021b9 and its inventory preserved",
+    "continue_after_checkpoint": true,
+    "previous_nullary_work": {
+      "owner": "Shahzad/Codex",
+      "scope": [
+        "surface/compiler/frontend.py",
+        "surface/tests/public-outcomes/nullary"
+      ],
+      "step": "Publish qualified nullary guard optimization, then continue whole-agent and binding work",
+      "published_checkpoint": "cf9a0f4d245ec988096c81d173707b4aef6ba1b2",
+      "implementation": "e21b35a8",
+      "execution_source": "f6fff5c41dcc80c1c48f0bf4797a186c736d6af3",
+      "core_tools_built_from": "e0a6a02a1bd6975d5dd233d64f0fa444590d3cd9",
+      "freezes": [
+        "8ab8d6d9",
+        "449fa142"
+      ],
+      "baseline_source": "e90a99b951bbee6adf00c0a49b50889f91ea4ede",
+      "evidence": "docs/spec/results/surface-nullary-inputs.json",
+      "evidence_commit": "7cd1bfad",
+      "verified": [
+        "Maintained public outcomes per Clang/GCC: 182 Reference/546 native,11 source/3 standalone refusals,6 admitted controls",
+        "New unused bounds per Clang/GCC: 90 Reference/270 native,4 admitted controls",
+        "Physical first/last tags:136 Reference/544 native combined,16 delayed-guard detections; all sanitizer execution logs empty",
+        "Original-emitter physical and Clang bounds controls pass at e90a99b9",
+        "Real policy Core824/828 to639/643 bytes; C1610 to1331; GCC .text71/Clang56 unchanged",
+        "50 evidence-validator unit groups pass",
+        "268 unit groups; 247 atlas pages /42425 local links"
+      ],
+      "remaining": [
+        "Publish reconciled checkpoint with verified broadcast, then continue the visible agent-development pilot",
+        "Visible development agent pilot with failure-inclusive actual consumed tokens and strong Core controls",
+        "Investigate typed binding and contract repetition without hiding glue or treating a free adapter as sufficient"
+      ],
+      "paired_files": "No language/ABI change; D37/C36 input checks remain intact",
+      "continue_after_checkpoint": true,
+      "reconciliation": {
+        "source": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+        "core_tools": "493e9bd09410dbf79d7868d8b5aee9b18355fb28",
+        "scope": "Unused bounds per Clang/GCC: 90 Reference/270 native; generated policy artifact observations unchanged. Full public/physical qualification remains f6fff5c4."
+      }
+    },
+    "execution_source": "b823d213",
+    "evidence": "docs/spec/results/surface-agent-pilot-corrected.json",
+    "reconciliation": {
+      "source": "d7943b2e",
+      "core_tools": "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e",
+      "evidence": "docs/spec/results/surface-agent-pilot-reconciled.json",
+      "scope": "Behavior replay only; no new model usage or performance measurement"
+    },
+    "repair_cohort": {
+      "source": "136227bb",
+      "core_tools": "c11bc1a984e638b7997e1ad23246ab9a9cde4052",
+      "freeze": "5eb6436a",
+      "evidence": "docs/spec/results/surface-agent-repairs.json",
+      "result": "All 12 first repairs pass; per language227 Reference/908 native, empty sanitizer logs; provider20574/19452 (Surface loses5.8%), source290/360. No 2x acceptance."
+    },
+    "binding_step": {
+      "freeze": "a1f42e43",
+      "baseline": "1115045c",
+      "status": "Core admits all three providers and checked projections expose the intended occupancy; current Surface refuses specifically for input-retention. Original control per Clang/GCC64 Reference/192 native plus direct Core witness and two controls passes. First baseline launch used wrong expected CLI exit code1; corrected to actual structured rejection2 in a separate retained run. No compiler admission change yet.",
+      "limits": "Word-only first. Owner/transition retained-input restriction stays; generic/borrowed/foreign authority unchanged.",
+      "d38_baseline": "c5357e47: all three Core admissions/projections and specific Surface refusals repeat with tools8b75c70c"
+    },
+    "next_design": "surface/authoring/agent-pilot/NEXT.md",
+    "documentation_check": {
+      "html_pages": 266,
+      "local_links_checked": 46427
+    }
   }
 }

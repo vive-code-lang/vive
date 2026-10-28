@@ -12,19 +12,43 @@ helpers private and avoids collisions with the chosen public name.
 ```
 
 The [contract](PROTOCOL.md), eight helper cases and 234 literal combinations of
-the two actual application modules were frozen at `02b0ca13`. Five new unit
-groups pass, and ordinary Core admits the initial two-module inline/shared
-clients. Eight default source/map pairs are byte-identical to the frozen
-preimplementation compiler. Full Reference/native execution remains pending;
-this is not yet qualification or a token-efficiency claim.
+the two actual application modules were frozen at `02b0ca13`, before
+implementation `8dc7a6b0`. Ordinary Core imports now compose both independently
+generated modules. Named shared helpers resolve within their own source file;
+a public name such as `surface_fn_1` selects a different private helper name.
 
-The initial diagnostic controls confirmed two separate collisions: duplicate
-`surface_export` names and, after changing only those headers, duplicate shared
-`surface_fn_1` helpers. Private helpers resolve in their own generated source
-module. A public name such as `surface_fn_1` is supported by selecting another
-helper name. Invalid names, unsupported CLI commands and a public provider
-name collision reject without writing output or map files.
+The [retained evidence](../../../docs/spec/results/surface-named-exports.json)
+records full execution at `9204fcdb`, using Core tools built at `fff80469`.
+Each of Clang and GCC passes **976 Reference / 2,928 native observations**:
+all four inline/shared combinations, the original application modules, and
+the helper-prefix case. Four privacy/duplicate admission refusals and four
+admitted wrong-result controls remain distinct. All nine sanitizer execution
+logs per compiler are empty. Native traps leave both output sentinels untouched,
+including when the first call succeeds and the second fails.
 
-Default bytes and interfaces remain controls. New paired documentation and
-independent application replay must accompany qualification before the project
-relies on this route.
+At `d3291898`, a separate executable comparison against the preimplementation
+compiler preserves all eight default source/map pairs byte for byte and all
+four public APIs. Both call strategies reject a collision obtained from the
+actual checked Core provider query without overwriting existing source or map
+files. Five naming unit groups also cover invalid identifiers and unsupported
+commands; the full 302-group implementation suite passed before evidence tests.
+These are finite fixtures, not a compiler proof or a token/performance result.
+
+```sh
+python3 surface/tests/named-exports/replay.py \
+  --lake /path/to/pinned/lake --cc clang \
+  --core-tools-built-from YOUR_TOOL_BUILD_REVISION \
+  --artifacts /tmp/vive-named-clang --report /tmp/vive-named-clang.json
+python3 surface/tests/named-exports/evidence.py \
+  --check docs/spec/results/surface-named-exports.json
+```
+
+Repeat the replay with GCC and a fresh artifact directory. Both tracked sources
+and HEAD must remain stable and clean throughout execution. Generated Core/C,
+binaries and full logs stay outside Git; the retained JSON preserves original
+pins, observations and command receipts with normalized local paths.
+
+Core owns the forthcoming D44/C43 pair. The named-export paired addition is
+reserved as D45/C44 after that public parent; the command is qualified here
+while the paired reader update and Jeff's independent application replay are
+pending. Default ABI and source APIs remain unchanged.
