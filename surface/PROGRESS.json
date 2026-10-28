@@ -291,14 +291,14 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler",
-      "surface/tests/modules/resource-forwarders",
-      "surface/spec",
-      "core/spec",
-      "docs/spec"
+      "surface/authoring/outcome-routing",
+      "surface/PLAN.md",
+      "surface/DECISIONS.md",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
-    "step": "Publish D35/C34, then screen repeated outcome and binding declarations",
-    "published_checkpoint": "49c1c53aa90672aa1b148b9ae0d5938695395a6e",
+    "step": "Publish outcome-routing screen, then freeze the next reusable outcome boundary",
+    "published_checkpoint": "ed86bb9a504e342867a9881a5ac8a909b5dc40c5",
     "core_tools_built_from": "b424ee4494f6681c02da8e377746ef11ce5f41c4",
     "execution_source": "e7eda420c4c68db2bda1164750994a4169f318b5",
     "implementation_commit": "20f9b172",
@@ -311,15 +311,28 @@
       "243 unit groups before retained-evidence tests; two failed pre-build attempts remain distinct",
       "Strict retained-evidence validation and corruption controls pass; all 246 unit groups pass",
       "D35/C34 paired checks, 16 Chromium scenarios/reader flows and 234 atlas pages/40228 links pass",
-      "Qualified client/bridge source 117/182; provider-inclusive ratios 0.9634/0.9629 versus explicit Surface, no Core or whole-agent win"
+      "Qualified client/bridge source 117/182; provider-inclusive ratios 0.9634/0.9629 versus explicit Surface, no Core or whole-agent win",
+      "Exploratory census: 115 matches, 65 all-direct-return matches, 159 direct-return arms in 24 visible fixtures",
+      "Complete two-owner policy sketch 406/397 tokens versus qualified Core 638/638; provider-inclusive ratios 0.758/0.747, unimplemented",
+      "Separate local current-Core smoke at ed86bb9a: 18 Reference and 36 O2 native observations; not a full requalification"
     ],
     "remaining": [
-      "Reconcile current upstream main and publish the tested checkpoint",
-      "Retain the 24-site exploratory survey and freeze a bounded next syntax/binding screen",
+      "Publish exploratory census and frozen candidate source counts with negative results intact",
+      "Freeze closed reusable outcome-interface behavior before changing the compiler",
       "Count whole-task teaching and repairs; continue beyond the visible 2.15x source result"
     ],
-    "paired_files": "D35/C34 validated; release shared spec paths after publication",
-    "continue_after_checkpoint": true
+    "paired_files": "D35/C34 published and shared paths released to Core Organization; source-only research changes neither spec",
+    "continue_after_checkpoint": true,
+    "local_current_core_tools": "ed86bb9a504e342867a9881a5ac8a909b5dc40c5",
+    "source_screen": {
+      "freeze": "0724bd63",
+      "candidate_source": "92eb9f31",
+      "census": "docs/spec/results/surface-outcome-site-survey.json",
+      "counts": "docs/spec/results/surface-outcome-routing-screen.json",
+      "decision": "No expression-match or policy syntax adopted; provider-inclusive minimum remains unmet",
+      "grammar_admitted": false,
+      "candidate_executed": false
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

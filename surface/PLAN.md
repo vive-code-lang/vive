@@ -11,7 +11,7 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
 | Semantic baseline, S1 | Scalar, pure-module and bounded two-owner corpora verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
 | Surface checker and automatic lowering, S2 | Scalar and opaque-owner paths implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
-| Agent efficiency, S3 | Whole-task study unrun; source probe below floor | Six scalar tasks measure a median source ratio of 0.670; at least 2x remains the minimum, including failures and tool/context costs |
+| Agent efficiency, S3 | Whole-task study unrun; aggregate gate open | Six scalar tasks have median source ratio 0.670; eight shared forwarding clients reach about 2.15x but cold/resource tasks remain above the 0.50 ratio. Continue beyond this local win, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
 
 The first path is executable through `./surface/vive`, with 391 independent input cases passing Core admission/reference and native `-O0`/`-O2`, plus source-edit, public-CLI and deliberately broken guard/comparison controls. The [report](../docs/spec/results/surface-scalar.json) retains exact inputs, Git provenance, toolchains and timings. Continue broader S1 coverage and prepare the host/traversal and richer-value S2 slices; neither all of S1 nor all of S2 is complete. No token-efficiency or deployment-size win is claimed.
@@ -484,3 +484,15 @@ selection and shared helpers on equal terms. Retain negative results; do not
 claim a shorter result representation is compatible with the existing tagged
 ABI without an explicit, counted conversion. Require independent full-flow
 behavior tests before admitting any new Surface construct.
+
+The subsequent [routing screen](authoring/outcome-routing/README.md) now retains
+complete candidate counts. Neither expression matches nor an explicit total
+policy approaches the provider-inclusive 2x target on the two-owner workload;
+neither is implemented. The 24-site census identifies repeated return branches,
+but does not make them the only development priority. Next examine closed
+copyable-outcome interfaces across modules, so ordinary libraries can reuse
+policies without scalar flag/payload reconstruction. Freeze exact public ABI,
+nominal closure, invalid tags/payloads, copy semantics and source/context behavior
+before changing the compiler. Keep public owners, borrowed values and general
+resource protocols separate. Evaluate this as compositional capability as well
+as source cost; do not promise a token gain before complete accounting.

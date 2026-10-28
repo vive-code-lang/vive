@@ -39,12 +39,26 @@ unit groups and the 234-page atlas pass.
 
 Complete-source accounting at `dbac8976` gives 117/182 client-and-bridge
 tokens, but only 3.66%/3.71% savings including both private modules and the
-provider. This compares Surface forms, not handwritten Core. Publish the
-qualified checkpoint and continue. The packet study rejected a new delta cache for its workload; warm
-batching does not make isolated cold sessions efficient. A private 24-site
-structural survey identifies return-only outcome branches for a later measured
-syntax screen, not a new language decision. Whole-agent and minimum 2x gates
-remain open, and the 2.15x source result is not a stopping condition.
+provider. This compares Surface forms, not handwritten Core. D35/C34 was
+published and its board notification verified at `ed86bb9a`; paired spec paths
+are released to Core Organization. The packet study rejected a new delta cache
+for its workload; warm batching does not make isolated cold sessions efficient.
+
+The [next source screen](authoring/outcome-routing/README.md) is frozen at
+`0724bd63`, with candidate sources/counter at `92eb9f31`. Its exploratory 24-site
+census finds 115 matches, 65 with only direct-return arms and 159 direct-return
+arms. Expression matches save 35 tokens in the two-owner client; explicit outcome
+policies save 100, but their complete provider-inclusive Core ratios remain
+0.758 / 0.747. Both remain unimplemented. Do not add policy syntax on a 2x claim.
+Continue with closed reusable outcome interfaces and a bounded independent
+contract before implementation; the aggregate and whole-agent gates remain open.
+
+The current local Core tools were rebuilt together at `ed86bb9a`. A separate
+18-Reference / 36-native O2 smoke passes there, including physical-owner errors
+and traps, both call strategies and Clang/GCC. This is not a rerun of the full
+608/1,824 qualification. The first local smoke attempt used the toolchain's
+header-less Clang by mistake and remains failed; the corrected attempt uses
+absolute host compiler paths. Keep full qualification at its original pins.
 
 ### Earlier resource and forwarding checkpoints
 

@@ -347,3 +347,39 @@ repairs an existing inference gap only where a known scalar result already
 settles call meaning; unknown constructor arguments remain conservative. Initial
 and follow-up execution retain different source pins. This introduces no Core
 operation or runtime sum object, and establishes no token or native-proof win.
+
+## Static forwarding and private resource implementations
+
+D35/C34 admits a forwarding declaration that derives its closed signature from
+an imported public value function and binds selected scalar literals. Its target
+may encapsulate private resources when an explicit checked Core provider is
+supplied. It adds no closure, runtime dispatch, public owner or imported owner
+transition. Ordinary synthesized calls still undergo custody/acquisition checks.
+The [resource extension](tests/modules/resource-forwarders/README.md) retains
+independent source, Reference/native, host-grant and admitted-mutation evidence.
+
+The eight-client pure source result is about 2.15x against the strongest Core
+control; cold clients lose, and whole-agent gates remain open. Resource aliases
+save 35.7% in client/bridge declarations but only 3.66% / 3.71% in complete
+provider-inclusive source against explicit Surface. Keep the source form for
+ordinary checked composition; do not describe either result as a universal or
+binary-size gain. The [packet study](authoring/context-reuse/README.md) favors
+batching in warm/edit/reset traces and flat snapshots in isolated cold sessions.
+It does not justify adding the proposed stateful delta cache.
+
+## Outcome-routing source screen
+
+The [frozen screen](authoring/outcome-routing/README.md) retains expression-match
+and explicit total-policy sketches without implementing them. Complete two-owner
+Surface source falls from 506 / 497 to 471 / 462 or 406 / 397 tokens, respectively.
+Even the policy gives provider-inclusive ratios of 0.758 / 0.747 against strong
+Core, with an additional 146-token teaching card. Its legacy sum declarations
+and conversion obligations remain counted. Park these spellings as a solution
+to the minimum gate rather than accumulating a second policy language.
+
+The 24-site AST census is exploratory and visible, not a held-out task sample.
+Continue investigating reusable closed outcome contracts and resource flow;
+public copyable outcome inputs are not implemented yet. No semantic or ABI
+change follows from this screen, so paired D35/C34 remains compatible and the
+shared spec paths remain released. Any implementation needs its own frozen
+behavior/custody/API contract and paired review before admission.
