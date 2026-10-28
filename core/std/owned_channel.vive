@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+mobile resource BufferSender<T> id:word
+mobile resource BufferReceiver<T> id:word
+
+private foreign trusted threadsafe nounwind proc channel_new_raw c vv_owned_channel_new in id?:word ok id err -
+private foreign trusted transfer nounwind proc channel_send_raw<T> c vv_owned_channel_send in id:word data:buffer<T> wait:word ok id wait err =
+private foreign trusted transfer nounwind proc channel_receive_raw<T> c vv_owned_channel_receive in id:word data?:buffer<T> wait:word ok = data err =
+private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
+private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
+
+proc buffer_channel<T> in tx?:BufferSender<T> rx?:BufferReceiver<T> ok tx rx err -
+  locals id:word other:word
+  call channel_new_raw id ?
+  set other id
+  pack tx id
+  pack rx other
+  return ok
+end
+
+proc buffer_send<T> in tx:BufferSender<T> data:buffer<T> wait:word ok tx wait err =
+  locals id:word
+  unpack tx id
+  call channel_send_raw<T> id data wait else refused
+  pack tx id
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+proc buffer_receive<T> in rx:BufferReceiver<T> data?:buffer<T> wait:word ok = data err =
+  locals id:word
+  unpack rx id
+  call channel_receive_raw<T> id data wait else refused
+  pack rx id
+  return ok
+refused:
+  pack rx id
+  return err
+end
+
+proc buffer_sender_close<T> in tx:BufferSender<T> ok - err tx
+  locals id:word
+  unpack tx id
+  call channel_end_send_raw id else refused
+  return ok
+refused:
+  pack tx id
+  return err
+end
+
+# A queued buffer must be received before the receiver can be retired.
+proc buffer_receiver_close<T> in rx:BufferReceiver<T> ok - err rx
+  locals id:word
+  unpack rx id
+  call channel_end_receive_raw id else refused
+  return ok
+refused:
+  pack rx id
+  return err
+end

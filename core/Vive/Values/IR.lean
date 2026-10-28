@@ -115,6 +115,8 @@ structure Record where
   isResource : Bool := false
   isHostOwned : Bool := false
   hostBinding : Option HostOwnedBinding := none
+  /-- The declaring module permits this sealed value to cross a worker boundary. -/
+  mobile : Bool := false
   /-- Fields clients may project through a shared reference to a private record. -/
   readableFields : List String := []
   /-- An owned local record can require an exact shared view for its lifetime. -/
@@ -260,6 +262,11 @@ structure MapSpec where
 def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
 def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
+/-- A descriptor transport is parametric in its buffer element. The trusted provider moves
+    whole descriptors without observing or disposing their elements and may cross threads. -/
+inductive ForeignMode where | localCall | threadSafe | transport
+  deriving Repr, Inhabited, BEq
+
 structure Proc where
   name : String
   params : List String
@@ -281,9 +288,12 @@ structure Proc where
   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
       of foreign unwinding are trusted assumptions, not a checked body. -/
   foreignSymbol : Option String := none
+  foreignMode : ForeignMode := .localCall
   /-- Its sole type parameter ranges over the two IEEE precisions. -/
   floatFamily : Bool := false
   deriving Repr, Inhabited
+
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode != .localCall
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
@@ -378,6 +388,8 @@ def ScalarInstr.arithmetic : ScalarInstr → Bool
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
 inductive Op where
+  /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
+  | joinStart
   | scalar (dst : Nat) (instr : ScalarInstr)
   | set (dst : Nat) (a : Arg)
   | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
@@ -431,7 +443,7 @@ def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.fromBits .binary32 _) => true
-  | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true

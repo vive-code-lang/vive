@@ -175,6 +175,38 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     let fn := if p == .binary32 then "fmaf(" else "fma("
     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
+private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
+  procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
+
+private def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : List String :=
+  let values := e.inputsByName[arm.name]?.getD []
+  arm.slots.zipIdx.map fun (i, j) =>
+    if values.contains j then e.place i else "&(" ++ e.place i ++ ")"
+
+private def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
+  let name := e.joinName s.gate
+  let values := e.inputsByName[s.left.name]?.getD []
+  let fields ← s.left.slots.zipIdx.mapM fun (i,j) => do
+    let field := if values.contains j then " s" else " *s"
+    return "  " ++ e.layout.ctype (← e.typeAt i) ++ field ++ toString j ++ ";"
+  let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
+  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
+  return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
+    "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
+    "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
+
+private def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
+  let name := e.joinName s.gate
+  let fields := String.intercalate ", " (e.joinActuals s.left ++ ["false"])
+  let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
+    String.intercalate ", " (e.joinActuals s.right) ++ ")"
+  Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
+    "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
+    "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
+    "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
+
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
     (precheckedByte : Bool := false) : Result Statement := do
@@ -218,6 +250,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
+  | .joinStart => return e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
     let test := a x ++ cmpExpr f ++ a y
     if let some choice := LiteralBranches.find? e.proc yes no then
@@ -484,6 +517,9 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
 
 private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
+  if (Parallel.gates w.proc).any (fun pc =>
+    let name := base ++ "_joined_" ++ toString pc
+    symbol == name || symbol == name ++ "_frame") then return true
   if symbol == base ++ "_full" then return w.stores.isSome
   let fast := symbol == base ++ "_range"
   let fallback := symbol == base ++ "_checked"
@@ -498,6 +534,8 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
   let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
+      if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
+        throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if fpEnvironment && fpRuntimeSymbol symbol then
@@ -715,9 +753,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     loop.fields.any fun field =>
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
+  let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
+    if joined.any (fun s => s.inside i) then continue
     let stmt : Statement ← match ins with
       | .ret ok => pure (Statement.text (if ok then "return true;" else "return false;"))
       | .fault => e.faultJump plans i []
@@ -871,13 +911,19 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
     selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
   let declarations := emitters.flatMap fun e =>
     [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
-  let definitions ← emitters.mapM fun e => e.emit p (prototype e)
+  let definitions ← emitters.mapM fun e => do
+    let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
+    let body ← e.emit p (prototype e)
+    if sites.isEmpty then return body
+    let helpers ← sites.mapM e.joinTrampoline
+    return String.intercalate "\n\n" (helpers ++ [body])
   return String.intercalate "\n" declarations :: definitions
 
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/
 def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (inputsByName : InputPlan) : Result String := do
   unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
+  if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
   let names := p.procs.map (·.decl.name)
   let (widths, _, fpEnvironment) ← exportUses p
@@ -922,11 +968,13 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout := { layout with namePrefix }
   let inputsByName := Native.inputPlan p
+  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
-    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD [])
+    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent
   let types ← layout.emit p
   let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+  let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
   let wrapper := (if embedded then "static inline " else "") ++ wrapper
   let code := String.intercalate "\n\n"

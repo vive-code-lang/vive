@@ -1,0 +1,14 @@
+import cursor-client.vive
+import ../owned-channel/session.vive
+
+# Both channel element types reach the same C send and receive symbols in one export.
+proc mixed in mode:word first:word second:word result?:word ok = result err =
+  locals a:word b:word
+  eq mode 0 else db
+  call protocol first second a b ?
+  xor result a b
+  return ok
+db:
+  call cursors first second result ?
+  return ok
+end

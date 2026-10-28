@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import owned_channel.vive
+
+# Protocol descriptions are phantom types. Their order is checked at each call.
+record SessionEnd
+record SessionNext<Tag,Tail>
+mobile resource SessionSender<P> endpoint:BufferSender<word>
+mobile resource SessionReceiver<P> endpoint:BufferReceiver<word>
+mobile resource SessionMessage<Tag> data:buffer<word>
+
+proc session_open<P> in tx?:SessionSender<P> rx?:SessionReceiver<P> ok tx rx err -
+  locals sender:BufferSender<word> receiver:BufferReceiver<word>
+  call buffer_channel<word> sender receiver ?
+  pack tx sender
+  pack rx receiver
+  return ok
+end
+
+proc session_message<Tag> in data:buffer<word> message?:SessionMessage<Tag> ok message err data
+  pack message data
+  return ok
+end
+
+proc session_payload<Tag> in message:SessionMessage<Tag> data?:buffer<word> ok data err message
+  unpack message data
+  return ok
+end
+
+proc session_send<Tag,Tail> in tx:SessionSender<SessionNext<Tag,Tail>> message:SessionMessage<Tag> wait:word next?:SessionSender<Tail> ok wait next err =
+  locals sender:BufferSender<word> data:buffer<word>
+  unpack tx sender
+  unpack message data
+  call buffer_send<word> sender data wait else refused
+  pack next sender
+  return ok
+refused:
+  pack tx sender
+  pack message data
+  return err
+end
+
+proc session_receive<Tag,Tail> in rx:SessionReceiver<SessionNext<Tag,Tail>> wait:word next?:SessionReceiver<Tail> message?:SessionMessage<Tag> ok wait next message err =
+  locals receiver:BufferReceiver<word> data:buffer<word>
+  unpack rx receiver
+  call buffer_receive<word> receiver data wait else refused
+  pack next receiver
+  pack message data
+  return ok
+refused:
+  pack rx receiver
+  return err
+end
+
+proc session_abort_sender<P> in tx:SessionSender<P> ok - err tx
+  locals sender:BufferSender<word>
+  unpack tx sender
+  call buffer_sender_close<word> sender else refused
+  return ok
+refused:
+  pack tx sender
+  return err
+end
+
+# Refusal preserves the exact receive phase so its queued message can still be taken.
+proc session_abort_receiver<P> in rx:SessionReceiver<P> ok - err rx
+  locals receiver:BufferReceiver<word>
+  unpack rx receiver
+  call buffer_receiver_close<word> receiver else refused
+  return ok
+refused:
+  pack rx receiver
+  return err
+end
+
+proc session_finish_sender in tx:SessionSender<SessionEnd> ok - err tx
+  call session_abort_sender<SessionEnd> tx ?
+  return ok
+end
+
+proc session_finish_receiver in rx:SessionReceiver<SessionEnd> ok - err rx
+  call session_abort_receiver<SessionEnd> rx ?
+  return ok
+end

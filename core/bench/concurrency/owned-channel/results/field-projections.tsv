@@ -1,0 +1,9 @@
+mode	optimization	text	root	producer
+original	O3	973	490	483
+original	Oz	1382	513	466
+sender	O3	973	490	483
+sender	Oz	1343	513	432
+message	O3	845	490	355
+message	Oz	1318	513	449
+both	O3	845	490	355
+both	Oz	1287	513	421

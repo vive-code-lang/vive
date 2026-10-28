@@ -1,0 +1,28 @@
+import storage
+
+private foreign trusted threadsafe nounwind proc pause_raw c channel_test_pause in value:word ok = err =
+
+private proc parked in value:word data:buffer<word> ok value err value
+  call pause_raw value -> release release
+release:
+  drop data
+  return ok
+end
+
+private proc sibling in - ok - err -
+  return ok
+end
+
+proc cancel_root in seed:word result?:word ok = result err =
+  locals data:buffer<word> x:word
+  buffer.init data 1 ?
+  set x seed
+  buffer.put data x else unstarted
+  parallel parked seed data | sibling -> joined joined joined joined unstarted
+joined:
+  set result seed
+  return ok
+unstarted:
+  drop data
+  return err
+end
