@@ -1,0 +1,411 @@
+{
+  "status": "counted-offline-checked-context",
+  "accounting_revision": "03fe3f4eff39381e3b80a3a74ed7450b64b39ea0",
+  "working_changes": [],
+  "tokenizer": "tiktoken 0.12.0",
+  "source_revision": "b2a8c640a2efaa827ec4f88920d411e7f4ed72a6",
+  "core_control_revision": "779c7fc3ce61b610c4a042d330ad4cd30693c907",
+  "query_receipt": {
+    "path": "docs/spec/results/surface-operation-continuation-probe.json",
+    "label": "baseline-body-query"
+  },
+  "provider_path": "core/bench/resource/owned-read/protocol.vive",
+  "client_paths": {
+    "surface_probe": "surface/tests/operations/composition/continuation-candidate.vive",
+    "core": "surface/tests/operations/composition/compact.vive"
+  },
+  "limits": "Checked ordinary custody declarations only. No event authentication, fault freedom, disposal policy, host grant or behavior equivalence is inferred. Provider implementation and independent tests remain separate evidence.",
+  "table_legend": "Each formals table has keys and rows. Zip keys with each row to recover the original formal object, preserving row order. Ordinary arrays are unchanged; missing fields are not null.",
+  "tasks": [
+    {
+      "id": "target-result",
+      "operations": [
+        "target_first"
+      ],
+      "nominal_names": [
+        "Both",
+        "Target",
+        "Read",
+        "LateAck",
+        "Receipt"
+      ],
+      "requests": {
+        "full_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "full_json"
+        },
+        "selected_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_json",
+          "operations": [
+            "target_first"
+          ]
+        },
+        "selected_table": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_table",
+          "operations": [
+            "target_first"
+          ]
+        }
+      },
+      "counts": {
+        "cl100k_base": {
+          "formats": {
+            "full_json": {
+              "request": 29,
+              "reply": 2428,
+              "total": 2457,
+              "plus_provider_source": 3788,
+              "plus_client_only": {
+                "surface_probe": 2500,
+                "core": 2551
+              },
+              "surface_over_core_plus_client": 0.9800078400627205
+            },
+            "selected_json": {
+              "request": 34,
+              "reply": 513,
+              "total": 547,
+              "plus_provider_source": 1878,
+              "plus_client_only": {
+                "surface_probe": 590,
+                "core": 641
+              },
+              "surface_over_core_plus_client": 0.9204368174726989
+            },
+            "selected_table": {
+              "request": 34,
+              "reply": 490,
+              "total": 524,
+              "plus_provider_source": 1855,
+              "plus_client_only": {
+                "surface_probe": 567,
+                "core": 618
+              },
+              "surface_over_core_plus_client": 0.9174757281553398
+            }
+          },
+          "provider_source": 1331,
+          "selected_json_over_full": 0.22262922262922263,
+          "selected_table_over_full": 0.21326821326821327,
+          "table_over_selected_json": 0.9579524680073126
+        },
+        "o200k_base": {
+          "formats": {
+            "full_json": {
+              "request": 28,
+              "reply": 2461,
+              "total": 2489,
+              "plus_provider_source": 3801,
+              "plus_client_only": {
+                "surface_probe": 2532,
+                "core": 2583
+              },
+              "surface_over_core_plus_client": 0.9802555168408827
+            },
+            "selected_json": {
+              "request": 34,
+              "reply": 523,
+              "total": 557,
+              "plus_provider_source": 1869,
+              "plus_client_only": {
+                "surface_probe": 600,
+                "core": 651
+              },
+              "surface_over_core_plus_client": 0.9216589861751152
+            },
+            "selected_table": {
+              "request": 34,
+              "reply": 496,
+              "total": 530,
+              "plus_provider_source": 1842,
+              "plus_client_only": {
+                "surface_probe": 573,
+                "core": 624
+              },
+              "surface_over_core_plus_client": 0.9182692307692307
+            }
+          },
+          "provider_source": 1312,
+          "selected_json_over_full": 0.22378465247087184,
+          "selected_table_over_full": 0.2129369224588188,
+          "table_over_selected_json": 0.9515260323159784
+        }
+      }
+    },
+    {
+      "id": "settlement",
+      "operations": [
+        "target_first",
+        "late_ack",
+        "recycle",
+        "close_ready"
+      ],
+      "nominal_names": [
+        "Both",
+        "Target",
+        "Ack",
+        "Ready",
+        "Read",
+        "LateAck",
+        "Settled",
+        "Receipt"
+      ],
+      "requests": {
+        "full_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "full_json"
+        },
+        "selected_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_json",
+          "operations": [
+            "target_first",
+            "late_ack",
+            "recycle",
+            "close_ready"
+          ]
+        },
+        "selected_table": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_table",
+          "operations": [
+            "target_first",
+            "late_ack",
+            "recycle",
+            "close_ready"
+          ]
+        }
+      },
+      "counts": {
+        "cl100k_base": {
+          "formats": {
+            "full_json": {
+              "request": 29,
+              "reply": 2428,
+              "total": 2457,
+              "plus_provider_source": 3788
+            },
+            "selected_json": {
+              "request": 43,
+              "reply": 1040,
+              "total": 1083,
+              "plus_provider_source": 2414
+            },
+            "selected_table": {
+              "request": 43,
+              "reply": 954,
+              "total": 997,
+              "plus_provider_source": 2328
+            }
+          },
+          "provider_source": 1331,
+          "selected_json_over_full": 0.44078144078144077,
+          "selected_table_over_full": 0.4057794057794058,
+          "table_over_selected_json": 0.9205909510618652
+        },
+        "o200k_base": {
+          "formats": {
+            "full_json": {
+              "request": 28,
+              "reply": 2461,
+              "total": 2489,
+              "plus_provider_source": 3801
+            },
+            "selected_json": {
+              "request": 43,
+              "reply": 1051,
+              "total": 1094,
+              "plus_provider_source": 2406
+            },
+            "selected_table": {
+              "request": 43,
+              "reply": 955,
+              "total": 998,
+              "plus_provider_source": 2310
+            }
+          },
+          "provider_source": 1312,
+          "selected_json_over_full": 0.4395339493772599,
+          "selected_table_over_full": 0.40096424266773806,
+          "table_over_selected_json": 0.9122486288848263
+        }
+      }
+    },
+    {
+      "id": "all-public-operations",
+      "operations": [
+        "submit",
+        "cancel",
+        "acknowledge",
+        "target_first",
+        "late_ack",
+        "target_alone",
+        "target_after_ack",
+        "recycle",
+        "close_ready",
+        "duplicate_ack",
+        "stop_observing"
+      ],
+      "nominal_names": [
+        "Submitted",
+        "Both",
+        "AfterAck",
+        "Target",
+        "Ack",
+        "Ready",
+        "Read",
+        "LateAck",
+        "Settled",
+        "Receipt"
+      ],
+      "requests": {
+        "full_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "full_json"
+        },
+        "selected_json": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_json",
+          "operations": [
+            "submit",
+            "cancel",
+            "acknowledge",
+            "target_first",
+            "late_ack",
+            "target_alone",
+            "target_after_ack",
+            "recycle",
+            "close_ready",
+            "duplicate_ack",
+            "stop_observing"
+          ]
+        },
+        "selected_table": {
+          "command": "offline-contract-retrieval",
+          "source": "core/bench/resource/owned-read/protocol.vive",
+          "format": "selected_table",
+          "operations": [
+            "submit",
+            "cancel",
+            "acknowledge",
+            "target_first",
+            "late_ack",
+            "target_alone",
+            "target_after_ack",
+            "recycle",
+            "close_ready",
+            "duplicate_ack",
+            "stop_observing"
+          ]
+        }
+      },
+      "counts": {
+        "cl100k_base": {
+          "formats": {
+            "full_json": {
+              "request": 29,
+              "reply": 2428,
+              "total": 2457,
+              "plus_provider_source": 3788
+            },
+            "selected_json": {
+              "request": 65,
+              "reply": 2399,
+              "total": 2464,
+              "plus_provider_source": 3795
+            },
+            "selected_table": {
+              "request": 65,
+              "reply": 2056,
+              "total": 2121,
+              "plus_provider_source": 3452
+            }
+          },
+          "provider_source": 1331,
+          "selected_json_over_full": 1.002849002849003,
+          "selected_table_over_full": 0.8632478632478633,
+          "table_over_selected_json": 0.8607954545454546
+        },
+        "o200k_base": {
+          "formats": {
+            "full_json": {
+              "request": 28,
+              "reply": 2461,
+              "total": 2489,
+              "plus_provider_source": 3801
+            },
+            "selected_json": {
+              "request": 67,
+              "reply": 2433,
+              "total": 2500,
+              "plus_provider_source": 3812
+            },
+            "selected_table": {
+              "request": 67,
+              "reply": 2061,
+              "total": 2128,
+              "plus_provider_source": 3440
+            }
+          },
+          "provider_source": 1312,
+          "selected_json_over_full": 1.004419445560466,
+          "selected_table_over_full": 0.8549618320610687,
+          "table_over_selected_json": 0.8512
+        }
+      }
+    }
+  ],
+  "semantic_drift": [
+    {
+      "mutant": "accept-stale-target",
+      "identical_complete_query": true,
+      "differing_observations": {
+        "reference": {
+          "compared": 6,
+          "different": 3
+        },
+        "clang_O2": {
+          "compared": 6,
+          "different": 3
+        }
+      }
+    },
+    {
+      "mutant": "accept-stale-ack",
+      "identical_complete_query": true,
+      "differing_observations": {
+        "reference": {
+          "compared": 6,
+          "different": 6
+        },
+        "clang_O2": {
+          "compared": 6,
+          "different": 6
+        }
+      }
+    }
+  ],
+  "minimum_gate_established": false,
+  "whole_agent_cost": "unmeasured",
+  "public_tool_changed": false,
+  "limitations": [
+    "Offline materialized requests/replies from historical actual query receipts; no fresh tool or agent run.",
+    "Both languages receive the same formats and common context charge; the source body is an experimental probe.",
+    "Selected declarations retain every field and transitive nominal; tables round-trip exactly and charge their legend.",
+    "Provider source is reported separately and in an additive subtotal, not assumed free or required in full.",
+    "Client-plus-context is a one-fragment diagnostic, not a complete settlement implementation.",
+    "Tool transport/schema, storage semantics, provider dependencies, receiver, teaching, reasoning and repairs are excluded.",
+    "Types do not establish behavior: both admitted stale-event mutations retain the entire query but fail independent observations.",
+    "No production context format, syntax freeze, whole-agent saving or runtime improvement is established."
+  ]
+}
