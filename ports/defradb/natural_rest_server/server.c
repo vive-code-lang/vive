@@ -3,6 +3,7 @@
 #include "../natural_collection_metadata/metadata.h"
 #include "../natural_http/http.h"
 #include "../natural_json/document.h"
+#include "../natural_json/syntax_error.h"
 #include "../natural_json_output/document.h"
 #include "../natural_rest/reply.h"
 #include "registry.h"
@@ -170,6 +171,40 @@ static bool reject(enum rest_reject_kind kind, const uint8_t *body, size_t size,
                             &reply->status, &reply->size);
 }
 
+static uint8_t *reply_buffer(struct reply *reply, size_t capacity) {
+    if (capacity <= sizeof(reply->data)) return reply->data;
+    reply->large = malloc(RESPONSE_HEADER_ROOM + capacity);
+    return reply->large ? reply->large + RESPONSE_HEADER_ROOM : NULL;
+}
+
+static bool document_error(const struct schema *schema, uint64_t method, const uint8_t *body,
+                           size_t size, struct reply *reply) {
+    // An integer diagnostic can quote both the complete number and its suffix.
+    uint8_t work[2 * NATURAL_HTTP_BODY_MAX + REST_MUTATION_ENTITY], detail[NATURAL_HTTP_BODY_MAX];
+    uint64_t expected, actual, length;
+    reply->status = 400;
+    if (vive_natural_json_field_error(schema->bind + 3, schema->bind_size - 3, body, size,
+            method == NATURAL_HTTP_POST, work, sizeof(work), detail, sizeof(detail),
+            &expected, &actual, &length)) {
+        // A decoded field name can use up to six JSON bytes per input byte.
+        size_t capacity = REST_MUTATION_ENTITY + 6 * length;
+        uint8_t *out = reply_buffer(reply, capacity);
+        if (!out) return reject(REST_INTERNAL, NULL, 0, reply);
+        return vive_rest_scalar_error(expected, actual, detail, length, work, sizeof(work),
+                                      out, capacity, &reply->size);
+    }
+
+    // The original parser can report a context for each of 300 open containers.
+    uint8_t entity[NATURAL_JSON_SYNTAX_ENTITY_MAX];
+    if (!vive_natural_json_syntax_error(body, size, work, sizeof(work), entity, sizeof(entity),
+                                        &reply->size))
+        return reject(REST_BAD_JSON, body, size, reply);
+    uint8_t *out = reply_buffer(reply, reply->size);
+    if (!out) return reject(REST_INTERNAL, NULL, 0, reply);
+    memcpy(out, entity, reply->size);
+    return true;
+}
+
 static bool metadata_reply(const struct schema *schema, const uint8_t *name, size_t length,
                            bool has_name, struct reply *reply) {
     uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
@@ -184,8 +219,10 @@ static bool document_request(struct backend *child, const struct schema *schema,
     const uint8_t *doc = wire + request->doc_at, *body = wire + request->body_at;
 
     struct frame prior = {.size = 0}, ack;
-    if (request->method == NATURAL_HTTP_GET) {
-        if (!current_view(child, doc, true, &prior)) return false;
+    if (request->method != NATURAL_HTTP_POST && !current_view(child, doc, true, &prior))
+        return false;
+    if (request->method == NATURAL_HTTP_GET ||
+        (request->method == NATURAL_HTTP_PATCH && prior.data[1] == 7)) {
         return vive_rest_document_json_with_visibility(schema->bind + 3, schema->bind_size - 3,
             doc, request->doc_len, prior.data + 2, prior.size - 2, route->show_deleted,
             reply->data, sizeof(reply->data), &reply->status, &reply->size);
@@ -200,10 +237,8 @@ static bool document_request(struct backend *child, const struct schema *schema,
     } else if (!vive_natural_json_command(schema->bind, schema->bind_size,
             doc, request->doc_len, body, request->body_len, work, sizeof(work),
             command, sizeof(command), &length)) {
-        return reject(REST_BAD_JSON, body, request->body_len, reply);
+        return document_error(schema, request->method, body, request->body_len, reply);
     }
-    if (request->method != NATURAL_HTTP_POST && !current_view(child, doc, true, &prior))
-        return false;
     if (!exchange(child, command, length, &ack)) return false;
     return vive_rest_mutation_reply(request->method, schema->bind, schema->bind_size,
         command, length, ack.data, ack.size, prior.data, prior.size, doc, request->doc_len,
@@ -231,12 +266,8 @@ static bool lookup_collections(struct application *app, const struct natural_htt
     size_t capacity = 3;
     for (entry = app->registry.first; entry; entry = entry->next)
         capacity += entry->metadata_size;
-    uint8_t *json = reply->data;
-    if (capacity > sizeof(reply->data)) {
-        reply->large = malloc(RESPONSE_HEADER_ROOM + capacity);
-        if (!reply->large) return reject(REST_INTERNAL, NULL, 0, reply);
-        json = reply->large + RESPONSE_HEADER_ROOM;
-    }
+    uint8_t *json = reply_buffer(reply, capacity);
+    if (!json) return reject(REST_INTERNAL, NULL, 0, reply);
     if (!vive_natural_collection_list_start(json, capacity, &reply->size)) return false;
     for (entry = app->registry.first; entry; entry = entry->next) {
         uint64_t next;
