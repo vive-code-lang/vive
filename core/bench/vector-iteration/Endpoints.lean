@@ -65,7 +65,7 @@ theorem walk_interval (hist : Walk initial front c left rear) :
   | empty _ _ ih => exact ih
   | @move front c left rear side x d _ taken ih =>
     obtain ⟨order, kept, holes, len⟩ := ih
-    obtain ⟨ks, gap, unread⟩ := c
+    obtain ⟨ks, gap, unread, rfl⟩ := c.as_mk
     cases side with
     | front =>
       cases unread with
@@ -76,7 +76,10 @@ theorem walk_interval (hist : Walk initial front c left rear) :
         simp_all [Side.before, Side.after, List.append_assoc] <;> omega
     | back =>
       cases last : unread.getLast? with
-      | none => simp [Side.take, Compaction.nextBack, last] at taken
+      | none =>
+        have empty := List.getLast?_eq_none_iff.mp last
+        subst unread
+        simp [Side.take, Compaction.nextBack] at taken
       | some y =>
         obtain ⟨xs,rfl⟩ := List.getLast?_eq_some_iff.mp last
         rw [Side.take, Compaction.nextBack_append] at taken
@@ -85,7 +88,7 @@ theorem walk_interval (hist : Walk initial front c left rear) :
 
 theorem refused_iff_empty (side : Side) (c : Compaction α) :
     side.take c = none ↔ c.unread = [] := by
-  obtain ⟨kept,holes,unread⟩ := c
+  obtain ⟨kept,holes,unread,rfl⟩ := c.as_mk
   cases side with
   | front => cases unread <;> simp [Side.take, Compaction.next]
   | back =>

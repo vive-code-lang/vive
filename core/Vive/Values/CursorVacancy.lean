@@ -77,7 +77,7 @@ private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lo
   have seen := compact_seen read
   have inside := seen_in_frame seen
   have bound := seen_bound valid seen
-  cases c with
+  cases c using Compaction.casesUnread with
   | mk kept holes unread =>
     cases unread with
     | nil =>
@@ -106,7 +106,7 @@ private theorem keep_effect (valid : Valid cursor lower slots)
   have inside := seen_in_frame seen
   have bound := seen_bound valid seen
   obtain ⟨item,_,done⟩ := bind_ok tail
-  cases c with
+  cases c using Compaction.casesUnread with
   | mk kept holes unread =>
     by_cases empty : holes = 0
     · subst holes

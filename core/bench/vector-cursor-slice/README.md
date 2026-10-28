@@ -42,4 +42,19 @@ On Core `fd05c728`, each cell ran all six orders of Vive, Rust 1.88 and C++20. C
 
 Each pair gives driver-first, then kernel-first elapsed ratios. For simple word loops the C++ results depend substantially on link order. The tables include both layouts, all seven modes, both element counts, absolute times and quartiles. [Vive / Rust](results/fd05-vive-rust.tsv) · [Vive / C++](results/fd05-vive-cpp.tsv)
 
+### Reading the cursor's own length
+
+`compact.len` lets the consuming iterator read its unread extent without maintaining another counter. The Reference representation stores one length per cursor and proves that it counts the unread elements. The reviewed source `e077e698` has the same Git tree as the joined build used to verify both C files and all eight GCC/Clang executables against the timed implementation at `581e3f8b`. [Reference representation](../../Vive/Values/Compaction/Unread.lean)
+
+The comparison timed five implementations on one CPU: the existing Vive library at `c9266b03`, the single-state cursor, a control that kept the library counter for explicit length calls, Rust 1.88, and Clang 18 C++20. Each of 36 cells ran ten orderings. Every implementation occupied each position twice and followed each other implementation twice. Of 423 attempted groups, 360 passed whole-group admission. All 1,800 admitted runs matched the model, had zero sampled busy ticks on the SMT sibling and reached at least 99.44% CPU time relative to wall time.
+
+| 65,536 words | New / previous Vive | New / Rust | New / C++ |
+|---|---:|---:|---:|
+| IntoIter forward, view length | 0.782 / 0.783 | 0.923 / 0.924 | 1.763 / 1.452 |
+| IntoIter alternating, both endpoints | 1.077 / 1.076 | 0.987 / 0.987 | 1.159 / 1.080 |
+| Full Drain forward, view length | 0.788 / 0.784 | 0.943 / 0.937 | 1.758 / 1.457 |
+| Interior-half Drain alternating, both endpoints | 1.049 / 1.053 | 1.096 / 1.102 | 1.356 / 1.223 |
+
+Ratios compare elapsed times within the same group. Each pair gives driver-first and kernel-first link order. The complete table includes owners, absolute medians per lifecycle, and both interquartile bounds. [Matched elapsed measurements](results/unread-extent.tsv)
+
 From `core/`, build `lake build vive nativeC Vive.Values.Compaction`, run `lake env lean bench/vector-cursor-slice/View.lean` and `python3 bench/vector-cursor-slice/check.py --sanitize`. Set `CC`, `CXX` and `RUSTC` to the C, C++20 and Rust 1.88 compilers. Run `python3 bench/vector-cursor-slice/measure.py --out /tmp/vive-cursor-slice` for numerical and allocation controls, and add `--cpu <free-cpu>` for timings.

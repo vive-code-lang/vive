@@ -4,55 +4,50 @@ import rearrange.vive
 
 # The cursor owns exactly the unvisited elements of the original allocation.
 # Its front and back steps never keep an item or grow the vector.
-private record VectorIntoIter<T> cursor:compact<T> left:word
+private record VectorIntoIter<T> cursor:compact<T>
 
 proc vector_into_iter<T> in vec:Vector<T> iter?:VectorIntoIter<T> ok iter err vec
-  locals cursor:compact<T> left:word
-  buffer.len left vec
+  locals cursor:compact<T>
   compact.open cursor vec
-  pack iter cursor left
+  pack iter cursor
   return ok
 end
 
 proc vector_into_next<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
-  locals cursor:compact<T> left:word
-  unpack iter cursor left
+  locals cursor:compact<T>
+  unpack iter cursor
   compact.next cursor item else empty
-  sub left left 1
-  pack iter cursor left
+  pack iter cursor
   return ok
 empty:
-  pack iter cursor left
+  pack iter cursor
   return err
 end
 
 proc vector_into_next_back<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
-  locals cursor:compact<T> left:word
-  unpack iter cursor left
+  locals cursor:compact<T>
+  unpack iter cursor
   compact.next_back cursor item else empty
-  sub left left 1
-  pack iter cursor left
+  pack iter cursor
   return ok
 empty:
-  pack iter cursor left
+  pack iter cursor
   return err
 end
 
 proc vector_into_len<T> in iter:VectorIntoIter<T> n?:word ok = n err =
-  locals cursor:compact<T> left:word
-  unpack iter cursor left
-  set n left
-  pack iter cursor left
+  locals cursor:compact<T>
+  unpack iter cursor
+  compact.len n cursor
+  pack iter cursor
   return ok
 end
 
 # Borrow only the contiguous interval between the two consuming endpoints.
 proc vector_into_slice<T> in iter:ref<VectorIntoIter<T>> view?:slice<T>@iter ok = view err =
-  locals cursor:ref<compact<T>> count:ref<word> n:word
+  locals cursor:ref<compact<T>> n:word
   ref.field cursor iter cursor
-  ref.field count iter left
-  ref.word n count
-  drop count
+  compact.len n cursor
   slice.open view cursor 0 n else refused
   drop cursor
   return ok
@@ -63,8 +58,8 @@ end
 
 # Recover the remaining owners in their original order and capacity.
 proc vector_into_remaining<T> in iter:VectorIntoIter<T> vec?:Vector<T> ok vec err vec
-  locals cursor:compact<T> left:word
-  unpack iter cursor left
+  locals cursor:compact<T>
+  unpack iter cursor
   call compact_finish<T> cursor vec -> done done
 done:
   return ok
@@ -72,15 +67,15 @@ end
 
 proc vector_into_release_empty<T> in iter:VectorIntoIter<T> ok - err iter
   locals cursor:compact<T> left:word vec:Vector<T>
-  unpack iter cursor left
+  unpack iter cursor
+  compact.len left cursor
   eq left 0 else retained
   compact.close vec cursor else retained
   buffer.release_empty vec -> done restore
 restore:
-  buffer.len left vec
   compact.open cursor vec
 retained:
-  pack iter cursor left
+  pack iter cursor
   return err
 done:
   return ok
@@ -98,7 +93,7 @@ proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> 
   sub count end first
   sub keep size count
   compact.open cursor vec keep else refused
-  pack inner cursor count
+  pack inner cursor
   pack drain inner
   return ok
 refused:
@@ -106,11 +101,11 @@ refused:
 end
 
 proc vector_drain_len<T> in drain:ref<VectorDrain<T>> n?:word ok = n err =
-  locals inner:ref<VectorIntoIter<T>> count:ref<word>
+  locals inner:ref<VectorIntoIter<T>> cursor:ref<compact<T>>
   ref.field inner drain inner
-  ref.field count inner left
-  ref.word n count
-  drop count
+  ref.field cursor inner cursor
+  compact.len n cursor
+  drop cursor
   drop inner
   return ok
 end

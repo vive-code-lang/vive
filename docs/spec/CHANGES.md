@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.39 - contract revision 38
+
+Core `compact.len` reads the unread extent of an owned or shared compaction cursor. A caller can use that count to open a bounded view after consuming either end. The checked vector consuming iterator and drain use the same cursor operation. [Core operation and runnable example](../../core/spec/SPEC.md#vc-007)
+
 ## 0.1-draft.38 - contract revision 37
 
 Core typed storage admits `u48le` and `u48be` for checked field reads, writes and maps. Each layout occupies exactly six bytes and carries its unsigned value in an existing word. A short view or an oversized write leaves the destination untouched. The standard `U48Order` family supplies both orders. The [example](../../core/spec/examples/storage-u48.vive) reads and writes a field and declares two maps that extract a pair of bytes.
@@ -878,3 +882,5 @@ Interface review at `2e107e4b4c27f9825fdb7730ab2a3fd7b3dda9a5`: Reviewed explici
 Interface review at `4ad9f71d5679c7337f00151131ea07d4f7dffe68`: Reviewed the added compaction cursor sources of slice.open, their result origins, the Reference projection, native bounds, and checked IntoIter and Drain wrappers against the existing compaction and borrow rules. The component proof, pointer observations and complete lifecycle clocks retain their separate scopes.
 
 Interface review at `501b1499b64e492a4ed3e2cf466667f8bdff1f6e`: Reviewed exact six-byte scalar storage in both byte orders, checked refusal, the U48Order library family, and the reference field-slice proof. Surface byte-map lowering remains pending.
+
+Interface review at `e077e69809b063122cb1594d9fe5fbb00f4b9859`: Reviewed the owned and shared compact.len operands, the checked unread count and native bounds, and the consuming iterator and drain on the joined six-byte-field source.

@@ -16,7 +16,7 @@ refused:
 end
 
 proc main in result?:word ok result err -
-  locals a:buffer<word> b:buffer<word> cur:compact<word> other:compact<word> item:word view:slice<word>
+  locals a:buffer<word> b:buffer<word> cur:compact<word> other:compact<word> item:word view:slice<word> n:word parent:ref<compact<word>>
   buffer.init a 3 else refused
   set item 11
   buffer.put a item else full
@@ -31,7 +31,10 @@ proc main in result?:word ok result err -
   compact.open other b
   compact.next cur item else no_item
   drop item
-  slice.open view cur 1 1 else no_view
+  compact.len n cur
+  sub n n 1
+  slice.open view cur n 1 else no_view
+  drop n
   call read_pair view other result else bad_view
   drop view
   compact.next_back cur item else no_tail
@@ -39,7 +42,11 @@ proc main in result?:word ok result err -
   drop item
   slice.open view cur 2 0 -> unexpected at_end
 at_end:
-  slice.open view cur 1 0 else no_tail
+  ref.local parent cur
+  compact.len n parent
+  drop parent
+  slice.open view cur n 0 else no_tail
+  drop n
   drop view
   call compact_finish<word> cur a -> close_other close_other
 close_other:
