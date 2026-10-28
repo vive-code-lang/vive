@@ -304,7 +304,7 @@
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
-    "core_tools_built_from": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
+    "core_tools_built_from": "0114c3b43df87f92cde021890988d9d9d5cccef2",
     "verified": [
       "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
       "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
@@ -331,10 +331,10 @@
       "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending",
       "Explicit instances at50d3a459 / Core08ebe9d5: per Clang/GCC104 Reference/312 native,10 source refusals,6 admitted wrong-code controls,10 empty sanitizer logs; original32 vector cases unchanged",
       "Source accounting ataf484665: Surface451 authored tokens vs strongest Core377/376; full closures2121/2123 vs2047/2048; no minimum gate passes",
-      "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection"
+      "D43 draft:296 unit groups, paired20VC/42features/24RP with303 reviewed paths,16 Chromium theme/viewport cases plus reader/offline flows; four actual D42 attached provider procedures rejected by projection",
+      "D43 full replay at31c73092 / tools0114c3b4: per compiler104 Reference/312 native,10 refusals,6 admitted controls,10 empty sanitizer logs; final clean source identity passed. Two prior site-report source-consistency failures remain retained."
     ],
     "remaining": [
-      "Replay collection instances against merged D42 tools and preserve original qualification pins",
       "Publish D43/C42 with paired checks and required board receipt",
       "Freeze opt-in named library emission against the published two-module collision fixture; preserve default ABI and existing helper/privacy rules"
     ],
@@ -1321,7 +1321,10 @@
     "evidence": "docs/spec/results/surface-collection-instances.json",
     "paired_update": "D43/C42 on D42/C41; Core aa6021b9 review preserved",
     "token_gate": "not-met:451 vs377/376 authored tokens",
-    "accounting": "docs/spec/results/surface-collection-instance-counts.json"
+    "accounting": "docs/spec/results/surface-collection-instance-counts.json",
+    "latest_execution_source": "31c73092",
+    "latest_core_tools": "0114c3b43df87f92cde021890988d9d9d5cccef2",
+    "current_evidence": "docs/spec/results/surface-collection-instances-current.json"
   },
   "next_composition_work": {
     "status": "contract-to-freeze",

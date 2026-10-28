@@ -24,8 +24,11 @@ recovery point, not an instruction to stop autonomous development.
 
 D42/C41 is merged from `b613c6d7`, preserving the reviewed Core `aa6021b9`.
 The collection connector is qualified at the finite fixture level. The paired
-D43/C42 change documents explicit private Core instances; replay against the
-new Core tools before publication. No Core implementation is changed here.
+D43/C42 donor is `7f3a13d8`. The full suite repeats at `31c73092` with coherent
+tools `0114c3b4`, including later compiled-query/Reference updates. Two earlier
+source-consistency failures are retained separately; no oracle changed. Publish
+this checkpoint, then continue named library emission. No Core implementation
+is changed here.
 
 The cross-layer [Nuclei study](../docs/research/async-operation-contracts.md) is
 source-reviewed and independently challenged by Claude Opus 5.5 at xhigh.

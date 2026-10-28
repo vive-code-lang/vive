@@ -80,7 +80,7 @@ def expand(record):
     return visit(record['records'])
 
 
-def retain(raw, suffix):
+def retain(raw, suffix, failed_suffix=None):
     records = dict(qualified={})
     for cc in ('clang', 'gcc'):
         name = 'replay-'+cc+'-'+suffix
@@ -92,6 +92,19 @@ def retain(raw, suffix):
                 command['stdout_artifact'] = 'Generated C stays outside retained evidence.'
             else: command['stdout'] = (raw/name/(label+'.stdout')).read_text()
         validate(report); records['qualified'][cc] = report
+    if failed_suffix:
+        records['failed_source_checks'] = {}
+        for cc in ('clang', 'gcc'):
+            name = 'replay-'+cc+'-'+failed_suffix
+            failed = json.loads((raw/(name+'.json')).read_text())
+            assert failed['status'] == 'failed' and 'source_state_end' not in failed
+            for field in ('reference', 'native', 'controls'):
+                assert failed[field] == records['qualified'][cc][field]
+            failed['traceback'] = (raw/(name+'.log')).read_text()
+            failed['disposition'] = ('The final clean-source check rejected a concurrently refreshed '
+                'docs/vive/results/site-integrity.json. The report was committed at 31c73092, '
+                'then both complete runs repeated from a clean tree. This attempt is not qualification.')
+            records['failed_source_checks'][cc] = failed
     def normalize(value):
         if isinstance(value, dict):
             result = {k: normalize(v) for k, v in value.items()}
@@ -125,6 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--raw', type=Path)
     parser.add_argument('--suffix', default='1')
+    parser.add_argument('--failed-suffix')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check', type=Path)
     args = parser.parse_args()
@@ -135,7 +149,7 @@ def main():
         print('PASS: frozen values, allocation histories, refusals, controls and receipts')
     else:
         assert args.raw and args.output
-        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.suffix), indent=2)+'\n')
+        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.suffix, args.failed_suffix), indent=2)+'\n')
 
 
 if __name__ == '__main__': main()

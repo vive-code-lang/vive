@@ -34,6 +34,17 @@ class CollectionInstanceEvidence(unittest.TestCase):
         pin = 'da457d385908ce08b4ebfb28fe5a190e246f3007'
         core_evidence.validate_core(core, source=pin, tools=pin)
 
+    def test_failed_source_checks_remain_failed(self):
+        record = evidence.expand(json.loads(REPORT.with_name(
+            'surface-collection-instances-current.json').read_text()))
+        self.assertEqual(set(record['failed_source_checks']), {'clang', 'gcc'})
+        for cc, failed in record['failed_source_checks'].items():
+            self.assertEqual(failed['status'], 'failed')
+            self.assertNotIn('source_state_end', failed)
+            self.assertIn('AssertionError', failed['traceback'])
+            for field in ('reference', 'native', 'controls'):
+                self.assertEqual(failed[field], record['qualified'][cc][field])
+
     def test_missing_or_changed_observations_reject(self):
         for kind in ('value', 'allocation', 'leak', 'module', 'total'):
             with self.subTest(kind=kind), self.assertRaises((AssertionError, KeyError)):
