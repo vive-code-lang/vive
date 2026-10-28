@@ -2,10 +2,10 @@
 #include "unit.c"
 
 int main(void) {
-    char hex[49];
+    char hex[65];
     int denied;
-    uint8_t data[24];
-    while (scanf("%48s%d", hex, &denied) == 2) {
+    uint8_t data[32];
+    while (scanf("%64s%d", hex, &denied) == 2) {
         size_t n = *hex == '-' ? 0 : strlen(hex) / 2;
         for (size_t i = 0; i < n; ++i) {
             unsigned rank;
