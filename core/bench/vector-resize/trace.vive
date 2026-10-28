@@ -1,0 +1,86 @@
+import ../../std/vector_resize.vive
+
+proc resize_trace in n:word cap:word target:word stop:word extra:word result?:word ok = result err =
+  locals vec:Vector<owner> edit:VectorResize<owner> item:owner pos:word tail:word left:word next:word calls:word phase:word h:word size:word
+  buffer.init vec cap else failed
+  set pos 0
+fill:
+  lt pos n else resize
+  xor tail pos 90
+  owner.from item pos tail else cleanup
+  buffer.put vec item else bad_item
+  add pos pos 1
+  jump fill
+resize:
+  set calls 0
+  call vector_resize_with<owner> vec target edit left else denied
+produce:
+  eq left 0 -> complete request
+request:
+  add calls calls 1
+  eq calls stop -> interrupted generate
+generate:
+  xor tail pos 90
+  owner.from item pos tail else interrupted
+  call vector_resize_put<owner> edit item next else broken
+  set left next
+  drop next
+  add pos pos 1
+  jump produce
+complete:
+  set phase 1
+  eq extra 0 -> close surplus
+surplus:
+  set pos 999
+  xor tail pos 90
+  owner.from item pos tail else close
+  call vector_resize_put<owner> edit item next -> impossible returned
+returned:
+  drop item
+  jump close
+interrupted:
+  set phase 2
+close:
+  call vector_resize_finish<owner> edit vec -> observe observe
+denied:
+  set phase 3
+observe:
+  add h 231 phase
+  mul h h 33
+  add h h calls
+  buffer.len size vec
+  mul h h 33
+  add h h size
+  buffer.capacity size vec
+  mul h h 33
+  add h h size
+drain:
+  buffer.take vec item else release
+  owner.load pos item 0 else corrupt
+  mul h h 33
+  add h h pos
+  drop item
+  jump drain
+release:
+  buffer.release_empty vec else faulted
+  set result h
+  return ok
+bad_item:
+  drop item
+cleanup:
+  buffer.take vec item else empty
+  drop item
+  jump cleanup
+empty:
+  buffer.release_empty vec else faulted
+failed:
+  return err
+broken:
+  fault
+impossible:
+  fault
+corrupt:
+  fault
+faulted:
+  fault
+end
