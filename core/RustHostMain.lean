@@ -8,7 +8,7 @@ open Vive
 private def exporter (file : String) : IO (String → Frontend.Result String) := do
   let input ← Values.readInput file
   let result := if input.usesStorage then do
-      let program ← Values.parseProgram input.texts >>= Values.check
+      let program ← Values.parseForCheck input.texts >>= Values.check
       pure (Values.Rust.emit program)
     else RustHost.prepare input.texts.head!.2
   let atFile := fun (err : String) => s!"{file}: {err}"
