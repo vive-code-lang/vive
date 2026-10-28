@@ -1,4 +1,3 @@
-import Vive.Values.CopyMemory
 import Vive.Values.Reference.Machine
 
 /-! Match the actual forward byte-map body and the actual mapper entry. Capacity
