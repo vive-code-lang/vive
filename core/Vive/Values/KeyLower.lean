@@ -2,8 +2,8 @@ import Vive.Values.Check
 import Vive.Values.KeyProcedures
 
 /-! Resolve finite generic instances and derive key operations before either
-    execution or native rendering. Every resulting procedure is checked again
-    with the ordinary value instruction and ownership rules. -/
+    execution or native rendering. The ordinary checker validates generated
+    procedure bodies with the same instruction and ownership rules as source. -/
 namespace Vive.Values
 
 private def procedure (p : Checked) (name : String) : Result CheckedProc :=
@@ -140,12 +140,13 @@ private def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt 
     labels := labels.reverse
     body := body }
 
-/-- Specialize the entry's reachable instances and derive ordinary checked
-    key procedures. A reference caller can keep executable source bodies. -/
-def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
+private def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
   let root ← procedure p entry
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  let all ← instances p entry
+  instances p entry
+
+private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
+    (keepConcrete : Bool) : Result Checked := do
   let mut requests := []
   for at_ in all do
     let proc ← procedure p at_.name
@@ -197,5 +198,35 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
     match sources.lookup proc.decl.name with
     | some source => { proc with decl := ValueInputs.publicScope proc.decl source }
     | none => proc }
+
+/-- Specialize the entry's reachable instances and derive ordinary checked
+    key procedures. A reference caller can keep executable source bodies. -/
+def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
+  lowerInstances p entry (← concreteInstances p entry) keepConcrete
+
+private def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) := do
+  let mut reversed := []
+  for inst in all do
+    if !inst.types.isEmpty then return none
+    let proc ← procedure p inst.name
+    let d := proc.decl
+    if !d.params.isEmpty || d.foreignSymbol.isSome || d.byteMap.isSome ||
+        d.tabulate.isSome || !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
+      return none
+    reversed := proc :: reversed
+  let procs := reversed.reverse
+  for proc in procs do
+    if (← proc.reachable).length != proc.code.size then return none
+  return some {p with procs}
+
+/-- Check the source once. A closed graph of ordinary concrete procedures
+    keeps its lexical identities, checked slots, PCs and unwind lists when
+    every instruction survives specialization. Discovery orders its workers. -/
+def prepareSourceLowering (source : Program) : Result (String → Result Checked) := do
+  let checked ← check source
+  return fun entry => do
+    let all ← concreteInstances checked entry
+    if let some graph ← sourceGraph? checked all then return graph
+    lowerInstances checked entry all false
 
 end Vive.Values

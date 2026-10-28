@@ -14,7 +14,7 @@ def check(binary, cc, sanitize):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         generated = []
-        for name in ('aliases', 'lifetime', 'walk'):
+        for name in ('aliases', 'lifetime', 'walk', 'window_at'):
             source = work / (name + '.c')
             with source.open('w') as output:
                 subprocess.run([binary, 'export', HERE / 'aliases.vive', name, 'vive_' + name], stdout=output, check=True)
@@ -27,7 +27,7 @@ def check(binary, cc, sanitize):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--native-c', type=Path, default=CORE / '.lake/build/bin/nativeC')
-    parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
+    parser.add_argument('--cc', default=os.environ.get('CC', 'clang'))
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     check(args.native_c, args.cc, args.sanitize)

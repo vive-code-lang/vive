@@ -57,7 +57,7 @@ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   return s.ty
 
 private def Emitter.place (e : Emitter) (i : Nat) : String :=
-  if e.valueWords.contains i || e.valueBytes.contains i then "a" ++ toString i
+  if e.valueInputs.contains i then "a" ++ toString i
   else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
   else if let some (root, field) := e.recordFields.bind (fun p => (p.field? i).map (p.root, ·)) then
     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
@@ -401,18 +401,20 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc p name
-    let valueBytes := e.byteInputs[name]?.getD []
+    let valueInputs := e.inputsByName[name]?.getD []
     let mut actuals : Array String := #[]
     let mut guards : Array String := #[]
     for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
       let parent := r i
-      let address := if valueBytes.contains pos then "" else "&"
+      let address := if valueInputs.contains pos then "" else "&"
       if let some w := windows.find? (·.position == pos) then
         let start := a w.start
         let count := a w.count
         if w.needsBounds args windows then
-          let test := if w.start == .lit 0 then s!"{count} > {parent}.len" else
-            s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+          let test := match w.start, w.count with
+            | .lit 0, _ => s!"{count} > {parent}.len"
+            | .reg _, .lit _ => s!"{parent}.len < {count} || {start} > {parent}.len - {count}"
+            | _, _ => s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
           guards := guards.push test
         -- Empty windows keep the parent's pointer, including null or an extent
         -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
@@ -420,7 +422,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         actuals := actuals.push (address ++ "(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
       else if (← e.typeAt i).reborrowsAs formal.ty then
         actuals := actuals.push (address ++ "(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
-      else if formal.ty.isScalar && args.count i > 1 then
+      else if formal.ty.isScalar && !valueInputs.contains pos && args.count i > 1 then
         -- Each read-only scalar actual gets a distinct C object at a restrict boundary.
         actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ parent ++ " }")
       else actuals := actuals.push (address ++ parent)
@@ -434,8 +436,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
     (inlineRoot : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
-    if e.valueBytes.contains i then "const " ++ e.layout.ctype s.ty ++ " a" ++ toString i
-    else if e.valueWords.contains i then "uint64_t a" ++ toString i else
+    if e.valueInputs.contains i then
+      (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   let qualifier := if outlined then "static __attribute__((noinline)) "
@@ -448,8 +450,9 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : 
 private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
   let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
+  let slot := e.place 0
   return ["  " ++ tableDeclaration words spec.width,
-    "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+    "  if (" ++ slot ++ " < UINT64_C(" ++ toString spec.count ++ ")) { " ++ slot ++ " = table[" ++ slot ++ "]; return true; }"]
 
 /-- Definition locals cannot capture the external function being called. -/
 private def foreignLocalPrefix (symbol : String) : String := Id.run do
@@ -819,15 +822,16 @@ private def Emitter.emit (e : Emitter) (p : Checked) (prototype : String) : Resu
     e.place n ++ " <= " ++ e.place owner ++ ".len"
   let call := fun (suffix : String) (values : List Nat) =>
     let args := (List.range e.argumentCount).map fun i =>
-      (if values.contains i then "*a" else "a") ++ toString i
+      (if values.contains i && !ordinary.valueInputs.contains i then "*a" else "a") ++ toString i
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
     let body ← ordinary.emitBody p code plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let fallback := {ordinary with valueWords := WordInputs.select e.proc}
+  let localWords := WordInputs.select e.proc
+  let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
   let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
-  let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
+  let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
   if e.stores.isSome then
     bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
@@ -855,9 +859,9 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
   return (widths.toList, fixedReads, fpEnvironment)
 
 private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Index)
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan)
     (inlineRoot : Option String := none) : Result (List String) := do
-  let emitters := Emitter.plan p layout names faulty fpEnvironment workers byteInputs
+  let emitters := Emitter.plan p layout names faulty fpEnvironment workers inputsByName
   -- The specialization contains only this root and its dependencies. A call back
   -- to the root could recurse, which GCC cannot promise to inline.
   let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
@@ -872,7 +876,7 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
 
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/
-def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (byteInputs : ByteInputs.Index) : Result String := do
+def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (inputsByName : InputPlan) : Result String := do
   unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
   let names := p.procs.map (·.decl.name)
@@ -881,7 +885,7 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (
     throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   let workers := CallBounds.plan p
   discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
-  let sections ← emitWorkers p layout names [] fpEnvironment workers byteInputs
+  let sections ← emitWorkers p layout names [] fpEnvironment workers inputsByName
   return String.intercalate "\n\n"
     (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map (signedHelper layout.namePrefix) ++
      sections ++ [wrapper])
@@ -902,11 +906,8 @@ inductive ExportPlacement where
   | external
   | embedded (inlineRoot : Bool)
 
-/-- Render one checked root with its own foreign grants. Embedded roots give their
-    wrapper internal linkage and qualify all file-scope private identifiers. -/
-def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : ExportPlacement) : Result RenderedExport := do
-  let p ← lowerKeys p proc
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -920,11 +921,11 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout := { layout with namePrefix }
-  let byteInputs := ByteInputs.index (ByteInputs.build p)
+  let inputsByName := Native.inputPlan p
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
-    (faulty.contains proc) fixedReads fpEnvironment (byteInputs[proc]?.getD [])
+    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD [])
   let types ← layout.emit p
-  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers byteInputs inlineRoot
+  let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
   let wrapper := (if embedded then "static inline " else "") ++ wrapper
@@ -933,6 +934,19 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      sections ++ [wrapper]) ++ "\n"
   return { symbol, code, providers, fpEnvironment }
+
+/-- Render one checked root with its own foreign grants. Embedded roots give their
+    wrapper internal linkage and qualify all file-scope private identifiers. -/
+def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
+    (placement : ExportPlacement) : Result RenderedExport := do
+  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
+
+/-- Check a source once and retain that origin for its subsequent exports. -/
+def prepareSourceExports (p : Program) (trusted : List String) :
+    Result (String → String → ExportPlacement → Result RenderedExport) := do
+  let lower ← prepareSourceLowering p
+  return fun proc symbol placement => do
+    renderSpecialized (← lower proc) proc symbol trusted placement
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

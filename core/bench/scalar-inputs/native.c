@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+bool vive_mixed_divisor(uint64_t value, uint64_t *out);
+bool vive_dynamic_state(uint64_t value, uint64_t *out);
 bool vive_repeated(uint64_t input, uint64_t *out);
 bool vive_integer(uint64_t input, uint64_t *out);
 bool vive_looped(uint64_t input, uint64_t *out);
@@ -38,8 +40,13 @@ int main(void) {
     const uint64_t sentinel = 19;
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
         uint64_t n = words[i], out = sentinel;
+        assert(vive_dynamic_state(n, &out) && out == 6 + 2 * n);
+        out = sentinel;
         assert(vive_repeated(n, &out) == (n != 0));
         assert(out == (n ? 1 : sentinel));
+        out = sentinel;
+        assert(vive_mixed_divisor(n, &out) == (n != 0));
+        assert(out == (n ? n / 2 + 1 : sentinel));
         assert(vive_integer(n, &out) && out == (n == UINT64_MAX));
         assert(vive_looped(n, &out) && out == 0);
         assert(vive_foreign_inputs(n, &out) && out == ((n & 1) ? n : 3 * n + 43));
@@ -97,5 +104,5 @@ int main(void) {
     out = sentinel;
     assert(!vive_byte_alias(pixels, 1, 1, &out));
     assert(out == sentinel && pixels[0] == 38 && pixels[1] == 1);
-    puts("24 integer, 5 f32, 7 f64, 90 windowed, 2 byte-alias and 16 foreign calls passed");
+    puts("Scalar, dynamic writeback, floating-point, window, byte-alias and foreign calls passed");
 }

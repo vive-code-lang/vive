@@ -1,4 +1,5 @@
 import Vive.Values.WordInputs
+import Vive.Values.ScalarInputs.Plan
 import Vive.Values.RangeHistory
 import Vive.Values.SlotUseReference
 
@@ -160,6 +161,15 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
     rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,parents_plain _ _ outside,
       child j calleeRow.2,initial]
     rfl
+
+/-- Every selected private word retains its input on every reference visit. -/
+theorem planFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)
+    (member : (name,i) ∈ planFormals (buildPlan p)) (path : History p policy proc start pc s) :
+    s[i]? = start[i]? := by
+  have closed := buildPlan_closed p
+  have row : eligible proc i = true ∧ proc.code.all (permits (planFormals (buildPlan p)) i) = true := by
+    simpa [validates,found] using List.all_eq_true.mp closed (name,i) member
+  exact plan_slot closed path i row.2
 
 /-- Literal and repeated actuals retain their value and occupancy at every
     reference-machine visit, including calls that return on the error edge. -/

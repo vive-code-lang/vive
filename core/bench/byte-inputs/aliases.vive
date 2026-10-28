@@ -32,6 +32,11 @@ proc aliases in src:bytes dst:mutbytes result?:word ok = result err =
   return ok
 end
 
+proc window_at in src:bytes offset:word result?:word ok = result err =
+  call shared src[offset,4] src[offset,4] result ?
+  return ok
+end
+
 private proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
   slice.open child parent first count else miss
   bytes.len width src

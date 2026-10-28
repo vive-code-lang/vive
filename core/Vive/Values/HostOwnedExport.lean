@@ -192,7 +192,7 @@ private def slotJson (d : Proc) (arg : ABIArg) : JsonOutput.Value :=
       ("representation", encode representation)])]
 
 /-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
-private def wrapperBody (layout : Layout) (args : List ABIArg) (valueBytes : List Nat) (placed : List Nat := []) : String :=
+private def wrapperBody (layout : Layout) (args : List ABIArg) (valueInputs : List Nat) (placed : List Nat := []) : String :=
   let locals := (args.filter fun a => !placed.contains a.index).map fun arg =>
     let s := arg.slot
     let n := toString arg.index
@@ -214,7 +214,7 @@ private def wrapperBody (layout : Layout) (args : List ABIArg) (valueBytes : Lis
   String.intercalate "\n" locals ++ "\n  bool ok = vv_p_0(" ++
     String.intercalate ", " (args.map fun a =>
       if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
-      else (if valueBytes.contains a.index then "x" else "&x") ++ toString a.index) ++ ");\n" ++
+      else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index) ++ ");\n" ++
     String.intercalate "\n" writes ++ "\n  return ok ? 2 : 1;\n"
 
 /-- The worker receives a local receiver snapshot. These operations access
@@ -236,7 +236,7 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
       | .fault => false
   return receiver.index
 
-private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem : String) (valueBytes : List Nat) : String := Id.run do
+private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem : String) (valueInputs : List Nat) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
   let overlap := (ByteRanges.guardRows (!·.shared) args).flatMap fun (a, partners) =>
@@ -256,12 +256,12 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem :
         s!"vv_byte_ranges_overlap(b{a.index}.data, b{a.index}.len, p{b.index}, sizeof({b.objectType}))"
   let byteGuards := String.intercalate "\n" byteLocals ++
     (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
-  let body := wrapperBody layout args valueBytes
+  let body := wrapperBody layout args valueInputs
   let placed := (OutputPlacement.select root.program root.decl.name).filter fun i =>
     args.any fun a => a.index == i && (a.caller == .wordOutput || a.caller == .hostOutput) &&
       !a.slot.live && a.writeOk && !a.writeErr
   let residentInputs := (args.filter fun a => a.caller == .hostInput).map (·.index)
-  let typedBody := wrapperBody layout args valueBytes (placed ++ residentInputs)
+  let typedBody := wrapperBody layout args valueInputs (placed ++ residentInputs)
   let head := fun name (exclusive : Option Nat) =>
     let params := args.map fun a => a.parameterType ++
       (if exclusive == some a.index then "restrict " else "") ++ "p" ++ toString a.index
@@ -292,9 +292,9 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
         plans.any (fun (_, _, stem) => symbol stem == host.dropSymbol || typedSymbol stem == host.dropSymbol) then
       throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
   let units ← plans.mapM fun (root,args,stem) => do
-    let byteInputs := ByteInputs.index (ByteInputs.build root.program)
-    let valueBytes := byteInputs[root.decl.name]?.getD []
-    let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem valueBytes) byteInputs
+    let inputsByName := inputPlan root.program
+    let valueInputs := inputsByName[root.decl.name]?.getD []
+    let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem valueInputs) inputsByName
     return (stem ++ ".c", code)
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
