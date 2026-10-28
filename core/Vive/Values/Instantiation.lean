@@ -7,18 +7,31 @@ import Vive.ControlFlow
     once on the source call graph, before native code enumerates instances. -/
 namespace Vive.Values
 
-def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
-  -- A trusted nounwind leaf has no Core body or modeled fault edges.
-  if p.decl.foreignSymbol.isSome then return []
-  let live ← (ControlFlow.reachable p.code.size fun pc => match p.code[pc]! with
+private def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
+  (ControlFlow.reachable p.code.size fun pc => match p.code[pc]! with
     | .ret _ | .fault => []
     | .jump target => [target]
     | .step op yes no => if op.canTakeFailure then [yes,no] else [yes]).mapError
       fun pc => s!"invalid value branch target {pc}"
+
+@[inline] private def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
+    Result (List α) := do
+  -- A trusted nounwind leaf has no Core body or modeled fault edges.
+  if p.decl.foreignSymbol.isSome then return []
+  let live ← p.reachableMask
   let mut rows := []
   for h : pc in [:p.code.size] do
-    if live[pc]! then rows := (p.code[pc], pc) :: rows
+    if live[pc]! then
+      if let some row := select p.code[pc] pc then rows := row :: rows
   return rows.reverse
+
+def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
+  p.filterMapReachable fun ins pc => some (ins, pc)
+
+private def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) :=
+  p.filterMapReachable fun ins _ => match ins with
+    | .step (.call name args _ _) .. => some (name, args)
+    | _ => none
 
 /-- An invocation after substituting its caller's concrete type arguments. -/
 structure ProcInstance where
@@ -30,9 +43,7 @@ def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (Strin
   ⟨name, args.map (·.subst bindings)⟩
 
 def CheckedProc.calleesAt (proc : CheckedProc) (bindings : List (String × Ty)) : Result (List ProcInstance) := do
-  return (← proc.reachable).filterMap fun (ins, _) => match ins with
-    | .step (.call name args _ _) _ _ => some (.ofCall name args bindings)
-    | _ => none
+  return (← proc.callSites).map fun (name, args) => .ofCall name args bindings
 
 /-- Visit each concrete procedure once, following callees in the order supplied. -/
 partial def ProcInstance.reachableFrom (root : ProcInstance)
@@ -72,12 +83,11 @@ private partial def reaches (edges : List Edge) (dst : Vertex) (pending seen : L
 def finiteNativeInstantiations (p : Checked) : Result Unit := do
   let mut edges := []
   for caller in p.procs do
-    for (ins,_) in ← caller.reachable do
-      if let .step (.call name types _ _) _ _ := ins then
-        let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
-        for (arg, param) in types.zip callee.decl.params do
-          for (var, grows) in variables arg do
-            edges := { src := (caller.decl.name,var), dst := (name,param), grows : Edge } :: edges
+    for (name, types) in ← caller.callSites do
+      let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
+      for (arg, param) in types.zip callee.decl.params do
+        for (var, grows) in variables arg do
+          edges := { src := (caller.decl.name,var), dst := (name,param), grows : Edge } :: edges
   for e in edges do
     if e.grows && reaches edges e.src [e.dst] [] then
       throw s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
