@@ -1,0 +1,791 @@
+{
+  "status": "frozen-before-client-adapter-replay",
+  "core_library_base": "210fbd9e66d03d18ab4b0c4deb6b9776c370c935",
+  "cases": [
+    {
+      "id": "empty-zero",
+      "inputs": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "empty-reserved",
+      "inputs": [
+        0,
+        2,
+        3,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          24
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "one",
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          2,
+          1
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "five",
+      "inputs": [
+        5,
+        1,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          15,
+          5,
+          5
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          32,
+          64
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "seventeen",
+      "inputs": [
+        17,
+        0,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          136,
+          16,
+          17
+        ],
+        "allocation_attempts": 4,
+        "requested_bytes": [
+          32,
+          64,
+          128,
+          256
+        ],
+        "successful_allocations": 4,
+        "released_blocks": 4,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "initial-one",
+      "inputs": [
+        5,
+        1,
+        1,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          15,
+          5,
+          5
+        ],
+        "allocation_attempts": 4,
+        "requested_bytes": [
+          8,
+          16,
+          32,
+          64
+        ],
+        "successful_allocations": 4,
+        "released_blocks": 4,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "initial-enough",
+      "inputs": [
+        5,
+        1,
+        17,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          15,
+          5,
+          5
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          136
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "upper-item",
+      "inputs": [
+        1,
+        63,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          63,
+          63,
+          1
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "upper-sequence",
+      "inputs": [
+        17,
+        47,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          935,
+          63,
+          17
+        ],
+        "allocation_attempts": 4,
+        "requested_bytes": [
+          32,
+          64,
+          128,
+          256
+        ],
+        "successful_allocations": 4,
+        "released_blocks": 4,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "zero-items",
+      "inputs": [
+        2,
+        0,
+        2,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          1,
+          2
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          16
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "guard-low",
+      "inputs": [
+        5,
+        3,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          25,
+          7,
+          5
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          32,
+          64
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "empty-guard",
+      "inputs": [
+        0,
+        4,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "late-guard",
+      "inputs": [
+        5,
+        4,
+        0,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          32,
+          64
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "checked-item",
+      "inputs": [
+        2,
+        63,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "checked-later-item",
+      "inputs": [
+        17,
+        48,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 3,
+        "requested_bytes": [
+          32,
+          64,
+          128
+        ],
+        "successful_allocations": 3,
+        "released_blocks": 3,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-open",
+      "inputs": [
+        5,
+        1,
+        2,
+        0
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          16
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-first-push",
+      "inputs": [
+        5,
+        1,
+        0,
+        0
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-growth",
+      "inputs": [
+        5,
+        1,
+        0,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          10,
+          4,
+          4
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          32,
+          64
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-initial-growth",
+      "inputs": [
+        5,
+        1,
+        2,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          3,
+          2,
+          2
+        ],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          16,
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-later-growth",
+      "inputs": [
+        17,
+        0,
+        0,
+        0
+      ],
+      "deny_allocation": 2,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          28,
+          7,
+          8
+        ],
+        "allocation_attempts": 3,
+        "requested_bytes": [
+          32,
+          64,
+          128
+        ],
+        "successful_allocations": 2,
+        "released_blocks": 2,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-last-growth",
+      "inputs": [
+        17,
+        0,
+        0,
+        0
+      ],
+      "deny_allocation": 3,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          120,
+          15,
+          16
+        ],
+        "allocation_attempts": 4,
+        "requested_bytes": [
+          32,
+          64,
+          128,
+          256
+        ],
+        "successful_allocations": 3,
+        "released_blocks": 3,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "unused-denial",
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          2,
+          2,
+          1
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "no-allocation-denial",
+      "inputs": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-before-guard",
+      "inputs": [
+        5,
+        4,
+        2,
+        1
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          16
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-push-then-guard",
+      "inputs": [
+        5,
+        4,
+        0,
+        1
+      ],
+      "deny_allocation": 1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 2,
+        "requested_bytes": [
+          32,
+          64
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "denied-push-before-arithmetic",
+      "inputs": [
+        2,
+        63,
+        0,
+        0
+      ],
+      "deny_allocation": 0,
+      "expected": {
+        "status": "returned",
+        "words": [
+          2,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          32
+        ],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "bad-count",
+      "inputs": [
+        18,
+        0,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "bad-seed",
+      "inputs": [
+        0,
+        64,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "bad-capacity",
+      "inputs": [
+        0,
+        0,
+        18,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "bad-bool",
+      "inputs": [
+        0,
+        0,
+        0,
+        2
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "word-count",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0,
+        0
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    },
+    {
+      "id": "word-bool",
+      "inputs": [
+        0,
+        0,
+        0,
+        18446744073709551615
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 0,
+        "requested_bytes": [],
+        "successful_allocations": 0,
+        "released_blocks": 0,
+        "live_blocks": 0
+      }
+    }
+  ],
+  "controls": {
+    "wrong-pop": "one",
+    "lost-refused-prefix": "denied-growth"
+  }
+}
