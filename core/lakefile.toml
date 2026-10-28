@@ -55,3 +55,8 @@ root = "HostOwnMain"
 [[lean_exe]]
 name = "declarations"
 srcDir = "tools"
+
+[[lean_exe]]
+name = "optimizerBufferReference"
+srcDir = "bench/optimizer"
+root = "BufferReference"

@@ -231,8 +231,9 @@ def verify_frame(path):
 
 
 def frame_raw(source, inputs):
-    observed = subprocess.check_output(["lake", "env", "lean", "--run", HERE.parent / "reach-memory/Reference.lean", source,
-        "transform_frame", *(",".join(map(str, words)) for words in inputs)], text=True, cwd=CORE, timeout=60)
+    observed = subprocess.check_output(
+        ["lake", "exe", "optimizerBufferReference", source, "transform_frame",
+         *(",".join(map(str, words)) for words in inputs)], text=True, cwd=CORE, timeout=60)
     return [None if x == "err" else int(x) for x in observed.splitlines()]
 
 
