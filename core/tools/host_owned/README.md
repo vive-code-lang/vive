@@ -50,6 +50,22 @@ transitive T bounds determine Send and every generated control remains !Sync.
 Typed methods call hidden typed entries; raw status0 remains a distinct
 no-transfer result. Both entry heads share worker and outcome writeback.
 
+## Rust item names
+
+The Rust binding preserves ordinary calls such as `Queue::new` and accepts Rust
+keywords through raw identifiers such as `r#match`. The five spellings `_`,
+`crate`, `self`, `Self` and `super`, and every name beginning with `ViveEsc_`,
+use `ViveEsc_` followed by their decimal character values separated by
+underscores. For example, the Rust spelling for a Vive owner named `Self` is
+`ViveEsc_83_101_108_102`. [Rust identifiers](https://doc.rust-lang.org/reference/identifiers.html)
+
+The generated result enum, byte descriptor and slot module start with `Call`,
+`__ViveBytes` and `slots`. Each gains trailing underscores until it has a free
+name among the projected owners. With an owner named `Call` and a method named
+`match`, Rust calls `Call::r#match` and reads the outcome through `Call_`.
+The manifest's C symbols, provider type paths and geometry keys retain their
+original spellings.
+
 ## Standalone Queue and Pair example
 
 This recipe uses a new example Value type containing String and Vec. Its provider
