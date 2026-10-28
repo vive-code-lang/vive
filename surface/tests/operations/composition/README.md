@@ -130,3 +130,10 @@ the same public query and independent receiver. It still requires ordinary Core
 admission and does not parse an owning Surface body. The twenty selected-role
 negative neighbors supplement the earlier complete-branch corpus; they do not
 replace it. The positive expansion emits the same Core as the explicit plan.
+
+Source/tools `9875af7e` pass the separate 6 Reference/48 native receiver and
+18/18 admitted-policy observations. The [retained role record](../../../../docs/spec/results/surface-operation-role-plan.json)
+stores the source/profile delta because every actual command receipt and
+observation equals the earlier explicit-plan run after path normalization.
+This finite case has one returned word and one duty; it does not qualify the
+multi-word return-order boundary raised by the subsequent design review.

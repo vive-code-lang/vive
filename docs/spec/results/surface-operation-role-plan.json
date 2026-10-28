@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "format": "branch-role-identical-receipts",
+  "base_record": "surface-operation-branch-plan.json",
+  "source_and_tools": "9875af7e653445aa72c57f4e7041b68375a48137"
+}

@@ -25,6 +25,19 @@ def expand_literal(baseline, record):
     return result
 
 
+def expand_roles(baseline, record):
+    """Reconstruct an actually executed role-plan run with identical receipts."""
+    assert record['schema_version'] == 1 and record['format'] == 'branch-role-identical-receipts'
+    assert record['base_record'] == 'surface-operation-branch-plan.json'
+    assert re.fullmatch(r'[0-9a-f]{40}', record['source_and_tools'])
+    validate(baseline, composition_plan=True)
+    result = deepcopy(baseline)
+    result.update(source_revision=record['source_and_tools'], core_tools_built_from=record['source_and_tools'],
+        source_kind='generated closed selected-role plan; no Surface body admission')
+    validate(result, role_plan=True)
+    return result
+
+
 def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False):
     assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
