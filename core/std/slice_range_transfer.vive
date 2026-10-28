@@ -2,7 +2,7 @@ import owned_vector.vive
 import compaction.vive
 
 # Validate both half-open ranges and their equal lengths before moving a value.
-private proc swap_count in a:word b:word left_len:word c:word d:word right_len:word count?:word ok = count err =
+private proc swap_count in val a:word val b:word val left_len:word val c:word val d:word val right_len:word count?:word ok = count err =
   locals other:word
   le a b else invalid
   le b left_len else invalid
