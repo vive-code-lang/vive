@@ -119,13 +119,16 @@ def main(args):
         expected = []
         for start, count, index in cases:
             ok = start <= 4 and count <= 4 - start and index < count
-            expected.append(10 + start + index if ok else None)
-        for values, value in zip(cases, expected):
-            result = json.loads(accepted([TOOLS / 'nativeC', 'reference', source, 'probe', *values]))
-            assert result == {'status': 'ok' if value is not None else 'err', 'result': value}, (values, result)
-        for entry, values, value in [('branch', [0], 12), ('branch', [1], 21), ('branch', [MAX], 21), ('reopen', [], 71)]:
+            expected.append(str(10 + start + index) if ok else 'err')
+        data = ''.join(f'{a} {b} {c}\n' for a, b, c in cases)
+        reference = accepted(['lake', 'env', 'lean', '--run', HERE / 'Reference.lean', source],
+                             cwd=CORE, input=data).splitlines()
+        assert reference == expected
+        entries = [('probe', [0, 1, 0], 10), ('probe', [0, 4, 4], None),
+                   ('branch', [0], 12), ('branch', [1], 21), ('branch', [MAX], 21), ('reopen', [], 71)]
+        for entry, values, value in entries:
             result = json.loads(accepted([TOOLS / 'nativeC', 'reference', source, entry, *values]))
-            assert result == {'status': 'ok', 'result': value}, (entry, values, result)
+            assert result == {'status': 'ok' if value is not None else 'err', 'result': value}, (entry, values, result)
         header = accepted([TOOLS / 'nativeC', 'export-local', source, 'probe', 'vive_probe',
                            'branch', 'vive_branch', 'reopen', 'vive_reopen'])
         (tmp / 'checked.h').write_text(header)
@@ -133,9 +136,8 @@ def main(args):
         flags = (['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-no-pie']
                  if args.sanitize else ['-O3'])
         accepted([args.cc, '-std=c11', *flags, '-I', CORE / 'runtime', '-I', tmp, HERE / 'host.c', '-o', exe])
-        data = ''.join(f'{a} {b} {c}\n' for a, b, c in cases)
         output = accepted([exe], input=data).splitlines()
-        assert output == [str(v) if v is not None else 'err' for v in expected]
+        assert output == expected
         file_trace = file_cases(tmp, args.cc, flags)
     print(f'{len(cases)} slice geometries, 4 branch/reopen histories in Reference and native, {rejected} source/export refusals, {len(file_trace)} real-file paths and 3 rejected file operations')
 
