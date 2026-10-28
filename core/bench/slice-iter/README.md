@@ -27,3 +27,5 @@ The table shows median Vive time divided by Rust time at 65,536 elements, with t
 | Exhaust with usize::MAX | 1.389 / 1.086 | 1.223 / 1.011 |
 
 Forward word traversal took about 77 µs for Vive and 88 µs for Rust in both layouts. Forward owning traversal took about 149 µs for Vive and 133 µs for Rust. The word result for repeated nth(3) changes direction with link order. The fixed read, clone, and out-of-range skip take only 2–4 ns each, so their ratios are especially sensitive to call and code layout. The source was measured in 64 cells at two sizes. Of 547 attempted pairs, 512 met the CPU-time and sibling-isolation criteria.
+
+A later study improves borrowed owning-element ordering and compares the same resident scan with Rust and C++20. [Borrowed owner comparison](traversal/owner-order/README.md)
