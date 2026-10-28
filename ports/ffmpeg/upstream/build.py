@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
             shutil.copyfile(library, staged)
         (source / "libavcodec/pcm.c").touch()
     target.mkdir(exist_ok=True)
-    flags = [*CONFIG]
+    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
     if library:
         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
                       "--extra-ldflags=-L" + str(link)))

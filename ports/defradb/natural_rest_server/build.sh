@@ -17,7 +17,7 @@ exporter="$core/.lake/build/bin/nativeC"
 "$exporter" export "$port/natural_json_output/document.vive" rest_document_with_visibility vive_rest_document_json_with_visibility > "$out/document.c"
 "$port/natural_rest/build.sh" "$core" "$out/policy"
 "$port/natural_collection_metadata/build.sh" "$core" "$out/collection"
-"${CC:-cc}" -std=c11 -O2 -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" \
+"${CC:-clang}" -std=c11 -O2 -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" \
     "$out/vive_rest_schema.c" "$out/vive_natural_schema_version_order.c" \
     "$out/command.c" "$out/field_error.c" "$out/syntax_error.c" "$out/document.c" "$out/collection/"*.c \
     "$out/policy/rest_mutation_reply.c" "$out/policy/rest_reject.c" "$out/policy/rest_scalar_error.c" \

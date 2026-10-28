@@ -11,6 +11,6 @@ emit() {
 emit "$src/../genesis_block/value.vive" document_block_cid
 emit "$src/edges.vive" dependency_offsets
 emit "$src/order.vive" causal_order
-"${CC:-cc}" -std=c11 -O2 -fPIC -shared -I"$core/runtime" \
+"${CC:-clang}" -std=c11 -O2 -fPIC -shared -I"$core/runtime" \
     "$out/document_block_cid.c" "$out/dependency_offsets.c" "$out/causal_order.c" \
     -o "$out/libdefra_history.so"
