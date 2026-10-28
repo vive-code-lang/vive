@@ -1,0 +1,33 @@
+import ../../std/owned_vector.vive
+
+opaque HostValue
+
+proc make in vec?:Vector<HostValue> cap:word ok vec cap err cap
+  buffer.init vec cap ?
+  return ok
+end
+
+proc push in vec:Vector<HostValue> item:HostValue ok vec err vec item
+  buffer.put vec item ?
+  return ok
+end
+
+proc at in vec:ref<Vector<HostValue>> index:word item?:ref<HostValue>@vec ok = item err =
+  call vector_get<HostValue> vec index item ?
+  return ok
+end
+
+proc trim in vec:Vector<HostValue> floor:word ok = err =
+  buffer.shrink_to vec floor ?
+  return ok
+end
+
+proc room in vec:ref<Vector<HostValue>> result?:word ok = result err =
+  buffer.capacity result vec
+  return ok
+end
+
+proc pop in vec:Vector<HostValue> item?:HostValue ok = item err =
+  buffer.take vec item ?
+  return ok
+end

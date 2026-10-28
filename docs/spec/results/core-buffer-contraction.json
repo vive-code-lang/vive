@@ -1,0 +1,43 @@
+{
+  "edition": "0.1-draft.53",
+  "contract_revision": 52,
+  "reviewed_implementation": "9d34bbe4d2cc7e374c549c639e34e00d26806089",
+  "implementation_donor": "49032593304cae68d7b77ae479668749f8d4c3b0",
+  "compiler_seed": "eb28e19fcd53c459edc001da382c6db867b62cad",
+  "reference": {
+    "nested_owner_result": {
+      "status": "ok",
+      "result": 47
+    },
+    "allocation_budget_cases": 180,
+    "resident_loan_refusal": "'vec' has a live read span or reference"
+  },
+  "owning_host": {
+    "element_size_bytes": 64,
+    "element_alignment_bytes": 64,
+    "histories": 98,
+    "allocation_refusals_in_histories": 21,
+    "observed": [
+      "original payload identity and order",
+      "resident address on refusal or unchanged capacity",
+      "allocator layout on allocation and deallocation",
+      "final drops"
+    ]
+  },
+  "theorems": [
+    "Vive.Std.BufferShrink.no_contraction",
+    "Vive.Std.BufferShrink.refused_keeps_backing",
+    "Vive.Std.BufferShrink.accepted_keeps_prefix",
+    "Vive.Std.BufferShrink.release_empty"
+  ],
+  "theorem_axioms": [
+    "propext",
+    "Quot.sound"
+  ],
+  "commands": [
+    "python3 core/bench/buffer-shrink/check.py --out <fresh-directory>",
+    "cd core && lake env lean bench/buffer-shrink/Shrink.lean",
+    "python3 scripts/specs.py --conformance"
+  ],
+  "scope": "The Lean statements cover the actual reference operation. The Clang and Rust host fixtures observe physical allocation behavior and custody for the tested provider."
+}

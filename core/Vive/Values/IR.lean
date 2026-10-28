@@ -406,6 +406,7 @@ inductive Op where
   | relateRefs (relation : RefRelation) (dst a b : Nat)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
+  | shrinkTo (buf : Nat) (floor : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
@@ -431,7 +432,7 @@ def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.fromBits .binary32 _) => true
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
-  | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
+  | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false

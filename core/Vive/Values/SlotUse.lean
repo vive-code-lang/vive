@@ -20,7 +20,7 @@ def footprint (i : Nat) : Op → Option Bool
   | .compactClose a b | .compactNext a b | .compactNextBack a b
   | .compactKeep a b | .compactLast a b | .slen a b | .scap a b => some (a == i || b == i)
   | .pack d fields | .unpack d fields => some (d == i || fields.contains i)
-  | .alloc d a | .init d a | .reserve d a | .sinit d a => some (d == i || argUses i a)
+  | .alloc d a | .init d a | .reserve d a | .shrinkTo d a | .sinit d a => some (d == i || argUses i a)
   | .fromWords d values => some (d == i || values.any (argUses i))
   | .store d a b | .byteStore d a b _ => some (d == i || argUses i a || argUses i b)
   | .load d s a | .byteLoad d s a _ | .borrowCell d s a => some (d == i || s == i || argUses i a)
