@@ -1,4 +1,4 @@
-#![forbid(unsafe_code)]
+#![deny(unsafe_op_in_unsafe_fn)]
 use std::collections::VecDeque;
 
 #[cfg(owned)]
@@ -27,7 +27,7 @@ fn keep(tag:u64, pred:u64)->bool {
     match pred { 0=>true,1=>false,2=>tag&1==0,_=>tag!=1 }
 }
 #[inline(never)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn xatu_filter(q:&mut VecDeque<Item>,limit:u64,pred:u64,mode:u64,h:&mut u64) {
     let mut seen=0;
     if mode==0 {
@@ -47,7 +47,7 @@ pub fn xatu_filter(q:&mut VecDeque<Item>,limit:u64,pred:u64,mode:u64,h:&mut u64)
     *h=h.wrapping_mul(33).wrapping_add(seen);
 }
 #[inline(never)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn vive_retained(cap:u64,n:u64,front:u64,limit:u64,pred:u64,mode:u64,out:&mut u64)->bool {
     let mut q=VecDeque::with_capacity(cap as usize);
     for i in 0..n {

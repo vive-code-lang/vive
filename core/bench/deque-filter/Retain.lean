@@ -12,7 +12,7 @@ theorem next_slot (bits : Nat) (fits : bits ≤ 64) (pos mask : UInt64)
 
 /-- Two distinct logical offsets in one traversal never occupy the same slot.
     This applies while an unvisited resident remains beyond a compaction gap. -/
-theorem separate (start : head < cap) (gap : write < read) (unread : read < cap) :
+theorem separate {head cap read write : Nat} (start : head < cap) (gap : write < read) (unread : read < cap) :
     (head + write) % cap ≠ (head + read) % cap := by
   by_cases w : head + write < cap <;> by_cases r : head + read < cap
   · rw [Nat.mod_eq_of_lt w, Nat.mod_eq_of_lt r]; omega
