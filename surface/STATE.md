@@ -22,6 +22,31 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
+The independent split runtime control is now frozen and qualified at `16a35997`:
+six Reference/48 native observations include stale receipts, final buffer values,
+late settlement, generation exhaustion and real allocation denial. Three wrong
+but admitted Core policies disagree on the required 18/18 observations. The
+[raw record](../docs/spec/results/surface-operation-split-runtime.json) remains
+hand-Core evidence, not Surface compilation.
+
+Internal literal specialization at `f72bea1c` preserves every nonliteral role,
+exact view and ordinary exit. It rejects resource capture and unsupported words.
+The next [source comparison](../docs/research/operation-source-boundary.md#compare-whole-contract-forwarding-before-adding-product-machinery)
+keeps the explicit product and a shorter whole-contract forwarding candidate;
+neither owning-result spelling is admitted yet. The internal emitter is now qualified at `80cb62d3`: its
+[separate generated-plan record](../docs/spec/results/surface-operation-split-planned.json)
+passes the same 6/48 and three policy mutations (18/18). Next freeze source
+refusals and implement compact private forwarding with complete private context.
+Keep ordinary public API/export visibility unchanged. The next paired Surface
+contract slot has been requested after the upcoming Core edition; shared files
+remain with Core.
+
+The `61aac706` Core width/byte-loop carry is preserved at `9348f183`. With actual
+rebuilt tools at that merge, both receivers repeat (split 6/48 plus three mutants;
+terminal 40/160), and the real public query passes eleven operation projections
+and four literal specializations. All 380 Surface tests and paired static checks
+pass. These replay receipts remain local; original public evidence is unchanged.
+
 D50/C49 is published at `fd4aa610`, with accepted board notification and the
 shared edition files handed back to Core. The independent one-literal holdout
 at `684f68b6` passes 40 Reference/160 native observations. Its

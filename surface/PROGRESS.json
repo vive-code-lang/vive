@@ -293,8 +293,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "split-completion-source-frozen",
-    "summary": "D50/C49 publishedfd4aa610 with shared specs handed back to Core. Independent zero holdout qualifies; next split owning result is frozen as candidate source and checked Core neighbors, not admitted Surface.",
+    "status": "split-internal-emitter-qualified",
+    "summary": "Internal flat emitter80cb62d3 passes the independent split receiver6/48 plus3 mutations18/18. The compact whole-contract forwarding candidate is selected for the next private source slice; explicit product remains the comparison. Neither new source route is admitted yet.",
     "paths": [
       "surface/compiler",
       "surface/tests/operations",
@@ -303,12 +303,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Qualify independent split-result native backing/refusal behavior",
-      "Implement reviewed private forwarding with flat owning exit slots; no stored Core product or hidden trap"
+      "Preserve incoming Core organization changes and compare admitted/generated output before publication",
+      "Freeze source refusals for standalone private literal forwarding, with complete private authoring context",
+      "Implement the bounded source route; pair its contract after Core hands back the next edition slot"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "fd4aa6108220a926d91367c3d6cd4f69b02027ef"
+    "published_checkpoint": "1815067f83efaf77e156baf758448bea871b55f0"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1589,7 +1590,7 @@
       ],
       "authoring_cohort": false
     },
-    "latest_unit_groups": 373,
+    "latest_unit_groups": 380,
     "split_source": {
       "source": "55c67a2a7df35a952b5a7038e11498e73f3d9022",
       "tools": "684f68b6da5686f74a936b946344a59d5ecd2b96",
@@ -1606,6 +1607,46 @@
       "native_observations": 160,
       "split_source_pairs": 10,
       "raw_receipts": "Local replay; earlier committed raw records retain their original pins"
+    },
+    "split_runtime": {
+      "source_and_tools": "16a35997fccf95dffbd5e37a0b7f72ed9df37445",
+      "report": "docs/spec/results/surface-operation-split-runtime.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "admitted_policy_mutants": 3,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "surface_source_compiled": false
+    },
+    "literal_specialization": {
+      "implementation": "surface/compiler/operation_literals.py",
+      "source": "f72bea1c",
+      "unit_groups": 5,
+      "actual_public_projections": 11,
+      "specialized_operations": 4,
+      "source_admitted": false,
+      "numeric_domain_widened": false
+    },
+    "width_carry_replay": {
+      "source_and_tools": "9348f183d86c8a4132be433c47010b5a44321c29",
+      "terminal_reference": 40,
+      "terminal_native": 160,
+      "split_reference": 6,
+      "split_native": 48,
+      "split_mutants": 3,
+      "operation_queries": 11,
+      "literal_specializations": 4,
+      "raw_receipts": "Local replay; original committed evidence pins remain unchanged"
+    },
+    "split_planned_emission": {
+      "source_and_tools": "80cb62d3dcc5b9ed40ab49f793fd84a53cca0ddb",
+      "report": "docs/spec/results/surface-operation-split-planned.json",
+      "reference_observations": 6,
+      "native_observations": 48,
+      "admitted_policy_mutants": 3,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "source_admitted": false
     }
   }
 }
