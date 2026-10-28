@@ -174,7 +174,7 @@ advance:
   add i i 1
   jump next
 different:
-  value.cmp order a b
+  select.lt order a b 0 2
   return ok
 lengths:
   ref.len n left

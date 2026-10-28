@@ -12,6 +12,7 @@ private def byteList (text : String) : IO ByteArray := do
 def main (args : List String) : IO Unit := do
   let [source, cases] := args | throw <| IO.userError "expected map source and cases"
   let p ← IO.ofExcept <| check (← readProgram source)
+  let mut previous : Option (String × HostEntry) := none
   for line in (← IO.FS.readFile cases).splitOn "\n" do
     if line.isEmpty then continue
     let name :: input :: output :: status :: captured := line.splitOn " " | throw <| IO.userError line
@@ -24,7 +25,11 @@ def main (args : List String) : IO Unit := do
     let arguments ← captured.mapM fun token => do
       let some n := token.toNat? | throw <| IO.userError token
       return HostInput.word n.toUInt64
-    let (report, views) ← IO.ofExcept <| runHostObserved p name (viewsIn ++ arguments)
+    let entry ← match previous.filter (·.1 == name) with
+      | some (_, entry) => pure entry
+      | none => IO.ofExcept <| prepareHostEntry p name
+    previous := some (name, entry)
+    let (report, views) ← IO.ofExcept <| entry.runObserved (viewsIn ++ arguments)
     let word := if status == "err" || status == "fault" then none else status.toNat?.map Nat.toUInt64
     unless report.ok == word.isSome && report.word == word && report.fault.isSome == (status == "fault") &&
         views.map ByteArray.data == (if inPlace then #[want.data] else #[src.data, want.data]) do

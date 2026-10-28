@@ -1,0 +1,68 @@
+import ../../std/slice_iter.vive
+
+resource Duty payload:owner
+
+private proc push in vec:Vector<Duty> id:word ok = err =
+  locals item:Duty box:owner tail:word
+  xor tail id 90
+  owner.from box id tail ?
+  pack item box
+  buffer.put vec item else retained
+  return ok
+retained:
+  unpack item box
+  drop box
+  return err
+end
+
+# The yielded element survives the iterator position. The vector still owns
+# both original obligations, which this client settles explicitly at the end.
+proc held_trace in a:word b:word skip:word back:word result?:word ok = result err =
+  locals vec:Vector<Duty> data:slice<Duty> it:SliceIter<Duty>@data item:Duty held:ref<Duty> box:owner payload:ref<owner> n:word h:word flag:word id:word
+  set n 2
+  set flag 0
+  set h 7
+  buffer.init vec n ?
+  call push vec a else clean
+  call push vec b else clean
+  slice.open data vec 0 n else clean
+  call slice_iter<Duty> data it else bad_view
+  eq back 0 -> front tail
+front:
+  call slice_iter_nth<Duty> data it skip held -> consume absent
+tail:
+  call slice_iter_nth_back<Duty> data it skip held -> consume absent
+consume:
+  drop it
+  ref.field payload held payload
+  ref.load id payload 0 else bad_ref
+  drop payload
+  drop held
+  jump done
+absent:
+  drop it
+  set id 17
+done:
+  mul h h 33
+  add h h id
+  set flag 1
+bad_view:
+  drop data
+clean:
+  call vector_pop<Duty> vec item else empty
+  unpack item box
+  drop box
+  jump clean
+empty:
+  call vector_release_empty<Duty> vec -> finished clean
+finished:
+  eq flag 1 else refused
+  set result h
+  return ok
+bad_ref:
+  drop payload
+  drop held
+  jump bad_view
+refused:
+  return err
+end

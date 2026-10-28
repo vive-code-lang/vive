@@ -1,5 +1,4 @@
 import Vive.Values.Optimize.EqualFields
-import Vive.Values.CopyBytes
 import Vive.Values.Reference.Machine
 
 namespace Vive.Values.EqualFields

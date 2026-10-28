@@ -190,6 +190,8 @@ def install_native_archive(crate: Path, core: Path, exports: list[tuple[str, Pat
 def install(checkout: Path, compiler: Path, native: bool = False) -> None:
     operations = checkout / "crates/query/src/mapper/filter/eval"
     plan = checkout / "crates/query/src/plan"
+    order = plan / "vive_order"
+    order.mkdir()
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
     index = checkout / "crates/db/src/index/manager"
@@ -214,9 +216,12 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
     original.write_text(cursor_reference[:dto] + "pub use query::plan::CursorPageInfo;" +
                         cursor_reference[end:])
 
-    for source, procedure, target in [
+    exports = [
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
         ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
+        ("order_by/order.vive", "ranked_words", order / "scalar.rs"),
+        ("order_by/order.vive", "directed", order / "direction.rs"),
+        ("../../core/std/byte_order.vive", "byte_compare", order / "bytes.rs"),
         ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
         ("counter_delta/checked.vive", "checked_value", crdt / "vive_counter_delta_generated.rs"),
         ("field_validation/field_validation.vive", "field_validation", collection / "vive_field_validation.rs"),
@@ -235,18 +240,17 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
         ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
-    ]:
-        code = subprocess.check_output([compiler, "export", HERE / source, procedure])
-        target.write_bytes(code)
-
+    ]
     if not native:
-        code = subprocess.check_output([compiler, "export", HERE / "unique_delete/action.vive", "owner_equal"])
-        (stored_index / "vive_unique_delete_generated.rs").write_bytes(code)
+        exports.append(("unique_delete/action.vive", "owner_equal", stored_index / "vive_unique_delete_generated.rs"))
+    args = [arg for source, procedure, target in exports for arg in (HERE / source, procedure, target)]
+    subprocess.run([compiler, "export-many", *args], check=True)
 
     for source, target in [
         ("like/binding.rs", operations / "vive_like_binding.rs"),
         ("like/differential.rs", operations / "vive_like_differential.rs"),
         ("limit/differential.rs", checkout / "crates/query/tests/vive_limit.rs"),
+        ("order_by/field_order.rs", plan / "field_order.rs"),
         ("lww/binding.rs", crdt / "vive_lww_binding.rs"),
         ("counter_delta/binding.rs", crdt / "vive_counter_delta_binding.rs"),
         ("field_validation/binding.rs", collection / "vive_field_validation_binding.rs"),
@@ -264,7 +268,7 @@ def install(checkout: Path, compiler: Path, native: bool = False) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission", "upsert", "stale_unique", "unique_delete"):
+    for name in ("like", "limit", "order_by", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission", "upsert", "stale_unique", "unique_delete"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 

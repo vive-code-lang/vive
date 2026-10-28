@@ -1,0 +1,88 @@
+import natural_mapping.vive
+import ../genesis_block/create.vive
+
+proc natural_entry in layout:bytes body:bytes limit:word at:word nullable:word slot?:word kind?:word bits?:word name_at?:word name_size?:word text_at?:word text_size?:word next?:word reason?:word ok = slot kind bits name_at name_size text_at text_size next err = reason
+  locals width:word value:word s:word k:word num:word pos:word len:word end:word tag:word
+  add end at 2
+  le end limit else malformed
+  bytes.load s body at else malformed
+  add value at 1
+  bytes.load width body value else malformed
+  add value value 1
+  add end value width
+  le end limit else malformed
+  eq nullable 1 -> maybe_null scalar
+maybe_null:
+  lt 0 width else malformed
+  bytes.load tag body value else malformed
+  eq tag 0 -> null scalar
+null:
+  eq width 1 else malformed
+  drop tag
+  call natural_mapping_field layout s tag pos len else outside
+  set k 3
+  set num 0
+  jump decoded
+scalar:
+  call natural_scalar layout s body value width k num pos len reason -> decoded refused
+decoded:
+  set slot s
+  set kind k
+  set bits num
+  set name_at pos
+  set name_size len
+  set next end
+  add text_at value 1
+  sub text_size width 1
+  return ok
+outside:
+  set reason 4
+refused:
+  return err
+malformed:
+  set reason 1
+  return err
+end
+
+# Work windows hold scalar CBOR at 0, the field bodies at 80 and 400, and the
+# composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
+# contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
+proc natural_genesis in layout:bytes body:bytes work:mutbytes first_slot?:word a_size?:word b_size?:word parent_size?:word reason?:word ok = first_slot a_size b_size parent_size err = reason
+  locals slot_a:word count:word n:word kind_a:word bits_a:word name_a:word length_a:word text_a:word width_a:word kind_b:word bits_b:word name_b:word length_b:word text_b:word width_b:word second:word next:word end:word
+  bytes.len n body
+  bytes.load count body 2 else malformed
+  le 1 count else malformed
+  le count 2 else malformed
+  call natural_entry layout body n 3 0 slot_a kind_a bits_a name_a length_a text_a width_a next reason -> first refused
+first:
+  eq count 2 -> another only
+only:
+  set kind_b 0
+  set bits_b 0
+  set name_b 0
+  set length_b 0
+  set text_b 0
+  set width_b 0
+  set end next
+  jump finish
+another:
+  call natural_entry layout body n next 0 second kind_b bits_b name_b length_b text_b width_b end reason -> distinct refused
+distinct:
+  eq second slot_a -> duplicate finish
+duplicate:
+  set reason 4
+  return err
+finish:
+  eq end n else malformed
+  call document_genesis layout[1,59] count layout[name_a,length_a] kind_a bits_a body[text_a,width_a] layout[name_b,length_b] kind_b bits_b body[text_b,width_b] work[0,80] work[80,320] work[400,320] work[720,384] work[1104,208] work[1312,151] a_size b_size parent_size else unavailable
+  set first_slot slot_a
+  return ok
+refused:
+  return err
+malformed:
+  set reason 1
+  return err
+unavailable:
+  set reason 3
+  return err
+end

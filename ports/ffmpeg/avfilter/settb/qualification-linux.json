@@ -1,0 +1,191 @@
+{
+  "upstream": {
+    "project": "FFmpeg",
+    "tag": "n8.1.1",
+    "git": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  },
+  "source": {
+    "public_base": "08f18c817b05c8e56c0b43846547ab64e95849d7",
+    "existing_caller_registry_fix": "a994c27291867178c6aea0b689f688fac543a1e3",
+    "provider": "1272d69792b7dc4f387d8b3349351f36af80b697"
+  },
+  "registrations": [
+    "ff_vf_settb",
+    "ff_af_asettb"
+  ],
+  "checked_behavior": [
+    "expression variables and checked rational admission",
+    "frame PTS and duration rescaling",
+    "EOF and backward status propagation",
+    "frame transfer, refusal cleanup and input demand"
+  ],
+  "native_operations": [
+    "AVExpr evaluation and floating-point to rational conversion",
+    "AVFilter and AVFrame storage, queues, reference release and logging"
+  ],
+  "regular": {
+    "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "programs": {
+      "stock": {
+        "ffmpeg": "c2ea4331ede2095b27d1014e2ae358926ec5289a",
+        "ffprobe": "876ff6d473834fb11805b92e2199750ee2c4715c",
+        "settb_o_bytes": 7168,
+        "settb_o_imports": []
+      },
+      "vive": {
+        "ffmpeg": "5e47e1f11136566f90d5a016c71dfcdf58094ffa",
+        "ffprobe": "4db3c9174f7549c9d38fbb41bec62038321e54b1",
+        "settb_o_bytes": 9368,
+        "settb_o_imports": [
+          "vive_settb_activate",
+          "vive_settb_config"
+        ]
+      }
+    },
+    "registered_objects_checked": 35,
+    "registered_names_per_category": {
+      "decoders": 52,
+      "encoders": 42,
+      "demuxers": 36,
+      "muxers": 36,
+      "filters": 23,
+      "bsfs": 10
+    },
+    "original_fate": {
+      "stock": "filter-atrim-duration:0::",
+      "vive": "filter-atrim-duration:0::"
+    }
+  },
+  "instrumented": {
+    "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "target_flags": [
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "-fno-omit-frame-pointer"
+    ],
+    "leak_detection": true,
+    "programs": {
+      "stock": {
+        "ffmpeg": "db6e595d8755d2198224ab2cbe715a2b0c728e9c",
+        "ffprobe": "99c66c12981fe9d5b3bcae31ad49343a1784ca71",
+        "settb_o_bytes": 34520,
+        "settb_o_imports": []
+      },
+      "vive": {
+        "ffmpeg": "057d38d4ff1beee4e02992ac8764b78423910e7f",
+        "ffprobe": "1f9ae0e749da09e98243a327861360f8119ef281",
+        "settb_o_bytes": 49592,
+        "settb_o_imports": [
+          "vive_settb_activate",
+          "vive_settb_config"
+        ]
+      }
+    },
+    "original_fate": {
+      "stock/fate-filter-setpts": "filter-setpts:0::",
+      "stock/fate-filter-atrim-duration": "filter-atrim-duration:0::",
+      "vive/fate-filter-setpts": "filter-setpts:0::",
+      "vive/fate-filter-atrim-duration": "filter-atrim-duration:0::"
+    },
+    "fixture_generator": {
+      "source": "FFmpeg tests/audiogen.c:92",
+      "first_attempt": "The original host generator stopped at a signed left shift of -4534 under fatal UBSan.",
+      "host_replay": "Unmodified FFmpeg audiogen.c built with GCC generated the same 1,058,446-byte upstream PCM fixture in all four program builds.",
+      "separate_control": "A scratch host generator with the single shift replaced by multiplication passed ASan and UBSan and emitted the same complete file. The FFmpeg target binaries remained instrumented."
+    }
+  },
+  "media": {
+    "files": [
+      "h264/intra_refresh.h264",
+      "wav/200828-005.wav"
+    ],
+    "transports": [
+      "regular file",
+      "stdin pipe"
+    ],
+    "expressions": [
+      "intb",
+      "AVTB",
+      "1/1000"
+    ],
+    "frames_per_case": 4,
+    "h264_decoded_bytes_per_case": 460800,
+    "broadcast_wave_decoded_bytes_per_case": 65536,
+    "broadcast_wave_independent_pcm": {
+      "sample_rate": 48000,
+      "channels": 2,
+      "bytes": 65536
+    },
+    "invalid_expressions": [
+      "0",
+      "unknown_timebase"
+    ],
+    "ffmpeg_exit_for_each_invalid_input": 234
+  },
+  "direct_per_build_profile": {
+    "frames": 336,
+    "formats": {
+      "forwarded": 299,
+      "native_refusal": 0,
+      "hardware_without_frames_context": 16
+    },
+    "options": 26,
+    "metadata": 32,
+    "fenv": 48,
+    "edges": 89,
+    "field_failure_rows": [
+      "0 fields-fail pts=7 rc=-558323010 in=0,0,0 out=0,0,0 injected=1 drop=1 final=1",
+      "1 fields-fail pts=7 rc=-558323010 in=0,0,0 out=0,0,0 injected=1 drop=1 final=1"
+    ],
+    "numeric": "112118 native rational and timestamp comparisons"
+  },
+  "changed_checked_source": {
+    "edit": "settb_config sets variable AVTB to 1/500000 rather than 1/1000000 in the control program.",
+    "program": "7f920a99f290686c7ca880d62b196adff0f3696a",
+    "audio_pts": {
+      "from_pts": [
+        "0",
+        "85333",
+        "170667",
+        "256000"
+      ],
+      "to_pts": [
+        "0",
+        "42667",
+        "85333",
+        "128000"
+      ]
+    },
+    "video_pts": {
+      "from_pts": [
+        "0",
+        "40000",
+        "80000",
+        "120000"
+      ],
+      "to_pts": [
+        "0",
+        "20000",
+        "40000",
+        "60000"
+      ]
+    },
+    "result": "Files and pipes gave the same changed AVTB timestamps. The four decoded-frame checksums and intb controls matched."
+  },
+  "registry_prerequisite": {
+    "existing_parent_callers": 34,
+    "stock_unmodified_check_exit": 1,
+    "corrected_check_exit": 0,
+    "fixed_mp3_file_and_pipe_each": {
+      "decoded_bytes": 41660,
+      "requant_calls": 52,
+      "stereo_calls": 26,
+      "imdct_calls": 52,
+      "synthesis_calls": 936
+    },
+    "ffprobe_flat_file_and_pipe_each": {
+      "bytes": 51,
+      "calls": 1
+    }
+  }
+}

@@ -49,6 +49,8 @@ The ordinary C backend produces standalone executables and can export a checked 
 
 For direct Rust ports, `lake exe nativeRust export FILE PROCEDURE` emits an inline Rust module over the caller's existing records, slices and strings. Host bindings expose borrowed fields; scalar results return without packing or allocation. This route uses a host-specific type table in the shared elaborator and safe Rust lifetime checking. It is separate from the System value universe and has no native correspondence theorem. [Rust host interface and example](bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
+`lake exe nativeRust export-many FILE PROCEDURE OUTPUT ...` writes each Rust module to its own file. Keep entries from the same source together to parse and check that source once. All entries must compile before the command writes any modules.
+
 For a program that imports `storage`, the same Rust command checks the Values
 source and emits `evaluate` over borrowed `&[u8]` inputs and word scalars.
 Success returns `Some` with the declared result words. Refusal returns `None`.

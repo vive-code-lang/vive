@@ -1,0 +1,112 @@
+diff --git a/crates/query/src/plan/orderby.rs b/crates/query/src/plan/orderby.rs
+index 7599103..f511124 100644
+--- a/crates/query/src/plan/orderby.rs
++++ b/crates/query/src/plan/orderby.rs
+@@ -9,6 +9,9 @@ use crate::error::{QueryError, Result};
+ use crate::mapper::{OrderBy, OrderCondition, OrderDirection};
+ use crate::planner::{index_selection::CursorSeek, Doc, ExecInfo, PlanNode};
+ 
++#[path = "field_order.rs"]
++mod field_order;
++
+ /// OrderByNode sorts documents based on ORDER BY conditions.
+ ///
+ /// A known ordered prefix bounds buffering to one equal-prefix group.
+@@ -95,83 +98,6 @@ impl OrderByNode {
+         Ok(())
+     }
+ 
+-    /// Compare two JSON values, returning Ordering.
+-    ///
+-    /// Follows Go DefraDB semantics:
+-    /// - Null < any non-null value
+-    /// - Same-type comparisons use natural ordering
+-    /// - Cross-type comparisons fall back to type name ordering
+-    fn compare_values(a: Option<&JsonValue>, b: Option<&JsonValue>) -> Ordering {
+-        match (a, b) {
+-            // Both null or missing - equal
+-            (None, None) => Ordering::Equal,
+-            (Some(JsonValue::Null), Some(JsonValue::Null)) => Ordering::Equal,
+-            (None, Some(JsonValue::Null)) => Ordering::Equal,
+-            (Some(JsonValue::Null), None) => Ordering::Equal,
+-
+-            // Null/missing before any value
+-            (None, Some(_)) => Ordering::Less,
+-            (Some(JsonValue::Null), Some(_)) => Ordering::Less,
+-            (Some(_), None) => Ordering::Greater,
+-            (Some(_), Some(JsonValue::Null)) => Ordering::Greater,
+-
+-            // Both have values
+-            (Some(a_val), Some(b_val)) => Self::compare_non_null(a_val, b_val),
+-        }
+-    }
+-
+-    /// Compare two non-null JSON values
+-    fn compare_non_null(a: &JsonValue, b: &JsonValue) -> Ordering {
+-        match (a, b) {
+-            // Numbers: Convert to f64 for comparison. Large integers beyond ~2^53 may
+-            // lose precision. NaN values are treated as equal to avoid non-determinism.
+-            (JsonValue::Number(a_num), JsonValue::Number(b_num)) => {
+-                let a_f = a_num.as_f64().unwrap_or(0.0);
+-                let b_f = b_num.as_f64().unwrap_or(0.0);
+-                a_f.partial_cmp(&b_f).unwrap_or(Ordering::Equal)
+-            }
+-
+-            // Strings
+-            (JsonValue::String(a_str), JsonValue::String(b_str)) => a_str.cmp(b_str),
+-
+-            // Booleans: false < true
+-            (JsonValue::Bool(a_bool), JsonValue::Bool(b_bool)) => a_bool.cmp(b_bool),
+-
+-            // Arrays: compare element by element
+-            (JsonValue::Array(a_arr), JsonValue::Array(b_arr)) => {
+-                for (a_elem, b_elem) in a_arr.iter().zip(b_arr.iter()) {
+-                    let cmp = Self::compare_non_null(a_elem, b_elem);
+-                    if cmp != Ordering::Equal {
+-                        return cmp;
+-                    }
+-                }
+-                a_arr.len().cmp(&b_arr.len())
+-            }
+-
+-            // Objects: compare by JSON string representation (last resort)
+-            (JsonValue::Object(_), JsonValue::Object(_)) => {
+-                let a_str = a.to_string();
+-                let b_str = b.to_string();
+-                a_str.cmp(&b_str)
+-            }
+-
+-            // Different types: compare by type name for deterministic ordering
+-            _ => Self::type_order(a).cmp(&Self::type_order(b)),
+-        }
+-    }
+-
+-    /// Get type ordering priority (for cross-type comparisons)
+-    fn type_order(v: &JsonValue) -> u8 {
+-        match v {
+-            JsonValue::Null => 0,
+-            JsonValue::Bool(_) => 1,
+-            JsonValue::Number(_) => 2,
+-            JsonValue::String(_) => 3,
+-            JsonValue::Array(_) => 4,
+-            JsonValue::Object(_) => 5,
+-        }
+-    }
+-
+     /// Static version of compare_docs that doesn't require &self
+     fn compare_docs_static(
+         a: &Doc,
+@@ -198,12 +124,7 @@ impl OrderByNode {
+         let a_val = Self::get_field_value_static(a, &condition.fields, mapping);
+         let b_val = Self::get_field_value_static(b, &condition.fields, mapping);
+ 
+-        let cmp = Self::compare_values(a_val, b_val);
+-
+-        match condition.direction {
+-            OrderDirection::Asc => cmp,
+-            OrderDirection::Desc => cmp.reverse(),
+-        }
++        field_order::compare(a_val, b_val, condition.direction)
+     }
+ 
+     /// Static version of get_field_value.

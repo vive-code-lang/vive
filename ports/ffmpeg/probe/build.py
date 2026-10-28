@@ -3,8 +3,12 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from native_exports import export_sources
+
 CORE = HERE.parents[2] / "core"
 EXPORTS = {
     HERE / "aiff.vive": ("probe_aiff_header", "probe_aiff_text", "probe_aiff_packet"),
@@ -24,14 +28,7 @@ EXPORTS = {
 
 
 def build(out, native_c, sanitize=False):
-    out.mkdir(parents=True, exist_ok=True)
-    generated = []
-    for source, entries in EXPORTS.items():
-        for name in entries:
-            path = out / (name + ".c")
-            with path.open("wb") as f:
-                subprocess.run([native_c, "export", source, name, "vive_" + name], stdout=f, check=True)
-            generated.append(path)
+    generated = export_sources(native_c, out, EXPORTS.items())
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if sanitize else []
     binary = out / "vive-ffprobe"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime",

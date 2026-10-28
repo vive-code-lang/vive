@@ -33,7 +33,7 @@ done:
 end
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.
-private proc composite_link in output:mutbytes at:word name:bytes frame:bytes next?:word ok = next err =
+proc cbor_named_link_at in output:mutbytes at:word name:bytes frame:bytes next?:word ok = next err =
   locals item:word frame_end:word name_at:word
   call composite_token output at 25 6 item ?
   call cbor_cid_at output item frame frame_end ?
@@ -42,10 +42,17 @@ private proc composite_link in output:mutbytes at:word name:bytes frame:bytes ne
   return ok
 end
 
+proc cbor_links_at in output:mutbytes cursor:word count:word item?:word ok = item err =
+  locals array:word
+  call composite_token output cursor 19 6 array ?
+  call cbor_head_at output array 4 count item ?
+  return ok
+end
+
 private proc two_links in output:mutbytes at:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes next?:word ok = next err =
   locals middle:word
-  call composite_link output at name_a frame_a middle ?
-  call composite_link output middle name_b frame_b next ?
+  call cbor_named_link_at output at name_a frame_a middle ?
+  call cbor_named_link_at output middle name_b frame_b next ?
   return ok
 end
 
@@ -61,10 +68,9 @@ proc composite_delta_block in entries:word version:bytes priority:word status:wo
 end
 
 proc composite_one_link in output:mutbytes cursor:word name:bytes frame:bytes written?:word ok = written err =
-  locals key:word item:word
-  call composite_token output cursor 19 6 key ?
-  call cbor_head_at output key 4 1 item ?
-  call composite_link output item name frame written ?
+  locals item:word
+  call cbor_links_at output cursor 1 item ?
+  call cbor_named_link_at output item name frame written ?
   return ok
 end
 
@@ -78,21 +84,16 @@ proc document_cid_order in a:bytes b:bytes work:mutbytes order?:word ok = order 
 end
 
 # Lexical CID text is the primary block-link order in both original databases.
-# Rust orders equal CIDs by name. Distinct genesis fields have distinct child CIDs.
-proc genesis_composite in version:bytes count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes output:mutbytes written?:word ok = written err =
-  locals version_end:word links:word at:word order:word name_order:word
-  eq count 1 -> begin require_two
-require_two:
-  eq count 2 ?
-begin:
-  call composite_delta_block 2 version 1 1 output version_end ?
+# Rust orders equal CIDs by name. Distinct LWW fields have distinct child CIDs.
+proc composite_links in output:mutbytes cursor:word count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes written?:word ok = written err =
+  locals at:word order:word name_order:word
   eq count 1 -> one compare
 one:
-  call composite_one_link output version_end name_a frame_a written ?
+  call composite_one_link output cursor name_a frame_a written ?
   return ok
 compare:
-  call composite_token output version_end 19 6 links ?
-  call cbor_head_at output links 4 count at ?
+  eq count 2 ?
+  call cbor_links_at output cursor count at ?
   call document_cid_order frame_a frame_b order_work order ?
   eq order 1 -> tied decide
 tied:
@@ -105,5 +106,16 @@ flip:
   return ok
 keep:
   call two_links output at name_a frame_a name_b frame_b written ?
+  return ok
+end
+
+proc genesis_composite in version:bytes count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes output:mutbytes written?:word ok = written err =
+  locals links:word
+  eq count 1 -> build require_two
+require_two:
+  eq count 2 ?
+build:
+  call composite_delta_block 2 version 1 1 output links ?
+  call composite_links output links count name_a frame_a name_b frame_b order_work written ?
   return ok
 end

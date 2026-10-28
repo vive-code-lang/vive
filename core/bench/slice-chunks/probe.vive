@@ -1,0 +1,153 @@
+import ../../std/slice_chunks.vive
+
+private proc chunk_sum in w:slice<owner> h:word ok = err =
+  locals i:word n:word item:ref<owner> id:word tail:word
+  slice.len n w
+  mul h h 33
+  add h h n
+  set i 0
+next:
+  lt i n else done
+  slice.get item w i else bad
+  ref.load id item 0 else held
+  ref.load tail item 1 else held
+  drop item
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+  add i i 1
+  jump next
+held:
+  drop item
+bad:
+  return err
+done:
+  return ok
+end
+
+private proc drain in data:slice<owner> width:word reverse:word bits:word h:word ok = err =
+  locals iter:SliceChunks<owner>@data view:slice<owner> count:word back:word
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks<owner> data width iter -> ready zero
+reversed:
+  call slice_rchunks<owner> data width iter -> ready zero
+ready:
+loop:
+  call slice_chunks_len<owner> data iter count else bad_iter
+  mul h h 33
+  add h h count
+  drop count
+  and back bits 1
+  shr bits bits 1
+  eq back 0 -> next previous
+next:
+  call slice_chunks_next<owner> data iter view -> fold exhausted
+previous:
+  call slice_chunks_next_back<owner> data iter view -> fold exhausted
+fold:
+  call chunk_sum view h else bad_view
+  drop view
+  jump loop
+exhausted:
+  call slice_chunks_next_back<owner> data iter view -> bad_view finish
+finish:
+  drop iter
+  return ok
+bad_view:
+  drop view
+  jump bad_iter
+bad_iter:
+  drop iter
+zero:
+  return err
+end
+
+private proc drain_exact in data:slice<owner> width:word reverse:word bits:word h:word ok = err =
+  locals iter:SliceChunksExact<owner>@data view:slice<owner> count:word back:word held:slice<owner> tail:slice<owner>
+  eq reverse 0 -> forward reversed
+forward:
+  call slice_chunks_exact<owner> data width iter -> ready zero
+reversed:
+  call slice_rchunks_exact<owner> data width iter -> ready zero
+ready:
+  call slice_chunks_exact_remainder<owner> data iter held else bad_iter
+loop:
+  call slice_chunks_exact_len<owner> data iter count else bad_held
+  mul h h 33
+  add h h count
+  drop count
+  and back bits 1
+  shr bits bits 1
+  eq back 0 -> next previous
+next:
+  call slice_chunks_exact_next<owner> data iter view -> fold exhausted
+previous:
+  call slice_chunks_exact_next_back<owner> data iter view -> fold exhausted
+fold:
+  call chunk_sum view h else bad_view
+  drop view
+  jump loop
+exhausted:
+  call slice_chunks_exact_next_back<owner> data iter view -> bad_view finish
+finish:
+  call slice_chunks_exact_remainder<owner> data iter tail else bad_held
+  drop iter
+  call chunk_sum held h else bad_pair
+  drop held
+  call chunk_sum tail h else bad_tail
+  drop tail
+  return ok
+bad_view:
+  drop view
+  jump bad_held
+bad_held:
+  drop held
+  jump bad_iter
+bad_pair:
+  drop held
+bad_tail:
+  drop tail
+  return err
+bad_iter:
+  drop iter
+zero:
+  return err
+end
+
+proc chunks_trace in n:word first:word length:word width:word kind:word pattern:word h?:word ok = h err =
+  locals vec:Vector<owner> item:owner i:word tail:word data:slice<owner> reverse:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else open
+  xor tail i 90
+  owner.from item i tail else discard
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+open:
+  slice.open data vec first length else discard
+  set h 7
+  and reverse kind 1
+  lt kind 2 -> ordinary exact
+ordinary:
+  call drain data width reverse pattern h -> done bad
+exact:
+  call drain_exact data width reverse pattern h -> done bad
+done:
+  drop data
+  drop vec
+  return ok
+bad:
+  drop h
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end

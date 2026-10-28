@@ -1,0 +1,13 @@
+kind	arm	n	mode	layout	repeats	instructions	conditional_branches	mispredictions	simulated_D1_read_misses
+iter_owner	vive	4096	1	clock-first	3	393450	73758	27	9218
+iter_owner	vive	65536	1	clock-first	3	6291690	1179678	27	147461
+iter_owner	vive	65536	2	clock-first	3	6684906	1179678	21	146812
+iter_owner	vive	65536	3	clock-first	3	6488304	1179681	24	147139
+iter_owner	vive	4096	1	kernel-first	3	393450	73758	25	9218
+iter_owner	vive	65536	1	kernel-first	3	6291690	1179678	25	147461
+iter_owner	vive	65536	2	kernel-first	3	6684906	1179678	22	146812
+iter_owner	vive	65536	3	kernel-first	3	6488304	1179681	24	147139
+iter_word	vive	4096	1	clock-first	3	245925	36882	18	16
+iter_word	vive	65536	1	clock-first	3	3932325	589842	18	24582
+iter_word	vive	4096	1	kernel-first	3	245925	36882	17	16
+iter_word	vive	65536	1	kernel-first	3	3932325	589842	17	24582

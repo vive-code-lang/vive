@@ -1,0 +1,33 @@
+import storage
+
+private proc build in result?:owner n:word a:word b:word ok n a b result err n a b
+  eq n 0 -> empty one
+empty:
+  owner.from result ?
+  return ok
+one:
+  eq n 1 else two
+  owner.from result a ?
+  return ok
+two:
+  owner.from result a b ?
+  return ok
+end
+
+proc borrowed_order in nl:word nr:word la:word ra:word lb:word rb:word order?:word ok = order err =
+  locals a:owner b:owner l:ref<owner> r:ref<owner>
+  call build a nl la lb else refused
+  call build b nr ra rb else drop_a
+  ref.local l a
+  ref.local r b
+  ref.cmp order l r
+  drop r
+  drop l
+  drop b
+  drop a
+  return ok
+drop_a:
+  drop a
+refused:
+  return err
+end

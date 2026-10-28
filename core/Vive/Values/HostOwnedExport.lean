@@ -1,11 +1,12 @@
 import Vive.Identifier
+import Vive.Values.ByteRanges.Guards
 import Vive.Values.Native
 import Vive.Values.HostOwned
 import Vive.Values.OutputPlacement
-import Lean.Data.Json
+import Vive.JsonOutput
 
 namespace Vive.Values.Native.HostOwning
-open Lean
+open JsonOutput (encode)
 
 private def lookupProc (p : Checked) (name : String) : Result CheckedProc :=
   (p.procs.find? (fun q => q.decl.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
@@ -174,20 +175,20 @@ private def planArg (layout : Layout) (owners : List Owner) (root : Root) (s : S
   return ⟨s, i, kind, apiType, layout.ctype objectTy, parameter, caller, shared,
     !shared && root.decl.liveOnExit true s, !shared && root.decl.liveOnExit false s⟩
 
-private def slotJson (d : Proc) (arg : ABIArg) : Lean.Json :=
+private def slotJson (d : Proc) (arg : ABIArg) : JsonOutput.Value :=
   let s := arg.slot
   let representation := if !s.live then "uninitialized_output" else if arg.kind == "word" then "valid_scalar"
     else if arg.kind == "bytes" then "valid_borrowed_bytes_descriptor"
     else if arg.kind == "host" || arg.caller == .sharedHost then "valid_host_maybe_padding" else "valid_control_maybe_padding"
-  Lean.Json.mkObj [
-    ("index", toJson arg.index), ("name", toJson s.name), ("kind", toJson arg.kind),
-    ("type", toJson arg.apiType), ("vive_type", toJson s.ty.spelling),
-    ("live", toJson s.live), ("ok", toJson (d.liveOnExit true s)),
-    ("err", toJson (d.liveOnExit false s)), ("loan_from", toJson s.loanFrom),
-    ("abi", Lean.Json.mkObj [("caller", toJson arg.caller.spelling),
-      ("object_c_type", toJson arg.objectType), ("parameter_c_type", toJson arg.parameterType),
-      ("shared", toJson arg.shared), ("write_ok", toJson arg.writeOk), ("write_err", toJson arg.writeErr),
-      ("representation", toJson representation)])]
+  JsonOutput.object [
+    ("index", encode arg.index), ("name", encode s.name), ("kind", encode arg.kind),
+    ("type", encode arg.apiType), ("vive_type", encode s.ty.spelling),
+    ("live", encode s.live), ("ok", encode (d.liveOnExit true s)),
+    ("err", encode (d.liveOnExit false s)), ("loan_from", encode s.loanFrom),
+    ("abi", JsonOutput.object [("caller", encode arg.caller.spelling),
+      ("object_c_type", encode arg.objectType), ("parameter_c_type", encode arg.parameterType),
+      ("shared", encode arg.shared), ("write_ok", encode arg.writeOk), ("write_err", encode arg.writeErr),
+      ("representation", encode representation)])]
 
 /-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
 private def wrapperBody (layout : Layout) (args : List ABIArg) (placed : List Nat := []) : String :=
@@ -237,13 +238,11 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
 private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
-  let mut overlap := []
-  for a in args do
-    for b in args do
-      if a.index < b.index && !(a.shared && b.shared) then
-        let x := s!"(uintptr_t)p{a.index}"
-        let y := s!"(uintptr_t)p{b.index}"
-        overlap := overlap ++ [s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"]
+  let overlap := (ByteRanges.guardRows (!·.shared) args).flatMap fun (a, partners) =>
+    partners.map fun b =>
+      let x := s!"(uintptr_t)p{a.index}"
+      let y := s!"(uintptr_t)p{b.index}"
+      s!"({x} <= {y} ? {y} - {x} < sizeof({a.objectType}) : {x} - {y} < sizeof({b.objectType}))"
   let tests := pointers ++ overlap
   -- Descriptor objects are validated before their payload extents are read.
   -- Read-only payloads may alias each other and other shared objects.
@@ -293,26 +292,26 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     "  printf(\"" ++ owner.name ++ " %zu %zu\\n\", sizeof(" ++ layout.ctype owner.ty ++ "), _Alignof(" ++ layout.ctype owner.ty ++ "));"
   let ownerJson ← owners.mapM fun o => do
     let ownerLayout ← Layout.make p [o.ty]
-    return Lean.Json.mkObj [("name", toJson o.name),
-      ("vive_type", toJson o.ty.spelling), ("kind", toJson (if o.isHost then "host" else "native")),
-      ("host_types", toJson (ownerLayout.hosts.map fun (_,b) => b.typeIdentity)),
-      ("rust_type", toJson ((o.ty.hostOwnedBinding p.records).map (·.typeIdentity)))]
-  let hostJson := layout.hosts.map fun (t,b) => Lean.Json.mkObj [("vive_type", toJson t.spelling),
-    ("rust_type", toJson b.typeIdentity), ("size", toJson b.size), ("alignment", toJson b.alignment),
-    ("drop_symbol", toJson b.dropSymbol)]
+    return JsonOutput.object [("name", encode o.name),
+      ("vive_type", encode o.ty.spelling), ("kind", encode (if o.isHost then "host" else "native")),
+      ("host_types", encode (ownerLayout.hosts.map fun (_,b) => b.typeIdentity)),
+      ("rust_type", encode ((o.ty.hostOwnedBinding p.records).map (·.typeIdentity)))]
+  let hostJson := layout.hosts.map fun (t,b) => JsonOutput.object [("vive_type", encode t.spelling),
+    ("rust_type", encode b.typeIdentity), ("size", encode b.size), ("alignment", encode b.alignment),
+    ("drop_symbol", encode b.dropSymbol)]
   let methodJson ← plans.mapM fun (root,args) => do
     let allocationFree := root.program.procs.all fun proc => proc.code.all fun
       | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.init ..) .. |
         .step (.reserve ..) .. | .step (.sinit ..) .. => false
       | _ => true
-    return Lean.Json.mkObj [("owner", toJson root.method.owner), ("name", toJson root.method.name),
-      ("procedure", toJson root.method.proc), ("symbol", toJson (symbol root)),
-      ("typed_symbol", toJson (typedSymbol root)), ("mode", toJson root.mode), ("receiver", toJson root.receiver),
-      ("allocation_free", toJson allocationFree),
-      ("slots", toJson (args.map (slotJson root.decl)))]
-  let manifest := Lean.Json.mkObj [("profile", toJson "experimental-nominal-rust-owned-fault-free"),
-    ("status", Lean.Json.mkObj [("no_transfer", toJson (0 : Nat)), ("worker_err", toJson (1 : Nat)), ("worker_ok", toJson (2 : Nat))]),
-    ("owners", toJson ownerJson), ("hosts", toJson hostJson), ("methods", toJson methodJson)]
+    return JsonOutput.object [("owner", encode root.method.owner), ("name", encode root.method.name),
+      ("procedure", encode root.method.proc), ("symbol", encode (symbol root)),
+      ("typed_symbol", encode (typedSymbol root)), ("mode", encode root.mode), ("receiver", encode root.receiver),
+      ("allocation_free", encode allocationFree),
+      ("slots", encode (args.map (slotJson root.decl)))]
+  let manifest := JsonOutput.object [("profile", encode "experimental-nominal-rust-owned-fault-free"),
+    ("status", JsonOutput.object [("no_transfer", encode (0 : Nat)), ("worker_err", encode (1 : Nat)), ("worker_ok", encode (2 : Nat))]),
+    ("owners", encode ownerJson), ("hosts", encode hostJson), ("methods", encode methodJson)]
   return [("own_layout.h", "#include \"values.h\"\n#include <string.h>\n" ++ header ++ "\n"),
     ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
     ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n" ++ byteGeometry ++ "  return 0;\n}\n"),

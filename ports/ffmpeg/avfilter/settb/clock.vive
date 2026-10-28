@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Set the FFmpeg video/audio filter-link clock (Stefano Sabatini, 2010).
+import ../../avutil/time/time.vive
+
+private foreign trusted nounwind proc geometry c ff_vive_settb_geometry in ctx:word ok = err =
+private foreign trusted nounwind proc variable c ff_vive_settb_variable in ctx:word index:word num:word den:word ok = err =
+private foreign trusted nounwind proc evaluate c ff_vive_settb_evaluate in ctx:word bits?:word code?:word ok = bits code err =
+private foreign trusted nounwind proc rational c ff_vive_settb_rational in bits:word limit:word num?:word den?:word ok = num den err =
+private foreign trusted nounwind proc configured c ff_vive_settb_configured in ctx:word num:word den:word ok = err =
+private foreign trusted nounwind proc invalid_expression c ff_vive_settb_expression_error in ctx:word ok = err =
+private foreign trusted nounwind proc invalid_ratio c ff_vive_settb_ratio_error in ctx:word n:word d:word ok = err =
+
+private proc positive_int in x:word yes?:word ok = yes err =
+  lt x 2147483648 else no
+  select.eq yes x 0 0 1
+  return ok
+no: set yes 0
+  return ok
+end
+
+proc settb_config in ctx:word src_num:word src_den:word rate:word invalid:word result?:word ok = result err =
+  locals bits?:word code?:word n?:word d?:word negative:word yes?:word
+  call geometry ctx ?
+  call variable ctx 0 1 1000000 ?
+  call variable ctx 1 src_num src_den ?
+  call variable ctx 2 rate 1 ?
+  call evaluate ctx bits code ?
+  shr negative code 63
+  eq negative 0 else bad_expr
+  call rational bits 2147483647 n d ?
+  call positive_int n yes ?
+  eq yes 1 else bad_time
+  drop yes
+  call positive_int d yes ?
+  eq yes 1 else bad_time
+  call configured ctx n d ?
+  set result 0
+  return ok
+bad_expr: call invalid_expression ctx ?
+  set result code
+  return ok
+bad_time: call invalid_ratio ctx n d ?
+  set result invalid
+  return ok
+end
+
+# A changed clock uses FFmpeg's original nearest rescale for every input value.
+# The second output selects the original per-timestamp debug message.
+proc settb_pts in pts:word sn:word sd:word dn:word dd:word out?:word traced?:word ok = out traced err =
+  locals left:word right:word
+  eq sd 0 -> scale compare
+compare: mul left sn dd
+  mul right dn sd
+  eq left right -> same scale
+scale: call av_rescale_q_rnd pts sn sd dn dd 5 out ?
+  set traced 1
+  return ok
+same: set out pts
+  set traced 0
+  return ok
+end
+
+resource TimedFrame handle:word
+private foreign trusted nounwind proc backwards c ff_vive_settb_backwards in ctx:word status?:word ok = status err =
+private foreign trusted nounwind proc stop_input c ff_vive_settb_stop in ctx:word status:word ok = err =
+private foreign trusted nounwind proc take c ff_vive_settb_take in ctx:word raw?:word code?:word ok = raw code err =
+private foreign trusted nounwind proc fields c ff_vive_settb_fields in raw:word pts?:word duration?:word ok = pts duration err =
+private foreign trusted nounwind proc trace c ff_vive_settb_trace in ctx:word before:word after:word ok = err =
+private foreign trusted nounwind proc set_stamp c ff_vive_settb_stamp in raw:word pts:word duration:word ok = err =
+private foreign trusted nounwind proc send c ff_vive_settb_send in ctx:word raw:word status?:word ok = status err =
+private foreign trusted nounwind proc release c ff_vive_settb_release in raw:word ok = err =
+private foreign trusted nounwind proc ack c ff_vive_settb_ack in ctx:word status?:word pts?:word done?:word ok = status pts done err =
+private foreign trusted nounwind proc end_output c ff_vive_settb_eof in ctx:word status:word pts:word ok = err =
+private foreign trusted nounwind proc wanted c ff_vive_settb_wanted in ctx:word yes?:word ok = yes err =
+private foreign trusted nounwind proc request c ff_vive_settb_request in ctx:word ok = err =
+
+private proc discard in frame:TimedFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc emit in frame:TimedFrame ctx:word rc?:word ok ctx rc err ctx
+  locals raw:word
+  unpack frame raw
+  call send ctx raw rc ?
+  return ok
+end
+
+private proc changed_pts in ctx:word pts:word sn:word sd:word dn:word dd:word out?:word ok ctx pts sn sd dn dd out err ctx pts sn sd dn dd
+  locals show?:word
+  call settb_pts pts sn sd dn dd out show ?
+  eq show 0 else record
+  return ok
+record: call trace ctx pts out else unavailable
+  return ok
+unavailable: drop out
+  return err
+end
+
+private proc forward in frame:TimedFrame raw:word ctx:word sn:word sd:word dn:word dd:word bug:word rc?:word ok raw ctx sn sd dn dd bug rc err raw ctx sn sd dn dd bug
+  locals pts?:word duration?:word next?:word length?:word
+  call fields raw pts duration else refused
+  call changed_pts ctx pts sn sd dn dd next else refused
+  call av_rescale_q_rnd duration sn sd dn dd 5 length else refused
+  call set_stamp raw next length else refused
+  call emit frame ctx rc ?
+  return ok
+refused: call discard frame -> fail fail
+fail: set rc bug
+  return ok
+end
+
+proc settb_activate in ctx:word sn:word sd:word dn:word dd:word idle:word bug:word rc?:word ok = rc err =
+  locals back?:word raw?:word count?:word token:word frame:TimedFrame negative:word code?:word pts?:word done?:word scaled?:word need?:word
+  call backwards ctx back ?
+  eq back 0 else closed
+  call take ctx raw count ?
+  shr negative count 63
+  eq negative 0 else failed
+  eq count 0 -> status acquired
+acquired: set token raw
+  pack frame token
+  call forward frame raw ctx sn sd dn dd bug rc ?
+  return ok
+status: call ack ctx code pts done ?
+  eq done 0 -> demand ended
+ended: call changed_pts ctx pts sn sd dn dd scaled ?
+  call end_output ctx code scaled ?
+  set rc 0
+  return ok
+demand: call wanted ctx need ?
+  eq need 0 -> none ask
+ask: call request ctx ?
+  set rc 0
+  return ok
+none: set rc idle
+  return ok
+closed: call stop_input ctx back ?
+  set rc 0
+  return ok
+failed: set rc count
+  return ok
+end
