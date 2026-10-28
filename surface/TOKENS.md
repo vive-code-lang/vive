@@ -170,3 +170,9 @@ that further. Neither the isolated fragment nor whole-agent acceptance meets the
 minimum gate, and public Surface body syntax is not yet admitted. Keep improving
 the source and required context without hiding provider, helper or repair costs.
 See [the complete accounting](authoring/operations/README.md#explicit-body-experiment).
+
+The separately qualified direct-continuation variant reduces that fragment to
+43/94 tokens (about 2.19×) on both encodings with identical generated Core and
+matched finite observations. Provider-inclusive savings remain about 3.6%.
+The aggregate and whole-agent gates are still open, and work continues beyond
+this local ratio. Both experimental forms remain outside the public loader.

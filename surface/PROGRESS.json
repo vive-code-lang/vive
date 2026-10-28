@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "operation-body-probe-qualified",
-    "summary": "Explicit source probe 4f4cb2ab qualifies 5 Core-admitted positives, 26 source rejections, maps/context and 6/48 plus18/18 runtime observations. Public loader remains closed; next review paired spec handoff and strongest Core accounting.",
+    "status": "operation-continuation-qualified-context-next",
+    "summary": "Direct continuation source b2a8c640 qualifies the same 5/26 source cases and 6/48 plus18/18 receiver; 43 vs94 client tokens, only ~3.6% provider-inclusive saving. Public admission waits for shared-spec handback. Continue required-context and broader composition work.",
     "paths": [
       "surface/compiler/operation_branches.py",
       "surface/tests/operations/composition",
@@ -305,12 +305,12 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Coordinate the next paired-spec slot before public source admission; preserve Core ownership meanwhile",
-      "Compare the qualified source with the strongest admitted Core using identity refusal and implicit disposable-buffer cleanup; charge complete context and helpers"
+      "Prepare the concrete paired-spec/public-loader admission handoff without editing Core-owned shared files",
+      "Continue operation-scoped context-card and broader-client accounting; the isolated 2.19x fragment does not satisfy the aggregate or whole-agent gate"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "012753df35a6b7a9dc0ac994ad35a5c694775007"
+    "published_checkpoint": "c5ee301d290c12a39b477d393d7f16d61b8758b1"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1806,6 +1806,32 @@
       "limits": "One private operation; bounded authored literals; private raw-word observations; no nested calls, stored products, generic role rows, numeric conversion or host grant",
       "last_full_unit_suite": 412,
       "added_evidence_test": "passes separately after full suite"
+    },
+    "compact_composition_control": {
+      "source_and_tools": "779c7fc3ce61b610c4a042d330ad4cd30693c907",
+      "source_record": "docs/spec/results/surface-operation-composition-cleanup.json",
+      "runtime_record": "docs/spec/results/surface-operation-composition-compact.json",
+      "correction": "ordinary checked-storage returns require non-scalar locals vacant; explicit buffer release remains in both controls"
+    },
+    "direct_continuation_probe": {
+      "source_and_tools": "b2a8c640a2efaa827ec4f88920d411e7f4ed72a6",
+      "corpus": "surface/tests/operations/composition/continuation-source.json",
+      "record": "docs/spec/results/surface-operation-continuation-probe.json",
+      "counts": "docs/spec/results/surface-operation-continuation-counts.json",
+      "positive_core_admissions": 5,
+      "source_rejections": 26,
+      "reference_observations": 6,
+      "native_observations": 48,
+      "mutant_reference_observations": 18,
+      "mutant_native_observations": 18,
+      "client_tokens": {
+        "body_probe": 43,
+        "core": 94
+      },
+      "last_full_unit_suite": 417,
+      "added_evidence_test": "passes separately",
+      "public_cli_admitted": false,
+      "minimum_gate_established": false
     }
   }
 }

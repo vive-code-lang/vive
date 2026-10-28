@@ -22,9 +22,25 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**D52/C51 is published; explicit-body source probe is qualified.**
+**D52/C51 is published; direct-continuation probe is qualified.**
 The board accepted the push announcement and the shared spec paths are handed
 back to Core. No Core implementation scope is claimed by this checkout.
+
+The direct-continuation alternative at `b2a8c640` preserves the same five source
+positives, 26 source refusals and 6/48 plus 18/18 receiver observations. It emits
+identical Core to the explicit-body controls; written empty bodies reject. The
+last full suite passes 417 tests; its added evidence test passes separately.
+The pinned source count is 43 versus 94 tokens on both encodings (about 2.19×)
+for one fragment, but only about 3.6% fewer when the provider is charged. Keep the
+aggregate/whole-agent gates open and continue context/composition work. Both
+source forms still reject in the public loader; the requested paired-spec handback
+has not arrived. Prepare a concrete admission proposal without touching those
+Core-owned paths.
+
+The compact Core control is qualified at `779c7fc3`. Its missing-release neighbor
+rejects at ordinary return: non-scalar locals must be vacant. The earlier guide
+claim of implicit buffer disposal on return was wrong and is corrected. Explicit
+release remains in both controls; do not remove it to manufacture token savings.
 
 Frozen source/tools `4f4cb2ab` qualify `operation_bodies.probe`: five generated
 positive sources pass Core admission, all 26 frozen refusals retain their source

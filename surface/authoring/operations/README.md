@@ -70,3 +70,17 @@ wrapper. Removing structurally redundant syntax must preserve all branch duties,
 refusal policy, source locations and generated Core. Also evaluate operation-scoped
 contract cards for both languages rather than assuming an entire provider is free
 or always needed in context. The stopped paid authoring cohort remains stopped.
+
+The direct-continuation alternative is now separately qualified at `b2a8c640`.
+Run the same counter with `--continuation`; its
+[record](../../../docs/spec/results/surface-operation-continuation-counts.json)
+uses **43 / 94 tokens** on both encodings, about **2.19×** for the client fragment.
+Including the provider gives 1,374/1,425 (cl100k) and 1,355/1,406 (o200k), only
+about 3.6% fewer. Including receiver helpers gives 2,072/2,122 and 2,052/2,102.
+The explicit-body control remains at 48/94. Both variants emit identical Core
+and preserve the frozen observations and refusals.
+
+This exceeds 2× only for one development fragment. It does not establish the
+held-out source or whole-agent gate, public body admission or a complete
+lifecycle client. Continue required-context and broader composition work; do not
+stop at this local ratio or remove safety information to improve it.

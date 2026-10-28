@@ -1,0 +1,92 @@
+{
+  "status": "counted-after-matched-experimental-receivers",
+  "source_form": "continuation",
+  "accounting_revision": "996ef310d01c1764dc222ff2bc5e1f127e7324a4",
+  "source_revisions": {
+    "body_probe": "b2a8c640a2efaa827ec4f88920d411e7f4ed72a6",
+    "core": "779c7fc3ce61b610c4a042d330ad4cd30693c907"
+  },
+  "client_paths": {
+    "body_probe": "surface/tests/operations/composition/continuation-candidate.vive",
+    "core": "surface/tests/operations/composition/compact.vive"
+  },
+  "adapter_paths": {
+    "body_probe": "surface/tests/operations/composition/forward.vive.inc",
+    "core": "surface/tests/operations/composition/compact-forward.vive.inc"
+  },
+  "shared_paths": {
+    "provider": "core/bench/resource/owned-read/protocol.vive",
+    "driver": "surface/tests/operations/composition/driver.vive.inc",
+    "observer": "surface/tests/operations/split/observer.c",
+    "oracle": "surface/tests/operations/split/cases.json"
+  },
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "sides": {
+        "body_probe": {
+          "client": 43,
+          "adapter": 71,
+          "including_provider": 1374,
+          "including_receiver_sources": 2072
+        },
+        "core": {
+          "client": 94,
+          "adapter": 70,
+          "including_provider": 1425,
+          "including_receiver_sources": 2122
+        }
+      },
+      "shared_inventory": {
+        "provider": 1331,
+        "driver": 627,
+        "observer": 496,
+        "oracle": 688
+      },
+      "body_over_core": {
+        "client": 0.4574468085106383,
+        "including_provider": 0.9642105263157895,
+        "including_receiver_sources": 0.9764373232799246
+      }
+    },
+    "o200k_base": {
+      "sides": {
+        "body_probe": {
+          "client": 43,
+          "adapter": 71,
+          "including_provider": 1355,
+          "including_receiver_sources": 2052
+        },
+        "core": {
+          "client": 94,
+          "adapter": 70,
+          "including_provider": 1406,
+          "including_receiver_sources": 2102
+        }
+      },
+      "shared_inventory": {
+        "provider": 1312,
+        "driver": 626,
+        "observer": 496,
+        "oracle": 688
+      },
+      "body_over_core": {
+        "client": 0.4574468085106383,
+        "including_provider": 0.9637268847795164,
+        "including_receiver_sources": 0.9762131303520457
+      }
+    }
+  },
+  "minimum_gate_established": false,
+  "public_surface_body_admitted": false,
+  "whole_agent_cost": "unmeasured",
+  "limitations": [
+    "One experimental parser path, not public Surface body admission or a held-out authoring study.",
+    "All source bytes, imports and comments are counted; each file is tokenized separately.",
+    "Core uses its short refusal continuation and ordinary private name; both sides explicitly release the buffer.",
+    "Provider and adapter costs are visible, with no unlimited reuse or cached-context assumption.",
+    "Teaching, query/context responses, tool envelopes, failures and repairs are not included.",
+    "The driver still supplies receipts and settles the late duty; this is not a complete Surface lifecycle client.",
+    "No runtime, binary-size, syntax-freeze or application-parity conclusion follows."
+  ]
+}
