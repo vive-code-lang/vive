@@ -163,14 +163,14 @@ int main(void) {
             unsigned expected = f[3] || f[0] == 1 || f[1] == 1 ? 0 : f[0] == 2 || f[1] == 2 ? 1 : 2;
             assert(made == expected && cross_thread == expected && accepted == expected && starts == !f[3]);
             if (hold_receiver) assert(tries == 3 && refused == 1 && attempted[1] == attempted[2]);
-            physical += made; crossings += cross_thread; ++cases;
+            physical += closed; crossings += cross_thread; ++cases;
         }
         begin(0,0,0,0,0);
         uint64_t x = 93;
         assert(vive_closed_file(first, &x) && x == (first ^ 1));
         assert(made == 1 && closed == 1 && !cross_thread && refused == 1 && !accepted);
         assert(frees == 1 && freed[0] == attempted[0]);
-        physical += made; ++cases;
+        physical += closed; ++cases;
     }
     begin(0,0,0,0,0);
     printf("%u cases, %u actual pipes/sockets closed once, %u settled on a different worker\n", cases, physical, crossings);

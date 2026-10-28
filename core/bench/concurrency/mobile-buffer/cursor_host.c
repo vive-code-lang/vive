@@ -3,6 +3,7 @@
 #include "values.h"
 #include <assert.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <pthread.h>
 #include <stdio.h>
 
@@ -17,12 +18,17 @@ static struct {
 } cursors[2];
 static unsigned opened, closed, reads, eofs, crossed, peak, refused, sent, taken;
 static unsigned allocations, frees, starts, joins;
+static unsigned total_closed, total_reads, total_eofs, total_crossed;
 static uintptr_t last_attempt, last_sent, last_taken, last_freed;
 static bool deny_start;
 
 static void reset(void) {
     assert(opened == closed && sent == taken && starts == joins && allocations == frees);
     assert(rf_cursor_live_for_test() == 0);
+    total_closed += closed;
+    total_reads += reads;
+    total_eofs += eofs;
+    total_crossed += crossed;
     opened = closed = reads = eofs = crossed = peak = refused = sent = taken = 0;
     allocations = frees = starts = joins = 0;
     last_attempt = last_sent = last_taken = last_freed = 0;
@@ -148,13 +154,16 @@ int __wrap_pthread_join(pthread_t id, void **result) {
 
 int main(void) {
     const uint64_t seeds[] = { UINT64_MAX - 1, 0, 713 };
+    unsigned roots = 0;
     for (unsigned i = 0; i < sizeof seeds / sizeof *seeds; ++i) {
         uint64_t a = seeds[i], b = ~a, result = 93;
         reset();
         assert(vive_mixed(0, a, b, &result) && result == (a ^ b));
+        ++roots;
         assert(!opened && starts == 1 && sent == 2);
         reset();
         assert(vive_mixed(1, a, b, &result));
+        ++roots;
         assert(result == (a ^ (a+1) ^ (a+2) ^ (a+3) ^ b ^ (b+1) ^ (b+2)));
         assert(peak == 2 && crossed == 2 && reads == 7 && eofs == 4 && closed == 2);
         assert(sent == 1 && last_sent == last_taken && last_taken == last_freed);
@@ -162,13 +171,17 @@ int main(void) {
         deny_start = true;
         result = 93;
         assert(!vive_mixed(1, a, b, &result) && result == 93);
+        ++roots;
         assert(peak == 2 && !crossed && reads == 7 && eofs == 4 && closed == 2);
         assert(!starts && !sent);
         reset();
         assert(vive_closed_cursor(a, &result) && result == 0);
+        ++roots;
         assert(closed == 1 && eofs == 2 && !reads && !crossed && refused == 1);
         assert(!sent && !starts && last_attempt && last_attempt == last_freed);
     }
     reset();
-    puts("12 roots, 15 Rust Box owners closed once, 6 on the receiving worker, 42 words, 30 EOF sentinel checks, zero live");
+    printf("%u roots, %u Rust Box owners closed once, %u on the receiving worker, "
+           "%u words, %u EOF sentinel checks, %" PRIu64 " live\n",
+           roots, total_closed, total_crossed, total_reads, total_eofs, rf_cursor_live_for_test());
 }
