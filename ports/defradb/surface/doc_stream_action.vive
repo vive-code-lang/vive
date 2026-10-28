@@ -1,11 +1,15 @@
 module defra.doc_stream;
-domain Event = 0..4;
-domain Action = 0..2;
+pub sum Event { Row, PullError, End, Close, Drop }
+pub sum Action { Keep, CloseThenRelease, ReleaseNow }
 
-// Events: row, pull error, end, close, drop. Actions: keep, close then
-// release, release now. Dropping the wrapper cannot await an inner close.
 pub doc_stream_action(event: Event, has_inner: Bool) -> Action {
-    if event == 0 || event == 1 { return 0; }
-    if event == 4 || !has_inner { return 2; }
-    return 1;
+    match event {
+        Row => { return Keep(); }
+        PullError => { return Keep(); }
+        Drop => { return ReleaseNow(); }
+        End => {}
+        Close => {}
+    }
+    if has_inner { return CloseThenRelease(); }
+    return ReleaseNow();
 }
