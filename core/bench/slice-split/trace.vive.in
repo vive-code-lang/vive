@@ -1,0 +1,120 @@
+import @STD@
+
+private proc predicate in item:ref<owner> mode:word h:word calls:word yes?:word ok = yes err =
+  locals id:word r:word q:word
+  ref.load id item 0 else bad
+  mul h h 33
+  add h h id
+  add h h 1
+  eq mode 3 -> state periodic
+state:
+  add r id calls
+  and r r 3
+  select.eq yes r 0 1 0
+  jump done
+periodic:
+  divmod q r id 3 else bad
+  select.eq yes r 1 1 0
+  select.eq yes mode 0 0 yes
+  select.eq yes mode 1 1 yes
+done:
+  add calls calls 1
+  return ok
+bad:
+  return err
+end
+
+private proc read_chunk in part:slice<owner> h:word ok = err =
+  locals n:word i:word item:ref<owner> id:word
+  slice.len n part
+  mul h h 33
+  add h h 999
+  add h h n
+  set i 0
+next:
+  lt i n else done
+  slice.get item part i else bad
+  ref.load id item 0 else bad_item
+  drop item
+  mul h h 33
+  add h h id
+  add h h 1
+  add i i 1
+  jump next
+done:
+  return ok
+bad_item:
+  drop item
+bad:
+  return err
+end
+
+private proc scan_one<D> in data:slice<owner> scan:SplitScan<owner,D>@data mode:word h:word calls:word it?:SliceSplit<owner,D>@data part?:slice<owner>@data ok data mode h calls it part err data mode h calls
+  locals probe:SplitProbe<owner,D>@data item:ref<owner> yes:word
+next:
+  call slice_split_finish<owner,D> data scan it part -> done inspect
+inspect:
+  call slice_split_probe<owner,D> data scan probe item else bad_scan
+  call predicate item mode h calls yes else bad_item
+  drop item
+  call slice_split_answer<owner,D> data probe yes scan -> next bad_probe
+done:
+  return ok
+bad_item:
+  drop item
+bad_probe:
+  drop probe
+  return err
+bad_scan:
+  drop scan
+  return err
+end
+
+@VISITORS@
+
+proc split_trace in n:word first:word amount:word kind:word limit:word walk:word pred:word stop:word h?:word ok = h err =
+  locals vec:Vector<owner> data:slice<owner> box:owner i:word tail:word all:SliceSplit<owner,SplitBothEnds>@data bounded:SliceSplit<owner,SplitAtMost>@data
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else open
+  xor tail i 90
+  owner.from box i tail else discard
+  buffer.put vec box else pending
+  add i i 1
+  jump fill
+open:
+  slice.open data vec first amount else discard
+  set h 7
+  eq kind 0 -> forward reverse
+forward:
+  call slice_split<owner> data all -> all_ready failed
+reverse:
+  eq kind 1 -> backward limited
+backward:
+  call slice_rsplit<owner> data all -> all_ready failed
+all_ready:
+  call visit_all data all pred walk stop h -> close failed
+limited:
+  eq kind 2 -> count_back count_reverse
+count_back:
+  call slice_splitn<owner> data limit bounded -> some_ready failed
+count_reverse:
+  call slice_rsplitn<owner> data limit bounded -> some_ready failed
+some_ready:
+  call visit_limited data bounded pred walk stop h -> close failed
+close:
+  drop data
+  drop vec
+  return ok
+failed:
+  drop h
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+pending:
+  drop box
+  jump discard
+end
