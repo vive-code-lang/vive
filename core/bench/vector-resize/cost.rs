@@ -1,5 +1,7 @@
-#[cfg(owned)]
+#[cfg(all(owned, not(slice_owner)))]
 type Item = Box<[u64; 2]>;
+#[cfg(all(owned, slice_owner))]
+type Item = Box<[u64]>;
 #[cfg(not(owned))]
 type Item = u64;
 
