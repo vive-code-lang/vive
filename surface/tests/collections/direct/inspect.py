@@ -105,13 +105,14 @@ def main():
             text = source.read_text().replace(f'../../../../core/std/owned_{collection}.vive', os.path.relpath(library, out))
             for kind, changed, diagnostic in (
                 ('wrong-owner', text.replace('values:buffer<word>' if collection == 'vector' else 'values:Deque<word>',
-                                            'values:slots<word>' if collection == 'vector' else 'values:buffer<word>'), 'type'),
+                                            'values:slots<word>' if collection == 'vector' else 'values:buffer<word>'),
+                 'expected buffer<word>, found slots<word>' if collection == 'vector' else 'expected Deque<word>, found buffer<word>'),
                 ('private-target', text.replace(push + '<word> values item', private + '<word> values'), 'private'),
             ):
                 assert changed != text
                 path = out / (collection + '-' + kind + '.vive'); path.write_text(changed)
                 result = run(collection + '-' + kind, [CORE / '.lake/build/bin/vive', 'check', path], 1)
-                assert diagnostic in result.stderr.lower(), result.stderr
+                assert diagnostic.lower() in result.stderr.lower(), result.stderr
                 report['refusals'].append(dict(id=collection + '-' + kind, diagnostic=result.stderr))
             save()
         report.update(status='passed', reference_count=8, native_count=32)
