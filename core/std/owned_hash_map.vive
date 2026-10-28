@@ -1,5 +1,6 @@
 import storage
 import packed_bytes.vive
+import sparse_clear.vive
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # Capacity is a power of two, with at most three quarters of its buckets live.
@@ -33,6 +34,26 @@ proc map_len<K,V> in map:HashMap<K,V> size?:word ok map size err map
   locals cells:slots<HmBucket<K,V>> mask:word
   unpack map cells mask
   slots.len size cells
+  pack map cells mask
+  return ok
+end
+
+# The map grows before inserting a new key into a three-quarters-full table.
+proc map_capacity_ref<K,V> in map:ref<HashMap<K,V>> count?:word ok = count err =
+  locals cells:ref<slots<HmBucket<K,V>>> cap:word spare:word
+  ref.field cells map cells
+  slots.capacity cap cells
+  drop cells
+  shr spare cap 2
+  sub count cap spare
+  return ok
+end
+
+proc map_clear<K,V> in map:HashMap<K,V> ok = err =
+  locals cells:slots<HmBucket<K,V>> mask:word
+  unpack map cells mask
+  call sparse_clear<HmBucket<K,V>> cells -> done done
+done:
   pack map cells mask
   return ok
 end
