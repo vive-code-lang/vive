@@ -4,10 +4,14 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
+import sys
 
+# The older direct Core probe is named inspect.py. Keep it off the import path
+# so tokenizer dependencies receive Python's standard inspect module.
+sys.path = [p for p in sys.path if Path(p).resolve() != Path(__file__).resolve().parent]
 import tiktoken
-from evidence import expand, validate
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -24,24 +28,32 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
+def closure(path):
+    seen, builtins = set(), set()
+    def visit(current):
+        current = current.resolve()
+        if current in seen: return
+        assert current.is_file() and current.is_relative_to(ROOT)
+        seen.add(current)
+        for name in re.findall(r'(?m)^import ([^\s#]+)\s*$', current.read_text()):
+            if name == 'storage': builtins.add(name)
+            else: visit(current.parent/name)
+    visit(path)
+    return seen, builtins
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     assert tiktoken.__version__ == '0.12.0'
-    # Load the original control validator and closure traversal without changing
-    # their oracles. count.py imports its own local evidence name.
-    import sys
-    original_evidence = sys.modules['evidence']
+    instance_evidence = load('instance_evidence', HERE/'evidence.py')
     vector_evidence = load('vector_evidence', VECTOR/'evidence.py')
-    sys.modules['evidence'] = vector_evidence
-    try: closure = load('vector_counter', VECTOR/'count.py').closure
-    finally: sys.modules['evidence'] = original_evidence
     surface_file = ROOT/'docs/spec/results/surface-collection-instances-current.json'
     core_file = ROOT/'docs/spec/results/surface-collection-core-current.json'
-    surface = expand(json.loads(surface_file.read_text()))['qualified']
+    surface = instance_evidence.expand(json.loads(surface_file.read_text()))['qualified']
     assert set(surface) == {'clang', 'gcc'}
-    for report in surface.values(): validate(report)
+    for report in surface.values(): instance_evidence.validate(report)
     core = json.loads(core_file.read_text())
     core_source = core['runs']['clang']['source_state_start']['commit']
     core_tools = core['runs']['clang']['core_tools_built_from']
