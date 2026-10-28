@@ -1,0 +1,67 @@
+import @MODULE@
+
+private proc apply_dedup in vec:Vector<@T@> method:word result?:word ok = result err =
+  locals scan:VectorDedupBy<@T@> pair:VectorDedupPair<@T@> later:@T@ earlier:@T@ a:word b:word tail:word calls:word
+  set calls 0
+  call vector_dedup_by<@T@> vec scan else done
+next:
+  call vector_dedup_pair<@T@> scan pair later earlier else finish
+  @LATER@
+  @EARLIER@
+  add calls calls 1
+  add calls calls method
+  and a a 255
+  and b b 255
+  eq a b -> same distinct
+same:
+  call vector_dedup_same<@T@> pair earlier scan -> discard discard
+discard:
+  drop later
+  jump next
+distinct:
+  call vector_dedup_distinct<@T@> pair later earlier scan -> next next
+finish:
+  call vector_dedup_finish<@T@> scan vec -> done done
+done:
+  set result calls
+  return ok
+@RESTORE@
+end
+
+proc dedup_cost in n:word shape:word method:word spare:word result?:word ok = result err =
+  locals vec:Vector<@T@> item:@T@ i:word tag:word alt:word tail:word cap:word h:word calls:word
+  add cap n spare
+  buffer.init vec cap else refused
+  set i 0
+fill:
+  lt i n else apply
+  and alt i 1
+  shr tag i 2
+  select.eq tag shape 3 alt tag
+  select.eq tag shape 1 0 tag
+  select.eq tag shape 0 i tag
+  @MAKE@
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+apply:
+  call apply_dedup vec method calls else failed
+  add h calls 231
+drain:
+  buffer.take vec item else finish
+  @READ@
+  mul h h 33
+  add h h tag
+  drop item
+  jump drain
+finish:
+  buffer.release_empty vec else failed
+  set result h
+  return ok
+bad_item:
+  drop item
+failed:
+  drop vec
+refused:
+  return err
+end
