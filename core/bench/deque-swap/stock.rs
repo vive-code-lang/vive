@@ -1,27 +1,41 @@
+#![forbid(unsafe_code)]
+use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::io::{self, BufRead};
+use std::io::{self,BufRead};
+use std::panic::{catch_unwind,AssertUnwindSafe};
 
-fn run(n: usize, front: usize, mode: u64, left: usize, right: usize) -> u64 {
-    let mut q = VecDeque::with_capacity(n);
-    for id in 0..n as u64 {
-        let item = (id, Box::new([id, id ^ 90]));
-        if (id as usize) < front { q.push_front(item); } else { q.push_back(item); }
-    }
-    let mut removed = None;
-    let valid = match mode {
-        0 if left < n && right < n => { q.swap(left, right); true }
-        0 => false,
-        1 => { removed = q.swap_remove_front(left); removed.is_some() }
-        _ => { removed = q.swap_remove_back(left); removed.is_some() }
-    };
-    removed.into_iter().chain(q).fold(7 * 33 + u64::from(valid), |h, (tag, payload)| {
-        h.wrapping_mul(33).wrapping_add(tag).wrapping_mul(33).wrapping_add(payload[0])
-    })
+thread_local! { static DROPS:RefCell<Vec<(usize,u64)>>=const { RefCell::new(Vec::new()) }; }
+struct Resident { id:usize, words:Box<[u64;2]> }
+impl Drop for Resident {
+    fn drop(&mut self) { DROPS.with_borrow_mut(|v| v.push((self.id,self.words[0]))); }
 }
+fn fold(h:u64,x:u64)->u64 { h.wrapping_mul(33).wrapping_add(x) }
 
 fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
     for line in io::stdin().lock().lines() {
-        let words: Vec<u64> = line.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
-        println!("{}", run(words[1] as usize, words[2] as usize, words[3], words[4] as usize, words[5] as usize));
+        let args:Vec<usize>=line.unwrap().split_whitespace().map(|s| s.parse().unwrap()).collect();
+        let [cap,n,front,left,right]=args[..] else { unreachable!() };
+        let mut q=VecDeque::with_capacity(cap);
+        let mut originals=Vec::new();
+        for i in 0..n {
+            let tag=(i&3) as u64;
+            let x=Resident{id:i,words:Box::new([tag,tag^90])};
+            originals.push(std::ptr::from_ref(x.words.as_ref()));
+            if i<front { q.push_front(x); } else { q.push_back(x); }
+        }
+        let places:Vec<_>=q.iter().map(std::ptr::from_ref).collect();
+        let ok=catch_unwind(AssertUnwindSafe(|| q.swap(left,right))).is_ok();
+        assert_eq!((q.capacity(),q.len()),(cap,n));
+        assert!(q.iter().map(std::ptr::from_ref).eq(places));
+        let mut h=fold(fold(if ok {11} else {13},cap as u64),n as u64);
+        while let Some(x)=q.pop_front() {
+            assert_eq!(std::ptr::from_ref(x.words.as_ref()),originals[x.id]);
+            assert_eq!(x.words[1],x.words[0]^90);
+            h=fold(fold(h,x.id as u64),x.words[0]);
+        }
+        print!("{h} {ok}");
+        DROPS.with_borrow_mut(|v| for (id,tag) in v.drain(..) { print!(" {id},{tag}"); });
+        println!();
     }
 }
