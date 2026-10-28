@@ -1,0 +1,8 @@
+type Value push item
+type Values make vec
+method Values new make -
+method Values push push vec
+method Values at at vec
+method Values trim trim vec
+method Values room room vec
+method Values pop pop vec
