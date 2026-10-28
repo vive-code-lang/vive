@@ -19,13 +19,14 @@ form without `pub`; acyclic calls may be nested. Private parameter types and
 local types may be inferred from all uses; return types remain explicit.
 
 Expressions: decimal literals, variables, function calls, domain conversions
-`Domain(expr)`, parentheses, `+ - * / %`, `== != < <= > >=`, `!`, `&&`, `||`.
+`Domain(expr)`, parentheses, `+ - *`, `== != < <= > >=`, `!`, `&&`, `||`.
 Boolean operators short-circuit. Arithmetic operands and result have one exact
 nominal domain; different domain names require an explicit conversion.
 Literals and unannotated locals infer their domain from use, not their initial
 literal value alone. Arithmetic traps if its intermediate result leaves that
 domain; subtraction never silently wraps. Conversion traps if the value is
-outside the target range. Division/modulo by zero trap.
+outside the target range. Division and remainder are not implemented in this
+Surface subset, even though the lexer recognizes `/` and `%`.
 
 Statements: `x := expr;` declares an inferred mutable local; `x: Domain := expr;`
 declares one explicitly; `x = expr;` assigns it. Use `return expr;`,

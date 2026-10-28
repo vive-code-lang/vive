@@ -104,3 +104,10 @@ fixed task/order/budget/model protocol with the corrected primer. No compiler,
 Surface primer, oracle or grading behavior changes between cohorts. This
 teaching correction is not a language optimization or a controlled causal
 ablation; stochastic model variation remains part of both development samples.
+
+After the repair cohort, source review found another primer error: it listed
+division/remainder as supported. The current scalar checker rejects both.
+None of the six generation tasks, repair seeds or accepted submissions use
+these operators. The retained prompts preserve the original text and its counted
+cost; the current primer is corrected for future use. This correction does not
+retroactively add an implemented arithmetic feature or change the observations.
