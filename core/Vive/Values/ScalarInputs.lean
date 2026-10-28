@@ -52,13 +52,13 @@ private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat
     for writeback. Validate their actual target bodies after every call is resolved. -/
 def checkCalls (program : Checked) (caller : CheckedProc) (firstLiteral : Nat) : Result Unit := do
   let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
-  for (instruction, pc) in caller.code.toList.zipIdx do
-    let .step (.call name _ args _) .. := instruction | continue
+  for h : pc in [:caller.code.size] do
+    let .step (.call name _ args _) .. := caller.code[pc] | continue
     if args.Nodup && (slots.size == firstLiteral || args.all (· < firstLiteral)) then continue
     let selected := args.zipIdx.filter fun (slot, _) =>
       slot ≥ firstLiteral || (slots[slot]!.ty.isScalar && args.count slot > 1)
     if selected.isEmpty then continue
-    let some target := program.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
+    let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
     for (slot, position) in selected do
       let what := if slot ≥ firstLiteral then "a word literal" else s!"repeated '{slots[slot]!.name}'"
       problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)

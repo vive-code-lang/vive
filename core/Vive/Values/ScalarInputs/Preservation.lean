@@ -41,7 +41,7 @@ def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | _ => true
 
 def validates (p : Checked) (formals : List Formal) (key : Formal) : Bool :=
-  (p.procs.find? (·.decl.name == key.1)).any fun proc =>
+  (p.findProc? key.1).any fun proc =>
     eligible proc key.2 && proc.code.all (permits formals key.2)
 
 /-- Only visit parameters reached by forwarding this actual. Every queued
@@ -51,7 +51,7 @@ private def collect (p : Checked) : Nat → List Formal → List Formal → List
   | 0, _, seen | _ + 1, [], seen => seen
   | fuel + 1, key :: todo, seen =>
     let seen := key :: seen
-    let pending := (p.procs.find? (·.decl.name == key.1)).elim todo fun proc =>
+    let pending := (p.findProc? key.1).elim todo fun proc =>
       proc.code.foldl (init := todo) fun todo instr => match instr with
         | .step (.call name _ args _) .. =>
           args.zipIdx.foldl (init := todo) fun todo (a,j) =>

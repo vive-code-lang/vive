@@ -46,7 +46,8 @@ def main():
                         "-o", work / "host"], check=True)
         subprocess.run([work / "host"], check=True)
         for old, new, failing_line, error in [
-            ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?", "'owned' must be vacant"),
+            ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?",
+             "'owned' must be vacant when '?' returns err from procedure 'work'"),
             ("ok = result err =", "ok = result err = result", "call acquire mode owned ?", "'result' is not definitely live"),
             ("move temp out", "move temp out ?", "move temp out ?", "infallible operation cannot branch"),
             ("return ok\nexplode:\n  fault", "return ok\nexplode:\n  lt mode 3 ?", "lt mode 3 ?", "falls off the end"),

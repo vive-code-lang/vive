@@ -308,7 +308,9 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
       work := (yes, onYes) :: work
       if op.canTakeFailure && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
-        if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
+        if d.body[pc]!.words.getLast? == some refusalLabel then
+          atSource loc ((checkReturn d onNo false).mapError fun e =>
+            s!"{e} when '?' returns err from procedure '{d.name}'")
         work := (no, onNo) :: work
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
@@ -340,7 +342,8 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let d := expandRefusals d
     let body := ValueInputs.bodyScope d
     let mut code := #[]
-    for (line, pc) in d.body.toList.zipIdx do
+    for h : pc in [:d.body.size] do
+      let line := d.body[pc]
       code := code.push (← atSource line.location (resolveLine p scope body sourceSize pc line))
     let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
