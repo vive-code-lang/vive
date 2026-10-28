@@ -120,9 +120,9 @@ def main():
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
         _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
         formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
-        formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
+        formats += export("image", ["sws_image_lanes", "sws_row_bytes"], PORT / "swscale")
         formats += export("resize", ["sws_resize"], PORT / "swscale")
-        host.append(PORT / "swscale/image_buffer.c")
+        host.extend([PORT / "swscale/image_buffer.c", PORT / "swscale/image_dispatch.c"])
         webp = PORT / "webp"
         formats += export("riff", ["webp_info", "webp_packet_size"], webp)
         formats += export("encode", ["webp_plan", "webp_encode"], webp)
@@ -178,7 +178,7 @@ def main():
         formats += export("range", ["range_luma", "range_chroma"], encode)
         formats += export("hflip", ["hflip_row"])
         formats += export("qoi", ["qoi_encode_frame"])
-        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE", "-DVIVE_WITH_RECODE",
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE", "-DVIVE_WITH_RECODE", "-DVIVE_SWS_WITH_FFMPEG",
                   "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
         if args.transcode_test_hooks or args.recode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")
