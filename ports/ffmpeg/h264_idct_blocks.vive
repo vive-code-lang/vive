@@ -108,7 +108,15 @@ end
 private proc line4 in block:mutbytes pixels:mutbytes pos:word instep:word dst:word outstep:word unit:word maxval:word pass:word ok = err =
   locals y0:word y1:word y2:word y3:word
   call transform4 block pos instep unit y0 y1 y2 y3 ?
-  eq pass 0 -> first second
+  eq pass 0 -> first pixel_width
+pixel_width:
+  eq pass 2 -> word_pixels second
+word_pixels:
+  sext y0 y0 16
+  sext y1 y1 16
+  sext y2 y2 16
+  sext y3 y3 16
+  jump second
 first:
   call put_coeff block dst unit y0 ?
   add dst dst outstep
@@ -234,7 +242,7 @@ end
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
-proc h264_idct_block in pixels:mutbytes block:mutbytes stride:word depth:word side:word mode:word out?:word ok = out err =
+private proc reconstruct_block in pixels:mutbytes block:mutbytes stride:word depth:word side:word mode:word paired:word out?:word ok = out err =
   locals unit:word mask:word coefsize:word rowbytes:word coefficient_row:word count:word blocklen:word dim:word n:word pitch:word avail:word quo:word rem:word origin:word val:word row:word col:word at:word pos:word instep:word dst:word outstep:word pass:word
   call pixel_size depth unit ?
   eq side 4 -> shape check8
@@ -338,7 +346,9 @@ advance:
 pass_done:
   eq pass 0 -> second clear
 second:
-  set pass 1
+  # The paired 8-bit transform shifts signed 16-bit results. Rounding at the
+  # DC input is equivalent modulo 2^16 since the second pass never halves x0.
+  add pass paired 1
   set instep coefsize
   set outstep stride
   set col 0
@@ -354,6 +364,13 @@ done:
   return ok
 failed:
   return err
+end
+
+proc h264_idct_block in pixels:mutbytes block:mutbytes stride:word depth:word side:word mode:word out?:word ok = out err =
+  locals paired:word
+  set paired 0
+  call reconstruct_block pixels block stride depth side mode paired out ?
+  return ok
 end
 
 # FFmpeg's scan8 indices within one luma or chroma nonzero-count cache.
@@ -384,12 +401,19 @@ failed:
 end
 
 # kind 0 = luma inter 4x4, 1 = luma intra 4x4, 2 = luma 8x8,
-# 3 = one 4:2:0 chroma plane, 4 = one 4:2:2 chroma plane.
+# 3 = 4:2:0 chroma, 4 = 4:2:2 chroma, 5 = paired signed-word 4:2:0 chroma.
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 proc h264_idct_group in pixels:mutbytes block:mutbytes offsets:bytes nnz:bytes stride:word depth:word kind:word out?:word ok = out err =
-  locals unit:word side:word width:word height:word slots:word inc:word n:word rowbytes:word pitch:word quo:word rem:word low:word span:word limit:word coeffslot:word coeffspan:word offsize:word pass:word i:word index:word at:word pos:word scan:word hits:word first:word dc:word count:word total:word
+  locals unit:word side:word width:word height:word slots:word inc:word n:word rowbytes:word pitch:word quo:word rem:word low:word span:word limit:word coeffslot:word coeffspan:word offsize:word pass:word i:word index:word at:word pos:word scan:word hits:word first:word dc:word count:word total:word paired:word neighbor:word
   call pixel_size depth unit ?
+  select.eq paired kind 5 1 0
+  eq paired 1 -> paired_depth kind_check
+paired_depth:
+  eq depth 8 -> paired_shape failed
+paired_shape:
+  set kind 3
+kind_check:
   lt 4 kind -> failed init
 init:
   select.lt width kind 3 16 8
@@ -455,6 +479,13 @@ select:
   bytes.load hits nnz scan ?
   mul pos i coeffslot
   call coeff block pos unit first ?
+  eq paired 1 -> pair_hits normal_hits
+pair_hits:
+  xor scan scan 1
+  bytes.load neighbor nnz scan ?
+  add hits hits neighbor
+  eq hits 0 -> intra_dc full
+normal_hits:
   eq kind 0 -> inter_luma mode
 mode:
   eq kind 2 -> inter_luma intra
@@ -474,7 +505,7 @@ dc_only:
 full:
   set dc 0
 apply:
-  call h264_idct_block pixels[at,span] block[pos,coeffspan] stride depth side dc count ?
+  call reconstruct_block pixels[at,span] block[pos,coeffspan] stride depth side dc paired count ?
   add total total count
   drop count
 advance_one:

@@ -4,26 +4,10 @@ import Vive.Values.IndexedBuffer
 import Vive.Values.Native
 import Vive.Values.Run
 import Vive.Values.Loans
-import Vive.Values.CursorReference
-import Vive.Values.CursorClose
-import Vive.Values.CursorVacancy
-import Vive.Values.WindowReference
+import Vive.Values.Proofs
 import Vive.Values.RangeReference
-import Vive.Values.CallBounds
-import Vive.Values.RemainingBounds
-import Vive.Values.FixedByteBounds
-import Vive.Values.StoredWordBounds
-import Vive.Values.SignedProductBounds
-import Vive.Values.LowWordBounds
-import Vive.Values.StripLoopBounds
-import Vive.Values.RepeatedStoreBounds
-import Vive.Values.IndexedFillBounds
-import Vive.Values.LiteralBranchBounds
 import Vive.Values.WordInputs
-import Vive.Values.ScalarForwarding
-import Vive.Values.ForeignWords
 import Vive.Values.WordNarrow
-import Vive.Values.ResultRanges
 
 /- Audit the transitive assumptions of the public Vive theorems in the built
    environment. This includes private helper proofs used by those theorems. -/

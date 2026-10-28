@@ -51,12 +51,14 @@ bool vive_h264_idct_group(uint8_t *p, size_t n, uint8_t *b, size_t m,
 {
     static const uint8_t scan[16] = {12,13,20,21,14,15,22,23,28,29,36,37,30,31,38,39};
     const int side = kind == 2 ? 8 : 4, step = kind == 2 ? 4 : 1;
-    const int blocks = kind < 3 ? 16 : kind == 3 ? 4 : 8, unit = 1 + (depth > 8);
+    const int blocks = kind < 3 ? 16 : kind == 4 ? 8 : 4, unit = 1 + (depth > 8);
     int full = 0, dc = 0, skipped = 0;
     for (int i = 0; i < blocks; i += step) {
         uint32_t first = 0;
         memcpy(&first, b + i * 32 * unit, 2 * unit);
         int nnzc = nnz[scan[i + (kind == 4 && i >= 4 ? 4 : 0)]];
+        if (kind == 5)
+            nnzc += nnz[scan[i] ^ 1];
         if (kind == 0 || kind == 2) {
             if (!nnzc) skipped++;
             else if (nnzc == 1 && first) dc++;
@@ -71,7 +73,7 @@ bool vive_h264_idct_group(uint8_t *p, size_t n, uint8_t *b, size_t m,
                                     stride, depth, kind, samples) ||
         *samples != (uint64_t)(full + dc) * side * side)
         abort();
-    record(4 + kind, depth, full, dc, skipped);
+    record(4 + (kind == 5 ? 3 : kind), depth, full, dc, skipped);
     return true;
 }
 

@@ -10,28 +10,7 @@ text = true
 [[lean_lib]]
 name = "Vive"
 # Build the public reference API and optimizer proofs with the full library.
-roots = [
-  "Vive",
-  "Vive.Values.Run",
-  "Vive.Values.CursorReference",
-  "Vive.Values.ByteMoveMemory",
-  "Vive.Values.WindowReference",
-  "Vive.Values.ScalarForwarding",
-  "Vive.Values.ForeignWords",
-  "Vive.Values.CallBounds",
-  "Vive.Values.RemainingBounds",
-  "Vive.Values.FixedByteBounds",
-  "Vive.Values.StoredWordBounds",
-  "Vive.Values.SignedProductBounds",
-  "Vive.Values.LowWordBounds",
-  "Vive.Values.StripLoopBounds",
-  "Vive.Values.RepeatedStoreBounds",
-  "Vive.Values.IndexedFillBounds",
-  "Vive.Values.LiteralBranchBounds",
-  "Vive.Values.CursorClose",
-  "Vive.Values.CursorVacancy",
-  "Vive.Values.ResultRanges",
-]
+roots = ["Vive", "Vive.Values.Run", "Vive.Values.Proofs"]
 needs = ["structuralKeys"]
 
 # C generators for the kernel, scanner, pipeline and host benchmark suites.

@@ -1,0 +1,22 @@
+import Vive.Values.CursorReference
+import Vive.Values.CopyMemory
+import Vive.Values.ByteMoveMemory
+import Vive.Values.WindowReference
+import Vive.Values.ScalarForwarding
+import Vive.Values.ForeignWords
+import Vive.Values.CallBounds
+import Vive.Values.RemainingBounds
+import Vive.Values.FixedByteBounds
+import Vive.Values.StoredWordBounds
+import Vive.Values.SignedProductBounds
+import Vive.Values.LowWordBounds
+import Vive.Values.StripLoopBounds
+import Vive.Values.RepeatedStoreBounds
+import Vive.Values.IndexedFillBounds
+import Vive.Values.LiteralBranchBounds
+import Vive.Values.CursorClose
+import Vive.Values.CursorVacancy
+import Vive.Values.ResultRanges
+
+/-! The full Core library builds these standalone proofs, and `Audit.lean`
+checks the axioms they use. -/

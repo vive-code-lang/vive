@@ -40,8 +40,8 @@ static void vive_group(uint8_t *dst, const int *offsets, int16_t *block, int str
                        const uint8_t *nnz, unsigned depth, unsigned kind)
 {
     const size_t unit = 1 + (depth > 8);
-    const size_t width = kind < 3 ? 16 : 8, height = kind == 3 ? 8 : 16;
-    const size_t slots = kind < 3 ? 16 : kind == 3 ? 4 : 8;
+    const size_t width = kind < 3 ? 16 : 8, height = kind == 3 || kind == 5 ? 8 : 16;
+    const size_t slots = kind < 3 ? 16 : kind == 4 ? 8 : 4;
     const size_t tail = (height - 1) * (stride < 0 ? -(int64_t)stride : stride);
     uint64_t samples;
     av_assert0(vive_h264_idct_group(stride < 0 ? dst - tail : dst, tail + width * unit,
@@ -114,8 +114,16 @@ VIVE_DEPTH(10)
 VIVE_DEPTH(12)
 VIVE_DEPTH(14)
 
+#if ARCH_X86 && HAVE_SSE2_EXTERNAL
+void ff_h264_idct_add8_8_sse2(uint8_t **, const int *, int16_t *, int, const uint8_t *);
+VIVE_CHROMA(vive_420_words, 8, 5)
+#endif
+
 static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
 {
+#if ARCH_X86 && HAVE_SSE2_EXTERNAL
+    const int paired_words = c->idct_add8 == ff_h264_idct_add8_8_sse2;
+#endif
 #define INSTALL(D)                                                          \
     case D:                                                                 \
         c->idct_add = D == 8 ? vive_idct_add8 : vive_full4_ ## D;           \
@@ -139,6 +147,10 @@ static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
         INSTALL(12);
         INSTALL(14);
     }
+#if ARCH_X86 && HAVE_SSE2_EXTERNAL
+    if (paired_words)
+        c->idct_add8 = vive_420_words_8;
+#endif
 #undef INSTALL
 }
 #undef VIVE_DEPTH
