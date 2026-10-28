@@ -445,6 +445,23 @@ def moveArgs (slots : Slots) (args : List Nat) : Slots :=
 def restoreArgs (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
   args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i returned[j]!) saved
 
+private def restoreArgsDirect (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
+  go args 0 saved
+where
+  go : List Nat → Nat → Slots → Slots
+    | [], _, s => s
+    | i :: rest, j, s => go rest (j + 1) (s.set! i returned[j]!)
+
+@[csimp] private theorem restoreArgs_eq_direct : restoreArgs = restoreArgsDirect := by
+  funext saved args returned
+  have go (xs : List Nat) (j : Nat) (s : Slots) :
+      (xs.zipIdx j).foldl (fun (s : Slots) (i,k) => s.set! i returned[k]!) s =
+        restoreArgsDirect.go returned xs j s := by
+    induction xs generalizing j s with
+    | nil => rfl
+    | cons i rest ih => exact ih (j + 1) (s.set! i returned[j]!)
+  exact go args 0 saved
+
 end Reference
 
 open Reference
@@ -459,10 +476,22 @@ private def prepareWindows (slots : Slots) (args : List Nat) :
     let some child := parent.window start count | return none
     prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
 
+private def gatherArgs (slots : Slots) (args : List Nat) : Slots :=
+  (args.map (fun i => slots[i]!)).toArray
+
+private def gatherArgsDirect (slots : Slots) (args : List Nat) : Slots :=
+  args.foldl (fun out i => out.push slots[i]!) (Array.emptyWithCapacity args.length)
+
+@[csimp] private theorem gatherArgs_eq_direct : gatherArgs = gatherArgsDirect := by
+  funext slots args
+  unfold gatherArgs gatherArgsDirect
+  rw [← List.foldl_map (f := fun i => slots[i]!) (g := Array.push), List.foldl_push]
+  simp [Array.emptyWithCapacity]
+
 /-- Evaluate windows against the untouched caller and retain every parent
     descriptor for restoration on either ordinary callee return. -/
 def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
-  prepareWindows slots args windows (args.map (fun i => slots[i]!)).toArray []
+  prepareWindows slots args windows (gatherArgs slots args) []
 
 theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
@@ -594,7 +623,7 @@ private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List
       simpa [Array.set!_eq_setIfInBounds,different] using unchanged
 
 theorem Reference.prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
-    actual.size = args.length := by simpa using (prepared_frame windows done).1
+    actual.size = args.length := by simpa [gatherArgs] using (prepared_frame windows done).1
 
 /-- A plain actual keeps its complete value on entry and has no window
     parent to restore at its formal position. -/
