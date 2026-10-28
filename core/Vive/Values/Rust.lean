@@ -3,6 +3,7 @@ import Vive.Values.Tabulate
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 import Vive.Values.Optimize.ReadWindows
+import Vive.Values.Optimize.TableScans
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
 namespace Vive.Values.Rust
@@ -36,12 +37,16 @@ private def decoded (layout : ByteLayout) : String :=
     let order := if layout.bigEndian then "be" else "le"
     s!"u64::from(u{layout.bytes*8}::from_{order}_bytes(*b))"
 
-private def lookup (table : WordTable) (index : String) (hit miss : String) : String :=
+private def staticTable (name : String) (table : WordTable) : String :=
   let rows := String.intercalate ", " (table.words.toList.map toString)
-  "{\n" ++ s!"static TABLE: [u{table.width.bits}; {table.words.size}] = [{rows}];\n" ++
-    s!"if let Some(&value) = TABLE.get({index} as usize)" ++ " { " ++ hit ++ " } " ++ miss ++ "\n}"
+  s!"static {name}: [u{table.width.bits}; {table.words.size}] = [{rows}];"
 
-private def opCode (op : Op) (yes no : String) : Result String := do
+private def lookup (table : WordTable) (index : String) (hit miss : String) (shared : Option String := none) : String :=
+  let name := shared.getD "TABLE"
+  "{\n" ++ (if shared.isSome then "" else staticTable name table ++ "\n") ++
+    s!"if let Some(&value) = {name}.get({index} as usize)" ++ " { " ++ hit ++ " } " ++ miss ++ "\n}"
+
+private def opCode (op : Op) (yes no : String) (shared : Option String := none) : Result String := do
   let next := fun msg => msg ++ " " ++ yes
   let branch := fun cond => "if " ++ cond ++ " { " ++ yes ++ " } " ++ no
   match op with
@@ -51,7 +56,7 @@ private def opCode (op : Op) (yes no : String) : Result String := do
   | .select f dst a b x y =>
     return next (s!"v{dst} = if {pred f a b}" ++ " { " ++ arg x ++ " } else { " ++ arg y ++ " };")
   | .lookup i table =>
-    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") no
+    return lookup table s!"v{i}" (next s!"v{i} = u64::from(value);") no shared
   | .countZeros side dst a =>
     let count := match side with | .high => "leading_zeros" | .low => "trailing_zeros"
     return next s!"v{dst} = u64::from({arg a}.{count}());"
@@ -92,8 +97,27 @@ private structure Worker where
   decl : Proc
   symbol : String
   writebacks : List Nat
+  octets : Option String
 
 private abbrev Workers := List Worker
+
+/-- Compare a complete range. The source loop handles observable partial writes
+    on a miss. On success its four updated words reach the original exit. -/
+private def tableScan (edge : Nat → Nat → String) (pc : Nat) (plan : TableScans.Plan)
+    (table : String) (terminal : Bool) (scalar : String) : String × List Nat :=
+  let stop := arg plan.limit
+  let size := s!"{stop}.wrapping_sub(v{plan.index})"
+  let source := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|tail| tail.get(..{size} as usize))"
+  let wanted := s!"{table}.get(v{plan.index} as usize..{stop} as usize)"
+  let same := s!"v{plan.actual} = u64::from(wanted[wanted.len()-1]); v{plan.expected} = v{plan.actual}; " ++
+    s!"v{plan.cursor} = v{plan.cursor}.wrapping_add(wanted.len() as u64); v{plan.index} = {stop}; " ++ edge pc plan.finish
+  let failure := plan.readNo
+  let miss := if terminal then edge pc failure else ""
+  let after := if terminal then edge pc plan.finish else scalar
+  let code := s!"if v{plan.index} < {stop}" ++ " {\n" ++
+    s!"if let (Some(bytes), Some(wanted)) = ({source}, {wanted})" ++ " {\nif bytes == wanted { " ++ same ++
+    " }\n}\n" ++ miss ++ "\n}\n" ++ after
+  (code, if terminal then [plan.finish,failure] else [plan.finish])
 
 /-- An ordinary return restores the callee's formals on either edge, in actual argument order. -/
 private def call (workers : Workers) (name : String) (args : List Nat)
@@ -144,7 +168,8 @@ private def readWindow (edge : Nat → Nat → String) (workers : Workers)
     String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ fallback,exits)
 
 private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : Workers)
-    (windows : Array (Option ReadWindows.Plan)) (result : Bool → String) (pc : Nat) :
+    (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
+    (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) :
     Instr → Result (String × List Nat)
   | .jump dst => pure (edge pc dst,[dst])
   | .ret ok => pure ("return " ++ result ok ++ ";",[])
@@ -152,7 +177,11 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
   | .step (.call name _ args windows) yes no => do
     return ((← call workers name args windows (edge pc no)) ++ " if ok { " ++ edge pc yes ++ " } " ++ edge pc no, [yes,no])
   | .step op yes no => do
-    let scalar ← opCode op (edge pc yes) (edge pc no)
+    let scalar ← opCode op (edge pc yes) (edge pc no) shared
+    if let some (scan,table) := scans[pc]! then
+      let terminal := scan.terminal p observed
+      let (code,extra) := tableScan edge pc scan table terminal scalar
+      return (code,if terminal then extra else yes :: no :: extra)
     if let some window := windows[pc]! then
       let (code,extra) ← readWindow edge workers pc window scalar
       return (code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra)
@@ -192,21 +221,28 @@ private def definition (program : Checked) (workers : Workers) (fn : Function) (
       ("fn " ++ callee.symbol, tuple ("bool" :: callee.writebacks.map fun i => types[i]!),
        fun ok => tuple (toString ok :: callee.writebacks.map fun i => s!"v{i}"))
   let observed := match fn with | .entry _ => [] | .worker callee => callee.writebacks
+  let shared := match fn with | .entry _ => none | .worker callee => callee.octets
+  let scans := proc.code.mapIdx fun i _ => do
+    let plan ← TableScans.find? proc i
+    let callee ← workers.find? (·.decl.name == plan.accessor)
+    let table ← callee.octets
+    return (plan,table)
   let windows := ReadWindows.select proc observed
-  let blocks plans edge := proc.code.toList.zipIdx.mapM fun (ins,i) => block edge proc workers plans result i ins
-  let structured plans : Result (Option String) := do
-    let labelled ← blocks plans RustControl.edge
+  let blocks plans ranges edge := proc.code.toList.zipIdx.mapM fun (ins,i) =>
+    block edge proc workers plans ranges shared observed result i ins
+  let structured plans ranges : Result (Option String) := do
+    let labelled ← blocks plans ranges RustControl.edge
     return (RustControl.emit (labelled.map Prod.snd) (labelled.map Prod.fst)).toOption
-  let mut direct ← structured windows
+  let mut direct ← structured windows scans
   -- A fast window can introduce a jump into the middle of a source loop.
   -- Keep a structured scalar function when that jump would require dispatch.
-  if direct.isNone && windows.any Option.isSome then
-    direct ← structured (Array.replicate proc.code.size none)
+  if direct.isNone && (windows.any Option.isSome || scans.any Option.isSome) then
+    direct ← structured (Array.replicate proc.code.size none) (Array.replicate proc.code.size none)
   let body ← match direct with
     | some body => pure body
     | none => do
       -- An irreducible graph can have an entry into the middle of a loop.
-      let states ← blocks windows fun _ dst => s!"pc = {dst}; continue;"
+      let states ← blocks windows scans fun _ dst => s!"pc = {dst}; continue;"
       let arms := states.zipIdx.map fun ((code,_),i) => s!"{i} => " ++ "{ " ++ code ++ " }"
       pure ("let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
         ",\n_ => unreachable!(),\n} }")
@@ -228,6 +264,8 @@ def emit (program : Checked) (name : String) : Result String := do
     return header ++ "\n" ++ (← definition program [] (.entry outputs) root)
   let _ ← argumentTypes root.decl
   let program ← lowerKeys program name
+  let scannedTables := program.procs.flatMap fun p =>
+    p.code.toList.zipIdx.filterMap fun (_,pc) => (TableScans.find? p pc).map (·.accessor)
   let mut pending := program.procs
   let mut workers : Workers := []
   let mut sections := #[header]
@@ -242,7 +280,12 @@ def emit (program : Checked) (name : String) : Result String := do
       else
         let writebacks := proc.decl.args.zipIdx.filterMap fun (_,i) =>
           if ScalarInputs.retainsFormal program proc i then none else some i
-        let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}", writebacks : Worker }
+        let octets := if scannedTables.contains proc.decl.name && writebacks == [0] then
+          (TableScans.accessor? proc).map fun t => (s!"VIVE_OCTETS_{workers.length}",t.table)
+          else none
+        if let some (symbol,table) := octets then sections := sections.push (staticTable symbol table)
+        let worker := { decl := proc.decl, symbol := s!"vive_worker_{workers.length}",
+                        writebacks, octets := octets.map Prod.fst : Worker }
         sections := sections.push (← definition program workers (.worker worker) proc)
         workers := worker :: workers
     pending := rest
