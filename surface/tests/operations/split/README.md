@@ -131,3 +131,22 @@ native and all three admitted policies (18/18). Its
 includes the actual public query; the validator compares both exit sets with the
 earlier independent role table and rejects confusing this with hand-Core or
 Surface-source evidence. The original `16a35997` record remains unchanged.
+
+## Concise direct-Core control
+
+`compact.vive`, frozen at `f6618c5e`, preserves the same private contract using
+Core's ordinary `?` refusal propagation and scalar-local return rules. It removes
+unnecessary labels and explicit scalar drops; it does not discard an owning
+obligation. The original explicit control remains unchanged. Use `--compact`
+with the receiver command above to select this independent source.
+
+At coherent source/tools `af656429`, this control passes the same six Reference,
+48 native and three admitted wrong-policy runs (18/18). The
+[separate record](../../../../docs/spec/results/surface-operation-split-compact.json)
+retains every receipt against the original literal oracle. One earlier local
+attempt accidentally selected Lean's bundled Clang without its standard headers;
+it failed before native execution and is not counted in the qualification.
+
+Use this stronger control for subsequent source accounting. Count the complete
+provider, required context and any adapters too; a short alias alone does not
+establish the minimum source or whole-agent acceptance gate.

@@ -17,6 +17,13 @@ class SplitEvidence(unittest.TestCase):
     def test_literal_outputs_and_mutant_disagreement_sets(self):
         validate(self.record)
 
+    def test_concise_core_control_keeps_the_same_independent_oracle(self):
+        record = json.loads((ROOT/'docs/spec/results/surface-operation-split-compact.json').read_text())
+        validate(record, compact=True)
+        for mode in ({}, {'planned': True}, {'surface': True}):
+            with self.subTest(mode=mode), self.assertRaises(AssertionError):
+                validate(record, **mode)
+
     def test_generated_plan_is_distinct_and_preserves_public_query_exits(self):
         record = json.loads((ROOT/'docs/spec/results/surface-operation-split-planned.json').read_text())
         validate(record, planned=True)
