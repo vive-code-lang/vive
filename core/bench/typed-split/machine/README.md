@@ -30,3 +30,16 @@ LEAN_PATH=".:$CORE_LIB" lean --run SplitReceiver.lean \
 ```
 
 These statements bind the observed callback arity and two forwarding orders. General source elaboration, native refinement and task lifetime remain separate obligations.
+
+## Custody across successive exchanges
+
+`ExchangeHistory.lean` uses the returned registers of `Reference.Machine.exec` to determine the backing and displaced item at each step. `call_has_step` establishes an ordinary return for every valid incoming extent and every local index, including an out-of-range index. `history_preserves` covers an empty history or any finite sequence of these worker calls. The backing length and allocator state stay equal, and the caller’s replacements together with the resident values form a permutation of their original contents. `obligations_preserved` applies any projection from a value to a list of obligations. It preserves the multiplicity of nested owners even when payloads are equal.
+
+The history starts at each worker entry with a valid child extent and enough instruction fuel. It models the caller selecting one existing replacement slot and retaining its other slots. Establishing this call discipline for an arbitrary callback body is a separate proof obligation.
+
+`HistoryWitness.lean` reads the two real checked source packages. In each generated worker it executes eight exchanges over six nested owners with identical word payloads and distinct owner IDs. The sequence alternates child ranges and replacement slots, refuses an out-of-range index, the largest word and an empty child, and observes every intermediate owner position and the allocator state.
+
+```sh
+LEAN_PATH=".:$CORE_LIB" lean -o ExchangeHistory.olean ExchangeHistory.lean
+LEAN_PATH=".:$CORE_LIB" lean --run HistoryWitness.lean "$LEXICAL/halves.vive" "$LEXICAL/forward_pair.vive"
+```
