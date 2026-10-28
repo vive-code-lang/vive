@@ -292,8 +292,8 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
         plans.any (fun (_, _, stem) => symbol stem == host.dropSymbol || typedSymbol stem == host.dropSymbol) then
       throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
   let units ← plans.mapM fun (root,args,stem) => do
-    let byteInputs := ByteInputs.build root.program
-    let valueBytes := (byteInputs.lookup root.decl.name).getD []
+    let byteInputs := ByteInputs.index (ByteInputs.build root.program)
+    let valueBytes := byteInputs[root.decl.name]?.getD []
     let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem valueBytes) byteInputs
     return (stem ++ ".c", code)
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then

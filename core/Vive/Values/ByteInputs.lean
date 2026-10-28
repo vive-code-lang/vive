@@ -25,27 +25,70 @@ def retains (plan : Plan) (i : Nat) : Instr → Bool
   | .step op .. => noWrite i true op && noWrite i false op
   | _ => true
 
-private def initial (p : Checked) : Plan := p.procs.map fun proc =>
-  (proc.decl.name, proc.decl.args.zipIdx.filterMap fun (s,i) => if input s then some i else none)
+private abbrev Edge := String × Nat
+private abbrev Rules := List (Nat × List Edge)
+private abbrev Summaries := List (String × Rules)
 
-private def prune (p : Checked) (plan : Plan) : Plan := p.procs.map fun proc =>
-  (proc.decl.name, ((plan.lookup proc.decl.name).getD []).filter fun i => proc.code.all (retains plan i))
+/-- An ordinary instruction is checked once. A forwarding call contributes only
+    its matching argument positions to the fixed point. -/
+private def localKeeps (i : Nat) : Instr → Bool
+  | .step (.call ..) .. => true
+  | line => retains [] i line
 
-/-- A discarded fact cannot return. Stop when the finite set closes under its
-    actual call edges. An incomplete proposal falls back to pointer passing. -/
-private def settle (p : Checked) : Nat → Plan → Plan
+private def edges (i : Nat) : Instr → List Edge
+  | .step (.call name _ args _) .. => args.zipIdx.filterMap fun (a,j) =>
+      if a == i then some (name,j) else none
+  | _ => []
+
+private def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
+  | [], acc => some acc
+  | line :: rest, acc =>
+    if localKeeps i line then collect i rest (edges i line ++ acc) else none
+
+private def rules (proc : CheckedProc) : Rules :=
+  let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if input s then some i else none
+  if inputs.isEmpty then [] else
+    let code := proc.code.toList
+    inputs.filterMap fun i => (collect i code []).map (i,·)
+
+private def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)
+
+abbrev Index := Std.HashMap String (List Nat)
+
+def index (plan : Plan) : Index := plan.foldr (fun (name,slots) m => m.insert name slots) {}
+
+private theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.lookup name := by
+  induction plan with
+  | nil => simp [index,List.lookup]
+  | cons entry rest ih =>
+    rcases entry with ⟨key,slots⟩
+    by_cases same : key = name
+    · subst key; simp [index,List.lookup]
+    · have a : (key == name) = false := by simpa using same
+      have b : (name == key) = false := by simpa using Ne.symm same
+      simpa [index,List.lookup,Std.HashMap.getElem?_insert,a,b] using ih
+
+private def accepted (has : String → Nat → Bool) (rows : Rules) : List Nat :=
+  (rows.filter fun (_,needs) => needs.all fun (name,pos) => has name pos).map (·.1)
+
+private def prune (summaries : Summaries) (plan : Plan) : Plan :=
+  let entries := index plan
+  summaries.map fun (name,rows) => (name,accepted (fun k i => (entries[k]?).any (·.contains i)) rows)
+
+private def settle (summaries : Summaries) : Nat → Plan → Plan
   | 0, _ => []
   | fuel + 1, plan =>
-    let next := prune p plan
-    if next == plan then plan else settle p fuel next
+    let next := prune summaries plan
+    if next == plan then plan else settle summaries fuel next
 
 def build (p : Checked) : Plan :=
-  let first := initial p
+  let summaries := prepare p
+  let first := summaries.map fun (name,rows) => (name,rows.map (·.1))
   let count := (first.map (·.2.length)).sum
-  if count = 0 then [] else settle p (count + 1) first
+  if count = 0 then [] else settle summaries (count + 1) first
 
-private theorem settled {p : Checked} {n : Nat} {plan : Plan} :
-    settle p n plan = [] ∨ prune p (settle p n plan) = settle p n plan := by
+private theorem settled {s : Summaries} {n : Nat} {plan : Plan} :
+    settle s n plan = [] ∨ prune s (settle s n plan) = settle s n plan := by
   induction n generalizing plan with
   | zero => exact Or.inl rfl
   | succ n ih =>
@@ -54,13 +97,11 @@ private theorem settled {p : Checked} {n : Nat} {plan : Plan} :
     next same => exact Or.inr (beq_iff_eq.mp same)
     next => exact ih
 
-/-- This is a checked fact about every instruction, hence every reachable
-    instruction. A source call out of the verified set clears its caller. -/
-private theorem closed (p : Checked) : build p = [] ∨ prune p (build p) = build p := by
-  by_cases empty : ((initial p).map (·.2.length)).sum = 0
-  · simp [build,empty]
-  · simpa [build,empty] using
-      (settled (p := p) (n := ((initial p).map (·.2.length)).sum + 1) (plan := initial p))
+private theorem closed (p : Checked) : build p = [] ∨ prune (prepare p) (build p) = build p := by
+  dsimp only [build]
+  split
+  · exact Or.inl rfl
+  · exact settled
 
 private theorem lookup_procs (procs : List CheckedProc) (row : CheckedProc → List Nat) (name : String) :
     ((procs.map fun proc => (proc.decl.name,row proc)).lookup name) =
@@ -74,13 +115,65 @@ private theorem lookup_procs (procs : List CheckedProc) (row : CheckedProc → L
       have right : (a.decl.name == name) = false := by simpa using eq
       simp [List.lookup,List.find?,left,right,ih]
 
+private theorem step_kept (localOk : localKeeps i line = true)
+    (calls : ∀ d ∈ edges i line, contains plan d.1 d.2 = true) : retains plan i line = true := by
+  cases line with
+  | step op yes no =>
+    cases op <;> first | exact localOk | skip
+    case call name types args windows =>
+      apply List.all_eq_true.mpr
+      intro pair member
+      rcases pair with ⟨a,j⟩
+      by_cases same : a = i
+      · subst a
+        have edge : (name,j) ∈ edges i (.step (.call name types args windows) yes no) :=
+          List.mem_filterMap.mpr ⟨(i,j),member,by simp⟩
+        simpa using calls (name,j) edge
+      · simp [same]
+  | jump _ | ret _ | fault => exact localOk
+
+private theorem collect_kept {plan : Plan} {i : Nat} (lines : List Instr) {acc result : List Edge}
+    (done : collect i lines acc = some result) (valid : ∀ d ∈ result, contains plan d.1 d.2 = true) :
+    (∀ line ∈ lines, retains plan i line = true) ∧ ∀ d ∈ acc, contains plan d.1 d.2 = true := by
+  induction lines generalizing acc with
+  | nil => simp [collect] at done; subst result; exact ⟨by simp,valid⟩
+  | cons line rest ih =>
+    simp only [collect] at done
+    split at done
+    next localOk =>
+      obtain ⟨tail,all⟩ := ih done
+      exact ⟨List.forall_mem_cons.mpr ⟨step_kept localOk (fun d h => all d (List.mem_append_left _ h)),tail⟩,
+        fun d h => all d (List.mem_append_right _ h)⟩
+    next => contradiction
+
+private theorem rules_kept {proc : CheckedProc} {i : Nat} (selected : i ∈ accepted (contains plan) (rules proc)) :
+    proc.code.all (retains plan i) = true := by
+  obtain ⟨⟨j,deps⟩,member,eq⟩ := List.mem_map.mp selected
+  change j = i at eq; subst j
+  obtain ⟨rule,ok⟩ := List.mem_filter.mp member
+  unfold rules at rule
+  dsimp only at rule
+  split at rule
+  · contradiction
+  · obtain ⟨k,_,picked⟩ := List.mem_filterMap.mp rule
+    cases h : collect k proc.code.toList [] with
+    | none => simp [h] at picked
+    | some deps' =>
+      simp [h] at picked
+      obtain ⟨rfl,rfl⟩ := picked
+      have checked := (collect_kept proc.code.toList h (List.all_eq_true.mp ok)).1
+      rw [← Array.all_toList]
+      exact List.all_eq_true.mpr checked
+
 theorem validated (p : Checked) : ∀ {name j proc}, contains (build p) name j = true →
     p.procs.find? (·.decl.name == name) = some proc → proc.code.all (retains (build p) j) = true := by
   intro name j proc admitted found
   rcases closed p with empty | fixed
   · simp [contains,empty,List.lookup] at admitted
-  · have checked : contains (prune p (build p)) name j = true := by rwa [fixed]
-    simp [contains,prune,lookup_procs,found,List.contains_iff_mem] at checked
-    exact Array.all_eq_true.mpr checked.2
+  · have checked : contains (prune (prepare p) (build p)) name j = true := by rwa [fixed]
+    apply rules_kept
+    change j ∈ accepted (fun k i => ((build p).lookup k).any (·.contains i)) (rules proc)
+    simpa [contains,prune,prepare,List.map_map,Function.comp_def,index_lookup,lookup_procs,found,
+      List.contains_iff_mem] using checked
 
 end Vive.Values.ByteInputs

@@ -397,7 +397,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc p name
-    let valueBytes := (e.byteInputs.lookup name).getD []
+    let valueBytes := e.byteInputs[name]?.getD []
     let mut actuals : Array String := #[]
     let mut guards : Array String := #[]
     for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
@@ -851,7 +851,7 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
   return (widths.toList, fixedReads, fpEnvironment)
 
 private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Plan)
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Index)
     (inlineRoot : Option String := none) : Result (List String) := do
   let emitters := Emitter.plan p layout names faulty fpEnvironment workers byteInputs
   -- The specialization contains only this root and its dependencies. A call back
@@ -868,7 +868,7 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
 
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/
-def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (byteInputs : ByteInputs.Plan) : Result String := do
+def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (byteInputs : ByteInputs.Index) : Result String := do
   unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
   let names := p.procs.map (·.decl.name)
@@ -916,9 +916,9 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout := { layout with namePrefix }
-  let byteInputs := ByteInputs.build p
+  let byteInputs := ByteInputs.index (ByteInputs.build p)
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
-    (faulty.contains proc) fixedReads fpEnvironment ((byteInputs.lookup proc).getD [])
+    (faulty.contains proc) fixedReads fpEnvironment (byteInputs[proc]?.getD [])
   let types ← layout.emit p
   let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers byteInputs inlineRoot
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]

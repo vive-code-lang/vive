@@ -26,7 +26,7 @@ structure Emitter where
   argumentCount : Nat := proc.decl.args.length
   valueWords : List Nat := []
   valueBytes : List Nat := []
-  byteInputs : ByteInputs.Plan := []
+  byteInputs : ByteInputs.Index := {}
   narrowWords : List Nat := []
   lowWords : List Nat := []
   recordFields : Option RecordFields.Plan := none
@@ -44,7 +44,7 @@ structure Emitter where
   vacancies : CursorVacancy.Plan proc := []
 
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Plan) : List Emitter :=
+    (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Index) : List Emitter :=
   let direct := CallBounds.directCalls workers
   workers.map fun w =>
     let narrow := WordNarrow.select p w.proc
@@ -53,7 +53,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
     let low := LowWord.select w.proc
     ({ layout, names, faulty, fpEnvironment, byteInputs, proc := w.proc,
-       valueBytes := (byteInputs.lookup w.proc.decl.name).getD [], remaining := Remaining.analyze w.proc,
+       valueBytes := byteInputs[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
        storedWords := StoredWord.analyze w.proc,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
