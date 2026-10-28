@@ -1,0 +1,40 @@
+{
+  "note": "Literal source refusals, separate from generated Core admission controls.",
+  "cases": [
+    {
+      "id": "pending-domain-trap",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    n:Done:=0; n=n+1; return close_ready(slot,ready);\n}\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "pending-conversion",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    n:Done:=0; n=Done(n); return close_ready(slot,ready);\n}\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "lost-duty",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    return Ok(0);\n}\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "double-consume",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    r:=close_ready(slot,ready); return close_ready(slot,ready);\n}\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "wrong-role",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    return close_ready(ready,slot);\n}\n",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "copy-duty",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nclose_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    alias:=ready; return close_ready(slot,ready);\n}\n",
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "private-issuer-source",
+      "source": "module retire;\ndomain Done = 0..0;\nresource Slot;\nresource Ready;\n\nfixture_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];\n\nretire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {\n    return fixture_ready(slot,ready);\n}\n",
+      "diagnostic": "S_OPERATION"
+    }
+  ]
+}

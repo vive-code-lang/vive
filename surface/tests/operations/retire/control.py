@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify the hand-Core typed-unit receiver before implementing Surface emission."""
+"""Compare hand-Core or generated Surface units with the frozen receiver."""
 import argparse
 import json
 import os
@@ -17,6 +17,7 @@ def main():
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--surface', action='store_true', help='compile the frozen Surface candidates instead of hand-Core controls')
     args = parser.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -28,9 +29,9 @@ def main():
     subprocess.run(['git', 'diff', '--exit-code', tools, '--', 'core'], cwd=ROOT, check=True,
                    capture_output=True, text=True)
     report = dict(status='running', source_revision=source, core_tools_built_from=tools,
-        source_kind='hand-Core control; Surface candidate not compiled', commands=[], observations={},
+        source_kind='generated Surface typed unit' if args.surface else 'hand-Core control; Surface candidate not compiled', commands=[], observations={},
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).splitlines())
+            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.surface else [])], cwd=ROOT, text=True).splitlines())
     def save():
         temp = out/'report.tmp'
         temp.write_text(json.dumps(report, indent=2)+'\n')
@@ -65,16 +66,28 @@ end'''
         for name, cc in compilers.items(): run(name+'-version', [cc, '--version'])
         profiles = {'clang_O0': ('clang', ['-O0']), 'clang_O2': ('clang', ['-O2']),
                     'gcc_O2': ('gcc', ['-O2']),
-                    'sanitized': ('clang', ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'])}
+                    'sanitized': ('clang', ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer'])}
         for provider_name, outcomes in corpus['expected'].items():
+            if args.surface:
+                outcomes = {**outcomes, 'checked-values': outcomes['returned']}
             provider = original if provider_name == 'actual' else original.replace(terminal, terminal.replace('return ok', 'return err'))
             for variant, wanted in outcomes.items():
                 label = provider_name+'-'+variant
                 directory = out/label
                 directory.mkdir()
-                client = (HERE/('direct.vive' if variant == 'returned' else 'direct-trap.vive')).read_text()
-                (directory/'client.vive').write_text(client+'\n'+(HERE/'forward.vive.inc').read_text())
                 path = directory/'provider.vive'
+                # Query the unchanged provider before adding test-only driver authority.
+                path.write_text(provider)
+                if args.surface:
+                    candidate = HERE/{'returned': 'candidate.vive', 'trapped': 'candidate-trap.vive',
+                        'checked-values': 'candidate-values.vive'}[variant]
+                    run(label+'-surface', [ROOT/'surface/vive', 'emit-core-unit', candidate, '--entry', 'retire',
+                        '--core-library', path, '--core-query', 'compiled', '--lake', lake,
+                        '--output', directory/'client.vive'])
+                    client = (directory/'client.vive').read_text()
+                else:
+                    client = (HERE/('direct.vive' if variant == 'returned' else 'direct-trap.vive')).read_text()
+                (directory/'client.vive').write_text(client+'\n'+(HERE/'forward.vive.inc').read_text())
                 path.write_text(provider+'\n'+(HERE/'driver.vive.inc').read_text())
                 run(label+'-check', [CORE/'.lake/build/bin/vive', 'check', path])
                 raw, _ = run(label+'-reference', [lake, 'env', 'lean', '--run',
@@ -99,25 +112,60 @@ end'''
                         observations.append(dict(generation=generation, observed=observed))
                     report['observations'][label+'-'+profile] = observations
                     save()
+        closed_call = ('call close_ready root duty' if args.surface else
+                       'call close_ready slot ready')
         for name, owner, old, new, hidden in (
-            ('private-issuer', 'client', 'call close_ready slot ready -> succeeded refused',
-             'call fixture_ready slot ready -> succeeded refused', 'fixture_ready'),
+            ('private-issuer', 'client', closed_call,
+             closed_call.replace('close_ready', 'fixture_ready'), 'fixture_ready'),
             ('private-client', 'provider', 'call fixture_forward slot ready tag value -> returned trapped',
              'call surface_retire slot ready tag value -> returned trapped', 'surface_retire')):
             directory = out/name
             directory.mkdir()
-            texts = dict(client=(HERE/'direct.vive').read_text()+'\n'+(HERE/'forward.vive.inc').read_text(),
+            texts = dict(client=(out/'actual-returned/client.vive').read_text(),
                          provider=original+'\n'+(HERE/'driver.vive.inc').read_text())
             assert texts[owner].count(old) == 1
             texts[owner] = texts[owner].replace(old, new)
             for file, text in texts.items(): (directory/(file+'.vive')).write_text(text)
             _, error = run(name, [CORE/'.lake/build/bin/vive', 'check', directory/'provider.vive'], 1)
             assert f"procedure '{hidden}' is private to its module" in error, (name, error)
-        report.update(status='passed', reference_observations=20, native_observations=80,
+        if args.surface:
+            directory = out/'siblings'
+            directory.mkdir()
+            shutil.copyfile(out/'actual-returned/client.vive', directory/'client.vive')
+            path = directory/'provider.vive'
+            sibling = (HERE/'sibling-driver.vive.inc').read_text()
+            path.write_text(original+'\n'+sibling)
+            run('same-empty-view-control', [CORE/'.lake/build/bin/vive', 'check', path])
+            old = 'call fixture_forward a ready tag value'
+            assert sibling.count(old) == 1
+            path.write_text(original+'\n'+sibling.replace(old, 'call fixture_forward b ready tag value'))
+            _, error = run('different-empty-view', [CORE/'.lake/build/bin/vive', 'check', path], 1)
+            assert 'belongs to a different view' in error, error
+            _, error = run('raw-trampoline-host', [CORE/'.lake/build/bin/nativeC', 'export',
+                out/'actual-returned/provider.vive', 'fixture_forward', 'vive_forbidden'], 1)
+            assert 'slice' in error or 'word' in error, error
+            rejected = []
+            for case in json.loads((HERE/'rejections.json').read_text())['cases']:
+                source = out/(case['id']+'.surface.vive')
+                output = out/(case['id']+'.generated.vive')
+                source.write_text(case['source'])
+                _, error = run(case['id'], [ROOT/'surface/vive', 'emit-core-unit', source,
+                    '--entry', 'retire', '--core-library', out/'actual-returned/provider.vive',
+                    '--core-query', 'compiled', '--lake', lake, '--output', output], 2)
+                diagnostic = json.loads(error)['diagnostic']
+                assert diagnostic['code'] == case['diagnostic'], (case, diagnostic)
+                assert not output.exists(), 'a rejected unit published an output'
+                rejected.append(case['id'])
+            report['source_rejections'] = rejected
+            report['generated_boundary_rejections'] = ['private-issuer', 'private-client',
+                'different-empty-view', 'raw-trampoline-host']
+        reference_count, native_count = (30, 120) if args.surface else (20, 80)
+        report.update(status='passed', reference_observations=reference_count, native_observations=native_count,
             private_boundary_rejections=2,
-            limits='Hand-Core source control only. Refusal is a controlled provider; no Surface lowering or real async adapter.')
+            limits=('Generated private Surface units; no host owning ABI or real async adapter. Refusal is a controlled provider.'
+                    if args.surface else 'Hand-Core source control only. Refusal is a controlled provider; no Surface lowering or real async adapter.'))
         save()
-        print('PASS: hand-Core controls; 20 Reference and 80 native observations')
+        print(f"PASS: {report['source_kind']}; {reference_count} Reference and {native_count} native observations")
     except Exception as error:
         report.update(status='failed', error=repr(error)); save()
         raise

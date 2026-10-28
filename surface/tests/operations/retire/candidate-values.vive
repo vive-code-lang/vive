@@ -1,0 +1,18 @@
+module retire;
+domain Done = 0..0;
+resource Slot;
+resource Ready;
+close_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];
+
+retire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {
+    n:Done := 0;
+    copy := n;
+    marker:Result[Done,Done] := Ok(copy);
+    match marker {
+        Ok(value) => {
+            if value == n { return close_ready(slot,ready); }
+            return close_ready(slot,ready);
+        }
+        Err(value) => { return close_ready(slot,ready); }
+    }
+}
