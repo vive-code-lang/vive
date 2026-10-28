@@ -20,6 +20,15 @@ Of 411 attempted three-arm groups, 336 met the declared CPU-time and sibling-iso
 | One repeated existing key | 0.685 / 0.687 | 0.602 / 0.608 |
 | New keys requiring growth | 0.863 / 0.870 | 0.757 / 0.756 |
 
-The reserved word-miss workload remains slower than Rust. In the growth workload Vive's table and Rust's table use different capacity policies. These times cover the entire collection lifecycle. [Paired timings and quartiles](results/paired-variants.tsv) · [Allocations and digests](results/allocations.tsv)
+In this first implementation, reserved word misses took longer than Rust. In the growth workload Vive's table and Rust's table use different capacity policies. These times cover the entire collection lifecycle. [Paired timings and quartiles](results/paired-variants.tsv) · [Allocations and digests](results/allocations.tsv)
 
 Run `python check.py --sanitize` for conformance and `python measure.py --out /tmp/hash-replace` for the model and allocation controls.
+
+
+## Inserting a missing replacement into spare storage
+
+On a miss the lookup has already found the zero link at the end of the bucket chain. When the dense table has spare capacity and no holes, `set_replace` links the candidate at its next slot directly. When the table has a hole or must grow, the ordinary insertion path still handles reuse and allocation refusal. A proof covers transferring the candidate to the vacant slot and shows the predecessor cannot be the new link's own terminator. [Checked slot transfer](Replace.lean)
+
+A second three-arm study measured this version (`831d2bcf`), its baseline (`b502f684`) and Rust 1.88 using the same workload. At 65,536 keys, the reserved word-miss lifecycle took 0.804 / 0.788 times the baseline and 1.003 / 0.990 times Rust. The owning-key version took 0.933 / 0.937 times the baseline and 0.650 / 0.655 times Rust. Each pair lists the clock-first and kernel-first link orders.
+
+Across both sizes, payloads and all seven workloads, eight of the 28 comparisons met the threshold for a gain and none met the threshold for a loss. The threshold requires at least a 5% median difference and an interquartile range entirely on the same side of equality in each link order. The results include smaller regressions. For example, at 65,536 permuted existing word keys, the median slowdown was 4.9% / 4.8%. A separate ordinary insertion client produced identical emitted C, object code and both linked executables across the variants. Its 32 digest controls also agreed. [All paired results](results/spare-paired-rust.tsv) · [Allocations](results/spare-allocations.tsv) · [Source pins](results/spare-sources.json)

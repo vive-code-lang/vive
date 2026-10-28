@@ -1,0 +1,14 @@
+{
+  "production": "984cd24098c71c8ad9b8360cd3d137651720682f",
+  "measured": {
+    "base": "b502f6846404dae7694e3be5fd300449f58221c9",
+    "spare": "831d2bcf96025a6e5ac435c6f297160bd9413d26",
+    "runner": "b502f6846404dae7694e3be5fd300449f58221c9"
+  },
+  "accepted_groups": 336,
+  "attempts": 447,
+  "selection_counts": {
+    "neither": 20,
+    "faster": 8
+  }
+}
