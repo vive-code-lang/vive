@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import counter.vive
+import linear.vive
+
+# Update a counter on an existing document. The caller supplies this operation's
+# signed increment and nonce, regardless of whether this field has a prior head.
+proc document_counter_increment in version:bytes name:bytes increment:word nonce:word old_field:bytes field_priority:word old_parent:bytes document_priority:word field:mutbytes parent:mutbytes work:mutbytes field_size?:word parent_size?:word ok = field_size parent_size err =
+  locals old_size:word value_size:word entries:word next:word at:word size:word total:word
+  lt field_priority 0xffffffffffffffff ?
+  lt document_priority 0xffffffffffffffff ?
+  call cbor_int_at work 0 increment value_size ?
+  bytes.len old_size old_field
+  eq old_size 0 -> first subsequent
+first:
+  eq field_priority 0 ?
+  set entries 1
+  jump field_block
+subsequent:
+  set entries 2
+field_block:
+  add next field_priority 1
+  call counter_delta_block entries name version work[0,value_size] nonce next field at ?
+  eq old_size 0 -> no_head append_head
+no_head:
+  set size at
+  jump parent_block
+append_head:
+  call previous_head_at field at old_field work[0,136] size ?
+parent_block:
+  call update_composite version name field[0,size] old_parent document_priority parent work total ?
+  set field_size size
+  set parent_size total
+  return ok
+end

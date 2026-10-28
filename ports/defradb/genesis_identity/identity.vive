@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+import ../block_sha256/digest.vive
+import ../cid_frame/encode.vive
+import ../cid_text/text.vive
+import ../docid_v5/uuid.vive
+
+private table hex_digit u8
+  48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+end
+
+private proc docid_text in uuid:bytes text:mutbytes ok = err =
+  locals i:word at:word value:word high:word low:word
+  bytes.write text 0 u32be 0x6261652d ?
+  set i 0
+  set at 4
+next:
+  lt i 16 else done
+  eq i 4 -> hyphen after_four
+after_four:
+  eq i 6 -> hyphen after_six
+after_six:
+  eq i 8 -> hyphen after_eight
+after_eight:
+  eq i 10 -> hyphen digits
+hyphen:
+  bytes.store text at 45 ?
+  add at at 1
+digits:
+  bytes.load value uuid i ?
+  shr high value 4
+  and low value 15
+  call hex_digit high ?
+  call hex_digit low ?
+  bytes.store text at high ?
+  add at at 1
+  bytes.store text at low ?
+  add at at 1
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+# Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.
+proc genesis_identity in block:bytes work:mutbytes output:mutbytes ok = err =
+  locals cap:word frame_len:word text_len:word
+  bytes.len cap work
+  le 136 cap ?
+  bytes.len cap output
+  le 151 cap ?
+  call block_sha256 block work[0,104] work[104,32] ?
+  call encode 1 0x71 0x12 work[104,32] output[0,36] frame_len ?
+  call cid_text output[0,36] output[36,59] text_len ?
+  # The SHA-256 digest is no longer needed. Use its space for the Defra namespace.
+  bytes.write work 104 u64be 0xc94acbfadd5340d0 ?
+  bytes.write work 112 u64be 0x97f329ce16c333fc ?
+  # The UUID is the first 16 of 20 SHA-1 bytes. The DocID prefix overwrites the rest.
+  call docid_v5 work[104,16] output[36,59] work[0,92] output[95,20] ?
+  call docid_text output[95,16] output[111,40] ?
+  return ok
+end

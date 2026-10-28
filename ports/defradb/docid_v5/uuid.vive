@@ -1,0 +1,21 @@
+import ../sha1/sha1.vive
+
+# UUIDv5 uses the first 16 digest bytes with the RFC version and variant bits.
+proc docid_v5 in namespace:bytes name:bytes state:mutbytes digest:mutbytes ok = err =
+  locals length:word value:word
+  bytes.len length namespace
+  eq length 16 ?
+  call sha1_start state ?
+  call sha1_update state namespace ?
+  call sha1_update state name ?
+  call sha1_final state digest ?
+  bytes.load value digest 6 ?
+  and value value 15
+  or value value 80
+  bytes.store digest 6 value ?
+  bytes.load value digest 8 ?
+  and value value 63
+  or value value 128
+  bytes.store digest 8 value ?
+  return ok
+end

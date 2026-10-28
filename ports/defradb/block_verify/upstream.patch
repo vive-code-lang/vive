@@ -1,0 +1,110 @@
+--- a/crates/blockstore/src/lib.rs
++++ b/crates/blockstore/src/lib.rs
+@@ -49,7 +49,6 @@
+ use async_trait::async_trait;
+ use bytes::Bytes;
+ use cid::Cid;
+-use multihash_codetable::Code;
+ use std::fmt;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::Arc;
+@@ -59,6 +58,19 @@
+ use storage::stores::BlockWrite;
+ use storage::stores::Blockstore as InternalBlockstore;
+ use tracing::instrument;
++
++unsafe extern "C" {
++    fn vive_block_verify(
++        code: u64,
++        data: *const u8,
++        data_len: usize,
++        claimed: *const u8,
++        claimed_len: usize,
++        work: *mut u8,
++        work_len: usize,
++        verdict: *mut u64,
++    ) -> bool;
++}
+ 
+ /// DefraDB blockstore implementation
+ ///
+@@ -186,30 +198,30 @@
+     /// principle of being permissive on read. If DefraDB ever uses non-SHA256 hashes,
+     /// this function should be extended to support them.
+     fn verify_hash(&self, cid: &Cid, data: &[u8]) -> Result<()> {
+-        use sha2::{Digest, Sha256};
+-
+         let mh = cid.hash();
+         let code = mh.code();
+-
+-        // Compute hash based on the multihash code
+-        if code == u64::from(Code::Sha2_256) {
+-            let mut hasher = Sha256::new();
+-            hasher.update(data);
+-            let computed_digest = hasher.finalize();
+-
+-            if mh.digest() != computed_digest.as_slice() {
+-                return Err(Error::HashMismatch {
+-                    cid: cid.to_string(),
+-                });
++        let claimed = mh.digest();
++        let mut work = [0_u8; 136];
++        let mut verdict = 0;
++        // The checked entry borrows both read-only slices and the separate workspace for this call.
++        let complete = unsafe {
++            vive_block_verify(
++                code, data.as_ptr(), data.len(), claimed.as_ptr(), claimed.len(),
++                work.as_mut_ptr(), work.len(), &mut verdict,
++            )
++        };
++        match (complete, verdict) {
++            (true, 1) => Ok(()),
++            (true, 0) => Err(Error::HashMismatch { cid: cid.to_string() }),
++            (true, 2) => {
++                tracing::warn!(
++                    hash_code = code,
++                    cid = %cid,
++                    "Hash verification skipped: unsupported hash algorithm"
++                );
++                Ok(())
+             }
+-            Ok(())
+-        } else {
+-            tracing::warn!(
+-                hash_code = code,
+-                cid = %cid,
+-                "Hash verification skipped: unsupported hash algorithm"
+-            );
+-            Ok(())
++            _ => Err(Error::Internal("checked block hash verification failed".into())),
+         }
+     }
+ }
+--- a/crates/blockstore/tests/blockstore_tests.rs
++++ b/crates/blockstore/tests/blockstore_tests.rs
+@@ -292,6 +292,25 @@
+                 }
+                 other => panic!("Expected HashMismatch error, got {:?}", other),
+             }
++        })
++        .unwrap()
++    }
++
++    #[test]
++    fn sha256_digest_must_match_in_full() {
++        workers::block_on(async {
++            let store = Arc::new(RegolithStore::in_memory().unwrap());
++            let blockstore = DefraBlockstore::new(store, false);
++            let data = b"a matching prefix is still a different digest";
++            let full = cid_from_data(data);
++            let short_hash = multihash::Multihash::<64>::wrap(0x12, &full.hash().digest()[..31]).unwrap();
++            let short = Cid::new_v1(0x55, short_hash);
++            blockstore.put(&short, data).await.unwrap();
++            blockstore.hash_on_read(true);
++
++            assert!(matches!(blockstore.get(&short).await,
++                Err(Error::HashMismatch { cid }) if cid == short.to_string()
++            ));
+         })
+         .unwrap()
+     }

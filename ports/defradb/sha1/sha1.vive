@@ -1,0 +1,202 @@
+import storage
+
+# Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
+# and the pending 64-byte block also serves as the sixteen-word schedule.
+proc sha1_start in context:mutbytes ok = err =
+  locals capacity:word
+  bytes.len capacity context
+  le 92 capacity ?
+  bytes.write context 0 u32be 0x67452301 ?
+  bytes.write context 4 u32be 0xefcdab89 ?
+  bytes.write context 8 u32be 0x98badcfe ?
+  bytes.write context 12 u32be 0x10325476 ?
+  bytes.write context 16 u32be 0xc3d2e1f0 ?
+  bytes.write context 20 u64be 0 ?
+  return ok
+end
+
+private proc sha1_rotate in value:word count:word ok = err =
+  locals left:word right:word shift:word
+  shl left value count
+  sub shift 32 count
+  shr right value shift
+  or value left right
+  and value value 0xffffffff
+  return ok
+end
+
+private proc sha1_schedule_at in ring:bytes round:word value:word ok = err =
+  locals offset:word
+  and offset round 15
+  shl offset offset 2
+  bytes.read value ring offset u32be ?
+  return ok
+end
+
+private proc sha1_schedule in ring:mutbytes round:word value:word ok = err =
+  locals index:word part:word offset:word w:word
+  set w 0
+  set part 0
+  call sha1_schedule_at ring round w ?
+  lt round 16 -> done expand
+expand:
+  sub index round 3
+  call sha1_schedule_at ring index part ?
+  xor w w part
+  sub index round 8
+  call sha1_schedule_at ring index part ?
+  xor w w part
+  sub index round 14
+  call sha1_schedule_at ring index part ?
+  xor w w part
+  call sha1_rotate w 1 ?
+  and offset round 15
+  shl offset offset 2
+  bytes.write ring offset u32be w ?
+done:
+  set value w
+  return ok
+end
+
+private proc sha1_accumulate in context:mutbytes offset:word value:word ok = err =
+  locals old:word
+  bytes.read old context offset u32be ?
+  add value value old
+  and value value 0xffffffff
+  bytes.write context offset u32be value ?
+  return ok
+end
+
+private proc sha1_compress in context:mutbytes ok = err =
+  locals a:word b:word c:word d:word e:word round:word w:word f:word k:word temp:word
+  bytes.read a context 0 u32be ?
+  bytes.read b context 4 u32be ?
+  bytes.read c context 8 u32be ?
+  bytes.read d context 12 u32be ?
+  bytes.read e context 16 u32be ?
+  set round 0
+  set w 0
+next:
+  lt round 80 else finish
+  call sha1_schedule context[28,64] round w ?
+  lt round 20 -> choose middle
+middle:
+  lt round 40 -> parity1 late
+late:
+  lt round 60 -> majority parity2
+choose:
+  xor f c d
+  and f f b
+  xor f f d
+  set k 0x5a827999
+  jump rotate
+parity1:
+  set k 0x6ed9eba1
+  jump parity
+majority:
+  or f b c
+  and f f d
+  and temp b c
+  or f f temp
+  set k 0x8f1bbcdc
+  jump rotate
+parity2:
+  set k 0xca62c1d6
+parity:
+  xor f b c
+  xor f f d
+rotate:
+  set temp a
+  call sha1_rotate temp 5 ?
+  add temp temp f
+  add temp temp e
+  add temp temp k
+  add temp temp w
+  set e d
+  set d c
+  set c b
+  call sha1_rotate c 30 ?
+  set b a
+  and a temp 0xffffffff
+  add round round 1
+  jump next
+finish:
+  call sha1_accumulate context 0 a ?
+  call sha1_accumulate context 4 b ?
+  call sha1_accumulate context 8 c ?
+  call sha1_accumulate context 12 d ?
+  call sha1_accumulate context 16 e ?
+  return ok
+end
+
+proc sha1_update in context:mutbytes input:bytes ok = err =
+  locals capacity:word size:word count:word room:word pos:word at:word octet:word
+  bytes.len capacity context
+  le 92 capacity ?
+  bytes.len size input
+  bytes.read count context 20 u64be ?
+  le count 0x1fffffffffffffff ?
+  sub room 0x1fffffffffffffff count
+  le size room ?
+  and pos count 63
+  add pos pos 28
+  add count count size
+  bytes.write context 20 u64be count ?
+  set at 0
+next:
+  lt at size else done
+  bytes.load octet input at ?
+  bytes.store context pos octet ?
+  add at at 1
+  add pos pos 1
+  lt pos 92 -> next full
+full:
+  call sha1_compress context ?
+  set pos 28
+  jump next
+done:
+  return ok
+end
+
+private proc sha1_zero in context:mutbytes pos:word limit:word ok = err =
+next:
+  lt pos limit else done
+  bytes.store context pos 0 ?
+  add pos pos 1
+  jump next
+done:
+  return ok
+end
+
+proc sha1_final in context:mutbytes digest:mutbytes ok = err =
+  locals capacity:word count:word pos:word bits:word value:word
+  bytes.len capacity context
+  le 92 capacity ?
+  bytes.len capacity digest
+  le 20 capacity ?
+  bytes.read count context 20 u64be ?
+  le count 0x1fffffffffffffff ?
+  and pos count 63
+  add pos pos 28
+  bytes.store context pos 0x80 ?
+  add pos pos 1
+  le pos 84 -> last extra
+extra:
+  call sha1_zero context pos 92 ?
+  call sha1_compress context ?
+  set pos 28
+last:
+  call sha1_zero context pos 84 ?
+  shl bits count 3
+  bytes.write context 84 u64be bits ?
+  call sha1_compress context ?
+  set pos 0
+copy:
+  lt pos 20 else done
+  bytes.read value context pos u32be ?
+  bytes.write digest pos u32be value ?
+  add pos pos 4
+  jump copy
+done:
+  return ok
+end

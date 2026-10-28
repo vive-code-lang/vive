@@ -1,0 +1,5 @@
+# Unsigned LWW genesis field blocks
+
+`genesis_lww(field, version, data, priority, output, written)` emits a DefraDB field block whose only top-level entry is `delta`. Supply the UTF-8 field name and collection version ID, the field value’s already encoded bytes, and an unsigned 64-bit priority. A normal genesis field has priority 1. The function writes `data` as a CBOR byte string and uses canonical DAG-CBOR map order. For example, the integer 27 enters as `18 1b` and appears in the delta as `42 18 1b`. The caller owns the output buffer. A short buffer preserves its bytes and the output length. [Writer](lww.vive)
+
+The cursor writers return the next byte offset. `cbor_head_at` appends a shortest header for major types 0–6. `cbor_raw_at`, `cbor_bytes_at` and `cbor_text_at` append their respective bytes. The latter two include an item header. The key helpers write `delta` or a full priority, collection version, field name or data entry. Each helper checks the whole entry fits before it writes. [Item writers](items.vive) · [CBOR header](../dag_cbor_head/head.vive)

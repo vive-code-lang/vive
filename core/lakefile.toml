@@ -27,6 +27,7 @@ roots = [
   "Vive.Values.StripLoopBounds",
   "Vive.Values.RepeatedStoreBounds",
   "Vive.Values.IndexedFillBounds",
+  "Vive.Values.LiteralBranchBounds",
   "Vive.Values.CursorClose",
   "Vive.Values.CursorVacancy",
   "Vive.Values.ResultRanges",

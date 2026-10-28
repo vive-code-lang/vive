@@ -1,0 +1,71 @@
+import storage
+
+private proc count_varint in value:word size:word ok = err =
+  locals rest:word
+  set rest value
+next:
+  add size size 1
+  shr rest rest 7
+  eq rest 0 -> done next
+done:
+  return ok
+end
+
+private proc put_varint in output:mutbytes at:word value:word ok = err =
+  locals rest:word octet:word
+  set rest value
+next:
+  and octet rest 127
+  shr rest rest 7
+  eq rest 0 -> last more
+more:
+  or octet octet 128
+  bytes.store output at octet ?
+  add at at 1
+  jump next
+last:
+  bytes.store output at octet ?
+  add at at 1
+  return ok
+end
+
+# Write the binary form of a typed CID<64>. Validate the entire result extent
+# before writing any bytes so a failed append preserves the caller's buffer.
+proc encode in version:word codec:word hash:word digest:bytes output:mutbytes written?:word ok = written err =
+  locals size:word capacity:word need:word at:word i:word octet:word
+  bytes.len size digest
+  le size 64 ?
+  bytes.len capacity output
+  set at 0
+  eq version 0 -> v0 v1
+v0:
+  eq codec 0x70 ?
+  eq hash 0x12 ?
+  eq size 32 ?
+  le 34 capacity ?
+  jump multihash
+v1:
+  eq version 1 ?
+  add need size 2
+  call count_varint codec need ?
+  call count_varint hash need ?
+  le need capacity ?
+  bytes.store output at 1 ?
+  add at at 1
+  call put_varint output at codec ?
+multihash:
+  call put_varint output at hash ?
+  bytes.store output at size ?
+  add at at 1
+  set i 0
+copy:
+  lt i size else done
+  bytes.load octet digest i ?
+  bytes.store output at octet ?
+  add at at 1
+  add i i 1
+  jump copy
+done:
+  set written at
+  return ok
+end
