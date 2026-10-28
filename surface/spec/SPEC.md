@@ -1225,7 +1225,10 @@ API fingerprint, argument order, result layout, guards or trap behavior.
 
 In explicitly named shared emission, every generated non-entry helper MUST be
 private to its emitted Core module. Generated helper names MUST avoid the chosen
-public name and public provider procedures. A public name such as `surface_fn_1`
+public name and public procedures from providers imported into that emitted
+unit. A supplied but unused provider does not reserve private helper names;
+its public names still restrict the selected export name above. A public name
+such as `surface_fn_1`
 is valid; its helper receives a different name. Independently emitted modules
 can therefore share private helper spellings. Core's ordinary import checker
 still rejects duplicate public entries and outside access to private helpers.

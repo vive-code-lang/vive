@@ -49,6 +49,16 @@ class NamedExports(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'collides with a public Core provider'):
                 emit()
 
+    def test_unused_provider_reserves_public_entry_but_not_private_helpers(self):
+        library = CoreLibrary(ROOT/'core/std/owned_vector.vive',
+                              dict(nominals=[], procedures=[dict(name='surface_fn_1')]))
+        checked = self.checked(library)
+        source, _ = emit_shared(checked, 'left', export_name='chosen')
+        self.assertIn('private proc surface_fn_1 in ', source)
+        self.assertNotIn('owned_vector', source)
+        with self.assertRaisesRegex(ValueError, 'collides with a public Core provider'):
+            emit_shared(checked, 'left', export_name='surface_fn_1')
+
     def test_invalid_names_leave_existing_output_and_map_untouched(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)/'unit.vive'; mapping = Path(directory)/'map.json'

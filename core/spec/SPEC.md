@@ -774,7 +774,8 @@ Surface scalar-0's `emit-core-export` uses this existing typed entry with runtim
 Surface's opt-in `emit-core-export --export-name NAME` chooses that generated
 public procedure name. Named shared emission makes its generated helpers private
 to their source module and avoids collisions with the chosen entry and public
-provider names. Existing Core per-module lookup permits equal private helper
+names of providers imported into that emitted unit. The chosen entry is checked
+against all supplied provider exports, including unused providers. Existing Core per-module lookup permits equal private helper
 spellings in separate files; public duplicate names and outside private access
 still reject. The unnamed `surface_export` output, source API and callable word
 transport remain unchanged. This uses existing Core visibility and admission,
