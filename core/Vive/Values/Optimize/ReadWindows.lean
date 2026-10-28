@@ -6,25 +6,45 @@ namespace Vive.Values.ReadWindows
 inductive Step where
   | read (dst offset : Nat) (layout : Option ByteLayout)
   | calculate (op : Op)
+  | test (fn : Cmp) (left right : Arg) (otherwise : Nat)
   | invoke (name : String) (args : List Nat) (refused : Nat)
 
 structure Plan where
   view : Nat
-  cursor : Nat
+  base : Arg
   finish : Nat
   width : Nat
   steps : List Step
   shortRefusal : Option Nat
 
-private def access? : Op → Option (Nat × Nat × Nat × Option ByteLayout)
-  | .load dst view (.reg cursor) => some (dst,view,cursor,none)
-  | .byteLoad dst view (.reg cursor) layout => some (dst,view,cursor,some layout)
+private def access? : Op → Option (Nat × Nat × Arg × Option ByteLayout)
+  | .load dst view index => some (dst,view,index,none)
+  | .byteLoad dst view index layout => some (dst,view,index,some layout)
   | _ => none
+
+/-- A literal index is fixed throughout the trace. A register index follows
+    the accumulated advances of the original cursor. -/
+def relative? (base index : Arg) (advance : Nat) : Option Nat :=
+  match base,index with
+  | .lit first,.lit i => if first ≤ i then some (i.toNat-first.toNat) else none
+  | .reg first,.reg i => if first == i then some advance else none
+  | _,_ => none
+
+theorem literal_relative (found : relative? (.lit first) (.lit i) advance = some offset) :
+    first.toNat + offset = i.toNat := by
+  simp only [relative?] at found
+  split at found <;> rename_i order
+  · cases found
+    have := UInt64.le_iff_toNat_le.mp order
+    omega
+  · contradiction
 
 /-- Success falls through. Ordinary calls may still leave by their original
     refusal edge after restoring their actuals. A write to the view or cursor
     ends the window unless it advances the cursor by a constant. -/
-private def scan (proc : CheckedProc) (observed : List Nat) (first view cursor : Nat) : Option Plan := Id.run do
+private def scan (proc : CheckedProc) (observed : List Nat) (first view : Nat) (base : Arg) : Option Plan := Id.run do
+  let keeps := fun op => ScalarInputs.untouched view op &&
+    match base with | .reg cursor => ScalarInputs.untouched cursor op | .lit _ => true
   let mut offset := 0
   let mut width := 0
   let mut reads := 0
@@ -40,28 +60,33 @@ private def scan (proc : CheckedProc) (observed : List Nat) (first view cursor :
     let refuses := (proc.code[no]?).any fun | .ret false => true | _ => false
     if let some (dst,source,index,layout) := access? op then
       let size := (layout.map ByteLayout.bytes).getD 1
-      if source != view || index != cursor || dst == cursor || dst == view || offset+size > 64 then break
-      mayRefuseEarly := mayRefuseEarly && offset ≤ width && refuses
-      width := max width (offset+size)
+      let some position := relative? base index offset | break
+      if source != view || !keeps op || position+size > 64 then break
+      let noWrap := match base with | .lit _ => true | .reg _ => position ≤ width
+      mayRefuseEarly := mayRefuseEarly && noWrap && refuses
+      width := max width (position+size)
       reads := reads+1
-      steps := .read dst offset layout :: steps
-      if reads ≥ 3 && offset > 0 then
-        best := some ⟨view,cursor,yes,width,steps,if mayRefuseEarly then some firstRefusal else none⟩
+      steps := .read dst position layout :: steps
+      if reads ≥ 3 && position > 0 then
+        best := some ⟨view,base,yes,width,steps,if mayRefuseEarly then some firstRefusal else none⟩
     else
       match op with
       | .bin .add dst (.reg src) (.lit n) =>
-        if dst == cursor && src == cursor then
+        if base == .reg dst && src == dst then
           offset := offset+n.toNat
           if offset ≥ 64 then break
-        else if !ScalarInputs.untouched view op || !ScalarInputs.untouched cursor op then break
-      | .set .. | .bin .. | .select .. | .len .. | .countZeros .. | .call _ _ _ [] =>
-        if !ScalarInputs.untouched view op || !ScalarInputs.untouched cursor op then break
+        else if !keeps op then break
+      | .set .. | .bin .. | .select .. | .cmp .. | .len .. | .countZeros .. | .call _ _ _ [] =>
+        if !keeps op then break
       | _ => break
       if let .call name _ args [] := op then
         -- A checked callee may loop forever, even when it preserves every
         -- returned slot. A short view must execute that call in source order.
         mayRefuseEarly := false
         steps := .invoke name args no :: steps
+      else if let .cmp fn left right := op then
+        mayRefuseEarly := mayRefuseEarly && refuses
+        steps := .test fn left right no :: steps
       else steps := .calculate op :: steps
   return best.map fun plan => { plan with steps := plan.steps.reverse }
 
@@ -72,8 +97,8 @@ def select (proc : CheckedProc) (observed : List Nat) : Array (Option Plan) := I
   for h : pc in [:proc.code.size] do
     if pc < next then continue
     if let .step op _ _ := proc.code[pc] then
-      if let some (_,view,cursor,_) := access? op then
-        if let some plan := scan proc observed pc view cursor then
+      if let some (_,view,base,_) := access? op then
+        if let some plan := scan proc observed pc view base then
           plans := plans.set! pc (some plan)
           next := plan.finish
   return plans

@@ -57,10 +57,12 @@ Both return edges restore the caller's parent view and changed word arguments.
 [Borrowed call examples](bench/read-span/host/calls.vive)
 
 Checked comparisons use slice equality when both views cover the span.
-Straight-line reads at constant cursor offsets can share one bounds check.
+Reads at fixed indices or constant cursor advances can share one bounds
+check. Field comparisons still take their original exit when they fail.
 A short view executes intervening calls and preserves observable partial
-results. Call-free adjacent reads that can only refuse with the same
-observable state share the failure branch. Literal tables use their declared element width.
+results. Call-free reads at fixed indices or contiguous cursor positions
+can share a failure branch when every refusal has the same observable state.
+Literal tables use their declared element width.
 A `tabulate` helper caches its checked prefix at compile time and executes its
 ordinary body for other inputs. [Byte comparisons](bench/optimizer/byte-equality/cases.vive) · [Checked tables](bench/tabulate/rust.py)
 

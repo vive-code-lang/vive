@@ -132,8 +132,13 @@ private def readWindow (edge : Nat → Nat → String) (workers : Workers)
     | .invoke name args no =>
       lines := lines.push ((← call workers name args) ++ " if !ok { " ++ edge first no ++ " }")
       exits := no :: exits
+    | .test fn left right no =>
+      lines := lines.push ("if !(" ++ pred fn left right ++ ") { " ++ edge first no ++ " }")
+      exits := no :: exits
     | .calculate op => lines := lines.push (← opCode op "" "")
-  let slice := s!"v{plan.view}.get(v{plan.cursor} as usize..).and_then(|s| s.first_chunk::<{plan.width}>())"
+  let slice := match plan.base with
+    | .lit 0 => s!"v{plan.view}.first_chunk::<{plan.width}>()"
+    | base => s!"v{plan.view}.get({arg base} as usize..).and_then(|s| s.first_chunk::<{plan.width}>())"
   let fallback := (plan.shortRefusal.map (edge first)).getD scalar
   return ("if let Some(window) = " ++ slice ++ " {\n" ++
     String.intercalate "\n" (lines.push (edge first plan.finish)).toList ++ "\n}\n" ++ fallback,exits)

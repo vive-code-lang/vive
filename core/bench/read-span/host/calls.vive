@@ -89,6 +89,19 @@ proc before_short in data:bytes pos:word flag:word out?:word ok = out err =
   return ok
 end
 
+proc guarded_fields in data:bytes mode:word out?:word ok = out err =
+  locals a:word b:word c:word
+  bytes.read a data 1 u16be ?
+  eq mode 0 else first
+  bytes.read b data 5 u24le ?
+  bytes.read c data 10 u32be ?
+  xor out b c
+  return ok
+first:
+  set out a
+  return ok
+end
+
 proc partial_words in data:span seed:word status?:word seen?:word ok = status seen err =
   call read_three data seed -> full short
 full:
