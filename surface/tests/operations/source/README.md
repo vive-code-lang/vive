@@ -44,3 +44,11 @@ tokens. The existing Core native histories and independent S1 corpus retain
 their own evidence. A Surface implementation must preserve these obligations
 and separately pass full-flow behavior checks; it cannot inherit those results
 just by reproducing their declarations.
+
+Frozen source `974e10d0` passes all thirteen pairs with Core tools `1fc8bfde`.
+The [retained record](../../../../docs/spec/results/surface-operation-source.json)
+contains all 26 checker invocations. Two earlier draft runs remain private; the
+first exposed an imprecise negative fixture whose exit still required the value
+it explicitly dropped. The frozen misuse instead declares that attempted loss
+and rejects the non-disposable duty at the drop itself. No compiler or oracle
+was weakened to admit it.

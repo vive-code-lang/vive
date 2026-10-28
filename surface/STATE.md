@@ -51,9 +51,9 @@ Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)
 is reviewed with Core and committed at `a6d58fe4`. Thirteen [source neighbors](tests/operations/source/README.md)
-now pass preflight with the actual Core checker. They preserve exact view
-dependencies, completion roles, pending custody and receipt consumption. Freeze
-and replay these before implementing the bounded call plan or Surface syntax. This
+are frozen at `974e10d0` and pass with actual Core tools `1fc8bfde`. They preserve exact view
+dependencies, completion roles, pending custody and receipt consumption. The [record](../docs/spec/results/surface-operation-source.json) retains all
+26 checker invocations. Next implement the bounded call plan before Surface syntax. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates
 remain open. Latest verified local publication is `1fc8bfde` (finite-family constraint rejection);

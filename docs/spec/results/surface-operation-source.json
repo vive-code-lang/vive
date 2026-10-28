@@ -1,0 +1,325 @@
+{
+  "status": "passed",
+  "source_revision": "974e10d018bfad3b47b6d4b1151f4beeae7f6f1c",
+  "core_tools_built_from": "1fc8bfde0c87aaa43e50543ff14f74ed9f927f25",
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "checks": [
+    {
+      "id": "late-obligation-is-not-disposable",
+      "control": "disposal.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-obligation-is-not-disposable-positive.vive"
+        ],
+        "stdout": "checked 18 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-obligation-is-not-disposable-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-obligation-is-not-disposable-negative.vive:5: 'LateAck' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "borrowed-anchor-cannot-drop",
+      "control": "disposal.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/borrowed-anchor-cannot-drop-positive.vive"
+        ],
+        "stdout": "checked 18 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/borrowed-anchor-cannot-drop-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/borrowed-anchor-cannot-drop-negative.vive:5: a borrowed parameter cannot be dropped\n"
+      }
+    },
+    {
+      "id": "refusal-cannot-lose-ready",
+      "control": "submit.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/refusal-cannot-lose-ready-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/refusal-cannot-lose-ready-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/refusal-cannot-lose-ready-negative.vive:7: 'Ready' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "consumed-ready-cannot-return",
+      "control": "submit.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/consumed-ready-cannot-return-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/consumed-ready-cannot-return-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/consumed-ready-cannot-return-negative.vive:5: 'ready' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "target-cannot-use-sibling-view",
+      "control": "target.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/target-cannot-use-sibling-view-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/target-cannot-use-sibling-view-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/target-cannot-use-sibling-view-negative.vive:4: scoped record belongs to a different view\n"
+      }
+    },
+    {
+      "id": "target-cannot-use-ack-kind",
+      "control": "target.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/target-cannot-use-ack-kind-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/target-cannot-use-ack-kind-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/target-cannot-use-ack-kind-negative.vive:4: 'notice': expected Receipt<Target>, found Receipt<Ack>\n"
+      }
+    },
+    {
+      "id": "split-roles-cannot-swap",
+      "control": "target.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-roles-cannot-swap-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/split-roles-cannot-swap-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/split-roles-cannot-swap-negative.vive:4: 'late': expected buffer<word>, found LateAck\n"
+      }
+    },
+    {
+      "id": "receipt-is-consumed-on-refusal",
+      "control": "ack.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/receipt-is-consumed-on-refusal-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/receipt-is-consumed-on-refusal-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/receipt-is-consumed-on-refusal-negative.vive:7: 'notice' is not definitely live (possibly moved, dropped, or uninitialized)\n"
+      }
+    },
+    {
+      "id": "pending-phase-cannot-substitute",
+      "control": "ack.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-phase-cannot-substitute-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-phase-cannot-substitute-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/pending-phase-cannot-substitute-negative.vive:4: 'both': expected Read<Both>, found Read<Submitted>\n"
+      }
+    },
+    {
+      "id": "pending-transfer-cannot-fault",
+      "control": "transfer.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-transfer-cannot-fault-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/pending-transfer-cannot-fault-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/pending-transfer-cannot-fault-negative.vive:4: 'Read<AfterAck>' has no implicit disposer. Consume or transfer the resource first.\n"
+      }
+    },
+    {
+      "id": "private-issuer-is-not-a-client-api",
+      "control": "retire.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/private-issuer-is-not-a-client-api-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/private-issuer-is-not-a-client-api-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/private-issuer-is-not-a-client-api-negative.vive:4: procedure 'fixture_ready' is private to its module\n"
+      }
+    },
+    {
+      "id": "late-ack-is-not-settled",
+      "control": "recycle.vive",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-ack-is-not-settled-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/late-ack-is-not-settled-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/late-ack-is-not-settled-negative.vive:4: 'done': expected Settled, found LateAck\n"
+      }
+    },
+    {
+      "id": "equal-empty-views-remain-distinct",
+      "control": "siblings.vive.inc",
+      "positive": {
+        "exit_code": 0,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/equal-empty-views-remain-distinct-positive.vive"
+        ],
+        "stdout": "checked 17 typed procedures\n",
+        "stderr": ""
+      },
+      "negative": {
+        "exit_code": 1,
+        "argv": [
+          "$VIVE_ROOT/core/.lake/build/bin/vive",
+          "check",
+          "$RUNS/equal-empty-views-remain-distinct-negative.vive"
+        ],
+        "stdout": "",
+        "stderr": "$RUNS/equal-empty-views-remain-distinct-negative.vive:184: scoped record belongs to a different view\n"
+      }
+    }
+  ],
+  "source_only": true,
+  "surface_lowering": false,
+  "reference_execution": false,
+  "native_execution": false,
+  "working_changes": []
+}

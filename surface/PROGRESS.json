@@ -293,7 +293,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "operation-source-neighbors-in-progress",
-    "summary": "Stopped v2 retained at a05a77f3; finite-family rejection published at1fc8bfde after Core review. Thirteen operation source neighbors pass preflight with actual Core checking. Freeze and replay them before exact-view/split-result Surface admission.",
+    "summary": "Source neighbors frozen at974e10d0 and replayed with coherent Core tools1fc8bfde: 13 positive/misuse pairs pass. Continue bounded internal checked-call plans before Surface syntax or lowering. Stopped authoring diagnostic and defensive finite-family guard are published.",
     "paths": [
       "surface/tests/operations/source",
       "surface/compiler",
@@ -1505,6 +1505,7 @@
     "paired_specs": "D47/C46 unchanged by this proposal",
     "source_neighbors": "surface/tests/operations/source/README.md",
     "source_pairs": 13,
-    "source_neighbor_status": "preflight passed before source freeze; no Surface admission"
+    "source_neighbor_status": "13 pairs passed at frozen974e10d0 with tools1fc8bfde; source admission only",
+    "source_neighbor_report": "docs/spec/results/surface-operation-source.json"
   }
 }
