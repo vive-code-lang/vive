@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use storage::corekv::Key;
+use storage::keys::doc_id_index::{DocShortIDToDocIDAliasKey, DocShortIDToDocIDKey};
 use storage::keys::utils::{
     decode_uvarint_ascending, decode_varint_ascending, encode_uvarint_ascending,
     encode_varint_ascending, uvarint_len,
@@ -25,6 +27,22 @@ fn canonical(value: u64) -> Vec<u8> {
 
 fn signed(value: u64) -> i64 {
     (i128::from(i64::MIN) + i128::from(value)) as i64
+}
+
+#[test]
+fn document_keys_omit_zero_ids_and_keep_the_alias_prefix() {
+    for id in [0, 1, 239, 240, 2287, 2288, 65535, 65536, u64::MAX] {
+        let mut segment = Vec::new();
+        if id != 0 {
+            segment.push(b'/');
+            segment.extend(canonical(id));
+        }
+        let primary = [b"/d/s".as_slice(), &segment].concat();
+        let alias = [b"/d/r".as_slice(), &segment, b"/"].concat();
+        assert_eq!(DocShortIDToDocIDKey::new(id).bytes(), primary);
+        assert_eq!(DocShortIDToDocIDAliasKey::short_id_prefix(id), alias);
+        assert_eq!(DocShortIDToDocIDAliasKey::new(id, "doc").bytes(), [alias.as_slice(), b"doc"].concat());
+    }
 }
 
 fn check_truncated(wire: &[u8]) {

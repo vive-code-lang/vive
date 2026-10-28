@@ -17,10 +17,10 @@ private def unique [BEq α] (what : String) (xs : List α) : Result Unit := do
   unless xs.eraseDups.length == xs.length do throw s!"duplicate {what}"
 
 def Check.findRecord (p : Program) (name : String) : Result Record :=
-  (p.records.find? (·.name == name)).elim (.error s!"unknown record '{name}'") .ok
+  (findDecl? p.records Record.name name).elim (.error s!"unknown record '{name}'") .ok
 
 def Check.findProc (p : Program) (name : String) : Result Proc :=
-  (p.procs.find? (·.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
+  (findDecl? p.procs Proc.name name).elim (.error s!"unknown procedure '{name}'") .ok
 
 private def checkParams (params : List String) : Result Unit := do
   unique "type parameter" params

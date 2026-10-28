@@ -1,0 +1,38 @@
+--- a/crates/storage/src/keys/doc_id_index.rs
++++ b/crates/storage/src/keys/doc_id_index.rs
+@@ -10,7 +10,8 @@
+ /// Key for the document short-ID allocation sequence.
+ pub const DOC_SHORT_ID_SEQ: &str = "/seq/doc";
+ 
+-const DOC_SHORT_ID_TO_DOC_ID: &str = "s";
++#[path = "vive_doc_index_key.rs"]
++mod vive_doc_index_key;
+ const DOC_ID_TO_DOC_REF: &str = "p";
+ const DOC_SHORT_ID_TO_DOC_ID_ALIAS: &str = "r";
+ const BLOCK_CID_TO_DOC_ID: &str = "b";
+@@ -152,10 +153,7 @@
+ 
+ impl Key for DocShortIDToDocIDKey {
+     fn bytes(&self) -> Vec<u8> {
+-        doc_id_index_key(&[
+-            DOC_SHORT_ID_TO_DOC_ID.as_bytes(),
+-            &encode_doc_short_id(self.doc_short_id),
+-        ])
++        vive_doc_index_key::key(self.doc_short_id, false)
+     }
+ 
+     fn to_string(&self) -> String {
+@@ -216,12 +214,7 @@
+ 
+     /// Prefix covering every alias entry of a short ID (trailing '/').
+     pub fn short_id_prefix(doc_short_id: u64) -> Vec<u8> {
+-        let mut prefix = doc_id_index_key(&[
+-            DOC_SHORT_ID_TO_DOC_ID_ALIAS.as_bytes(),
+-            &encode_doc_short_id(doc_short_id),
+-        ]);
+-        prefix.push(b'/');
+-        prefix
++        vive_doc_index_key::key(doc_short_id, true)
+     }
+ }
+ 

@@ -447,19 +447,17 @@ structure Checked where
   procs : List CheckedProc
   deriving Repr, Inhabited
 
+/-- Find the first named declaration in source order. The concrete name projection
+    specializes into the list walk. -/
+@[inline] def findDecl? (decls : List α) (nameOf : α → String) (name : String) : Option α :=
+  decls.findM? (m := Id) fun decl => nameOf decl == name
+
 /-- The first procedure with this name in declaration order. -/
-def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc := go p.procs
-where
-  go : List CheckedProc → Option CheckedProc
-    | [] => none
-    | proc :: rest => if proc.decl.name == name then some proc else go rest
+def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
+  findDecl? p.procs (·.decl.name) name
 
 @[simp] theorem Checked.findProc?_eq (p : Checked) (name : String) :
-    p.findProc? name = p.procs.find? (·.decl.name == name) := by
-  unfold Checked.findProc?
-  induction p.procs with
-  | nil => rfl
-  | cons proc rest ih =>
-    cases same : proc.decl.name == name <;> simp [Checked.findProc?.go, List.find?, ih, same]
+    p.findProc? name = p.procs.find? (·.decl.name == name) :=
+  List.findM?_id _ _
 
 end Vive.Values
