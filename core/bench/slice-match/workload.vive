@@ -1,0 +1,235 @@
+import ../../std/slice_match.vive
+
+private proc dimensions in n:word mode:word k?:word base?:word ok = k base err =
+  set base 0
+  shr k n 1
+  eq mode 1 -> needle tail
+needle:
+  set k 1
+  sub base n 1
+  return ok
+tail:
+  eq mode 3 -> suffix other
+suffix:
+  sub base n k
+  return ok
+other:
+  eq mode 0 -> empty sorted
+sorted:
+  le mode 5 else empty
+  return ok
+empty:
+  set k 0
+  return ok
+end
+
+private proc key in i:word count:word base:word mode:word pattern:word v?:word ok = v err =
+  locals next:word
+  add v base i
+  mul v v 33
+  add v v 7
+  add next i 1
+  eq next count else done
+  eq pattern 0 -> inverted mismatch
+inverted:
+  eq mode 7 else done
+  set v 0
+  return ok
+mismatch:
+  eq mode 4 else done
+  xor v v 1024
+done:
+  return ok
+end
+
+private proc query<T:key> in data:slice<T> pat:slice<T> mode:word h?:word ok = h err =
+  locals needle:ref<T> rest:slice<T> flag:word
+  eq mode 0 -> control contains
+control:
+  set h 7
+  return ok
+contains:
+  eq mode 1 -> find suffix
+find:
+  slice.get needle pat 0 else bad
+  call slice_contains<T> data needle flag else held
+  drop needle
+  jump boolean
+suffix:
+  eq mode 3 -> ends strip
+ends:
+  call slice_ends_with<T> data pat flag else bad
+  jump boolean
+strip:
+  eq mode 5 -> remainder sorted
+remainder:
+  call slice_strip_prefix<T> data pat rest else absent
+  slice.len h rest
+  add h h 97
+  drop rest
+  return ok
+absent:
+  set h 47
+  return ok
+sorted:
+  lt 5 mode -> order starts
+order:
+  call slice_is_sorted<T> data flag else bad
+  jump boolean
+starts:
+  call slice_starts_with<T> data pat flag else bad
+boolean:
+  add h flag 13
+  return ok
+held:
+  drop needle
+bad:
+  return err
+end
+
+private proc fill_word in vec:Vector<word> count:word base:word mode:word pattern:word ok = err =
+  locals i:word v:word item:word
+  set i 0
+next:
+  lt i count else done
+  call key i count base mode pattern v else refused
+  set item v
+  drop v
+  buffer.put vec item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc sum_word in data:slice<word> h?:word ok = h err =
+  locals i:word n:word item:ref<word> value:word
+  set h 0
+  set i 0
+  slice.len n data
+next:
+  lt i n else done
+  slice.get item data i else invalid
+  ref.word value item
+  drop item
+  add h h value
+  add i i 1
+  jump next
+done:
+  return ok
+invalid:
+  drop h
+  return err
+end
+
+proc match_word in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<word> other:Vector<word> data:slice<word> pat:slice<word> k:word base:word zero:word source:word pattern:word sum:word h:word
+  call dimensions n mode k base ?
+  set zero 0
+  set source 0
+  set pattern 1
+  buffer.init vec n else refused
+  call fill_word vec n zero mode source else discard
+  buffer.init other k else discard
+  call fill_word other k base mode pattern else discard_other
+  slice.open data vec 0 n else discard_other
+  slice.open pat other 0 k else discard_data
+  call sum_word data sum else discard_pat
+  call query<word> data pat mode h else discard_pat
+  mul result sum 33
+  add result result h
+  drop pat
+  drop data
+  drop other
+  drop vec
+  return ok
+discard_pat:
+  drop pat
+discard_data:
+  drop data
+discard_other:
+  drop other
+discard:
+  drop vec
+refused:
+  return err
+end
+
+private proc fill_owner in vec:Vector<owner> count:word base:word mode:word pattern:word ok = err =
+  locals i:word v:word second:word item:owner
+  set i 0
+next:
+  lt i count else done
+  call key i count base mode pattern v else refused
+  xor second v 90
+  owner.from item v second else refused
+  drop v
+  buffer.put vec item else held
+  add i i 1
+  jump next
+held:
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc sum_owner in data:slice<owner> h?:word ok = h err =
+  locals i:word n:word item:ref<owner> value:word
+  set h 0
+  set i 0
+  slice.len n data
+next:
+  lt i n else done
+  slice.get item data i else invalid
+  ref.load value item 0 else held
+  drop item
+  add h h value
+  add i i 1
+  jump next
+done:
+  return ok
+held:
+  drop item
+invalid:
+  drop h
+  return err
+end
+
+proc match_owner in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> other:Vector<owner> data:slice<owner> pat:slice<owner> k:word base:word zero:word source:word pattern:word sum:word h:word
+  call dimensions n mode k base ?
+  set zero 0
+  set source 0
+  set pattern 1
+  buffer.init vec n else refused
+  call fill_owner vec n zero mode source else discard
+  buffer.init other k else discard
+  call fill_owner other k base mode pattern else discard_other
+  slice.open data vec 0 n else discard_other
+  slice.open pat other 0 k else discard_data
+  call sum_owner data sum else discard_pat
+  call query<owner> data pat mode h else discard_pat
+  mul result sum 33
+  add result result h
+  drop pat
+  drop data
+  drop other
+  drop vec
+  return ok
+discard_pat:
+  drop pat
+discard_data:
+  drop data
+discard_other:
+  drop other
+discard:
+  drop vec
+refused:
+  return err
+end

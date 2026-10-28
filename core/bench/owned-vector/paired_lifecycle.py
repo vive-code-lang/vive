@@ -57,7 +57,7 @@ def build(out, here, kinds, cpp=None):
                 rust=run(rust, "--version", "--verbose").stdout.strip(), cflags=cflags, rustflags=rflags, **extra)
 
 
-def check(out, here, kinds, modes, model, name, storage_counts=None, *, arms=ARMS):
+def check(out, here, kinds, modes, model, name, storage_counts=None, *, arms=ARMS, small_backings=None):
     native = refs = allocations = 0
     with (out / f"{name}-allocations.tsv").open("w") as f:
         table = csv.writer(f, delimiter="\t", lineterminator="\n")
@@ -82,7 +82,8 @@ def check(out, here, kinds, modes, model, name, storage_counts=None, *, arms=ARM
                     assert int(result.stdout.split()[0]) == expected
                     backings, resizes = storage_counts(n, mode) if storage_counts else (1, 0)
                     assert sum(counts[:3]) == counts[3] == payloads + backings
-                    assert counts[4:] == [resizes, payloads], (kind, n, mode, arm, counts)
+                    expected_small = payloads + (small_backings(kind, n, mode) if small_backings else 0)
+                    assert counts[4:] == [resizes, expected_small], (kind, n, mode, arm, counts)
                     table.writerow((kind, n, mode, arm, *counts, payloads, expected))
                     allocations += 1
     print(f"{native} native/stock lifecycles, {refs} Reference, {allocations} allocation histories", flush=True)
@@ -141,7 +142,7 @@ def compare_products(out, baseline, candidate, kinds, modes, model, cpu, target_
     strategy_ratios(out, base_name, variant_name)
 
 
-def compare(here, kinds, modes, model, name, seed, description, *, storage_counts=None, cpp=None):
+def compare(here, kinds, modes, model, name, seed, description, *, storage_counts=None, small_backings=None, cpp=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cpu", type=int)
@@ -151,7 +152,7 @@ def compare(here, kinds, modes, model, name, seed, description, *, storage_count
     out.mkdir(parents=True, exist_ok=True)
     arms = {**ARMS, "cpp": 0} if cpp else ARMS
     environment = build(out, here, kinds, cpp)
-    check(out, here, kinds, modes, model, name, storage_counts, arms=arms)
+    check(out, here, kinds, modes, model, name, storage_counts, arms=arms, small_backings=small_backings)
     (out / "environment.json").write_text(json.dumps(environment, indent=2) + "\n")
     if args.cpu is not None:
         measure(out, args.cpu, list(product(kinds, SIZES, modes, LAYOUTS)),

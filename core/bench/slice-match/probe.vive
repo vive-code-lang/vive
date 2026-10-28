@@ -1,0 +1,248 @@
+import ../../std/slice_match.vive
+
+private proc rank in n:word i:word shape:word value?:word ok = value err =
+  locals last_i:word
+  shr value i 1
+  eq shape 1 -> reverse late
+reverse:
+  sub value n i
+  shr value value 1
+  return ok
+late:
+  eq shape 2 -> last equal
+last:
+  sub last_i n 1
+  select.eq value i last_i 0 value
+  return ok
+equal:
+  eq shape 3 else done
+  set value 2
+done:
+  return ok
+end
+
+private proc fill in buf:Vector<owner> n:word count:word offset:word shape:word change:word ok = err =
+  locals i:word at:word last_i:word value:word second:word box:owner
+  set i 0
+  sub last_i count 1
+next:
+  lt i count else done
+  add at offset i
+  call rank n at shape value ?
+  eq change 1 -> first late
+first:
+  eq i 0 -> flip make
+late:
+  eq change 2 -> last make
+last:
+  eq i last_i -> flip make
+flip:
+  xor value value 1024
+make:
+  xor second value 90
+  owner.from box value second else refused
+  drop value
+  buffer.put buf box else held
+  add i i 1
+  jump next
+held:
+  drop box
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc digest in rest:slice<owner> h?:word ok = h err =
+  locals size:word i:word item:ref<owner> a:word b:word
+  slice.len size rest
+  add h size 97
+  set i 0
+next:
+  lt i size else done
+  slice.get item rest i else bad
+  ref.load a item 0 else held
+  ref.load b item 1 else held
+  drop item
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  add i i 1
+  jump next
+done:
+  return ok
+held:
+  drop item
+bad:
+  drop h
+  return err
+end
+
+private proc strip in data:slice<owner> pat:slice<owner> op:word rest?:slice<owner>@data ok = rest err =
+  eq op 3 -> prefix suffix
+prefix:
+  call slice_strip_prefix<owner> data pat rest ?
+  return ok
+suffix:
+  call slice_strip_suffix<owner> data pat rest ?
+  return ok
+end
+
+private proc query in data:slice<owner> pat:slice<owner> op:word h?:word ok = h err =
+  locals needle:ref<owner> rest:slice<owner> flag:word
+  eq op 0 -> contains prefix
+contains:
+  slice.get needle pat 0 else no_key
+  call slice_contains<owner> data needle flag else bad_key
+  drop needle
+  jump boolean
+no_key:
+  set h 31
+  return ok
+prefix:
+  eq op 1 -> starts suffix
+starts:
+  call slice_starts_with<owner> data pat flag else bad
+  jump boolean
+suffix:
+  eq op 2 -> ends ordered
+ends:
+  call slice_ends_with<owner> data pat flag else bad
+  jump boolean
+ordered:
+  eq op 5 -> sorted strip
+sorted:
+  call slice_is_sorted<owner> data flag else bad
+boolean:
+  add h flag 13
+  return ok
+strip:
+  call strip data pat op rest else missing
+  call digest rest h else bad_rest
+  drop rest
+  return ok
+missing:
+  set h 47
+  return ok
+bad_key:
+  drop needle
+bad:
+  return err
+bad_rest:
+  drop rest
+  return err
+end
+
+private proc external in data:slice<owner> n:word k:word offset:word shape:word mode:word op:word h?:word ok = h err =
+  locals vec:Vector<owner> pat:slice<owner> rest:slice<owner>
+  buffer.init vec k else refused
+  call fill vec n k offset shape mode else discard
+  slice.open pat vec 0 k else discard
+  eq op 3 -> stripping other
+other:
+  eq op 4 -> stripping boolean
+boolean:
+  call query data pat op h else bad_pat
+  drop pat
+  drop vec
+  return ok
+stripping:
+  call strip data pat op rest else missing
+  drop pat
+  drop vec
+  call digest rest h else bad_rest
+  drop rest
+  return ok
+missing:
+  drop pat
+  drop vec
+  set h 47
+  return ok
+bad_rest:
+  drop rest
+  return err
+bad_pat:
+  drop pat
+discard:
+  drop vec
+refused:
+  return err
+end
+
+proc match_trace in n:word k:word offset:word shape:word mode:word op:word h?:word ok = h err =
+  locals vec:Vector<owner> data:slice<owner> pat:slice<owner> zero:word count:word kind:word
+  buffer.init vec n else refused
+  set zero 0
+  set count n
+  set kind 0
+  call fill vec n count zero shape kind else discard
+  slice.open data vec 0 n else discard
+  eq mode 3 -> alias separate
+alias:
+  slice.open pat data offset k else bad
+  call query data pat op h else bad_pat
+  drop pat
+  jump done
+separate:
+  call external data n k offset shape mode op h else bad
+done:
+  drop data
+  drop vec
+  return ok
+bad_pat:
+  drop pat
+bad:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+end
+
+resource Ticket order rank:word payload:owner
+
+private proc settle in buf:Vector<Ticket> ok - err -
+  locals item:Ticket rank:word box:owner
+next:
+  buffer.take buf item else empty
+  unpack item rank box
+  drop box
+  jump next
+empty:
+  buffer.release_empty buf else next
+  return ok
+end
+
+# Equal priority records own distinct payloads. The query only reads their ranks.
+proc ticket_order in n:word shape:word h?:word ok = h err =
+  locals buf:Vector<Ticket> data:slice<Ticket> i:word priority:word check:word box:owner item:Ticket
+  buffer.init buf n else refused
+  set i 0
+fill:
+  lt i n else view
+  call rank n i shape priority else bad
+  xor check i 90
+  owner.from box i check else bad
+  pack item priority box
+  buffer.put buf item else held
+  add i i 1
+  jump fill
+view:
+  slice.open data buf 0 n else bad
+  call slice_is_sorted<Ticket> data h else bad_view
+  drop data
+  call settle buf -> done done
+done:
+  return ok
+held:
+  unpack item priority box
+  drop box
+  jump bad
+bad_view:
+  drop data
+bad:
+  call settle buf -> refused refused
+refused:
+  return err
+end
