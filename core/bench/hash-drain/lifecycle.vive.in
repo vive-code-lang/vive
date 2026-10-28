@@ -1,0 +1,105 @@
+proc @KIND@ in n:word mode:word h?:word ok = h err =
+  locals table:@TABLE@ cursor:@CURSOR@ first:word holes:word refill:word limit:word old:word read:word valid:word sum:word tag:word bit:word test:word remaining:word expected:word again:word cap:word @YIELDED@
+  set first n
+  set holes 0
+  set refill 0
+  set limit 0
+  eq mode 2 -> full small
+full:
+  set limit n
+  jump build
+small:
+  eq mode 3 -> sixteen half
+sixteen:
+  set limit 16
+  jump build
+half:
+  eq mode 4 -> middle sparse
+middle:
+  shr limit n 1
+  jump build
+sparse:
+  eq mode 5 -> cut empty
+cut:
+  set holes 1
+  set limit n
+  shr refill n 1
+  jump build
+empty:
+  eq mode 6 else build
+  set first 0
+build:
+  call @INIT@ table n else refused
+  call @FILL@ table first else discard
+  call @CUT@ table first holes else discard
+  call @LEN@ table old else discard
+  set read 0
+  set sum 0
+  set valid 1
+  eq mode 0 -> observe open
+open:
+  call @DRAIN@ table cursor else discard
+next:
+  lt read limit else finish
+  call @NEXT@ cursor @RET@ else finish
+  @TAG@
+  select.lt test tag n 1 0
+  and valid valid test
+  eq holes 0 -> add_tag hole
+hole:
+  and test tag 1
+  and valid valid test
+add_tag:
+  add sum sum tag
+  jump release
+invalid:
+  set valid 0
+release:
+  @DROP@
+  add read read 1
+  jump next
+finish:
+  call drain_size cursor remaining else bad
+  sub expected old read
+  select.eq test expected remaining 1 0
+  and valid valid test
+  call @FINISH@ cursor table -> empty_ok close
+empty_ok:
+  select.eq test remaining 0 1 0
+  and valid valid test
+  jump refill_table
+close:
+  call @CLOSE@ cursor table -> refill_table close
+refill_table:
+  call @FILL@ table refill else discard
+observe:
+  call drain_cap table cap else discard
+  select.lt test cap n 0 1
+  and valid valid test
+  call @LEN@ table again else discard
+  eq mode 2 -> digest other_full
+other_full:
+  eq mode 5 -> digest partial
+partial:
+  set sum 0
+digest:
+  set h 7
+  mul h h 33
+  add h h old
+  mul h h 33
+  add h h read
+  mul h h 33
+  add h h valid
+  mul h h 33
+  add h h sum
+  mul h h 33
+  add h h again
+  drop table
+  return ok
+bad:
+  call @CLOSE@ cursor table -> discard bad
+discard:
+  drop table
+refused:
+  return err
+end

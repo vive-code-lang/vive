@@ -1,0 +1,73 @@
+import ../../std/binary_heap.vive
+
+resource Duty order rank:word payload:owner
+
+private proc make_duty in tag:word d?:Duty ok = d err =
+  locals copy:word tail:word box:owner
+  xor tail tag 90
+  owner.from box tag tail ?
+  set copy tag
+  pack d copy box
+  return ok
+end
+
+private proc settle in d:Duty h:word ok h err h
+  locals rank:word tag:word box:owner
+  unpack d rank box
+  owner.load tag box 0 else bad
+  drop box
+  mul h h 33
+  add h h tag
+  return ok
+bad:
+  drop box
+  return err
+end
+
+# A removed mandatory item lives across closing and reusing the same heap.
+# The second item is settled first, including when its allocation is refused.
+proc held_trace in first:word second:word mode:word unused:word result?:word ok = result err =
+  locals heap:BinaryHeap<Duty> scan:HeapRetain<Duty> cells:Vector<Duty> held:Duty item:Duty cap:word h:word ok:word
+  set cap 2
+  set ok 0
+  set h 7
+  call heap_init<Duty> heap cap ?
+  call make_duty first item else clean
+  call heap_push<Duty> heap item else failed_item
+  call heap_retain<Duty> heap scan else clean
+  call heap_retain_remove<Duty> scan held else none
+finish:
+  call heap_retain_close<Duty> scan heap -> recovered finish
+recovered:
+  call make_duty second item else lose_held
+  call heap_push<Duty> heap item else both
+  call heap_pop<Duty> heap item else lose_held
+  call settle item h -> settle_held settle_held
+settle_held:
+  call settle held h -> success clean
+success:
+  set ok 1
+  jump clean
+both:
+  call settle item h -> lose_held lose_held
+lose_held:
+  call settle held h -> clean clean
+none:
+  call heap_retain_close<Duty> scan heap -> clean none
+failed_item:
+  call settle item h -> clean clean
+clean:
+  call heap_pop<Duty> heap item else empty
+  call settle item h -> clean clean
+empty:
+  call heap_into_vector<Duty> heap cells else clean
+  call vector_release_empty<Duty> cells -> done impossible
+impossible:
+  call heap_from_vector<Duty> cells heap -> clean impossible
+done:
+  eq ok 1 else fail
+  set result h
+  return ok
+fail:
+  return err
+end
