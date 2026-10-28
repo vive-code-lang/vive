@@ -292,8 +292,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "opaque-resource-module-qualification",
-    "summary": "D46 opaque resource receivers and Core boundary review pass. Rebuilt Core admits all 44 programs and reproduces their qualified C inputs; finish reader/publication checkpoint, then complete source and closure cost accounting.",
+    "status": "opaque-resource-module-cost-accounting",
+    "summary": "D46/C45 is published with verified board receipt. Qualified one-client source accounting remains a loss: 460 Surface versus 377/376 strongest Core tokens. Continue exact multi-client controls and whole-agent generation/repair costs.",
     "paths": [
       "surface/compiler",
       "surface/tests/collections/opaque",
@@ -302,13 +302,13 @@
       "docs/spec"
     ],
     "next": [
-      "Reconcile upstream main, verify readers and publish D46 with accepted board receipt",
-      "Recount complete shared-resource source and dependency closures against strong direct Core modules",
+      "Obtain or explicitly reconstruct matched flat/shared resource clients and freeze the exact common library boundary",
+      "Qualify all changed composition inputs and recount source/closures against strong Core controls",
       "Freeze multi-client generation/repair tasks with complete API/context/diagnostic cost accounting"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "3cab5ec8103c83094e5532ee0e3a1697aa0284f4"
+    "published_checkpoint": "21bb5ba27126bafcd013da77fd8ba719194add19"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1405,6 +1405,16 @@
       "tools": "5a06bc7810d430439d26de4a7e76d47139b8ef34",
       "evidence": "docs/spec/results/surface-opaque-resource-reconciled.json",
       "scope": "44 admitted generated programs reproduce the exact previously compiled C inputs; provider query unchanged. Earlier native execution pins remain separate."
+    },
+    "publication": "21bb5ba27126bafcd013da77fd8ba719194add19",
+    "source_accounting": {
+      "counting_revision": "d0fd2f2f",
+      "report": "docs/spec/results/surface-opaque-resource-source.json",
+      "authored_surface": 460,
+      "strongest_core_cl100k": 377,
+      "strongest_core_o200k": 376,
+      "minimum_gate_met": false,
+      "multi_client_counts": "Peer originals requested; literal independent packet uses a different private-finalizer bag. Do not substitute or deduplicate unqualified interfaces."
     }
   }
 }
