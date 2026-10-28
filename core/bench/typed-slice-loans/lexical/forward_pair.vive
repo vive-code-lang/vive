@@ -1,0 +1,13 @@
+import halves.vive
+
+proc forward_siblings<T> in left:mutslice<T> right:mutslice<T> li:word ri:word first:T second:T reverse:word outcome:word ok = err =
+  call apply_siblings<T> left right li ri first second reverse outcome ?
+  return ok
+end
+
+proc edit_forwarded_halves<T> in root:Vector<T> mid:word li:word ri:word first:T second:T reverse:word outcome?:word ok = outcome err =
+  set outcome 1
+  split.call forward_siblings<T> root mid li ri first second reverse outcome -> restored restored
+restored:
+  return ok
+end
