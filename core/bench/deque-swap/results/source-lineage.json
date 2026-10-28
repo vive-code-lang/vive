@@ -1,0 +1,27 @@
+{
+  "production": "07bba419fcc9e244ab78ab7bebaadfb322963f04",
+  "physical_probe": "481c48eaec3a1f73b0641a95e9d1466bfbb25f15",
+  "working_issuer": "0c21ccab81242415dddb9a517ca2da3933b139ee",
+  "timed_ordinary_source": "d6bf6ecb580bf24ef4e38051a8a021929cec4794",
+  "timed_occupied_source": "78399705e836b7a15626cff5628335afa54f13f1",
+  "occupied_issuer_source": "90f09c1287ef994fca486458fca63ce295e36618",
+  "source_and_stock_ELFs_matched": 8,
+  "rust_rows": 49,
+  "source_references": 41,
+  "distinct_declarations": 31,
+  "counts_by_status": {
+    "checked initialization": 2,
+    "direct": 15,
+    "owned edit alternative": 3,
+    "missing": 18,
+    "checked relative reserve": 2,
+    "implemented with disposal constraint": 2,
+    "checked run descriptors": 1,
+    "composable": 2,
+    "checked split": 1,
+    "checked append": 1,
+    "type-declared projection": 1,
+    "fixed monotone predicates": 1
+  },
+  "primitive_proof_origin": "7f9ed5cec842dcfa3c72d84f5246ceb3a8235023"
+}

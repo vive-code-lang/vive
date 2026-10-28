@@ -1,0 +1,209 @@
+import ../../../std/owned_deque.vive
+
+private proc layout in n:word mode:word front?:word ok = front err =
+  locals wrapped:word
+  and wrapped mode 1
+  shr front n 2
+  select.eq front wrapped 0 0 front
+  return ok
+end
+
+private proc rank in i:word front:word id?:word ok = id err =
+  set id i
+  lt i front -> reverse stamp
+reverse:
+  sub id front i
+  sub id id 1
+stamp:
+  mul id id 33
+  add id id 7
+  return ok
+end
+
+private proc place<T> in q:Deque<T> item:T i:word front:word ok q i front err =
+  lt i front -> first last
+first:
+  call deque_push_front<T> q item -> done retained
+last:
+  call deque_push_back<T> q item -> done retained
+done:
+  return ok
+retained:
+  return err
+end
+
+private proc bounds in n:word op:word start?:word stop?:word ok = start stop err =
+  shr start n 2
+  eq op 1 -> empty singleton
+empty:
+  set stop start
+  return ok
+singleton:
+  eq op 2 -> one short
+one:
+  add stop start 1
+  return ok
+short:
+  eq op 3 -> around_wrap full
+around_wrap:
+  select.lt start start 4 4 start
+  sub start start 4
+  add stop start 8
+  select.lt stop n stop n stop
+  return ok
+full:
+  eq op 7 -> whole interior
+whole:
+  set start 0
+  set stop n
+  return ok
+interior:
+  shr start n 3
+  sub stop n start
+  return ok
+end
+
+private proc walk<T:ord> in root:ref<Deque<T>> it:DequeIter<T>@root pivot:ref<T> op:word h:word ok = err =
+  locals item:ref<T> code:word back:word mixed:word
+  select.eq back op 5 1 0
+  select.eq mixed op 6 1 0
+again:
+  eq back 0 -> first last
+first:
+  call deque_iter_next<T> root it item -> read done
+last:
+  call deque_iter_next_back<T> root it item -> read done
+read:
+  ref.cmp code item pivot
+  drop item
+  mul h h 33
+  add h h code
+  xor back back mixed
+  jump again
+done:
+  return ok
+end
+
+private proc traverse<T:ord> in root:ref<Deque<T>> mode:word h?:word ok = h err =
+  locals pivot:ref<T> item:ref<T> it:DequeIter<T>@root n:word q:word mid:word op:word start:word stop:word code:word
+  set h 7
+  call deque_len_ref<T> root n else refused
+  eq n 0 -> done read
+read:
+  shr mid n 1
+  call deque_get<T> root mid pivot else refused
+  shr op mode 1
+  eq op 0 -> single interval
+single:
+  shr q n 2
+  call deque_get<T> root q item else bad_pivot
+  ref.cmp code item pivot
+  drop item
+  mul h h 33
+  add h h code
+  jump release
+interval:
+  call bounds n op start stop else bad_pivot
+  call deque_range<T> root start stop it else bad_pivot
+  call walk<T> root it pivot op h else bad_cursor
+  drop it
+release:
+  drop pivot
+done:
+  return ok
+bad_cursor:
+  drop it
+bad_pivot:
+  drop pivot
+refused:
+  drop h
+  return err
+end
+
+private proc release<T> in q:Deque<T> ok - err -
+  drop q
+  return ok
+end
+
+private proc make_word in q?:Deque<word> n:word mode:word ok q n mode err n mode
+  locals i:word front:word id:word cell:word
+  call deque_init<word> q n else refused
+  call layout n mode front else discard
+  set i 0
+fill:
+  lt i n else ready
+  call rank i front id else discard
+  set cell id
+  call place<word> q cell i front else held
+  drop id
+  add i i 1
+  jump fill
+ready:
+  return ok
+held:
+  drop cell
+discard:
+  drop q
+refused:
+  return err
+end
+
+proc range_word in n:word mode:word h?:word ok = h err =
+  locals q:Deque<word> root:ref<Deque<word>>
+  call make_word q n mode else refused
+  ref.local root q
+  call traverse<word> root mode h else bad_view
+  drop root
+  call release<word> q else bad_result
+  return ok
+bad_result:
+  drop h
+  return err
+bad_view:
+  drop root
+  call release<word> q else refused
+refused:
+  return err
+end
+
+private proc make_owner in q?:Deque<owner> n:word mode:word ok q n mode err n mode
+  locals i:word front:word id:word cell:owner tail:word
+  call deque_init<owner> q n else refused
+  call layout n mode front else discard
+  set i 0
+fill:
+  lt i n else ready
+  call rank i front id else discard
+  xor tail id 90
+  owner.from cell id tail else discard
+  call place<owner> q cell i front else held
+  drop id
+  add i i 1
+  jump fill
+ready:
+  return ok
+held:
+  drop cell
+discard:
+  drop q
+refused:
+  return err
+end
+
+proc range_owner in n:word mode:word h?:word ok = h err =
+  locals q:Deque<owner> root:ref<Deque<owner>>
+  call make_owner q n mode else refused
+  ref.local root q
+  call traverse<owner> root mode h else bad_view
+  drop root
+  call release<owner> q else bad_result
+  return ok
+bad_result:
+  drop h
+  return err
+bad_view:
+  drop root
+  call release<owner> q else refused
+refused:
+  return err
+end
