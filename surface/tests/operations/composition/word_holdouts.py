@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Observe full-width words through internal branch plans; no Surface admission."""
 import argparse
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ def main():
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--lake', type=Path, required=True)
     parser.add_argument('--core-tools-built-from', required=True)
+    parser.add_argument('--ordering', action='store_true', help='use the frozen multi-word positional receiver')
     args = parser.parse_args()
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
@@ -32,11 +34,13 @@ def main():
              'surface/tests/results/Reference.lean', 'core']
     state = lambda: dict(revision=git('rev-parse', 'HEAD'),
                          changes=git('status', '--porcelain', '--', *paths).splitlines())
-    report = dict(status='running', kind='internal branch-plan raw Core words',
+    report = dict(status='running', kind=('internal branch-plan positional result order' if args.ordering
+                                         else 'internal branch-plan raw Core words'),
                   source=state(), core_tools_built_from=tools, commands=[], observations={})
     if report['source']['changes']:
         raise SystemExit('commit relevant source before qualification')
-    cases = json.loads((HERE / 'words.json').read_text())['cases']
+    corpus = json.loads((HERE / ('ordering.json' if args.ordering else 'words.json')).read_text())
+    cases = corpus['cases']
     allocation = json.loads((SPLIT / 'cases.json').read_text())
 
     def save():
@@ -69,7 +73,7 @@ def main():
         interface = json.loads(run('provider-query', [ROOT / 'surface/vive', 'core-api', provider,
             '--core-query', 'compiled', '--lake', lake]))
         operation = project(CoreLibrary(provider, interface), 'target_first')
-        arms = json.loads((HERE / 'plan-cases.json').read_text())['positive']['arms']
+        arms = corpus['positive'] if args.ordering else json.loads((HERE / 'plan-cases.json').read_text())['positive']['arms']
         clang = shutil.which('clang')
         assert clang, 'Clang is required'
         run('clang-version', [clang, '--version'])
@@ -77,9 +81,12 @@ def main():
             '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']}
         for case in cases:
             name = case['id']; directory = out / name; directory.mkdir()
-            plan = derive(specialize(operation, {'value': case['literal']}), arms)
+            body = deepcopy(arms)
+            if args.ordering: body['ok'][-1] = {'return': case['return']}
+            plan = derive(specialize(operation, {'value': case['literal']}), body)
             client = 'import protocol.vive\n' + emit_private(plan, 'finish')
-            (directory / 'client.vive').write_text(client + (HERE / 'forward.vive.inc').read_text())
+            forward = HERE / ('ordering-forward.vive.inc' if args.ordering else 'forward.vive.inc')
+            (directory / 'client.vive').write_text(client + forward.read_text())
             source = directory / 'protocol.vive'
             source.write_text(provider.read_text() + '\n' + (HERE / 'driver.vive.inc').read_text())
             run(name + '-check', [CORE / '.lake/build/bin/vive', 'check', source])
@@ -107,7 +114,7 @@ def main():
         report.update(status='passed', reference_observations=len(cases), native_observations=len(cases)*6,
             limits='Finite raw Core-word transport only; no Surface numeric widening, source-body admission or performance claim.')
         save()
-        print('PASS: four raw-word Reference cases and 24 Clang native/allocation observations')
+        print(f'PASS: {report["kind"]}; {len(cases)} Reference and {len(cases)*6} native/allocation observations')
     except Exception as error:
         report.update(status='failed', error=repr(error)); save()
         raise
