@@ -6,6 +6,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | --- | --- | --- |
 | [LIKE](like/like.vive) | Match an entire UTF-8 byte sequence. Only `%` is a wildcard. Both document and index filters call the generated matcher. | Rust checks value types, applies Unicode lowercase for insensitive operators, and negates the result when requested. |
 | [Pagination](limit/limit.vive) | Decide whether a limit is satisfied before polling and whether the next row would be skipped or emitted. | The Rust node awaits the child, retains a deep copy of the last emitted document, maintains counters and statistics, and owns the child lifecycle. |
+| [Field ordering](order_by/order.vive) | Compare field kinds and binary64 numbers, use the standard byte comparator for text and serialized objects, and apply each key's direction. Indexed prefix grouping and stable sorting use this comparison. | Rust projects JSON values, recursively visits array elements, retains the pending document and drives the original stable sort. |
 | [Cursor pagination](cursor/) | Select forward pulls, boundary skips, page completion and lookahead, and choose how to fill, trim and emit indexed or scanned backward windows. | Rust polls the child, owns documents and deques, captures token fields, and encodes the public cursor. |
 | [Autocommit read streams](surface/doc_stream_action.vive) (optional Surface build) | Choose whether a row, pull error, EOF, explicit close or Drop keeps or releases a read stream. | Rust owns and polls the stream, awaits close, and discards its read transaction after destroying the inner stream. |
 | [Last-write-wins register](lww/merge.vive) | Decide which reads a merge needs, compare unsigned priorities and raw bytes, and choose rejection, deletion or replacement. | Rust validates deltas, encodes keys and priorities, and executes the requested reads and writes in the caller's transaction. |
@@ -47,6 +48,8 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these
 (cd core && lake build nativeRust)
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
+
+Run `python3 ports/defradb/tests/field_order.py /path/to/defra` against the built CLI to exercise stable ties, missing values and both sort directions before and after creating and reopening an index.
 
 To use native C for limit, backward cursor and unique-index decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build static archives for the query, DB and storage crates. On a refused query call the adapter evaluates the same checked RustHost procedure.
 
