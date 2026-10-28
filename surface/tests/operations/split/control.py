@@ -22,9 +22,10 @@ def main():
     parser.add_argument('--planned', action='store_true', help='generate the client from checked operation/literal plans; no Surface source parsing')
     parser.add_argument('--surface', action='store_true', help='compile the private Surface forwarding candidate through the normal CLI')
     parser.add_argument('--compact', action='store_true', help='use the concise independent Core control')
+    parser.add_argument('--literal', action='store_true', help='use the Core reviewer direct-literal control')
     args = parser.parse_args()
-    if sum((args.planned, args.surface, args.compact)) > 1:
-        parser.error('select only one of --planned, --surface or --compact')
+    if sum((args.planned, args.surface, args.compact, args.literal)) > 1:
+        parser.error('select only one of --planned, --surface, --compact or --literal')
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -34,6 +35,7 @@ def main():
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         source_kind=('generated Surface private operation forwarding' if args.surface else
+                     'literal hand-Core split-result control; Surface candidate not compiled' if args.literal else
                      'concise hand-Core split-result control; Surface candidate not compiled' if args.compact else
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
@@ -64,7 +66,8 @@ def main():
     save()
     try:
         original = (CORE/'bench/resource/owned-read/protocol.vive').read_text()
-        client = (HERE/('compact.vive' if args.compact else 'direct.vive')).read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
+        client_path = 'direct-literal.vive' if args.literal else 'compact.vive' if args.compact else 'direct.vive'
+        client = (HERE/client_path).read_text()+'\n'+(HERE/'forward.vive.inc').read_text()
         if args.planned:
             sys.path.insert(0, str(ROOT/'surface'))
             from compiler.core_calls import CoreLibrary
@@ -91,10 +94,16 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        initializers = re.findall(r'^  set \w+ 0$', client, re.MULTILINE)
-        assert len(initializers) == 1
+        if args.literal:
+            value = '  call target_first slot both notice 0 data late ?'
+            assert client.count(value) == 1
+            wrong_value = client.replace(value, value.replace('notice 0', 'notice 1'))
+        else:
+            initializers = re.findall(r'^  set \w+ 0$', client, re.MULTILINE)
+            assert len(initializers) == 1
+            wrong_value = client.replace(initializers[0], initializers[0][:-1]+'1')
         controls = {'baseline': (original, client),
-            'wrong-local-value': (original, client.replace(initializers[0], initializers[0][:-1]+'1')),
+            'wrong-local-value': (original, wrong_value),
             'accept-stale-target': (without_generation_check('private proc take_target<P>'), client),
             'accept-stale-ack': (without_generation_check('proc late_ack in'), client)}
         for label, (provider, implementation) in controls.items():
