@@ -56,6 +56,7 @@ private partial def TypeExpr.render : TypeExpr → String
 
 /-- Name and canonical argument spellings of a call, including nested types. -/
 def nameArg (source : String) : Result (String × List String) := do
+  if Vive.Identifier.valid source (allowHyphen := true) then return (source, [])
   let .app name args ← expr source
   return (name, args.map TypeExpr.render)
 
