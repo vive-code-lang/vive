@@ -29,10 +29,11 @@ def main():
     parser.add_argument('--composition-plan', action='store_true', help='emit the bounded internal branch plan; no Surface body parsing')
     parser.add_argument('--role-plan', action='store_true', help='emit a closed selected-role plan; no Surface body parsing')
     parser.add_argument('--body-probe', action='store_true', help='compile experimental body source outside the public Surface loader')
+    parser.add_argument('--composition-compact', action='store_true', help='use the shorter independently admitted Core body with explicit release')
     args = parser.parse_args()
-    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe)) > 1:
+    if sum((args.planned, args.surface, args.compact, args.literal, args.composition, args.composition_plan, args.role_plan, args.body_probe, args.composition_compact)) > 1:
         parser.error('select only one source mode')
-    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe
+    composition = args.composition or args.composition_plan or args.role_plan or args.body_probe or args.composition_compact
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.resolve()
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
@@ -42,6 +43,7 @@ def main():
     corpus = json.loads((HERE/'cases.json').read_text())
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
         source_kind=('generated Surface private operation forwarding' if args.surface else
+                     'compact hand-Core branch composition; Surface body not implemented' if args.composition_compact else
                      'experimental explicit source-body probe; outside public Surface loader' if args.body_probe else
                      'generated closed selected-role plan; no Surface body admission' if args.role_plan else
                      'generated internal branch plan; no Surface body admission' if args.composition_plan else
@@ -79,8 +81,9 @@ def main():
     try:
         original = (CORE/'bench/resource/owned-read/protocol.vive').read_text()
         fixtures = HERE.parent/'composition' if composition else HERE
-        client_path = 'direct-literal.vive' if args.literal else 'compact.vive' if args.compact else 'direct.vive'
-        client = (fixtures/client_path).read_text()+'\n'+(fixtures/'forward.vive.inc').read_text()
+        client_path = 'direct-literal.vive' if args.literal else 'compact.vive' if args.compact or args.composition_compact else 'direct.vive'
+        forward_path = 'compact-forward.vive.inc' if args.composition_compact else 'forward.vive.inc'
+        client = (fixtures/client_path).read_text()+'\n'+(fixtures/forward_path).read_text()
         if args.planned or args.composition_plan or args.role_plan:
             sys.path.insert(0, str(ROOT/'surface'))
             from compiler.core_calls import CoreLibrary
@@ -120,7 +123,7 @@ def main():
             assert body.count(check) == 1
             return original[:start]+body.replace(check, '')+original[end:]
 
-        if args.literal or args.composition or args.body_probe:
+        if args.literal or args.composition or args.body_probe or args.composition_compact:
             value = '  call target_first slot both notice 0 data late ?'
             assert client.count(value) == 1
             wrong_value = client.replace(value, value.replace('notice 0', 'notice 1'))

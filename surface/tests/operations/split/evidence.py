@@ -38,12 +38,13 @@ def expand_roles(baseline, record):
     return result
 
 
-def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False):
-    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe)) <= 1
+def validate(run, *, planned=False, surface=False, compact=False, literal=False, composition=False, composition_plan=False, role_plan=False, body_probe=False, composition_compact=False):
+    assert sum((planned, surface, compact, literal, composition, composition_plan, role_plan, body_probe, composition_compact)) <= 1
     assert run['status'] == 'passed' and not run['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', run['source_revision'])
     assert run['source_revision'] == run['core_tools_built_from']
     assert run['source_kind'] == ('generated Surface private operation forwarding' if surface else
+                                 'compact hand-Core branch composition; Surface body not implemented' if composition_compact else
                                  'experimental explicit source-body probe; outside public Surface loader' if body_probe else
                                  'generated closed selected-role plan; no Surface body admission' if role_plan else
                                  'generated internal branch plan; no Surface body admission' if composition_plan else

@@ -9,14 +9,14 @@ if not __debug__:
     raise RuntimeError('evidence validation requires Python assertions; do not use -O or PYTHONOPTIMIZE')
 
 
-def validate_source(record):
+def validate_source(record, *, compact=False):
     assert record['status'] == 'passed' and not record['working_changes']
     assert re.fullmatch(r'[0-9a-f]{40}', record['source_revision'])
     assert record['core_tools_built_from'] == record['source_revision']
     assert record['source_only'] is True
     assert all(record[key] is False for key in
                ('surface_lowering', 'reference_execution', 'native_execution'))
-    corpus = json.loads((HERE/'rejections.json').read_text())
+    corpus = json.loads((HERE/('compact-rejections.json' if compact else 'rejections.json')).read_text())
     assert record['provider'] == corpus['provider']
     assert [row['id'] for row in record['checks']] == [case['id'] for case in corpus['cases']]
     for row, case in zip(record['checks'], corpus['cases']):
