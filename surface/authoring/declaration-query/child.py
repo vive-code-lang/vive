@@ -49,7 +49,12 @@ def main():
     try:
         return cli.main(arguments)
     finally:
-        Path(trace).write_text(json.dumps(stages, indent=2) + '\n')
+        own = resource.getrusage(resource.RUSAGE_SELF)
+        children = resource.getrusage(resource.RUSAGE_CHILDREN)
+        usage = dict(user_seconds=own.ru_utime + children.ru_utime,
+                     system_seconds=own.ru_stime + children.ru_stime,
+                     max_process_rss_kib=max(own.ru_maxrss, children.ru_maxrss))
+        Path(trace).write_text(json.dumps(dict(stages=stages, usage=usage), indent=2) + '\n')
 
 
 if __name__ == '__main__':

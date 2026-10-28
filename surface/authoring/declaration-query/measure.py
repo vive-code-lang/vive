@@ -34,7 +34,7 @@ def main():
     report = dict(status='running', revision=revision, protocol_freeze='b931107c',
                   toolchain=subprocess.check_output([lake, '--version'], text=True).strip(),
                   python=sys.version, machine=os.uname().machine, warm=[], cold=[], controls=[],
-                  rss_scope='GNU time maximum resident set of a process, not simultaneous tree sum',
+                  rss_scope='Linux getrusage maximum process RSS per fresh CLI and its waited children, not simultaneous tree sum',
                   cold_scope='empty Lake build cache; existing toolchain and warm OS pages allowed')
 
     def save():
@@ -46,22 +46,19 @@ def main():
     def invoke(root, mode, label, arguments, directory, expected=0):
         directory.mkdir(parents=True, exist_ok=True)
         trace = directory / (label + '.stages.json')
-        usage = directory / (label + '.usage')
-        command = ['/usr/bin/time', '-f', '%e %U %S %M', '-o', str(usage),
-                   sys.executable, str(root / HERE.relative_to(ROOT) / 'child.py'),
+        command = [sys.executable, str(root / HERE.relative_to(ROOT) / 'child.py'),
                    mode, str(trace), *map(str, arguments), '--lake', str(lake)]
         start = time.perf_counter()
         run = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=900)
         elapsed = time.perf_counter() - start
         (directory / (label + '.stdout')).write_text(run.stdout)
         (directory / (label + '.stderr')).write_text(run.stderr)
-        timing = usage.read_text().splitlines()[-1].split()
+        observation = json.loads(trace.read_text())
         record = dict(label=label, mode=mode, command=command, exit_code=run.returncode,
-                      wall_seconds=elapsed, user_seconds=float(timing[1]),
-                      system_seconds=float(timing[2]), max_process_rss_kib=int(timing[3]),
+                      wall_seconds=elapsed, **observation['usage'],
                       stdout=normalized(run.stdout, root, directory),
                       stderr=normalized(run.stderr, root, directory),
-                      stages=json.loads(trace.read_text()))
+                      stages=observation['stages'])
         # Save raw observations even if an expectation fails below.
         (directory / (label + '.observation.json')).write_text(json.dumps(record, indent=2) + '\n')
         assert run.returncode == expected, (label, run.returncode, run.stderr)
