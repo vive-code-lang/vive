@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern bool vive_cc_forwarded_owner(uint64_t *);
 extern bool vive_cc_identity(uint64_t *);
 extern bool vive_cc_replacement(uint64_t *);
 extern bool vive_cc_ring(uint64_t *);
@@ -195,6 +196,8 @@ static void check_set_probe(void) {
 }
 
 int main(void) {
+    check("forwarded_owner", vive_cc_forwarded_owner, 0, -1, 587);
+    order((int[]){0, 1, 2, 3, 4, 5}, 6);
     check("identity", vive_cc_identity, 0, -1, 73);
     /* 0 = resident, 1 = duplicate, 2 = successful lookup, 3 = missing lookup.
        Reading the taken key must free 0, while the caller still owns 2. */
