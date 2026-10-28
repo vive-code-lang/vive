@@ -10,7 +10,7 @@ import Vive.Values.ReadWindowBounds
 import Vive.Values.FixedByteBounds
 import Vive.Values.FieldSlice
 import Vive.Values.EqualFieldBounds
-import Vive.Values.Optimize.TableScans
+import Vive.Values.TableScanBounds
 import Vive.Values.PackedLane.Semantics
 import Vive.Values.StoredWordBounds
 import Vive.Values.SignedProductBounds
