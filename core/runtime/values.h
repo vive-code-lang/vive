@@ -299,6 +299,17 @@ static inline void vv_buffer_free(vv_buffer *buf) {
 }
 
 /* The live prefix owns every element. The floor never enlarges the buffer. */
+static inline bool vv_buffer_copy_words_within(vv_buffer *buf, uint64_t first,
+                                               uint64_t stop, uint64_t dest) {
+    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+        return false;
+    if (first != stop && first != dest) {
+        uint64_t *words = buf->data;
+        memmove(words + dest, words + first, (size_t)(stop - first) * sizeof(*words));
+    }
+    return true;
+}
+
 static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
     if (floor >= buf->cap) return buf->cap;
     return floor > buf->len ? (size_t)floor : buf->len;

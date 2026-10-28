@@ -79,53 +79,8 @@ invalid:
   return err
 end
 
-# Read the source word through a shared loan, release that loan, then replace
-# the destination. This never duplicates a move-only element.
-private proc copy_word_at in vec:Vector<word> src:word dst:word ok = err =
-  locals item:ref<word> value:word
-  buffer.borrow item vec src else refused
-  ref.word value item
-  drop item
-  buffer.exchange vec dst value else refused
-  return ok
-refused:
-  return err
-end
-
+# The exclusive word buffer is validated before the first store.
 proc vector_copy_within_words in vec:Vector<word> first:word end:word dst:word ok = err =
-  locals n:word count:word room:word i:word j:word
-  buffer.len n vec
-  le first end else invalid
-  le end n else invalid
-  le dst n else invalid
-  sub count end first
-  sub room n dst
-  le count room else invalid
-  eq count 0 -> done same
-same:
-  eq first dst -> done direction
-direction:
-  le dst first -> forward overlap
-overlap:
-  le end dst -> forward backward
-forward:
-  set i first
-  set j dst
-front:
-  call copy_word_at vec i j else invalid
-  add i i 1
-  add j j 1
-  lt i end -> front done
-backward:
-  set i end
-  add j dst count
-back:
-  sub i i 1
-  sub j j 1
-  call copy_word_at vec i j else invalid
-  lt first i -> back done
-done:
+  buffer.copy_words_within vec first end dst ?
   return ok
-invalid:
-  return err
 end
