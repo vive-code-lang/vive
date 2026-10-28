@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "format": "settlement-identical-source-and-runtime-receipts",
+  "base_records": [
+    "surface-settlement-source.json",
+    "surface-settlement-runtime.json"
+  ],
+  "source_and_tools": "b09acf8e64eee9864b58578fbfca6b2067516dda",
+  "note": "Both receivers were executed again after compiler toolset111a0287. Replacing source_revision and core_tools_built_from in each base record reconstructs its actual report exactly. No other command, diagnostic or observation differs; original evidence pins remain unchanged."
+}
