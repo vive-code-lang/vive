@@ -1,0 +1,26 @@
+import file.vive
+
+proc file_case in allow:word refused:word crash:word out?:word ok = out err =
+  locals buf:buffer<word> view:slice<word> pos:ReadPosition@view zero:word
+  buffer.init buf 1 ?
+  slice.open view buf 0 0 else bad_buf
+  call begin_file view allow pos else bad_view
+  call end_file view pos refused -> done pending
+pending:
+  set zero 0
+retry:
+  call end_file view pos zero -> done retry
+done:
+  drop view
+  drop buf
+  eq crash 0 else failed
+  set out 1
+  return ok
+failed:
+  fault
+bad_view:
+  drop view
+bad_buf:
+  drop buf
+  return err
+end
