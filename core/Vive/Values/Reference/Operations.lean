@@ -97,6 +97,7 @@ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   | .slice _ start stop => return stop - start
   | .byteView view => return view.length
   | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
+  | .compact _ cursor | .reference (.compact _ cursor) => return cursor.unread.length
   | _ => throw "reference: expected owned storage"
 
 def readByteView (slots : Slots) (i : Nat) : Result ByteView := do

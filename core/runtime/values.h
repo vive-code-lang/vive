@@ -243,11 +243,14 @@ typedef struct {
     size_t read;
 } vv_compact;
 
+static inline size_t vv_compact_unread(const vv_compact *cursor) {
+    return cursor->storage.len - cursor->read;
+}
+
 /* Slice indices are relative to the contiguous unread interval. */
 static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
                                          uint64_t start, uint64_t count, size_t stride) {
-    size_t unread = cursor->storage.len - cursor->read;
-    if (start > unread) return false;
+    if (start > vv_compact_unread(cursor)) return false;
     return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
                          cursor->read + (size_t)start, count, stride);
 }
