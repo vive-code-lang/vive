@@ -48,4 +48,4 @@ python3 "$P/footprint.py" /tmp/vive-channel/size --cohort /tmp/vive-channel/nati
 python3 "$P/projection.py" /tmp/vive-channel/projection --footprint /tmp/vive-channel/size --cohort /tmp/vive-channel/native --clang "$CLANG"
 ```
 
-The checked frontend target now supports this owned-message program directly. The original `System` profile still runs its historical programs. The library here transports `buffer<word>` and defines a finite one-way session. Moving arbitrary mandatory elements, accepting safe scoped borrows between workers, and migrating the remaining System workloads are further language work.
+These measurements use a finite one-way session of word buffers. The generic channel now transfers buffers of mobile elements, including mandatory resources. Separate clients move real pipes, Unix sockets and Rust-backed cursors. A thread-affine or borrowed payload is rejected. The original `System` profile still runs its historical programs. [Generic transfer and native witnesses](../mobile-buffer/README.md)
