@@ -195,6 +195,10 @@ end
 proc raw_view in n:word position:word start:word count:word result?:word ok = result err =
   locals vec:Vector<Member> cursor:compact<Member> parent:ref<compact<Member>> a:slice<Member> b:slice<Member> item:Member h:word cap:word
   add cap n 2
+  eq n 0 -> zero init
+zero:
+  set cap 0
+init:
   set h 7
   call vector_init<Member> vec cap else failed
   call fill vec n else cleanup
@@ -222,6 +226,11 @@ release:
 no_shared:
   drop a
 no_direct:
+  slice.open b parent start count else neither
+  call scan b h -> unexpected unexpected
+unexpected:
+  drop b
+neither:
   mul h h 33
 finish:
   drop parent

@@ -16,7 +16,7 @@ fn finish(mut v: Vec<Member>, h: &mut u64) {
     while let Some(x) = v.pop() { mix(h, x.tag); }
 }
 fn run(name: &str, n: usize, a: usize, b: usize, c: usize) -> u64 {
-    let mut v = Vec::with_capacity(n + 2);
+    let mut v = Vec::with_capacity(if name == "raw_view" && n == 0 { 0 } else { n + 2 });
     for i in 0..n as u64 { v.push(Member { tag: i, data: Box::new([i, i ^ 90]) }); }
     let mut h = 7;
     match name {

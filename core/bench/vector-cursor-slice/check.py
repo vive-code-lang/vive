@@ -130,7 +130,7 @@ def check(tmp,sanitize):
         (tmp/"unit.c").write_bytes(sp.check_output([BIN/"nativeC","export",SOURCE,name,"vive_shift"]))
         exe = tmp/name
         sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-I",tmp,"-I",CORE/"runtime",
-                HERE.parent/"vector-shifts/audit.c","-o",exe],check=True)
+                HERE/"audit.c","-o",exe],check=True)
         for row,case in zip(lines(rust,data,name),data,strict=True):
             h,events = normal(name,case)
             assert list(map(int,row.split())) == [h,*events], (name,case,row,h,events)
@@ -139,8 +139,9 @@ def check(tmp,sanitize):
         for i,(trial,row) in enumerate(zip(trials,lines(exe,trials),strict=True)):
             case,deny = trial[:4],trial[4]
             h,events = normal(name,case)
-            ok = not 0 <= deny <= case[0]
-            calls = case[0]+1 if ok else deny+1
+            allocated = 0 if name == "raw_view" and case[0] == 0 else case[0]+1
+            ok = not 0 <= deny < allocated
+            calls = allocated if ok else deny+1
             if not ok:
                 h,events = 0,list(range(deny-2,-1,-1))
             f=row.split()
@@ -152,7 +153,16 @@ def check(tmp,sanitize):
                                      *extra,"--fuel","1500000"])
                 assert json.loads(out)=={"status":"ok" if ok else "err","result":h if ok else None}, (name,trial)
                 refs+=1
-        print(name,len(data),"stock,",len(trials),"allocation and settlement,",refs,"Reference",flush=True)
+        summary, = lines(exe,trials,"--summary")
+        nonempty, empty, invalid, original, null_empty, holes = map(int,summary.split())
+        assert nonempty and empty and original and holes
+        if name == "raw_view":
+            assert invalid and null_empty
+        else:
+            assert invalid == null_empty == 0
+        print(name,len(data),"stock,",len(trials),"allocation and settlement,",refs,"Reference;",
+              nonempty,"nonempty,",empty,"empty,",invalid,"refused,",original,"original payload reads,",
+              null_empty,"null-backed empty,",holes,"nonempty over holes",flush=True)
     print(negative(tmp),"checker refusals")
 
 
