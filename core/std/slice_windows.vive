@@ -1,0 +1,66 @@
+import slice.vive
+
+# Front and end bound the unread window starts in this exact source descriptor.
+private record SliceWindows<T> anchored slice<T> front:word end:word width:word
+
+proc slice_windows<T> in data:slice<T> width:word iter?:SliceWindows<T>@data ok = iter err =
+  locals n:word first:word end:word size:word
+  lt 0 width else zero
+  slice.len n data
+  set first 0
+  le width n else empty
+  sub end n width
+  add end end 1
+  jump build
+empty:
+  set end 0
+build:
+  set size width
+  pack iter first end size
+  return ok
+zero:
+  return err
+end
+
+proc slice_windows_len<T> in data:slice<T> iter:SliceWindows<T>@data n?:word ok = n err =
+  locals front:word end:word width:word
+  unpack iter front end width
+  sub n end front
+  pack iter front end width
+  return ok
+end
+
+private proc slice_windows_step<T> in data:slice<T> iter:SliceWindows<T>@data reverse:word view?:slice<T>@data ok = view err =
+  locals front:word end:word width:word index:word
+  unpack iter front end width
+  lt front end else empty
+  sub index end 1
+  select.eq index reverse 0 front index
+  slice.open view data index width else empty
+  eq reverse 0 -> advance retreat
+advance:
+  add front front 1
+  jump done
+retreat:
+  set end index
+done:
+  pack iter front end width
+  return ok
+empty:
+  pack iter front end width
+  return err
+end
+
+proc slice_windows_next<T> in data:slice<T> iter:SliceWindows<T>@data view?:slice<T>@data ok = view err =
+  locals reverse:word
+  set reverse 0
+  call slice_windows_step<T> data iter reverse view ?
+  return ok
+end
+
+proc slice_windows_next_back<T> in data:slice<T> iter:SliceWindows<T>@data view?:slice<T>@data ok = view err =
+  locals reverse:word
+  set reverse 1
+  call slice_windows_step<T> data iter reverse view ?
+  return ok
+end

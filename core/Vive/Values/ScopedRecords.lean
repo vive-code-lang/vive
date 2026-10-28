@@ -18,6 +18,12 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
     r.singleRoot? args
   | _ => none
 
+/-- A slice anchor names the descriptor itself. Every other anchor names the
+    referent of an immutable reference. Neither form adds a field to the position. -/
+def Ty.anchorView (root : Ty) : Ty := match root with
+  | .slice _ => root
+  | _ => .ref root
+
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
 
 /-- Field positions in a paired record retain the roles named in its declaration,
@@ -30,7 +36,10 @@ def Record.pairIndices? (r : Record) : Option (Nat × Nat) := do
 def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Option (Ty × Ty) := do
   let (left, right) ← r.pairIndices?
   let fields := r.fieldsAt args
-  return (← fields[left]!.ty.scopeRoot? records, ← fields[right]!.ty.scopeRoot? records)
+  let a ← fields[left]!.ty.scopeRoot? records
+  let b ← fields[right]!.ty.scopeRoot? records
+  guard (!(a matches .slice _) && !(b matches .slice _))
+  return (a, b)
 
 inductive ScopedRoots where
   | single (root : Ty)

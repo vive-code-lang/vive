@@ -1,0 +1,39 @@
+import storage
+
+private record WindowCursor<T> anchored slice<T> offset:word
+
+proc window_begin<T> in view:slice<T> index:word pos?:WindowCursor<T>@view ok = pos err =
+  locals n:word offset:word
+  slice.len n view
+  le index n else miss
+  set offset index
+  pack pos offset
+  return ok
+miss:
+  return err
+end
+
+# The cursor is returned intact at EOF. A successful item borrows the original
+# slice independently of the cursor.
+proc window_next<T> in view:slice<T> pos:WindowCursor<T>@view item?:ref<T>@view ok = item err =
+  locals offset:word
+  unpack pos offset
+  slice.get item view offset else eof
+  add offset offset 1
+  pack pos offset
+  return ok
+eof:
+  pack pos offset
+  return err
+end
+
+# A position associated with the input can also be returned on refusal.
+proc window_inverted<T> in view:slice<T> pos?:WindowCursor<T>@view ok view err view pos
+  locals zero:word
+  set zero 0
+  call window_begin<T> view zero pos -> made absent
+made:
+  return err
+absent:
+  return ok
+end

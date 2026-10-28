@@ -59,7 +59,9 @@ private def checkRecords (p : Program) : Result (List Record) := do
       throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
     if let some root := r.anchor then
       unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
-      validTy p r.params false root
+      match root with
+      | .slice elem => validTy p r.params false elem
+      | _ => validTy p r.params false root
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     if r.anchorField.isSome then
       let [inner] := r.fields | throw "a scoped projection requires one nested position"
@@ -109,10 +111,30 @@ private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
 
 private def checkView (d : Proc) (s : Slot) (name : String) (root : Ty) : Result Unit := do
   let some parent := d.slots.find? (·.name == name) | throw s!"unknown scoped view '{name}'"
-  unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+  let view := root.anchorView
+  unless parent.ty == view do throw s!"scoped record '{s.name}' needs {view.spelling}"
   if d.args.any (·.name == s.name) then
     unless d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name do
       throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+
+/-- The declaration checker binds to the actual named slot with the required
+    descriptor type. A position formal also requires that slot on both exits. -/
+theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root : Ty}
+    (ok : checkView d s name root = .ok ()) :
+    ∃ parent, d.slots.find? (·.name == name) = some parent ∧ parent.ty = root.anchorView ∧
+      (d.args.any (·.name == s.name) = true →
+       (d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name) = true) := by
+  cases found : d.slots.find? (·.name == name) with
+  | none => simp [checkView, found, bind, Except.bind, pure, Except.pure, throw] at ok
+  | some parent =>
+    by_cases same : (parent.ty == root.anchorView) = true
+    · refine ⟨parent, rfl, eq_of_beq same, ?_⟩
+      intro formal
+      simp [checkView, found, same, formal, bind, Except.bind, pure, Except.pure, throw] at ok
+      obtain ⟨arg, member, named, live, yes, no⟩ := ok
+      simp
+      exact ⟨⟨⟨arg, member, named, live⟩, yes⟩, no⟩
+    · simp [checkView, found, same, bind, Except.bind, pure, Except.pure, throw] at ok
 
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   checkParams d.params
