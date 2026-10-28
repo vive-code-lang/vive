@@ -104,3 +104,14 @@ accept stale target receipts or accept stale acknowledgements. Each runs six
 Reference and six native cases; its exact expected disagreement set is frozen
 in `cases.json`. A crash or source rejection cannot satisfy this mutation check.
 The Surface candidate is not compiled by this harness.
+
+Frozen source/tools `16a35997` pass that complete baseline and all three policy
+mutations. The [runtime record](../../../../docs/spec/results/surface-operation-split-runtime.json)
+retains every command and observation. The earlier draft path mistake when
+invoking Lean is a failed local preflight, not part of this successful cohort.
+
+`forwarding-candidate.vive` preserves a shorter, also unimplemented alternative.
+It proposes deriving the full contract from the provider while binding only the
+local scalar, using a future extension of static forwarding. The
+[comparison plan](../../../../docs/research/operation-source-boundary.md#compare-whole-contract-forwarding-before-adding-product-machinery)
+keeps namespace resolution, API visibility and complete token accounting open.

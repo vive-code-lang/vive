@@ -178,3 +178,42 @@ candidate product/Result notation with closed opaque role aliases. The private
 control uses Core's ordinary exits for the two owning alternatives; it does not
 reuse the scalar tag/payload transport or grant a third duty-abandoning trap.
 This is a source contract under evaluation, not an admitted Surface extension.
+
+## Compare whole-contract forwarding before adding product machinery
+
+The first useful body only forwards a checked operation with one known scalar.
+Repeating its full type graph, phases and result roles in Surface may cost more
+tokens than the direct Core control. Preserve the explicit product candidate,
+but compare it with this unimplemented extension of existing literal forwarding:
+
+```text
+module completion;
+finish = core.target_first(value:0);
+```
+
+Here the proposed provider namespace names the checked `--core-library` input.
+It is not an implemented implicit import or a finalized namespace rule. Existing
+S-MODULE-004 forwarding selects public Surface functions and does not authorize
+this resource-bearing Core target. Ambiguity with an ordinary import named
+`core` must reject or use a different explicit provider binding before admission.
+
+The mechanism would derive the **complete** private callable contract from the
+public declaration: exact view dependencies, nominal phases, remaining inputs,
+separate output roles and both ordinary live sets. Binding `value:0` creates one
+checked local word; the provider may update that local on either exit, and the
+wrapper disposes of it afterward. It neither removes an owner nor converts an
+owning outcome to a Boolean. The remaining contract must appear in `api` and
+agent context, without a user-written copy that can drift from the provider.
+
+Compare both spellings against the same independent Core receiver and the
+strongest direct Core control. Count provider-query/context retrieval and shared
+declarations consistently: a short source line alone is not an agent-token win.
+Reject private targets, bound resource arguments, unknown roles, invalid literals
+and any projection that erases an exit obligation. Start with retained scalar
+literal bindings and complete result forwarding; arbitrary partial application,
+captured views, stored closures, destructuring and host exports remain separate.
+
+This alternative can eliminate the need for a stored product in the first slice.
+The explicit product remains necessary to evaluate later selective consumption
+and composition. First build a syntax-independent literal-specialization plan;
+choose the source route only after its admission and API obligations are covered.
