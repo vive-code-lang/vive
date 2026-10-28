@@ -19,7 +19,10 @@ arithmetic, imported body units and general async adapters remain unsupported.
 
 The [frozen public-loader controls](../../surface/tests/operations/composition/public-source.json)
 extend the original five positive and 26 refusal cases. Actual public-tool and
-independent behavior receipts are recorded separately from the older probe runs.
+independent behavior receipts are recorded separately from the older probe runs:
+source/tools `54450d13` pass [85 public-tool receipts](results/surface-operation-body-source.json)
+and [six Reference/48 native observations](results/surface-operation-body-runtime.json),
+including allocation refusal and three detected policy controls (18/18).
 The [context-cost study](../../surface/authoring/operations/CONTEXT.md) retains the
 small whole-context saving and custody-equal behavior mutations; no whole-agent
 token gate or native-refinement proof follows from this admission.

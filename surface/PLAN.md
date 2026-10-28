@@ -639,9 +639,13 @@ correctness step, not an efficiency result or a general async implementation.
 The [explicit operation-body probe](tests/operations/composition/README.md#experimental-explicit-body-source)
 now qualifies actual parsed source through Core/reference/native while remaining
 outside the public module loader. It preserves all duties on explicit or
-identity-forwarded exits. Core still owns the shared paired-spec paths; obtain
-the requested handback before public admission. The independent review exposed
-and helped repair positional return-order and diagnostic defects before that step.
+identity-forwarded exits. Following Core's D53 handback, D54 admits the bounded
+[direct-continuation profile](tests/operations/composition/ADMISSION.md).
+Fresh public-source qualification at `54450d13` passes 85 CLI receipts and the
+independent 6 Reference/48 native receiver, including allocation refusal and
+three admitted policy mutations (18/18). The earlier probes retain their actual
+pins. Independent review exposed and helped repair positional return-order and
+diagnostic defects before public admission.
 
 Its [source screen](authoring/operations/README.md#explicit-body-experiment) now
 qualifies direct continuations at 43 tokens versus 94 for the shorter admitted
@@ -653,8 +657,8 @@ table encoding; its extra one-operation saving is only 4–5%. Identical custody
 queries survive two stale-event behavior mutations, so provider intent and
 independent behavior evidence remain separate from typed contract retrieval.
 
-Next admit the qualified continuation through the reviewed public loader, then
-expand independent client tasks beyond this fragment. Compare complete useful
+Next integrate selected ordinary provider metadata into a bounded retrieval tool
+and expand independent client tasks beyond this fragment. Compare complete useful
 control flow and lifecycle work, including the same helpers and retrieval options
 for direct Core. Measure repair and failure cost when an authoring study is
 authorized; the stopped paid cohort remains stopped. Preserve explicit exchange
