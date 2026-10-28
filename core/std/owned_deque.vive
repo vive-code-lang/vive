@@ -846,3 +846,32 @@ refused:
   pack deq cells head
   return err
 end
+
+# Exchange two logical residents without moving the ring head or allocating.
+proc deque_swap<T> in deq:Deque<T> left:word right:word ok = err =
+  locals cells:slots<T> head:word len:word mask:word first:word second:word held:T
+  unpack deq cells head
+  slots.len len cells
+  lt left len else missing
+  lt right len else missing
+  eq left right -> done locate
+locate:
+  slots.capacity mask cells
+  sub mask mask 1
+  add first head left
+  and first first mask
+  add second head right
+  and second second mask
+  slots.take cells first held else missing
+  slots.move cells second cells first -> refill restore
+refill:
+  slots.put cells second held -> done refill
+restore:
+  slots.put cells first held -> missing restore
+done:
+  pack deq cells head
+  return ok
+missing:
+  pack deq cells head
+  return err
+end

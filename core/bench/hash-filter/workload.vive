@@ -1,0 +1,182 @@
+import ../../std/owned_hash_set.vive
+
+private proc make_key in id:word key?:owner ok = key err =
+  locals tail:word
+  xor tail id 90
+  owner.from key id tail ?
+  return ok
+end
+
+private proc fill in set:HashSet<owner> n:word holes:word ok = err =
+  locals i:word key:owner old:owner added:word lane:word
+  set i 0
+insert:
+  lt i n else remove_setup
+  call make_key i key else refused
+  call set_insert<owner> set key added else discard
+  drop added
+  add i i 1
+  jump insert
+remove_setup:
+  eq holes 0 -> done begin_remove
+begin_remove:
+  set i 0
+remove:
+  lt i n else done
+  and lane i 3
+  eq lane 2 -> hit advance
+hit:
+  call make_key i key else refused
+  call set_take<owner> set key old else broken
+  drop old
+  drop key
+advance:
+  add i i 1
+  jump remove
+discard:
+  drop key
+refused:
+  return err
+done:
+  return ok
+broken:
+  fault
+end
+
+# This procedure sees the address returned by the real borrowed predicate API.
+private proc choose in item:ref<owner> predicate:word visited:word selected?:word ok = selected err =
+  locals id:word bit:word lane:word
+  ref.load id item 0 else broken
+  set bit 1
+  shl bit bit id
+  or visited visited bit
+  eq predicate 0 -> none modes
+modes:
+  eq predicate 1 -> all by_key
+by_key:
+  eq predicate 2 -> even other_key
+other_key:
+  lt predicate 4 -> striped singleton
+singleton:
+  sub lane predicate 4
+  select.eq selected id lane 1 0
+  return ok
+even:
+  and lane id 1
+  select.eq selected lane 0 1 0
+  return ok
+striped:
+  and lane id 3
+  select.eq selected lane 1 1 0
+  return ok
+all:
+  set selected 1
+  return ok
+none:
+  set selected 0
+  return ok
+broken:
+  fault
+end
+
+private proc extract in set:HashSet<owner> predicate:word limit:word removed:word visited:word ok = err =
+  locals scan:HashSetFilter<owner> probe:HashSetProbe<owner> root:ref<HashSetProbe<owner>> item:ref<owner> key:owner taken:word choice:word tag:word bit:word
+  call set_filter<owner> set scan else failed
+  set taken 0
+next:
+  lt taken limit else close
+  call set_filter_next<owner> scan probe else close
+  ref.local root probe
+  call set_filter_item<owner> root item else bad_item
+  call choose item predicate visited choice else bad_predicate
+  drop item
+  drop root
+  eq choice 1 -> take keep
+keep:
+  drop choice
+  call set_filter_keep<owner> probe scan -> next next
+take:
+  drop choice
+  call set_filter_take<owner> probe scan key else bad_take
+  owner.load tag key 0 else bad_key
+  set bit 1
+  shl bit bit tag
+  or removed removed bit
+  drop key
+  add taken taken 1
+  jump next
+close:
+  call set_filter_close<owner> scan set -> done done
+done:
+  return ok
+failed:
+  return err
+bad_item:
+  fault
+bad_predicate:
+  fault
+bad_take:
+  fault
+bad_key:
+  fault
+end
+
+# Report each observable separately. A refill tests reuse of a freed link and
+# an equal insertion verifies that retained residents are still in their chain.
+proc filter_owner in reserve:word n:word holes:word predicate:word limit:word refill:word report:word result?:word ok = result err =
+  locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner i:word removed:word visited:word remains:word added:word inserts:word bit:word tag:word
+  call set_init<owner> set reserve ?
+  call fill set n holes else discard
+  set removed 0
+  set visited 0
+  call extract set predicate limit removed visited else discard
+  set inserts 0
+  eq refill 0 -> drain add_keys
+add_keys:
+  set i 0
+refill_loop:
+  le i n else drain
+  call make_key i key else discard
+  call set_insert<owner> set key added else discard_key
+  add inserts inserts added
+  drop added
+  add i i 1
+  jump refill_loop
+drain:
+  call set_into_iter<owner> set iter else bad_set
+  set remains 0
+drain_loop:
+  call set_into_next<owner> iter key else close
+  owner.load tag key 0 else bad_key
+  set bit 1
+  shl bit bit tag
+  or remains remains bit
+  drop key
+  jump drain_loop
+close:
+  call set_into_release_empty<owner> iter else bad_iter
+  eq report 0 -> removal other
+other:
+  eq report 1 -> visits rest
+rest:
+  select.eq result report 2 remains inserts
+  return ok
+removal:
+  set result removed
+  return ok
+visits:
+  set result visited
+  return ok
+discard_key:
+  drop key
+discard:
+  call set_drop<owner> set -> failed failed
+failed:
+  return err
+bad_set:
+  fault
+bad_key:
+  fault
+bad_iter:
+  fault
+end

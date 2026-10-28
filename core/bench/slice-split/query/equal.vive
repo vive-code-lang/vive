@@ -1,0 +1,95 @@
+import ../../../std/slice_split_predicate.vive
+
+# Hold the first resident as the separator and consume every returned slice.
+private proc traverse<T:key> in data:slice<T> mode:word h?:word ok = h err =
+  locals n:word len:word needle:ref<T> it:SliceSplit<T,SplitBothEnds>@data part:slice<T>
+  eq mode 2 else refused
+  slice.len n data
+  set h 7
+  eq n 0 -> empty open
+open:
+  slice.get needle data 0 else failed
+  call slice_split<T> data it else failed_key
+next:
+  call slice_split_next_equal<T,SplitBothEnds> data it needle part else done
+  slice.len len part
+  drop part
+  mul h h 33
+  add h h len
+  jump next
+done:
+  drop it
+  drop needle
+  jump count
+empty:
+  mul h h 33
+count:
+  mul h h 33
+  add h h n
+  return ok
+failed_key:
+  drop needle
+failed:
+  drop h
+refused:
+  return err
+end
+
+proc split_word in n:word mode:word h?:word ok = h err =
+  locals vec:buffer<word> i:word id:word item:word data:slice<word>
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  set item id
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<word> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end
+
+proc split_owner in n:word mode:word h?:word ok = h err =
+  locals vec:buffer<owner> i:word id:word item:owner data:slice<owner> tail:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else view
+  mul id i 33
+  add id id 7
+  xor tail id 90
+  owner.from item id tail else discard
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+view:
+  slice.open data vec 0 n else discard
+  call traverse<owner> data mode h else bad_view
+  drop data
+  drop vec
+  return ok
+bad_view:
+  drop data
+discard:
+  drop vec
+refused:
+  return err
+bad_item:
+  drop item
+  jump discard
+end
