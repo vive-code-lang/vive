@@ -69,5 +69,5 @@ if __name__=="__main__":
     controls(out)
     if args.cpu is not None:
         measure(out,args.cpu,list(product(KINDS,SIZES,MODES,LAYOUTS)),lambda k,n,m:model(k,n,m)[0],
-                175,modes=ARMS,seed=809417,name="resize")
+                175,modes=ARMS,seed=809417,name="resize",per_arm_time=True)
         write_ratios(out,"resize")
