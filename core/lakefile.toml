@@ -60,3 +60,8 @@ srcDir = "tools"
 name = "wordNarrowReference"
 srcDir = "bench/optimizer"
 root = "«word-narrow».Reference"
+
+[[lean_exe]]
+name = "optimizerBufferReference"
+srcDir = "bench/optimizer"
+root = "BufferReference"

@@ -45,8 +45,8 @@ def check_call(fn, words, expected):
 
 
 def raw(source, name, inputs, *flags):
-    rows = run(["lake", "env", "lean", "--run", SUITE / "reach-memory/Reference.lean",
-                source, name, *flags, *(",".join(map(str, xs)) for xs in inputs)], timeout=60)
+    rows = run(["lake", "exe", "optimizerBufferReference", source, name, *flags,
+                *(",".join(map(str, xs)) for xs in inputs)], timeout=60)
     return [None if line == "err" else int(line) for line in rows.splitlines()]
 
 

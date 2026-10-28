@@ -67,7 +67,7 @@ def check_exports(backend, cc, work):
         probe = ctypes.CDLL(str(so)).vive_probe
         probe.argtypes = [ctypes.POINTER(word), ctypes.c_size_t, ctypes.POINTER(word)]
         probe.restype = ctypes.c_bool
-        raw = run(["lake", "env", "lean", "--run", HERE / "Reference.lean", source, "probe",
+        raw = run(["lake", "exe", "optimizerBufferReference", source, "probe",
                    *(",".join(map(str, words)) for words in inputs)]).splitlines()
         for words, raw_value in zip(inputs, raw, strict=True):
             data = (word * len(words))(*words)
