@@ -62,8 +62,9 @@ trap rejection under a paired contract. Split completion returns remain next.
 The [typed-unit receiver](tests/operations/retire/README.md) now has proposed
 Surface inputs and independent hand-Core controls. Preflight passes 20 Reference
 and 80 native observations plus two private-boundary rejections, with Core tools
-`15193fa1`. These are uncommitted-fixture preflight results; freeze and repeat
-before implementing the Surface checker/emitter. The real terminal always
+`15193fa1`. Frozen `47fc0239` repeats the same checks; [the retained record](../docs/spec/results/surface-retire-control.json)
+is a hand-Core control, not Surface execution. Jeff has supplied an independent
+scalar73/allocation-denial receiver for a later generated-source replay. The real terminal always
 succeeds; the refusal provider is explicitly controlled. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates

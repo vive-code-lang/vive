@@ -56,3 +56,7 @@ Clang ASan/UBSan), plus separate client/provider private-boundary rejections.
 Every command, input and output is retained. Generated C, binaries and copied
 fixture modules stay outside Git. This qualifies the control before Surface
 implementation; it is not a generated-source success claim.
+
+Frozen `47fc0239` passes the full control with Core tools `15193fa1`. The
+[record](../../../../docs/spec/results/surface-retire-control.json) retains all
+commands and observations without generated C. Earlier draft runs stay separate.

@@ -1,0 +1,2351 @@
+{
+  "status": "passed",
+  "source_revision": "47fc0239e76ce4d7840225375e9b74ecfcc14ad0",
+  "core_tools_built_from": "15193fa174b3bf7e2ebfbc6010c2ea667db9617e",
+  "source_kind": "hand-Core control; Surface candidate not compiled",
+  "commands": [
+    {
+      "label": "clang-version",
+      "argv": [
+        "/usr/sbin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "stderr": ""
+    },
+    {
+      "label": "gcc-version",
+      "argv": [
+        "/usr/sbin/gcc",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "gcc (GCC) 14.2.1 20240910\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/actual-returned/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/actual-returned/provider.vive",
+        "fixture_observe",
+        "0",
+        "1",
+        "127",
+        "9223372036854775808",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[127],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[9223372036854775808],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[18446744073709551615],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/actual-returned/provider.vive",
+        "fixture_observe",
+        "vive_retire_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2862
+    },
+    {
+      "label": "actual-returned-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-returned/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O0-0",
+      "argv": [
+        "$RUNS/actual-returned/clang_O0.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O0-1",
+      "argv": [
+        "$RUNS/actual-returned/clang_O0.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O0-127",
+      "argv": [
+        "$RUNS/actual-returned/clang_O0.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O0-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-returned/clang_O0.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O0-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-returned/clang_O0.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-returned/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-0",
+      "argv": [
+        "$RUNS/actual-returned/clang_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-1",
+      "argv": [
+        "$RUNS/actual-returned/clang_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-127",
+      "argv": [
+        "$RUNS/actual-returned/clang_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-returned/clang_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-clang_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-returned/clang_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-cc",
+      "argv": [
+        "/usr/sbin/gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-returned/gcc_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-0",
+      "argv": [
+        "$RUNS/actual-returned/gcc_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-1",
+      "argv": [
+        "$RUNS/actual-returned/gcc_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-127",
+      "argv": [
+        "$RUNS/actual-returned/gcc_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-returned/gcc_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-gcc_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-returned/gcc_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-returned/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-0",
+      "argv": [
+        "$RUNS/actual-returned/sanitized.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-1",
+      "argv": [
+        "$RUNS/actual-returned/sanitized.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-127",
+      "argv": [
+        "$RUNS/actual-returned/sanitized.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-returned/sanitized.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-returned-sanitized-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-returned/sanitized.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[0,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/actual-trapped/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/actual-trapped/provider.vive",
+        "fixture_observe",
+        "0",
+        "1",
+        "127",
+        "9223372036854775808",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[],\"ok\":false,\"inputs\":[0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[127],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[9223372036854775808],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[18446744073709551615],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/actual-trapped/provider.vive",
+        "fixture_observe",
+        "vive_retire_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2710
+    },
+    {
+      "label": "actual-trapped-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-trapped/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O0-0",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O0.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O0-1",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O0.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O0-127",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O0.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O0-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O0.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O0-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O0.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-trapped/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-0",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-1",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-127",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-clang_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-trapped/clang_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-cc",
+      "argv": [
+        "/usr/sbin/gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-trapped/gcc_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-0",
+      "argv": [
+        "$RUNS/actual-trapped/gcc_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-1",
+      "argv": [
+        "$RUNS/actual-trapped/gcc_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-127",
+      "argv": [
+        "$RUNS/actual-trapped/gcc_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-trapped/gcc_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-gcc_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-trapped/gcc_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/actual-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/actual-trapped/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-0",
+      "argv": [
+        "$RUNS/actual-trapped/sanitized.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-1",
+      "argv": [
+        "$RUNS/actual-trapped/sanitized.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-127",
+      "argv": [
+        "$RUNS/actual-trapped/sanitized.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-9223372036854775808",
+      "argv": [
+        "$RUNS/actual-trapped/sanitized.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "actual-trapped-sanitized-18446744073709551615",
+      "argv": [
+        "$RUNS/actual-trapped/sanitized.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/refusal-control-returned/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/refusal-control-returned/provider.vive",
+        "fixture_observe",
+        "0",
+        "1",
+        "127",
+        "9223372036854775808",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[1,0],\"ok\":true,\"inputs\":[0],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[1],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[127],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[9223372036854775808],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[18446744073709551615],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/refusal-control-returned/provider.vive",
+        "fixture_observe",
+        "vive_retire_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2863
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-returned/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-0",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O0.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-1",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O0.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-127",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O0.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O0.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O0-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O0.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-returned/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-0",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-1",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-127",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-clang_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-returned/clang_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-cc",
+      "argv": [
+        "/usr/sbin/gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-returned/gcc_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-0",
+      "argv": [
+        "$RUNS/refusal-control-returned/gcc_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-1",
+      "argv": [
+        "$RUNS/refusal-control-returned/gcc_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-127",
+      "argv": [
+        "$RUNS/refusal-control-returned/gcc_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-returned/gcc_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-gcc_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-returned/gcc_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-returned/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-returned/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-0",
+      "argv": [
+        "$RUNS/refusal-control-returned/sanitized.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-1",
+      "argv": [
+        "$RUNS/refusal-control-returned/sanitized.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-127",
+      "argv": [
+        "$RUNS/refusal-control-returned/sanitized.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-returned/sanitized.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-returned-sanitized-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-returned/sanitized.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":true,\"words\":[1,0]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/refusal-control-trapped/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/refusal-control-trapped/provider.vive",
+        "fixture_observe",
+        "0",
+        "1",
+        "127",
+        "9223372036854775808",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"words\":[],\"ok\":false,\"inputs\":[0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[1],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[127],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[9223372036854775808],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[18446744073709551615],\"fault\":null}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/refusal-control-trapped/provider.vive",
+        "fixture_observe",
+        "vive_retire_observe"
+      ],
+      "exit_code": 0,
+      "stdout": "Generated C remains outside Git.",
+      "stderr": "",
+      "stdout_bytes": 2711
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-trapped/clang_O0.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-0",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O0.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-1",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O0.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-127",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O0.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O0.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O0-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O0.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-trapped/clang_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-0",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-1",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-127",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-clang_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-trapped/clang_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-cc",
+      "argv": [
+        "/usr/sbin/gcc",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-trapped/gcc_O2.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-0",
+      "argv": [
+        "$RUNS/refusal-control-trapped/gcc_O2.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-1",
+      "argv": [
+        "$RUNS/refusal-control-trapped/gcc_O2.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-127",
+      "argv": [
+        "$RUNS/refusal-control-trapped/gcc_O2.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-trapped/gcc_O2.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-gcc_O2-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-trapped/gcc_O2.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-cc",
+      "argv": [
+        "/usr/sbin/clang",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/refusal-control-trapped/program.c",
+        "$VIVE_ROOT/surface/tests/operations/retire/observer.c",
+        "-o",
+        "$RUNS/refusal-control-trapped/sanitized.bin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-0",
+      "argv": [
+        "$RUNS/refusal-control-trapped/sanitized.bin",
+        "0"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-1",
+      "argv": [
+        "$RUNS/refusal-control-trapped/sanitized.bin",
+        "1"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-127",
+      "argv": [
+        "$RUNS/refusal-control-trapped/sanitized.bin",
+        "127"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-9223372036854775808",
+      "argv": [
+        "$RUNS/refusal-control-trapped/sanitized.bin",
+        "9223372036854775808"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refusal-control-trapped-sanitized-18446744073709551615",
+      "argv": [
+        "$RUNS/refusal-control-trapped/sanitized.bin",
+        "18446744073709551615"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"ok\":false,\"words\":[777,888]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "private-issuer",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/private-issuer/provider.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/private-issuer/client.vive:4: procedure 'fixture_ready' is private to its module\n"
+    },
+    {
+      "label": "private-client",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/private-client/provider.vive"
+      ],
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "$RUNS/private-client/provider.vive:175: procedure 'surface_retire' is private to its module\n"
+    }
+  ],
+  "observations": {
+    "actual-returned-reference": [
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          127
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          9223372036854775808
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615
+        ],
+        "fault": null
+      }
+    ],
+    "actual-returned-clang_O0": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "actual-returned-clang_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "actual-returned-gcc_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "actual-returned-sanitized": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            0,
+            0
+          ]
+        }
+      }
+    ],
+    "actual-trapped-reference": [
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          127
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          9223372036854775808
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          18446744073709551615
+        ],
+        "fault": null
+      }
+    ],
+    "actual-trapped-clang_O0": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "actual-trapped-clang_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "actual-trapped-gcc_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "actual-trapped-sanitized": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "refusal-control-returned-reference": [
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          127
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          9223372036854775808
+        ],
+        "fault": null
+      },
+      {
+        "words": [
+          1,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          18446744073709551615
+        ],
+        "fault": null
+      }
+    ],
+    "refusal-control-returned-clang_O0": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "refusal-control-returned-clang_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "refusal-control-returned-gcc_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "refusal-control-returned-sanitized": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": true,
+          "words": [
+            1,
+            0
+          ]
+        }
+      }
+    ],
+    "refusal-control-trapped-reference": [
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          0
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          1
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          127
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          9223372036854775808
+        ],
+        "fault": null
+      },
+      {
+        "words": [],
+        "ok": false,
+        "inputs": [
+          18446744073709551615
+        ],
+        "fault": null
+      }
+    ],
+    "refusal-control-trapped-clang_O0": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "refusal-control-trapped-clang_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "refusal-control-trapped-gcc_O2": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ],
+    "refusal-control-trapped-sanitized": [
+      {
+        "generation": 0,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 1,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 127,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 9223372036854775808,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      },
+      {
+        "generation": 18446744073709551615,
+        "observed": {
+          "ok": false,
+          "words": [
+            777,
+            888
+          ]
+        }
+      }
+    ]
+  },
+  "working_changes": [],
+  "reference_observations": 20,
+  "native_observations": 80,
+  "private_boundary_rejections": 2,
+  "limits": "Hand-Core source control only. Refusal is a controlled provider; no Surface lowering or real async adapter."
+}

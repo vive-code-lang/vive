@@ -292,8 +292,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "typed-unit-fixture-freeze",
-    "summary": "Internal call plan and atlas fix published15193fa1. The Core-reviewed Ready-consuming sink now has two-origin direct controls passing20 Reference/80 native observations and two private-boundary refusals. Candidate Surface files remain unimplemented; freeze and repeat before code changes.",
+    "status": "typed-unit-source-checker-next",
+    "summary": "The Ready-consuming private receiver is frozen47fc0239 and qualified with tools15193fa1:20 Reference/80 native and two privacy refusals. Jeff supplied a separate scalar73/allocator-denial receiver. Keep its assertions unchanged; next implement private one-view/one-duty source checking and typed-unit emission under paired review.",
     "paths": [
       "surface/tests/operations/source",
       "surface/compiler",
@@ -1522,8 +1522,9 @@
       "reference_observations": 20,
       "native_observations": 80,
       "privacy_rejections": 2,
-      "qualification": "preflight with uncommitted fixture sources, tools15193fa1; freeze and repeat before implementation",
-      "next": "Preserve private provider/client origins; implement one exact retained view plus consumed duty without a synthetic finalizer"
+      "qualification": "Frozen47fc0239 passes20 Reference/80 native and two privacy refusals with tools15193fa1",
+      "next": "Preserve private provider/client origins; implement one exact retained view plus consumed duty without a synthetic finalizer",
+      "report": "docs/spec/results/surface-retire-control.json"
     }
   }
 }
