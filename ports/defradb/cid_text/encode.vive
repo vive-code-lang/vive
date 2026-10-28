@@ -1,0 +1,6 @@
+import text.vive
+
+proc encode in frame:bytes text:mutbytes written?:word ok = written err =
+  call cid_text frame text written ?
+  return ok
+end

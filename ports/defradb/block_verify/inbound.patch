@@ -1,0 +1,166 @@
+diff --git a/crates/blockstore/src/lib.rs b/crates/blockstore/src/lib.rs
+index 0227c55..17a0fe2 100644
+--- a/crates/blockstore/src/lib.rs
++++ b/crates/blockstore/src/lib.rs
+@@ -59,19 +59,6 @@ use storage::stores::BlockWrite;
+ use storage::stores::Blockstore as InternalBlockstore;
+ use tracing::instrument;
+ 
+-unsafe extern "C" {
+-    fn vive_block_verify(
+-        code: u64,
+-        data: *const u8,
+-        data_len: usize,
+-        claimed: *const u8,
+-        claimed_len: usize,
+-        work: *mut u8,
+-        work_len: usize,
+-        verdict: *mut u64,
+-    ) -> bool;
+-}
+-
+ /// DefraDB blockstore implementation
+ ///
+ /// Wraps the internal storage::stores::Blockstore with a clean public API.
+@@ -198,22 +185,10 @@ impl<S: Store + 'static> DefraBlockstore<S> {
+     /// principle of being permissive on read. If DefraDB ever uses non-SHA256 hashes,
+     /// this function should be extended to support them.
+     fn verify_hash(&self, cid: &Cid, data: &[u8]) -> Result<()> {
+-        let mh = cid.hash();
+-        let code = mh.code();
+-        let claimed = mh.digest();
+-        let mut work = [0_u8; 136];
+-        let mut verdict = 0;
+-        // The checked entry borrows both read-only slices and the separate workspace for this call.
+-        let complete = unsafe {
+-            vive_block_verify(
+-                code, data.as_ptr(), data.len(), claimed.as_ptr(), claimed.len(),
+-                work.as_mut_ptr(), work.len(), &mut verdict,
+-            )
+-        };
+-        match (complete, verdict) {
+-            (true, 1) => Ok(()),
+-            (true, 0) => Err(Error::HashMismatch { cid: cid.to_string() }),
+-            (true, 2) => {
++        match verify::checked_digest(cid, data)? {
++            verify::DigestCheck::Match => Ok(()),
++            verify::DigestCheck::Mismatch => Err(Error::HashMismatch { cid: cid.to_string() }),
++            verify::DigestCheck::Unsupported(code) => {
+                 tracing::warn!(
+                     hash_code = code,
+                     cid = %cid,
+@@ -221,7 +196,6 @@ impl<S: Store + 'static> DefraBlockstore<S> {
+                 );
+                 Ok(())
+             }
+-            _ => Err(Error::Internal("checked block hash verification failed".into())),
+         }
+     }
+ }
+diff --git a/crates/blockstore/src/verify.rs b/crates/blockstore/src/verify.rs
+index a0309aa..2adca6d 100644
+--- a/crates/blockstore/src/verify.rs
++++ b/crates/blockstore/src/verify.rs
+@@ -4,11 +4,48 @@
+ //! hash algorithm is rejected to prevent bypass via unsupported algorithm codes.
+ 
+ use cid::Cid;
+-use multihash_codetable::Code;
+-use sha2::{Digest, Sha256};
+ 
+ use crate::error::{Error, Result};
+ 
++unsafe extern "C" {
++    fn vive_block_verify(
++        code: u64,
++        data: *const u8,
++        data_len: usize,
++        claimed: *const u8,
++        claimed_len: usize,
++        work: *mut u8,
++        work_len: usize,
++        verdict: *mut u64,
++    ) -> bool;
++}
++
++pub(super) enum DigestCheck {
++    Match,
++    Mismatch,
++    Unsupported(u64),
++}
++
++pub(super) fn checked_digest(cid: &Cid, data: &[u8]) -> Result<DigestCheck> {
++    let hash = cid.hash();
++    let claimed = hash.digest();
++    let mut work = [0_u8; 136];
++    let mut verdict = 0;
++    // The two input slices and the separate workspace remain live for the checked call.
++    let complete = unsafe {
++        vive_block_verify(
++            hash.code(), data.as_ptr(), data.len(), claimed.as_ptr(), claimed.len(),
++            work.as_mut_ptr(), work.len(), &mut verdict,
++        )
++    };
++    match (complete, verdict) {
++        (true, 1) => Ok(DigestCheck::Match),
++        (true, 0) => Ok(DigestCheck::Mismatch),
++        (true, 2) => Ok(DigestCheck::Unsupported(hash.code())),
++        _ => Err(Error::Internal("checked block hash verification failed".into())),
++    }
++}
++
+ /// Verify that `data` hashes to the digest encoded in `cid`.
+ ///
+ /// Rejects CIDs that use any hash algorithm other than SHA2-256 to prevent
+@@ -16,27 +53,14 @@ use crate::error::{Error, Result};
+ /// - The CID uses an algorithm other than SHA2-256, or
+ /// - The SHA2-256 digest of `data` does not match the digest in `cid`.
+ pub fn verify_block_cid(cid: &Cid, data: &[u8]) -> Result<()> {
+-    let mh = cid.hash();
+-    let code = mh.code();
+-
+-    if code != u64::from(Code::Sha2_256) {
+-        return Err(Error::UnsupportedHashAlgorithm {
++    match checked_digest(cid, data)? {
++        DigestCheck::Match => Ok(()),
++        DigestCheck::Mismatch => Err(Error::CidVerificationFailed { cid: cid.to_string() }),
++        DigestCheck::Unsupported(code) => Err(Error::UnsupportedHashAlgorithm {
+             code,
+             cid: cid.to_string(),
+-        });
++        }),
+     }
+-
+-    let mut hasher = Sha256::new();
+-    hasher.update(data);
+-    let computed = hasher.finalize();
+-
+-    if mh.digest() != computed.as_slice() {
+-        return Err(Error::CidVerificationFailed {
+-            cid: cid.to_string(),
+-        });
+-    }
+-
+-    Ok(())
+ }
+ 
+ #[cfg(test)]
+@@ -66,6 +90,18 @@ mod tests {
+         assert!(matches!(err, Error::CidVerificationFailed { .. }));
+     }
+ 
++    #[test]
++    fn truncated_sha256_is_not_an_inbound_block() {
++        let data = b"hello world";
++        let full = Code::Sha2_256.digest(data);
++        let prefix = Multihash::<64>::wrap(full.code(), &full.digest()[..31]).unwrap();
++        let cid = Cid::new_v1(0x71, prefix);
++        assert!(matches!(
++            verify_block_cid(&cid, data),
++            Err(Error::CidVerificationFailed { cid: rejected }) if rejected == cid.to_string()
++        ));
++    }
++
+     #[test]
+     fn unsupported_algorithm_fails() {
+         // Construct a CID with Blake2b-256 (multihash code 0xb220)

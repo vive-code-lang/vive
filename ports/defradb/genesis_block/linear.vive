@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import composite.vive
+import value.vive
+import ../cid_parse/decode.vive
+
+# A predecessor is one typed CID. Re-encode it before writing its DAG-CBOR tag.
+private proc canonical_head in input:bytes frame:mutbytes size?:word ok = size err =
+  locals status:word version:word codec:word hash:word offset:word length:word consumed:word limit:word
+  call decode input status version codec hash offset length consumed ?
+  eq status 0 ?
+  bytes.len limit input
+  eq consumed limit ?
+  call encode version codec hash input[offset,length] frame size ?
+  return ok
+end
+
+proc previous_head_at in output:mutbytes cursor:word input:bytes scratch:mutbytes written?:word ok = written err =
+  locals width:word
+  call canonical_head input scratch width ?
+  call cbor_single_head_at output cursor scratch[0,width] written ?
+  return ok
+end
+
+# Finish a linear update by hashing the field and linking it in the next composite.
+proc update_composite in version:bytes name:bytes field:bytes old_parent:bytes document_priority:word parent:mutbytes work:mutbytes written?:word ok = written err =
+  locals next:word delta_end:word links:word size:word
+  lt document_priority 0xffffffffffffffff ?
+  add next document_priority 1
+  call document_block_cid field work[0,136] work[136,36] ?
+  call composite_delta_block 3 version next 1 parent delta_end ?
+  call previous_head_at parent delta_end old_parent work[0,136] links ?
+  call composite_one_link parent links name work[136,36] size ?
+  call document_block_cid parent[0,size] work[0,136] work[172,36] ?
+  set written size
+  return ok
+end

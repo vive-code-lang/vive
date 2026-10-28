@@ -1,0 +1,49 @@
+--- a/crates/defra-core/src/block_encode.rs
++++ b/crates/defra-core/src/block_encode.rs
+@@ -93,28 +93,29 @@
+     Some(write_block(&mut out, block, payload).map(|()| out))
+ }
+ 
++unsafe extern "C" {
++    fn vive_dag_cbor_head(
++        major: u64,
++        value: u64,
++        output: *mut u8,
++        capacity: usize,
++        written: *mut u64,
++    ) -> bool;
++}
++
+ /// A data item's head: its major type and its argument, shortest form.
+ fn head<S>(sink: &mut S, major: u8, value: u64)
+ where
+     S: Sink,
+ {
+-    let major = major << 5;
+-    if let Ok(value) = u8::try_from(value) {
+-        if value < 24 {
+-            sink.put(&[major | value]);
+-        } else {
+-            sink.put(&[major | 24, value]);
+-        }
+-    } else if let Ok(value) = u16::try_from(value) {
+-        let [a, b] = value.to_be_bytes();
+-        sink.put(&[major | 25, a, b]);
+-    } else if let Ok(value) = u32::try_from(value) {
+-        let [a, b, c, d] = value.to_be_bytes();
+-        sink.put(&[major | 26, a, b, c, d]);
+-    } else {
+-        sink.put(&[major | 27]);
+-        sink.put(&value.to_be_bytes());
+-    }
++    let mut bytes = [0; 9];
++    let mut written = 0;
++    // All caller major types are in 0..=6 and every head fits these nine bytes.
++    let ok = unsafe {
++        vive_dag_cbor_head(u64::from(major), value, bytes.as_mut_ptr(), bytes.len(), &mut written)
++    };
++    assert!(ok, "a block head must fit its fixed buffer");
++    sink.put(&bytes[..written as usize]);
+ }
+ 
+ fn text<S>(sink: &mut S, value: &str)

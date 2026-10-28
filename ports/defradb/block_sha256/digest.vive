@@ -1,0 +1,8 @@
+import ../sha256/sha256.vive
+
+proc block_sha256 in data:bytes context:mutbytes digest:mutbytes ok = err =
+  call sha256_start context ?
+  call sha256_update context data ?
+  call sha256_final context digest ?
+  return ok
+end
