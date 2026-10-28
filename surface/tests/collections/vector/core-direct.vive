@@ -1,0 +1,57 @@
+import storage
+import ../../../../core/std/owned_vector.vive
+
+# Handwritten direct library control; no Surface adapter or generated body.
+proc surface_export in count:word seed:word capacity:word guard:word tag?:word sum?:word first?:word length?:word ok = tag sum first length err =
+  locals vec:Vector<word> pushed:word refused:word total:word head:word drained:word item:word
+  le count 17 ?
+  le seed 63 ?
+  le capacity 17 ?
+  le guard 1 ?
+  call vector_init<word> vec capacity else unopened
+  set pushed 0
+  set refused 0
+  set total 0
+  set head 0
+  set drained 0
+fill:
+  lt pushed count -> value filled
+value:
+  add item seed pushed
+  le item 63 else trap
+  call vector_push<word> vec item -> advance refused_push
+advance:
+  add pushed pushed 1
+  jump fill
+refused_push:
+  drop item
+  set refused 1
+filled:
+  eq guard 0 -> drain late_check
+late_check:
+  le seed 3 else trap
+drain:
+  call vector_pop<word> vec item -> fold done
+fold:
+  select.eq head drained 0 item head
+  add total total item
+  add drained drained 1
+  drop item
+  jump drain
+done:
+  drop vec
+  select.eq tag refused 0 0 2
+  set sum total
+  set first head
+  set length drained
+  return ok
+unopened:
+  set tag 1
+  set sum 0
+  set first 0
+  set length 0
+  return ok
+trap:
+  drop vec
+  return err
+end

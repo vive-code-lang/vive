@@ -27,9 +27,13 @@ including peer vector transfer `210fbd9e`. The next corpus is
 `tests/collections/vector/`: `61e26a79` freezes 32 literal value/allocation cases.
 Its ordinary checked Core adapter wraps `Vector<word>` in one opaque Numbers
 resource; the Surface client uses existing retained-owner loops and outcomes.
-No compiler syntax or generic/public-owner rule changed. Both emitted strategies
-admit, and three development Reference/native checks pass; full qualification
-is pending from committed source. Core tools rebuilt coherently at `61e26a79`.
+No compiler syntax or generic/public-owner rule changed. Qualification at
+`d2c81938` with coherent `61e26a79` tools passes Clang/GCC: each 64 Reference
+and 192 native observations, three custody refusals and four admitted
+wrong-value/lost-prefix controls. All four sanitizer batch logs are empty;
+all literal allocation requests and frees agree. Evidence is retained at
+`4daf6618`. Next qualify the handwritten direct-library and same-adapter Core
+clients before choosing a source denominator; no token gain is claimed yet.
 
 Correct the initial protocol's module selection to typed `std/owned_vector.vive`:
 `std/vector.vive` is a separate System-frame facade and does not parse in this

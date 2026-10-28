@@ -296,7 +296,7 @@
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
-    "step": "Qualify bounded vector adapter against frozen value/allocation cases",
+    "step": "Qualify handwritten Core vector controls before complete-cost accounting",
     "published_checkpoint": "1ab8d04f7afff301355a42672d0c2ad2494c8a00",
     "contract_freeze": "7ab539a4",
     "diagnostic_correction": "34ccf770",
@@ -316,11 +316,11 @@
       "258 unit groups and unchanged D36/C35 paired checks; 240 atlas pages and 41,245 local links"
     ],
     "remaining": [
-      "Commit the bounded adapter/client/observers and run Clang/GCC full matrix",
-      "Keep all 32 literal cases and initial development failures intact",
-      "Retain independent values, moved-allocation observations and corrupted-adapter controls",
-      "Qualify strong handwritten Core clients before complete adapter/library token accounting",
-      "Continue source and whole-agent improvements beyond 2.15x"
+      "Run handwritten direct-library and same-adapter Core controls against all 32 frozen cases",
+      "Retain original qualifier pins and independent admitted controls",
+      "Count authored sources and complete library dependencies separately; use the strongest qualified Core denominator",
+      "Reconcile incoming D37/C36 and optional declaration tool without overlapping shared spec ownership",
+      "Publish focused evidence/checkpoints and continue beyond 2.15x"
     ],
     "paired_files": "D36/C35 published and released to Core Organization",
     "continue_after_checkpoint": true,
@@ -333,8 +333,11 @@
     "effects_evidence": "docs/spec/results/surface-public-outcome-effects.json",
     "reconciliation_reproduction": "docs/spec/results/surface-public-outcomes-reproduced.json",
     "collection_freeze": "61e26a79",
-    "collection_qualification": "not-run",
-    "collection_core_tools": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c"
+    "collection_qualification": "passed-clang-and-gcc",
+    "collection_core_tools": "61e26a79b6431c991cddf52cd4b94e9f5c8edc7c",
+    "collection_execution_source": "d2c819386555d2566f5896ca233f60f015d899db",
+    "collection_evidence": "docs/spec/results/surface-vector.json",
+    "collection_core_controls": "not-run"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
