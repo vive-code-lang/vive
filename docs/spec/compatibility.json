@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.47",
+  "edition": "0.1-draft.48",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 46,
+  "contract_revision": 47,
   "core_reviewed_commit": "38c543ed8c44c605cdf425e3caca3e79a222aced",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage",
+      "core_status": "wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -21,6 +21,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-001",
       "core": "core/spec/SPEC.md#vc-001",
+      "finite_float_evidence": "docs/spec/results/core-float-families.json",
       "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
@@ -168,7 +169,7 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "bounded-value-and-opaque-resource-modules",
-      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView.",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions.",
       "connector_status": "closed-values-and-opaque-resource-modules",
       "profiles": [
         "system",
@@ -177,6 +178,7 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-012",
       "core": "core/spec/SPEC.md#vc-012",
+      "finite_float_evidence": "docs/spec/results/core-float-families.json",
       "evidence": "docs/spec/results/surface-resource-modules.json",
       "named_export_evidence": "docs/spec/results/surface-named-exports.json",
       "opaque_resource_module_evidence": "docs/spec/results/surface-opaque-resource-modules.json"
@@ -814,6 +816,23 @@
       "check": "check",
       "diagnostic": "read-only byte view",
       "contracts": ["VC-005", "VC-014", "VC-016"]
+    },
+    {
+      "id": "storage-float-family",
+      "path": "core/spec/examples/storage-float-family.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": ["VC-001", "VC-004", "VC-012"]
+    },
+    {
+      "id": "storage-float-family-invalid",
+      "path": "core/spec/examples/storage-float-family-invalid.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "a fallible operation requires a failure edge",
+      "contracts": ["VC-001", "VC-012"]
     },
     {
       "id": "storage-layout-family",

@@ -1,0 +1,19 @@
+import storage
+
+resource Permit serial:word
+
+private proc take_neg<T:float> in permit:Permit items:buffer<T> value?:T ok = value err =
+  buffer.take items value else empty
+  fp.neg value value
+  return ok
+empty:
+  return err
+end
+
+proc take64 in permit:Permit items:buffer<f64> value?:f64 ok = value err =
+  call take_neg<f64> permit items value -> done empty
+done:
+  return ok
+empty:
+  return err
+end
