@@ -293,7 +293,7 @@ The [separate query refresh replay](../docs/spec/results/surface-query-refresh.j
 retains four declaration views, two later holdouts, four refusals and four
 mutation controls after the dependency refresh. The source facts stay unchanged;
 current unanchored nominal fixtures additionally require explicit `anchor: null`
-metadata. This is checked declaration evidence, not native execution.
+metadata. A single-anchor declaration also reports `anchorView`, the type of the slot that must stay live. For a direct `slice<T>` root this is `slice<T>` itself. Two slots covering the same storage remain distinct. The ordinary Surface call, owner and transition profiles do not admit these positions. The query reports Core declaration facts.
 
 ### Two nested owner obligations
 
