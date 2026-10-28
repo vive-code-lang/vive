@@ -1,0 +1,104 @@
+import @STD@
+
+private proc keep_value in tag:word mode:word yes?:word ok = yes err =
+  locals bit:word
+  eq mode 1 -> all test_none
+all:
+  set yes 1
+  return ok
+test_none:
+  eq mode 2 -> none test_half
+none:
+  set yes 0
+  return ok
+test_half:
+  eq mode 3 -> half sparse
+half:
+  and bit tag 1
+  select.eq yes bit 0 1 0
+  return ok
+sparse:
+  and bit tag 63
+  select.eq yes bit 0 0 1
+  eq mode 4 -> done invert
+invert:
+  xor yes yes 1
+done:
+  return ok
+end
+
+private proc apply_retain in heap:BinaryHeap<@T@> mode:word ok = err =
+  locals scan:HeapRetain<@T@> r:ref<HeapRetain<@T@>> item:ref<@T@> tag:word yes:word
+  call heap_retain<@T@> heap scan ?
+next:
+  ref.local r scan
+  call heap_retain_item<@T@> r item else exhausted
+  @READ@
+  drop item
+  drop r
+  call keep_value tag mode yes else failed_scan
+  eq yes 0 -> discard keep
+keep:
+  drop yes
+  call heap_retain_keep<@T@> scan -> next failed_scan
+discard:
+  drop yes
+  call heap_retain_discard<@T@> scan -> next failed_scan
+exhausted:
+  drop r
+recover:
+  call heap_retain_close<@T@> scan heap -> ok recover
+ok:
+  return ok
+@READ_ERROR@
+failed_scan:
+  call heap_retain_close<@T@> scan heap -> refused failed_scan
+refused:
+  return err
+end
+
+proc @KIND@ in n:word mode:word h?:word ok = h err =
+  locals cells:buffer<@T@> heap:BinaryHeap<@T@> i:word tag:word tail:word box:@T@ r:ref<BinaryHeap<@T@>> item:ref<@T@> count:word
+  buffer.init cells n else refused
+  set i 0
+fill:
+  lt i n else build
+  mul tag i 2654435761
+  add tag tag 97
+  @MAKE@
+  buffer.put cells box else unplaced
+  add i i 1
+  jump fill
+build:
+  call heap_from_vector<@T@> cells heap else failed_cells
+  eq mode 0 -> observe mutate
+mutate:
+  call apply_retain heap mode else failed_heap
+observe:
+  ref.local r heap
+  call heap_len_ref<@T@> r count else failed_ref
+  call heap_peek<@T@> r item else empty
+  @PEAK@
+  drop item
+  jump digest
+empty:
+  set tag 0
+digest:
+  drop r
+  drop heap
+  mul h count 33
+  add h h tag
+  return ok
+@PEAK_ERROR@
+failed_ref:
+  drop r
+failed_heap:
+  drop heap
+  return err
+unplaced:
+  drop box
+failed_cells:
+  drop cells
+refused:
+  return err
+end
