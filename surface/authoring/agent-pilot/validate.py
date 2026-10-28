@@ -22,6 +22,7 @@ def validate(record):
         assert set(cohort['seeds'])=={name+'-'+language for name,language in order}
         for name,language in order:
             seed = cohort['seeds'][name+'-'+language]
+            assert seed['source']==(HERE/'repairs'/language/(name+'.vive')).read_text()
             expected_stage = ('surface-check-and-lower' if language=='surface' else 'core-load-check-export') if name=='clamp' else 'reference'
             assert not seed['grade']['accepted'] and seed['grade']['stage']==expected_stage
             if name!='clamp':
@@ -66,5 +67,18 @@ def validate(record):
 
 
 if __name__=='__main__':
-    for path in sys.argv[1:]:
-        validate(json.loads(Path(path).read_text())); print(path+': validated')
+    count = '--counts' in sys.argv
+    for path in (p for p in sys.argv[1:] if p!='--counts'):
+        data = validate(json.loads(Path(path).read_text()))
+        if count:
+            import tiktoken
+            assert tiktoken.__version__=='0.12.0'
+            for name in data['cohort']['tokenizers']:
+                encoder = tiktoken.get_encoding(name)
+                for task in data['cohort']['tasks']:
+                    if task['accepted']:
+                        assert len(encoder.encode(task['attempts'][-1]['source'],disallowed_special=()))==task['final_source_tokens'][name]
+                    for attempt in task['attempts']:
+                        measured = sum(len(encoder.encode(attempt[field],disallowed_special=())) for field in ('system','prompt','response'))
+                        assert measured==attempt['visible_tokens'][name]
+        print(path+': validated')

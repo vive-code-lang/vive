@@ -81,6 +81,11 @@ class AgentPilotAccounting(unittest.TestCase):
                 changed = copy.deepcopy(data); mutate(changed)
                 with self.subTest(mutation=mutate.__name__),self.assertRaises(AssertionError):
                     validator.validate(dict(records=changed,pool={}))
+            repair_path = path.with_name('surface-agent-repairs.json')
+            repaired = validator.validate(json.loads(repair_path.read_text()))
+            repaired['cohort']['tasks'][0]['attempts'][0]['prompt'] = 'seed and actual feedback omitted'
+            with self.assertRaises(AssertionError):
+                validator.validate(dict(records=repaired,pool={}))
         finally:
             sys.path[:] = original_path
             for name,value in saved.items():
