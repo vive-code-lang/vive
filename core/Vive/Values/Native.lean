@@ -647,8 +647,8 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : 
     s!"const uint8_t *restrict lane = {src}.data + ({byte});", s!"uint8_t *restrict out = {dst}.data;",
     s!"for (size_t i = 0; i < last; ++i) out[i] = lane[i * {w}];",
     s!"{read} = last * {w};", s!"{written} = last;"]
-  Statement.text ("if (" ++ String.intercalate " && " guards ++ ") {\n" ++
-    String.intercalate "\n" steps ++ "\n} ") ++ scalar
+  Statement.text ("\n#ifndef __OPTIMIZE_SIZE__\nif (" ++ String.intercalate " && " guards ++ ") {\n" ++
+    String.intercalate "\n" steps ++ "\n}\n#endif\n") ++ scalar
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
