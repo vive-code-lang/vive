@@ -17,10 +17,23 @@ def validate(record):
              (('surface','core') if i%2==0 else ('core','surface'))]
     assert [(t['id'],t['language']) for t in cohort['tasks']]==order
     totals = {lang:dict(tokens=0,accepted=0,requests=0,first=0) for lang in ('surface','core')}
+    if cohort.get('mode')=='repairs':
+        assert cohort['seed_qualification_complete'] and cohort['repair_freeze']=='5eb6436a'
+        assert set(cohort['seeds'])=={name+'-'+language for name,language in order}
+        for name,language in order:
+            seed = cohort['seeds'][name+'-'+language]
+            expected_stage = ('surface-check-and-lower' if language=='surface' else 'core-load-check-export') if name=='clamp' else 'reference'
+            assert not seed['grade']['accepted'] and seed['grade']['stage']==expected_stage
+            if name!='clamp':
+                assert seed['grade']['feedback'].startswith('reference: input ')
+                assert all(c['exit_code']==0 and not c['timed_out'] for c in seed['grade']['commands'])
     for task in cohort['tasks']:
         assert 1 <= len(task['attempts']) <= 3 and task['finished']
         count = totals[task['language']]
         for attempt in task['attempts']:
+            if cohort.get('mode')=='repairs':
+                seed = cohort['seeds'][task['id']+'-'+task['language']]
+                assert seed['source'] in attempt['prompt'] and seed['model_feedback'] in attempt['prompt']
             count['requests'] += 1
             usage = attempt['provider']['usage']
             total = sum(usage[k] for k in ('input_tokens','cache_creation_input_tokens','cache_read_input_tokens','output_tokens'))
