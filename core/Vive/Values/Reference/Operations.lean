@@ -158,6 +158,7 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
   | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
   | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
   | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
+  | .sqrt p i => do return some (.fp p (IEEE.sqrt p (← readFloat slots p i)))
   | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
   | .fma p i j k => do
     return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
