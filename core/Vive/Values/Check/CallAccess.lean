@@ -20,6 +20,9 @@ def Ty.requiresUniqueActual : Ty → Bool
   | .bytes | .word | .fp _ => false
   | _ => true
 
+-- Generate the equations here so importing proofs can reuse this module's matcher.
+attribute [local simp] Ty.requiresUniqueActual
+
 /-- A prefix ends exactly at its count, even when the caller supplies that count. -/
 def windowBefore (start count next : Arg) : Bool :=
   decide (start = .lit 0 ∧ count = next) || match start, count, next with
