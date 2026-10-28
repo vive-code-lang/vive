@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
+proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
+  locals exponent:word
+  and exponent bits 2139095040
+  select.eq yes exponent 2139095040 0 1
+  return ok
+end
+
+# The all-ones binary64 exponent covers both infinities and all NaN payloads.
+proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
+  locals exponent:word
+  and exponent bits 9218868437227405312
+  select.eq yes exponent 9218868437227405312 0 1
+  return ok
+end
