@@ -2,12 +2,18 @@
 
 A frontend can ask Core what a library procedure accepts and what it returns on either ordinary exit. The query runs the same source loader, checker and procedure-name resolver used by the compiler. A source error anywhere in the linked program prevents it from emitting an interface.
 
-From `core/`, run
+From `core/`, use the named executable for repeated queries.
+
+```sh
+lake -q exe declarations examples/resource/cursor.vive
+lake -q exe declarations --within ../surface/tests/resources/pair.vive
+```
+
+For a single query from an empty build cache, the interpreted driver needs only the declaration module.
 
 ```sh
 lake build Vive.Values.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
-lake env lean --run tools/declarations.lean -- --within ../surface/tests/resources/pair.vive
 ```
 
 The command writes the library's public interface as one JSON object to stdout. Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
