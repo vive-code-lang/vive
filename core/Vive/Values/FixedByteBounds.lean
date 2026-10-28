@@ -1,5 +1,5 @@
 import Vive.Values.FixedBytePlan
-import Vive.Values.CopyBytes
+import Vive.Values.CopyBytes.Writes
 import Vive.Values.RangeHistory
 
 namespace Vive.Values.FixedBytes

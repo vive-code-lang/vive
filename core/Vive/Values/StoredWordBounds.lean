@@ -1,6 +1,6 @@
 import Vive.Values.StoredWordPlan
 import Vive.Values.RangeHistory
-import Vive.Values.CopyBytes
+import Vive.Values.CopyBytes.Writes
 
 namespace Vive.Values.StoredWord
 open Reference
