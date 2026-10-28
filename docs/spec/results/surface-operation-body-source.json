@@ -1,0 +1,2735 @@
+{
+  "status": "passed",
+  "source_revision": "54450d13d7720f4dac14ac4e5d1662682b59bd59",
+  "working_changes": [],
+  "commands": [
+    {
+      "label": "identity-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/identity-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/identity-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/identity-refusal/unit.vive",
+        "--map",
+        "$RUNS/identity-refusal/map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/identity-refusal/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "structured",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"984a6a07e669377b7c0539c2d3ddc3074fd03754\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "source",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"984a6a07e669377b7c0539c2d3ddc3074fd03754\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module completion;\\nfinish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "identity-refusal-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "auto",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"984a6a07e669377b7c0539c2d3ddc3074fd03754\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/explicit-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/explicit-refusal/unit.vive",
+        "--map",
+        "$RUNS/explicit-refusal/map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-refusal/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "structured",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"0f4c7a2d737298a3cc9e5b61ecda69dc8af3a7b7\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n} else {\\n  return (both);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "source",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"0f4c7a2d737298a3cc9e5b61ecda69dc8af3a7b7\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module completion;\\nfinish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n} else {\\n  return (both);\\n}\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n} else {\\n  return (both);\\n}\"}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-refusal-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "auto",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"0f4c7a2d737298a3cc9e5b61ecda69dc8af3a7b7\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 777;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n} else {\\n  return (both);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/hex-local/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/hex-local/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/hex-local/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/hex-local/unit.vive",
+        "--map",
+        "$RUNS/hex-local/map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/hex-local/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/hex-local/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "structured",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"aed9f54bf70e7d61986780056592d1ce51418faa\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 0x309;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/hex-local/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "source",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"aed9f54bf70e7d61986780056592d1ce51418faa\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module completion;\\nfinish = core.target_first(value:0) {\\n  observed := 0x309;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 0x309;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "hex-local-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/hex-local/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "auto",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"aed9f54bf70e7d61986780056592d1ce51418faa\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"observed\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"observed\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) {\\n  observed := 0x309;\\n  exchange(data, 0, observed) else {}\\n  drop(data);\\n  return (observed, late);\\n}\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/unchanged-backing/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/unchanged-backing/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/unchanged-backing/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/unchanged-backing/unit.vive",
+        "--map",
+        "$RUNS/unchanged-backing/map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/unchanged-backing/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/unchanged-backing/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "structured",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"c56828f8bbaf4ae671b9b6ebbe59b8b8f54c82ee\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) { return (data, late); }\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/unchanged-backing/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "source",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"c56828f8bbaf4ae671b9b6ebbe59b8b8f54c82ee\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module completion;\\nfinish = core.target_first(value:0) { return (data, late); }\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) { return (data, late); }\"}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "unchanged-backing-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/unchanged-backing/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "auto",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"c56828f8bbaf4ae671b9b6ebbe59b8b8f54c82ee\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\"]},\"identity_forwarded_exits\":[\"err\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) { return (data, late); }\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\", \"private_unit_profile\": \"private-operation-continuation\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {}, \"fingerprint\": \"99888c07b940c72b6cdca800dda7134656572ba5a2f955ec1ddc45dcc31a75d9\", \"functions\": {}, \"module\": \"completion\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/extra-refusal-word/unit.vive",
+        "--map",
+        "$RUNS/extra-refusal-word/map.json",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-core",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/extra-refusal-word/unit.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 17 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "structured",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d24efb074b2a9fb0f49d88e3deb3c53365d31a87\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"hint\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":false,\"err\":true},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\",\"hint\"]},\"identity_forwarded_exits\":[\"ok\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) else { hint := 9; return (both, hint); }\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "source",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d24efb074b2a9fb0f49d88e3deb3c53365d31a87\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module completion;\\nfinish = core.target_first(value:0) else { hint := 9; return (both, hint); }\\n\"},\"operation_contracts\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"hint\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":false,\"err\":true},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\",\"hint\"]},\"identity_forwarded_exits\":[\"ok\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) else { hint := 9; return (both, hint); }\"}},\"omitted_functions\":0}\n",
+      "stderr": ""
+    },
+    {
+      "label": "extra-refusal-word-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/extra-refusal-word/client.vive",
+        "--entry",
+        "finish",
+        "--format",
+        "auto",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d24efb074b2a9fb0f49d88e3deb3c53365d31a87\",\"validation\":\"surface-check-passed\",\"module\":\"completion\",\"entry\":\"finish\",\"functions\":{\"finish\":{\"public\":false,\"source_form\":\"continuation\",\"source_target\":\"core.target_first\",\"bound_literals\":{\"value\":0},\"roles\":[{\"name\":\"slot\",\"core_type\":\"slice<word>\",\"anchor\":null,\"entry\":true,\"ok\":true,\"err\":true},{\"name\":\"both\",\"core_type\":\"Read<Both>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":true},{\"name\":\"notice\",\"core_type\":\"Receipt<Target>\",\"anchor\":\"slot\",\"entry\":true,\"ok\":false,\"err\":false},{\"name\":\"hint\",\"core_type\":\"word\",\"anchor\":null,\"entry\":false,\"ok\":false,\"err\":true},{\"name\":\"data\",\"core_type\":\"buffer<word>\",\"anchor\":null,\"entry\":false,\"ok\":true,\"err\":false},{\"name\":\"late\",\"core_type\":\"LateAck\",\"anchor\":\"slot\",\"entry\":false,\"ok\":true,\"err\":false}],\"ordinary_exits\":{\"ok\":[\"slot\",\"data\",\"late\"],\"err\":[\"slot\",\"both\",\"hint\"]},\"identity_forwarded_exits\":[\"ok\"],\"raw_words\":\"private Core words; no Surface arithmetic or numeric-domain conversion\",\"transport\":\"private flat Core exits; no stored product or host grant\",\"admission\":\"private-operation-continuation\",\"cleanup\":\"no synthesized trap, cancellation, wait or finalizer\",\"body\":\"private operation continuations\",\"declaration\":\"finish = core.target_first(value:0) else { hint := 9; return (both, hint); }\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"complete ordinary exit roles, not behavior summaries\",\"custody\":\"exact declared anchors and branch roles; no runtime event authentication\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"}}\n",
+      "stderr": ""
+    },
+    {
+      "label": "refuse-missing-late",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-missing-late/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: return live roles exactly once; missing: late; unavailable: none\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-spent-receipt",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-spent-receipt/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: return live roles exactly once; missing: none; unavailable: notice\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-drop-late",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-drop-late/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 2: cannot dispose of late: requires a live word or word buffer\", \"line\": 5, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-released-buffer",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-released-buffer/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: return live roles exactly once; missing: none; unavailable: data\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-omit-drop",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-omit-drop/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 2: return live roles exactly once; missing: data; unavailable: none\", \"line\": 5, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-implicit-exchange-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-implicit-exchange-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_POLICY\", \"message\": \"exchange requires an explicit empty refusal block: else {}\", \"line\": 4, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-nested-exchange-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-nested-exchange-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_POLICY\", \"message\": \"exchange requires an explicit empty refusal block: else {}\", \"line\": 4, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-raw-arithmetic",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-raw-arithmetic/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"raw-word initializers cannot contain expressions\", \"line\": 3, \"column\": 19, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-raw-branch",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-raw-branch/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"only raw-word locals, exchange, drop and return are in this probe\", \"line\": 5, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-raw-annotation",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-raw-annotation/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"body locals have inferred raw-word types; use := with a literal\", \"line\": 3, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-stored-outcome",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-stored-outcome/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 5, \"column\": 12, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-negative-local",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-negative-local/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 3, \"column\": 15, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-boolean-local",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-boolean-local/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 3, \"column\": 15, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-above-bound-local",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-above-bound-local/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"authored Core-word literals retain the Surface bound 0..4294967295\", \"line\": 3, \"column\": 15, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-negative-index",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-negative-index/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 4, \"column\": 18, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-boolean-index",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-boolean-index/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 4, \"column\": 18, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-above-bound-index",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-above-bound-index/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"authored Core-word literals retain the Surface bound 0..4294967295\", \"line\": 4, \"column\": 18, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-negative-provider-literal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-negative-provider-literal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-boolean-provider-literal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-boolean-provider-literal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"use an unsigned literal within 0..4294967295\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-above-bound-provider-literal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-above-bound-provider-literal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_WORD\", \"message\": \"authored Core-word literals retain the Surface bound 0..4294967295\", \"line\": 2, \"column\": 34, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-public-body",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-public-body/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 5, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-hidden-word-shadow",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-hidden-word-shadow/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"a local cannot shadow provider role value\", \"line\": 3, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-missing-result-role",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-missing-result-role/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: return live roles exactly once; missing: late; unavailable: wrong\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-explicit-root",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-explicit-root/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: the exact root slot is retained implicitly; omit it from the return list\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-duplicate-return",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-duplicate-return/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 3: duplicate return roles: observed\", \"line\": 6, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "refuse-action-after-return",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/refuse-action-after-return/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok action 4: no action may follow a branch return\", \"line\": 6, \"column\": 28, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-no-provider",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-no-provider/client.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"private operation bodies require a checked --core-library provider\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-explicit-core-import-has-precedence",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-explicit-core-import-has-precedence/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-other-import",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-other-import/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-local-domain",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-local-domain/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-local-resource",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-local-resource/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-local-sum",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-local-sum/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-ordinary-function",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-ordinary-function/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-alias-after-body",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-alias-after-body/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-alias-before-body",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-alias-before-body/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 3, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-second-body",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-second-body/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"one private operation body requires a standalone module without imports or local types\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-reserved-entry",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-reserved-entry/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"private body name collides with the provider or a reserved entry\", \"line\": 2, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-unknown-operation",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-unknown-operation/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-private-issuer",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-private-issuer/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"operation must have exactly one public declaration\", \"line\": 2, \"column\": 10, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-empty-written-success",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-empty-written-success/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"ok: branch needs a complete ordinary return\", \"line\": 1, \"column\": 20, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-empty-written-refusal",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-empty-written-refusal/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_PLAN\", \"message\": \"err: branch needs a complete ordinary return\", \"line\": 1, \"column\": 56, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-explicit-arm-alternative",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-explicit-arm-alternative/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_BODY_SCOPE\", \"message\": \"body locals have inferred raw-word types; use := with a literal\", \"line\": 1, \"column\": 58, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-trailing-semicolon",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-trailing-semicolon/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SYNTAX\", \"message\": \"expected an identifier\", \"line\": 8, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "boundary-generic-selector",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/boundary-generic-selector/client.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SYNTAX\", \"message\": \"expected (, found [\", \"line\": 2, \"column\": 27, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "tool-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"API selection must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core-export",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-run",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "run",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-build",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "build",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "finish",
+        "--output",
+        "$RUNS/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_ENTRY\", \"message\": \"entry must name a public function\", \"line\": 1, \"column\": 1}}\n"
+    },
+    {
+      "label": "tool-emit-core-unit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-unit",
+        "$RUNS/identity-refusal/client.vive",
+        "--entry",
+        "unknown",
+        "--output",
+        "$RUNS/forbidden.vive",
+        "--core-library",
+        "$VIVE_ROOT/core/bench/resource/owned-read/protocol.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_OPERATION\", \"message\": \"select the private operation body\", \"line\": 1, \"column\": 1}}\n"
+    }
+  ],
+  "positive": [
+    {
+      "id": "identity-refusal",
+      "contract": {
+        "public": false,
+        "source_form": "continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "observed",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "late",
+            "core_type": "LateAck",
+            "anchor": "slot",
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "observed",
+            "late"
+          ],
+          "err": [
+            "slot",
+            "both"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "private-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private operation continuations",
+        "declaration": "finish = core.target_first(value:0) {\n  observed := 777;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n}"
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 3,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 5,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 6,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 16,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 17,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 18,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        }
+      ]
+    },
+    {
+      "id": "explicit-refusal",
+      "contract": {
+        "public": false,
+        "source_form": "continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "observed",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "late",
+            "core_type": "LateAck",
+            "anchor": "slot",
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "observed",
+            "late"
+          ],
+          "err": [
+            "slot",
+            "both"
+          ]
+        },
+        "identity_forwarded_exits": [],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "private-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private operation continuations",
+        "declaration": "finish = core.target_first(value:0) {\n  observed := 777;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n} else {\n  return (both);\n}"
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 3,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 5,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 6,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 16,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 17,
+          "line": 8,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 18,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        }
+      ]
+    },
+    {
+      "id": "hex-local",
+      "contract": {
+        "public": false,
+        "source_form": "continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "observed",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "late",
+            "core_type": "LateAck",
+            "anchor": "slot",
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "observed",
+            "late"
+          ],
+          "err": [
+            "slot",
+            "both"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "private-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private operation continuations",
+        "declaration": "finish = core.target_first(value:0) {\n  observed := 0x309;\n  exchange(data, 0, observed) else {}\n  drop(data);\n  return (observed, late);\n}"
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 3,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 4,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 5,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 6,
+          "column": 3,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 16,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 17,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 18,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-backing",
+      "contract": {
+        "public": false,
+        "source_form": "continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "data",
+            "core_type": "buffer<word>",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "late",
+            "core_type": "LateAck",
+            "anchor": "slot",
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "data",
+            "late"
+          ],
+          "err": [
+            "slot",
+            "both"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "err"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "private-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private operation continuations",
+        "declaration": "finish = core.target_first(value:0) { return (data, late); }"
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 2,
+          "column": 39,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        }
+      ]
+    },
+    {
+      "id": "extra-refusal-word",
+      "contract": {
+        "public": false,
+        "source_form": "continuation",
+        "source_target": "core.target_first",
+        "bound_literals": {
+          "value": 0
+        },
+        "roles": [
+          {
+            "name": "slot",
+            "core_type": "slice<word>",
+            "anchor": null,
+            "entry": true,
+            "ok": true,
+            "err": true
+          },
+          {
+            "name": "both",
+            "core_type": "Read<Both>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "notice",
+            "core_type": "Receipt<Target>",
+            "anchor": "slot",
+            "entry": true,
+            "ok": false,
+            "err": false
+          },
+          {
+            "name": "hint",
+            "core_type": "word",
+            "anchor": null,
+            "entry": false,
+            "ok": false,
+            "err": true
+          },
+          {
+            "name": "data",
+            "core_type": "buffer<word>",
+            "anchor": null,
+            "entry": false,
+            "ok": true,
+            "err": false
+          },
+          {
+            "name": "late",
+            "core_type": "LateAck",
+            "anchor": "slot",
+            "entry": false,
+            "ok": true,
+            "err": false
+          }
+        ],
+        "ordinary_exits": {
+          "ok": [
+            "slot",
+            "data",
+            "late"
+          ],
+          "err": [
+            "slot",
+            "both",
+            "hint"
+          ]
+        },
+        "identity_forwarded_exits": [
+          "ok"
+        ],
+        "raw_words": "private Core words; no Surface arithmetic or numeric-domain conversion",
+        "transport": "private flat Core exits; no stored product or host grant",
+        "admission": "private-operation-continuation",
+        "cleanup": "no synthesized trap, cancellation, wait or finalizer",
+        "body": "private operation continuations",
+        "declaration": "finish = core.target_first(value:0) else { hint := 9; return (both, hint); }"
+      },
+      "source_map": [
+        {
+          "core_line": 4,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 5,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 6,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 7,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 8,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 9,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 10,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 11,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 12,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 13,
+          "line": 2,
+          "column": 44,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 14,
+          "line": 2,
+          "column": 55,
+          "source": "client.vive"
+        },
+        {
+          "core_line": 15,
+          "line": 2,
+          "column": 1,
+          "source": "client.vive"
+        }
+      ]
+    }
+  ],
+  "negative": [
+    {
+      "id": "missing-late",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: return live roles exactly once; missing: late; unavailable: none",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "spent-receipt",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: return live roles exactly once; missing: none; unavailable: notice",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "drop-late",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 2: cannot dispose of late: requires a live word or word buffer",
+        "line": 5,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "released-buffer",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: return live roles exactly once; missing: none; unavailable: data",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "omit-drop",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 2: return live roles exactly once; missing: data; unavailable: none",
+        "line": 5,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "implicit-exchange-refusal",
+      "diagnostic": {
+        "code": "S_BODY_POLICY",
+        "message": "exchange requires an explicit empty refusal block: else {}",
+        "line": 4,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "nested-exchange-refusal",
+      "diagnostic": {
+        "code": "S_BODY_POLICY",
+        "message": "exchange requires an explicit empty refusal block: else {}",
+        "line": 4,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "raw-arithmetic",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "raw-word initializers cannot contain expressions",
+        "line": 3,
+        "column": 19,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "raw-branch",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "only raw-word locals, exchange, drop and return are in this probe",
+        "line": 5,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "raw-annotation",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "body locals have inferred raw-word types; use := with a literal",
+        "line": 3,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "stored-outcome",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 5,
+        "column": 12,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "negative-local",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 3,
+        "column": 15,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "boolean-local",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 3,
+        "column": 15,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "above-bound-local",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "authored Core-word literals retain the Surface bound 0..4294967295",
+        "line": 3,
+        "column": 15,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "negative-index",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 4,
+        "column": 18,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "boolean-index",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 4,
+        "column": 18,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "above-bound-index",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "authored Core-word literals retain the Surface bound 0..4294967295",
+        "line": 4,
+        "column": 18,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "negative-provider-literal",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 2,
+        "column": 34,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "boolean-provider-literal",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "use an unsigned literal within 0..4294967295",
+        "line": 2,
+        "column": 34,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "above-bound-provider-literal",
+      "diagnostic": {
+        "code": "S_BODY_WORD",
+        "message": "authored Core-word literals retain the Surface bound 0..4294967295",
+        "line": 2,
+        "column": 34,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "public-body",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 5,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "hidden-word-shadow",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "a local cannot shadow provider role value",
+        "line": 3,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "missing-result-role",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: return live roles exactly once; missing: late; unavailable: wrong",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "explicit-root",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: the exact root slot is retained implicitly; omit it from the return list",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "duplicate-return",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 3: duplicate return roles: observed",
+        "line": 6,
+        "column": 3,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "action-after-return",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok action 4: no action may follow a branch return",
+        "line": 6,
+        "column": 28,
+        "source": "client.vive"
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "no-provider",
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "private operation bodies require a checked --core-library provider",
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "explicit-core-import-has-precedence",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "other-import",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "local-domain",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "local-resource",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "local-sum",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "ordinary-function",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "alias-after-body",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "alias-before-body",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 3,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "second-body",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "one private operation body requires a standalone module without imports or local types",
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "reserved-entry",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "private body name collides with the provider or a reserved entry",
+        "line": 2,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "unknown-operation",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "operation must have exactly one public declaration",
+        "line": 2,
+        "column": 10,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "private-issuer",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "operation must have exactly one public declaration",
+        "line": 2,
+        "column": 10,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "empty-written-success",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "ok: branch needs a complete ordinary return",
+        "line": 1,
+        "column": 20,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "empty-written-refusal",
+      "diagnostic": {
+        "code": "S_BODY_PLAN",
+        "message": "err: branch needs a complete ordinary return",
+        "line": 1,
+        "column": 56,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "explicit-arm-alternative",
+      "diagnostic": {
+        "code": "S_BODY_SCOPE",
+        "message": "body locals have inferred raw-word types; use := with a literal",
+        "line": 1,
+        "column": 58,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "trailing-semicolon",
+      "diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected an identifier",
+        "line": 8,
+        "column": 1,
+        "source": "client.vive"
+      }
+    },
+    {
+      "id": "generic-selector",
+      "diagnostic": {
+        "code": "S_SYNTAX",
+        "message": "expected (, found [",
+        "line": 2,
+        "column": 27,
+        "source": "client.vive"
+      }
+    }
+  ],
+  "limitations": [
+    "Actual CLI/source/Core admission and context receipts; behavior is qualified by the separate independent receiver.",
+    "Synthetic provider-change, source-drift and frame-budget checks remain separately in unit tests.",
+    "Core source checking is not native execution or event authentication."
+  ]
+}
