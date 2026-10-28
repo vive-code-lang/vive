@@ -1,5 +1,6 @@
-import Vive.Values.Native
-import Vive.Values.Run
+import Vive.Values.Check
+import Vive.Values.Reference.Host
+import Vive.Values.Syntax
 open Vive.Values
 
 private def bytes (n seed : Nat) := ByteArray.mk <| (List.range n).toArray.map fun i => (57*i+83*(i%7)+seed).toUInt8

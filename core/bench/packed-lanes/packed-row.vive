@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../std/byte_ranges.vive
+
+proc extract_planar in pixels:bytes grayscale:mutbytes ok = err =
+  locals copied?:word
+  call byte_copy pixels grayscale copied ?
+  drop copied
+  return ok
+end
+
+# Source and destination are exactly one active row. Copy sample bytes unchanged
+# for both byte orders, including IEEE floating point samples.
+private proc select_byte in value:word shift:word ok = err =
+  shr value value shift
+  and value value 255
+  return ok
+end
+private map packed2 u16le u8 select_byte with word
+private map packed3 u24le u8 select_byte with word
+private map packed4 u32le u8 select_byte with word
+
+proc extract_packed in pixels:bytes grayscale:mutbytes count:word step:word unit:word component:word ok = err =
+  locals src:word dst:word i:word value:word room:word need:word shift:word chosen?:word
+  eq unit 1 else generic
+  lt component step else generic
+  bytes.len room grayscale
+  le count room else generic
+  bytes.len room pixels
+  eq step 2 -> pair check3
+check3: eq step 3 -> triple check4
+check4: eq step 4 -> quad generic
+pair: shr room room 1
+  le count room else generic
+  shl need count 1
+  shl shift component 3
+  call packed2 pixels[0,need] grayscale[0,count] shift chosen ?
+  return ok
+triple: le count 0x5555555555555555 else generic
+  mul need count 3
+  le need room else generic
+  shl shift component 3
+  call packed3 pixels[0,need] grayscale[0,count] shift chosen ?
+  return ok
+quad: shr room room 2
+  le count room else generic
+  shl need count 2
+  shl shift component 3
+  call packed4 pixels[0,need] grayscale[0,count] shift chosen ?
+  return ok
+generic: mul src component unit
+  set dst 0
+  set i 0
+  eq unit 1 -> next8 half
+half: eq unit 2 -> next16 wide
+wide: eq unit 4 else refused
+next32: lt i count else done
+  bytes.read value pixels src u32le ?
+  bytes.write grayscale dst u32le value ?
+  add src src step
+  add dst dst 4
+  add i i 1
+  jump next32
+next16: lt i count else done
+  bytes.read value pixels src u16le ?
+  bytes.write grayscale dst u16le value ?
+  add src src step
+  add dst dst 2
+  add i i 1
+  jump next16
+next8: lt i count else done
+  bytes.load value pixels src ?
+  bytes.store grayscale dst value ?
+  add src src step
+  add dst dst 1
+  add i i 1
+  jump next8
+done: return ok
+refused: return err
+end
