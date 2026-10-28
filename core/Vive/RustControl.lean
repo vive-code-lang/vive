@@ -42,4 +42,14 @@ def reachable (successors : List (List Nat)) : Except String (Array Bool) :=
   (ControlFlow.reachable edges.size (fun pc => edges[pc]!)).mapError
     fun pc => s!"invalid Rust branch target {pc}"
 
+/-- Retry the same blocks in graph order when source order makes forward
+    branches look like loops. All branch labels use the same checked layout. -/
+def emitReordered (successors : Array (List Nat))
+    (render : (Nat → Nat → String) → Except String (Array String)) : Except String (Option String) := do
+  let some layout := ControlFlow.reversePostorder? successors | return none
+  let code ← render fun pc dst => edge (layout.position pc) (layout.position dst)
+  let order := layout.order.toList
+  let targets := order.map fun old => successors[old]!.map layout.position
+  return (emit targets (order.map fun old => code[old]!)).toOption
+
 end Vive.RustControl
