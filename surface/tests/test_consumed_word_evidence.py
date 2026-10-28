@@ -23,13 +23,14 @@ class ConsumedWordEvidence(unittest.TestCase):
             validate(record)
 
     def test_reconciled_values_match_original_execution(self):
-        replay = expand(json.loads(REPORT.with_name('surface-consumed-words-reconciled.json').read_text()))
-        self.assertEqual(set(replay['qualified']), {'clang', 'gcc'})
-        for cc, record in replay['qualified'].items():
-            validate(record)
-            original = self.records()['qualified'][cc]
-            self.assertEqual(record['groups'], original['groups'])
-            self.assertEqual(record['explicit_val_control'], original['explicit_val_control'])
+        for suffix in ('reconciled', 'current'):
+            replay = expand(json.loads(REPORT.with_name(f'surface-consumed-words-{suffix}.json').read_text()))
+            self.assertEqual(set(replay['qualified']), {'clang', 'gcc'})
+            for cc, record in replay['qualified'].items():
+                validate(record)
+                original = self.records()['qualified'][cc]
+                self.assertEqual(record['groups'], original['groups'])
+                self.assertEqual(record['explicit_val_control'], original['explicit_val_control'])
 
     def test_changed_or_missing_observations_reject(self):
         original = self.records()['qualified']['clang']

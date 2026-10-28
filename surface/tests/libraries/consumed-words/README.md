@@ -41,6 +41,13 @@ matrix and controls under both compilers. Every original normal observation
 matches, including the explicit-val control. This adds current compatibility
 evidence; it does not replace the first execution's source/tool pins.
 
+After Core's D39 cursor changes, the [D40 replay](../../../../docs/spec/results/surface-consumed-words-current.json)
+at `adc29464` repeats the entire matrix and controls again with coherent tools
+at the same revision. The original observations still match. An earlier launch
+stopped at the source-identity preflight because the Core spec changed after the
+build pin; no behavior cases ran in that launch. A cached build at the actual
+D40 source aligned the pin before the qualified run.
+
 Before implementation, all three providers passed real Core admission and the
 checked query, but Surface rejected their consumed-input shape specifically.
 The retaining provider separately passed 64 Reference / 192 native observations
