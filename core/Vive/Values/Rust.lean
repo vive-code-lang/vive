@@ -1,4 +1,5 @@
 import Vive.RustControl
+import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.Optimize.EqualFields
 
 /-! Safe Rust exports of checked, read-only word and byte procedures. -/
@@ -117,9 +118,11 @@ def emit (program : Checked) (name : String) : Result String := do
       let arms := states.zipIdx.map fun ((code,_),i) => s!"{i} => " ++ "{ " ++ code ++ " }"
       pure ("let mut pc: usize = 0;\nloop { match pc {\n" ++ String.intercalate ",\n" arms ++
         ",\n_ => unreachable!(),\n} }")
+  let guard := (LoadRuns.entryMinimum? proc).toList.map fun m =>
+    s!"if v{m.source}.len() <= {LoadRuns.maximum m.group.reads}usize" ++ " { return None; }"
   return String.intercalate "\n" (["#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");",
     "#[allow(unused_assignments, unused_labels, unused_mut, unused_variables)]", "#[inline]",
     "pub fn evaluate<'call>(" ++ String.intercalate ", " formals ++ ") -> Option<" ++
-      tuple (outputs.map fun _ => "u64") ++ "> {"] ++ locals ++ [body,"}"])
+      tuple (outputs.map fun _ => "u64") ++ "> {"] ++ locals ++ guard ++ [body,"}"])
 
 end Vive.Values.Rust
