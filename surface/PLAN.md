@@ -11,7 +11,7 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
 | Semantic baseline, S1 | Scalar, pure-module and bounded two-owner corpora verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
 | Surface checker and automatic lowering, S2 | Scalar and opaque-owner paths implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
-| Agent efficiency, S3 | Whole-task study unrun; aggregate gate open | Six scalar tasks have median source ratio 0.670; eight shared forwarding clients reach about 2.15x but cold/resource tasks remain above the 0.50 ratio. Continue beyond this local win, including failures and tool/context costs |
+| Agent efficiency, S3 | Public generation and repair pilots measured; held-out acceptance and aggregate gate open | The corrected generation cohort used 18,743 Surface versus 32,098 Core provider tokens; repair used 20,574 versus 19,452, a Surface loss. Eight shared forwarding clients reach about 2.15x in a narrower source comparison. Continue beyond local wins, including failures, teaching and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
 
 The first path is executable through `./surface/vive`, with 391 independent input cases passing Core admission/reference and native `-O0`/`-O2`, plus source-edit, public-CLI and deliberately broken guard/comparison controls. The [report](../docs/spec/results/surface-scalar.json) retains exact inputs, Git provenance, toolchains and timings. Continue broader S1 coverage and prepare the host/traversal and richer-value S2 slices; neither all of S1 nor all of S2 is complete. No token-efficiency or deployment-size win is claimed.
@@ -53,6 +53,7 @@ The first path does not need signed, exact or floating lowering, generic resourc
 | Inferred dependency edges, experiment C | Defer until simpler source/edits have measured costs | Ambiguity rejects cleanly and savings survive teaching/context/diagnostics; otherwise retain ordinary bindings |
 | Descriptor sharing and selective specialization | S6 joint experiment after a real retained-code inventory and Core coordination | Complete deployments improve under matched behavior, runtime and compiler budgets; equivalent Rust sharing is a control |
 | Translation validation of optimization steps | Research candidate; first use independent source/Core tests | It checks a precisely scoped transformation at acceptable cost; bounded or unsupported results are never reported as general proofs |
+| Checked operation obligations from the [Nuclei source study](../docs/research/async-operation-contracts.md) | S1 contract histories, then S5 after current S2 collection bindings; S6 runtime trials separately | Cancellation, task termination, target completion and identity retirement stay distinct; real adapter tests validate the contract and pure kernels retain no scheduler dependency |
 | New assembler/ISA, mandatory VM or unrestricted synthesis | Park outside the implementation critical path | A concrete measured bottleneck survives simpler alternatives and the total dependency/startup/execution cost is justified |
 
 Run one baseline and one bounded alternative at a time. Predeclare its tasks, budget, correctness guardrails and decision metric. A useful negative result retires a mechanism; inconclusive results stay experimental. Research should answer a specific implementation uncertainty rather than keep adding prerequisites to the first compiler.
@@ -123,7 +124,7 @@ Grammar-constrained generation can restrict syntax where the model interface sup
 
 The initial scalar S1 cases, S2 source-to-Core path, source mappings and compact contract retrieval are implemented. Continue the broader S1 corpus alongside the next admitted integration slice. Prepare the six-task development pilot on implemented capabilities before broad grammar growth; keep the held-out S3 evaluation separate.
 
-Next exercise the real Rust-host ordering and scoped traversal handoffs. Bring general resource families through their admission gates with the Core owners; the known phase/instance gap is a concrete integration prerequisite. Extend libraries and modules only with independent behavior and misuse tests. Measure compiler cost and binary attribution continuously; application-scale sharing/representation conclusions still belong to S6/S7 evidence.
+Next exercise the real Rust-host ordering and scoped traversal handoffs. Bring general resource families through their admission gates with the Core owners; general Surface protocol exposure, dynamic operation correlation and native adapter correspondence remain concrete prerequisites. Current Core already rejects ambiguous equal-field frame phases. Extend libraries and modules only with independent behavior and misuse tests. Measure compiler cost and binary attribution continuously; application-scale sharing/representation conclusions still belong to S6/S7 evidence.
 
 The first pilot measures only executable capabilities and is not an S3 pass. Add resource/concurrency treatments when their S2/S5 admission paths exist, then run the preregistered held-out study and repeat it after material source changes. Minimal closed contracts belong in S2; S4 extends them into modules, dependency invalidation, caches and parallel checking. The milestone labels describe evidence obligations, not a strict waterfall that delays every safety or tooling feature until a later stage.
 
@@ -209,6 +210,36 @@ These are deliverable gates, not calendar promises. Preserve the existing G0-G6 
 | S7 — application migration | Larger independently validated Defra components and full deployment comparisons | Pinned full/lean capability bundles, independent parity/FFI/migration/recovery tests and actual target execution | G6; B008, B011-B014 |
 
 S2's development notation may evolve after S3; an experiment is not a syntax freeze. G0 and G1 have useful numeric-prototype evidence, not a completed Surface implementation. S5 adds features incrementally rather than delaying all validation until a broad language exists.
+
+### Checked async operations: staged follow-up
+
+The [Nuclei source study](../docs/research/async-operation-contracts.md) refines existing resource work rather
+than introducing another roadmap. Finish the direct collection bindings first.
+Then version the S1 operation contract and freeze independent event histories
+and Core/adapter assumptions for one single-shot owned-buffer read. First connect
+it through Surface, checked Core and a deterministic scripted native adapter,
+without a scheduler. This tests custody and receipt handling, not OS behavior.
+After its mutation controls pass, connect one real backend and scoped task
+handling with one worker. Cancellation must preserve in-flight backing until
+target terminal evidence; task termination is a separate fact. An unresolved
+outcome transfers an explicit obligation, not a usable buffer.
+
+Library policy should remove repetitive lifecycle plumbing while preserving
+meaningful choices: abandoned-read data, partial-write progress, pending recovery
+and shutdown responsibility. Existing synchronous trap finalizers cannot silently
+become async settlement or start a runtime implicitly. Review new interface needs
+with Core's owners. Preserve Reactor's correlated receipt tags in the first
+adapter. Reactor/DeviceGrants, Capture and TaskProtocol are separate models,
+not callable source ABIs; the connector must establish the claimed bridge.
+
+Only after the first path qualifies should S5 add partial writes, multiple
+operations, callback drain, bounded channels and cross-shard transfers. S6 then
+compares optional local/sharded executors and continuation sharing with matched
+deployment bytes, startup/RSS, p99/throughput, allocation and compiler costs.
+Repeat S3's complete agent accounting on the delivered profiles. No mandatory
+runtime, new syntax freeze, performance win or general completion proof follows
+from this research. The [independent test families](../docs/research/async-operation-contracts.md#independent-tests-before-implementation)
+define the required failure and mutation controls.
 
 For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `Vive.RustHost.compile` / `lake exe nativeRust export FILE PROCEDURE`, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
 

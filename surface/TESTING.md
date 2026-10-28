@@ -49,6 +49,18 @@ Each admitted RP family needs acquisition success/refusal, use, transfer, finali
 
 For scoped concurrency, cover disjoint/overlapping access, escaped observations, dropped linear results, spawn refusal, cancellation request versus quiescence, and bounded schedule exploration with replayable seeds. A timeout is not evidence of deadlock freedom. Known Core phase/instance gaps remain explicit blockers for the affected profiles, not expected failures that make broad lifecycle claims pass.
 
+For the planned async-operation slice, freeze the eight
+[Nuclei-derived control families](../docs/research/async-operation-contracts.md#independent-tests-before-implementation)
+before lowering: pre/post-submission cancellation, event identity/order, task
+termination with outstanding I/O, abandoned-read data, partial writes, capacity
+exhaustion, descriptor reuse and unresolved shutdown. Require positive schedule
+witnesses and deliberately broken implementations that the oracle catches.
+Keep buffer-access release separate from identity retirement, and model each
+backend's actual receipts. Model evidence does not substitute for the full
+Surface → admitted Core → native adapter path. The old equal-field phase bypass
+is historical; current Core rejects that frame declaration and supports distinct
+opaque resource phases. Remaining source/adapter gaps must be identified precisely.
+
 ## Regression strength and CI
 
 Check that the corpus detects deliberate faults such as changing `<` to `<=`, dropping a domain guard, reordering a trapping expression, returning a constant, or accepting a stale/invalid source edit. Make these mutations in isolated temporary artifacts; never alter the shared Core checkout. Recompute native output after mutation and require a behavioral mismatch or admission failure. Retain minimized counterexamples for real defects.

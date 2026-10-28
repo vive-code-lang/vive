@@ -4,7 +4,7 @@ The research remains at its original paths. Surface owns this consolidation and 
 
 ## Source hierarchy
 
-Later explicit owner decisions take precedence over contrary assumptions in the original brief or older proposals. The [original brief](https://github.com/vive-code-lang/vive/blob/main/prompt/1_Intro.txt) defines the research ambition and required studies. The first-principles review reopens production design choices; executable prototypes establish only their documented subsets. Core source and pinned experiments establish their own current boundaries.
+Later explicit owner decisions take precedence over contrary assumptions in the original brief or older proposals. The [original brief](../prompt/1_Intro.txt) defines the research ambition and required studies. The first-principles review reopens production design choices; executable prototypes establish only their documented subsets. Core source and pinned experiments establish their own current boundaries.
 
 | Source | What to carry into Surface | Remaining limit |
 | --- | --- | --- |
@@ -40,6 +40,18 @@ These are retained results, not new runs performed by this documentation consoli
 Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult the relevant decision IDs and retrieve only the source sections needed. Keep the original requirement/finding IDs in tests, design changes and measurement reports. Update implementation and evidence status independently; document unrun or unsupported behavior explicitly.
 
 Jeff's recovered design synthesis at [20-vive-2-design.md](../docs/vive/20-vive-2-design.md) is published and reviewed. [FEATURES.md](FEATURES.md) tracks 38 extracted entries from its seven substantive sections, plus four current/retained owner directions. [SYNTAX.md](SYNTAX.md) records how its interface and compositional-value ideas inform the next candidate. This does not silently freeze its sketches as production grammar or import the earlier Rust/LLVM compiler.
+
+## Nuclei: operation contracts and optional execution
+
+The owner-requested [source study](../docs/research/async-operation-contracts.md) inspects Nuclei's unreleased
+0.5 source at `690c9376`, not the older 0.4 documentation. It traces submission,
+abandoned reads/writes, task cancellation, shutdown and generation reuse.
+The useful extension is reusable checked operation obligations: cancellation,
+task termination, device quiescence and external effects remain separate.
+Its findings enter S1 contract tests, S5's first bounded async path and S6's
+optional runtime/size comparisons. Current S2 collection work proceeds first.
+The study records source citations, limited standalone tests and explicit unrun
+runtime/proof/performance gates; it does not establish a Vive efficiency win.
 
 ## Agent generation and optimization follow-up
 

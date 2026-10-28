@@ -112,7 +112,21 @@ Current Core covers useful memory/custody, socket, transaction, channel, publica
 
 No general Surface protocol declaration/checker or complete SSH/GPU/HTTP/foreign-driver library is implemented by this plan. No type rule can by itself prove an arbitrary remote party responded, a device honored a cancellation, or a process survived power loss. Preserve the strongest supported static guarantees and make the remaining dynamic/host obligations explicit.
 
-The [Core protocol-obligation study](../core/design/protocol-obligations/README.md) identifies a specific source gap: named frame states with identical live fields do not preserve distinct protocol phases. A pending resource may be memory-cleaned without establishing its terminal action. Built-in transaction phases and separate custody/instance models have stronger facts; generic source/native integration remains pending. The Surface-to-Core contract must preserve phase and instance identity rather than equate a live-field mask with lifecycle checking.
+The [Core protocol-obligation study](../core/design/protocol-obligations/README.md)
+retains a historical counterexample where identical live-field masks erased
+named phase distinctions. The current checker rejects that ambiguous frame
+declaration; opaque resources such as `ReadJob<ActiveRead>` and
+`ReadJob<CancelRequested>` preserve ordinary source distinctions. General
+Surface protocol exposure, dynamic operation correlation and native adapter
+refinement still need separate work. Preserve phase and instance identity;
+physical occupancy alone does not establish a lifecycle transition.
+
+The [Nuclei source study](../docs/research/async-operation-contracts.md) adds concrete cancellation and
+driver tests for RP-10/15 and their related profiles. Task termination can precede
+external-operation settlement. Target completion can release a backing-access
+grant while identity-bearing receipts still require bookkeeping. Abandoned read
+data, partial writes and unresolved shutdown require explicit reusable library
+policies. These are planned checks, not an implemented Surface async connector.
 
 ## Primary design checks
 
