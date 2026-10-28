@@ -1,3 +1,4 @@
+import Vive.Values.ByteMap
 import Vive.Values.Check.Resolve
 import Vive.Values.ScalarInputs
 import Vive.Values.Disposal
