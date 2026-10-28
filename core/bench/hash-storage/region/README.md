@@ -1,5 +1,7 @@
 # Time spent in hash clear
 
+From `core/`, run `python3 bench/hash-storage/region/measure.py --cpp-words --out /tmp/hash-clear-words` to build and check Vive, Rust and C++ word maps and sets. Set `CXX` to select the C++ compiler. Add `--cpu N` to measure full lifetimes and marked clear intervals in all six execution orders. The two C++ containers use their default hash and load factor.
+
 The 4,096-entry owning set takes about 12.5 µs in Vive to reserve, clear while empty and drop. Only 25–26 ns falls inside the two clock reads around clear. Rust 1.88 takes 131 ns for the instrumented lifetime and 23 ns inside the same bracket. The main cost of this empty-set case lies elsewhere in the lifetime. The experiment does not separate allocation from destruction.
 
 | 65,536 entries | Vive clear, clock-first / kernel-first | Rust clear, clock-first / kernel-first | Whole-lifetime Vive/Rust |
