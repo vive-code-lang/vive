@@ -68,6 +68,25 @@ class CollectionInstances(unittest.TestCase):
                 load(root / 'probe.vive', provider())
             self.assertEqual(error.exception.code, 'S_TYPE')
 
+    def test_only_defining_module_can_bind_an_opaque_representation(self):
+        sources = HERE.parent / 'opaque'
+        declarations = (
+            'open(cap:v.Count) -> Result[v.Numbers,v.Refused] = vector_init[word];',
+            'close(take n:v.Numbers) -> Result[v.Done,v.Done] = vector_drop[word];',
+            'vector_push(edit n:v.Numbers, item:v.Item) -> Result[v.Done,v.Refused];',
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copy(sources / 'bag.vive', root)
+            client = (sources / 'probe.vive').read_text()
+            for declaration in declarations:
+                with self.subTest(declaration=declaration):
+                    (root / 'probe.vive').write_text(client + '\n' + declaration)
+                    with self.assertRaises(Diagnostic) as error:
+                        load(root / 'probe.vive', provider())
+                    self.assertEqual(error.exception.code, 'S_VISIBILITY')
+                    self.assertIn('bag.Numbers', str(error.exception))
+
     def test_canonical_grammar_accepts_the_frozen_sources(self):
         from scripts.spec_grammar import Grammar
         grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())

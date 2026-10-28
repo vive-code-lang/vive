@@ -293,10 +293,17 @@ class Graph:
                 if isinstance(outcome, OutcomeType) and outcome.payloads(name) is not None:
                     fail('S_DUPLICATE', 'function name also names its result alternative', fn.token)
                 annotations = {n: kind(module, v, fn.token) for n, v in fn.annotations.items()}
-                owner_operation = any(ty in resources for ty in annotations.values()) or (
-                    isinstance(fn.result, ResultType) and fn.result.ok in resources)
-                if public and fn.body is None and not (owner_operation and fn.core_target is not None):
-                    fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
+                signature = list(annotations.values())
+                if isinstance(fn.result, ResultType):
+                    signature.extend((fn.result.ok, fn.result.err))
+                owners = [ty for ty in signature if ty in resources]
+                if fn.body is None:
+                    for ty in owners:
+                        declaring_module = ty.rpartition('.')[0]
+                        if declaring_module != module.name:
+                            fail('S_VISIBILITY', f'only {declaring_module} may bind Core operations for {ty}', fn.token)
+                    if public and not (owners and fn.core_target is not None):
+                        fail('S_LIBRARY', 'Core binding prototypes must remain private to their Surface module', fn.token)
                 params = []
                 for param, token in fn.params:
                     annotation = annotations.get(param.text)
@@ -313,8 +320,8 @@ class Graph:
                 if fn.body is None:
                     bindings[fn.name] = name
                 local_export = public and module is entry
-                fn.public = local_export and not owner_operation
-                fn.module_only = local_export and owner_operation
+                fn.public = local_export and not owners
+                fn.module_only = local_export and bool(owners)
                 functions[fn.name] = fn
 
         active, work = set(), 0
