@@ -3,7 +3,7 @@
 No compiler code is used by the behavioral test oracles. This module emits Core,
 never C, and does not bypass Core's public admission checks.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import re
@@ -163,6 +163,12 @@ class Forwarding:
 
 
 @dataclass
+class CoreTarget:
+    token: Token
+    arguments: tuple
+
+
+@dataclass
 class Function:
     name: str
     token: Token
@@ -175,6 +181,7 @@ class Function:
     modes: dict = field(default_factory=dict)
     annotations: dict = field(default_factory=dict)
     forwarding: Forwarding | None = None
+    core_target: CoreTarget | None = None
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -344,10 +351,23 @@ class Parser:
                     if self.token.text != '->':
                         fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                     self.take('->'); result = self.type_name()
-                    body = None if self.accept(';') else self.block()
+                    core_target = None
+                    if self.accept('='):
+                        target = self.name(); arguments = []
+                        if self.accept('['):
+                            arguments.append(self.name().text)
+                            while self.accept(','):
+                                arguments.append(self.name().text)
+                            self.take(']')
+                        self.take(';')
+                        core_target = CoreTarget(target, tuple(arguments))
+                        body = None
+                    else:
+                        body = None if self.accept(';') else self.block()
                     obj = Function(name.text, name, public, params, result, body)
                     obj.modes = modes
                     obj.annotations = annotations
+                    obj.core_target = core_target
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
@@ -486,6 +506,33 @@ class Parser:
 
 
 class Checked:
+    def prepare_core_instances(self):
+        from .core_instances import select
+        # ModuleLibrary wraps the same checked provider with lexical names.
+        provider = getattr(self.library, 'library', self.library)
+        for fn in self.functions.values():
+            if fn.core_target is None:
+                continue
+            target = fn.core_target
+            if provider is None or fn.public or fn.body is not None:
+                fail('S_LIBRARY', 'explicit Core targets require a private prototype and checked provider', target.token)
+            try:
+                self.core_instances[fn.name] = select(provider, target.token.text, target.arguments)
+            except ValueError as error:
+                fail('S_LIBRARY', str(error), target.token)
+        # A finalizer determines physical representation, never logical identity.
+        # Do this before binding operations so declaration order is irrelevant.
+        for nominal, finalizer in self.resources.items():
+            instance = self.core_instances.get(finalizer.text)
+            if instance is None:
+                continue
+            try:
+                ty, spelling = instance.terminal_type()
+            except ValueError as error:
+                fail('S_LIBRARY', str(error), finalizer)
+            self.resource_core_types[nominal] = ty
+            self.resource_core_names[nominal] = spelling
+
     def __init__(self, source, library=None, *, parsed=None):
         self.source = source
         self.library, self.externals = library, {}
@@ -493,6 +540,9 @@ class Checked:
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
         self.resources = parser.resources
+        self.core_instances, self.resource_core_types = {}, {}
+        self.resource_core_names = dict(getattr(library, 'resources', {}))
+        self.prepare_core_instances()
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         self.constructor_names = {'Ok', 'Err'}
         for kind in self.sums.values():
@@ -552,7 +602,10 @@ class Checked:
                     fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
                 try:
                     parameters = [token.text for token, _ in fn.params]
+                    instance = self.core_instances.get(fn.name)
                     if transition:
+                        if instance:
+                            fail('S_LIBRARY', 'explicit Core transition instances require a separate profile', fn.token)
                         if len(owners) != 1:
                             fail('S_RESOURCE', 'a transition requires exactly one input owner', fn.token)
                         scalar_kinds = tuple(next((p for p in fn.result.payloads(tag) if p not in self.resources), None)
@@ -563,6 +616,8 @@ class Checked:
                         owner, nominal, mode = owners[0]
                         output = next(p for p in fn.result.payloads('Ok') if p in self.resources)
                         error_output = next(p for p in fn.result.payloads('Err') if p in self.resources)
+                        if any(kind in self.resource_core_types for kind in (nominal, output, error_output)):
+                            fail('S_LIBRARY', 'explicit instance resources cannot use implicit transitions', fn.token)
                         self.externals[fn.name] = library.bind_transition(fn.name, parameters, nominal, mode,
                             owner, output, scalar_kinds, singletons, error_output)
                         continue
@@ -573,9 +628,26 @@ class Checked:
                             fail('S_RESOURCE', 'one owner per Core call; transfers are not admitted', fn.token)
                         owner, nominal, mode = owners[0] if owners else (None, fn.result.ok, 'acquire')
                         if owner_result: singletons = (0, singletons[1])
-                        self.externals[fn.name] = library.bind_owner(fn.name, parameters, nominal, mode, owner, singletons)
+                        if instance:
+                            ty = self.resource_core_types.get(nominal)
+                            if ty is None:
+                                fail('S_LIBRARY', 'explicit owner instance requires an explicit resource finalizer', fn.token)
+                            actual, _ = instance.owner_type()
+                            if actual != ty:
+                                fail('S_LIBRARY', 'instance owner type differs from the selected resource finalizer', fn.token)
+                            plan = instance.library._bind_owner_type(instance.procedure['name'], parameters,
+                                nominal, ty, mode, owner, singletons, require_retained_inputs=False)
+                            self.externals[fn.name] = replace(plan, procedure=instance.callee)
+                        else:
+                            if nominal in self.resource_core_types:
+                                fail('S_LIBRARY', 'explicit instance resources require explicit operation targets', fn.token)
+                            self.externals[fn.name] = library.bind_owner(fn.name, parameters, nominal, mode, owner, singletons)
                     else:
-                        self.externals[fn.name] = library.bind(fn.name, parameters, singletons)
+                        if instance:
+                            plan = instance.library.bind(instance.procedure['name'], parameters, singletons)
+                            self.externals[fn.name] = replace(plan, procedure=instance.callee)
+                        else:
+                            self.externals[fn.name] = library.bind(fn.name, parameters, singletons)
                 except ValueError as error:
                     fail('S_LIBRARY', str(error), fn.token)
         for nominal, token in self.resources.items():

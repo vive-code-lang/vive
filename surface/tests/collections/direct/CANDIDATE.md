@@ -1,7 +1,10 @@
 # Explicit private Core instances
 
-This is the spelling frozen for the next implementation experiment. It is not
-admitted by D40. The [candidate vector client](candidate.surface.vive) keeps the
+This spelling was frozen before implementation and was rejected by D40.
+The development compiler now connects it to the checked provider query; full
+Reference/native qualification is pending. The paired edition remains D41/C40
+until that gate and the coordinated D43/C42 update. The
+[candidate vector client](candidate.surface.vive) keeps the
 existing vector body and all 32 independent cases; only four private binding
 declarations and their scalar formal names change.
 
@@ -47,3 +50,8 @@ falling back. Reuse the complete vector allocator/value/drop corpus, add deque
 holdouts, and retain admitted wrong-code and custody-refusal controls. The
 [protocol](PROTOCOL.md) specifies the behavior and accounting boundaries.
 No minimum token gate is claimed by this candidate.
+
+`replay.py` exercises the original 32-case vector oracle without an adapter,
+the frozen FIFO/resource/module holdouts and admitted wrong-code controls under
+both call strategies. It requires a clean recorded source revision and coherent
+Core tools; an unfinished or failed run is not qualification.

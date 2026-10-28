@@ -88,11 +88,17 @@ class CoreLibrary:
         if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
                 declaration['params'] or scoped(declaration)):
             raise ValueError(f'{nominal}: requires an opaque nongeneric ordinary Core nominal')
+        ty = {'kind': 'nominal', 'name': nominal, 'arguments': []}
+        return self._bind_owner_type(name, parameters, nominal, ty, mode, owner_input,
+                                     singletons, require_retained_inputs=True)
+
+    def _bind_owner_type(self, name, parameters, nominal, ty, mode, owner_input,
+                         singletons, *, require_retained_inputs):
+        """Common physical call shape; callers separately admit representations."""
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
             raise ValueError(f'{name}: no public Core procedure with this name')
         owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
-        ty = {'kind': 'nominal', 'name': nominal, 'arguments': []}
         if len(owners) != 1 or owners[0]['ty'] != ty or borrowed(owners[0]):
             raise ValueError(f'{name}: requires exactly one unborrowed {nominal} formal')
         owner = owners[0]
@@ -105,7 +111,7 @@ class CoreLibrary:
         scalar = {**proc, 'formals': [f for f in proc['formals'] if f is not owner]}
         view = CoreLibrary(self.path, {**self.interface, 'procedures': [scalar]})
         words = view.bind(name, [p for p in parameters if p != owner_input], singletons,
-                          _require_retained_inputs=True)
+                          _require_retained_inputs=require_retained_inputs)
         # There is exactly one owner formal, already checked by nominal/mode.
         # Its Surface spelling need not repeat a Core keyword such as resource.
         mapped = tuple(owner['name'] if p == owner_input else p for p in parameters)

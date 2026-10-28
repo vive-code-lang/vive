@@ -298,12 +298,12 @@
       "surface/compiler/modules.py",
       "surface/tests/collections/direct"
     ],
-    "step": "Implement frozen explicit private Core instances with independent collection and nominal-identity gates",
-    "published_checkpoint": "c8950413960768ded3ed3333cb53c58a14fe5edc",
+    "step": "Qualify private explicit collection bindings against frozen vector and independent holdouts",
+    "published_checkpoint": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
     "protocol": "110a74d3 with teaching correction at b823d213",
     "grader": "ff5833f5",
     "runner": "009c1952",
-    "core_tools_built_from": "63942e636c1905635b33257a1965af654f5ad348",
+    "core_tools_built_from": "08ebe9d5806f335ece8bb859f99acf992c07a18c",
     "verified": [
       "Corrected model cohort: six tasks per language, all twelve first submissions pass; each language227 Reference/908 native observations, all sanitizer execution logs empty",
       "Source281/354 tokens; provider18743/32098 tokens; median source ratio0.754 and model ratio0.517; no minimum gate met",
@@ -326,14 +326,15 @@
       "284 Surface unit groups pass with explicit-instance projection controls; source/lowering still unconnected",
       "Reviewed Nuclei source and independent Opus5.5 xhigh critique retained in docs/research/async-operation-contracts.md",
       "Documentation organization: 30 Chromium page/theme/viewport checks and mobile navigation pass; optional dependency includes resolve; original brief/design content preserved",
-      "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun"
+      "Core D41/C40 published b7885dd5 merged f6090a75; paired status/source review preserved; no local runtime conformance rerun",
+      "Development explicit-instance grammar/lowering:291 unit groups pass; Core admits initial vector/shared and deque/inline exports; full replay pending"
     ],
     "remaining": [
-      "Implement525d2566 candidate without broadening implicit owner/transition profiles",
-      "Qualify unchanged vector allocation/value/drop cases, deque and module/identity controls",
-      "Compose next Surface paired change after Core D41; measure full authored clients and task costs"
+      "Qualify unchanged32 vector cases and FIFO/module/identity holdouts under Reference, Clang/GCC and sanitizers",
+      "Compose reserved D43/C42 Surface binding rule after Core D42/C41, preserving old implicit profiles",
+      "Measure full source closure and agent task costs; continue beyond the unmet minimum gate"
     ],
-    "paired_files": "D40/C39 composes on public452c50e8; existing Core occupancy and ABI unchanged, reviewed e077e698 preserved",
+    "paired_files": "D41/C40 current; Core reserves D42/C41, followed by Surface D43/C42 after execution qualification",
     "continue_after_checkpoint": true,
     "previous_nullary_work": {
       "owner": "Shahzad/Codex",

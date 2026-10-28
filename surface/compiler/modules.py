@@ -353,7 +353,7 @@ class Graph:
         parsed = Linked(entry.name, domains, functions, sums, resources, sum_tokens)
         provider = ModuleLibrary(library, bindings, core_resources) if library is not None else None
         checked = Checked(entry.text, parsed=parsed, library=provider)
-        checked.resource_core_names = core_resources
+        checked.resource_core_names = {**core_resources, **checked.resource_core_names}
         checked.module_sources = self.sources()
         checked.function_sources = origins
         checked.module_public = visibility

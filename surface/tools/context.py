@@ -87,6 +87,10 @@ def describe(checked, entry, expand=(), dependencies=False):
             source = checked.module_sources[record['source']]
         if fn.body is None:
             record['body'] = 'Core binding'
+            if fn.core_target is not None:
+                target = fn.core_target
+                record['core_target'] = target.token.text + (
+                    '[' + ','.join(target.arguments) + ']' if target.arguments else '')
         elif name in bodies:
             if fn.forwarding is not None:
                 declaration = fn.forwarding

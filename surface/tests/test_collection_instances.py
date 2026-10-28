@@ -1,0 +1,115 @@
+"""Frozen source identity/FIFO/module contracts; Core/native replay is separate."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+from surface.compiler.core_calls import CoreLibrary
+from surface.compiler.frontend import Checked, Diagnostic, Emitter
+from surface.compiler.modules import load
+from surface.compiler.shared import emit_shared
+from surface.tools.context import describe
+
+HERE = Path(__file__).parent / 'collections/direct'
+ROOT = HERE.parents[3]
+CONTRACT = json.loads((HERE / 'holdouts.json').read_text())
+
+
+def provider(deque=False):
+    parameter = {'kind': 'parameter', 'name': 'T'}
+    owner = (dict(kind='nominal', name='Deque', arguments=[parameter]) if deque else
+             dict(kind='buffer', element=parameter))
+    def formal(name, ty, bits):
+        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry', 'ok', 'err'), bits)))
+    word = {'kind': 'word'}
+    names = ('deque_init', 'deque_push_back', 'deque_pop_front', 'deque_drop') if deque else (
+        'vector_init', 'vector_push', 'vector_pop', 'vector_drop')
+    shapes = [
+        [formal('vec', owner, (False, True, False)), formal('cap', word, (True, True, True))],
+        [formal('vec', owner, (True, True, True)), formal('item', parameter, (True, False, True))],
+        [formal('vec', owner, (True, True, True)), formal('item', parameter, (False, True, False))],
+        [formal('vec', owner, (True, False, False))],
+    ]
+    data = dict(nominals=[dict(name='Deque',params=['T'],hostOwned=False,constructible=False)] if deque else [],
+                procedures=[dict(name=name,params=['T'],keyParams=[],orderParams=[],formals=shape)
+                            for name,shape in zip(names,shapes)])
+    if not deque:
+        nonterminal = deepcopy(data['procedures'][-1]); nonterminal['name'] = 'vector_release_empty'
+        nonterminal['formals'][0]['err'] = True; data['procedures'].append(nonterminal)
+    return CoreLibrary(ROOT / 'core/std' / ('owned_deque.vive' if deque else 'owned_vector.vive'), data)
+
+
+class CollectionInstances(unittest.TestCase):
+    def test_frozen_sources_emit_exact_closed_instances(self):
+        for file, deque in [('candidate.surface.vive', False), ('identities.surface.vive', False),
+                            ('deque.surface.vive', True)]:
+            checked = load(HERE / file, provider(deque))
+            physical = 'Deque<word>' if deque else 'buffer<word>'
+            self.assertTrue(all(ty == physical for ty in checked.resource_core_names.values()))
+            for strategy in ('inline', 'shared'):
+                with self.subTest(file=file, strategy=strategy):
+                    text, _ = (Emitter(checked).program_export('run') if strategy == 'inline'
+                               else emit_shared(checked, 'run'))
+                    self.assertIn(':' + physical, text)
+                    self.assertIn('call ' + ('deque_drop' if deque else 'vector_drop') + '<word> ', text)
+                    for name in checked.resources:
+                        self.assertNotIn(':' + name + ' ', text)
+
+    def test_frozen_source_refusals(self):
+        for case in CONTRACT['refusals']:
+            source = (HERE / case['source']).read_text()
+            self.assertIn(case['old'], source)
+            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
+                Checked(source.replace(case['old'], case['new']), provider())
+            self.assertEqual(caught.exception.code, case['diagnostic'])
+
+    def test_private_module_identity_survives_physical_erasure(self):
+        checked = load(HERE / 'modules/entry.vive', provider())
+        self.assertEqual(set(checked.resources), {'worker.Left', 'worker.Right', 'mirror.Left', 'mirror.Right'})
+        self.assertEqual(set(checked.resource_core_names.values()), {'buffer<word>'})
+        for module in ('worker', 'mirror'):
+            self.assertEqual(checked.externals[module+'.finish_left'].nominal, module+'.Left')
+            self.assertEqual(checked.externals[module+'.finish_right'].nominal, module+'.Right')
+        for entry in CONTRACT['module_entries']:
+            for strategy in ('inline', 'shared'):
+                text, _ = (Emitter(checked).program_export(entry) if strategy == 'inline'
+                           else emit_shared(checked, entry))
+                self.assertIn(':buffer<word>', text)
+                self.assertNotIn('call worker.', text)
+                self.assertNotIn('call mirror.', text)
+
+    def test_frozen_module_refusals(self):
+        for case in CONTRACT['module_refusals']:
+            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
+                target = Path(directory)
+                for file in (HERE/'modules').glob('*.vive'): shutil.copy(file, target/file.name)
+                file = target / Path(case['source']).name
+                file.write_text(file.read_text().replace(case['old'], case['new']))
+                with self.assertRaises(Diagnostic) as caught: load(target/'entry.vive', provider())
+                self.assertEqual(caught.exception.code, case['diagnostic'])
+
+    def test_finalizer_mapping_does_not_depend_on_declaration_order(self):
+        source = (HERE/'identities.surface.vive').read_text()
+        line = 'finish_right(take value:Right) -> Result[Done,Done] = vector_drop[word];'
+        checked = Checked(source.replace(line, '') + '\n' + line, provider())
+        self.assertEqual(checked.resource_core_names['Right'], 'buffer<word>')
+
+    def test_context_preserves_selected_target_and_logical_resource(self):
+        checked = Checked((HERE/'identities.surface.vive').read_text(), provider())
+        packet = describe(checked, 'run')
+        self.assertEqual(packet['functions']['open_left']['core_target'], 'vector_init[word]')
+        self.assertEqual(packet['functions']['finish_left']['core_target'], 'vector_drop[word]')
+        self.assertEqual(packet['resources']['Right']['trap_finalizer'], 'finish_right')
+
+    def test_instance_call_must_match_finalizer_representation(self):
+        data = provider(); broken = deepcopy(data.interface)
+        broken['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal',name='Other',arguments=[])
+        broken['nominals'].append(dict(name='Other',params=[],hostOwned=False,constructible=False))
+        with self.assertRaisesRegex(Diagnostic, 'differs from the selected resource finalizer'):
+            Checked((HERE/'identities.surface.vive').read_text(), CoreLibrary(data.path, broken))
+
+
+if __name__ == '__main__':
+    unittest.main()
