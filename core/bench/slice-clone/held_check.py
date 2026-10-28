@@ -59,7 +59,7 @@ for i,(r,line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
 lib=os.path.relpath(core/"std/slice_clone.vive",out)
 duty=os.path.relpath(here/"duty.vive",out)
 bad={
-    "crossed-source":("root","""proc bad in a:slice<word> b:slice<word> scan:SliceClone<word>@a ok - err -
+    "crossed-source":("root","""proc bad in a:slice<word> b:slice<word> scan:SliceClone<word>@a ok a b err a b
   locals slot:SliceCloneSlot<word>@b item:ref<word>
   call slice_clone_next<word> b scan slot item else refused
   fault

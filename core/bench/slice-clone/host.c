@@ -32,7 +32,7 @@ int main(void) {
         bool ok=vive_owners(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],&result);
 #endif
 #ifdef OBSERVE_CLONES
-        printf("%zu %zu %zu %zu %zu|",opens,visits,puts,cancels,closes);
+        printf("%zu %zu %zu %zu %zu|",opens,visits,completed_clones,cancels,closes);
 #endif
 #ifdef AUDIT
         trace_print(ok,result);
