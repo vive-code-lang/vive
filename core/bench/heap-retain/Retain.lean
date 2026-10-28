@@ -26,7 +26,8 @@ theorem unread_prefix (xs : Array α) (i pos : Nat) (unread : i < pos) (hp : pos
   simp [IndexedBuffer.swap, hp, tail] at step
   subst ys
   rw [getElem?_pos _ _ (by simp; omega), getElem?_pos _ _ (by omega)]
-  simp [Array.getElem_swap_of_ne, Nat.ne_of_lt unread, (by omega : i ≠ xs.size - 1)]
+  simp only [Option.some.injEq, Array.getElem_pop]
+  exact Array.getElem_swap_of_ne (Nat.lt_trans unread hp) (Nat.ne_of_lt unread) (by omega)
 
 #print axioms original_probe
 #print axioms removed_at_tail
