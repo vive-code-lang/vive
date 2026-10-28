@@ -57,7 +57,7 @@ refused:
   return err
 end
 
-private proc decide in tag:word predicate:word keep?:word ok = keep err =
+private proc decide in tag:word predicate:word keep?:word ok = keep err = keep
   eq predicate 0 -> yes some
 some:
   eq predicate 1 -> no parity
