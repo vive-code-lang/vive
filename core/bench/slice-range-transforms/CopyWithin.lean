@@ -18,8 +18,7 @@ theorem accepted (live : Array Value) (first stop dest : UInt64)
       .ok ⟨true, #[some (.buffer cap (live.extract 0 dest.toNat ++ live.extract first.toNat stop.toNat ++
           live.extract (dest.toNat+(stop.toNat-first.toNat)) live.size))], mem⟩ := by
   rw [step]
-  simp only [IndexedBuffer.copyWithin, if_pos valid]
-  first | rfl | done
+  simp only [IndexedBuffer.copyWithin, if_pos valid] <;> rfl
 
 theorem refused (live : Array Value) (first stop dest : UInt64)
     (invalid : ¬(first.toNat ≤ stop.toNat ∧ stop.toNat ≤ live.size ∧ dest.toNat ≤ live.size ∧
@@ -27,7 +26,7 @@ theorem refused (live : Array Value) (first stop dest : UInt64)
     runOp policy #[some (.buffer cap live)] mem (.copyWordsWithin 0 (.lit first) (.lit stop) (.lit dest)) =
       .ok ⟨false, #[some (.buffer cap live)], mem⟩ := by
   rw [step]
-  simp only [IndexedBuffer.copyWithin, if_neg invalid]
+  simp only [IndexedBuffer.copyWithin, if_neg invalid] <;> rfl
 
 #print axioms accepted
 #print axioms refused
