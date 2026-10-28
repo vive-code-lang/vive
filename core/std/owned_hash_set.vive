@@ -442,9 +442,13 @@ private record HashSetFilter<K> set:HashSet<K> bucket:word pred:word
 private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
 
 proc set_filter<K> in set:HashSet<K> scan?:HashSetFilter<K> ok scan err set
-  locals bucket:word pred:word
-  set bucket 0
-  set pred 0
+  locals cells:slots<K> meta:owner mask:word top:word free:word live:word bucket:word pred:word
+  unpack set cells meta mask top free
+  slots.len live cells
+  add bucket mask 1
+  select.eq bucket live 0 bucket 0
+  set pred bucket
+  pack set cells meta mask top free
   pack scan set bucket pred
   return ok
 end
