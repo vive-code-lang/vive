@@ -34,69 +34,71 @@ end
 # split. Read them again after consuming the final cursor and final output.
 private proc retained in data:slice<Duty> h:word ok = err =
   locals it:SliceSplit<Duty,SplitBothEnds>@data scan:SplitScan<Duty,SplitBothEnds>@data probe:SplitProbe<Duty,SplitBothEnds>@data held:ref<Duty> item:ref<Duty> a:slice<Duty> b:slice<Duty> yes:word
-  call slice_split<Duty> data it else invalid_1
-  call slice_split_next<Duty,SplitBothEnds> data it scan else invalid_2
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe held else invalid_3
+  call slice_split<Duty> data it else failed
+  call slice_split_next<Duty,SplitBothEnds> data it scan else bad_it
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe held else bad_scan
   set yes 0
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_4
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else invalid_5
-  call observe item h else invalid_6
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_held
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else bad_scan_held
+  call observe item h else bad_item_probe_held
   drop item
   set yes 1
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_7
-  call slice_split_finish<Duty,SplitBothEnds> data scan it a else invalid_8
-  call slice_split_next<Duty,SplitBothEnds> data it scan else invalid_9
-  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else invalid_10
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_held
+  call slice_split_finish<Duty,SplitBothEnds> data scan it a else bad_scan_held
+  call slice_split_next<Duty,SplitBothEnds> data it scan else bad_it_a_held
+  call slice_split_probe<Duty,SplitBothEnds> data scan probe item else bad_scan_a_held
   drop item
   set yes 0
-  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else invalid_11
-  call slice_split_finish<Duty,SplitBothEnds> data scan it b else invalid_12
+  call slice_split_answer<Duty,SplitBothEnds> data probe yes scan else bad_probe_a_held
+  call slice_split_finish<Duty,SplitBothEnds> data scan it b else bad_scan_a_held
   drop it
-  slice.get item b 0 else invalid_13
-  call observe item h else invalid_14
+  slice.get item b 0 else bad_ba_held
+  call observe item h else bad_item_ba_held
   drop item
   drop b
-  slice.get item a 0 else invalid_15
-  call observe item h else invalid_16
+  slice.get item a 0 else bad_a_held
+  call observe item h else bad_item_a_held
   drop item
   drop a
-  call observe held h else invalid_17
+  call observe held h else bad_held
   drop held
   return ok
-invalid_1:
-  fault
-invalid_2:
-  fault
-invalid_3:
-  fault
-invalid_4:
-  fault
-invalid_5:
-  fault
-invalid_6:
-  fault
-invalid_7:
-  fault
-invalid_8:
-  fault
-invalid_9:
-  fault
-invalid_10:
-  fault
-invalid_11:
-  fault
-invalid_12:
-  fault
-invalid_13:
-  fault
-invalid_14:
-  fault
-invalid_15:
-  fault
-invalid_16:
-  fault
-invalid_17:
-  fault
+bad_scan:
+  drop scan
+  return err
+bad_it:
+  drop it
+  return err
+bad_scan_held:
+  drop scan
+  jump bad_held
+bad_item_probe_held:
+  drop item
+bad_probe_held:
+  drop probe
+  jump bad_held
+bad_it_a_held:
+  drop it
+  jump bad_a_held
+bad_scan_a_held:
+  drop scan
+  jump bad_a_held
+bad_probe_a_held:
+  drop probe
+  jump bad_a_held
+bad_item_ba_held:
+  drop item
+bad_ba_held:
+  drop b
+  jump bad_a_held
+bad_item_a_held:
+  drop item
+bad_a_held:
+  drop a
+bad_held:
+  drop held
+failed:
+  return err
 end
 
 proc held_split in x:word y:word z:word result?:word ok = result err =
