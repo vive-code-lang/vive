@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
@@ -19,14 +20,17 @@ def main():
     parser.add_argument('--lake',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--generation',action='store_true',help='separate observed-generation holdout; baseline remains unchanged')
+    parser.add_argument('--planned',action='store_true',help='emit an internal nested-call plan from fresh checked metadata; no public source admission')
     args=parser.parse_args()
     out=args.artifacts.resolve(); out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     subprocess.run(['git','diff','--exit-code',tools,'--','core'],cwd=ROOT,check=True,capture_output=True)
     status=['git','status','--porcelain','--','surface/tests/operations/settlement','surface/tests/results/Reference.lean','core']
+    if args.planned: status += ['surface/compiler']
     fixtures=HERE/'generation' if args.generation else HERE
-    report=dict(status='running',source_kind=('instrumented hand-Core generation holdout' if args.generation
+    report=dict(status='running',source_kind=(('internal nested-call generation plan' if args.generation else
+        'internal nested-call settlement plan') if args.planned else 'instrumented hand-Core generation holdout' if args.generation
         else 'hand-Core settlement; no Surface nested-call admission'),
         source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         core_tools_built_from=tools,working_changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines(),
@@ -49,6 +53,13 @@ def main():
 
     save()
     try:
+        if args.planned:
+            assert not report['working_changes'], 'commit the planner and receiver before qualification'
+            sys.path.insert(0,str(ROOT))
+            from surface.compiler.core_calls import CoreLibrary
+            from surface.compiler.operation_trees import derive, emit_private
+            from copy import deepcopy
+            frozen=json.loads((HERE/'nested/cases.json').read_text())['generation' if args.generation else 'baseline']
         cc=shutil.which('clang'); assert cc,'Clang required; no skipped native stage'
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
@@ -68,8 +79,29 @@ def main():
             'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']}
         for label,(library,source) in variants.items():
             directory=out/label; directory.mkdir()
-            path=directory/'protocol.vive'; path.write_text(library+'\n'+(fixtures/'driver.vive.inc').read_text())
-            (directory/'client.vive').write_text(source+'\n'+(fixtures/'forward.vive.inc').read_text())
+            path=directory/'protocol.vive'
+            forward=(fixtures/'forward.vive.inc').read_text()
+            if args.planned:
+                path.write_text(library)
+                interface=json.loads(run(label+'-provider-query',[ROOT/'surface/vive','core-api',path,
+                    '--lake',lake,'--engine','compiled']))
+                tree=deepcopy(frozen)
+                if label=='claim-retired-after-reuse':
+                    changed=0
+                    def wrong_reuse(actions):
+                        nonlocal changed
+                        for action in actions:
+                            if action=={'set':'reused','value':1}:
+                                action['value']=0; changed+=1
+                            if 'call' in action:
+                                wrong_reuse(action['ok']); wrong_reuse(action['err'])
+                    wrong_reuse(tree['arms']['ok']); assert changed>0
+                plan=derive(CoreLibrary(path,interface),tree['operation'],tree['arms'])
+                source='import protocol.vive\n\n'+emit_private(plan,'finish')
+                assert forward.count('call finish ')==1
+                forward=forward.replace('call finish ','call surface_finish ')
+            path.write_text(library+'\n'+(fixtures/'driver.vive.inc').read_text())
+            (directory/'client.vive').write_text(source+'\n'+forward)
             run(label+'-check',[CORE/'.lake/build/bin/vive','check',path])
             raw=run(label+'-reference',[lake,'env','lean','--run',ROOT/'surface/tests/results/Reference.lean',
                 path,'fixture_observe',*[f"{c['generation']},{c['stale']}" for c in cases['cases']]])
@@ -102,10 +134,14 @@ def main():
                 if label!='baseline': assert different==cases['admitted_policy_mutants'][label]
                 report['observations'][label+'-'+profile]=rows; save()
         assert report['working_changes']==subprocess.check_output(status,cwd=ROOT,text=True).splitlines()
+        if args.planned:
+            assert report['source_revision']==subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
         count=len(cases['cases']); mutants=(len(variants)-1)*count
         report.update(status='passed',reference_observations=count,native_observations=count*6,
             mutant_reference_observations=mutants,mutant_native_observations=mutants,
             limits=cases['limits'])
+        if args.planned:
+            report['limits']='Internal emitted tree only, not parsed Surface nesting. '+cases['limits']
         save(); print(f'PASS: {report["source_kind"]}; {count} Reference/{count*6} native and policy mutants ({mutants}/{mutants})')
     except BaseException:
         report['status']='failed'; save(); raise

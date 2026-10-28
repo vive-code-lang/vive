@@ -1,0 +1,191 @@
+"""Internal two-exit operation trees, not public Surface syntax or authority.
+
+Names identify stable private frame slots. Calls preserve complete checked roles
+and exact anchors; all paths must terminate with a complete outer contract.
+The emitted graph still requires Core admission and independent behavior checks.
+"""
+from dataclasses import dataclass
+
+from .operation_branches import word
+from .operation_calls import BoundOperation, Formal, NAME, Operation, Slot, project
+
+
+@dataclass(frozen=True)
+class Call:
+    bound: BoundOperation
+    ok: tuple
+    err: tuple
+
+
+@dataclass(frozen=True)
+class TreePlan:
+    initial: Operation
+    boundary: Operation
+    slots: tuple
+    ok: tuple
+    err: tuple
+
+
+def derive(library, operation, arms):
+    """Derive a finite private frame from an already freshly checked library."""
+    def identifier(name):
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise ValueError('frame roles and procedures require valid identifiers')
+        return name
+
+    initial = project(library, identifier(operation))
+    root = Slot(initial.root, 'slice<word>')
+    slots = {root.name: root}
+    for formal in initial.formals:
+        if formal.name != root.name:
+            slots[formal.name] = Slot(formal.name, formal.core_type,
+                                     root if formal.anchor else None)
+    entry = frozenset(slots[name] for name in initial.roles('entry'))
+    count = 0
+    returns = {}
+
+    def declare(name, kind, anchor=None):
+        identifier(name)
+        if name not in slots:
+            slots[name] = Slot(name, kind, anchor)
+        slot = slots[name]
+        if slot.core_type != kind or slot.anchor is not anchor:
+            raise ValueError(name+': frame type or exact anchor differs')
+        if len(slots) > 256:
+            raise ValueError('operation tree requires at most 256 frame slots')
+        return slot
+
+    def sequence(actions, live, depth):
+        nonlocal count
+        if depth > 32:
+            raise ValueError('operation tree requires at most 32 nested calls')
+        if not isinstance(actions, list) or not actions:
+            raise ValueError('every continuation needs an explicit terminal call or return')
+        live = set(live)
+        emitted = []
+        for index, action in enumerate(actions):
+            count += 1
+            if count > 256:
+                raise ValueError('operation tree requires at most 256 actions')
+            if not isinstance(action, dict):
+                raise ValueError('each action requires an explicit shape')
+            terminal = index == len(actions)-1
+            if set(action) == {'set', 'value'}:
+                value = word(action['value'])
+                slot = declare(action['set'], 'word')
+                live.add(slot)
+                emitted.append(('set', slot.name, value))
+            elif set(action) == {'drop'}:
+                name = identifier(action['drop'])
+                slot = slots.get(name)
+                if slot not in live or slot.core_type not in ('word', 'buffer<word>'):
+                    raise ValueError('drop requires a live word or word buffer')
+                live.remove(slot)
+                emitted.append(('drop', name))
+            elif set(action) == {'return', 'roles'}:
+                if not terminal or action['return'] not in ('ok', 'err'):
+                    raise ValueError('return must terminate its sequence on an ordinary outer exit')
+                names = action['roles']
+                if not isinstance(names, list):
+                    raise ValueError('return roles require an explicit list')
+                for name in names:
+                    identifier(name)
+                if len(set(names)) != len(names) or root.name in names:
+                    raise ValueError('return roles must be unique; the exact root is implicit')
+                if root not in live or set(names) != {s.name for s in live if s is not root}:
+                    raise ValueError('return must retain every live duty and no unavailable role')
+                edge = action['return']
+                membership = frozenset(live)
+                if edge in returns and returns[edge] != membership:
+                    raise ValueError('all leaves of an outer exit require the same live frame')
+                returns[edge] = membership
+                emitted.append(('return', edge))
+            elif set(action) == {'call', 'actuals', 'ok', 'err'}:
+                if not terminal:
+                    raise ValueError('a nested call terminates its sequence with explicit continuations')
+                callee = project(library, identifier(action['call']))
+                actuals = action['actuals']
+                if not isinstance(actuals, dict) or set(actuals) != {f.name for f in callee.formals}:
+                    raise ValueError('bind every checked callee formal exactly once')
+                for name in actuals.values():
+                    identifier(name)
+                if slots.get(actuals[callee.root]) is not root:
+                    raise ValueError('nested calls must retain the same exact root')
+                binding = {}
+                for field in callee.formals:
+                    name = actuals[field.name]
+                    if field.entry and name not in slots:
+                        raise ValueError('cannot invent an incoming role: '+name)
+                    binding[field.name] = declare(name, field.core_type, root if field.anchor else None)
+                bound = callee.bind(binding)
+                # Check both entries before descending; an arm must not influence
+                # the other's live state through its shared frame declarations.
+                good, bad = bound.advance(live, 'ok'), bound.advance(live, 'err')
+                emitted.append(Call(bound, sequence(action['ok'], good, depth+1),
+                                    sequence(action['err'], bad, depth+1)))
+            else:
+                raise ValueError('unknown operation action or incomplete continuations')
+        if not isinstance(emitted[-1], Call) and emitted[-1][0] != 'return':
+            raise ValueError('every continuation needs an explicit terminal call or return')
+        return tuple(emitted)
+
+    if not isinstance(arms, dict) or set(arms) != {'ok', 'err'}:
+        raise ValueError('provide both initial ordinary continuations')
+    if len(slots) > 256:
+        raise ValueError('operation tree requires at most 256 frame slots')
+    bound = initial.bind(slots)
+    good = sequence(arms['ok'], bound.advance(entry, 'ok'), 0)
+    bad = sequence(arms['err'], bound.advance(entry, 'err'), 0)
+    if set(returns) != {'ok', 'err'}:
+        raise ValueError('the private unit must declare both complete outer exits')
+    exposed = entry | returns['ok'] | returns['err']
+    order = dict.fromkeys((*initial.roles('entry'), *slots))
+    formals = tuple(Formal(name, slots[name].core_type,
+        slots[name].anchor.name if slots[name].anchor else None,
+        slots[name] in entry, slots[name] in returns['ok'], slots[name] in returns['err'])
+        for name in order if slots[name] in exposed)
+    return TreePlan(initial, Operation(initial.procedure, formals, root.name),
+                    tuple(slots.values()), good, bad)
+
+
+def emit_private(plan, entry):
+    """Flatten the checked tree to ordinary Core calls and explicit labels."""
+    if not isinstance(entry, str) or not NAME.fullmatch(entry):
+        raise ValueError('invalid private tree entry')
+    target = 'surface_'+entry
+    if target == 'surface_export':
+        raise ValueError('reserved generated entry')
+    ids = {slot.name: 'a'+str(index) for index, slot in enumerate(plan.slots)}
+    names = {field.name for field in plan.boundary.formals}
+    typed = lambda s: s.core_type+('@'+ids[s.anchor.name] if s.anchor else '')
+    fields = ' '.join(ids[f.name]+('' if f.entry else '?')+':'+f.core_type+
+                      ('@'+ids[f.anchor] if f.anchor else '') for f in plan.boundary.formals)
+    roles = lambda edge: ' '.join(ids[name] for name in plan.boundary.roles(edge))
+    lines = [f'private proc {target} in {fields} ok {roles("ok")} err {roles("err")}']
+    locals_ = [ids[s.name]+':'+typed(s) for s in plan.slots if s.name not in names]
+    if locals_:
+        lines.append('  locals '+' '.join(locals_))
+    counter = 0
+
+    def emit_call(procedure, actuals, good, bad):
+        nonlocal counter
+        if target == procedure:
+            raise ValueError('private tree entry collides with a provider')
+        label = 'tree_'+str(counter)
+        counter += 1
+        lines.append(f'  call {procedure} {" ".join(ids[name] for name in actuals)} -> {label}_ok {label}_err')
+        for edge, actions in (('ok', good), ('err', bad)):
+            lines.append(label+'_'+edge+':')
+            for action in actions:
+                if isinstance(action, Call):
+                    emit_call(action.bound.plan.procedure, [s.name for s in action.bound.slots],
+                              action.ok, action.err)
+                elif action[0] == 'set':
+                    lines.append(f'  set {ids[action[1]]} {action[2]}')
+                elif action[0] == 'drop':
+                    lines.append('  drop '+ids[action[1]])
+                else:
+                    lines.append('  return '+action[1])
+
+    emit_call(plan.initial.procedure, [f.name for f in plan.initial.formals], plan.ok, plan.err)
+    return '\n'.join(lines+['end', ''])
