@@ -70,19 +70,23 @@ def expand(record):
     return visit(record['records'])
 
 
-def retain(raw):
+def retain(raw, replay=False):
     def read(name):
         return json.loads((raw / name).read_text())
-    records = dict(
-        baseline_failed=read('baseline/baseline.json'),
-        baseline_corrected=read('baseline-corrected/baseline.json'),
-        baseline_d38=read('baseline-d38/baseline.json'),
-        retaining={cc: read(f'retaining-{cc}.json') for cc in ('clang', 'gcc')},
-        first_attempts={cc: read(f'after-{cc}/result.json') for cc in ('clang', 'gcc')},
-        selection_failures={cc: read(f'corrected-{cc}/result.json') for cc in ('clang', 'gcc')},
-        qualified={cc: read(f'qualified-{cc}/result.json') for cc in ('clang', 'gcc')})
-    assert records['baseline_failed']['status'] == 'failed'
-    for name in ('baseline_corrected', 'baseline_d38'):
+    if replay:
+        records = dict(qualified={cc: read(f'reconciled-{cc}/result.json') for cc in ('clang', 'gcc')})
+    else:
+        records = dict(
+            baseline_failed=read('baseline/baseline.json'),
+            baseline_corrected=read('baseline-corrected/baseline.json'),
+            baseline_d38=read('baseline-d38/baseline.json'),
+            retaining={cc: read(f'retaining-{cc}.json') for cc in ('clang', 'gcc')},
+            first_attempts={cc: read(f'after-{cc}/result.json') for cc in ('clang', 'gcc')},
+            selection_failures={cc: read(f'corrected-{cc}/result.json') for cc in ('clang', 'gcc')},
+            qualified={cc: read(f'qualified-{cc}/result.json') for cc in ('clang', 'gcc')})
+    if not replay:
+        assert records['baseline_failed']['status'] == 'failed'
+    for name in (() if replay else ('baseline_corrected', 'baseline_d38')):
         baseline = records[name]
         assert baseline['status'] == 'passed' and set(baseline['providers']) == {'ok', 'err', 'both'}
         for mode, provider in baseline['providers'].items():
@@ -91,11 +95,12 @@ def retain(raw):
             assert tuple(word[k] for k in ('entry', 'ok', 'err')) == (True, mode == 'err', mode == 'ok')
             assert 'each input word must remain present on both exits' in provider['refusal']
     for cc in ('clang', 'gcc'):
-        failed = records['first_attempts'][cc]
-        assert failed['status'] == 'failed' and len(failed['groups']) == 18
-        assert 'inline-bypass-copy-reference-admit' in failed['error']
-        assert records['selection_failures'][cc]['status'] == 'failed'
-        assert records['selection_failures'][cc]['error'] == 'StopIteration()'
+        if not replay:
+            failed = records['first_attempts'][cc]
+            assert failed['status'] == 'failed' and len(failed['groups']) == 18
+            assert 'inline-bypass-copy-reference-admit' in failed['error']
+            assert records['selection_failures'][cc]['status'] == 'failed'
+            assert records['selection_failures'][cc]['error'] == 'StopIteration()'
         validate(records['qualified'][cc])
 
     def normalize(value):
@@ -136,6 +141,7 @@ def main():
     parser.add_argument('--raw', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check', type=Path)
+    parser.add_argument('--replay', action='store_true')
     args = parser.parse_args()
     if args.check:
         for record in expand(json.loads(args.check.read_text()))['qualified'].values():
@@ -143,7 +149,7 @@ def main():
         print('PASS: both compilers match the frozen observations and controls')
     else:
         assert args.raw and args.output
-        args.output.write_text(json.dumps(retain(args.raw.resolve()), indent=2) + '\n')
+        args.output.write_text(json.dumps(retain(args.raw.resolve(), args.replay), indent=2) + '\n')
 
 
 if __name__ == '__main__':
