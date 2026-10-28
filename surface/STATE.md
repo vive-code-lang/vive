@@ -22,11 +22,32 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Published checkpoint `21bb5ba2` completes paired D46/C45 with Core boundary review,
-327 passing Surface groups, 16 Chromium reader cases and 274 atlas pages / 48,089
-local links. The push broadcast is accepted; independent final public-source
-readback remains with Core. The next active slice is complete resource-module
-source accounting and then multi-client generation/repair costs.
+The [first resource model diagnostic](authoring/resource-pilot/DIAGNOSTIC.md)
+is complete at `bcb62cb0`, with actual Core tools `1431e7cc`: all six clients
+pass 852 Reference / 3,408 native observations and manual source review.
+All three Surface first attempts failed a visibility rule omitted from teaching;
+two Core requests report mixed models and conflicting usage views. Preserve all
+ten requests. This is not a controlled single-model or minimum-token result.
+
+The diagnostic is retained at `4468f02b`; `fdff8751` stops new cohorts before
+grading if provider identity/accounting changes or a request refuses. Corrected
+primers, wrapper-only release admission/control and protocol v2 are at `9631c52d`.
+D47 is merged normally at `31a2dd73`; Core is rebuilding before a fresh physical
+qualification. No corrected model request has run yet. Finish qualification,
+record its exact source/tools, then publish and run a separate frozen cohort.
+Do not overwrite the original diagnostic or relabel its native execution.
+
+The [operation source boundary](../docs/research/operation-source-boundary.md)
+is reviewed with Core and committed at `a6d58fe4`. Next freeze positive/misuse
+neighbors for exact view dependencies and multiple returned obligations. This
+proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
+unchanged. Keep working after publication; the source and whole-agent gates
+remain open. The latest published checkpoint is `bcb62cb0` until a verified push.
+
+Historical resource checkpoint `21bb5ba2` completed D46/C45 and its reader checks.
+The corrected peer D46 receiver was source-inspected: only PUBLIC.md changed;
+its no-terminal seed64 case is a preallocation domain rejection, not allocator
+denial. The separate original32 allocator corpus retains its own coverage.
 
 Earlier checkpoint `3cab5ec8` completes paired D45/C44 with Core peer review
 and the verified push broadcast. Named callable emission keeps its original

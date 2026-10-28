@@ -292,22 +292,22 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "resource-agent-pilot-ready",
-    "summary": "Resource cost study is published. Fixed-context resource model pilot has six qualified clients and eight admitted policy controls at1431e7cc. Model generation is next; no model outcome or efficiency result yet.",
+    "status": "resource-diagnostic-retained-corrected-qualification-pending",
+    "summary": "The fixed resource cohort is complete: six accepted clients, 852 Reference / 3,408 native observations. Surface visibility teaching and mixed Core model/usage metadata prevent a controlled token claim. Corrected teaching, release screening and provider guards are committed; D47 is merged and Core is rebuilding before fresh qualification.",
     "paths": [
       "surface/authoring/resource-pilot",
       "surface/tests/test_resource_pilot_accounting.py",
       "docs/spec/results"
     ],
     "next": [
-      "Complete fixed-primer review and publish the resumable pilot setup",
-      "Run the frozen visible resource model cohort, preserving every request, response, failed attempt and usage record",
-      "Review accepted sources and compare complete model costs; retain S3 minimum gates as open",
-      "Reconcile Core D47 after the pinned cohort; no borrowed-map Surface connector is implied"
+      "Finish coherent Core rebuild and qualify the six original clients plus wrapper-only release and eight admitted policy controls",
+      "Publish the diagnostic and corrected protocol with separate source/tool pins and verified push broadcast",
+      "Run a separately frozen corrected cohort; stop on provider identity/accounting mismatch or refusal",
+      "Freeze positive/misuse source neighbors for the Core-reviewed S5 operation boundary without relaxing synchronous cleanup"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "07d655c2de6efe60ce2087776dee507c1b3f9689"
+    "published_checkpoint": "bcb62cb0a461ef45cc236a970b874d46c60587cd"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1428,7 +1428,7 @@
     }
   },
   "resource_agent_pilot": {
-    "status": "grader-qualified-model-not-started",
+    "status": "diagnostic-retained-corrected-qualification-pending",
     "protocol": "surface/authoring/resource-pilot/PROTOCOL.md",
     "guide": "surface/authoring/resource-pilot/README.md",
     "qualification_source": "1431e7cc06f328dbcc589ef0d13cb1c91d328752",
@@ -1440,6 +1440,37 @@
     "admitted_wrong_policy_controls": 8,
     "model": "claude-opus-5-5",
     "effort": "max",
-    "limits": "Visible fixed-context pilot, not held-out, adaptive retrieval or whole-language acceptance."
+    "limits": "Visible fixed-context pilot, not held-out, adaptive retrieval or whole-language acceptance.",
+    "diagnostic": {
+      "source": "bcb62cb0a461ef45cc236a970b874d46c60587cd",
+      "tools": "1431e7cc06f328dbcc589ef0d13cb1c91d328752",
+      "report": "docs/spec/results/surface-resource-agent-diagnostic.json",
+      "guide": "surface/authoring/resource-pilot/DIAGNOSTIC.md",
+      "accepted_clients": 6,
+      "requests": 10,
+      "reference_observations": 852,
+      "native_observations": 3408,
+      "surface_top_level_tokens": 76982,
+      "core_top_level_tokens": 110500,
+      "core_per_model_sum": 117606,
+      "controlled_single_model_comparison": false,
+      "limitations": [
+        "Surface public-visibility primer omission repaired after each first submission",
+        "Core release screen excluded otherwise-valid wrapper-only clients",
+        "Two Core requests report Opus5.5 and Opus4.8 and conflicting accounting views"
+      ]
+    },
+    "corrected_protocol": "surface/authoring/resource-pilot/PROTOCOL-v2.md",
+    "corrected_qualification_status": "pending coherent D47 rebuild",
+    "provider_guard": "Per-request model-switch refusal, returned identity/accounting validation, stop before grading; old cohort unchanged"
+  },
+  "operation_source_boundary": {
+    "status": "Core-reviewed proposal; no Surface implementation",
+    "document": "docs/research/operation-source-boundary.md",
+    "source": "bcb62cb0; owned-read protocol unchanged in D47",
+    "public_procedures": 11,
+    "review": "Exact ordinary exit masks, disposable receipts, permit duties and explicit backing disposal reviewed with Core",
+    "next": "Freeze anchored transition and split-result positive/misuse source neighbors before new admission",
+    "paired_specs": "D47/C46 unchanged by this proposal"
   }
 }
