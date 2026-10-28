@@ -1,4 +1,5 @@
 import ExchangeMachine
+import Vive.Values.ScalarForwarding
 
 namespace TypedSplit.SplitWrapper
 open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
@@ -218,5 +219,56 @@ theorem returnsForwarded (p : Checked) (policy : RunPolicy) (d callback : Checke
   have body := Array.toList_inj.mp binding.exactBody
   cases status <;> cases stack <;> simp [exec, advance, terminal, body, forwardCode, restoredForward,
     MachineWorker.afterReturn, bind, pure, Except.bind, Except.pure]
+
+private theorem child_cut_slots (cap : Nat) (cells : Array Value) (first leftCut rightCut length : UInt64)
+    (a : Extras) (tail : Slots) :
+    let out := children cap cells first leftCut rightCut length a ++ tail
+    out[2]? = some (some (.word leftCut)) ∧ out[3]? = some (some (.word rightCut)) := by
+  dsimp only
+  constructor
+  · rw [Array.getElem?_append_left (by simp [children] <;> omega)]
+    unfold children
+    rw [Array.getElem?_append_left (by change 2 < 5; decide)] <;> rfl
+  · rw [Array.getElem?_append_left (by simp [children] <;> omega)]
+    unfold children
+    rw [Array.getElem?_append_left (by change 3 < 5; decide)] <;> rfl
+
+/-- The wrapper lends the same cut to the child's left count and right start. The checked
+    repeated-word certificates preserve both positions at every finite reference visit. -/
+theorem cut_retained (p : Checked) (policy : RunPolicy) (callback : CheckedProc)
+    (found : p.procs.find? (·.decl.name == callback.decl.name) = some callback)
+    (accepted : ScalarInputs.preserves p callback 2 = true ∧ ScalarInputs.preserves p callback 3 = true)
+    (cap : Nat) (cells : Array Value) (cut size : UInt64) (initial : Extras) (pc : Nat) (out : Slots)
+    (path : History p policy callback (entrySlots callback (children cap cells 0 cut cut (size-cut) initial)) pc out) :
+    out[2]? = some (some (.word cut)) ∧ out[3]? = some (some (.word cut)) := by
+  obtain ⟨left,right⟩ := child_cut_slots cap cells 0 cut cut (size-cut) initial
+    (Array.replicate callback.decl.locals.length none)
+  exact ⟨(ScalarInputs.preserves_slot found accepted.1 path).trans left,
+         (ScalarInputs.preserves_slot found accepted.2 path).trans right⟩
+
+/-- Restore the caller on an actual callback return. Its two returned cut words may be named
+    independently because the reached history and the scalar certificates determine them. -/
+theorem returns_checked_cut (p : Checked) (policy : RunPolicy) (d callback : CheckedProc)
+    (binding : Binding wrapperCode d.code.toList) (pc : Nat) (status : Bool)
+    (terminal : callback.code[pc]? = some (.ret status)) (cap : Nat) (cells changed : Array Value)
+    (cut size leftCut rightCut : UInt64) (initial final : Extras) (tail : Slots) (mem : Memory)
+    (stack : List Continuation) (fuel : Nat)
+    (found : p.procs.find? (·.decl.name == callback.decl.name) = some callback)
+    (accepted : ScalarInputs.preserves p callback 2 = true ∧ ScalarInputs.preserves p callback 3 = true)
+    (path : History p policy callback (entrySlots callback (children cap cells 0 cut cut (size-cut) initial)) pc
+      (children cap changed 0 leftCut rightCut (size-cut) final ++ tail)) :
+    let s := staged cap cells cut initial (some (.word size)) (some (.word (size-cut))) (some (.word 0))
+    let k := Continuation.mk ⟨d,4,moveArgs s wrapOrder⟩ wrapOrder [] 5 6
+    let out := children cap changed 0 leftCut rightCut (size-cut) final ++ tail
+    exec p policy (fuel+2) ⟨callback,pc,out⟩ (k::stack) mem =
+      MachineWorker.afterReturn p policy fuel stack status
+        (staged cap changed cut final (some (.word size)) (some (.word (size-cut))) (some (.word 0))) mem := by
+  obtain ⟨oldLeft,oldRight⟩ := cut_retained p policy callback found accepted cap cells cut size initial pc _ path
+  obtain ⟨newLeft,newRight⟩ := child_cut_slots cap changed 0 leftCut rightCut (size-cut) final tail
+  have left : leftCut = cut := by simpa using newLeft.symm.trans oldLeft
+  have right : rightCut = cut := by simpa using newRight.symm.trans oldRight
+  subst leftCut
+  subst rightCut
+  exact returns p policy d callback binding pc status terminal cap cells changed cut size initial final tail mem stack fuel
 
 end TypedSplit.SplitWrapper

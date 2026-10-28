@@ -9,6 +9,8 @@ open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine TypedSplit.
 #print axioms TypedSplit.SplitWrapper.forwards
 #print axioms TypedSplit.SplitWrapper.returns
 #print axioms TypedSplit.SplitWrapper.returnsForwarded
+#print axioms TypedSplit.SplitWrapper.cut_retained
+#print axioms TypedSplit.SplitWrapper.returns_checked_cut
 
 private def asWord : Value → Option UInt64 | .word x => some x | _ => none
 
@@ -66,6 +68,9 @@ private def inspectFile (path : String) (reversed : Bool) : IO Unit := do
       wrapper.decl.isPrivate && forwarder.decl.isPrivate && callback.decl.isPrivate &&
       forwarder.decl.foreignSymbol.isNone && callback.decl.foreignSymbol.isNone do
     throw (IO.userError "callback or frame layout differs")
+  unless ScalarInputs.preserves p forwarder 2 && ScalarInputs.preserves p forwarder 3 do
+    throw (IO.userError "the generated repeated cut did not receive both scalar certificates")
+  IO.println s!"reversed={reversed}: left count and right start retain the caller cut at every checked history visit"
   observeExits p wrapper reversed
   IO.println s!"reversed={reversed}: {p.procs.length} checked procedures, {wrapper.decl.name} -> {forwarder.decl.name} -> {callback.decl.name}; seven wrapper and three forwarding instructions bound"
 
