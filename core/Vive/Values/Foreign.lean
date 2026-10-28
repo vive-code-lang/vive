@@ -15,7 +15,27 @@ def isCSymbol (name : String) : Bool :=
     "_Noreturn", "_Static_assert", "_Thread_local"]
   Identifier.valid name && !keywords.contains name
 
-/-- The C wrapper stages every vacant word and copies only words promised on
+/-- Private providers take word values and owned word buffers by value.
+Vacant slots point to staged outputs of the declared type. -/
+inductive Param where
+  | wordIn | wordOut | bufferIn | bufferOut
+  deriving BEq, Repr
+
+def param (s : Slot) : Param :=
+  if s.ty == .buf .word then (if s.live then .bufferIn else .bufferOut)
+  else (if s.live then .wordIn else .wordOut)
+
+/-- A whole-buffer transfer changes custody on success. Ordinary refusal
+preserves its entry occupancy and a retained input keeps its original descriptor. -/
+def transfersOnSuccess (d : Proc) (s : Slot) : Bool :=
+  s.ty != .buf .word || (d.liveOnExit true s == !s.live && d.liveOnExit false s == s.live)
+
+theorem word_buffer_exits (d : Proc) (s : Slot) (h : s.ty = .buf .word) :
+    transfersOnSuccess d s = true ↔
+    d.liveOnExit true s = !s.live ∧ d.liveOnExit false s = s.live := by
+  simp [transfersOnSuccess, h]
+
+/-- The C wrapper stages every vacant output and copies only values promised on
     the exit the provider actually takes. -/
 def exitWrites (d : Proc) (staged : List (Slot × Nat)) (ok : Bool) :=
   staged.filter fun (s, _) => d.liveOnExit ok s
@@ -25,6 +45,16 @@ theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
     d.args[i]? = some s ∧ s.live = false ∧ s.name ∈ (if ok then d.yes else d.no) := by
   simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
     and_assoc, and_left_comm, and_comm]
+
+/-- A vacant buffer output is copied from staging exactly on the successful
+foreign exit. A refusing provider cannot publish its staged descriptor. -/
+theorem buffer_output_publication {d : Proc} {s : Slot} {i : Nat}
+    (atArg : d.args[i]? = some s) (buffer : s.ty = .buf .word) (vacant : s.live = false)
+    (admitted : transfersOnSuccess d s = true) (ok : Bool) :
+    (s,i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔ ok = true := by
+  obtain ⟨yes,no⟩ := (word_buffer_exits d s buffer).mp admitted
+  rw [mem_exitWrites]
+  cases ok <;> simp_all [Proc.liveOnExit]
 
 /-- Writes form a subsequence of the declaration order, so each formal index
     occurs at most once, even when an unchecked exit repeats a name. -/

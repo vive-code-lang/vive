@@ -112,3 +112,43 @@ done:
   set result i
   return ok
 end
+
+# Every second increment also changes a visible word.
+proc alternate_observed in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  locals i:word
+  set i start
+  set result 9
+first:
+  lt i limit -> inc_first done
+inc_first:
+  add i i 1
+  jump second
+second:
+  lt i limit -> inc_second done
+inc_second:
+  add i i 1
+  add result result 1
+  jump first
+done:
+  return ok
+end
+
+# The entry branch chooses between two counter loops with different exits.
+proc counter_exits in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+  set result start
+  eq start 0 -> first second
+first:
+  lt result limit -> inc_first plain
+inc_first:
+  add result result 1
+  jump first
+second:
+  lt result limit -> inc_second marked
+inc_second:
+  add result result 1
+  jump second
+marked:
+  xor result result 255
+plain:
+  return ok
+end
