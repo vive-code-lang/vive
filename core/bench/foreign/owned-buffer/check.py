@@ -72,7 +72,7 @@ def check(work):
     clang=os.environ.get('VIVE_CLANG','clang')
     cc_san=os.environ.get('VIVE_CLANG_SAN',clang)
     profiles=[
-        ('gcc',gcc,['-O3','-flto']),('clang',clang,['-O3','-flto','-fuse-ld=gold']),
+        ('gcc',gcc,['-O3','-DNDEBUG','-flto']),('clang',clang,['-O3','-DNDEBUG','-flto','-fuse-ld=gold']),
         ('gcc-san',gcc,['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie']),
         ('clang-san',cc_san,['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie'])]
     for name,cc,opts in profiles:
