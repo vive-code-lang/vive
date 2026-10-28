@@ -1,0 +1,41 @@
+# Use the backing while the late duty remains live
+
+This is an independent Core control for the next Surface composition experiment.
+No owning Surface body or new source syntax is admitted by this corpus.
+
+The client calls `target_first`. Success consumes the pending read and receipt,
+then exchanges the backing word with 777, releases the backing, and returns the
+old word plus the separate LateAck duty. Refusal spends the receipt and returns
+the same Read<Both>. Both exits retain the exact incoming view. The exchange has
+an explicit refusal continuation which still releases backing and retains LateAck;
+this is a policy choice, not a proof that every backing has an element.
+
+The test driver supplies the private issuer and receipts, retries target refusal,
+and settles/recycles after the client returns. It must no longer inspect or drop
+the backing: that work has moved into the independently authored client. The
+existing split oracle and allocation observer remain byte-for-byte unchanged.
+The expected first word stays zero, the observed freed word is 777, and stale
+receipt/generation-exhaustion behavior remains identical. This is still a scripted
+receiver, not a real I/O adapter or complete Surface lifecycle implementation.
+
+The source neighbors reject abandoned LateAck, receipt reuse, wrong phases,
+backing use after release and faults before or after release. Ordinary Core may
+implicitly dispose of a disposable local buffer on return; omitting an explicit
+`drop data` is not an ownership failure. The non-disposable LateAck is different.
+
+## Before choosing source syntax
+
+Compare S0's named-product match with inferred role bindings against this same
+boundary. The result can flatten to private slots without creating a storable
+anchored product. Preserve every branch role in authoring context and source maps.
+
+A larger client that also attempts `late_ack` has three distinct live sets:
+settled success, original Read<Both> on target refusal, or LateAck on late refusal.
+Those cannot share one ordinary Core refusal exit by erasing the difference or
+returning a scalar tag beside lost duties. Compare checked continuation lowering
+and an explicit multi-alternative transport before widening that profile. This
+control deliberately keeps two expressible exits and leaves settlement outside.
+
+No token-efficiency, binary-size or performance result follows from this control.
+Provider-query/context, adapters, branch bodies and repair costs remain charged
+when complete clients are compared. The stopped paid authoring cohort stays stopped.

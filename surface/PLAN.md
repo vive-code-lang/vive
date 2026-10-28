@@ -20,6 +20,20 @@ The owner approved this sequence and explicitly requires [independent behavior a
 
 The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Revision-checked body edits now have independent crash/concurrency/native controls; their six-task format replay saves about 6.6% on counted context/request/reply tokens, with whole-agent cost still unmeasured. Optional shared procedures reduce emitted source but did not shrink complete test executables, so inline remains the default. Scalar Result constructors, identical-contract forwarding, copyable locals and exhaustive matching are implemented. Named outcomes now carry zero to three scalar payloads, preserving both ordinary error causes. The independently frozen [structured-outcome matrix](tests/structured/README.md) and [resource-exit controls](tests/resources/README.md#early-returns-and-modeled-traps) have reference/native evidence. The opaque-owner connector now lowers actual Surface clients and matches the original thirteen-case control; generated cleanup covers modeled Surface traps only. The checked declaration query and bounded binding validator now pass their independent fixtures. Exact-error `?`, explicit checked word-library calls, selected one-owner finalizers and private copyable outcome parameters are implemented. Reusable policy helpers preserve caller values and both ordinary error causes; next measure their complete authoring cost and freeze the next resource transition contract. Preserve ordinary errors, modeled traps, both cleanup-error payloads and every custody obligation. Optional module/declaration forms remain an authoring experiment, with nominal distinctions and explicit public boundaries intact. None of these experiments may redefine the minimum gate around the current result.
 
+### Active operation-composition step
+
+The private whole-operation forwarder is implemented in S-OWNER-008 and
+qualified through actual Core/reference/native execution. Its isolated source
+saving does not satisfy the aggregate token gate. The next
+[independent control](tests/operations/composition/README.md) moves backing use
+and release into the client while a LateAck remains live. Freeze its misuse
+neighbors and qualify it against the unchanged allocation and receipt oracle
+before extending Surface bodies. Compare named-product matching with inferred
+branch roles; neither grants storable anchored sums or an implicit finalizer.
+A subsequent client with target and late-ack refusal has three distinct live
+sets, which need explicit continuation/transport handling rather than one
+scalar tag that loses custody. The paid authoring cohort stays stopped.
+
 ### Resource connector sequence
 
 1. **Read checked contracts.** Consume the Core-owned query through a thin Surface adapter. Compare its visible procedures, nominal types, formal order, entry/exit occupancy and declared loan sources against independent fixtures. Reject unsupported shapes explicitly. Reading a contract grants no host execution authority.

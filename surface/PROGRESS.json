@@ -294,26 +294,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-forwarding-paired-publication",
-    "summary": "Committed source 6e2b1701 and the D51 rebuilt-tool replay both pass. D52/C51 paired conformance, 392 unit tests, site links and 16 Chromium reader cases pass; publish the focused commits, hand shared spec paths back and continue lifecycle composition.",
+    "status": "operation-composition-control-freeze",
+    "summary": "D52/C51 published at 6f11b504 with accepted push broadcast and shared spec handback. Freeze independent client-side backing-use/release and retained-LateAck controls before implementing owning Surface bodies.",
     "paths": [
-      "surface/compiler",
-      "surface/tests/operations",
-      "docs/research/operation-source-boundary.md",
+      "surface/tests/operations/composition",
+      "surface/tests/operations/split",
+      "surface/PLAN.md",
       "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "surface/spec",
-      "core/spec",
-      "docs/spec",
-      "scripts/specs.py"
+      "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the small source, evidence, accounting and D52 commits together, verify the mandatory broadcast and hand shared spec files back",
-      "Continue complete branch-composition controls; isolated source ratios do not satisfy the minimum whole-agent gate"
+      "Qualify the frozen hand-Core composition control against the unchanged literal runtime oracle and allocation observer",
+      "Compare named-product matching with inferred branch-role authoring before admitting a source form",
+      "Retain every branch duty and actual view; complete lifecycle and whole-agent efficiency gates remain open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "cc2f9f06033a2b3882b266f4ff69a210822cc5f7"
+    "published_checkpoint": "6f11b5044fb72e091fe9283dc300b94ae554dac9"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1662,7 +1659,7 @@
       "c_products_identical": 4,
       "new_surface_source_recompiled": false
     },
-    "next_source_slot": "D52/C51 in preparation after explicit D51 handback at dd18dd9f",
+    "next_source_slot": "D52/C51 published; shared spec paths returned to Core",
     "split_compact_control": {
       "source_and_tools": "af656429d80c908d1615b91134392187c7d7214e",
       "report": "docs/spec/results/surface-operation-split-compact.json",
@@ -1698,7 +1695,7 @@
     },
     "next_composition_plan": "docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone",
     "private_forwarding": {
-      "status": "implemented-and-finitely-qualified; paired D52 publication in progress",
+      "status": "implemented-and-finitely-qualified; paired D52/C51 published",
       "implementation": "surface/compiler/operation_forwarding.py",
       "guide": "surface/tests/operations/split/README.md#private-source-forwarding",
       "source_corpus": "surface/tests/operations/split/forwarding-source.json",
@@ -1723,6 +1720,15 @@
         "mutant_native_observations": 18,
         "receipts": "Both complete reports agree with the original qualification except source_revision and core_tools_built_from; replay receipts remain local"
       }
+    },
+    "composition_control": {
+      "status": "source-admission-preflight; freezing before Surface implementation",
+      "guide": "surface/tests/operations/composition/README.md",
+      "corpus": "surface/tests/operations/composition/rejections.json",
+      "positive_misuse_pairs": 11,
+      "runtime_qualified": false,
+      "surface_admitted": false,
+      "scope": "Client consumes backing on success and returns observation plus LateAck; refusal returns original Read<Both>; scripted driver still settles/recycles"
     }
   }
 }

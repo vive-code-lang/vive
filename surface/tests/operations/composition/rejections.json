@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "cases": [
+    {
+      "id": "late-duty-is-not-a-buffer",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "ok slot observed late err slot both",
+          "new": "ok slot observed err slot both"
+        },
+        {
+          "old": "  drop data",
+          "new": "  drop data\n  drop late"
+        }
+      ],
+      "at": "  drop late",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "released-backing-is-not-live",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  drop data",
+          "new": "  drop data\n  buffer.len observed data"
+        }
+      ],
+      "at": "  buffer.len observed data",
+      "diagnostic": "'data' is not definitely live"
+    },
+    {
+      "id": "consumed-target-receipt-is-not-live",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  drop data",
+          "new": "  drop data\n  drop notice"
+        }
+      ],
+      "at": "  drop notice",
+      "diagnostic": "'notice' is not definitely live"
+    },
+    {
+      "id": "success-consumes-original-read",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  drop data",
+          "new": "  drop data\n  drop both"
+        }
+      ],
+      "at": "  drop both",
+      "diagnostic": "'both' is not definitely live"
+    },
+    {
+      "id": "cannot-drop-retained-root",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  drop data",
+          "new": "  drop data\n  drop slot"
+        }
+      ],
+      "at": "  drop slot",
+      "diagnostic": "a borrowed parameter cannot be dropped"
+    },
+    {
+      "id": "pending-input-cannot-fault",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  call target_first slot both notice 0 data late ?",
+          "new": "  fault"
+        }
+      ],
+      "at": "  fault",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "released-backing-does-not-settle-duty",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  return ok",
+          "new": "  fault"
+        }
+      ],
+      "at": "  fault",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "exchange-refusal-must-retain-duty",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "  buffer.exchange data 0 observed -> release release",
+          "new": "  buffer.exchange data 0 observed -> release failed\nfailed:\n  fault"
+        }
+      ],
+      "at": "  fault",
+      "diagnostic": "no implicit disposer"
+    },
+    {
+      "id": "wrong-receipt-kind",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "notice:Receipt<Target>@slot",
+          "new": "notice:Receipt<Ack>@slot"
+        }
+      ],
+      "at": "  call target_first slot both notice 0 data late ?",
+      "diagnostic": "expected"
+    },
+    {
+      "id": "wrong-incoming-phase",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "both:Read<Both>@slot",
+          "new": "both:Read<Submitted>@slot"
+        }
+      ],
+      "at": "  call target_first slot both notice 0 data late ?",
+      "diagnostic": "expected"
+    },
+    {
+      "id": "late-duty-is-not-settled",
+      "control": "direct.vive",
+      "edits": [
+        {
+          "old": "late?:LateAck@slot",
+          "new": "late?:Settled@slot"
+        }
+      ],
+      "at": "  call target_first slot both notice 0 data late ?",
+      "diagnostic": "expected"
+    }
+  ]
+}

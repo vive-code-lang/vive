@@ -22,38 +22,44 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-**Private whole-operation forwarding is implemented and finitely qualified.**
-Source `6e2b1701` passes five positive sources, sixteen refusals, four generated
-Core units, retained-word writeback and eight boundary refusals. The actual
-Surface receiver passes six Reference and 48 native observations, including
-allocation denial, plus three admitted policy mutants (18/18 observations).
-The [source/runtime records](../docs/spec/results/surface-operation-forwarding-runtime.json)
-retain the original source/tool pin. Rebuilt Core D51 tools at `d678e7b3`
-repeat both complete receivers with identical recorded commands and observations
-apart from their Git revisions; the replay receipts remain local.
+**D52/C51 is published at `6f11b504`; continue operation composition.**
+The board accepted the push announcement and the shared spec paths are handed
+back to Core. No Core implementation scope is claimed by this checkout.
 
-Core explicitly handed back the shared edition files after publishing D51 at
-`dd18dd9f`. D52/C51 now documents S-OWNER-008 and preserves the Core mutable-split
-and inferred-call rules without extending their Surface admission. The paired conformance, 290-page site/link check and 16 Chromium reader cases
-pass. Publish the small source/evidence/accounting/spec commits, verify the
-board receipt and hand the shared spec paths back to Core.
-The latest full unit run passes 392 tests. Static paired checks and Core
-conformance pass: 103 source fixtures, 23 bounded oracle inputs, nine native
-storage programs and four Rust-host inputs.
+The next [independent Core control](tests/operations/composition/README.md)
+uses and releases returned backing inside the client while retaining LateAck.
+Target refusal returns the original read. Eleven positive/misuse pairs pass
+source-admission preflight; they are being frozen before new Surface body
+admission. Native qualification of this composition control is next. Its source
+is not yet accepted Surface syntax, and the complete lifecycle is still partly
+in the scripted driver. Preserve the existing split oracle and allocation observer.
+
+The published forwarding source at `6e2b1701` passes five positive sources,
+sixteen refusals, four generated Core units, retained-word writeback and eight
+boundary refusals. Actual Surface translation passes six Reference and 48 native
+observations plus three admitted policy mutants (18/18). The
+[retained runtime record](../docs/spec/results/surface-operation-forwarding-runtime.json)
+keeps its original source/tool pin. Later rebuilt tools through `08f6d7f` repeat
+the complete runtime receiver with identical receipts apart from the Git pins,
+and all four C products match. Rebuilt `vive` at `6f11b504` also repeats all eleven
+retained admission receipts and admits the four generated runtime units after
+the scalar-check cache change. These later replay receipts remain local.
+
+The last full suite passes 392 tests. D52 paired conformance passes 103 source
+fixtures, 23 bounded oracle inputs, nine native storage programs and four
+Rust-host inputs. The 290-page site check and 16 Chromium reader cases pass.
+These recorded checks do not certify arbitrary future compiler edits.
 
 The [source diagnostic](authoring/operations/README.md) counts 12 Surface client
-tokens versus 68 direct-Core tokens on both pinned tokenizers. Charging the
-provider leaves only about 4% fewer tokens. This does not establish the minimum
-aggregate source or whole-agent gate. Continue the
-[complete lifecycle composition gate](../docs/research/operation-source-boundary.md#the-next-gate-is-composition-not-a-shorter-alias-alone)
-after publication; do not stop at this forwarding result. The paid authoring
-cohort stays stopped.
+tokens versus 68 direct-Core tokens. Charging the provider leaves only about 4%
+fewer tokens. The aggregate source and whole-agent gates remain open. Continue
+composition beyond this alias; the paid authoring cohort stays stopped.
 
 The read-only Opus review found no confirmed compiler defect in its supplied
-scope. Its evidence-runner findings are fixed: optimized Python rejects, every
-Core input remains separately replayable, and full-source replies retain every
-displayed operation contract. General owning bodies, stored products, imported
-pending units, host owning transport and external event adapters remain open.
+scope. Its runner findings are fixed: optimized Python rejects, each Core input
+remains separately replayable, and full-source replies retain every displayed
+operation contract. General owning bodies, stored products, imported pending
+units, host owning transport and external event adapters remain open.
 
 ## Earlier checkpoints and retained evidence
 
