@@ -1,0 +1,11 @@
+module bounds;
+domain N = 0..7;
+domain Unit = 0..0;
+sum One { Only }
+sum Three { A, B, C }
+sum Five { F0, F1, F2, F3, F4 }
+sum Mixed { Empty, Zero(Unit) }
+
+pub ignored(one:One, three:Three, five:Five, mixed:Mixed) -> N {
+    return 7;
+}
