@@ -319,10 +319,11 @@
       "Source counter 3cce15b9: Surface authored 702 vs direct Core 377/376; complete closure 2372/2374 vs 2047/2048",
       "261 unit groups, paired D36/C35 and 243 atlas pages / 41,748 local links pass",
       "Separate full vector replay at 05210242 with coherent current tools: both Surface and Core treatments each pass 64 Reference /192 native per compiler, original refusals/mutations, eight empty sanitizer batch logs",
-      "262 unit groups and paired D37/C36, 282 reviewed sources; original execution/count pins retained"
+      "262 unit groups and paired D37/C36, 282 reviewed sources; original execution/count pins retained",
+      "Merged atlas at ec59ebed: 243 pages /41756 local links; subsequent Core Lake edit only adds a proof build root"
     ],
     "remaining": [
-      "Regenerate atlas/link report after D37/C36 integration, fetch and publish cohesive vector commits with verified broadcast",
+      "Publish cohesive vector commits with verified broadcast; original executable pins remain unchanged",
       "Measure optional compiled declaration queries on a real Surface workflow with cold setup and binary size counted",
       "Run a visible development agent pilot with actual failures, teaching, tools and repair costs; not held-out S3 acceptance",
       "Continue evaluating typed-binding/source repetition without treating a free adapter as sufficient or settling at 2.15x"

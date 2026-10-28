@@ -42,7 +42,10 @@ handwritten Core arms pass the entire unchanged matrix: each compiler has
 64 Reference /192 native observations per treatment, with the original refusals
 and admitted mutations. All eight sanitizer batch logs are empty. The fresh
 record at `93806973` preserves the earlier reports and source-count provenance.
-All 262 unit groups and paired D37/C36 checks pass. Xatu released the paired paths;
+All 262 unit groups, paired D37/C36 and the merged atlas (243 pages /41,756
+local links) pass. Later merge `ec59ebed` adds a default proof-build root and
+DefraDB port files, without changing the qualified compiler/library sources.
+Xatu released the paired paths;
 this fixture changes no language rule or Surface borrowed-view support.
 
 Next publish the vector checkpoint and send DefraLens the frozen commits,
