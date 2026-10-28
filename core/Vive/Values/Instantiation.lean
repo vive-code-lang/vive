@@ -28,6 +28,11 @@ private def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
   p.filterMapReachable fun ins pc => some (ins, pc)
 
+/-- Whether every instruction survives specialization. Foreign leaves have no executable body. -/
+def CheckedProc.allReachable (p : CheckedProc) : Result Bool := do
+  if p.decl.foreignSymbol.isSome then return p.code.isEmpty
+  return (← p.reachableMask).all id
+
 private def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) :=
   p.filterMapReachable fun ins _ => match ins with
     | .step (.call name args _ _) .. => some (name, args)
