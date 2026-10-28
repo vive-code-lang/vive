@@ -4,10 +4,10 @@ The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the c
 
 | Coverage | Methods |
 | --- | ---: |
-| Direct | 14 |
+| Direct | 15 |
 | Limited by input type, output type or failure behavior | 30 |
 | Composable from existing operations | 4 |
-| Missing | 48 |
+| Missing | 47 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
@@ -20,3 +20,5 @@ A standalone shared slice can now create a double-ended iterator. Its elements a
 The four shared predicate splitters return borrowed chunks of the original slice. Unbounded cursors can advance from either end. Bounded cursors yield the final remainder without invoking the predicate. The caller evaluates the predicate on each borrowed probe and passes its answer back, so these four methods count as limited. [Predicate splitting](../../bench/slice-split/README.md)
 
 A caller can supply the ordering or partition predicate for each borrowed resident. A projected-key search uses the same probe and computes its key in the caller. The search table cites `56a166fc` for these three rows. Its checks compare each comparison ordinal and the final position with Rust 1.88. [Checked search](../slice_search_by.vive) · [Rust comparison cases](../../bench/slice-search-by/check.py)
+
+An owning boxed slice can transfer its backing allocation to a vector. The resulting capacity equals the slice length. [Boxed-slice conversions](../../bench/boxed-slice/README.md)
