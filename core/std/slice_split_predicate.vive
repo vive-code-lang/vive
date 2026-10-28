@@ -21,18 +21,20 @@ private proc split_open<T,D> in data:slice<T> limit:word rev:word cap:word it?:S
 end
 
 proc slice_split<T> in data:slice<T> it?:SliceSplit<T,SplitBothEnds>@data ok = it err =
-  locals live:word no:word
+  locals live:word reverse:word capped:word
   set live 1
-  set no 0
-  call split_open<T,SplitBothEnds> data live no no it ?
+  set reverse 0
+  set capped 0
+  call split_open<T,SplitBothEnds> data live reverse capped it ?
   return ok
 end
 
 proc slice_rsplit<T> in data:slice<T> it?:SliceSplit<T,SplitBothEnds>@data ok = it err =
-  locals live:word no:word
+  locals live:word reverse:word capped:word
   set live 1
-  set no 0
-  call split_open<T,SplitBothEnds> data live live no it ?
+  set reverse 1
+  set capped 0
+  call split_open<T,SplitBothEnds> data live reverse capped it ?
   return ok
 end
 
@@ -45,9 +47,10 @@ proc slice_splitn<T> in data:slice<T> limit:word it?:SliceSplit<T,SplitAtMost>@d
 end
 
 proc slice_rsplitn<T> in data:slice<T> limit:word it?:SliceSplit<T,SplitAtMost>@data ok = it err =
-  locals yes:word
-  set yes 1
-  call split_open<T,SplitAtMost> data limit yes yes it ?
+  locals reverse:word capped:word
+  set reverse 1
+  set capped 1
+  call split_open<T,SplitAtMost> data limit reverse capped it ?
   return ok
 end
 
