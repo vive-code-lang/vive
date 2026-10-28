@@ -1,5 +1,4 @@
-import Vive.Memory
-import Vive.Values.ByteRanges.Guards
+import Vive.Values.ByteRanges.AddressWord
 
 /-! Borrowed buffers at the 64-bit C boundary. The host supplies live storage
     for each nonempty view and each aligned writable result word. Address arithmetic
@@ -134,21 +133,45 @@ def bounds (v : View) : UInt64 × UInt64 :=
 def boundsOverlap (a b : View) : Bool :=
   decide ((bounds a).1 ≤ (bounds b).2 ∧ (bounds b).1 ≤ (bounds a).2)
 
-private theorem not_at_zero (x : UInt64) (h : x ≠ 0) : ¬ x ≤ 0 := by
-  have nz : x.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using h
-  simpa [UInt64.le_iff_toNat_le] using nz
+/-- Opening the bounds rejects a wrapped final byte before any pair is tested. -/
+def opens (v : View) : Bool :=
+  v.size == 0 || (v.base != 0 && decide (v.base ≤ v.base + (v.size - 1)))
+
+namespace AddressWord
+
+def ofView (v : View) : Range 64 := ⟨v.base.toBitVec, v.size.toBitVec⟩
+
+theorem toBitVec64_eq_zero (x : UInt64) : x.toBitVec = 0#64 ↔ x = 0 := UInt64.toBitVec_inj
+
+theorem opens64 (v : View) : (ofView v).opens = ByteRanges.opens v := by
+  apply Bool.eq_iff_iff.mpr
+  simp [Range.opens, Range.last, ofView, ByteRanges.opens, UInt64.le_iff_toBitVec_le, toBitVec64_eq_zero]
+
+theorem bounds64 (v : View) : (ofView v).bounds =
+    ((ByteRanges.bounds v).1.toBitVec, (ByteRanges.bounds v).2.toBitVec) := by
+  by_cases h : v.size = 0
+  · simp [ofView, Range.bounds, ByteRanges.bounds, h, BitVec.allOnes]
+  · simp [ofView, Range.bounds, Range.last, ByteRanges.bounds, h, toBitVec64_eq_zero]
+
+theorem overlap64 (a b : View) : overlap (ofView a) (ofView b) = ByteRanges.boundsOverlap a b := by
+  rw [overlap, bounds64, bounds64]
+  rfl
+
+end AddressWord
+
+theorem opens_eq_valid (v : View) : opens v = valid v := by
+  apply Bool.eq_iff_iff.mpr
+  rw [← AddressWord.opens64, AddressWord.opens_iff (by decide), valid_iff]
+  simp [AddressWord.ofView, AddressWord.toBitVec64_eq_zero, View.fits, UInt64.size]
 
 theorem bounds_overlap_eq (va : valid a = true) (vb : valid b = true) :
     boundsOverlap a b = overlap a b := by
-  unfold boundsOverlap
-  rw [← overlapLast_eq va vb]
-  by_cases ha : a.size = 0 <;> by_cases hb : b.size = 0
-  · simp [bounds, overlapLast, ha, hb]
-  · have first : b.base ≠ 0 := (((valid_iff b).mp vb).resolve_left hb).1
-    simp [bounds, overlapLast, ha, hb, not_at_zero b.base first]
-  · have first : a.base ≠ 0 := (((valid_iff a).mp va).resolve_left ha).1
-    simp [bounds, overlapLast, ha, hb, not_at_zero a.base first]
-  · simp [bounds, overlapLast, ha, hb]
+  have opened := fun (v : View) (h : valid v = true) => (AddressWord.opens64 v).trans ((opens_eq_valid v).trans h)
+  have equivalent := AddressWord.no_overlap_iff (by decide) _ _ (opened a va) (opened b vb)
+  rw [AddressWord.overlap64] at equivalent
+  have decisions : boundsOverlap a b = false ↔ overlap a b = false :=
+    equivalent.trans (no_overlap_iff a b).symm
+  cases x : boundsOverlap a b <;> cases y : overlap a b <;> simp_all
 
 /-- The last byte of the second range falls within one unsigned interval starting
     at the first base. If the interval's width overflows, any two valid ranges intersect. -/
@@ -163,32 +186,6 @@ private theorem mod_once {n u : Nat} (h : n < u + u) :
   split
   · exact Nat.mod_eq_of_lt ‹_›
   · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-
-/-- Opening the bounds rejects a wrapped final byte before any pair is tested. -/
-def opens (v : View) : Bool :=
-  v.size == 0 || (v.base != 0 && decide (v.base ≤ v.base + (v.size - 1)))
-
-theorem opens_eq_valid (v : View) : opens v = valid v := by
-  by_cases empty : v.size = 0
-  · simp [opens, valid, empty]
-  by_cases zero : v.base = 0
-  · simp [opens, valid, zero, empty]
-  have positive : v.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using empty
-  have one : 1 ≤ v.size := UInt64.le_iff_toNat_le.mpr (by simp; omega)
-  have baseBound := v.base.toNat_lt
-  have sizeBound := v.size.toNat_lt
-  have top : v.base ≤ 0xffffffffffffffff := UInt64.le_iff_toNat_le.mpr (by simp [UInt64.size] at *; omega)
-  simp only [UInt64.size] at baseBound sizeBound
-  have last := @mod_once (v.base.toNat + (v.size.toNat - 1)) (2^64) (by omega)
-  have order : v.base ≤ v.base + (v.size - 1) ↔ v.size - 1 ≤ 0xffffffffffffffff - v.base := by
-    rw [UInt64.le_iff_toNat_le, UInt64.le_iff_toNat_le, UInt64.toNat_add,
-        UInt64.toNat_sub_of_le _ _ one, UInt64.toNat_sub_of_le _ _ top]
-    simp only [UInt64.toNat_one, last]
-    change (v.base.toNat ≤ (if v.base.toNat + (v.size.toNat - 1) < 2^64 then
-      v.base.toNat + (v.size.toNat - 1) else v.base.toNat + (v.size.toNat - 1) - 2^64)) ↔
-      v.size.toNat - 1 ≤ 18446744073709551615 - v.base.toNat
-    split <;> omega
-  simp only [opens, valid, order]
 
 theorem overlapOffset_eq (va : valid a = true) (vb : valid b = true) :
     overlapOffset a b = overlap a b := by
