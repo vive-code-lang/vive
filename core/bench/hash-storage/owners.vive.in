@@ -1,0 +1,66 @@
+import ../../std/@MODULE@.vive
+
+private proc fill_owners in table:@TABLE@ count:word ok = err =
+  locals i:word tail:word key:word item:owner added:word
+  set i 0
+again:
+  lt i count else done
+  xor tail i 90
+  owner.from item i tail else refused
+  @PUT@
+  drop added
+  add i i 1
+  jump again
+retained:
+  @RETURNED@
+  drop item
+refused:
+  return err
+done:
+  return ok
+end
+
+private proc cut_owners in table:@TABLE@ count:word holes:word ok = err =
+  locals i:word step:word key:word query:owner tail:word old:owner
+  eq holes 0 -> done start
+start:
+  select.eq step holes 1 2 1
+  set i 0
+again:
+  lt i count else done
+  @TAKE@
+  drop old
+  @DROP_QUERY@
+  add i i step
+  jump again
+missing:
+  @DROP_QUERY@
+refused:
+  return err
+done:
+  return ok
+end
+
+proc owner_trace in reserve:word count:word holes:word refill:word result?:word ok = result err =
+  locals table:@TABLE@ before:word empty:word again:word h:word
+  call @INIT@ table reserve else refused
+  call fill_owners table count else discard
+  call cut_owners table count holes else discard
+  call @LEN@ table before else discard
+  call @CLEAR@ table else discard
+  call @LEN@ table empty else discard
+  call fill_owners table refill else discard
+  call @LEN@ table again else discard
+  call @CLEAR@ table else discard
+  mul h before 33
+  add h h empty
+  mul h h 33
+  add h h again
+  drop table
+  move h result
+  return ok
+discard:
+  drop table
+refused:
+  return err
+end
