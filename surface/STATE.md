@@ -33,8 +33,10 @@ checker merge at `06d9611c`, using tools built at that same revision. The checkp
 D45/C44 is committed at `7393a1a2` on public D44/C43 `c0364581`; all 92 Core
 conformance fixtures pass locally there. Both complete named/collection suites
 pass again at `a25425fb` with tools built from the same revision. The retained
-reports preserve their original cohorts; Core peer review and final upstream
-integration precede publication. See `tests/named-exports/README.md`
+reports preserve their original cohorts. Core accepted the provider-scope
+wording correction `3e4f9497`; the complete collection suite additionally passes
+at `af558cd9` after scalar-capacity admission changed. Final upstream
+integration and a verified broadcast precede the next resource-module slice. See `tests/named-exports/README.md`
 and the latest `active_work` checkpoint. The earlier collection details below
 retain exact evidence pins; they are not a reason to stop.
 

@@ -66,7 +66,10 @@ limits. No source-token, whole-agent or deployment advantage is established.
 The paired D43/C42 specification adds S-LIBRARY-002 on Core D42/C41.
 The complete suite repeats at `31c73092`, with coherent tools at `0114c3b4`,
 after the later compiled-query and Reference changes. The [current record](../../../../docs/spec/results/surface-collection-instances-current.json)
-keeps those observations and two failed source-consistency attempts: a concurrent
+now records a further complete replay at `af558cd9`, with tools built from the
+same revision after Core extended scalar capacity preservation. All observations
+and controls agree with the earlier `a25425fb` and `31c73092` runs, whose retained
+records remain in Git. It also preserves two failed source-consistency attempts: a concurrent
 site-report refresh dirtied the checkout after execution. Committing that report
 and repeating from a clean tree fixed provenance; no value oracle changed.
 

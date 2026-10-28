@@ -292,17 +292,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "named-export-publication-and-paired-handoff",
-    "summary": "D45/C44 has passed local conformance and both complete named/collection receiver suites. Core peer review and final upstream integration precede publication; independent peer and S1 model evidence stay separately attributed.",
+    "status": "d45-qualified-resource-module-review",
+    "summary": "D45/C44 passed local conformance, named/collection receiver runs and Core peer review. Next qualify corrected reusable opaque resource module contracts; d552 remains unmerged because of the provider-scope counterexample.",
     "paths": [
       "surface/compiler",
       "surface/tests/named-exports",
       "docs/spec/results/surface-named-exports.json"
     ],
     "next": [
-      "Qualify and publish D45/C44 with Core-boundary peer review",
-      "Review anchored operation and split-result Surface/Core obligations",
-      "Continue S3 task/token accounting; no minimum gate has passed"
+      "Publish D45/C44 and reconciled main with verified broadcast",
+      "Freeze provider-scope/privacy/custody requirements and inspect corrected 2f366d72 module proposal",
+      "Replay independent shared-library clients before D46; minimum source and whole-agent token gates remain open"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1222,12 +1222,12 @@
     "paired_update": "D43/C42 on D42/C41; Core aa6021b9 review preserved",
     "token_gate": "not-met:451 vs377/376 authored tokens",
     "accounting": "docs/spec/results/surface-collection-instance-counts.json",
-    "latest_execution_source": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
-    "latest_core_tools": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
+    "latest_execution_source": "af558cd925f4b84c10406afb9d840095659b8d45",
+    "latest_core_tools": "af558cd925f4b84c10406afb9d840095659b8d45",
     "current_evidence": "docs/spec/results/surface-collection-instances-current.json"
   },
   "next_composition_work": {
-    "status": "qualified-finite-fixtures-paired-update-pending",
+    "status": "qualified-paired-review-complete",
     "trigger": "Core team reports duplicate surface_export in two real DefraDB Surface modules",
     "source": "ports/defradb/surface",
     "proposed_direction": "implemented opt-in --export-name; default bytes/maps and source APIs unchanged",
@@ -1246,7 +1246,8 @@
     "core_conformance": "92 fixtures, 23 bounded inputs, seven native storage programs and four Rust-host inputs passed locally at7393a1a2",
     "expanded_core_source": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
     "expanded_core_tools": "a25425fbcff3e88c83f8b4c54cbe4c4c44b2158b",
-    "expanded_core_checks": "Each compiler: 976 Reference/2928 native, four admission refusals, four admitted controls, nine empty sanitizer logs; original observations unchanged"
+    "expanded_core_checks": "Each compiler: 976 Reference/2928 native, four admission refusals, four admitted controls, nine empty sanitizer logs; original observations unchanged",
+    "peer_spec_review": "Core reviewed exact7393a1a2 and accepted3e4f9497 correction on a254; independently repeated8 Reference/16 native naming outcomes and privacy/collision controls"
   },
   "prior_development_checkpoint": {
     "owner": "Shahzad/Codex",
@@ -1376,6 +1377,7 @@
     "checkpoints": 93,
     "policy_counterexamples": 10,
     "evidence": "docs/research/results/operation-contracts-model.json",
-    "next": "Review a bounded Surface/Core profile; preserve anchored/split-result restrictions until actual lowering and native evidence exist."
+    "next": "Review a bounded Surface/Core profile; preserve anchored/split-result restrictions until actual lowering and native evidence exist.",
+    "optional_source_review": "Second Opus5.5 max consultation timed out after900s with no final response; no endorsement. Original Nuclei source review remains separately completed."
   }
 }
