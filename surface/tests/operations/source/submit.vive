@@ -1,0 +1,8 @@
+import protocol.vive
+
+proc offer in slot:slice<word> ready:Ready@slot data:buffer<word> allow:word op?:Read<Submitted>@slot ok slot allow op err slot ready data allow
+  call submit slot ready data allow op else refused
+  return ok
+refused:
+  return err
+end

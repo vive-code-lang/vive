@@ -293,20 +293,20 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "operation-source-neighbors-in-progress",
-    "summary": "V2 stopped on its first provider refusal with 12,303 reported tokens and no language grading. Retain the refusal; do not retry or reroute. Continue Core-reviewed anchored operation and split-result neighbors. Published a276418b includes seven-control physical qualification; upstream proof-import carry2a808f62 is preserved.",
+    "summary": "Stopped v2 retained at a05a77f3; finite-family rejection published at1fc8bfde after Core review. Thirteen operation source neighbors pass preflight with actual Core checking. Freeze and replay them before exact-view/split-result Surface admission.",
     "paths": [
-      "surface/authoring/resource-pilot",
-      "surface/tests/test_resource_pilot_accounting.py",
-      "docs/spec/results"
+      "surface/tests/operations/source",
+      "surface/compiler",
+      "docs/research/operation-source-boundary.md"
     ],
     "next": [
-      "Publish the stopped v2 evidence with a verified push receipt",
-      "Freeze exact-view transition and split-result positive/misuse neighbors",
-      "Develop bounded Surface admission against independent expectations; preserve ordinary cleanup behavior"
+      "Freeze and replay the operation source neighbors with exact source/tool pins",
+      "Implement a bounded checked-call plan preserving exact roots and both complete exit roles",
+      "Qualify a small Surface-to-Core operation path against the independent histories; no implicit completion or pending cleanup"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a276418bae80c7f12b6377eb738407fc14cd114d"
+    "published_checkpoint": "1fc8bfde"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -1501,7 +1501,10 @@
     "source": "bcb62cb0; owned-read protocol unchanged in D47",
     "public_procedures": 11,
     "review": "Exact ordinary exit masks, disposable receipts, permit duties and explicit backing disposal reviewed with Core",
-    "next": "Freeze anchored transition and split-result positive/misuse source neighbors before new admission",
-    "paired_specs": "D47/C46 unchanged by this proposal"
+    "next": "Freeze checked Core source neighbors, then implement bounded exact-view and whole-exit binding plans before Surface lowering",
+    "paired_specs": "D47/C46 unchanged by this proposal",
+    "source_neighbors": "surface/tests/operations/source/README.md",
+    "source_pairs": 13,
+    "source_neighbor_status": "preflight passed before source freeze; no Surface admission"
   }
 }

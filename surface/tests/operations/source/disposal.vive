@@ -1,0 +1,12 @@
+import storage
+import protocol.vive
+
+proc release_backing in slot:slice<word> late:LateAck@slot data:buffer<word> ok slot late err slot late
+  drop data
+  return ok
+end
+
+proc discard_notice in slot:slice<word> notice:Receipt<Ack>@slot ok slot err slot
+  drop notice
+  return ok
+end

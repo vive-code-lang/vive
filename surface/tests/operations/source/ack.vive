@@ -1,0 +1,8 @@
+import protocol.vive
+
+proc acknowledge_once in slot:slice<word> both:Read<Both>@slot notice:Receipt<Ack>@slot pending?:Read<AfterAck>@slot ok slot pending err slot both
+  call acknowledge slot both notice pending else refused
+  return ok
+refused:
+  return err
+end

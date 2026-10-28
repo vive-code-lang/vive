@@ -1,0 +1,8 @@
+import protocol.vive
+
+proc transfer in slot:slice<word> pending:Read<AfterAck>@slot ok slot pending err slot pending
+  call stop_observing slot pending else refused
+  return ok
+refused:
+  return err
+end

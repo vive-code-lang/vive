@@ -126,3 +126,8 @@ The local query used tools `1431e7cc`; the reviewer separately reported matching
 public and lexical queries across D46/D47. These are source/interface checks,
 not another execution of the event histories. Paired D47/C46 remains unchanged:
 this proposal introduces no admitted syntax, ABI, cleanup policy or connector.
+
+The first [source neighbors](../../surface/tests/operations/source/README.md) exercise
+thirteen actual Core positive/misuse pairs before Surface admission changes.
+They include Core-authored disposal examples and the equal-empty-view control.
+This source gate is separate from S1 histories and native behavior qualification.

@@ -50,11 +50,14 @@ around that refusal. Continue ordinary operation-boundary development.
 Do not overwrite the original diagnostic or relabel its native execution.
 
 The [operation source boundary](../docs/research/operation-source-boundary.md)
-is reviewed with Core and committed at `a6d58fe4`. Next freeze positive/misuse
-neighbors for exact view dependencies and multiple returned obligations. This
+is reviewed with Core and committed at `a6d58fe4`. Thirteen [source neighbors](tests/operations/source/README.md)
+now pass preflight with the actual Core checker. They preserve exact view
+dependencies, completion roles, pending custody and receipt consumption. Freeze
+and replay these before implementing the bounded call plan or Surface syntax. This
 proposal adds no Surface syntax, async cleanup or host transport. D47/C46 stays
 unchanged. Keep working after publication; the source and whole-agent gates
-remain open. Latest verified local publication is `a276418b`; the upstream proof-import carry
+remain open. Latest verified local publication is `1fc8bfde` (finite-family constraint rejection);
+`a05a77f3` retains the refusal. The upstream proof-import carry
 `2a808f62` is merged by fast-forward with both one-line import edits reviewed.
 
 Historical resource checkpoint `21bb5ba2` completed D46/C45 and its reader checks.

@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "provider": "core/bench/resource/owned-read/protocol.vive",
+  "cases": [
+    {
+      "id": "late-obligation-is-not-disposable",
+      "control": "disposal.vive",
+      "edits": [
+        {
+          "old": "ok slot late err slot late",
+          "new": "ok slot data err slot data"
+        },
+        {
+          "old": "  drop data",
+          "new": "  drop late"
+        }
+      ],
+      "diagnostic": "'LateAck' has no implicit disposer",
+      "at": "  drop late"
+    },
+    {
+      "id": "borrowed-anchor-cannot-drop",
+      "control": "disposal.vive",
+      "edits": [
+        {
+          "old": "  drop data",
+          "new": "  drop slot\n  drop data"
+        }
+      ],
+      "diagnostic": "a borrowed parameter cannot be dropped",
+      "at": "  drop slot"
+    },
+    {
+      "id": "refusal-cannot-lose-ready",
+      "control": "submit.vive",
+      "edits": [
+        {
+          "old": "err slot ready data allow",
+          "new": "err slot data allow"
+        },
+        {
+          "old": "refused:\n  return err",
+          "new": "refused:\n  drop ready\n  return err"
+        }
+      ],
+      "diagnostic": "'Ready' has no implicit disposer",
+      "at": "  drop ready"
+    },
+    {
+      "id": "consumed-ready-cannot-return",
+      "control": "submit.vive",
+      "edits": [
+        {
+          "old": "  return ok",
+          "new": "  call close_ready slot ready -> closed closed\nclosed:\n  return ok"
+        }
+      ],
+      "diagnostic": "'ready' is not definitely live",
+      "at": "  call close_ready slot ready -> closed closed"
+    },
+    {
+      "id": "target-cannot-use-sibling-view",
+      "control": "target.vive",
+      "edits": [
+        {
+          "old": "notice:Receipt<Target>@left",
+          "new": "notice:Receipt<Target>@right"
+        }
+      ],
+      "diagnostic": "belongs to a different view",
+      "at": "  call target_first left both notice value data late else refused"
+    },
+    {
+      "id": "target-cannot-use-ack-kind",
+      "control": "target.vive",
+      "edits": [
+        {
+          "old": "notice:Receipt<Target>@left",
+          "new": "notice:Receipt<Ack>@left"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first left both notice value data late else refused"
+    },
+    {
+      "id": "split-roles-cannot-swap",
+      "control": "target.vive",
+      "edits": [
+        {
+          "old": "call target_first left both notice value data late",
+          "new": "call target_first left both notice value late data"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call target_first left both notice value late data else refused"
+    },
+    {
+      "id": "receipt-is-consumed-on-refusal",
+      "control": "ack.vive",
+      "edits": [
+        {
+          "old": "refused:\n  return err",
+          "new": "refused:\n  drop notice\n  return err"
+        }
+      ],
+      "diagnostic": "'notice' is not definitely live",
+      "at": "  drop notice"
+    },
+    {
+      "id": "pending-phase-cannot-substitute",
+      "control": "ack.vive",
+      "edits": [
+        {
+          "old": "both:Read<Both>@slot",
+          "new": "both:Read<Submitted>@slot"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call acknowledge slot both notice pending else refused"
+    },
+    {
+      "id": "pending-transfer-cannot-fault",
+      "control": "transfer.vive",
+      "edits": [
+        {
+          "old": "  call stop_observing slot pending else refused",
+          "new": "  fault"
+        }
+      ],
+      "diagnostic": "no implicit disposer",
+      "at": "  fault"
+    },
+    {
+      "id": "private-issuer-is-not-a-client-api",
+      "control": "retire.vive",
+      "edits": [
+        {
+          "old": "  call close_ready slot ready -> done done",
+          "new": "  call fixture_ready slot ready -> done done"
+        }
+      ],
+      "diagnostic": "private",
+      "at": "  call fixture_ready slot ready -> done done"
+    },
+    {
+      "id": "late-ack-is-not-settled",
+      "control": "recycle.vive",
+      "edits": [
+        {
+          "old": "done:Settled@slot",
+          "new": "done:LateAck@slot"
+        }
+      ],
+      "diagnostic": "expected",
+      "at": "  call recycle slot done ready else retired"
+    },
+    {
+      "id": "equal-empty-views-remain-distinct",
+      "control": "siblings.vive.inc",
+      "edits": [
+        {
+          "old": "tag:Receipt<Target>@a",
+          "new": "tag:Receipt<Target>@b"
+        },
+        {
+          "old": "call decode_target a one tag",
+          "new": "call decode_target b one tag"
+        }
+      ],
+      "diagnostic": "belongs to a different view",
+      "issuer_fixture": true,
+      "at": "  call target_alone a op tag one data done else target"
+    }
+  ]
+}

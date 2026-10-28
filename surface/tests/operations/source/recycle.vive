@@ -1,0 +1,8 @@
+import protocol.vive
+
+proc next_generation in slot:slice<word> done:Settled@slot ready?:Ready@slot ok slot ready err slot
+  call recycle slot done ready else retired
+  return ok
+retired:
+  return err
+end
